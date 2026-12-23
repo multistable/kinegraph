@@ -41,6 +41,12 @@ pub fn own_members_only(schema: &mut Schema) {
     };
     let every: Vec<Vec<String>> = cases.iter().map(members).collect();
     for (own, case) in every.iter().zip(cases.iter_mut()) {
+        let refused: Vec<&String> = (every.iter().flatten())
+            .filter(|member| !own.contains(member))
+            .collect();
+        if refused.is_empty() {
+            continue;
+        }
         let Some(case) = case.as_object_mut() else {
             continue;
         };
@@ -50,10 +56,8 @@ pub fn own_members_only(schema: &mut Schema) {
         let Some(properties) = properties.as_object_mut() else {
             continue;
         };
-        for member in every.iter().flatten() {
-            if !own.contains(member) {
-                properties.insert(member.clone(), Value::Bool(false));
-            }
+        for member in refused {
+            properties.insert(member.clone(), Value::Bool(false));
         }
     }
 }

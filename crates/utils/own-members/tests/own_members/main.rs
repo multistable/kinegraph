@@ -104,11 +104,57 @@ fn a_case_with_no_properties_gains_them_and_one_that_is_no_object_is_left() {
     );
 }
 
+/// A case that has nothing to refuse is left as it is: it gains no `properties`.
+///
+/// Scenario: a `oneOf` of two cases that are each a `const`, as a set of words is written; and a `oneOf` of one case, an object with no `properties`.
+///
+/// Expected behavior:
+/// - no case states a member, so no case has one to refuse;
+/// - each schema is the same after as before.
+#[test]
+fn a_case_with_nothing_to_refuse_is_left_as_it_is() {
+    let schemas = [
+        json!({"oneOf": [{"const": "a"}, {"const": "b"}]}),
+        json!({"oneOf": [{"type": "object"}]}),
+    ];
+
+    for schema in schemas {
+        assert_eq!(owned(&schema), Some(schema));
+    }
+}
+
+/// Of three cases, a member that two of them state is refused by the third and left in the two.
+///
+/// Scenario: a `oneOf` of three cases: the first two state `shared`, each with a schema of its own, and the third states `c` alone.
+///
+/// Expected behavior:
+/// - the third gains `shared` with the schema `false`, once, and keeps `c`;
+/// - the first two keep `shared` as each stated it, and each gains `c` with the schema `false`;
+/// - nothing else of the schema changes.
+#[test]
+fn a_member_that_two_of_three_cases_state_is_refused_by_the_third() {
+    let schema = json!({"oneOf": [
+        {"properties": {"shared": {"const": 1}}},
+        {"properties": {"shared": {"const": 2}}},
+        {"properties": {"c": {}}}
+    ]});
+
+    assert_eq!(
+        owned(&schema),
+        Some(json!({"oneOf": [
+            {"properties": {"shared": {"const": 1}, "c": false}},
+            {"properties": {"shared": {"const": 2}, "c": false}},
+            {"properties": {"c": {}, "shared": false}}
+        ]}))
+    );
+}
+
 /// The transform applied twice gives what it gives once: a member given `false` is a member that its case states, and it is not given again.
 ///
 /// Scenario: a `oneOf` of three cases, two of which share a member, each with one member of its own, owned once and then owned again.
 ///
 /// Expected behavior:
+/// - owned once, each case refuses the members that it does not state, so that what is compared is there;
 /// - the schema owned twice is the schema owned once.
 #[test]
 fn applied_twice_it_gives_what_once_gives() {
@@ -119,5 +165,13 @@ fn applied_twice_it_gives_what_once_gives() {
     ]});
     let once = owned(&schema);
 
+    assert_eq!(
+        once,
+        Some(json!({"oneOf": [
+            {"properties": {"shared": {}, "a": {}, "b": false, "c": false}},
+            {"properties": {"shared": {}, "b": {}, "a": false, "c": false}},
+            {"properties": {"c": {}, "shared": false, "a": false, "b": false}}
+        ]}))
+    );
     assert_eq!(once.as_ref().and_then(owned), once);
 }
