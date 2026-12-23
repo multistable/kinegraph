@@ -307,6 +307,45 @@ fn a_failure_that_the_engine_made_fails_the_attempt_as_it_stands() {
     );
 }
 
+/// A failure that the engine made of an attempt, whose row leaves to the failure what it says of another attempt, asks for the next one after the wait that it names, and not after the node's own (machine §2, §5.3).
+///
+/// Scenario: `refund` may make two attempts, the second 1.5 s after the first fails; attempt 1 settles with a `failure.violated` that the engine made, which holds a violation at `/result`, says that another attempt could help, and names a wait of 90 s.
+///
+/// Expected behavior:
+/// - attempt 2 is asked for, not before 90 s after the step's instant.
+#[test]
+fn a_made_failure_waits_as_long_as_it_names() {
+    let graph = refunds(&json!({"retry": {"attempts": 2}}));
+    let violation = Violation {
+        at: Pointer::root().key("result"),
+        expected: "an object".to_owned(),
+        found: Found::Array,
+    }
+    .details();
+    let made = Made::new(Failure {
+        error: Error {
+            error_type: ErrorType("failure.violated".to_owned()),
+            message: "It failed.".to_owned(),
+            details: Some(violation),
+        },
+        retryable: true,
+        retry_after_seconds: Some(Duration::from_secs(90)),
+    })
+    .unwrap();
+    let next = step(
+        &graph,
+        Some(&begun(&graph)),
+        &settled_as("refund", 1, Settled::Made(made)),
+    )
+    .unwrap();
+    assert_eq!(
+        (runs(&next).iter())
+            .map(|run| (run.attempt.get(), run.not_before))
+            .collect::<Vec<_>>(),
+        vec![(2, now().later_by(Duration::from_secs(90)))]
+    );
+}
+
 /// A retry's wait is made a duration in one place: rounded to the nearest nanosecond, and the latest instant where it is longer than any (machine §5.3).
 ///
 /// Scenario: `refund` says `first_seconds` 1.0000000005, and, apart, 1.0000000004999, just under half a nanosecond past a second, and 1e300; attempt 1 fails with a `shop.busy` that may be tried again.
