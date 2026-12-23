@@ -100,7 +100,7 @@ says = "Use cases: they apply the domain's decisions, and talk to ports."
 says = "Driven adapters: each is its context's only way in to one supplier."
 
 [layer.ports]
-says = "The traits that the layers above call and infrastructure implements."
+says = "The traits that the layers above call, and that something outside implements: an adapter, or a runner."
 
 [layer.domain]
 says = "The pure core: no clock, no network and no randomness."

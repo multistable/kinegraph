@@ -1,0 +1,22 @@
+{
+  "kinegraph": 1,
+  "name": "thin",
+  "input_schema": {"type": "object", "required": ["cents"]},
+  "nodes": [
+    {"id": "start", "kind": "on_start@1"},
+    {"id": "shape", "kind": "transform@1", "with": {"value": {"cents": {"$expr": "input.cents"}}}},
+    {"id": "route", "kind": "switch@1", "with": {
+      "cases": [{"port": "big", "when": {"$expr": "steps.shape.output.value.cents > 100"}}],
+      "default_port": "small"
+    }},
+    {"id": "refund", "kind": "shop.refund@1", "with": {"order_id": "o1"}},
+    {"id": "pause", "kind": "wait@1", "with": {"duration_seconds": 2592000}}
+  ],
+  "edges": [
+    {"from": "start", "to": "shape"},
+    {"from": "shape", "to": "route"},
+    {"from": "route", "port": "big", "to": "refund"},
+    {"from": "route", "port": "small", "to": "pause"}
+  ],
+  "output": {"done": true}
+}

@@ -16,7 +16,7 @@ How to choose between two layers, and when a port is earned. The skill's table s
 - **`domain` against `application`.** If the code would need a port to run, the part that needs it is `application`; what it decides is `domain`. A use case that holds an `if` the domain could state is moved down.
 - **`application` against `processes`.** A use case runs and returns. A process lasts: it keeps state, and is woken again. A process calls use cases; it does not repeat them.
 - **`api` against `application`.** An adapter that decides anything, beyond reading its transport, has a use case in it. Move the decision down, and keep the adapter thin.
-- **`infrastructure` against `ports`.** The trait is a port, and stands where its callers can see it; the implementation is infrastructure, and only a host wires it in.
+- **`infrastructure` against `ports`.** The trait is a port, and stands where its callers can see it; the implementation is an adapter of `infrastructure`, which only a host wires in, or a runner of `processes`.
 
 ## When a port is earned
 
