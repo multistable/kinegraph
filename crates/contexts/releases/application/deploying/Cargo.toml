@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-deploying"
+description = "The use cases that answer what releases' calls ask: to deploy, and to read what was deployed."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+access.workspace = true
+check.workspace = true
+graphs.workspace = true
+kept-deployments.workspace = true
+releases.workspace = true
+serde_json.workspace = true
+
+# `at-once` runs the use cases in their tests, over the port's adapter in memory, which
+# names `deployments`' revision as it is kept.
+[dev-dependencies]
+at-once.workspace = true
+deployments.workspace = true

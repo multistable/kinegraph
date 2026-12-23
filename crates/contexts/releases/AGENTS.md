@@ -23,9 +23,10 @@
 
 ## Map
 
-- `ports/kept-deployments`: the port by which releases keeps the deployments of each space and the revisions that they made live, and reads back what is live, a revision by its digest and the space's workflows; the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
+- [`application/deploying`](application/deploying/AGENTS.md): what releases' calls ask, to deploy and to read what was deployed.
+- `ports/kept-deployments`: the port by which releases keeps the deployments of each space and the revisions that they made live, and reads back what is live, a revision by its digest, and its workflows; the suite that each adapter passes; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
 - [`infrastructure/releases-sqlite`](infrastructure/releases-sqlite/AGENTS.md): releases' tables in SQLite, the move that makes them, and the adapter of `ports/kept-deployments` and of access's `deployed-spaces`, with the rules of its own hub.
-- `domain/deployments`: what a deployment refuses, by its first two stages (deployments §3, §8), and what it makes: the revisions that it states, each a checked graph with its manifests and named by its digest, made live over what is live in a space, with the changes that it makes and what differs in each (deployments §1, §5, §6).
+- `domain/deployments`: what a deployment refuses, by its first two stages (deployments §3, §8), and what it makes: the revisions that it states made live over what is live in a space, with the changes that it makes and what differs in each (deployments §1, §5, §6).
 
 ## Language
 
