@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the database holds and the adapter cannot read back as it was kept is answered as unreadable, and never panics the adapter: a row that this adapter could not have written, as another tool may write one, a table that is gone, and a damaged page.
+//! What the database holds and the adapter cannot read back as it was kept is answered as unreadable, and never panics the adapter: a row that this adapter could not have written, as another tool may write one, a table or a column that is gone, a damaged page, and a file that is no database.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -263,6 +263,50 @@ fn each_call_over_a_damaged_page_is_unreadable() {
     }
     fs::write(&path, file).unwrap();
     let tables = Tables::new(connection(&path, PATIENT));
+    let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
+
+    assert_eq!(
+        (
+            at_once(tables.live(&space)),
+            at_once(tables.revisions(&space, &asked)),
+            at_once(tables.workflows(&space, None, NonZeroU8::MAX)),
+            at_once(tables.spaces()),
+            at_once(tables.keep(&space, &over(1, &[]))),
+        ),
+        (
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(deployed_spaces::Unavailable)),
+            Some(Err(NotKept::Unreadable)),
+        )
+    );
+}
+
+/// Each call over a file that is no database answers that what is kept cannot be read, and access's port that the spaces are unavailable.
+///
+/// Scenario: an adapter keeps one deployment; another connection moves the write-ahead log into the file and empties it, so that the adapter reads the file itself; the file's first 100 bytes, its header, are overwritten with 0; then the adapter, open throughout, is asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
+///
+/// Expected behavior:
+/// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
+/// - the spaces are unavailable.
+#[test]
+fn each_call_over_a_file_that_is_no_database_is_unreadable() {
+    let path = database("no-database");
+    let tables = Tables::new(connection(&path, PATIENT));
+    let space: Space = "shop".parse().unwrap();
+    let made = revision("orders", 1, "{}", &["{}"]);
+    at_once(tables.keep(&space, &over(0, &[&made])))
+        .unwrap()
+        .unwrap();
+    connection(&path, PATIENT)
+        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+        .unwrap();
+    let mut file = fs::read(&path).unwrap();
+    for byte in file.iter_mut().take(100) {
+        *byte = 0;
+    }
+    fs::write(&path, file).unwrap();
     let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
 
     assert_eq!(
