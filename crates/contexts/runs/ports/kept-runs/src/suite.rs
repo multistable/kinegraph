@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The suite that each adapter of the port passes: a key names one run of its workflow in its space, of any length; a record is read back as its parts' texts were written, byte for byte and in their order, whole or after a number; a write is ordered, and none is kept past the one that ends a run; and what is kept in one space is not in another.
 
+mod held;
 mod made;
 
 use access::Space;
-use runs::RunId;
-use runs::record::{PartText, RecordWrite};
+use runs::record::PartText;
 
+use self::held::{keeps, read, record, run, same, writes};
 use self::made::{
     Made, end, firing, made_up, numbered, pending, run_part, token, token_named, write,
 };
-use crate::{Keep, KeptParts, KeptRuns, NotKept, NotRead};
+use crate::{Keep, KeptRuns, NotKept};
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -440,68 +441,4 @@ async fn spaces(
         ),
         clause,
     )
-}
-
-/// Writes `made` of the run `of` in `space`, and holds that it was answered as `expected` says, at `clause`.
-async fn writes(
-    adapter: &impl KeptRuns,
-    (space, of): (&Space, &str),
-    made: &RecordWrite,
-    expected: Result<(), NotKept>,
-    clause: Clause,
-) -> Result<(), Broken> {
-    keeps(
-        adapter.write(space, &run(of), made).await,
-        &expected,
-        clause,
-    )
-}
-
-/// Returns the run's id `name`.
-fn run(name: &str) -> RunId {
-    RunId(name.to_owned())
-}
-
-/// Returns the record numbered `number` that holds `parts`, as [`KeptRuns::parts`] answers it.
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "a record is compared with what `parts` answers, which is none where no run is kept"
-)]
-fn record(number: u64, parts: Vec<PartText>) -> Option<KeptParts> {
-    Some(KeptParts {
-        number: numbered(number),
-        parts,
-    })
-}
-
-/// Returns what was read, or how it was not read, as [`Broken::Unavailable`] or [`Broken::Unreadable`] at `clause`.
-fn read<T>(answer: Result<T, NotRead>, clause: Clause) -> Result<T, Broken> {
-    answer.map_err(|not_read| match not_read {
-        NotRead::Unavailable => Broken::Unavailable(clause),
-        NotRead::Unreadable => Broken::Unreadable(clause),
-    })
-}
-
-/// Holds that a start or a write was answered as `expected` says, at `clause`: [`NotKept::Unavailable`] and [`NotKept::Unreadable`] as how it broke, since the suite expects neither.
-fn keeps<T: PartialEq>(
-    answer: Result<T, NotKept>,
-    expected: &Result<T, NotKept>,
-    clause: Clause,
-) -> Result<(), Broken> {
-    match answer {
-        Err(NotKept::Unavailable) => Err(Broken::Unavailable(clause)),
-        Err(NotKept::Unreadable) => Err(Broken::Unreadable(clause)),
-        answered @ (Ok(_) | Err(NotKept::NoRun | NotKept::Ended)) => {
-            same(&answered, expected, clause)
-        }
-    }
-}
-
-/// Returns `Ok(())` where the adapter answered `read` as the clause expects, or the clause broken.
-fn same<T: PartialEq>(read: &T, expected: &T, clause: Clause) -> Result<(), Broken> {
-    if read == expected {
-        Ok(())
-    } else {
-        Err(Broken::Unequal(clause))
-    }
 }
