@@ -365,7 +365,7 @@ fn a_store_that_does_not_serve_the_call_or_cannot_read_is_said_so() {
 /// - each is `Unreadable`;
 /// - what is live in each is as it was.
 #[test]
-fn texts_that_are_not_the_revision_kept_are_unreadable() {
+fn texts_kept_that_are_not_the_revision_make_no_deployment() {
     let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
     let replaced = Kept {
         workflow: WorkflowName::written("refunds").unwrap(),
