@@ -153,12 +153,13 @@ fn the_server_s_own_work_is_handed_out_naming_no_worker() {
 
 /// A hand-out of an attempt that is not the newest of a job that the record holds open, that has ended, or that is handed out already, gives the record as it stood, with its number.
 ///
-/// Scenario: a run of `refunding` starts at 09:30, and attempt 1 of `refund` is handed out at 09:30:10; then attempt 1 settles at 10:30 with `shop.busy`, which may be tried again, so attempt 2 is asked for.
+/// Scenario: a run of `refunding` starts at 09:30, and attempt 1 of `refund` is handed out at 09:30:10; and the same run's attempt 1 settles at 10:30 with `shop.busy`, which may be tried again, so attempt 2 is asked for. No step leaves a job open whose newest attempt has ended, so that record is made by hand from the start's: its attempt 1 ended at 10:30, and its job still open.
 ///
 /// Expected behavior:
 /// - handing attempt 1 out again, at 09:30:20 to another worker, gives the record after the first hand-out;
 /// - after the start, a hand-out of attempt 2, which the record does not hold, and one of attempt 1 of a record whose run waits for no job, each give that record;
-/// - after the settlement, a hand-out of attempt 1, which has ended, gives that record.
+/// - a hand-out of attempt 1 of the record in which it has ended while its job is open gives that record;
+/// - after the settlement, a hand-out of attempt 1, which is no longer the newest, gives that record.
 #[test]
 fn a_hand_out_of_no_attempt_that_waits_gives_the_record_as_it_stood() {
     let graph = refunds(&json!({}));
@@ -189,6 +190,16 @@ fn a_hand_out_of_no_attempt_that_waits_gives_the_record_as_it_stood() {
     assert_eq!(
         record_handed_out(&closed, &refund(1), Some(&worker()), after(10)),
         closed
+    );
+    let mut ended = first.clone();
+    for firing in &mut ended.firings {
+        if let Some(newest) = (firing.work.as_mut()).and_then(|work| work.attempts.last_mut()) {
+            newest.ended_at = Some(hour(1));
+        }
+    }
+    assert_eq!(
+        record_handed_out(&ended, &refund(1), Some(&worker()), hour(2)),
+        ended
     );
     let settled_record = &written[1];
     assert_eq!(
