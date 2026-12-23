@@ -20,6 +20,7 @@
 - `crates/utils/nesting`: how deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes; and `DEEPEST`, the bound on how deep what is read may nest.
 - `crates/utils/number`: what a double is as a JSON number, by types §2.6: whole where it has no fraction and its magnitude is at most 2^53, else the double, and none where it is not finite.
 - `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text (or leniently, as a JSON Schema package writes a reference's target), and read back as its steps.
+- [`crates/utils/sqlite`](sqlite/AGENTS.md): the one crate that names SQLite's library: a database opened on a file or in memory with its settings read back, its version, the moves that take it forward, and its two transactions.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
 
 ## Language

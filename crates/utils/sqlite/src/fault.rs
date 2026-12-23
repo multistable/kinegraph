@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Why a database could not be opened, or its version read or moved: a closed set of cases in SQLite's terms, so that a caller tells each apart by its case.
+
+use rusqlite::{Error, ErrorCode};
+
+/// Why a database could not be opened, or its version read or moved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// No file is at the path, and the opening makes none.
+    Missing,
+    /// The file is missing, and the system refuses to make it, or a folder above it.
+    Unmade,
+    /// The file is there, and it is not a SQLite database, or SQLite finds it damaged.
+    NotADatabase,
+    /// The system refuses the reading or the writing of the file that is there.
+    Refused,
+    /// Another connection held the database locked for longer than the busy time; or, as a file is switched to the write-ahead log, took its write lock again in the instant after this connection had waited for it.
+    Busy,
+    /// A setting that the connection was given reads back as another value, so that a commit on it might be answered before it is kept.
+    Unsettled {
+        /// The setting, as SQLite's `PRAGMA` names it.
+        setting: &'static str,
+        /// The value that it read back, as SQLite writes it.
+        found: String,
+    },
+    /// The database's version is below 0, which no move writes.
+    BelowZero {
+        /// The version found.
+        found: i64,
+    },
+    /// The database's version is past the moves given: a later list of moves wrote it.
+    Newer {
+        /// The version found.
+        found: u32,
+        /// How many moves were given.
+        moves: u32,
+    },
+    /// After a move, a row of `table` references no row, so the move was not made. The row may have been there before the move: `PRAGMA foreign_key_check`, asked of the database as it stands, then lists it, and the database is moved no further until the row is mended.
+    Dangling {
+        /// The table, as SQLite's `PRAGMA foreign_key_check` names it.
+        table: String,
+    },
+    /// SQLite failed for another cause, among them a lock that a statement of the same connection holds, which no wait frees.
+    Failed {
+        /// What SQLite says, in its words.
+        said: String,
+    },
+}
+
+/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory.
+pub(crate) fn fault(error: &Error) -> Fault {
+    let code = error.sqlite_error_code();
+    if code == Some(ErrorCode::DatabaseBusy) {
+        Fault::Busy
+    } else if code
+        .is_some_and(|code| matches!(code, ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt))
+    {
+        Fault::NotADatabase
+    } else if code.is_some_and(|code| {
+        matches!(
+            code,
+            ErrorCode::PermissionDenied | ErrorCode::ReadOnly | ErrorCode::CannotOpen
+        )
+    }) {
+        Fault::Refused
+    } else {
+        Fault::Failed {
+            said: error.to_string(),
+        }
+    }
+}
+
+/// Returns nothing where `found`, the value of `setting` read back, is `wanted`; or that the connection is unsettled.
+pub(crate) fn held(setting: &'static str, found: &str, wanted: &str) -> Result<(), Fault> {
+    if found == wanted {
+        Ok(())
+    } else {
+        Err(Fault::Unsettled {
+            setting,
+            found: found.to_owned(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Fault, held};
+
+    /// A setting that reads back as another value than the one given makes the connection unsettled, and one that reads back as given passes.
+    ///
+    /// Scenario: `journal_mode` is read back as `delete` where `wal` was given, and as `wal`.
+    ///
+    /// Expected behavior:
+    /// - the first is `Unsettled` with the setting and the value read;
+    /// - the second passes.
+    #[test]
+    fn a_setting_read_back_as_another_value_is_unsettled() {
+        assert_eq!(
+            held("journal_mode", "delete", "wal"),
+            Err(Fault::Unsettled {
+                setting: "journal_mode",
+                found: "delete".to_owned(),
+            })
+        );
+        assert_eq!(held("journal_mode", "wal", "wal"), Ok(()));
+    }
+}

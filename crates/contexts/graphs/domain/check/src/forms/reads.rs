@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What each read names, judged where the document's nodes and edges were read (document §4,
-//! §5, §6; types §2.2, rules 1 and 4): each read of an expression, by its keys from the whole of
-//! what it reads from, and each path that a predicate tests. A read names a source that its
-//! reader may read, and in it what the source holds; a read of the whole of what it reads from,
-//! as `$` and `$$` alone are, or of the whole of a source, names nothing by its keys, and reads
-//! what its reader may read. An index between the keys is passed over, since an index into an
-//! object reads the object as a list of one.
+//! §5, §6, §7 item 15; types §2.2, rules 1 and 4): each read of an expression, by its keys from
+//! the whole of what it reads from, and each path that a predicate tests. A read names a source
+//! that its reader may read, and in it what the source holds. `steps` alone is no source, and
+//! neither is a node: a read names a node's id at once after `steps`, and one of its fields at
+//! once after the id, by a key and by no index. Any other index between the keys is passed over,
+//! since an index into an object reads the object as a list of one. What an expression takes
+//! whole, and not by the key of a source, is judged in `whole.rs`.
 //!
 //! | Reader | Where it stands | What it reads |
 //! |---|---|---|
@@ -35,6 +36,7 @@ use pointer::Pointer;
 use serde_json::Value;
 
 use super::SOURCES;
+use super::whole::{self, Alone};
 use crate::check::{ReadEdge, ReadNode};
 use crate::findings::Findings;
 use crate::graph::{DurationSeconds, Formed, Guard, Shape};
@@ -344,7 +346,8 @@ fn subjects(at: &Pointer, written: &Value) -> Vec<Pointer> {
 }
 
 /// Adds a finding at `at` of each read of `expression`, where it `stands`, that `reading` may
-/// not make; of two reads that say one thing, the findings stand once.
+/// not make, and of each place where it takes a value whole; of two reads that say one thing,
+/// the findings stand once.
 fn expression(
     findings: &mut Findings,
     at: &Pointer,
@@ -352,6 +355,7 @@ fn expression(
     reading: &Reading<'_>,
     stands: Stands,
 ) {
+    whole::judge(findings, at, expression);
     let secret = match stands {
         Stands::Configuration => secret(expression),
         Stands::Elsewhere => None,
@@ -384,11 +388,18 @@ fn named<'s>(
     reading: &Reading<'_>,
     secret: Option<&str>,
 ) -> Option<String> {
-    let mut keys = steps.filter_map(|step| match step {
+    let steps: Vec<&Step> = steps
+        .skip_while(|step| matches!(step, Step::Index(_)))
+        .collect();
+    let Some((Step::Key(source), after)) = steps.split_first() else {
+        return None;
+    };
+    let source = source.as_str();
+    let mut steps = after.iter().copied();
+    let mut keys = after.iter().filter_map(|step| match step {
         Step::Key(key) => Some(key.as_str()),
         Step::Index(_) => None,
     });
-    let source = keys.next()?;
     let reader = reading.reader;
     match (source, reader) {
         ("event", Reader::Mapping)
@@ -397,10 +408,10 @@ fn named<'s>(
         ("run", Reader::Node | Reader::Edge) => keys.next().and_then(|key| {
             (!RUN_FIELDS.contains(&key)).then(|| one_of("The run", &RUN_FIELDS, key))
         }),
-        ("steps", Reader::Node | Reader::Edge | Reader::Output) => {
-            let id = keys.next()?;
-            node(reading, id, keys.next())
-        }
+        ("steps", Reader::Node | Reader::Edge | Reader::Output) => match steps.next() {
+            Some(Step::Key(id)) => node(reading, id, steps.next()),
+            next @ (Some(Step::Index(_)) | None) => whole::stops(Alone::Steps, next),
+        },
         ("secrets", Reader::Node | Reader::Edge | Reader::Output) if secret.is_some() => {
             let name = keys.next()?;
             name.parse::<SecretName>().is_err().then(|| {
@@ -438,11 +449,12 @@ fn named<'s>(
     }
 }
 
-/// Returns the finding of a read of the node `id` at `field`, where `reading` does not give
-/// it: a node that the document does not hold, where its nodes were read, or from which no path
-/// leads to the reader, where its edges were read too; a field that a node is not read at; and
+/// Returns the finding of a read of the node `id` by `field`, the step that follows it, where
+/// `reading` does not give it: a node that the document does not hold, where its nodes were
+/// read, or from which no path leads to the reader, where its edges were read too; no step, or
+/// an index, since a node is no source alone; a field that a node is not read at; and
 /// `output`, where only the node's port `error` leads to the reader. None where it gives it.
-fn node(reading: &Reading<'_>, id: &str, field: Option<&str>) -> Option<String> {
+fn node(reading: &Reading<'_>, id: &str, field: Option<&Step>) -> Option<String> {
     let quoted = Value::from(id);
     let name = Name(id.to_owned());
     let known = match (&reading.nodes, reading.ids) {
@@ -457,14 +469,17 @@ fn node(reading: &Reading<'_>, id: &str, field: Option<&str>) -> Option<String> 
         ));
     }
     let error_alone = (reading.nodes.as_ref()).is_some_and(|nodes| nodes.get(&name) == Some(&true));
-    match field {
-        Some(field) if !NODE_FIELDS.contains(&field) => Some(one_of("A node", &NODE_FIELDS, field)),
-        Some("output") if error_alone => Some(format!(
+    let Some(Step::Key(field)) = field else {
+        return whole::stops(Alone::Node, field);
+    };
+    match field.as_str() {
+        field if !NODE_FIELDS.contains(&field) => Some(one_of("A node", &NODE_FIELDS, field)),
+        "output" if error_alone => Some(format!(
             "Only the port \"error\" of {quoted} leads to this reader, and nothing is emitted on \
              \"error\": read the node's error, at steps.{}.error.",
             Step::Key(id.to_owned())
         )),
-        Some(_) | None => None,
+        _ => None,
     }
 }
 
