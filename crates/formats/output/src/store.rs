@@ -68,7 +68,7 @@ impl StoreRefusal {
     pub const fn fix(&self) -> &'static str {
         match self {
             Self::Refused(_) => {
-                "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names."
+                "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names, and where `setting` is given, keep that file where the system keeps that setting, as a disk of the machine's own does."
             }
             Self::Unreachable(_) => {
                 "Give the same invocation again once the store that the settings name answers."

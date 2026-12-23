@@ -16,7 +16,7 @@ pub enum Fault {
     Refused,
     /// Another connection held the database locked for longer than the busy time; or, as a file is switched to the write-ahead log, took its write lock again in the instant after this connection had waited for it.
     Busy,
-    /// A setting that the connection was given reads back as another value, so that a commit on it might be answered before it is kept.
+    /// A setting that the connection was given reads back as another value, so the connection does not hold what a caller of this crate rests on.
     Unsettled {
         /// The setting, as SQLite's `PRAGMA` names it.
         setting: &'static str,
