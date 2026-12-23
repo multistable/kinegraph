@@ -61,6 +61,8 @@ pub(crate) enum Fault {
     LateAfterEnd,
     /// It drops the start's key when the run ends.
     KeyDropped,
+    /// It keeps a start of a run that it keeps already, in place of the run's record.
+    Replaced,
     /// It makes the run of a write whose run is not kept.
     AnyRun,
     /// It keys the runs of every space by their ids alone.
@@ -169,14 +171,18 @@ impl Keeping {
         answer()
     }
 
-    /// Keeps `start` in `space`, where its key names no run.
-    fn started(&self, space: &Space, start: &KeptStart) -> Keep {
+    /// Keeps `start` in `space`, where its key names no run, and where its run is not kept already.
+    fn started(&self, space: &Space, start: &KeptStart) -> Result<Keep, NotKept> {
         let key = self.key(space, &start.workflow, start.key.as_ref());
         let mut keys = self.keys.lock().unwrap();
         if let Some(named) = key.as_ref().and_then(|key| keys.get(key))
             && !self.has(Fault::KeptAgain)
         {
-            return Keep::Named(RunId(named.clone()));
+            return Ok(Keep::Named(RunId(named.clone())));
+        }
+        let at = self.run(space, &start.started.run);
+        if self.runs.lock().unwrap().contains_key(&at) && !self.has(Fault::Replaced) {
+            return Err(NotKept::Unavailable);
         }
         if let Some(key) = &key {
             keys.insert(key.clone(), start.started.run.0.clone());
@@ -187,8 +193,8 @@ impl Keeping {
         };
         self.written(&mut kept, &start.record);
         let mut runs = self.runs.lock().unwrap();
-        runs.insert(self.run(space, &start.started.run), kept);
-        Keep::Kept
+        runs.insert(at, kept);
+        Ok(Keep::Kept)
     }
 
     /// Writes `write` of `run` in `space`.
@@ -319,7 +325,7 @@ impl KeptRuns for Keeping {
         space: &Space,
         start: &KeptStart,
     ) -> impl Future<Output = Result<Keep, NotKept>> + Send {
-        ready(self.keeping(|| Ok(self.started(space, start))))
+        ready(self.keeping(|| self.started(space, start)))
     }
 
     fn parts(

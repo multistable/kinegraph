@@ -38,6 +38,8 @@ pub trait KeptRuns {
     /// # Errors
     ///
     /// [`NotKept::Unavailable`] where the store did not serve the call, and [`NotKept::Unreadable`] where what it holds, of what the start reads, cannot be read back as it was kept. In each, nothing of the start is kept. A start is never answered [`NotKept::NoRun`] or [`NotKept::Ended`].
+    ///
+    /// A start whose run is kept already in the space keeps nothing and is [`NotKept::Unavailable`]: the server makes each run's id, and none twice. A caller that is answered [`NotKept::Unavailable`] does not know whether the start was kept, so it asks no second time with the same run: the client that asks again with the start's key is answered with the run that the key names, if the first was kept, and one that asks again with no key starts another run (starts §3).
     fn start(
         &self,
         space: &Space,

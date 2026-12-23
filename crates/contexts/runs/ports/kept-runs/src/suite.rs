@@ -39,6 +39,8 @@ pub enum Clause {
     UnknownPart,
     /// After the write that ends the run, a write numbered past it is refused and keeps nothing, one that is not changes nothing, and the start's key still names the run (law R4).
     Ended,
+    /// A start of a run that the space keeps already keeps nothing, and is answered [`NotKept::Unavailable`]: the record is as it was, its number too (law R1).
+    Again,
     /// A write of a run that is not kept in the space is refused, and keeps nothing.
     NoRun,
     /// A run is kept in its space alone: one of the same id in another space is another run.
@@ -58,7 +60,7 @@ pub enum Broken {
 
 /// Holds an adapter to each clause of the port, in order, and returns why it does not pass at the first clause where it does not.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps seven starts in `space` and writes thirteen writes of one of them, the run `a`; then it keeps two starts in `other`, one of the run `a` too.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite asks eight starts in `space`, two of them of the run `a`, and eleven writes of `a` there; then a write of a run never kept, and in `other` two starts, one of a run `a` too, and two writes of that run, the first before its start.
 ///
 /// # Errors
 ///
@@ -75,6 +77,7 @@ pub async fn suite(adapter: &impl KeptRuns, space: &Space, other: &Space) -> Res
     ordered(adapter, space).await?;
     unknown_part(adapter, space).await?;
     ended(adapter, space, &made).await?;
+    again(adapter, space, &made).await?;
     no_run(adapter, space, other).await?;
     spaces(adapter, space, other, &made).await
 }
@@ -375,6 +378,19 @@ async fn ended(adapter: &impl KeptRuns, space: &Space, made: &Made) -> Result<()
         &(Some(run("a")), record(9, eighth(run_part("completed", 9)))),
         clause,
     )
+}
+
+/// Holds a start of `a` again, with no key, after its writes, to [`Clause::Again`].
+async fn again(adapter: &impl KeptRuns, space: &Space, made: &Made) -> Result<(), Broken> {
+    let clause = Clause::Again;
+    let start = made.start(space, "a", &made.refunds, None);
+    match adapter.start(space, &start).await {
+        Err(NotKept::Unavailable) => {}
+        Err(NotKept::Unreadable) => return Err(Broken::Unreadable(clause)),
+        Ok(_) | Err(NotKept::NoRun | NotKept::Ended) => return Err(Broken::Answered(clause)),
+    }
+    let whole = read(adapter.parts(space, &run("a"), None).await, clause)?;
+    same(&whole, &record(9, eighth(run_part("completed", 9))), clause)
 }
 
 /// Holds writes of a run never kept, and of `a` in `other`, to [`Clause::NoRun`].
