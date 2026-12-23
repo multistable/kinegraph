@@ -44,21 +44,23 @@ pub(super) fn refused(
             violation: Some(violation),
         }));
     }
-    let Some(made) = EngineErrorType::of(error_type).filter(|case| case.in_a_made_failure()) else {
+    let Some(engine_type) =
+        EngineErrorType::of(error_type).filter(|engine_type| engine_type.in_a_made_failure())
+    else {
         return Ok(None);
     };
     match Made::new(failure.clone()) {
         Ok(_) => Ok(None),
         Err(NotMade::NotWhatItsRowSays) => Ok(Some(Unfit::ErrorRefused {
             at,
-            violation: Some(not_its_row(made, failure)),
+            violation: Some(not_its_row(engine_type, failure)),
         })),
         Err(not @ (NotMade::NotTheEngines | NotMade::NotItsDetails)) => Err(Fault::NotMade(not)),
     }
 }
 
-/// Returns the violation of what `failure`, of the type `made`, says of another attempt, which [`Made::new`] found not to be what the type's row says, counted from the failure: at `/retryable` where `retryable` is not the row's, as `const` would refuse it ("the value true"); else at `/retry_after_seconds`, where a wait is named, as a schema that is `false` would refuse it ("no value"). Each is written as that keyword, so that its `expected` is in the validator's words, as every other violation's is.
-fn not_its_row(made: EngineErrorType, failure: &Failure) -> Violation {
+/// Returns the violation of what `failure`, of the type `engine_type`, says of another attempt, which [`Made::new`] found not to be what the type's row says, counted from the failure: at `/retryable` where `retryable` is not the row's, as `const` would refuse it ("the value true"); else at `/retry_after_seconds`, where a wait is named, as a schema that is `false` would refuse it ("no value"). Each is written as that keyword, so that its `expected` is in the validator's words, as every other violation's is.
+fn not_its_row(engine_type: EngineErrorType, failure: &Failure) -> Violation {
     let unmet = |key: &str, keyword: &str, expected: Value, found: Found| {
         violation(&Unmet {
             at: Pointer::root().key(key),
@@ -69,7 +71,7 @@ fn not_its_row(made: EngineErrorType, failure: &Failure) -> Violation {
             of_a_key: false,
         })
     };
-    let retryable = match made.another_attempt() {
+    let retryable = match engine_type.another_attempt() {
         Some(AnotherAttempt::Allowed) => Some(true),
         Some(AnotherAttempt::NotAllowed) => Some(false),
         Some(AnotherAttempt::AsTheFailureSaid) | None => None,

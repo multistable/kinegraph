@@ -60,14 +60,14 @@ impl Made {
     /// ```
     pub fn new(failure: Failure) -> Result<Self, NotMade> {
         let error_type = &failure.error.error_type;
-        let made = EngineErrorType::of(error_type)
-            .filter(|case| case.in_a_made_failure())
+        let engine_type = EngineErrorType::of(error_type)
+            .filter(|engine_type| engine_type.in_a_made_failure())
             .ok_or(NotMade::NotTheEngines)?;
-        if !its_details(made, failure.error.details.as_ref()) {
+        if !its_details(engine_type, failure.error.details.as_ref()) {
             return Err(NotMade::NotItsDetails);
         }
         let no_wait = failure.retry_after_seconds.is_none();
-        let as_its_row_says = match made.another_attempt() {
+        let as_its_row_says = match engine_type.another_attempt() {
             Some(AnotherAttempt::Allowed) => failure.retryable && no_wait,
             Some(AnotherAttempt::NotAllowed) => !failure.retryable && no_wait,
             Some(AnotherAttempt::AsTheFailureSaid) => true,
@@ -86,9 +86,9 @@ impl Made {
     }
 }
 
-/// Returns whether `details` are those that errors §3.1 states for `made`: none where it states none, and a violation where it states one, which reads as a [`Violation`] and is written back exactly as it stands. Where it states any other, none pass, since no type here writes them.
-fn its_details(made: EngineErrorType, details: Option<&Map<String, Value>>) -> bool {
-    match (attempt_error_details(made), details) {
+/// Returns whether `details` are those that errors §3.1 states for `engine_type`: none where it states none, and a violation where it states one, which reads as a [`Violation`] and is written back exactly as it stands. Where it states any other, none pass, since no type here writes them.
+fn its_details(engine_type: EngineErrorType, details: Option<&Map<String, Value>>) -> bool {
+    match (attempt_error_details(engine_type), details) {
         (None, None) => true,
         (Some(stated), Some(details)) => {
             stated == Violation::schema()

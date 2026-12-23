@@ -28,7 +28,7 @@ use crate::{graph, graph_beside, settled, settled_as, started, step_at};
 fn a_firing_keeps_the_instants_at_which_it_started_and_settled() {
     let graph = refunds(&json!({}));
     let result = Settlement::Result(json!({"refund_id": "x1"}));
-    let made = records(
+    let written = records(
         &graph,
         &[
             started("start", json!({})),
@@ -42,20 +42,26 @@ fn a_firing_keeps_the_instants_at_which_it_started_and_settled() {
         started_at,
         ended_at,
     };
-    assert_eq!(firing(&made[0], "start").phase, succeeded(hour(0), hour(0)));
     assert_eq!(
-        firing(&made[0], "refund").phase,
+        firing(&written[0], "start").phase,
+        succeeded(hour(0), hour(0))
+    );
+    assert_eq!(
+        firing(&written[0], "refund").phase,
         Phase::Running {
             started_at: hour(0)
         }
     );
-    assert_eq!(firing(&made[0], "after").phase, Phase::Pending);
+    assert_eq!(firing(&written[0], "after").phase, Phase::Pending);
     assert_eq!(
-        firing(&made[1], "refund").phase,
+        firing(&written[1], "refund").phase,
         succeeded(hour(0), hour(1))
     );
-    assert_eq!(firing(&made[1], "after").phase, succeeded(hour(1), hour(1)));
-    assert_eq!(made[2], made[1]);
+    assert_eq!(
+        firing(&written[1], "after").phase,
+        succeeded(hour(1), hour(1))
+    );
+    assert_eq!(written[2], written[1]);
 }
 
 /// A firing's work holds the configuration as it was resolved, and every attempt at its job, each ended when it settled and with the failure that the step made of it; it is kept after the job closes.
@@ -73,7 +79,7 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
         &Value::Null,
         Again::After(Duration::from_secs(60)),
     );
-    let made = recorded(
+    let written = recorded(
         &graph,
         &[
             started("start", json!({})),
@@ -95,7 +101,7 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
         })
     };
     assert_eq!(
-        firing(&made[0].1, "refund").work,
+        firing(&written[0].1, "refund").work,
         work(vec![attempt(1, None, None)])
     );
     let violated = runs::Failure {
@@ -109,7 +115,7 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
         retryable: true,
         retry_after_seconds: None,
     };
-    let (last, record) = &made[3];
+    let (last, record) = &written[3];
     assert_eq!(
         firing(record, "refund").work,
         work(vec![
@@ -146,7 +152,7 @@ fn an_attempt_keeps_a_made_failure_as_it_stands() {
         retryable: true,
         retry_after_seconds: None,
     };
-    let made = records(
+    let written = records(
         &refunds(&json!({})),
         &[
             started("start", json!({})),
@@ -155,7 +161,7 @@ fn an_attempt_keeps_a_made_failure_as_it_stands() {
         &seen(&[]),
     );
     assert_eq!(
-        firing(&made[1], "refund")
+        firing(&written[1], "refund")
             .work
             .as_ref()
             .map(|work| work.attempts.clone()),
@@ -178,8 +184,8 @@ fn a_firing_that_fails_before_its_first_attempt_has_no_work() {
         &refunding(&json!({"order_id": {"$expr": "input.none"}}), &json!({})),
         &[refund()],
     );
-    let made = records(&graph, &[started("start", json!({}))], &seen(&[]));
-    let refund = firing(&made[0], "refund");
+    let written = records(&graph, &[started("start", json!({}))], &seen(&[]));
+    let refund = firing(&written[0], "refund");
     assert!(matches!(
         &refund.phase,
         Phase::Failed { error, started_at, ended_at }
@@ -210,12 +216,12 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
         ],
         "edges": [{"from": "a", "to": "after_a"}, {"from": "b", "to": "after_b"}]
     }));
-    let made = records(&two, &[started("a", json!({}))], &seen(&[]));
-    assert_eq!(firing(&made[0], "b").phase, Phase::Skipped);
-    assert_eq!(firing(&made[0], "after_b").phase, Phase::Skipped);
+    let written = records(&two, &[started("a", json!({}))], &seen(&[]));
+    assert_eq!(firing(&written[0], "b").phase, Phase::Skipped);
+    assert_eq!(firing(&written[0], "after_b").phase, Phase::Skipped);
     let graph = refunds(&json!({"retry": {"attempts": 1}}));
     let busy = failure("shop.busy", &Value::Null, Again::MayNot);
-    let made = records(
+    let written = records(
         &graph,
         &[
             started("start", json!({})),
@@ -224,14 +230,14 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
         &seen(&[]),
     );
     assert_eq!(
-        firing(&made[1], "refund").phase,
+        firing(&written[1], "refund").phase,
         Phase::Failed {
             error: failure_of(&busy).unwrap().error,
             started_at: hour(0),
             ended_at: hour(1),
         }
     );
-    let attempts = (firing(&made[1], "refund").work.as_ref()).map(|work| work.attempts.clone());
+    let attempts = (firing(&written[1], "refund").work.as_ref()).map(|work| work.attempts.clone());
     assert_eq!(
         attempts,
         Some(vec![attempt(
@@ -244,7 +250,7 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
             }),
         )])
     );
-    assert_eq!(firing(&made[1], "after").phase, Phase::UpstreamFailed);
+    assert_eq!(firing(&written[1], "after").phase, Phase::UpstreamFailed);
 }
 
 /// A run that is cancelled is written `cancelled`, with the instant of the step that asked `finish`, and each firing that the state shows cancelled is written so: with the instant at which it started where it had, and none where it had not, at the instant of the first step that shows it cancelled, keeping its work (foundations §2.4).

@@ -63,12 +63,12 @@ fn the_engine_or_a_runner_makes_of_an_attempt_the_six_types_that_fail_it() {
             .map(Made::new)
             .collect::<Vec<_>>()
     };
-    let made: Vec<String> = (EngineErrorType::ALL.into_iter())
-        .map(|made| made.to_string())
+    let kept: Vec<String> = (EngineErrorType::ALL.into_iter())
+        .map(|engine_type| engine_type.to_string())
         .filter(|error_type| built(error_type).iter().any(Result::is_ok))
         .collect();
     assert_eq!(
-        made,
+        kept,
         [
             "attempt.lost",
             "attempt.timed_out",
@@ -79,14 +79,14 @@ fn the_engine_or_a_runner_makes_of_an_attempt_the_six_types_that_fail_it() {
         ]
     );
     for error_type in (EngineErrorType::ALL.into_iter())
-        .map(|made| made.to_string())
-        .filter(|error_type| !made.contains(error_type))
+        .map(|engine_type| engine_type.to_string())
+        .filter(|error_type| !kept.contains(error_type))
         .chain(["shop.busy".to_owned()])
     {
         assert!(
             built(&error_type)
                 .into_iter()
-                .all(|made| made == Err(NotMade::NotTheEngines)),
+                .all(|built| built == Err(NotMade::NotTheEngines)),
             "{error_type}"
         );
     }

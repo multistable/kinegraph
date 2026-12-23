@@ -302,20 +302,25 @@ fn the_machine_and_a_made_failure_agree_on_its_details() {
         ]
         .map(|found| Some(one("/a", found))),
     );
-    for made in EngineErrorType::ALL
+    for engine_type in EngineErrorType::ALL
         .into_iter()
-        .filter(|case| case.in_a_made_failure())
+        .filter(|engine_type| engine_type.in_a_made_failure())
     {
         let retryable = !matches!(
-            made.another_attempt(),
+            engine_type.another_attempt(),
             Some(graphs::AnotherAttempt::NotAllowed)
         );
         for details in &details {
-            let failure = failure_of(&saying(&made.to_string(), details.clone(), retryable, None));
+            let failure = failure_of(&saying(
+                &engine_type.to_string(),
+                details.clone(),
+                retryable,
+                None,
+            ));
             assert_eq!(
                 details_violated(effect, &failure.error).is_none(),
                 Made::new(failure) != Err(NotMade::NotItsDetails),
-                "{made} {details:?}"
+                "{engine_type} {details:?}"
             );
         }
     }
