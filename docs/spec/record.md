@@ -169,7 +169,7 @@ A turn of a process leaves a *summary* when it settles. The runner writes it aft
 | `attempt` | the number of the attempt that settled it |
 | `error_type` | where an attempt at it failed: the error type of the last that did ([errors](errors.md) §1) |
 | `jobs`, `approvals` | how many jobs and how many approvals it asked for (machine §5.11) |
-| `model` | where the turn asked a model, what its result said of that asking (worker §3). `name`: the model's name, as the reply gave it. `input_tokens`, `output_tokens`: the tokens of the reply. `reply`: the word that the turn's kind states for how the reply ended, such as one of `agent@1`'s four ([agent](agent.md) §3) |
+| `model` | where the turn asked a model, what its result said of that asking (worker §3). `name`: the model's name, as the reply gave it, left out where the reply named none. `input_tokens`, `output_tokens`: the tokens of the reply. `reply`: the word that the turn's kind states for how the reply ended, such as one of `agent@1`'s four ([agent](agent.md) §3) |
 | `changed` | the record's number at the write that added it |
 
 ## 3. Who wrote the status
