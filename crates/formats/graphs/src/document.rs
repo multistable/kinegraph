@@ -9,6 +9,7 @@ use serde_json::{Map, Value as Json};
 
 use access::ConnectionName;
 
+use crate::bounds::{LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS};
 use crate::{ConfigurationValue, Guard, KindAndVersion, Name, Object, One, Value, WorkflowName};
 
 /// A workflow, as one file states it (document §1).
@@ -130,7 +131,7 @@ pub struct Retry {
     pub exhausted: Option<Exhausted>,
     /// How long a held firing waits for a person, in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 60, max = 2_592_000))]
+    #[schemars(range(min = LEAST_HOLD_SECONDS, max = MOST_HOLD_SECONDS))]
     pub hold_seconds: Option<u32>,
 }
 
