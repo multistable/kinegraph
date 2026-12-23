@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::Rule;
 use crate::rule::LOWER_WORDS_PATTERN;
 
-/// One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of; `file`, `line` and `column`, where the check read a file; `rule`, the name of what the check found, one of a fixed list; and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).
+/// One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of; `file`, `line` and `column`, where the check read a file; `rule`, the name of what the check found, one of a list that is generated for every client; and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).
 ///
 /// A finding of a deployment has no file, line or column, since a deployment gives its documents and its manifests in a request (types §3, deployments §2).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -23,7 +23,7 @@ pub struct Finding {
     /// Where the file writes it, where the check read a file: the three fields together, or none.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub location: Option<Location>,
-    /// The name of what the check found, one of a fixed list that is generated for every client, `contracts/rules.json`, each rule with what it means, how it is mended and an example. A later version adds rules, so a reader takes a name that it does not know.
+    /// The name of what the check found, one of a list that is generated for every client, `contracts/rules.json`, each rule with what it means, how it is mended and an example. A later release may add rules, and a reader takes a finding whose rule it does not know by its `at` and its `message`.
     #[schemars(with = "String", pattern(LOWER_WORDS_PATTERN))]
     pub rule: Rule,
     /// One sentence that says what is wrong, and the mend where a page states one.

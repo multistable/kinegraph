@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The rules: the name of what the check found, one of a fixed list, which a finding writes as its `rule` (types §3).
+//! The rules: the name of what the check found, one of a list that is generated for every client, to which a later release may add, which a finding writes as its `rule` (types §3).
 //!
 //! Each rule has a title, which says what was found, and a fix, which says how it is mended, each the same every time, and stands in `rule/texts.rs`; and an example, `rules/<rule>.json` in this crate: what the check is given, as the texts of its files, and every finding that the check makes of it, in the check's order. A rule is added by a member of [`Rule`] and an arm in each `match` here and in `rule/texts.rs`, which the compiler asks for, and its example, which a test of the examples' file names asks for. [`Rule::ALL`] is the compiler's list of the members, so a member cannot be left out of it.
 
@@ -12,7 +12,7 @@ use strum::VariantArray;
 /// is written in it, and so is a problem's reason.
 pub const LOWER_WORDS_PATTERN: &str = "^[a-z]+(_[a-z]+)*$";
 
-/// The name of what the check found, one of a fixed list. Each is described by its title.
+/// The name of what the check found, one of a list that is generated for every client, to which a later release may add. Each is described by its title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, VariantArray)]
 #[serde(rename_all = "snake_case")]
 pub enum Rule {

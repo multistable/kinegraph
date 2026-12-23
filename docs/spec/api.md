@@ -284,7 +284,7 @@ A client that got no reply, or `unavailable`, cannot tell whether its request wa
 
 The address says the version, `/v1`, and a request carries no other. The worker's and the provider's calls carry `protocol`, which is their pages' own.
 
-From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a member of a reply, a reason, a name of an event in a stream. A client reads past a member that it does not know, takes a reason that it does not know by its class, and ignores an event of a stream whose name it does not know. Before that release, anything of it may change. The [versions](versions.md) page says what every other version promises.
+From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a member of a reply, a reason, a rule of a finding, a name of an event in a stream. A client reads past a member that it does not know, takes a reason that it does not know by its class, takes a finding whose rule it does not know by its `at` and its `message`, and ignores an event of a stream whose name it does not know. Before that release, anything of it may change. The [versions](versions.md) page says what every other version promises.
 
 ## 10. Laws
 
