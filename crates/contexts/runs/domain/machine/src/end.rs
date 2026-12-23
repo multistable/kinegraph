@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The end (machine §5.10, foundations §2.3): a run that is quiet ends, with the first final status that applies, and the step asks `finish`.
 
-use check::Graph;
+use check::{Graph, positions};
 use graphs::{Name, OnError};
 use runs::{Command, Ended, Phase, Reached, State, Status};
 use serde_json::{Map, Value};
 
 use crate::phase::advance;
 use crate::values::reading::output_sources;
-use crate::values::{output, resolve};
+use crate::values::resolve;
 use crate::{errors, finish_key};
 
 /// Returns how the run of `state` ends, or none while it is not quiet: while a job or a timer is open.
@@ -54,10 +54,10 @@ pub fn ending(graph: &Graph, state: &State) -> Option<Ended> {
         });
     };
     Some(
-        match resolve(formed, &output(), &output_sources(graph, state)) {
+        match resolve(formed, &positions::output(), &output_sources(graph, state)) {
             Ok(Some(output)) => Ended::Completed { output },
             Ok(None) => Ended::Failed {
-                error: errors::no_output(&output()),
+                error: errors::no_output(&positions::output()),
             },
             Err(failed) => Ended::Failed {
                 error: errors::no_output(&failed.position),
