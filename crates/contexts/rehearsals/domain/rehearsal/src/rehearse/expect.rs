@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a rehearsal finds of a scenario's expectations, where the run ended (scenario §5, §6): of `status`, the run's status where it is another; and of `tokens`, each entry that no token of the record fits, read against the record in order, with the token found in its stead.
 
-use pointer::{Pointer, array_index};
+use pointer::Pointer;
+use predicate::equal;
 use rehearsals::{Difference, Expect, ExpectedToken, FoundToken};
 use runs::Status;
 use runs::record::Token;
-use serde_json::Value;
 
 /// Returns each way in which a run that ended with `status` and emitted `tokens`, as its record holds them in the order in which the machine took them, is not what `expect` expects, in the order of the expectations (scenario §5, §6): of `status`, then of each entry of `tokens`, in the list's order.
 pub(super) fn differences(
@@ -50,11 +50,11 @@ fn of_tokens(entries: &[ExpectedToken], tokens: &[Token]) -> Vec<Difference> {
     differences
 }
 
-/// Returns whether `token` fits `entry` (scenario §5): it is of the entry's node, on its port where it names one, and at each of its pointers its payload holds a value equal to the entry's (types §2.6). A pointer that leads nowhere in the payload equals nothing.
+/// Returns whether `token` fits `entry` (scenario §5): it is of the entry's node, on its port where it names one, and at each of its pointers its payload holds a value equal to the entry's by the one equality of values (types §2.6), so no value changes its type to be compared, and `5` equals `5.0`. A pointer that leads nowhere in the payload equals nothing.
 fn fits(entry: &ExpectedToken, token: &Token) -> bool {
     of_its_node(entry, token)
         && (entry.holds.iter().flatten()).all(|(pointer, expected)| {
-            at(&token.payload, pointer).is_some_and(|value| equal(value, expected))
+            (token.payload.pointer(pointer.as_str())).is_some_and(|value| equal(value, expected))
         })
 }
 
@@ -69,25 +69,9 @@ fn found(entry: &ExpectedToken, token: &Token) -> FoundToken {
         port: token.port.clone(),
         holds: (entry.holds.iter().flatten())
             .filter_map(|(pointer, _)| {
-                at(&token.payload, pointer).map(|value| (pointer.clone(), value.clone()))
+                let value = token.payload.pointer(pointer.as_str())?;
+                Some((pointer.clone(), value.clone()))
             })
             .collect(),
     }
-}
-
-/// Returns what `value` holds at `pointer`, or none where it leads nowhere: a step into an object names a member, and one into a list an index, written as RFC 6901 writes one.
-fn at<'v>(value: &'v Value, pointer: &Pointer) -> Option<&'v Value> {
-    pointer.steps().try_fold(value, |value, step| match value {
-        Value::Object(members) => members.get(&step),
-        Value::Array(items) => array_index(&step).and_then(|index| items.get(index)),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
-    })
-}
-
-/// Returns whether two values are equal (types §2.6): they have one canonical form, so no value changes its type to be compared, a number equals another of the same value however each is written, and an object equals another of the same members in any order. A value that has no canonical form equals nothing.
-fn equal(one: &Value, other: &Value) -> bool {
-    matches!(
-        (canonical::canonical(one), canonical::canonical(other)),
-        (Ok(one), Ok(other)) if one == other
-    )
 }
