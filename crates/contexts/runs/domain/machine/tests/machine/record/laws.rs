@@ -451,9 +451,8 @@ fn each_part_s_text_reads_back_as_the_part_written_as_a_value() {
                     .map(|part| serde_json::from_str(&part.text).ok())
                     .collect();
                 let mut written = vec![serde_json::to_value(&after.run).ok()];
-                written.extend(
-                    (after.firings.iter()).map(|firing| serde_json::to_value(firing).ok()),
-                );
+                written
+                    .extend((after.firings.iter()).map(|firing| serde_json::to_value(firing).ok()));
                 written.extend((after.tokens.iter()).map(|token| serde_json::to_value(token).ok()));
                 prop_assert_eq!(read, written);
             }

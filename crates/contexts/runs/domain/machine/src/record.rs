@@ -96,12 +96,7 @@ pub fn record_after(
 ///
 /// The function reads nothing but its arguments: the same arguments give the same record.
 #[must_use]
-pub fn record_at_start(
-    revision: &Digest,
-    started: &Started,
-    now: Instant,
-    seen: &Seen,
-) -> Record {
+pub fn record_at_start(revision: &Digest, started: &Started, now: Instant, seen: &Seen) -> Record {
     Record {
         number: NonZeroU64::MIN,
         run: run::pending(revision, started, now, seen),

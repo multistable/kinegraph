@@ -94,12 +94,7 @@ fn went_on(before: &Status) -> Status {
 }
 
 /// Returns the run's own fields as a start writes them, before the run's first step, as the write numbered 1 holds them: of the run that `started` starts at `now` from the revision that `revision` names, `pending`, with no edition, waiting for nothing, with what the runner saw from `seen`.
-pub(super) fn pending(
-    revision: &Digest,
-    started: &Started,
-    now: Instant,
-    seen: &Seen,
-) -> Run {
+pub(super) fn pending(revision: &Digest, started: &Started, now: Instant, seen: &Seen) -> Run {
     let Started {
         run,
         trigger,

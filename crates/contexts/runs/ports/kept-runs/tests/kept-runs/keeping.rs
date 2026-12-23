@@ -270,16 +270,15 @@ impl Keeping {
     /// Returns the record of `kept` after `after`, in the port's order or in its fault's.
     fn record(&self, kept: &Kept, after: Option<NonZeroU64>) -> KeptParts {
         let after = after.map_or(0, NonZeroU64::get);
-        let mut parts: Vec<PartText> = if self.has(Fault::InOrderWritten)
-            || self.has(Fault::KindThenWritten)
-        {
-            kept.written
-                .iter()
-                .map(|at| kept.parts[at].clone())
-                .collect()
-        } else {
-            kept.parts.values().cloned().collect()
-        };
+        let mut parts: Vec<PartText> =
+            if self.has(Fault::InOrderWritten) || self.has(Fault::KindThenWritten) {
+                kept.written
+                    .iter()
+                    .map(|at| kept.parts[at].clone())
+                    .collect()
+            } else {
+                kept.parts.values().cloned().collect()
+            };
         parts.retain(|part| {
             part.changed.get() > after || (self.has(Fault::AtLeast) && part.changed.get() == after)
         });

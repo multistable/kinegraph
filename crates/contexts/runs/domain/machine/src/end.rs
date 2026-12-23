@@ -109,6 +109,7 @@ mod tests {
     use std::num::NonZeroU32;
     use std::time::Duration;
 
+    use access::Space;
     use graphs::{EngineErrorType, Name};
     use runs::{
         Command, Ended, Firing, Instant, Occurrence, Reached, RunId, Started, State, Status,
@@ -265,7 +266,7 @@ mod tests {
     fn the_end_of_a_run_that_completes_settles_no_firing() {
         let digest = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
         let now: Instant = "2026-12-21T09:30:00Z".parse().unwrap();
-        let (run, trigger, event, space) = (
+        let (run, trigger, event, space): (RunId, Name, _, Space) = (
             RunId("r1".to_owned()),
             Name("start".to_owned()),
             json!({}),

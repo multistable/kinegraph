@@ -143,13 +143,15 @@ fn occurrences() -> impl Strategy<Value = Occurrence> {
         values(),
         named_as_a_space(),
     )
-        .prop_map(|(run, trigger, event, input, space)| Occurrence::Started(Started {
-            run: RunId(run),
-            trigger: Name(trigger),
-            event,
-            input,
-            space,
-        }));
+        .prop_map(|(run, trigger, event, input, space)| {
+            Occurrence::Started(Started {
+                run: RunId(run),
+                trigger: Name(trigger),
+                event,
+                input,
+                space,
+            })
+        });
     let settlements = prop_oneof![
         values().prop_map(|result| Settled::Given(Settlement::Result(result))),
         failures().prop_map(|failure| Settled::Given(Settlement::Failure(failure))),

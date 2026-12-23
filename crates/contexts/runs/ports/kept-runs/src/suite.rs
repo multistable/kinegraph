@@ -274,7 +274,10 @@ async fn ordered(adapter: &impl KeptRuns, space: &Space) -> Result<(), Broken> {
             run_part("running", 4),
         ],
     );
-    let fifth_whole = record(5, fifth(with_first_place(run_part("running", 5), Vec::new())));
+    let fifth_whole = record(
+        5,
+        fifth(with_first_place(run_part("running", 5), Vec::new())),
+    );
     writes(adapter, (space, "a"), &five, Ok(()), clause).await?;
     for late in [&four, &five] {
         writes(adapter, (space, "a"), late, Ok(()), clause).await?;

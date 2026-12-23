@@ -3,7 +3,7 @@
 
 use graphs::Name;
 use kinegraph_machine::judge_start;
-use runs::{RunId, StartRefusal, StartStep, Started, Violation};
+use runs::{Occurrence, RunId, StartRefusal, StartStep, Started, Violation};
 use serde_json::{Value, json};
 
 use crate::{document, graph, now, reached, step, succeeded};
@@ -254,7 +254,7 @@ fn a_start_that_passes_becomes_the_started_of_its_run() {
         ))
     );
     assert_eq!(judged(&mapped, None, event.clone()), occurrence);
-    let stepped = step(&mapped, None, &occurrence.unwrap()).unwrap();
+    let stepped = step(&mapped, None, &Occurrence::Started(occurrence.unwrap())).unwrap();
     assert_eq!(reached(&stepped.state, "start"), &succeeded(&["main"]));
     assert_eq!(
         stepped.state.tokens.first().map(|token| &token.payload),
