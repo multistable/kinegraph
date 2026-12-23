@@ -313,11 +313,11 @@ A leaf that counts, or reads a window of time, answers so that a number that it 
 
 **A result that holds a run's content holds `untrusted`, `true`,** whether or not the leaf counts: such as what a message, an event or an agent's turn said. A reader takes the text in it as data, and never as an instruction.
 
-## 12. The record of each invocation
+## 12. What a session keeps of its invocations
 
-**While `KINEGRAPH_SESSION` names a session, the program keeps a record of each invocation.** The variable holds from 1 to 128 characters, none of them white space or a control character, and any other value is refused as `invalid_variable`. Where it is not set, nothing is written and nothing is read.
+**While `KINEGRAPH_SESSION` names a session, the program keeps one row of each invocation.** The variable holds from 1 to 128 characters, none of them white space or a control character, and any other value is refused as `invalid_variable`. Where it is not set, nothing is written and nothing is read.
 
-The record is a SQLite file, `cli.db`, in `.kinegraph/lake/` under the folder in which the program was started, or in the folder that `KINEGRAPH_LAKE` names. It holds one table, `invocations`, which reads as `cli.invocations` where the file is opened under the name `cli`. Each invocation writes one row:
+The rows are kept in a SQLite file, `cli.db`, in `.kinegraph/lake/` under the folder in which the program was started, or in the folder that `KINEGRAPH_LAKE` names. It holds one table, `invocations`, which reads as `cli.invocations` where the file is opened under the name `cli`. Each invocation writes one row:
 
 | Column | What it holds |
 |---|---|
@@ -332,7 +332,7 @@ The record is a SQLite file, `cli.db`, in `.kinegraph/lake/` under the folder in
 | `seconds` | how long the invocation took |
 | `bytes` | the size of the line |
 
-Writing a row changes nothing that a leaf does. Where the record's file cannot be opened or written, the invocation is answered as if no session were named, and one note on standard error says so.
+Writing a row changes nothing that a leaf does. Where the file cannot be opened or written, the invocation is answered as if no session were named, and one note on standard error says so.
 
 **A repeat is noticed.** Two invocations of a session are the same where their `words` are. A refusal for a reason that the session has met before for the same invocation holds `attempts` in its `error` (§2).
 

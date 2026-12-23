@@ -5,7 +5,7 @@ description: "How a leaf of the program `kinegraph` is written, and a refusal th
 
 # Writing a leaf
 
-The [command line page](../../../docs/spec/cli.md) states the shape: the line and its fields, the exit classes, the reasons, how words are read, what `describe` returns, the tree, the bounds, the reading contract, the record of each invocation, and the laws with the census that holds them. This skill holds what an author does to meet it, and repeats no field: where a rule needs one, it names the section. Its first reader is the author of a leaf, and of a call of the API, since every call has a leaf.
+The [command line page](../../../docs/spec/cli.md) states the shape: the line and its fields, the exit classes, the reasons, how words are read, what `describe` returns, the tree, the bounds, the reading contract, what a session keeps of its invocations, and the laws with the census that holds them. This skill holds what an author does to meet it, and repeats no field: where a rule needs one, it names the section. Its first reader is the author of a leaf, and of a call of the API, since every call has a leaf.
 
 Each rule is numbered and ends with what holds it. Where that is a reader, the census check that the page names for the rule is said beside it (command line §14), so that a reader knows what to look for.
 
