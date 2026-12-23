@@ -11,6 +11,11 @@ mod classes;
 mod connection_texts;
 mod contexts;
 mod deployment;
+/// `doctor`'s checks, against command line §8.
+#[cfg(test)]
+mod described {
+    pub(crate) mod checks;
+}
 mod files;
 #[path = "../../../runs/tests/runs/instant_texts.rs"]
 mod instant_texts;

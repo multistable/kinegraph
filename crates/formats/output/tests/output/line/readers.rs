@@ -9,6 +9,7 @@ use kinegraph_output::{
 };
 use serde_json::{Map, Value, json};
 
+use crate::described::checks::every_check;
 use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
 use crate::tables::{quoted, table};
 
@@ -395,4 +396,41 @@ fn the_store_refused_schema_is_section_5s_table() {
         assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
     }
     assert_eq!(lacking, ["not_verified", "not_a_store", "version"]);
+}
+
+/// A line of `not_ready` that a later build writes passes the schema: a check, an outcome and a cause of a check that was not run that this build does not know, and a member more on a check (command line §8).
+///
+/// Scenario: a line of `not_ready` with every check of the table is given, one at a time, the `id` `network` on its first check, the `outcome` `skipped` on its second, the `why` `timed_out` on its first, which was not run, and a member `took_ms` on its third.
+///
+/// Expected behavior:
+/// - each line passes.
+#[test]
+fn a_later_check_of_not_ready_passes_the_schema() {
+    let line = refusal(&ProgramRefusal::NotReady(every_check()));
+
+    let later = [
+        with(
+            &line,
+            "/error/details/checks/0",
+            "id",
+            Some(json!("network")),
+        ),
+        with(
+            &line,
+            "/error/details/checks/1",
+            "outcome",
+            Some(json!("skipped")),
+        ),
+        with(
+            &line,
+            "/error/details/checks/0",
+            "why",
+            Some(json!("timed_out")),
+        ),
+        with(&line, "/error/details/checks/2", "took_ms", Some(json!(12))),
+    ];
+
+    for line in later {
+        assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
+    }
 }

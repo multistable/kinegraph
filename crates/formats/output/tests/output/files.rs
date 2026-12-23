@@ -55,7 +55,7 @@ fn a_planted_schema_is_stale() {
 /// Scenario: each file that the crate generates is compared with the one at its path in the repository.
 ///
 /// Expected behavior:
-/// - there are thirteen: the schemas of `describe`, of a document, of a manifest, of the line, of a lock file, of a problem, of the list of reasons, of a run's record, of what a rehearsal gives with a scenario's refusal, of a scenario, of what `whoami` answers and of the worker's calls, each under `contracts/schemas/`, and the list of reasons itself;
+/// - there are fourteen: the schemas of `describe`, of `doctor`'s checks, of a document, of a manifest, of the line, of a lock file, of a problem, of the list of reasons, of a run's record, of what a rehearsal gives with a scenario's refusal, of a scenario, of what `whoami` answers and of the worker's calls, each under `contracts/schemas/`, and the list of reasons itself;
 /// - no committed file is stale.
 #[test]
 fn every_committed_file_is_what_its_type_says() {
@@ -67,6 +67,7 @@ fn every_committed_file_is_what_its_type_says() {
         paths,
         [
             "contracts/schemas/describe.v1.json",
+            "contracts/schemas/doctor.v1.json",
             "contracts/schemas/document.v1.json",
             "contracts/schemas/manifest.v1.json",
             "contracts/schemas/line.v1.json",

@@ -5,8 +5,8 @@
 
 use serde_json::{Map, Value, json};
 
-/// The definitions of the line's schema that are sets of words that the page does not call closed (command line §2, §5).
-const OPEN_WORDS: [&str; 7] = [
+/// The definitions of the line's schema that are sets of words that the page does not call closed (command line §2, §5, §8).
+const OPEN_WORDS: [&str; 9] = [
     "CredentialWhy",
     "CredentialSource",
     "UnreachableWhy",
@@ -14,11 +14,14 @@ const OPEN_WORDS: [&str; 7] = [
     "Layer",
     "Source",
     "Named",
+    "CheckId",
+    "NotRun",
 ];
 
-/// The definitions of the line's schema that are sums under a tag whose words the page does not call closed, each with its tag: `file_unreadable`'s `why` (command line §5), how a rehearsal stopped, and the reason of what a scenario's refusal finds (scenario §6).
-const OPEN_TAGS: [(&str, &str); 3] = [
+/// The definitions of the line's schema that are sums under a tag whose words the page does not call closed, each with its tag: `file_unreadable`'s `why` (command line §5), a check's `outcome` (command line §8), how a rehearsal stopped, and the reason of what a scenario's refusal finds (scenario §6).
+const OPEN_TAGS: [(&str, &str); 4] = [
     ("FileUnreadable", "why"),
+    ("Check", "outcome"),
     ("Rehearsed", "stopped"),
     ("Unfit", "reason"),
 ];
@@ -93,7 +96,7 @@ fn open_words(schema: &Value) -> Value {
     json!({"type": "string", "description": description, "examples": examples})
 }
 
-/// Returns a sum under `tag` as one object whose `tag` is a text: each case that this build knows is stated where `tag` holds its word, and a word that it does not know takes any members.
+/// Returns a sum under `tag` as one object whose `tag` is a text, with the members that the object states beside its cases: each case that this build knows is stated where `tag` holds its word, and a word that it does not know takes any members.
 pub(crate) fn open_tag(schema: &Value, tag: &str) -> Value {
     let cases = schema.get("oneOf").and_then(Value::as_array);
     let mut known = Vec::new();
@@ -119,13 +122,19 @@ pub(crate) fn open_tag(schema: &Value, tag: &str) -> Value {
         }));
     }
     let words = open_words(&json!({"oneOf": known}));
-    let mut open = Map::new();
+    let mut open = schema.as_object().cloned().unwrap_or_default();
+    open.remove("oneOf");
     open.insert("type".to_owned(), json!("object"));
-    if let Some(description) = schema.get("description") {
-        open.insert("description".to_owned(), description.clone());
+    let properties = open.entry("properties").or_insert_with(|| json!({}));
+    if let Value::Object(properties) = properties {
+        properties.insert(tag.to_owned(), words);
     }
-    open.insert("properties".to_owned(), json!({tag: words}));
-    open.insert("required".to_owned(), json!([tag]));
+    let required = open.entry("required").or_insert_with(|| json!([]));
+    if let Value::Array(required) = required
+        && !required.contains(&json!(tag))
+    {
+        required.push(json!(tag));
+    }
     open.insert("allOf".to_owned(), Value::Array(stated));
     Value::Object(open)
 }

@@ -17,7 +17,7 @@ use crate::line::details::{
 };
 use crate::line::open::open_tag;
 use crate::problem::{REASON_PATTERN, details as problem_details};
-use crate::{Answers, Code, Line, ProgramReason, Reason, StoreUnreachable};
+use crate::{Answers, Checks, Code, Line, ProgramReason, Reason, StoreUnreachable};
 
 impl JsonSchema for Line {
     fn schema_name() -> Cow<'static, str> {
@@ -77,8 +77,7 @@ impl JsonSchema for LineErrorSchema {
         let mut known: Vec<Value> = ProgramReason::ALL
             .into_iter()
             .map(|reason| {
-                let details = program_details(reason, generator)
-                    .map_or_else(|| json!({"type": "object"}), Schema::to_value);
+                let details = program_details(reason, generator).to_value();
                 stated(reason.name(), reason.code(), reason.answers(), &details)
             })
             .collect();
@@ -125,35 +124,35 @@ fn stated(name: &str, code: Code, answers: Answers, details: &Value) -> Value {
     })
 }
 
-/// Returns the schema of the details of one of the program's reasons, or none for the one of which no refusal can be made yet: `not_ready`, whose checks come with `doctor`.
-fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Option<Schema> {
+/// Returns the schema of the details of one of the program's reasons.
+fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Schema {
     match reason {
-        ProgramReason::InvalidWord => Some(generator.subschema_for::<InvalidWord>()),
-        ProgramReason::UnknownLeaf => Some(generator.subschema_for::<UnknownLeaf>()),
-        ProgramReason::UnknownOption => Some(generator.subschema_for::<UnknownOption>()),
-        ProgramReason::InvalidVariable => Some(generator.subschema_for::<InvalidVariable>()),
-        ProgramReason::InvalidArgument => Some(generator.subschema_for::<InvalidArgument>()),
-        ProgramReason::Unconfirmed => Some(generator.subschema_for::<Unconfirmed>()),
-        ProgramReason::NoSpace => Some(json_schema!({"type": "object"})),
-        ProgramReason::CredentialUnusable => Some(generator.subschema_for::<CredentialUnusable>()),
-        ProgramReason::NoFile => Some(generator.subschema_for::<NoFile>()),
+        ProgramReason::InvalidWord => generator.subschema_for::<InvalidWord>(),
+        ProgramReason::UnknownLeaf => generator.subschema_for::<UnknownLeaf>(),
+        ProgramReason::UnknownOption => generator.subschema_for::<UnknownOption>(),
+        ProgramReason::InvalidVariable => generator.subschema_for::<InvalidVariable>(),
+        ProgramReason::InvalidArgument => generator.subschema_for::<InvalidArgument>(),
+        ProgramReason::Unconfirmed => generator.subschema_for::<Unconfirmed>(),
+        ProgramReason::NoSpace => json_schema!({"type": "object"}),
+        ProgramReason::CredentialUnusable => generator.subschema_for::<CredentialUnusable>(),
+        ProgramReason::NoFile => generator.subschema_for::<NoFile>(),
         ProgramReason::ReadRefused | ProgramReason::WriteRefused => {
-            Some(generator.subschema_for::<FileRefused>())
+            generator.subschema_for::<FileRefused>()
         }
-        ProgramReason::FileUnreadable => Some(generator.subschema_for::<FileUnreadable>()),
-        ProgramReason::SettingsRefused => Some(generator.subschema_for::<SettingsRefused>()),
-        ProgramReason::StoreRefused => Some(store_refused()),
-        ProgramReason::StoreUnreachable => Some(generator.subschema_for::<StoreUnreachable>()),
-        ProgramReason::ListenRefused => Some(generator.subschema_for::<ListenRefused>()),
-        ProgramReason::ServerUnreachable => Some(generator.subschema_for::<ServerUnreachable>()),
-        ProgramReason::ServerUnverified => Some(generator.subschema_for::<ServerUnverified>()),
-        ProgramReason::LeafTimedOut => Some(generator.subschema_for::<LeafTimedOut>()),
-        ProgramReason::UnchangedRetry => Some(generator.subschema_for::<UnchangedRetry>()),
-        ProgramReason::ReplyUnread => Some(generator.subschema_for::<ReplyUnread>()),
-        ProgramReason::DocumentRefused => Some(generator.subschema_for::<DocumentRefused>()),
-        ProgramReason::ScenarioRefused => Some(generator.subschema_for::<ScenarioRefused>()),
-        ProgramReason::NotPassed => Some(generator.subschema_for::<NotPassed>()),
-        ProgramReason::NotReady => None,
+        ProgramReason::FileUnreadable => generator.subschema_for::<FileUnreadable>(),
+        ProgramReason::SettingsRefused => generator.subschema_for::<SettingsRefused>(),
+        ProgramReason::StoreRefused => store_refused(),
+        ProgramReason::StoreUnreachable => generator.subschema_for::<StoreUnreachable>(),
+        ProgramReason::ListenRefused => generator.subschema_for::<ListenRefused>(),
+        ProgramReason::ServerUnreachable => generator.subschema_for::<ServerUnreachable>(),
+        ProgramReason::ServerUnverified => generator.subschema_for::<ServerUnverified>(),
+        ProgramReason::LeafTimedOut => generator.subschema_for::<LeafTimedOut>(),
+        ProgramReason::UnchangedRetry => generator.subschema_for::<UnchangedRetry>(),
+        ProgramReason::ReplyUnread => generator.subschema_for::<ReplyUnread>(),
+        ProgramReason::DocumentRefused => generator.subschema_for::<DocumentRefused>(),
+        ProgramReason::ScenarioRefused => generator.subschema_for::<ScenarioRefused>(),
+        ProgramReason::NotPassed => generator.subschema_for::<NotPassed>(),
+        ProgramReason::NotReady => generator.subschema_for::<Checks>(),
     }
 }
 

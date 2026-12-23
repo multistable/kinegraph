@@ -14,7 +14,8 @@ workspace = true
 
 # found says the kind of value that `malformed` found, as a violation says it;
 # nesting counts a line's nesting before it is read, so serde_json reads it with its
-# own bound on depth switched off (`unbounded_depth`);
+# own bound on depth switched off (`unbounded_depth`); own-members makes each case of
+# a check of `doctor` refuse the members of the others, in `doctor`'s schema;
 # releases gives the refusal of a deployment, which `deployment_refused` holds, and
 # rehearsals gives a scenario and what a rehearsal gives, whose schemas `generated` writes.
 [dependencies]
@@ -22,6 +23,7 @@ access.workspace = true
 found.workspace = true
 graphs.workspace = true
 nesting.workspace = true
+own-members.workspace = true
 pointer.workspace = true
 rehearsals.workspace = true
 releases.workspace = true

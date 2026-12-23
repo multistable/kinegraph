@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A refusal of the program's own: one of its reasons, with the details that its row gives (command line §5).
 //!
-//! A [`ProgramRefusal`] is made from its details alone, so its reason is the one that its details are of, and its details are under its reason's keys alone. Its code, its message, its fix and who answers it are its reason's. `not_ready` is the one reason of which no refusal can be made yet: its details are the checks of `doctor`, whose types come with that leaf.
+//! A [`ProgramRefusal`] is made from its details alone, so its reason is the one that its details are of, and its details are under its reason's keys alone. Its code, its message, its fix and who answers it are its reason's.
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -12,7 +12,7 @@ use crate::line::details::{
     ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption,
 };
-use crate::{ProgramReason, StoreRefused, StoreUnreachable};
+use crate::{Checks, ProgramReason, StoreRefused, StoreUnreachable};
 
 /// Why the program refused an invocation where no server gave a problem, with what this refusal says beyond its reason.
 ///
@@ -80,6 +80,8 @@ pub enum ProgramRefusal {
     ScenarioRefused(ScenarioRefused),
     /// `not_passed`.
     NotPassed(NotPassed),
+    /// `not_ready`, whose details are the checks of `doctor` (command line §8).
+    NotReady(Checks),
     /// `write_refused`.
     WriteRefused(FileRefused),
 }
@@ -112,6 +114,7 @@ impl ProgramRefusal {
             Self::DocumentRefused(_) => ProgramReason::DocumentRefused,
             Self::ScenarioRefused(_) => ProgramReason::ScenarioRefused,
             Self::NotPassed(_) => ProgramReason::NotPassed,
+            Self::NotReady(_) => ProgramReason::NotReady,
             Self::WriteRefused(_) => ProgramReason::WriteRefused,
         }
     }

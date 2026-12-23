@@ -16,7 +16,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, js
 use serde_json::{Map, Value, json};
 
 use crate::line::opened;
-use crate::{Description, Line, Problem, Reasons};
+use crate::{Checks, Description, Line, Problem, Reasons};
 
 /// A file that is written from a type.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +42,10 @@ pub fn generated() -> Vec<Generated> {
         Generated {
             path: "contracts/schemas/describe.v1.json",
             text: schema::<Description>(),
+        },
+        Generated {
+            path: "contracts/schemas/doctor.v1.json",
+            text: schema::<Checks>(),
         },
         Generated {
             path: "contracts/schemas/document.v1.json",
