@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A leaf's description: what `kinegraph describe <path>` gives under `leaf`, and `<path> --help` too (command line §7).
 //!
-//! It is made by [`LeafDescription::new`] alone, from its [`Leaf`], and holds what the page asks of each field. Its path is lower-case words of letters, digits and hyphens, one space apart; it has at most three examples; an option that states an effect of its own, as `x-effect` in its schema in `parameters`, states one of the three, and more than the leaf's. Whether the leaf asks a server, and whether it stays, are each a closed sum, [`Asks`] and [`Lasting`], so a leaf that asks no server holds no permission, a leaf that stays holds no time limit, and one that does not stay holds no events. A leaf that stays gives no result, since it writes events and never a result's line, so `result` is the schema's name of a leaf that does not stay, which [`ResultSchema::of`] takes from a [`LeafResult`] alone. That the fields are §7's is held by `a_leafs_fields_are_section_7s`.
+//! It is made by [`LeafDescription::new`] alone, from its [`Leaf`], and holds what the page asks of each field. Its path is lower-case words of letters, digits and hyphens, one space apart; it has at most three examples; an option that states an effect of its own, as `x-effect` in its schema in `parameters`, states one of the three, and more than the leaf's. Whether the leaf asks a server, and whether it stays, are each a closed sum, [`Asks`] and [`Lasting`], so a leaf that asks no server holds no permission, a leaf that stays holds no time limit, and one that does not stay holds no events. A leaf that stays gives no result, since it writes events and never a result's line, so `result` is the schema's name of a leaf that does not stay, which [`ResultSchema::of`] takes from a [`LeafResult`] alone. The schema of a description states the two sums too: a leaf that stays states its events and neither a result nor a time limit, one that does not stay states those two and no events, and one that asks no server states no permission. That the fields are §7's is held by `a_leafs_fields_are_section_7s`.
 
 use std::borrow::Cow;
 use std::num::NonZeroU32;
@@ -9,7 +9,7 @@ use std::num::NonZeroU32;
 use access::Permission;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Serialize, Serializer};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::described::effect::Effect;
 use crate::described::error::LeafError;
@@ -192,7 +192,7 @@ fn an_option_doing_no_more(parameters: &Map<String, Value>, effect: Effect) -> O
 
 /// A leaf's description, as `describe` writes it: §7's fields in the table's order, each that the table gives "where" something holds only where it does.
 #[derive(Serialize, JsonSchema)]
-#[schemars(rename = "LeafDescription")]
+#[schemars(rename = "LeafDescription", transform = section_7s_rules)]
 struct Written<'a> {
     /// The leaf's path in the tree: lower-case words of letters, digits and hyphens, one space apart.
     #[schemars(regex(pattern = r"^[a-z0-9-]+( [a-z0-9-]+)*$"))]
@@ -229,6 +229,19 @@ struct Written<'a> {
     events: &'a [EventName],
     /// The reasons that an invocation of the leaf can meet.
     errors: &'a [LeafError],
+}
+
+/// Gives the schema of a leaf's description §7's two rules on what a leaf states: a leaf that stays states `events`, and neither `result` nor `timeout_seconds`, and one that does not stay states those two and no `events`; and a leaf that asks no server states no permission.
+fn section_7s_rules(schema: &mut Schema) {
+    let lasting = json!([
+        {"properties": {"stays": {"const": true}, "result": false, "timeout_seconds": false}, "required": ["events"]},
+        {"properties": {"stays": {"const": false}, "events": false}, "required": ["result", "timeout_seconds"]},
+    ]);
+    schema.insert("oneOf".to_owned(), lasting);
+    let no_server = json!({"properties": {"server": {"const": false}}, "required": ["server"]});
+    schema.insert("if".to_owned(), no_server);
+    let no_permission = json!({"properties": {"permissions": {"maxItems": 0}}});
+    schema.insert("then".to_owned(), no_permission);
 }
 
 /// Returns whether a leaf writes no events, so that it states none.

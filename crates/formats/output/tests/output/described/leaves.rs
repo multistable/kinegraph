@@ -122,6 +122,45 @@ fn a_leafs_fields_are_section_7s() {
     assert_eq!(stays, but(&["result", "untrusted", "timeout_seconds"]));
 }
 
+/// A leaf's description writes the values of §7's rows for whether the leaf asks a server and whether it stays: `server`, `stays`, `permissions`, and `events` of a leaf that stays, `result` and `timeout_seconds` of one that does not.
+///
+/// Scenario: a leaf that asks a server and finishes, and one that asks none and stays, are written.
+///
+/// Expected behavior:
+/// - the first writes `server` `true`, `stays` `false`, its permissions, none as `whoami` needs none, its result's schema and its time, and no `events`;
+/// - the second writes `server` `false`, `stays` `true`, no permission, its three events, and neither `result` nor `timeout_seconds`.
+#[test]
+fn a_leaf_writes_whether_it_asks_a_server_and_whether_it_stays() {
+    let finishes = serde_json::to_value(LeafDescription::new(whoami()).unwrap()).unwrap();
+    let stays = serde_json::to_value(LeafDescription::new(serve()).unwrap()).unwrap();
+
+    assert_eq!(
+        (
+            &finishes["server"],
+            &finishes["stays"],
+            &finishes["permissions"]
+        ),
+        (&json!(true), &json!(false), &json!([]))
+    );
+    assert_eq!(
+        (
+            &finishes["result"],
+            &finishes["timeout_seconds"],
+            finishes.get("events")
+        ),
+        (&json!("whoami.v1.json"), &json!(60), None)
+    );
+    assert_eq!(
+        (&stays["server"], &stays["stays"], &stays["permissions"]),
+        (&json!(false), &json!(true), &json!([]))
+    );
+    assert_eq!(stays["events"], json!(["ready", "heartbeat", "end"]));
+    assert_eq!(
+        (stays.get("result"), stays.get("timeout_seconds")),
+        (None, None)
+    );
+}
+
 /// The program's description writes the fields of §7's table that a server answers today, in its order.
 ///
 /// Scenario: the program's description is written, and its keys are compared with the first column of §7's program table.
@@ -250,9 +289,9 @@ fn a_leaf_error_is_its_reasons() {
     assert_eq!(written[1]["exit"], 4);
 }
 
-/// Each leaf's description passes the schema that the crate writes for it, and what `describe` gives passes its definition; the schema refuses a fourth example and a path that is no path.
+/// Each leaf's description passes the schema that the crate writes for it, and what `describe` gives passes its definition; the schema refuses a fourth example, a path that is no path, and what §7 rules out of a leaf that stays, of one that does not, and of one that asks no server.
 ///
-/// Scenario: the two leaves of the test are validated against `leaf.v1.json`, and each, and the program, under the name of what it describes, against `Described`; then a leaf is given a fourth example, and another a path with a capital letter.
+/// Scenario: the two leaves of the test are validated against `leaf.v1.json`, and each, and the program, under the name of what it describes, against `Described`; then a leaf is given a fourth example, and another a path with a capital letter; then the leaf that stays is given a `result` and a `timeout_seconds`, the leaf that does not stay is given `events` and loses its `result`, and the leaf that asks no server is given a permission.
 ///
 /// Expected behavior:
 /// - each passes;
@@ -279,9 +318,15 @@ fn each_leaf_description_passes_the_leaf_schema() {
         Ok(Vec::new())
     );
     let examples = json!(["a", "b", "c", "d"]);
+    let stays_with_a_result = with(&leaves[1], "", "result", Some(json!("whoami.v1.json")));
+    let events = Some(json!(["ready", "end"]));
+    let finishes_with_events = with(&leaves[0], "", "events", events);
     for planted in [
         with(&leaves[0], "", "examples", Some(examples)),
         with(&leaves[1], "", "path", Some(json!("Serve"))),
+        with(&stays_with_a_result, "", "timeout_seconds", Some(json!(60))),
+        with(&finishes_with_events, "", "result", None),
+        with(&leaves[1], "", "permissions", Some(json!(["read"]))),
     ] {
         assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
     }
