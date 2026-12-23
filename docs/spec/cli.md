@@ -55,7 +55,7 @@ Each of `next_actions` is a *next action*, an object with `command`, an invocati
 
 A line whose `ok` is `true` holds `result`, and neither `error` nor `fix`. A line whose `ok` is `false` holds `error` and `fix`, and no `result`.
 
-**A leaf that judges says `false` for a no.** `check` judges a document, `test` judges its scenarios, and `doctor` judges whether the program is ready to work where it runs (§8). Where what such a leaf judged did not pass, its line is a refusal, with what was found in `details`. So one field says whether a caller goes on, and a document that the check refuses is a refusal from the leaf that checks it as it is from the one that deploys it.
+**A leaf that judges says `false` for a no.** `check` judges a document, `test` judges its scenarios, `releases plan` judges the deployment that it plans, and `doctor` judges whether what it is given is ready to work with (§8). Where what such a leaf judged did not pass, its line is a refusal, with what was found in `details`. So one field says whether a caller goes on, and a document that the check refuses is a refusal from the leaf that checks it as it is from the one that deploys it.
 
 ## 3. The line's version, and a reader's two duties
 
@@ -113,7 +113,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `server_unreachable` | `transient` | no reply came within the time of §6, the connection failed, or something in front of the server answered `429`, `502`, `503` or `504` with no problem | `server`, and `why` |
 | `server_unverified` | `refused` | the server's certificate is not verified (§6) | `server` |
 | `leaf_timed_out` | `transient` | the leaf did not finish within the time that its description states (`timeout_seconds`, §7) | `timeout_seconds` |
-| `not_ready` | `generic` | a check of `doctor` failed (§8) | `checks`, each with its `id` and its `outcome`, and where it failed what it found, its fix and the invocation to run next |
+| `not_ready` | `generic` | a check of `doctor` failed (§8) | `count`, how many checks there are, and `checks`, each as §8 says |
 | `unchanged_retry` | `refused` | the program refuses the same invocation of a session as `usage` a third time, with the same refusal (§12) | `reason` and `fix`, those of the refusal that repeated |
 | `reply_unread` | `generic` | the server's reply is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
 | `document_refused` | `invalid_input` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
@@ -271,7 +271,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 |---|---|---|---|
 | `describe` | says what the program is, or what one leaf is | this page (§7) | r |
 | `docs [<page> [<section>]]` | prints the pages that the build was made from, with no server asked | these pages | r |
-| `doctor` | says whether this machine, this folder and the server that it names are ready to work with, check by check, with the fix for each fault | this page | r |
+| `doctor` | says whether the settings and the server that it is given are ready to work with, check by check, with the fix for each fault | this page | r |
 
 **The tree is bounded:** at most 30 first words and 60 leaves, which the census counts (§14).
 
@@ -279,7 +279,20 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 
 `test` reads each scenario that it is given, and checks the document that the scenario names, as scenario §6 says. Where a scenario does not fit, its document's refusal among the reasons, `test` rehearses none and is refused as `scenario_refused`. Then it rehearses each, and is refused as `not_passed` where one does not pass. Scenarios that name different documents are rehearsed alike, each against its own.
 
-`doctor` runs its checks in this order: this machine, this folder, and the settings file; then, where `--server` or `KINEGRAPH_SERVER` names a server, that the server answers, that it takes the credential, and that the space is there. Each check has an `id` and an `outcome`, which is `passed`, `failed` or `not_run`; one that failed says also what it found, what to do, and the invocation to run next. A check is `not_run` where an earlier check's failure leaves nothing for it to check, or where it asks a server and neither the option nor the variable names one. Where a check fails, `doctor` is refused as `not_ready`, with the list in `details`; where none fails, the same list is its result.
+`doctor` takes `--config` as `config check` takes it, and `--server` and `--space` as §6 says, and checks more the more it is given. It runs its checks in the order of this table:
+
+| `id` | Run where | What it checks | It fails where | `found` |
+|---|---|---|---|---|
+| `settings` | `--config` names a settings file | what `config check` checks of the file ([settings](settings.md) §1) | `config check` would be refused | |
+| `server` | `--server` or `KINEGRAPH_SERVER` names a server | that the server answers `GET /v1/describe` (API §2) | the program would be refused as `server_unreachable`, `server_unverified` or `reply_unread` | |
+| `store` | `server` passed | that the server reaches its store: `GET /readyz` (API §2) | the server answers `unavailable` | |
+| `build` | `server` passed | that the program is no newer than the server, by the `version` of each ([versions](versions.md) §4, §5) | the program's version is past the server's | `program` and `server`, the two versions |
+| `credential` | `server` passed | that the server takes what the program presents (§6): `whoami` (API §7.4) | the server answers a problem | `principal`, as `whoami` names it |
+| `space` | `credential` passed, and `--space` or `KINEGRAPH_SPACE` names a space | that the principal has a role in the space, by what `whoami` answered (principals §3) | it has none | `role`, the principal's in the space |
+
+A check is an object with its `id` and its `outcome`, which is `passed`, `failed` or `not_run`. One that was run holds `found`, what it read, where its row names keys for it and it read them. One that failed holds also `fix`, what to do; `reason`, where a leaf or a call that it asked refused: that refusal's reason, whose fix is then the check's; and `next`, a next action (§2), where a leaf shows the fault whole. One that was not run holds `why`: `not_given`, where what it runs on was not given, or `not_reached`, where a check that it rests on did not pass. `doctor` asks a server about a space only where one is given, so it is never refused as `no_space`.
+
+Where a check fails, `doctor` is refused as `not_ready`, whose details hold `count`, how many checks there are, and `checks`, the list; where none fails, the same two are its result. A change that gives `doctor` more to check adds its row to this table.
 
 ## 9. The rendering for a person
 
