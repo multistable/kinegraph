@@ -11,7 +11,7 @@ Each rule is numbered and ends with what holds it. Where that is a reader, the c
 
 ## The principles
 
-1. **One line, always.** Every invocation that asks for the line is answered with exactly one JSON object on standard output, and nothing else is written there; a leaf that stays writes a stream instead (§1). Held by a reader. The page's law is F1.
+1. **One line, or one stream.** Every invocation that asks for the line is answered with exactly one JSON object on standard output, and nothing else is written there; a leaf that stays writes a stream of them instead (§1). Held by a reader. The page's law is F1.
 2. **One form for a result and for a refusal.** A result carries `result`; a refusal carries `error` and `fix`; both carry `ok`, `command` and `next_actions` (§2). Held by a reader. The page's law is F3.
 3. **The answer names what to do next.** A next action is a literal invocation, made from what the program or a server found, never from a word as the caller wrote it (§2, §10). Held by a reader. The census's checks are *next actions after success* and *next actions run*.
 4. **Standard output is for a program.** A program never reads standard error for a value, and a leaf puts nothing on standard output but its line (§1). Held by a reader.
@@ -31,7 +31,7 @@ A credential is never an argument: it comes from a variable or a file, and is re
 13. **A call lands with its leaf.** A change that adds a call to the [API page](../../../docs/spec/api.md) adds its leaf to the tree of §8 in the same change, or adds the call to the list of calls that no hand makes (§14), with who makes it. Held by a reader. The census's check is *parity*.
 14. **A leaf lands with the lines that quote it.** A change to a leaf's path, its options or its arguments changes, in the same change, each page, hub and skill that quotes a `kinegraph` line of it, so that every quoted line runs as it is written. Held by a reader.
 15. **A screen lands after its leaves.** A screen of the web page shows and does nothing that a leaf does not, and is built once the leaves that it shows are in the tree. Held by a reader.
-16. **A leaf is its entry in the tree and a function.** The entry is what `describe <path>` gives (§7): its path, description, template, parameters, examples, effect, permissions, time limit, whether it asks a server, whether it stays, its events, and its reasons. The function takes the parsed arguments and returns an outcome. A leaf declares the effect of its plain form, and an option that makes the effect stronger declares its own, which the description says. Held by a reader. The census's check is *effects are declared*.
+16. **A leaf is its entry in the tree and a function.** The entry is what `describe <path>` gives (§7): its path, description, template, parameters, the name of its result's schema, examples, effect, permissions, time limit, whether it asks a server, whether it stays, its events, and its reasons. The function takes the parsed arguments and returns an outcome. A leaf declares the effect of its plain form, and an option that makes the effect stronger declares its own, which the description says. Held by a reader. The census's check is *effects are declared*.
 17. **A leaf that asks a server reaches it through the API alone,** as any other client does, and imports no context; so it can do nothing that another client could not. Where a crate goes is [`architecture`](../architecture/SKILL.md)'s. Held by a reader.
 
 ## When to read which reference
@@ -53,4 +53,4 @@ A credential is never an argument: it comes from a variable or a file, and is re
 - Each reason that it can meet is in a table of §5 or of the page that states the leaf, with its code, its details and `answers`.
 - Each next action that it gives runs as it is written.
 - Each page and guide that quotes the leaf quotes a line that runs.
-- `cargo xtask verify` prints nothing.
+- `cargo xtask verify` passes.
