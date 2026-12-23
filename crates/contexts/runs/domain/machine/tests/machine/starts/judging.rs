@@ -3,7 +3,7 @@
 
 use graphs::Name;
 use kinegraph_machine::judge_start;
-use runs::{Occurrence, RunId, StartRefusal, StartStep, Violation};
+use runs::{Occurrence, RunId, StartRefusal, StartStep, Started, Violation};
 use serde_json::{Value, json};
 
 use crate::{document, graph, now, reached, step, succeeded};
@@ -29,7 +29,7 @@ fn judged(
     graph: &check::Graph,
     trigger: Option<&str>,
     event: Value,
-) -> Result<Occurrence, StartRefusal> {
+) -> Result<Started, StartRefusal> {
     let trigger = trigger.map(|trigger| Name(trigger.to_owned()));
     judge_start(
         graph,
@@ -41,7 +41,7 @@ fn judged(
 }
 
 /// Returns the refusal at `step`, with `violation` where it is given.
-fn refused(step: StartStep, violation: Option<Value>) -> Result<Occurrence, StartRefusal> {
+fn refused(step: StartStep, violation: Option<Value>) -> Result<Started, StartRefusal> {
     Err(StartRefusal {
         step,
         violation: violation
@@ -49,9 +49,9 @@ fn refused(step: StartStep, violation: Option<Value>) -> Result<Occurrence, Star
     })
 }
 
-/// Returns the `started` of the run `r1` in the space `shop` from `start`, with `event` and `input`.
-fn started(event: Value, input: Value) -> Occurrence {
-    Occurrence::Started {
+/// Returns the start of the run `r1` in the space `shop` from `start`, with `event` and `input`.
+fn started(event: Value, input: Value) -> Started {
+    Started {
         run: RunId("r1".to_owned()),
         trigger: Name("start".to_owned()),
         event,
@@ -183,7 +183,7 @@ fn a_start_is_judged_by_the_trigger_that_it_names() {
         None,
     ));
     let from = |trigger: &str, event: Value| {
-        Ok(Occurrence::Started {
+        Ok(Started {
             run: RunId("r1".to_owned()),
             trigger: Name(trigger.to_owned()),
             event: event.clone(),
@@ -254,7 +254,7 @@ fn a_start_that_passes_becomes_the_started_of_its_run() {
         ))
     );
     assert_eq!(judged(&mapped, None, event.clone()), occurrence);
-    let stepped = step(&mapped, None, &occurrence.unwrap()).unwrap();
+    let stepped = step(&mapped, None, &Occurrence::Started(occurrence.unwrap())).unwrap();
     assert_eq!(reached(&stepped.state, "start"), &succeeded(&["main"]));
     assert_eq!(
         stepped.state.tokens.first().map(|token| &token.payload),

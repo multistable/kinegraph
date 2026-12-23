@@ -143,10 +143,10 @@ pub fn observed(ran: &Ran) -> Observed {
     }
 }
 
-/// Returns a run's status as the suite compares it.
+/// Returns a run's status as the suite compares it: a run that has not ended, `pending` or `running`, is [`RunSeen::Running`].
 fn status(status: &Status) -> RunSeen {
     match status {
-        Status::Running => RunSeen::Running,
+        Status::Pending | Status::Running => RunSeen::Running,
         Status::Completed {
             output,
             ended_at: _,

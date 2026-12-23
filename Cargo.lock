@@ -741,6 +741,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-kept-runs"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-graphs",
+ "kinegraph-runs",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-listen"
 version = "0.1.0-alpha.0"
 dependencies = [

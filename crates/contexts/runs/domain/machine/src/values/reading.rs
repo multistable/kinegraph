@@ -188,7 +188,7 @@ fn fields<const N: usize>(names: &[&str; N], values: [Option<Value>; N]) -> Map<
 #[cfg(test)]
 mod tests {
     use graphs::Name;
-    use runs::{Instant, Occurrence, RunId};
+    use runs::{Instant, Occurrence, RunId, Started};
     use serde_json::json;
 
     use super::node_sources;
@@ -223,13 +223,13 @@ mod tests {
         )
         .unwrap();
         let digest = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
-        let started = Occurrence::Started {
+        let started = Occurrence::Started(Started {
             run: RunId("r1".to_owned()),
             trigger: Name("start".to_owned()),
             event: json!({}),
             input: json!({}),
             space: "shop".parse().unwrap(),
-        };
+        });
         let now: Instant = "2026-12-21T09:30:00Z".parse().unwrap();
         let state = apply(&graph, &digest, None, &started, now).unwrap().state;
         let sources = node_sources(&graph, &state, &Name("b".to_owned()), now);
