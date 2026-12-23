@@ -116,10 +116,10 @@ fn a_page_holds_50_where_limit_is_left_out_and_its_bound_where_it_is_past_it() {
 
 /// An `after` not written as a workflow's name is no `next` that the server made.
 ///
-/// Scenario: `orders` was deployed in `shop`; `workflows` is asked past `Orders`, past an empty text, and past `orders--two`.
+/// Scenario: `orders` was deployed in `shop`; `workflows` is asked past `Orders`, past an empty text, and past `orders--two`; then past `Orders` of an adapter that answers that it is unavailable, and of one that answers that what it keeps cannot be read.
 ///
 /// Expected behavior:
-/// - each is `AfterNotMade`.
+/// - each is `AfterNotMade`, of the faulting adapters too, since `after` is read before what keeps the deployments is asked.
 #[test]
 fn an_after_not_written_as_a_workflow_s_name_was_not_made_by_the_server() {
     let adapter = deployed(&["orders"]);
@@ -129,6 +129,13 @@ fn an_after_not_written_as_a_workflow_s_name_was_not_made_by_the_server() {
             at_once(workflows(&adapter, &shop(), &body(None, Some(after)))).unwrap(),
             Err(NotListed::AfterNotMade),
             "{after:?}"
+        );
+    }
+    for fault in [Fault::Unavailable, Fault::Unreadable] {
+        let faulting = Keeping::with(fault);
+        assert_eq!(
+            at_once(workflows(&faulting, &shop(), &body(None, Some("Orders")))).unwrap(),
+            Err(NotListed::AfterNotMade)
         );
     }
 }
