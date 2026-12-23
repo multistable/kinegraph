@@ -285,7 +285,6 @@ fn a_beat_refused_for_good_cancels_the_work_and_ends_the_worker() {
         &desk,
         vec![
             ("take", jobs(&[job("k1", "shop.wait@1", None, None, &[])])),
-            ("take", jobs(&[]).late(Duration::from_secs(1))),
             ("beat", forbidden()),
         ],
     );
