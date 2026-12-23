@@ -138,7 +138,7 @@ impl Rule {
             }
             Self::UnknownReference => "Name one that is there, or state the one that is named.",
             Self::NoManifest => {
-                "Run `kinegraph kinds lock`, so that the lock file holds the manifest that the kind's code gives, and check again."
+                "Add the kind's manifest to the lock file and check again: its worker's program gives it when started with `--manifests`, and a provider's kind has its from the provider's catalogue, as the manifest page says."
             }
             Self::OwnKindManifest => "Take the manifest out of the lock file.",
             Self::Cycle => {

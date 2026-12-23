@@ -331,7 +331,7 @@
     {
       "rule": "no_manifest",
       "title": "The lock file holds no manifest of a kind with a namespace that the document names.",
-      "fix": "Run `kinegraph kinds lock`, so that the lock file holds the manifest that the kind's code gives, and check again.",
+      "fix": "Add the kind's manifest to the lock file and check again: its worker's program gives it when started with `--manifests`, and a provider's kind has its from the provider's catalogue, as the manifest page says.",
       "example": {
         "given": {
           "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"refund\", \"kind\": \"shop.refund@1\"}], \"edges\": [{\"from\": \"start\", \"to\": \"refund\"}]}"
