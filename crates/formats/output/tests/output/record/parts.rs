@@ -4,8 +4,8 @@
 use serde_json::{Value, json};
 
 use crate::record_values as values;
-use crate::record_values::written;
 use crate::schemas::{complaints_at, complaints_of_at, with};
+use crate::worker_values::written;
 
 /// Where the crate writes the schema of a record's parts.
 const SCHEMA: &str = "contracts/schemas/record.v1.json";

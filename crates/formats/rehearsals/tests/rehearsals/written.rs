@@ -3,8 +3,13 @@
 
 use serde_json::{Value, json};
 
-use crate::record_values::{self, written};
+use crate::record_values;
 use crate::rehearsal_values as values;
+
+/// Returns `value` written as JSON.
+fn written<T: serde::Serialize>(value: &T) -> Value {
+    serde_json::to_value(value).unwrap_or(Value::Null)
+}
 
 /// Returns the names of an object's members in the order in which it writes them, which two values that are equal as JSON need not share.
 fn members(value: &Value) -> Option<Vec<&str>> {

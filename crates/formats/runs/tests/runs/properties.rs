@@ -21,8 +21,8 @@ use proptest::sample::select;
 use proptest::test_runner::TestRunner;
 use serde_json::{Map, Value};
 
+use crate::calls::written;
 use crate::literals::read;
-use crate::shown::record_values::written;
 
 mod replies;
 

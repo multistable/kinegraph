@@ -13,8 +13,8 @@ use kinegraph_runs::{
 use serde_json::{Map, Value, json};
 
 use crate::calls::JOB;
+use crate::calls::written;
 use crate::literals::{ATTEMPT, TIMER, read};
-use crate::shown::record_values::written;
 
 /// The digest of the revision that the literal names.
 const REVISION: &str = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";

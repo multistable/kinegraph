@@ -5,8 +5,8 @@ use kinegraph_runs::SecretRead;
 use pointer::Pointer;
 use serde_json::json;
 
+use crate::calls::written;
 use crate::literals::read;
-use crate::shown::record_values::written;
 
 /// A read of a secret at the whole configuration is refused, whether it is built or read.
 ///

@@ -5,8 +5,8 @@ use found::Found;
 use kinegraph_output::{MalformedFound, generated};
 use serde_json::{Value, json};
 
-use crate::record_values::written;
 use crate::schemas::complaints_of_at;
+use crate::worker_values::written;
 
 /// Where the crate writes the schema of a problem.
 const SCHEMA: &str = "contracts/schemas/problem.v1.json";
