@@ -272,7 +272,8 @@ fn a_store_that_another_holds_is_in_use() {
 /// Scenario: two threads migrate one store whose file is missing, at once, each with a busy time of 10 s.
 ///
 /// Expected behavior:
-/// - each leaves 2, and the first that made the file found no version;
+/// - each leaves 2;
+/// - exactly one found no version or 0, the one that made the first move, and the other found a version from 1 to 2;
 /// - the store is at 2, with each table once.
 #[test]
 fn two_that_migrate_one_store_at_once_make_each_move_once() {
@@ -290,7 +291,13 @@ fn two_that_migrate_one_store_at_once_make_each_move_once() {
     for each in &both {
         assert!(matches!(each, Ok((_, 2))), "{both:?}");
     }
-    assert!(both.contains(&Ok((None, 2))), "{both:?}");
+    let first = (both.iter())
+        .filter(|each| matches!(each, Ok((None | Some(0), _))))
+        .count();
+    let after = (both.iter())
+        .filter(|each| matches!(each, Ok((Some(1..=2), _))))
+        .count();
+    assert_eq!((first, after), (1, 1), "{both:?}");
     let connection = opened(&path);
     assert_eq!(version(&connection), Ok(2));
     assert_eq!(tables(&connection), ["child", "parent", "unrelated"]);

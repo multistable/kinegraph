@@ -22,7 +22,7 @@ pub const BUSY: Duration = Duration::from_secs(10);
 pub struct Opened {
     /// The connection to the store, which the host hands on to the adapters.
     pub connection: Connection,
-    /// The version that the store was found at, or none where there was no store and it was made.
+    /// The version that the store was found at, or none where no file was there as it was reached and no move had been made of it: the store was made here. Where another made and moved it meanwhile, the version that the other left.
     pub found: Option<u32>,
     /// The version that the store was left at: the count of the moves.
     pub left: u32,
@@ -42,17 +42,33 @@ pub fn migrate(store: &Store, moves: &[&str], busy: Duration) -> Result<Opened, 
         Store::Sqlite { data } => data,
     };
     let refused = |fault| refusal(fault, path, server_version);
-    let (mut connection, there) = match open(path, busy) {
-        Ok(connection) => (connection, true),
-        Err(Fault::Missing) => (make(path, busy).map_err(refused)?, false),
+    let (mut connection, reached) = match open(path, busy) {
+        Ok(connection) => (connection, Reached::There),
+        Err(Fault::Missing) => (make(path, busy).map_err(refused)?, Reached::Missing),
         Err(fault) => return Err(refused(fault)),
     };
     let versions = forward(&mut connection, moves).map_err(refused)?;
     Ok(Opened {
         connection,
-        found: there.then_some(versions.found),
+        found: found(&reached, versions.found),
         left: versions.left,
     })
+}
+
+/// Whether a file was there as a store was reached.
+enum Reached {
+    /// A file was there, and was opened.
+    There,
+    /// No file was there, and one was made, or opened where another made it meanwhile.
+    Missing,
+}
+
+/// Returns the version that a store reached as `reached` was found at, where the moves found it at `at`: none where no file was there and no move had been made of it, since the store was made here; otherwise `at`, which is the version that another left where it made and moved the store meanwhile.
+const fn found(reached: &Reached, at: u32) -> Option<u32> {
+    match (reached, at) {
+        (Reached::Missing, 0) => None,
+        (Reached::There | Reached::Missing, _) => Some(at),
+    }
 }
 
 /// Returns the version of the store that a build of `moves` is at: their count, which a list of moves past 2³² − 1 does not reach.
@@ -108,4 +124,30 @@ pub fn refusal(fault: Fault, path: &Path, server_version: u32) -> StoreRefusal {
         Fault::Failed { said } => return StoreRefusal::Unreachable(StoreUnreachable { why: said }),
     };
     StoreRefusal::Refused(refused)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Reached, found};
+
+    /// A store is said to have been found at no version only where no file was there and no move had been made of it; otherwise at the version that the moves found.
+    ///
+    /// Scenario: the version found is asked for a file that was there and one that was missing, each where the moves found version 0 and version 1.
+    ///
+    /// Expected behavior:
+    /// - a file that was there was found at 0, and at 1;
+    /// - a file that was missing and at 0 was made here, and was found at no version;
+    /// - a file that was missing and at 1 was made and moved by another meanwhile, and was found at 1.
+    #[test]
+    fn a_store_is_found_at_no_version_only_where_it_was_made_here() {
+        assert_eq!(
+            [
+                found(&Reached::There, 0),
+                found(&Reached::There, 1),
+                found(&Reached::Missing, 0),
+                found(&Reached::Missing, 1),
+            ],
+            [Some(0), Some(1), None, Some(1)]
+        );
+    }
 }

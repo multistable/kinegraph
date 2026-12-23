@@ -8,7 +8,7 @@ use settings::Settings;
 /// Every move of the store, in their one order, each the text of its statements: a store's version is how many of them it holds, so the version of the store that this build is at is their count. Each context's tables stand in its adapter, which gives the move that makes them.
 pub(crate) const MOVES: &[&str] = &[releases_sqlite::MAKE_TABLES];
 
-/// Moves the store that `settings` name forward by [`MOVES`], and returns the leaf's result as one line of JSON: `left`, the version that the store was left at, and `found`, the version that it was found at, left out where there was no store and it was made.
+/// Moves the store that `settings` name forward by [`MOVES`], and returns the leaf's result as one line of JSON: `left`, the version that the store was left at, and `found`, the version that it was found at, left out where no file was there and no move had been made of it, since the store was made here; where another made and moved it meanwhile, `found` is the version that the other left.
 ///
 /// This object is the leaf's result, which the line carries as `result` once the program prints lines (command line §1).
 ///

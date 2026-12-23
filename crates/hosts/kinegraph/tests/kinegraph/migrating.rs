@@ -205,7 +205,7 @@ fn a_file_that_is_no_database_is_refused_as_no_store() {
 ///
 /// Expected behavior:
 /// - each exits 0, says nothing on standard error, and prints that it left 1;
-/// - one of them, at least, made the store, and prints no `found`;
+/// - exactly one prints no `found` or `found` 0, the one that made the first move, and the other prints `found` 1;
 /// - the file holds version 1.
 #[test]
 fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
@@ -220,12 +220,21 @@ fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
 
     let both = [start(), start()].map(|child| streams(&child.wait_with_output().unwrap()));
 
-    let made = ("{\"left\":1}\n".to_owned(), String::new(), Some(0));
     for (out, err, code) in &both {
         assert!(out.starts_with("{\"left\":1"), "{both:?}");
         assert_eq!((err.as_str(), *code), ("", Some(0)), "{both:?}");
     }
-    assert!(both.contains(&made), "{both:?}");
+    let mut found: Vec<_> = (both.iter())
+        .map(|(out, _, _)| {
+            let result: serde_json::Value = serde_json::from_str(out).unwrap();
+            result
+                .get("found")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0)
+        })
+        .collect();
+    found.sort_unstable();
+    assert_eq!(found, [0, 1], "{both:?}");
     assert_eq!(version(&data), 1);
 }
 
