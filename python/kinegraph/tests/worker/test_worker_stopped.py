@@ -75,12 +75,12 @@ def stopped(
 
     Where a line is given, the signal waits until the program has said it on its standard error;
     else it comes a tenth of a second after the call, or at the program's next call if that comes
-    first, a window in which a call that it should not ask is asked. Returns its status, what it
-    wrote on its standard output, and what it said on its standard error, each line by line. Its
-    waits end together within 3 seconds of the start, inside the test's own time: it fails the
-    test, and signals nothing, where the program has not made its first calls or said the line by
-    then, and fails it where the program has not ended by then after the signal. No way out of it
-    leaves the program running: one that has not ended is killed.
+    first, so that a call that the program asks then, whether it should or not, is asked before the
+    signal. Returns its status, what it wrote on its standard output, and what it said on its
+    standard error, each line by line. Its waits end together within 3 seconds of the start, inside
+    the test's own time: it fails the test, and signals nothing, where the program has not made its
+    first calls or said the line by then, and fails it where the program has not ended by then after
+    the signal. No way out of it leaves the program running: one that has not ended is killed.
     """
     with subprocess.Popen(
         program(tmp_path, PROGRAM, desk.address),
@@ -215,7 +215,7 @@ def test_a_take_said_to_wait_past_what_the_clock_holds_rests_until_the_stop(
 
     Scenario: a worker's first `take` is refused as `unavailable`, with a wait of 2^64 - 1
     seconds; the one that it asks at once holding nothing is answered with no job; and the
-    program is sent `SIGTERM` a tenth of a second later.
+    program is sent `SIGTERM` a tenth of a second later, or at a third `take` if one comes first.
 
     Expected behavior:
     - the program ends with status 0, and `run()` returns;
