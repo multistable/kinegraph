@@ -37,6 +37,8 @@ pub(crate) enum Fault {
     Normalised,
     /// It gives the parts back in the order in which they were first written.
     InOrderWritten,
+    /// It gives the parts back in the order of their kinds, and within a kind in the order in which they were first written.
+    KindThenWritten,
     /// It orders the parts of a kind by their names, not their places.
     ByName,
     /// It answers what changed after a number with each part whose `changed` is that number or greater.
@@ -51,6 +53,8 @@ pub(crate) enum Fault {
     OnlyAtNumber,
     /// It keeps the parts of the kinds `run`, `firings` and `tokens` alone.
     KnownKinds,
+    /// It keeps each part by its name alone, whatever its kind.
+    NameAlone,
     /// It takes a write numbered past the one that ended the run.
     PastEnd,
     /// It keeps a late write's parts after the run ended, each where its `changed` is greater than the one held, or where none is held.
@@ -230,7 +234,12 @@ impl Keeping {
             {
                 continue;
             }
-            let at = (part.kind.as_str().to_owned(), part.name.clone());
+            let kind = if self.has(Fault::NameAlone) {
+                String::new()
+            } else {
+                part.kind.as_str().to_owned()
+            };
+            let at = (kind, part.name.clone());
             let held = kept.parts.get(&at).map(|held| held.changed);
             if held.is_some_and(|held| held >= part.changed) && !self.has(Fault::LastWins) {
                 continue;
@@ -255,7 +264,9 @@ impl Keeping {
     /// Returns the record of `kept` after `after`, in the port's order or in its fault's.
     fn record(&self, kept: &Kept, after: Option<NonZeroU64>) -> KeptParts {
         let after = after.map_or(0, NonZeroU64::get);
-        let mut parts: Vec<PartText> = if self.has(Fault::InOrderWritten) {
+        let mut parts: Vec<PartText> = if self.has(Fault::InOrderWritten)
+            || self.has(Fault::KindThenWritten)
+        {
             kept.written
                 .iter()
                 .map(|at| kept.parts[at].clone())
@@ -266,7 +277,9 @@ impl Keeping {
         parts.retain(|part| {
             part.changed.get() > after || (self.has(Fault::AtLeast) && part.changed.get() == after)
         });
-        if !self.has(Fault::InOrderWritten) {
+        if self.has(Fault::KindThenWritten) {
+            parts.sort_by(|one, other| one.kind.as_str().cmp(other.kind.as_str()));
+        } else if !self.has(Fault::InOrderWritten) {
             let by_name = self.has(Fault::ByName);
             parts.sort_by(|one, other| {
                 let order = |part: &PartText| {
@@ -274,6 +287,7 @@ impl Keeping {
                     (
                         part.kind.as_str().as_bytes().to_vec(),
                         within.as_bytes().to_vec(),
+                        part.name.as_bytes().to_vec(),
                     )
                 };
                 order(one).cmp(&order(other))

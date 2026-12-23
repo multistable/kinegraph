@@ -7,7 +7,9 @@ use access::Space;
 use runs::RunId;
 use runs::record::{PartText, RecordWrite};
 
-use self::made::{Made, end, firing, made_up, numbered, pending, run_part, token, write};
+use self::made::{
+    Made, end, firing, made_up, numbered, pending, run_part, token, token_named, write,
+};
 use crate::{Keep, KeptParts, KeptRuns, NotKept, NotRead};
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.
@@ -25,7 +27,7 @@ pub enum Clause {
     NoKey,
     /// A key of 100,000 characters is kept, and names its run, and the same key with a character less names none.
     LongKey,
-    /// A record is read back as its parts' texts were written, byte for byte, in the order of their kinds and then of their places, each compared byte by byte, whatever the order in which they were written.
+    /// A record is read back as its parts' texts were written, byte for byte, in the order of their kinds, and then of their places, and then of their names, each compared byte by byte, whatever the order in which they were written.
     ReadBack,
     /// What changed after a number is each part whose `changed` is greater than it, with the record's number; after the record's number, or past it, no part.
     Update,
@@ -33,7 +35,7 @@ pub enum Clause {
     Ordered,
     /// A write after one that was lost keeps each part that it carries, those that the lost write changed among them.
     Lost,
-    /// A part of a kind that no build names is kept, and read back in its order, as any other.
+    /// A part of a kind that no build names is kept under its kind and its name, beside a part of another kind that has the same name, and read back in its order, as any other.
     UnknownPart,
     /// After the write that ends the run, a write numbered past it is refused and keeps nothing, one that is not changes nothing, and the start's key still names the run (law R4).
     Ended,
@@ -175,23 +177,36 @@ async fn no_key(adapter: &impl KeptRuns, space: &Space, made: &Made) -> Result<(
     same(&(named, shorter), &(Some(run("g")), None), clause)
 }
 
+/// Returns the two tokens at the first place, `t1` and `t9`, each added at 2, in their order.
+fn first_place() -> [PartText; 2] {
+    [token_named(0, "t1", 2), token(0, 2)]
+}
+
 /// Returns the parts of `a` after the write numbered 2, in their order.
 fn second() -> Vec<PartText> {
-    vec![
+    let mut parts = vec![
         firing("a", "[0]", 2),
         firing("a", "[]", 2),
         firing("a-b", "[]", 2),
         firing("b", "[]", 2),
         run_part("running", 2),
-        token(0, 2),
-    ]
+    ];
+    parts.extend(first_place());
+    parts
 }
 
-/// Holds the write numbered 2 of `a`, its parts out of their order, to [`Clause::ReadBack`], and the write numbered 3 and what changed after each number to [`Clause::Update`].
+/// Holds the write numbered 2 of `a`, its parts out of their order, kinds among each other and parts within each kind, two of one kind at one place among them, to [`Clause::ReadBack`], and the write numbered 3 and what changed after each number to [`Clause::Update`].
 async fn read_back(adapter: &impl KeptRuns, space: &Space) -> Result<(), Broken> {
-    let mut given = second();
-    given.reverse();
-    given.swap(0, 2);
+    let [t1, t9] = first_place();
+    let given = vec![
+        firing("b", "[]", 2),
+        t9,
+        run_part("running", 2),
+        firing("a", "[]", 2),
+        t1,
+        firing("a-b", "[]", 2),
+        firing("a", "[0]", 2),
+    ];
     writes(
         adapter,
         (space, "a"),
@@ -256,7 +271,7 @@ async fn ordered(adapter: &impl KeptRuns, space: &Space) -> Result<(), Broken> {
             run_part("running", 4),
         ],
     );
-    let fifth_whole = record(5, fifth(vec![run_part("running", 5), token(0, 2)]));
+    let fifth_whole = record(5, fifth(with_first_place(run_part("running", 5), Vec::new())));
     writes(adapter, (space, "a"), &five, Ok(()), clause).await?;
     for late in [&four, &five] {
         writes(adapter, (space, "a"), late, Ok(()), clause).await?;
@@ -286,7 +301,7 @@ async fn ordered(adapter: &impl KeptRuns, space: &Space) -> Result<(), Broken> {
         &(
             record(
                 7,
-                fifth(vec![run_part("running", 7), token(0, 2), token(1, 6)]),
+                fifth(with_first_place(run_part("running", 7), vec![token(1, 6)])),
             ),
             record(7, vec![run_part("running", 7), token(1, 6)]),
         ),
@@ -294,14 +309,23 @@ async fn ordered(adapter: &impl KeptRuns, space: &Space) -> Result<(), Broken> {
     )
 }
 
-/// Returns the parts of `a` after the write numbered 8, in their order, with the run's own fields `run`.
-fn eighth(run: PartText) -> Vec<PartText> {
-    let mut parts = fifth(Vec::new());
-    parts.extend([made_up(8), run, token(0, 2), token(1, 6)]);
+/// Returns `run`, then the two tokens at the first place, then `later`.
+fn with_first_place(run: PartText, later: Vec<PartText>) -> Vec<PartText> {
+    let mut parts = vec![run];
+    parts.extend(first_place());
+    parts.extend(later);
     parts
 }
 
-/// Holds the write numbered 8 of `a`, of a part of a kind that no build names, to [`Clause::UnknownPart`].
+/// Returns the parts of `a` after the write numbered 8, in their order, with the run's own fields `run`.
+fn eighth(run: PartText) -> Vec<PartText> {
+    let mut parts = fifth(Vec::new());
+    parts.push(made_up(8));
+    parts.extend(with_first_place(run, vec![token(1, 6)]));
+    parts
+}
+
+/// Holds the write numbered 8 of `a`, of a part of a kind that no build names, with the name of the run's own part, to [`Clause::UnknownPart`].
 async fn unknown_part(adapter: &impl KeptRuns, space: &Space) -> Result<(), Broken> {
     let clause = Clause::UnknownPart;
     writes(

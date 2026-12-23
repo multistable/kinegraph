@@ -137,11 +137,19 @@ pub(super) fn token(position: u64, changed: u64) -> PartText {
     }
 }
 
-/// Returns a part of a kind that no build names, whose text is no JSON, changed at `changed`.
+/// Returns the token at the position `position`, as [`token`] does, named `name` in place of its own: a part that stands at another's place among its kind, told apart from it by its name alone.
+pub(super) fn token_named(position: u64, name: &str, changed: u64) -> PartText {
+    PartText {
+        name: name.to_owned(),
+        ..token(position, changed)
+    }
+}
+
+/// Returns a part of a kind that no build names, whose text is no JSON, changed at `changed`: it has the name and the place of the run's own part, the empty text.
 pub(super) fn made_up(changed: u64) -> PartText {
     PartText {
         kind: PartKind::new("made_up".to_owned()),
-        ..part(&PartKind::RUN, "x", changed, "\u{feff}not { JSON")
+        ..part(&PartKind::RUN, "", changed, "\u{feff}not { JSON")
     }
 }
 
