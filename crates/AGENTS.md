@@ -28,6 +28,7 @@ Owns:
 - **row**: a folder of `crates/` whose crates import only from the rows below it.
 - **layer**: one of a context's six folders, from `api` down to `domain`.
 - **crate**: one package of the workspace, at its place.
+- **`KINEGRAPH_TEST_POSTGRES_URL`**: the address of a Postgres that the stores' suites may use for their tests. CI sets it for the member `crates` alone.
 
 ## Commands
 
