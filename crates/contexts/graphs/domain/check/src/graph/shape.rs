@@ -320,8 +320,8 @@ impl Retry {
         self.exhausted
     }
 
-    /// Returns how long a held firing waits for a person, in seconds: 259,200 where both leave
-    /// it out.
+    /// Returns how long a held firing waits for a person, in seconds:
+    /// [`HOLD_SECONDS_LEFT_OUT`](graphs::bounds::HOLD_SECONDS_LEFT_OUT) where both leave it out.
     #[must_use]
     pub fn hold_seconds(&self) -> u32 {
         self.hold_seconds
