@@ -282,8 +282,16 @@ fn each_place_is_the_one_that_section_2_gives() {
         let after = meaning.get(meaning.find("`source`")?..)?;
         Some(quoted(after).into_iter().skip(1).collect())
     };
-    let sources: Vec<String> = Source::ALL.map(Source::name).map(str::to_owned).to_vec();
-    let named: Vec<String> = Named::ALL.map(Named::name).map(str::to_owned).to_vec();
+    let sources: Vec<String> = Source::ALL
+        .iter()
+        .map(Source::name)
+        .map(str::to_owned)
+        .collect();
+    let named: Vec<String> = Named::ALL
+        .iter()
+        .map(Named::name)
+        .map(str::to_owned)
+        .collect();
 
     assert_eq!(places(CLI, "server"), Some(sources));
     assert_eq!(places(CLI, "space"), Some(named.clone()));

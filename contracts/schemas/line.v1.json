@@ -4237,7 +4237,7 @@
     },
     "Source": {
       "type": "string",
-      "description": "The place of command line §6's table that gave a server. The words that this build writes, of a set that a later build may add to: `option`: `--server`. `variable`: `KINEGRAPH_SERVER`. `default`: Neither: the address where a server in development listens.",
+      "description": "The place of command line §6's table that gave the server. The words that this build writes, of a set that a later build may add to: `option` `variable` `default`",
       "examples": [
         "option",
         "variable",
@@ -4270,7 +4270,7 @@
     },
     "Named": {
       "type": "string",
-      "description": "The place of command line §6's table that named a space: there is no default. The words that this build writes, of a set that a later build may add to: `option`: `--space`. `variable`: `KINEGRAPH_SPACE`.",
+      "description": "The place of command line §6's table that named the space: there is no default. The words that this build writes, of a set that a later build may add to: `option` `variable`",
       "examples": [
         "option",
         "variable"

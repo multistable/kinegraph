@@ -181,3 +181,32 @@ fn a_later_line_of_version_1_passes_the_schema() {
         assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
 }
+
+/// The reader reads past a place that this build does not know, and keeps its word.
+///
+/// Scenario: a result's line whose `server` names the place `config`, and one whose `space` names the place `file`, are read, and the first is written again.
+///
+/// Expected behavior:
+/// - each is read, the place kept as a place that this build does not know, by its word;
+/// - written again, the first holds `config` where it did.
+#[test]
+fn a_place_that_this_build_does_not_know_is_read_and_kept() {
+    let server = with(&result(), "/server", "source", Some(json!("config")));
+    let space = with(&result(), "/space", "source", Some(json!("file")));
+
+    let server = Line::read(&server.to_string()).unwrap();
+    let space = Line::read(&space.to_string()).unwrap();
+
+    assert_eq!(
+        server.server().map(|asked| &asked.source),
+        Some(&Source::Unknown("config".to_owned()))
+    );
+    assert_eq!(
+        space.space().map(|asked| &asked.source),
+        Some(&Named::Unknown("file".to_owned()))
+    );
+    assert_eq!(
+        serde_json::to_value(&server).unwrap()["server"]["source"],
+        "config"
+    );
+}
