@@ -66,7 +66,7 @@ fn formed(finding: Option<&Map<String, Value>>, given: Option<&Map<String, Value
 /// Scenario: each rule of `Rule::ALL` is written as JSON, and its name read back.
 ///
 /// Expected behavior:
-/// - there are thirty-two rules, and no name stands twice;
+/// - there are thirty-three rules, and no name stands twice;
 /// - each is written as the text of its name, which is lower-case words joined by `_`;
 /// - each name reads back as its rule, and a name that no rule has reads as none.
 #[test]
@@ -76,7 +76,7 @@ fn every_rule_is_written_by_its_own_name() {
     distinct.sort_unstable();
     distinct.dedup();
 
-    assert_eq!((names.len(), distinct.len()), (32, 32));
+    assert_eq!((names.len(), distinct.len()), (33, 33));
     for rule in Rule::ALL {
         let written = serde_json::to_value(rule).ok();
         assert_eq!(written, Some(Value::from(rule.name())));

@@ -16,6 +16,8 @@ pub(crate) const RULE_PATTERN: &str = "^[a-z]+(_[a-z]+)*$";
 pub enum Rule {
     /// The file is not JSON, or holds no value.
     NotJson,
+    /// A `\u` escape in the file writes half of a surrogate pair alone, which no Unicode text can hold.
+    NotUnicode,
     /// A number, a length, a depth or a count is outside the bounds that its page states.
     OutOfBounds,
     /// The file states a version of its format other than 1, the one version that the format has.
@@ -82,8 +84,9 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order of the list that is generated for every client.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 33] = [
         Self::NotJson,
+        Self::NotUnicode,
         Self::OutOfBounds,
         Self::WrongFormatVersion,
         Self::StatedTwice,
@@ -131,6 +134,7 @@ impl Rule {
     pub const fn name(self) -> &'static str {
         match self {
             Self::NotJson => "not_json",
+            Self::NotUnicode => "not_unicode",
             Self::OutOfBounds => "out_of_bounds",
             Self::WrongFormatVersion => "wrong_format_version",
             Self::StatedTwice => "stated_twice",

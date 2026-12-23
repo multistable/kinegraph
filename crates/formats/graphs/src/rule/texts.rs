@@ -11,6 +11,9 @@ impl Rule {
     pub const fn title(self) -> &'static str {
         match self {
             Self::NotJson => "The file is not JSON, or holds no value.",
+            Self::NotUnicode => {
+                "A `\\u` escape in the file writes half of a surrogate pair alone, which no Unicode text can hold."
+            }
             Self::OutOfBounds => {
                 "A number, a length, a depth or a count is outside the bounds that its page states."
             }
@@ -79,10 +82,17 @@ impl Rule {
 
     /// Returns the rule's fix: one sentence that says how what was found is mended.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one arm for each rule, which the compiler asks for, so the match grows with the list of rules"
+    )]
     pub const fn fix(self) -> &'static str {
         match self {
             Self::NotJson => {
                 "Write the file as JSON, mending what the finding's message says is wrong."
+            }
+            Self::NotUnicode => {
+                "Write both halves of the pair, one after the other, or the character itself."
             }
             Self::OutOfBounds => {
                 "Bring the value within the bounds that the page of the file's format states for its place."
@@ -167,6 +177,7 @@ impl Rule {
     pub const fn example(self) -> &'static str {
         match self {
             Self::NotJson => include_str!("../../rules/not_json.json"),
+            Self::NotUnicode => include_str!("../../rules/not_unicode.json"),
             Self::OutOfBounds => include_str!("../../rules/out_of_bounds.json"),
             Self::WrongFormatVersion => include_str!("../../rules/wrong_format_version.json"),
             Self::StatedTwice => include_str!("../../rules/stated_twice.json"),

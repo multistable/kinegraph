@@ -164,7 +164,7 @@ fn each_other_kind_of_error_is_told_in_its_own_sentence() {
 /// Scenario: a high half alone, a low half alone, and a high half followed by a character that is no low half are each parsed.
 ///
 /// Expected behavior:
-/// - each is refused with one finding at the whole file, which says that a text holds such an escape and that no Unicode text can hold it, and not that the file is not JSON.
+/// - each is refused with one finding at the whole file, `not_unicode`, which says that a text holds such an escape and that no Unicode text can hold it, and not that the file is not JSON.
 #[test]
 fn half_of_a_surrogate_pair_alone_is_refused() {
     let message = "A text in the file holds a \\u escape that writes half of a surrogate pair alone, which no Unicode text can hold.";
@@ -173,6 +173,7 @@ fn half_of_a_surrogate_pair_alone_is_refused() {
         assert_eq!(found.len(), 1, "{text}");
         assert_eq!(found[0].message, message, "{text}");
         assert_eq!(found[0].at.as_str(), "", "{text}");
+        assert_eq!(found[0].rule, Rule::NotUnicode, "{text}");
     }
 }
 

@@ -18,6 +18,23 @@
       }
     },
     {
+      "rule": "not_unicode",
+      "title": "A `\\u` escape in the file writes half of a surrogate pair alone, which no Unicode text can hold.",
+      "fix": "Write both halves of the pair, one after the other, or the character itself.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"\\ud800\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}]}"
+        },
+        "found": [
+          {
+            "rule": "not_unicode",
+            "of": "document",
+            "at": ""
+          }
+        ]
+      }
+    },
+    {
       "rule": "out_of_bounds",
       "title": "A number, a length, a depth or a count is outside the bounds that its page states.",
       "fix": "Bring the value within the bounds that the page of the file's format states for its place.",

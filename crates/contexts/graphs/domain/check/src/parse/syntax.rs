@@ -49,7 +49,7 @@ pub(crate) fn message(kind: &Kind) -> (Rule, String) {
         Kind::String(Text::InvalidUnicodeEscapeSequence(_)) => {
             let message = "A text in the file holds a \\u escape that writes half of a surrogate \
                            pair alone, which no Unicode text can hold.";
-            return (Rule::NotJson, message.to_owned());
+            return (Rule::NotUnicode, message.to_owned());
         }
         Kind::String(Text::UnterminatedStringLiteral) => "a text has no closing double quote",
         Kind::TrailingCommasNotAllowed => "a comma follows the last item of a list or an object",
