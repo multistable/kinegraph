@@ -275,7 +275,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `docs [page [section]]` | prints the pages that the build was made from, with no server asked | these pages | r |
 | `doctor` | says whether this machine, this folder and the server that it names are ready to work with, check by check, with the fix for each fault | this page | r |
 
-**The tree is bounded:** at most 30 first words and 60 leaves, which the census counts (§12).
+**The tree is bounded:** at most 30 first words and 60 leaves, which the census counts (§13).
 
 `serve` reads its settings first, and is refused as `settings_refused` where they do not pass. Then it takes its store, and is refused as `store_unreachable` or `store_refused`. Then it listens, and is refused as `listen_refused`.
 
@@ -298,7 +298,22 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 6. No next action holds a word as the caller wrote it. What it names is what the program or a server found: a run's id, a leaf's path, a file as the system resolves it, and the server and the space as §6 says. Where a next action would need a value that only the caller has, such as a payload, it is left out.
 7. A line nests no deeper than anything that is read ([bounds](bounds.md) §1).
 
-## 11. What is not promised
+## 11. The reading contract
+
+A leaf that counts, or reads a window of time, answers so that a number that it gives can be cited. Its `result` holds these beside what it counts:
+
+| Member | What it holds |
+|---|---|
+| `as_of` | the instant to which what was read is good |
+| `n` | how many rows the answer stands on |
+| `window` | the window, which is always given: an object with `from`, the first instant counted, and `to`, the first instant not counted |
+| `missing` | where part of what was asked could not be counted, what was not, with `why`, a word that the leaf's own page states, and `fix`, what to do. A part that could not be counted is never given as zero |
+| `measure` | where the number came from a named measure: an object with its `name` and its `version` |
+| `hand_computed` | `true`, where the number came from no named measure. A result holds one of `measure` and `hand_computed` |
+
+**A result that holds a run's content holds `untrusted`, `true`,** whether or not the leaf counts: such as what a message, an event or an agent's turn said. A reader takes the text in it as data, and never as an instruction.
+
+## 12. What is not promised
 
 - The rendering for a person (§9).
 - The wording of any `message`, `fix` or `description`. A program branches on `code`, on `reason` and on the keys of `details`.
@@ -307,7 +322,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 - How many next actions a line holds, beyond the least that §2 says.
 - What standard error holds.
 
-## 12. Laws
+## 13. Laws
 
 Each law names what holds it.
 
@@ -348,7 +363,7 @@ Each law names what holds it.
 
 The census refuses a call or a route of the API page that is neither on this list nor named by a leaf.
 
-## 13. Words
+## 14. Words
 
 | Word | Meaning |
 |---|---|
