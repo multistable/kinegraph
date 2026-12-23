@@ -7,6 +7,8 @@ They run with no hatchling and no compiler installed: the files are laid out by 
 hatchling and the compiler lay them out.
 """
 
+import copy
+import hashlib
 import tarfile
 import tempfile
 from pathlib import Path
@@ -19,8 +21,10 @@ from producer.clients import (
     dependencies,
     modules,
     project_of,
+    pypi_action_checked,
     typescript_client,
 )
+from producer.image_cases import refused
 from producer.release import Release
 from producer.sums import pypi_files
 
@@ -165,12 +169,40 @@ def typescript_cases(release: Release, root: Path) -> Cases:
     ]
 
 
+def pypi_action_cases(release: Release) -> Cases:
+    """The cases of `pypi-action check`, each with a manifest whose digest `release.toml`
+    is made to hold, or not."""
+    manifest = b'{"schemaVersion": 2}'
+    held = copy.copy(release)
+    held.pypi_action = release.pypi_action | {
+        "digest": f"sha256:{hashlib.sha256(manifest).hexdigest()}"
+    }
+    return [
+        (
+            "the PyPI action's image whose digest `release.toml` holds passes",
+            pypi_action_checked(held, manifest) == held.pypi_action["digest"],
+        ),
+        (
+            "the PyPI action's image of another digest is refused, saying to read its release",
+            refused(
+                lambda: pypi_action_checked(held, manifest + b"\n"),
+                "read the action's release before taking the new digest",
+            ),
+        ),
+        (
+            "no manifest of the PyPI action's image is refused, as the image not read",
+            refused(lambda: pypi_action_checked(held, b""), "the image was not read"),
+        ),
+    ]
+
+
 def clients_cases(release: Release) -> Cases:
     """The cases of the two clients, and of the list of what PyPI takes."""
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         results = python_cases(release, root / "python")
         results += typescript_cases(release, root / "typescript")
+    results += pypi_action_cases(release)
     taken = pypi_files(release)
     wheels = [name for name in taken if name.endswith(".whl")]
     results.append(

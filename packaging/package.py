@@ -111,7 +111,7 @@ from producer.archives import archive
 from producer.bills import boms, notices_cover
 from producer.binaries import meets_tags
 from producer.cases import self_check
-from producer.clients import python_client, typescript_client
+from producer.clients import pypi_action_checked, python_client, typescript_client
 from producer.image import build as image_build
 from producer.image import docker, head
 from producer.image import fetch as image_fetch
@@ -143,6 +143,8 @@ def clients(release: Release, args: argparse.Namespace) -> None:
             print(written)
     elif args.command == "typescript-client":
         print(typescript_client(release, args.emitted, args.out))
+    elif args.command == "pypi-action" and args.name == "check":
+        print(pypi_action_checked(release, sys.stdin.buffer.read()))
     elif args.command == "pypi-action":
         print(release.pypi_action[args.name])
     elif args.command == "client-file":
@@ -240,7 +242,7 @@ def commands_of() -> argparse.ArgumentParser:
     typed = commands.add_parser("typescript-client")
     typed.add_argument("--emitted", required=True, type=Path)
     typed.add_argument("--out", required=True, type=Path)
-    commands.add_parser("pypi-action").add_argument("name", choices=["image", "digest"])
+    commands.add_parser("pypi-action").add_argument("name", choices=["image", "digest", "check"])
     commands.add_parser("client-file").add_argument("name", choices=list(CLIENT_FILES))
     commands.add_parser("pypi-files")
     commands.add_parser("npm-files")

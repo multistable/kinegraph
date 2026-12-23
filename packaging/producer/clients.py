@@ -12,6 +12,7 @@ that its `pyproject.toml` states. The TypeScript client is the JavaScript and th
 declarations that the compiler emits from its source, packed as npm reads a package.
 """
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -239,3 +240,23 @@ def typescript_client(release: Release, emitted: Path, out: Path) -> Path:
                 sys.exit(f"package.py: `{path}` is missing, and the client exports `./{name}`.")
             files.append((path.name, path.read_bytes(), 0o644))
     return tar_gz(out / release.client_files()[2], "package", files)
+
+
+def pypi_action_checked(release: Release, manifest: bytes) -> str:
+    """The digest of `manifest`, what `skopeo inspect --raw` gives for the image of the
+    action that uploads to PyPI, refused unless it is the digest that `release.toml`
+    holds. Empty input is refused for itself: no image was read, and nothing is said of
+    its digest."""
+    image, held = release.pypi_action["image"], release.pypi_action["digest"]
+    if not manifest:
+        sys.exit(
+            f"package.py: standard input holds nothing, where `skopeo inspect --raw` writes "
+            f"the manifest of `{image}`: the image was not read, and skopeo's lines above say why."
+        )
+    found = f"sha256:{hashlib.sha256(manifest).hexdigest()}"
+    if found != held:
+        sys.exit(
+            f"package.py: the image `{image}` is `{found}`, and `packaging/release.toml` "
+            f"holds `{held}`: read the action's release before taking the new digest."
+        )
+    return found
