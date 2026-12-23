@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a violation's `expected` keeps of what serde expected: serde's own words, read from serde's own readers and `serde_derive`'s at the version that `Cargo.lock` pins, and the library's own words for every other text, a reader's written by hand among them.
+//! What a violation's `expected` keeps of what serde expected: serde's own words, read from serde's own readers and `serde_derive`'s at the version that `Cargo.lock` pins, and the library's own words for every other text, a reader's written by hand among them; and the whole number that the reader reads of a double past 2^53.
 
 use std::collections::BTreeMap;
 use std::ffi::CString;
@@ -451,5 +451,33 @@ fn a_text_of_no_shape_of_serdes_is_said_in_the_librarys_own_words() {
     assert_eq!(
         expected::<Dashed>(&more),
         Some(format!("{OWN_READER}{INSIDE}"))
+    );
+}
+
+/// A double of no fraction past 2^53 is read as the whole number of 64 bits that it is, and one past those whole numbers as a double.
+///
+/// Scenario: the reader reads into a JSON value the texts `1e19`, `9007199254740993.0`, `-9.0e18` and `1.8446744073709552e19`, each of which `serde_json` holds as a double.
+///
+/// Expected behavior:
+/// - `1e19` is the whole number 10000000000000000000, of no sign;
+/// - `9007199254740993.0` is 9007199254740992, the whole number that its double rounded it to;
+/// - `-9.0e18` is the whole number -9000000000000000000, with a sign;
+/// - `1.8446744073709552e19`, which is 2 to the 64th, past every whole number of 64 bits, is read as a double.
+#[test]
+fn a_double_of_no_fraction_past_2_to_the_53rd_is_read_as_its_whole_number() {
+    let read_of = |text: &str| read::<Value>(&serde_json::from_str(text).unwrap()).unwrap();
+
+    assert_eq!(read_of("1e19"), Value::from(10_000_000_000_000_000_000_u64));
+    assert_eq!(
+        read_of("9007199254740993.0"),
+        Value::from(9_007_199_254_740_992_u64)
+    );
+    assert_eq!(
+        read_of("-9.0e18"),
+        Value::from(-9_000_000_000_000_000_000_i64)
+    );
+    assert_eq!(
+        read_of("1.8446744073709552e19"),
+        Value::from(18_446_744_073_709_551_616.0_f64)
     );
 }
