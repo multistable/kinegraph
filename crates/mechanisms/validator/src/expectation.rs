@@ -3,7 +3,6 @@
 //! not met, each said once, in words of our own: the one text that describes each wherever a
 //! value is validated. A kind found is said in the words of its type.
 
-use found::Found;
 use serde_json::Value;
 
 use crate::Unmet;
@@ -61,9 +60,6 @@ impl Unmet {
     /// ```
     #[must_use]
     pub fn found_in_words(&self) -> Option<&'static str> {
-        if self.found == Found::Missing {
-            return None;
-        }
         word(&self.found.to_string())
     }
 }
