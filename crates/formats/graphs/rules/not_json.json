@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1,}"
+  },
+  "found": [
+    {
+      "rule": "not_json",
+      "of": "document",
+      "at": ""
+    }
+  ]
+}

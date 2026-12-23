@@ -8,7 +8,7 @@
 use std::borrow::Cow;
 
 use access::Whoami;
-use graphs::{Document, LockFile, Manifest};
+use graphs::{Document, LockFile, Manifest, Rule};
 use rehearsals::{Rehearsed, Scenario, ScenarioRefusal};
 use runs::{Beat, BeatReply, SecretNotFound, Settle, SettleReply, Take, TakeReply, record};
 use schemars::transform::RecursiveTransform;
@@ -34,7 +34,7 @@ impl Generated {
     }
 }
 
-/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, but the last: the reasons themselves, as the server answers them.
+/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
     vec![
@@ -86,7 +86,27 @@ pub fn generated() -> Vec<Generated> {
             path: "contracts/reasons.json",
             text: format!("{:#}\n", json!(Reasons::all())),
         },
+        Generated {
+            path: "contracts/rules.json",
+            text: format!("{:#}\n", rules()),
+        },
     ]
+}
+
+/// Returns the rules of the check's findings (types §3), under `items`, each in the order of [`Rule::ALL`] with its name, `rule`, its `title`, its `fix` and its `example`, as the format holds them. An example that is not JSON is null, which the format's tests refuse.
+fn rules() -> Value {
+    let items: Vec<Value> = Rule::ALL
+        .into_iter()
+        .map(|rule| {
+            json!({
+                "rule": rule,
+                "title": rule.title(),
+                "fix": rule.fix(),
+                "example": serde_json::from_str::<Value>(rule.example()).ok(),
+            })
+        })
+        .collect();
+    json!({ "items": items })
 }
 
 /// The worker's three calls, which one file states: the body of each and its reply, each under `$defs`, where a reader takes the one that it reads or writes. The details of `secret.not_found`, which a worker's library writes as a failure's, stand under `$defs` too, and in no call.

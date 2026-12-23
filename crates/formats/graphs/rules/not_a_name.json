@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"Example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}]}"
+  },
+  "found": [
+    {
+      "rule": "not_a_name",
+      "of": "document",
+      "at": "/name"
+    }
+  ]
+}
