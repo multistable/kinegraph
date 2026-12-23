@@ -152,7 +152,7 @@ A scenario with no `expect` has no difference to find. It is rehearsed to see wh
 1. no value can be read from its file, as the check reads one (§1, [bounds](bounds.md) §1), and then the refusal carries the check's findings of the file; or it is not the object that §1 states, or a field holds what this page does not allow there;
 2. its document cannot be read, or the check refuses it, and then the refusal carries the check's findings;
 3. it names no trigger where the document has several, or one that the document does not have;
-4. a stand-in is for a node that the document does not have, or for one that takes none; is an effect's where its node stays open, or the other way round; names a port that the node does not have; or holds a payload that does not pass its port's schema (§2);
+4. a stand-in is for a node that the document does not have, or for one that takes none; is an effect's where its node stays open, or the other way round; names a port that the node does not have; or holds a payload that does not pass its port's schema, or an `error` that names an error type that an attempt of its node cannot fail with, or that holds details that do not pass (§2, errors §5);
 5. an expectation names a node, a port or a message edge that the document does not have.
 
 An arrival is held to nothing but its form, since the run judges it (§3).
