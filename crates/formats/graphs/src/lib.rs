@@ -18,7 +18,7 @@ mod value;
 pub use digest::{Digest, NotADigest};
 pub use document::{Document, Edge, Exhausted, Join, MessageEdge, Node, OnError, Retry};
 pub use errors::{AnotherAttempt, EngineErrorType, FailsAnAttempt};
-pub use finding::Finding;
+pub use finding::{Finding, Location};
 pub use format::One;
 pub use guard::{
     Affix, AgainstLiteral, Comparand, Guard, GuardExpression, Joined, Lang, Match, Membership,

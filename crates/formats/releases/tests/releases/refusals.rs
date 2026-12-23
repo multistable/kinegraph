@@ -15,6 +15,7 @@ pub(crate) fn refusals() -> Vec<Refusal> {
     };
     let finding = || Finding {
         at: Pointer::root().key("nodes"),
+        location: None,
         message: "Give `nodes` a list of nodes.".to_owned(),
     };
     let kind = || KindAndVersion("shop.refund@1".to_owned());

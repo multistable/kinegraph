@@ -62,6 +62,7 @@ fn a_revision_read_back_is_made_again_under_its_digest() {
                 workflows: vec![refunds.workflow.clone()],
                 finding: Finding {
                     at: "".parse().unwrap(),
+                    location: None,
                     message: "The file is not JSON: U+FEFF stands outside its texts in double quotes, where JSON writes only ASCII.".to_owned(),
                 },
             }],

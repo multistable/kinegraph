@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the checks share: a text parsed as a file's, and the findings that refuse one.
 
-use kinegraph_check::{Finding, Location, parse};
+use graphs::{Finding, Location};
+use kinegraph_check::parse;
 use pointer::Pointer;
 
 /// The name of the file that each text is given as.

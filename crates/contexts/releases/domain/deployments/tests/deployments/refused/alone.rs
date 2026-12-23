@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The second stage, `alone`: each document checked beside its manifests (deployments §3, §8), and what a deployment makes where it passes.
 
-use check::parse;
-use graphs::{Finding, WorkflowName};
-use kinegraph_deployments::{Given, Live, Revision, deploy, make};
+use check::{LockFile, check, parse};
+use graphs::WorkflowName;
+use kinegraph_deployments::{Given, Live, Revision, Stated, deploy, make};
 use releases::{AloneReason, Refusal};
 use serde_json::{Value, json};
 
@@ -211,7 +211,7 @@ fn a_kept_text_that_the_parse_refuses_now_is_refused_at_alone() {
             .into_iter()
             .map(|finding| AloneReason::DocumentRefused {
                 workflows: one("refunds"),
-                finding: Finding::from(finding),
+                finding,
             }),
     );
     assert_eq!(refused, at_alone(reasons));
@@ -239,4 +239,33 @@ fn a_deployment_that_passes_makes_what_make_makes() {
     let made = deploy(&stated, &space, &[]);
 
     assert_eq!(made, Ok(make(&space, revisions)));
+}
+
+/// A deployment's finding of a document has no file, line or column, though the check read the document as a file's text (types §3, deployments §2).
+///
+/// Scenario: a deployment states `alpha`, which has an edge to a node that it does not have, parsed as the text of the file `flows/alpha.json`.
+///
+/// Expected behavior:
+/// - the check of that text alone gives each finding a place in the file;
+/// - the deployment is refused at `alone` with the findings of `alpha`, each with its `at` and its message and no place in a file.
+#[test]
+fn a_deployment_s_finding_of_a_document_has_no_place_in_a_file() {
+    let text = astray("alpha").to_string();
+    let as_a_file = parse(&text, Some("flows/alpha.json")).unwrap();
+    let stated = Given {
+        stated: vec![Stated::Document(as_a_file.clone())],
+        manifests: Vec::new(),
+    };
+
+    let refused = judged(&stated, &[]);
+
+    let placed = check(&as_a_file, &LockFile::empty()).unwrap_err();
+    assert!(placed.iter().all(|finding| finding.location.is_some()));
+    let reasons = (findings(&astray("alpha"), &[]).into_iter())
+        .map(|finding| AloneReason::DocumentRefused {
+            workflows: one("alpha"),
+            finding,
+        })
+        .collect();
+    assert_eq!(refused, at_alone(reasons));
 }

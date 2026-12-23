@@ -95,8 +95,9 @@
 //! manifests so judged, which holds each kind and version once, or names each given more than
 //! once. [`named`] reads a document's workflow's name and the kind of each of its nodes, with its
 //! version, by their forms alone, judging nothing; not the kinds that a configuration lists in a
-//! field that its kind's manifest marks `node_kinds`. A [`Finding`] becomes a
-//! deployment's, `graphs::Finding`, with no file, line or column (types §3).
+//! field that its kind's manifest marks `node_kinds`. A finding is the
+//! format's, `graphs::Finding`, its place in a file the format's `graphs::Location`; a deployment's
+//! has none (types §3).
 //! [`NODE_FIELDS`] and [`RUN_FIELDS`] state once the fields at which a node is read and the keys
 //! of the run, in document §4's order, by which the check judges a read and the machine builds
 //! what a run's expressions read, and [`positions`] where each value of a node and the output
@@ -121,7 +122,6 @@ mod structure;
 
 pub use check::check;
 pub use digest::digest;
-pub use findings::{Finding, Location};
 pub use forms::reads::{NODE_FIELDS, RUN_FIELDS};
 pub use graph::positions;
 pub use graph::{

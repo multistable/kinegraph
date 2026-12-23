@@ -7,6 +7,7 @@ mod syntax;
 
 use std::collections::BTreeMap;
 
+use graphs::{Finding, Location};
 use jsonc_parser::ast::{Array, Object, Value as Tree};
 use jsonc_parser::common::Ranged;
 use jsonc_parser::{CollectOptions, ParseOptions};
@@ -14,7 +15,6 @@ use pointer::{Pointer, Step, array_index};
 use serde_json::{Map, Value};
 
 use self::lines::Lines;
-use crate::findings::{Finding, Location};
 use crate::scan;
 
 /// JSON as RFC 8259 writes it: every allowance of the parser is off.

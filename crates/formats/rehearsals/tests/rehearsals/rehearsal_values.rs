@@ -271,10 +271,12 @@ pub(crate) fn refusals() -> [ScenarioRefusal; 6] {
             findings: vec![
                 Finding {
                     at: pointer("/stand_ins/refund"),
+                    location: None,
                     message: "The key \"refund\" is named a second time in this object.".to_owned(),
                 },
                 Finding {
                     at: pointer("/expect/status"),
+                    location: None,
                     message: "The key \"status\" is named a second time in this object.".to_owned(),
                 },
             ],
@@ -293,6 +295,7 @@ pub(crate) fn refusals() -> [ScenarioRefusal; 6] {
             at: pointer("/document"),
             findings: vec![Finding {
                 at: pointer("/nodes/0/kind"),
+                location: None,
                 message: "The kind `shop.refnud@1` is not in the lock file.".to_owned(),
             }],
         }),

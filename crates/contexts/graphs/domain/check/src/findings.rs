@@ -4,45 +4,11 @@
 //! fields, each of which adds a finding where a field is not of its form, and refuses it (document
 //! §7, 1; manifest §7, 1).
 
-use graphs::Name;
+use graphs::{Finding, Name};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use crate::parse::Parsed;
-
-/// What the check reports of a file that it refuses: where, and what is wrong.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Finding {
-    /// The value that the finding is of.
-    pub at: Pointer,
-    /// Where the file writes it; none where the text is no file's.
-    pub location: Option<Location>,
-    /// What is wrong, in one sentence.
-    pub message: String,
-}
-
-/// A deployment's finding: where and what, with no file, line or column, since a deployment gives
-/// its documents and its manifests in a request (types §3, deployments §2).
-impl From<Finding> for graphs::Finding {
-    fn from(finding: Finding) -> Self {
-        Self {
-            at: finding.at,
-            message: finding.message,
-        }
-    }
-}
-
-/// Where a file writes something: its line and its column, each counted from 1, the column in
-/// code points.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Location {
-    /// The file's name, as the check was given it.
-    pub file: String,
-    /// The line, from 1.
-    pub line: usize,
-    /// The column, from 1, in code points.
-    pub column: usize,
-}
 
 /// What refuses a value that the check judged. Only [`Findings::add`] makes one, so a refusal
 /// always stands beside the finding that says why.
@@ -128,7 +94,7 @@ impl Findings {
         self.found.is_empty()
     }
 
-    /// Returns the findings, each located in `parsed`, in the order of the places that they
+    /// Returns the findings, as the format publishes them, each located in `parsed`, in the order of the places that they
     /// point at as the file writes them, and then by message as text (types §3). A finding
     /// equal to the one before it is dropped, so that a fault that two judgments meet has one.
     pub(crate) fn located(self, parsed: &Parsed) -> Vec<Finding> {

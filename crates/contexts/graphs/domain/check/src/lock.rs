@@ -27,14 +27,14 @@ pub(crate) mod schemas;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use graphs::{Digest, Example, KindAndVersion, KindName, KindVersion};
+use graphs::{Digest, Example, Finding, KindAndVersion, KindName, KindVersion};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use self::effect::Schemas;
 use crate::check::list;
 use crate::digest::digest;
-use crate::findings::{Finding, Findings, Object};
+use crate::findings::{Findings, Object};
 use crate::parse::Parsed;
 
 /// A kind's name and its version: what a lock file holds a manifest by, and a graph its

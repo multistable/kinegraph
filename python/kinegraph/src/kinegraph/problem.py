@@ -168,13 +168,19 @@ class Violation(Model):
 
 
 class Finding(Model):
-    """One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of, and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).
+    """One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of; `file`, `line` and `column`, where the check read a file; and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).
 
-    The check's own finding is this one with its place in a file, `file`, `line` and `column`, where it read one. A finding of a deployment has no such place, since a deployment gives its documents and its manifests in a request (types §3, deployments §2).
+    A finding of a deployment has no file, line or column, since a deployment gives its documents and its manifests in a request (types §3, deployments §2).
     """
 
     at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
     """A JSON Pointer (RFC 6901) into the document, the manifest, the lock file or the scenario that the finding is of."""
+    file: str | None = None
+    """The file's name, as the check was given it."""
+    line: Annotated[int | None, Field(ge=1)] = None
+    """The line, from 1."""
+    column: Annotated[int | None, Field(ge=1)] = None
+    """The column, from 1, in code points."""
     message: str
     """One sentence that says what is wrong, and the mend where a page states one."""
 

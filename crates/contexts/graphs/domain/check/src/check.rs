@@ -5,12 +5,12 @@
 use std::collections::BTreeMap;
 
 use graphs::bounds::MOST_LABEL_CHARACTERS;
-use graphs::{Join, KindAndVersion, KindName, KindVersion, Name, OnError, WorkflowName};
+use graphs::{Finding, Join, KindAndVersion, KindName, KindVersion, Name, OnError, WorkflowName};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use crate::digest::digest;
-use crate::findings::{Finding, Findings, Object, Refused};
+use crate::findings::{Findings, Object, Refused};
 use crate::forms::{self, grouped, guard, optional, reads};
 use crate::graph::{Edge, Graph, Guard, Node, Shape};
 use crate::kinds::{Carried, Checked, Core, Judged, Ports, carried};

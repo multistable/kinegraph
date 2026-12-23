@@ -210,13 +210,21 @@ fn manifests(given: &Given) -> (Vec<Manifest>, Vec<GivenReason>, Vec<GivenReason
                         .map(|finding| GivenReason::ManifestRefused {
                             workflows: Vec::new(),
                             kind: kind.clone(),
-                            finding: Finding::from(finding),
+                            finding: unplaced(finding),
                         }),
                 );
             }
         }
     }
     (taken, unasked, refused)
+}
+
+/// Returns `finding` as a deployment's: where and what, with no file, line or column, since a deployment gives its documents and its manifests in a request, whatever text the check read them from (types §3, deployments §2).
+fn unplaced(finding: Finding) -> Finding {
+    Finding {
+        location: None,
+        ..finding
+    }
 }
 
 /// Returns the revision of each workflow found, its document checked beside `lock_file`, or a kept revision's beside its own manifests; or `document_refused` for each finding, by the workflows' names, those that name none after, in the order given; or that a kept revision was kept astray: where its document parses and does not name its workflow, by another name or none readable, before it is checked, or where its texts pass the check and make another digest.
@@ -261,7 +269,7 @@ fn alone(lock_file: &LockFile, found: &[Found<'_>]) -> Result<Vec<Revision>, Unm
                 let reasons = (findings.into_iter())
                     .map(|finding| AloneReason::DocumentRefused {
                         workflows: workflow.iter().cloned().collect(),
-                        finding: Finding::from(finding),
+                        finding: unplaced(finding),
                     })
                     .collect();
                 refused.push((workflow, reasons));
