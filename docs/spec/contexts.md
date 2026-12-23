@@ -46,7 +46,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | agent | the repository, in [`AGENTS.md`](../../AGENTS.md), and the [command line](cli.md), [API](api.md), [document](document.md) and [types](types.md) pages | the plain sense: a program that a model drives, such as one that reads the program's line or a server's problem, or one that works in this repository |
 | answer | runs | what a person gives an approval or a held firing |
 | answer | runs | not said of what an attempt's work gives back: its **result** |
-| answer | rehearsals | the plain sense: what a stand-in gives in place of the world |
+| answer | rehearsals | the plain sense: what a stand-in gives in place of a node's work: how an attempt ends, or what a process or a called run emits ([scenario](scenario.md) §2). A message and an answer are arrivals (scenario §3) |
 | answer | the program, on the [API](api.md) and [command line](cli.md) pages | not said of what a server gives back: its **reply** |
 | arrival | runs | whatever reaches a run with an id of its sender's making: a message or an emission |
 | arrival | rehearsals | what a scenario has reach the run at a stated time: a message, a person's answer or a request to stop |
