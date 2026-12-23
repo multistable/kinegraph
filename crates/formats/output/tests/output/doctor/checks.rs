@@ -231,75 +231,29 @@ fn the_checks_are_every_check_in_order() {
 
 /// A list of checks is made only as the table's "Run where" says: a check that was run rests on none or on one that passed, one not run as `not_given` is `settings` or `space`, and one not run as `not_reached` rests on one that did not pass.
 ///
-/// Scenario: the checks of the table are given, one fault at a time: `server` not run; `store` passed where `server` failed; `store` not reached where `server` passed; `build` not given; `space` not reached where `credential` passed. Then `space` not given where `credential` failed.
+/// Scenario: the checks of the table are given, each outcome by a letter, one fault at a time: `settings` not reached, and `server` not reached, since neither rests on another check; `server` not run; `store` passed where `server` failed; `store` not reached where `server` passed; `build` not given; `space` not reached where `credential` passed. Then `space` not given where `credential` failed.
 ///
 /// Expected behavior:
 /// - each fault is refused, by the check that it is of;
 /// - the last list is made, since `space` is not given where no space is named, whatever `credential` came to.
 #[test]
 fn the_checks_are_run_as_the_table_says() {
-    let passed = || CheckOutcome::Passed { found: None };
-    let failed = || CheckOutcome::Failed {
-        found: None,
-        fix: "Mend it.".to_owned(),
-        reason: None,
-        next: None,
-    };
-    let not = |why| CheckOutcome::NotRun { why };
-    let (given, reached) = (NotRun::NotGiven, NotRun::NotReached);
-    let made = |outcomes: [CheckOutcome; 6]| {
-        let checks = CheckId::ALL.into_iter().zip(outcomes);
-        Checks::new(checks.map(|(id, outcome)| check(id, outcome)).collect())
+    let made = |outcomes: &str| {
+        let checks = CheckId::ALL.into_iter().zip(outcomes.chars());
+        Checks::new(
+            checks
+                .map(|(id, letter)| check(id, outcome(letter)))
+                .collect(),
+        )
     };
     let faults = [
-        (
-            [
-                passed(),
-                not(given),
-                not(reached),
-                not(reached),
-                not(reached),
-                not(given),
-            ],
-            CheckId::Server,
-        ),
-        (
-            [
-                passed(),
-                failed(),
-                passed(),
-                not(reached),
-                not(reached),
-                not(given),
-            ],
-            CheckId::Store,
-        ),
-        (
-            [
-                passed(),
-                passed(),
-                not(reached),
-                passed(),
-                passed(),
-                passed(),
-            ],
-            CheckId::Store,
-        ),
-        (
-            [passed(), passed(), passed(), not(given), passed(), passed()],
-            CheckId::Build,
-        ),
-        (
-            [
-                passed(),
-                passed(),
-                passed(),
-                passed(),
-                passed(),
-                not(reached),
-            ],
-            CheckId::Space,
-        ),
+        ("rppppp", CheckId::Settings),
+        ("grrrrg", CheckId::Server),
+        ("pgrrrg", CheckId::Server),
+        ("pfprrg", CheckId::Store),
+        ("pprppp", CheckId::Store),
+        ("pppgpp", CheckId::Build),
+        ("pppppr", CheckId::Space),
     ];
 
     for (outcomes, id) in faults {
@@ -310,8 +264,27 @@ fn the_checks_are_run_as_the_table_says() {
             id.name()
         );
     }
-    let unnamed = [passed(), passed(), passed(), passed(), failed(), not(given)];
-    assert!(made(unnamed).is_ok());
+    assert!(made("ppppfg").is_ok());
+}
+
+/// Returns the outcome that `letter` names, in the order of the table: `p` passed, `f` failed, `g` not run as `not_given` and `r` not run as `not_reached`.
+fn outcome(letter: char) -> CheckOutcome {
+    match letter {
+        'p' => CheckOutcome::Passed { found: None },
+        'f' => CheckOutcome::Failed {
+            found: None,
+            fix: "Mend it.".to_owned(),
+            reason: None,
+            next: None,
+        },
+        'g' => CheckOutcome::NotRun {
+            why: NotRun::NotGiven,
+        },
+        'r' => CheckOutcome::NotRun {
+            why: NotRun::NotReached,
+        },
+        other => panic!("no outcome is named {other}"),
+    }
 }
 
 /// A check writes the members that §8 gives each outcome: `found`, `fix`, `reason` and `next` of one that was run, `why` alone of one that was not.
@@ -373,9 +346,9 @@ fn the_checks_are_a_result_where_none_failed_and_not_ready_where_one_did() {
     );
 }
 
-/// `doctor`'s result passes the schema that the crate writes for it, and the schema refuses a result that holds a failed check, and a check that holds another outcome's member.
+/// `doctor`'s result passes the schema that the crate writes for it, and the schema refuses a result that holds a failed check, a check that is `not_reached`, which no result holds, and a check that holds another outcome's member.
 ///
-/// Scenario: the result of the test, of which no check failed, is validated; then the checks of the test of which two failed; then the result with a check not run given `fix`, a check that passed given `why`, and one that passed without its `id`.
+/// Scenario: the result of the test, of which no check failed, is validated; then the checks of the test of which two failed; then the result with a check not run given `fix`, a check that passed given `why`, `space` not run as `not_reached`, and one that passed without its `id`.
 ///
 /// Expected behavior:
 /// - the result passes;
@@ -390,6 +363,7 @@ fn the_checks_pass_their_schema() {
     for (parent, member, to) in [
         ("/checks/0", "fix", Some(json!("Give `--config`."))),
         ("/checks/3", "why", Some(json!("not_given"))),
+        ("/checks/5", "why", Some(json!("not_reached"))),
         ("/checks/1", "id", None),
     ] {
         let planted = with(&written, parent, member, to);

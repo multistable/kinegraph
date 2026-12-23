@@ -11,13 +11,27 @@
       "items": {
         "$ref": "#/$defs/DoctorCheck",
         "not": {
-          "properties": {
-            "outcome": {
-              "const": "failed"
+          "anyOf": [
+            {
+              "properties": {
+                "outcome": {
+                  "const": "failed"
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            },
+            {
+              "properties": {
+                "why": {
+                  "const": "not_reached"
+                }
+              },
+              "required": [
+                "why"
+              ]
             }
-          },
-          "required": [
-            "outcome"
           ]
         }
       },
@@ -28,7 +42,7 @@
     "count",
     "checks"
   ],
-  "description": "The checks of a `doctor` in which none failed: its result (command line §8).",
+  "description": "The checks of a `doctor` in which none failed: its result, as this build gives it (command line §7, §8). A `not_ready` line of any build of version 1 is read by the line's schema, which takes what a later build adds (command line §3).",
   "title": "NoneFailed",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {

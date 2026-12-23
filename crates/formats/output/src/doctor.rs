@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `doctor` says, check by check: its result, and the details of `not_ready` (command line §8).
 //!
-//! A [`Check`] holds its `id` and its `outcome`, and what the outcome holds beside it: `found`, `fix`, `reason` and `next` of one that was run, `why` of one that was not. What a check found has keys of its own for each check that its row gives some to, so [`Check::new`] refuses a check that holds what another check finds. [`Checks`] holds every check of the table, in its order, so [`Checks::new`] refuses a list that is not the table's, and one in which a check was run, or not run, otherwise than its row's "Run where" says. [`Checks::split`] says which the checks are: [`NoneFailed`], `doctor`'s result, where none failed, and [`NotReady`], the details of `not_ready`, where one did; each is made by it alone, so a result holds no failed check and a refusal holds one. The schema of the result says so too: no check's `outcome` is `failed`. That the ids, their order and the keys of `found` are §8's table is held by `the_checks_are_section_8s_table`.
+//! A [`Check`] holds its `id` and its `outcome`, and what the outcome holds beside it: `found`, `fix`, `reason` and `next` of one that was run, `why` of one that was not. What a check found has keys of its own for each check that its row gives some to, so [`Check::new`] refuses a check that holds what another check finds. [`Checks`] holds every check of the table, in its order, so [`Checks::new`] refuses a list that is not the table's, and one in which a check was run, or not run, otherwise than its row's "Run where" says. [`Checks::split`] says which the checks are: [`NoneFailed`], `doctor`'s result, where none failed, and [`NotReady`], the details of `not_ready`, where one did; each is made by it alone, so a result holds no failed check and a refusal holds one. The schema of the result says so too: no check's `outcome` is `failed`, and none is `not_reached`. That the ids, their order and the keys of `found` are §8's table is held by `the_checks_are_section_8s_table`.
 
 use std::borrow::Cow;
 
@@ -271,7 +271,7 @@ impl Check {
     }
 }
 
-/// `doctor`'s result, and the details of `not_ready`, as this build gives them: every check of the table, in its order, with how many there are. A `not_ready` line of any build of version 1 is read by the line's schema, which takes the check, the outcome and the member that a later build adds (command line §3).
+/// `doctor`'s checks: every check of the table, in its order, with how many there are.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Checks {
     /// How many checks there are.
@@ -414,13 +414,15 @@ impl JsonSchema for NotReady {
     }
 }
 
-/// Gives `schema`, the schema of the checks, the sentence of a `doctor` in which none failed, and the clause that says so: no check's `outcome` is `failed`.
+/// Gives `schema`, the schema of the checks, the sentence of a `doctor` in which none failed, and the clause that says so: no check's `outcome` is `failed`, and none is `not_reached`, since where none failed `server` passed, so each check that rests on it was run, and `space` rests on `credential`, which passed.
 fn none_failed(schema: &mut Schema) {
-    let said = "The checks of a `doctor` in which none failed: its result (command line §8).";
+    let said = "The checks of a `doctor` in which none failed: its result, as this build gives it (command line §7, §8). A `not_ready` line of any build of version 1 is read by the line's schema, which takes what a later build adds (command line §3).";
     schema.insert("description".to_owned(), json!(said));
     if let Some(Value::Object(items)) = schema.pointer_mut("/properties/checks/items") {
         let failed =
             json!({"properties": {"outcome": {"const": "failed"}}, "required": ["outcome"]});
-        items.insert("not".to_owned(), failed);
+        let not_reached =
+            json!({"properties": {"why": {"const": "not_reached"}}, "required": ["why"]});
+        items.insert("not".to_owned(), json!({"anyOf": [failed, not_reached]}));
     }
 }

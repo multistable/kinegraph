@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The events of a leaf that stays: each a JSON object on a line of its own, `ready` first, `end` last, and `heartbeat` between (command line §1 item 5).
 //!
-//! An [`Event`] writes `event`, its name, first. `ready` holds the line's `format_version` and `command`, with `server` and `space` where the leaf asked a server, and what a caller needs to go on, which the leaf's description states and [`Readied`] holds. The line's schema states `serve`'s `url` among the members of `ready` and requires none of what a leaf adds, since a reader of version 1 reads the `ready` of every leaf that stays, and of one that a later build adds. `end` holds `ok`, `error` and `fix` where the leaf ended badly, and `next_actions` as the line does, so [`End::new`] refuses one that ended badly with no next action. Each event of a leaf whose results hold carried content holds `untrusted` (command line §11). Each is printed with the line's escapes, and bounded as a result's line is (command line §10). The names are a closed set, [`EventName`]: a leaf's own events join it with the leaf that writes them. That each event writes the members of §1 item 5 is held by `each_event_writes_the_members_of_section_1`.
+//! An [`Event`] writes `event`, its name, first. `ready` holds the line's `format_version` and `command`, with `server` and `space` where the leaf asked a server, and what a caller needs to go on, which the leaf's description states and [`Readied`] holds. The line's schema states `serve`'s `url` among the members of `ready`, and requires it where `command` names `serve`, since §1 item 5 says that `serve`'s holds it; it requires none of what another leaf adds, since a reader of version 1 reads the `ready` of every leaf that stays, and of one that a later build adds. `end` holds `ok`, `error` and `fix` where the leaf ended badly, and `next_actions` as the line does, so [`End::new`] refuses one that ended badly with no next action. Each event of a leaf whose results hold carried content holds `untrusted` (command line §11). Each is printed with the line's escapes, and bounded as a result's line is (command line §10). The names are a closed set, [`EventName`]: a leaf's own events join it with the leaf that writes them. That each event writes the members of §1 item 5 is held by `each_event_writes_the_members_of_section_1`.
 
 use std::borrow::Cow;
 
@@ -111,7 +111,9 @@ pub struct Ready {
 }
 
 /// What a caller needs to go on from a leaf's `ready`, by the leaf: a closed sum, which a leaf that stays joins with its own.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+///
+/// No published file states it from this type: the line's schema states `serve`'s `url` in the `ready` case of [`Event`]'s schema, by hand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum Readied {
     /// `serve`'s.
@@ -119,7 +121,9 @@ pub enum Readied {
 }
 
 /// What `serve`'s `ready` holds beside the line's members.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+///
+/// No published file states it from this type: the line's schema states its `url` in the `ready` case of [`Event`]'s schema, by hand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ServeReady {
     /// The address at which the server listens.
     pub url: String,
@@ -289,6 +293,8 @@ impl JsonSchema for Event {
                         "url": {"type": "string", "description": "Of `serve`: the address at which it listens."},
                     },
                     "required": ["event", "format_version", "command"],
+                    "if": {"properties": {"command": {"const": "kinegraph serve"}}, "required": ["command"]},
+                    "then": {"required": ["url"]},
                 },
                 {
                     "description": "`heartbeat`: nothing else was written for 15 seconds.",

@@ -139,9 +139,9 @@ fn an_end_that_ended_badly_holds_a_next_action() {
     assert_eq!(well.exit_class(), 0);
 }
 
-/// Each event passes the definition `Event` of the line's schema, and so does the `ready` of every leaf that stays, which holds what its own leaf states, and an event that a later build of version 1 may write: one of a name that this build does not know, and one with a member more (command line §3). What no build of version 1 writes is refused: a `ready` with no `command` or of another version, and an `end` that ended well with an `error`.
+/// Each event passes the definition `Event` of the line's schema, and so does the `ready` of every leaf that stays, which holds what its own leaf states, and an event that a later build of version 1 may write: one of a name that this build does not know, and one with a member more (command line §3). What no build of version 1 writes is refused: a `ready` with no `command` or of another version, `serve`'s with no `url` (§1 item 5), and an `end` that ended well with an `error`.
 ///
-/// Scenario: each event of the test is validated against `Event`, `serve`'s `ready` among them; then the `ready` of `runs follow`, with a server, a space and `untrusted` and no `url`, the `ready` of `worker` with no member of its own, and the same with a member `worker`; then an event `progress` with a member `done`, a `heartbeat` with a member `seq`, and an `end` with a member `took_ms`; then each fault is planted in turn.
+/// Scenario: each event of the test is validated against `Event`, `serve`'s `ready` among them; then the `ready` of `runs follow`, with a server, a space and `untrusted` and no `url`, the `ready` of `worker` with no member of its own, and the same with a member `worker`; then an event `progress` with a member `done`, a `heartbeat` with a member `seq`, and an `end` with a member `took_ms`; then each fault is planted in turn, `serve`'s `ready` with no `url` among them.
 ///
 /// Expected behavior:
 /// - each event passes, each `ready` of another leaf, and each of a later build;
@@ -173,6 +173,7 @@ fn each_event_passes_the_lines_schema() {
     let error = written[3]["error"].clone();
     for planted in [
         with(&written[0], "", "command", None),
+        with(&written[0], "", "url", None),
         with(&written[0], "", "format_version", Some(json!(2))),
         with(&written[2], "", "error", Some(error)),
     ] {
