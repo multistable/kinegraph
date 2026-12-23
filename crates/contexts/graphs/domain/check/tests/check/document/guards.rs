@@ -3,7 +3,7 @@
 //! `JSONata`, or a predicate built within its bounds, each subject a path and each value of the
 //! form that its operator takes; a guard in CEL is refused, as this build does not check one.
 
-use graphs::Name;
+use graphs::{Name, Rule};
 use serde_json::{Value, json};
 
 use crate::document::{changed, checked, document, found, guarded, refused_with};
@@ -79,13 +79,17 @@ fn a_guard_in_cel_is_refused_as_not_checked() {
     let cel = json!({"$expr": "input.a > 1", "lang": "cel"});
     assert_eq!(
         checked(&guarded_by(cel)).unwrap_err(),
-        [found(&lang, "This build does not check a guard in CEL.")]
+        [found(
+            &lang,
+            Rule::NotChecked,
+            "This build does not check a guard in CEL."
+        )]
     );
     let python = json!({"$expr": "input.a > 1", "lang": "python"});
     let none = "\"lang\" is one of jsonata, cel, and this value is none of them.";
     assert_eq!(
         checked(&guarded_by(python)).unwrap_err(),
-        [found(&lang, none)]
+        [found(&lang, Rule::NotOneOf, none)]
     );
     let jsonata = json!({"$expr": "input.a > 1", "lang": "jsonata"});
     assert!(checked(&guarded_by(jsonata)).is_ok());
@@ -105,27 +109,31 @@ fn a_guard_that_is_neither_or_not_read_is_refused() {
     let refusals = [
         (
             json!(true),
+            Rule::WrongForm,
             "A guard is an expression or a predicate, and this value is neither.",
         ),
         (
             json!({"subject": "input.a"}),
+            Rule::WrongForm,
             "A guard is an expression, with the key \"$expr\", or a predicate, with the key \
              \"op\", and this object holds neither.",
         ),
         (
             json!({"$expr": "true", "with": 1}),
+            Rule::WrongForm,
             "A guard's expression is an object with the key \"$expr\", whose value is text, and \
              \"lang\" beside it or not, and this object, which holds \"$expr\", is not one.",
         ),
         (
             json!({"$expr": "input.a >"}),
+            Rule::NotParsed,
             "JSONata reads no expression in this text, and stops at its end (S0207).",
         ),
     ];
-    for (guard, message) in refusals {
+    for (guard, rule, message) in refusals {
         assert_eq!(
             checked(&guarded_by(guard.clone())).unwrap_err(),
-            [found(WHEN, message)],
+            [found(WHEN, rule, message)],
             "{guard}"
         );
     }
@@ -163,41 +171,53 @@ fn a_predicate_not_of_its_form_is_refused_at_each_fault() {
     assert_eq!(
         refused,
         [
-            found(&at(0, "/op"), operators),
+            found(&at(0, "/op"), Rule::NotOneOf, operators),
             found(
                 &at(1, "/conditions"),
+                Rule::OutOfBounds,
                 "\"and\" and \"or\" join a list of two predicates or more, and this value is not \
                  one."
             ),
             found(
                 &at(2, "/condition"),
+                Rule::WrongForm,
                 "A condition is a predicate, an object with the key \"op\", and this value is \
                  not one."
             ),
             found(
                 &at(3, "/subject"),
+                Rule::WrongForm,
                 "A subject is a path, keys and indexes alone, and this expression is more."
             ),
             found(
                 &at(4, "/value"),
+                Rule::ExpressionNotTaken,
                 "A predicate's value is a literal, and this object is an expression."
             ),
             found(
                 &at(5, "/value"),
+                Rule::WrongForm,
                 "A comparison orders its subject against a number or a text, and this value is \
                  neither."
             ),
             found(
                 &at(6, "/value"),
+                Rule::WrongForm,
                 "\"in\" and \"not_in\" look in a list of literals, and this value is no list."
             ),
             found(
                 &at(7, ""),
+                Rule::FieldNotStated,
                 "A predicate states \"value\", and this one does not."
             ),
-            found(&at(7, "/prefix"), "A predicate takes no field \"prefix\"."),
+            found(
+                &at(7, "/prefix"),
+                Rule::FieldNotTaken,
+                "A predicate takes no field \"prefix\"."
+            ),
             found(
                 &at(8, "/value"),
+                Rule::NotParsed,
                 "The regex crate reads no pattern in this text."
             ),
         ]
@@ -222,8 +242,16 @@ fn a_predicate_s_value_holds_no_expression_at_any_position() {
     assert_eq!(
         refused_with(WHEN, Some(guard)),
         [
-            found(&format!("{WHEN}/conditions/0/value/k/0"), message),
-            found(&format!("{WHEN}/conditions/1/value/1/k"), message),
+            found(
+                &format!("{WHEN}/conditions/0/value/k/0"),
+                Rule::ExpressionNotTaken,
+                message
+            ),
+            found(
+                &format!("{WHEN}/conditions/1/value/1/k"),
+                Rule::ExpressionNotTaken,
+                message
+            ),
         ]
     );
 }
@@ -243,7 +271,7 @@ fn a_predicate_is_refused_one_level_past_its_bound() {
                    it joins, and this one is deeper.";
     assert_eq!(
         checked(&guarded_by(negated(65))).unwrap_err(),
-        [found(WHEN, message)]
+        [found(WHEN, Rule::OutOfBounds, message)]
     );
 }
 
@@ -268,13 +296,13 @@ fn a_pattern_is_refused_past_its_bounds() {
     let long = "A pattern holds 8,192 characters at most, and this one holds 8,193.";
     assert_eq!(
         checked(&matches(&"a".repeat(8_193))).unwrap_err(),
-        [found(&at, long)]
+        [found(&at, Rule::OutOfBounds, long)]
     );
     assert!(checked(&matches(r"\w{200}c")).is_ok());
     let large = "A pattern builds to 10,485,760 bytes at most, as the regex crate counts what it \
                  builds, and this one builds to more.";
     assert_eq!(
         checked(&matches(r"\w{300}c")).unwrap_err(),
-        [found(&at, large)]
+        [found(&at, Rule::OutOfBounds, large)]
     );
 }
