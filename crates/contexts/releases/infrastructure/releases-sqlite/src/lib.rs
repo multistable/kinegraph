@@ -80,7 +80,7 @@ pub struct Tables {
 impl Tables {
     /// Returns the adapter over `connection`, to a database that [`MAKE_TABLES`] has moved.
     ///
-    /// `connection` is one that `sqlite::make` or `sqlite::open` gave, or `sqlite::memory` for a database in memory: in the write-ahead log, with its busy time and `foreign_keys = ON`. The calls are written for such a one: on a file in the rollback journal, a keep would stop the reads of other connections, and with foreign keys off, the tables would take a manifest or a live revision of no revision kept.
+    /// `connection` is one that `sqlite::make` or `sqlite::open` gave, to a file in the write-ahead log, with its busy time and `foreign_keys = ON`; or one that `sqlite::memory` gave, to a database in memory, with `foreign_keys = ON` alone. The calls are written for such a one: on a file in the rollback journal, a keep would stop the reads of other connections, and with foreign keys off, the tables would take a manifest or a live revision of no revision kept.
     ///
     /// # Examples
     ///
