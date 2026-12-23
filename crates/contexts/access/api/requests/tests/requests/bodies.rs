@@ -214,13 +214,14 @@ fn the_same_key_in_two_objects_is_read() {
     assert_eq!(read(body).unwrap().json().unwrap()["members"], json!(3));
 }
 
-/// A body that is not JSON, or nests deeper than its bound, is said so before any key named twice in it.
+/// A body that is not JSON, nests deeper than its bound, or is no object, is said so before any key named twice in it.
 ///
-/// Scenario: a planted call is sent a body that names `a` twice and is cut short, and an object that names `a` twice and nests 257 deep.
+/// Scenario: a planted call is sent a body that names `a` twice and is cut short, an object that names `a` twice with an empty object after it, an object that names `a` twice and nests 257 deep, and a list of an object that names `a` twice.
 ///
 /// Expected behavior:
-/// - the first is `malformed` at the whole body, expected a JSON object, found `not JSON`;
-/// - the second is `malformed` at the whole body, expected to nest no deeper than 256, found an object.
+/// - the first two are `malformed` at the whole body, expected a JSON object, found `not JSON`;
+/// - the third is `malformed` at the whole body, expected to nest no deeper than 256, found an object;
+/// - the fourth, no object, is `malformed` at the whole body, expected a JSON object, found an array.
 #[test]
 fn a_body_not_taken_as_a_whole_is_said_so_before_a_key_named_twice() {
     let deep = nested(257).replacen('{', r#"{"a": 1, "a": 2, "#, 1);
@@ -234,11 +235,27 @@ fn a_body_not_taken_as_a_whole_is_said_so_before_a_key_named_twice() {
         ))
     );
     assert_eq!(
+        malformed(&read(r#"{"a": 1, "a": 2} {}"#).unwrap()),
+        Some((
+            String::new(),
+            "a JSON object".to_owned(),
+            "not JSON".to_owned()
+        ))
+    );
+    assert_eq!(
         malformed(&read(deep).unwrap()),
         Some((
             String::new(),
             "a JSON object that nests no deeper than 256".to_owned(),
             "object".to_owned()
+        ))
+    );
+    assert_eq!(
+        malformed(&read(r#"[{"a": 1, "a": 2}]"#).unwrap()),
+        Some((
+            String::new(),
+            "a JSON object".to_owned(),
+            "array".to_owned()
         ))
     );
 }
