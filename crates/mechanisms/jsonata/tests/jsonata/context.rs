@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Where an expression takes a value whole, and the calls that stand at the root, with what each argument gives; and that a call written as a step after a value takes no value whole.
 
-use kinegraph_jsonata::{Expression, Failure, Function, Gives, Signature, Whole};
+use kinegraph_jsonata::{Expression, Failure, Function, Gives, Parameter, Signature, Whole};
 use serde_json::json;
 
 use crate::BOUNDS;
@@ -175,19 +175,70 @@ fn a_function_that_a_chain_applies_without_parentheses_is_given_null_and_not_the
     ));
 }
 
+/// Each function whose first place takes its context, as its signature says by `-`: its name,
+/// the key of the input that the step stands after, the key that the call's first argument
+/// reads where every argument is written, and the arguments after the first.
+const STEPS: [(&str, &str, &str, &str); 40] = [
+    ("abs", "n", "m", ""),
+    ("base64decode", "b64", "b64b", ""),
+    ("base64encode", "text", "p", ""),
+    ("boolean", "zero", "text", ""),
+    ("ceil", "n", "m", ""),
+    ("clone", "o", "o2", ""),
+    ("contains", "text", "p", "\"l\""),
+    ("decodeUrl", "url", "url2", ""),
+    ("decodeUrlComponent", "url", "url2", ""),
+    ("each", "o", "o2", "$boolean"),
+    ("encodeUrl", "text", "p", ""),
+    ("encodeUrlComponent", "text", "p", ""),
+    ("floor", "n", "m", ""),
+    ("formatBase", "k", "m", ""),
+    ("formatInteger", "k", "m", "\"0\""),
+    ("formatNumber", "n", "m", "\"#\""),
+    ("fromMillis", "ms", "k", ""),
+    ("keys", "o", "o2", ""),
+    ("length", "text", "p", ""),
+    ("lookup", "o", "o2", "\"x\""),
+    ("lowercase", "up", "text", ""),
+    ("match", "text", "p", "/[bl]/"),
+    ("not", "zero", "text", ""),
+    ("number", "digits", "n", ""),
+    ("pad", "text", "p", "8"),
+    ("parseInteger", "digits", "digits2", "\"#0\""),
+    ("power", "m", "k", "2"),
+    ("replace", "text", "p", "\"l\", \"L\""),
+    ("round", "n", "m", ""),
+    ("sift", "o", "o2", "$boolean"),
+    ("split", "csv", "p", "\",\""),
+    ("spread", "o", "o2", ""),
+    ("sqrt", "n", "k", ""),
+    ("string", "text", "n", ""),
+    ("substring", "text", "p", "1"),
+    ("substringAfter", "text", "p", "\"l\""),
+    ("substringBefore", "text", "p", "\"l\""),
+    ("toMillis", "date", "date2", ""),
+    ("trim", "spaced", "text", ""),
+    ("uppercase", "text", "p", ""),
+];
+
 /// A call of a function whose signature takes its context, written as a step after a value,
 /// never takes the whole: it works on that value, or on its first argument where the arguments
 /// written fit its function's places from the first (types §2.4). Each pair is evaluated
 /// through the library.
 ///
-/// Scenario: over an input of a text, a second text, a number of milliseconds, a number, a
-/// list in a text and two objects, each of `$substring`, `$fromMillis`, `$pad`,
-/// `$formatNumber`, `$split`, `$replace`, `$match` and `$sift` is written as a step after a
-/// value, once with the arguments after the first and once with every argument from the first,
-/// the second written with `$$` where it reads a source; and each is written again as a call
-/// of what it should work on.
+/// Scenario: over an input of texts, numbers and objects, each of `JSONata`'s functions whose
+/// first place is marked `-`, which [`STEPS`] lists, is written as a step after a value, once
+/// with the arguments after the first and once with every argument from the first, the first
+/// written with `$$`; and each is written again as a call of what it should work on, and as a
+/// call of the whole. `$toMillis` is written with one argument alone, so only with every
+/// argument.
 ///
 /// Expected behavior:
+/// - [`STEPS`] lists each function whose first place is marked `-`, and no other;
+/// - for each, the call over the whole fails or gives other than the call over the step's
+///   value, and the call over its first argument gives other than the call over the step's
+///   value, so that each pair below tells a call that took the whole, or the step's value in
+///   place of its first argument, from one that did not;
 /// - each step with the arguments after the first gives what the call over the step's value
 ///   gives;
 /// - each step with every argument from the first gives what the call over its first argument
@@ -197,58 +248,68 @@ fn a_call_written_as_a_step_works_on_its_value_or_on_its_first_argument_and_neve
     let input = json!({"input": {
         "text": "abcdef",
         "p": "hello",
+        "up": "ABC",
+        "spaced": " a b ",
+        "digits": "12",
+        "digits2": "345",
+        "b64": "aGk=",
+        "b64b": "Ynll",
+        "url": "a%20b",
+        "url2": "c%20d",
+        "date": "2024-01-02",
+        "date2": "2025-03-04",
         "ms": 1_700_000_000_000_i64,
         "n": 1234.5,
+        "m": -3,
+        "k": 255,
+        "zero": 0,
         "csv": "a,b",
         "o": {"x": 1, "y": 0},
-        "o2": {"z": 2, "w": 0}
+        "o2": {"x": 0, "w": 2}
     }});
-    let pairs = [
-        ("input.text.$substring(1)", "$substring(input.text, 1)"),
-        (
-            "input.text.$substring($$.input.p, 1, 2)",
-            "$substring(input.p, 1, 2)",
-        ),
-        ("input.ms.$fromMillis()", "$fromMillis(input.ms)"),
-        (
-            "input.ms.$fromMillis(5, \"[Y]\")",
-            "$fromMillis(5, \"[Y]\")",
-        ),
-        ("input.text.$pad(8)", "$pad(input.text, 8)"),
-        (
-            "input.text.$pad($$.input.p, 8, \"#\")",
-            "$pad(input.p, 8, \"#\")",
-        ),
-        (
-            "input.n.$formatNumber(\"#\")",
-            "$formatNumber(input.n, \"#\")",
-        ),
-        ("input.n.$formatNumber(2, \"#\")", "$formatNumber(2, \"#\")"),
-        ("input.csv.$split(\",\")", "$split(input.csv, \",\")"),
-        ("input.csv.$split(\"x-y\", \"-\")", "$split(\"x-y\", \"-\")"),
-        (
-            "input.text.$replace(\"a\", \"z\")",
-            "$replace(input.text, \"a\", \"z\")",
-        ),
-        (
-            "input.text.$replace($$.input.p, \"l\", \"L\", 1)",
-            "$replace(input.p, \"l\", \"L\", 1)",
-        ),
-        ("input.text.$match(/b/)", "$match(input.text, /b/)"),
-        ("input.text.$match($$.input.p, /l/)", "$match(input.p, /l/)"),
-        ("input.o.$sift($boolean)", "$sift(input.o, $boolean)"),
-        (
-            "input.o.$sift($$.input.o2, $boolean)",
-            "$sift(input.o2, $boolean)",
-        ),
-    ];
-    let value = |text: &str| {
-        let expression = Expression::parse(text, BOUNDS).unwrap();
-        expression.evaluate(&input).unwrap()
-    };
-    for (step, call) in pairs {
-        let given = value(step);
-        assert!(given.is_some(), "{step}");
-        assert_eq!(given, value(call), "{step}");
+    let marked = Signature::all()
+        .iter()
+        .filter(|signature| (signature.parameters().first()).is_some_and(Parameter::context));
+    assert_eq!(
+        STEPS.map(|(function, _, _, _)| function).to_vec(),
+        marked.map(Signature::name).collect::<Vec<_>>()
+    );
+    let evaluated = |text: &str| Expression::parse(text, BOUNDS).unwrap().evaluate(&input);
+    let value = |text: &str| evaluated(text).unwrap();
+    for (function, at, first, after) in STEPS {
+        let over_value = value(&format!("${function}(input.{at}{})", rest(after)));
+        let over_whole = evaluated(&format!("${function}($${})", rest(after)));
+        let over_first = value(&format!("${function}(input.{first}{})", rest(after)));
+        assert_ne!(
+            over_whole,
+            Ok(over_value.clone()),
+            "{function} over the whole"
+        );
+        assert_ne!(over_first, over_value, "{function} over its first argument");
+        let mut pairs = vec![(
+            format!("input.{at}.${function}($$.input.{first}{})", rest(after)),
+            format!("${function}(input.{first}{})", rest(after)),
+        )];
+        if function != "toMillis" {
+            pairs.push((
+                format!("input.{at}.${function}({after})"),
+                format!("${function}(input.{at}{})", rest(after)),
+            ));
+        }
+        for (step, call) in pairs {
+            let given = value(&step);
+            assert!(given.is_some(), "{step}");
+            assert_eq!(given, value(&call), "{step}");
+        }
+    }
+}
+
+/// Returns `after`, the arguments after a call's first, written after a comma; nothing where
+/// there are none.
+fn rest(after: &str) -> String {
+    if after.is_empty() {
+        String::new()
+    } else {
+        format!(", {after}")
     }
 }

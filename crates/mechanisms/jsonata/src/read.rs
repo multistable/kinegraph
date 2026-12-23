@@ -128,13 +128,8 @@ mod tests {
     use std::sync::Arc;
 
     use super::Read;
-    use crate::{Bounds, Expression};
-
-    /// The bounds that these checks hold a text to.
-    const BOUNDS: Bounds = Bounds {
-        characters: 8_192,
-        depth: 64,
-    };
+    use crate::Expression;
+    use crate::bounds::BOUNDS;
 
     /// Returns how many steps `reads` hold, counting the steps of a read that others share
     /// once.

@@ -108,7 +108,7 @@ fn an_effect_asks_for_its_first_attempt_with_its_configuration_worked_out() {
         &refunding(&with, &json!({"timeout_seconds": 30})),
         &[refund()],
     );
-    let made = step(
+    let stepped = step(
         &graph,
         None,
         &started("start", json!({"order": "o1", "cents": 250})),
@@ -125,7 +125,7 @@ fn an_effect_asks_for_its_first_attempt_with_its_configuration_worked_out() {
         panic!("an object");
     };
     assert_eq!(
-        made.commands,
+        stepped.commands,
         vec![Command::Run(Attempt {
             key: attempt_key(&job, NonZeroU32::MIN),
             job: job.clone(),
@@ -140,9 +140,9 @@ fn an_effect_asks_for_its_first_attempt_with_its_configuration_worked_out() {
             not_before: now(),
         })]
     );
-    assert_eq!(reached(&made.state, "refund"), &Reached::Running);
+    assert_eq!(reached(&stepped.state, "refund"), &Reached::Running);
     assert_eq!(
-        made.state.jobs.get(&job),
+        stepped.state.jobs.get(&job),
         Some(&OpenJob {
             firing: firing("refund"),
             attempt: NonZeroU32::MIN,
@@ -150,8 +150,8 @@ fn an_effect_asks_for_its_first_attempt_with_its_configuration_worked_out() {
             secrets: Vec::new(),
         })
     );
-    assert_eq!(made.state.status, Status::Running);
-    assert_eq!(reached(&made.state, "after"), &Reached::Pending);
+    assert_eq!(stepped.state.status, Status::Running);
+    assert_eq!(reached(&stepped.state, "after"), &Reached::Pending);
 }
 
 /// An effect whose configuration cannot be worked out, or does not pass its kind's `config` once it is, fails its firing before any attempt is asked for (machine §5.2, types §2.5, errors §3.1).
@@ -194,18 +194,18 @@ fn an_effect_whose_configuration_cannot_be_worked_out_or_does_not_pass_fails_bef
     ];
     for (case, with, error_type, details) in cases {
         let graph = graph_beside(&refunding(&with, &json!({})), &[refund()]);
-        let made = step(
+        let stepped = step(
             &graph,
             None,
             &started("start", json!({"order": "o1", "cents": "ten"})),
         )
         .unwrap();
-        let (failed, held) = failed_with(&made.state, "refund");
+        let (failed, held) = failed_with(&stepped.state, "refund");
         assert_eq!(EngineErrorType::of(&failed), Some(error_type), "{case}");
         assert_eq!(held.as_ref(), details.as_object(), "{case}");
-        assert_eq!(runs(&made), Vec::<&Attempt>::new(), "{case}");
-        assert!(made.state.jobs.is_empty(), "{case}");
-        assert_eq!(made.state.status, Status::Failed, "{case}");
+        assert_eq!(runs(&stepped), Vec::<&Attempt>::new(), "{case}");
+        assert!(stepped.state.jobs.is_empty(), "{case}");
+        assert_eq!(stepped.state.status, Status::Failed, "{case}");
     }
 }
 
@@ -288,8 +288,8 @@ fn a_configuration_s_position_names_its_expression_in_the_document() {
             nodes.insert(place, refund);
         }
         let graph = graph_beside(&document, &[refund()]);
-        let made = step(&graph, None, &started("start", json!({}))).unwrap();
-        let (_, details) = failed_with(&made.state, "refund");
+        let stepped = step(&graph, None, &started("start", json!({}))).unwrap();
+        let (_, details) = failed_with(&stepped.state, "refund");
         let position = details.unwrap()["position"].as_str().unwrap().to_owned();
         assert_eq!(document.pointer(&position), Some(&expression));
     }
@@ -362,8 +362,8 @@ fn an_effect_s_run_comes_in_the_document_s_order() {
         ]
     });
     let graph = graph_beside(&document, &[refund()]);
-    let made = step(&graph, None, &started("start", json!({}))).unwrap();
-    let asked: Vec<String> = (made.commands.iter())
+    let stepped = step(&graph, None, &started("start", json!({}))).unwrap();
+    let asked: Vec<String> = (stepped.commands.iter())
         .map(|command| match command {
             Command::Run(attempt) => format!("run {}", attempt.node.0),
             Command::SetTimer { key: _, at: _ } => "set_timer".to_owned(),

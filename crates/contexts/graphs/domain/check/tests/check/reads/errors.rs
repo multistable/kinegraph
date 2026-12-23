@@ -105,3 +105,37 @@ fn a_read_of_what_a_node_emitted_is_a_mistake_where_only_its_error_reaches_the_r
         );
     }
 }
+
+/// A port of a node leads to a reader only where one of its edges enters the reader, or a node
+/// from which a path leads to it: a port whose edges go elsewhere does not lead, so where only
+/// `error` is left, a read of what the node emitted is a mistake.
+///
+/// Scenario: a transform `t` that says `on_error: continue`, whose `main` enters a transform `x`
+/// that leads nowhere further and whose `error` enters a transform `r`; `r` reads
+/// `steps.t.output`.
+///
+/// Expected behavior:
+/// - the read is refused at `r`'s value, saying that only `error` leads and that the node's
+///   error is read at `steps.t.error`: `main` does not lead to `r`.
+#[test]
+fn a_port_whose_edges_enter_neither_the_reader_nor_a_node_before_it_does_not_lead() {
+    let mut t = transform(T, &json!(1));
+    t["on_error"] = json!("continue");
+    let nodes = [
+        t,
+        transform("x", &json!(1)),
+        transform("r", &expr("steps.t.output")),
+    ];
+    let edges = [
+        edge("start", T),
+        edge(T, "x"),
+        json!({"from": T, "port": "error", "to": "r"}),
+    ];
+    assert_eq!(
+        checked(&after_a_start(&nodes, &edges, None)).unwrap_err(),
+        [found(
+            "/nodes/3/with/value",
+            &error_alone(T, "steps.t.error")
+        )]
+    );
+}

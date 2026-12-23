@@ -10,7 +10,7 @@ use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
 use runs::{
     Attempt, AttemptKey, Command, Error, Failure, Firing, Instant, JobKey, OpenJob, Phase, Reached,
-    Settlement, State, Taken, Violation, attempt_error_details, duration_of,
+    Settled, Settlement, State, Taken, Violation, attempt_error_details, duration_of,
 };
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
@@ -37,7 +37,7 @@ pub(crate) enum Judged {
     Failed(FailedAttempt),
 }
 
-/// A failed attempt (machine §5.3): a failure that passes what the kind states, or the error that the engine makes of a settlement that does not pass.
+/// A failed attempt (machine §5.3): a failure that was given and passes what the kind states, the error that the engine makes of what was given and does not pass, or a failure that the engine made of the attempt.
 pub(crate) struct FailedAttempt {
     /// The attempt's error, which the firing fails with where no other attempt is made.
     pub(crate) error: Error,
@@ -91,14 +91,14 @@ pub(crate) fn first_attempt(
     Begun::Asked(command)
 }
 
-/// Returns the state and the commands, before its end, of the step that takes the `attempt_settled` of `key` with `settlement` at `now`; or none where `key` is not the key of the newest attempt of a job that is open, as of an attempt that settled before, one after which another was asked for, or one that the run never asked for. Such an occurrence changes nothing and records no taken id (machine §5.3, §5.9).
+/// Returns the state and the commands, before its end, of the step that takes the `attempt_settled` of `key` with `settled` at `now`; or none where `key` is not the key of the newest attempt of a job that is open, as of an attempt that settled before, one after which another was asked for, or one that the run never asked for. Such an occurrence changes nothing and records no taken id (machine §5.3, §5.9).
 ///
-/// The attempt's key is taken, and the settlement is judged. A result is validated against the schema of `main`: one that passes closes the job, and the firing succeeds and emits it on `main`; one that does not is a failed attempt, with `result.violated`. A failure is judged against what the kind states (errors §4): one that does not pass is a failed attempt with `failure.violated`, which keeps what the failure said of another attempt. After a failed attempt, [`another_attempt`] decides: the step asks `run` for the next attempt under the job's key, with the configuration as it was resolved, not to start before `now` and [`wait_before`] it; or the job closes and the firing fails with the attempt's error. Every node that then becomes ready fires.
+/// The attempt's key is taken, and the settlement is judged. A result is validated against the schema of `main`: one that passes closes the job, and the firing succeeds and emits it on `main`; one that does not is a failed attempt, with `result.violated`. A failure is judged against what the kind states (errors §4): one that does not pass is a failed attempt with `failure.violated`, which keeps what the failure said of another attempt. A failure that the engine made is a failed attempt as it stands (machine §2). After a failed attempt, [`another_attempt`] decides: the step asks `run` for the next attempt under the job's key, with the configuration as it was resolved, not to start before `now` and [`wait_before`] it; or the job closes and the firing fails with the attempt's error. Every node that then becomes ready fires.
 pub(crate) fn attempt_settled(
     graph: &Graph,
     state: &State,
     key: &AttemptKey,
-    settlement: &Settlement,
+    settled: &Settled,
     now: Instant,
 ) -> Option<(State, Vec<Command>)> {
     let (job, open) =
@@ -109,7 +109,7 @@ pub(crate) fn attempt_settled(
     // A job that this build opens is an effect's, so a job of another node is none that it opened.
     let (node, effect) = effect_of(graph, &open.firing.node)?;
     let (job, open) = (job.clone(), open.clone());
-    let judged = judged(effect, settlement);
+    let judged = judged(effect, settled);
     let mut state = state.clone();
     state
         .taken
@@ -158,21 +158,21 @@ pub(crate) fn attempt_settled(
     Some((state, commands))
 }
 
-/// Returns the number of the next attempt at a job after its attempt numbered `made` failed as `failed` says, or none where no other attempt is made (machine §5.3): another is made where the failure allows one and fewer than the `attempts` of `retry` have been made, counted from the job's first. The page's clause on `non_retryable_error_types` waits for the check to give that list, which it refuses so far.
+/// Returns the number of the next attempt at a job after its attempt numbered `number` failed as `failed` says, or none where no other attempt is made (machine §5.3): another is made where the failure allows one and fewer than the `attempts` of `retry` have been made, counted from the job's first. The page's clause on `non_retryable_error_types` waits for the check to give that list, which it refuses so far.
 pub(crate) fn another_attempt(
     retry: &Retry,
-    made: NonZeroU32,
+    number: NonZeroU32,
     failed: &FailedAttempt,
 ) -> Option<NonZeroU32> {
-    (failed.retryable && made < retry.attempts())
-        .then(|| made.checked_add(1))
+    (failed.retryable && number < retry.attempts())
+        .then(|| number.checked_add(1))
         .flatten()
 }
 
-/// Returns the wait before the attempt that follows the attempt numbered `made` (machine §5.3): `first_seconds` of `retry` before the second, and `factor` times longer before each one after; or `named`, the wait that the failure named, where it is longer. The seconds are made a duration in one place, [`duration_of`], by which the failure's own wait is read too.
-pub(crate) fn wait_before(retry: &Retry, made: NonZeroU32, named: Option<Duration>) -> Duration {
+/// Returns the wait before the attempt that follows the attempt numbered `number` (machine §5.3): `first_seconds` of `retry` before the second, and `factor` times longer before each one after; or `named`, the wait that the failure named, where it is longer. The seconds are made a duration in one place, [`duration_of`], by which the failure's own wait is read too.
+pub(crate) fn wait_before(retry: &Retry, number: NonZeroU32, named: Option<Duration>) -> Duration {
     // A first wait of 0 seconds times a factor that has grown past every double is no number, and 0 seconds times anything are no wait.
-    let wait = duration_of(retry.first_seconds() * power_of(retry.factor(), made.get() - 1))
+    let wait = duration_of(retry.first_seconds() * power_of(retry.factor(), number.get() - 1))
         .unwrap_or_default();
     named.map_or(wait, |named| named.max(wait))
 }
@@ -228,18 +228,20 @@ pub(crate) fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'
     }
 }
 
-/// Returns what `settlement` of an attempt at the work of `effect` comes to (machine §5.3, errors §4).
-pub(crate) fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
-    match settlement {
-        Settlement::Result(result) => match violated(effect.main_validator(), result) {
-            None => Judged::Passed(result.clone()),
-            Some(violation) => Judged::Failed(FailedAttempt {
-                error: errors::result_violated(&violation),
-                retryable: engine_retryable(EngineErrorType::ResultViolated, None),
-                named: None,
-            }),
-        },
-        Settlement::Failure(failure) => match failure_violation(effect, failure) {
+/// Returns what `settled` of an attempt at the work of `effect` comes to (machine §2, §5.3, errors §4): what was given is judged, and a failure that the engine made is a failed attempt as it stands.
+pub(crate) fn judged(effect: &Effect, settled: &Settled) -> Judged {
+    match settled {
+        Settled::Given(Settlement::Result(result)) => {
+            match violated(effect.main_validator(), result) {
+                None => Judged::Passed(result.clone()),
+                Some(violation) => Judged::Failed(FailedAttempt {
+                    error: errors::result_violated(&violation),
+                    retryable: engine_retryable(EngineErrorType::ResultViolated, None),
+                    named: None,
+                }),
+            }
+        }
+        Settled::Given(Settlement::Failure(failure)) => match failure_violation(effect, failure) {
             None => Judged::Failed(FailedAttempt {
                 error: failure.error.clone(),
                 retryable: failure.retryable,
@@ -251,12 +253,17 @@ pub(crate) fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
                 named: failure.retry_after_seconds,
             }),
         },
+        Settled::Made(made) => Judged::Failed(FailedAttempt {
+            error: made.failure().error.clone(),
+            retryable: made.failure().retryable,
+            named: made.failure().retry_after_seconds,
+        }),
     }
 }
 
-/// Returns whether another attempt may follow an attempt that the engine failed with `made`, by its row's last column (errors §3.1): allowed, not allowed, or as `said`, the failure that did not pass, said.
-fn engine_retryable(made: EngineErrorType, said: Option<&Failure>) -> bool {
-    match made.another_attempt() {
+/// Returns whether another attempt may follow an attempt that the engine failed with `engine_type`, by its row's last column (errors §3.1): allowed, not allowed, or as `said`, the failure that did not pass, said.
+fn engine_retryable(engine_type: EngineErrorType, said: Option<&Failure>) -> bool {
+    match engine_type.another_attempt() {
         Some(AnotherAttempt::Allowed) => true,
         Some(AnotherAttempt::AsTheFailureSaid) => said.is_some_and(|failure| failure.retryable),
         Some(AnotherAttempt::NotAllowed) | None => false,
@@ -276,7 +283,7 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
     let types = (effect.error_types().cloned())
         .chain(
             (EngineErrorType::ALL.into_iter())
-                .filter(|made| made.in_a_failure())
+                .filter(|engine_type| engine_type.in_a_failure())
                 .map(EngineErrorType::error_type),
         )
         .map(|error_type| Value::String(error_type.0))

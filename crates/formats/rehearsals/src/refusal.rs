@@ -4,9 +4,9 @@
 //! Each thing is one of a closed set of thirteen reasons, under the member `reason`; a reason that two items share, a node or a port that the document does not have, is one reason, its `at` telling which. Every reason but `file_refused` and `malformed` carries an `at`, a JSON Pointer into the scenario: the check's findings say where each is, and a malformed scenario's place is its violation's. The types are written, never read here.
 
 use graphs::Finding;
+use own_members::own_members_only;
 use pointer::Pointer;
 use runs::Violation;
-use runs::record::own_members_only;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -89,11 +89,11 @@ pub enum Unfit {
         /// What does not pass, and where in the payload.
         violation: Violation,
     },
-    /// Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, or holds details that do not pass (errors §5).
+    /// Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, holds details that do not pass, or says of another attempt what the row of its error type does not (scenario §2, errors §5).
     ErrorRefused {
         /// The `error`.
         at: Pointer,
-        /// Where the details do not pass, the violation, with its place in the error; none where the error type is not one that the node can fail with.
+        /// The violation, with its place in the error, where the details do not pass or the error does not say of another attempt what its row says; none where the error type is not one that the node can fail with.
         #[serde(skip_serializing_if = "Option::is_none")]
         violation: Option<Violation>,
     },

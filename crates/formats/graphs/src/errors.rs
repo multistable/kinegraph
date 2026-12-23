@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The error types that the engine makes (errors §3): one closed set, with what the rule for retries may do after each and which of them a failure may name; and of which kinds an attempt at a node's work can fail with an error type ([`FailsAnAttempt`], errors §5).
+//! The error types that the engine makes (errors §3): one closed set, with what the rule for retries may do after each, which of them a failure may name, and which a failure that the engine made of an attempt may name; and of which kinds an attempt at a node's work can fail with an error type ([`FailsAnAttempt`], errors §5).
 //!
 //! One list makes the set, [`EngineErrorType::ALL`] and each case's word, so that none of them holds a case that another lacks. Each case is written as its page writes it, by [`Display`](fmt::Display) and [`EngineErrorType::error_type`], and read back only from that word, by [`EngineErrorType::of`]: neither goes through a serializer, and nothing here reads or writes the set as JSON. A kind's own error type is none of them: it stays an open [`ErrorType`], and `of` tells the two apart.
 
@@ -100,6 +100,18 @@ pub enum AnotherAttempt {
     AsTheFailureSaid,
 }
 
+impl AnotherAttempt {
+    /// Returns what a failure of an error type of this row says in `retryable`: true where another attempt may be made, false where none is made, and none where the row leaves it to the failure.
+    #[must_use]
+    pub const fn retryable(self) -> Option<bool> {
+        match self {
+            Self::Allowed => Some(true),
+            Self::NotAllowed => Some(false),
+            Self::AsTheFailureSaid => None,
+        }
+    }
+}
+
 impl EngineErrorType {
     /// Returns the engine's error type that `error_type` names, or none where it is not one of them, as a kind's own is not.
     ///
@@ -194,6 +206,41 @@ impl EngineErrorType {
             | Self::SubscriptionNoResult => false,
         }
     }
+
+    /// Returns whether a failure that the engine made of an attempt may name this error type (machine §2): the three with which the engine settles as failed an attempt that no worker ended (worker §4); `attempt.no_runner`, with which a runner settles the attempt at the work of a process that is mounted under another (local runner §3); and the two with which the engine fails an attempt whose result or failure did not pass (errors §4). The four of [`Self::in_a_failure`] reach the engine in a failure that it judges, and `closing.missing` is the error of a firing whose attempt settled with nothing (machine §5.3), so no made failure names one of those.
+    #[must_use]
+    pub const fn in_a_made_failure(self) -> bool {
+        match self {
+            Self::AttemptLost
+            | Self::AttemptTimedOut
+            | Self::AttemptNoWorker
+            | Self::AttemptNoRunner
+            | Self::ResultViolated
+            | Self::FailureViolated => true,
+            Self::AttemptCrashed
+            | Self::SecretNotFound
+            | Self::ConnectionNotFound
+            | Self::ConfigViolated
+            | Self::ClosingMissing
+            | Self::ExpressionFailed
+            | Self::EmissionViolated
+            | Self::CollectToleranceExceeded
+            | Self::CallNotLive
+            | Self::CallNotCallable
+            | Self::CallArgumentsViolated
+            | Self::CallTooDeep
+            | Self::CallNotCompleted
+            | Self::RunEnded
+            | Self::ItemUpstreamFailed
+            | Self::ItemSkipped
+            | Self::RunUnansweredFailure
+            | Self::RunStalled
+            | Self::RunNoOutput
+            | Self::EngineFailed
+            | Self::EngineLost
+            | Self::SubscriptionNoResult => false,
+        }
+    }
 }
 
 /// Of which kinds an attempt at a node's work can fail with an error type, as errors §5 says it of an entry of `non_retryable_error_types` and of a stand-in's `error`.
@@ -228,10 +275,10 @@ impl ErrorType {
     /// ```
     #[must_use]
     pub fn fails_an_attempt(&self) -> FailsAnAttempt {
-        let Some(made) = EngineErrorType::of(self) else {
+        let Some(engine_type) = EngineErrorType::of(self) else {
             return FailsAnAttempt::OfAKindThatStatesIt;
         };
-        match made {
+        match engine_type {
             EngineErrorType::AttemptNoRunner | EngineErrorType::ClosingMissing => {
                 FailsAnAttempt::OfNoKind
             }
@@ -260,7 +307,7 @@ impl ErrorType {
             | EngineErrorType::RunNoOutput
             | EngineErrorType::EngineFailed
             | EngineErrorType::EngineLost
-            | EngineErrorType::SubscriptionNoResult => match made.another_attempt() {
+            | EngineErrorType::SubscriptionNoResult => match engine_type.another_attempt() {
                 Some(_) => FailsAnAttempt::OfEveryKind,
                 None => FailsAnAttempt::OfNoKind,
             },

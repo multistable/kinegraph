@@ -6,12 +6,12 @@ use std::num::NonZeroU32;
 use std::str::FromStr;
 use std::time::Duration;
 
-use graphs::{ErrorType, KindName, KindVersion, Name};
+use graphs::{EngineErrorType, ErrorType, KindName, KindVersion, Name};
 use kinegraph_runs::state::TokenId;
 use kinegraph_runs::{
-    Attempt, AttemptKey, Command, Edition, Ended, Error, Failure, FinishKey, Firing, Instant,
-    JobKey, Occurrence, OpenJob, OpenTimer, Reached, RunId, SecretRead, Settlement, State, Status,
-    Tag, Taken, TimerKey, TimerName, Token,
+    Attempt, AttemptKey, Command, Edition, Ended, Error, Failure, FinishKey, Firing, Found,
+    Instant, JobKey, Made, Occurrence, OpenJob, OpenTimer, Pointer, Reached, RunId, SecretRead,
+    Settled, Settlement, State, Status, Tag, Taken, TimerKey, TimerName, Token, Violation,
 };
 use proptest::collection::{btree_map, btree_set, vec};
 use proptest::option::of;
@@ -90,6 +90,39 @@ fn failures() -> impl Strategy<Value = Failure> {
     })
 }
 
+/// Returns failures that the engine makes of an attempt: one of the error types that such a failure may name, which [`EngineErrorType::in_a_made_failure`] says, with a violation as its details or none, and either word on another attempt and a wait or none, of which [`Made::new`] keeps those that errors §3.1 states.
+fn made() -> impl Strategy<Value = Made> {
+    let types = select(
+        (EngineErrorType::ALL.into_iter())
+            .filter(|engine_type| engine_type.in_a_made_failure())
+            .collect::<Vec<_>>(),
+    );
+    let violation = (texts(), texts()).prop_map(|(key, expected)| {
+        Violation {
+            at: Pointer::root().key(&key),
+            expected,
+            found: Found::Missing,
+        }
+        .details()
+    });
+    let wait = of((0..86_400_000u64).prop_map(Duration::from_millis));
+    (types, texts(), of(violation), any::<bool>(), wait).prop_filter_map(
+        "a failure that errors §3.1 states",
+        |(engine_type, message, details, retryable, retry_after_seconds)| {
+            Made::new(Failure {
+                error: Error {
+                    error_type: engine_type.error_type(),
+                    message,
+                    details,
+                },
+                retryable,
+                retry_after_seconds,
+            })
+            .ok()
+        },
+    )
+}
+
 /// Returns errors, with and without details.
 fn errors() -> impl Strategy<Value = Error> {
     (error_types(), texts(), of(objects(values()))).prop_map(|(error_type, message, details)| {
@@ -118,8 +151,9 @@ fn occurrences() -> impl Strategy<Value = Occurrence> {
             space,
         });
     let settlements = prop_oneof![
-        values().prop_map(Settlement::Result),
-        failures().prop_map(Settlement::Failure),
+        values().prop_map(|result| Settled::Given(Settlement::Result(result))),
+        failures().prop_map(|failure| Settled::Given(Settlement::Failure(failure))),
+        made().prop_map(Settled::Made),
     ];
     let settled = (texts(), settlements).prop_map(|(key, settlement)| Occurrence::AttemptSettled {
         key: AttemptKey(key),

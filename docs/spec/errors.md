@@ -116,7 +116,7 @@ A *stated failure* is what a kind's manifest states in `failures` of one error t
 
 **`non_retryable_error_types` names error types that an attempt of the node can fail with** (document §2): one that the node's kind states, or one of §3.1 whose last column is not empty. Of those, `attempt.no_runner` and `closing.missing` are never among them, since they are made for a mounted process alone, which takes no `retry`; and `connection.not_found` is among them only where the kind takes a connection (providers §3). The check refuses any other entry, in a node's `retry` and in the `retry` of a manifest alike (manifest §7).
 
-**A stand-in's `error` is held to the same** ([scenario](scenario.md) §2): a scenario is refused where the `error` of a stand-in names an error type that an attempt of its node cannot fail with, or holds details that do not pass.
+**A stand-in's `error` is held to the same** ([scenario](scenario.md) §2): a scenario is refused where the `error` of a stand-in names an error type that an attempt of its node cannot fail with, or holds details that do not pass. One of a type with which the engine or a runner fails an attempt is held also to what its row says of another attempt (§3.1), as scenario §2 says.
 
 ## 6. Laws
 
@@ -125,7 +125,7 @@ Where a law has a holder in this build, its cell names it after "so far", and th
 | | Law | Its holder |
 |---|---|---|
 | X1 | **Every error of a run has a stated error type.** An error of a run, of a firing or of an item that the engine, a library, a provider or a runner makes has one of §3, made where its row says. One that a kind's code makes has one that the kind's manifest states | the types: §3 is one closed set of cases, written out for every client; a test for each row; and, for a kind's own, the validation of §4, under a suite over generated manifests; so far the closed set `EngineErrorType`, which `each_error_type_is_written_as_the_page_writes_it_and_read_back` holds to the four tables of §3, in their order and with no more, and, for a kind's own, `a_settlement_is_judged_against_what_its_kind_states`, over the failures that one kind states and one that it does not state |
-| X2 | **Details are what the error type states.** Every error, but for those that a provider's worker gives of an upkeep (§3.4), holds the `details` that its error type states and no others, and none where it states none | a suite of properties over each error type of §3 and over generated manifests; so far `a_library_type_s_failure_is_validated_against_its_row`, over the four types that a library or a provider makes, and `a_settlement_is_judged_against_what_its_kind_states`, over the failures that one kind states, with the `details` that it states for each, with others and with none |
+| X2 | **Details are what the error type states.** Every error, but for those that a provider's worker gives of an upkeep (§3.4), holds the `details` that its error type states and no others, and none where it states none | a suite of properties over each error type of §3 and over generated manifests; so far `a_library_type_s_failure_is_validated_against_its_row`, over the four types that a library or a provider makes, `a_made_failure_holds_the_details_that_its_row_states`, over the six that a failure that the engine made may name, and `a_settlement_is_judged_against_what_its_kind_states`, over the failures that one kind states, with the `details` that it states for each, with others and with none |
 
 ## 7. Words
 

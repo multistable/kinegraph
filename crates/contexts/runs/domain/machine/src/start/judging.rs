@@ -8,12 +8,11 @@
 //! A refusal leaves its violation out at `workflow`, and at `input` where the mapping fails or gives no value; at `event`, and at `input` where the input does not pass `input_schema`, it carries the violation that the validator which the graph hands out describes.
 
 use access::Space;
-use check::{Graph, Node, Shape, Trigger};
+use check::{Graph, Node, Shape, Trigger, positions};
 use graphs::Name;
 use runs::{Occurrence, RunId, StartRefusal, StartStep};
 use serde_json::Value;
 
-use crate::values::configuration::configuration_position;
 use crate::values::reading::mapping_sources;
 use crate::values::resolve;
 use crate::values::violation::violated;
@@ -47,7 +46,7 @@ pub fn judge_start(
     let input = match taken.input_mapping() {
         None => event.clone(),
         Some(mapping) => {
-            let at = configuration_position(place, "input_mapping");
+            let at = positions::field(place, "input_mapping");
             resolve(mapping, &at, &mapping_sources(&event))
                 .ok()
                 .flatten()

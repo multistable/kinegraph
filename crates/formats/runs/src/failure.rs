@@ -5,6 +5,8 @@
 //!
 //! The wait is a number of seconds of 0 or more, and every such number that a double holds is a wait: the engine holds it as [`duration_of`] gives it, so that a wait of more seconds than a duration holds is the longest one, and the instant before which the next attempt must not start is the last (types §2.6).
 
+mod made;
+
 use std::time::Duration;
 
 use schemars::JsonSchema;
@@ -12,6 +14,8 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{Error, duration_of};
+
+pub use made::{Made, NotMade};
 
 /// An error, with whether another attempt could help.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Each occurrence, written as a literal and read back from it: a start, an attempt that settled with a result and with a failure, and a timer that fired.
+//! Each occurrence, written as a literal and read back from it: a start, an attempt that settled with a result and with a failure that were given and with a failure that the engine made, and a timer that fired.
 
 use std::time::Duration;
 
 use graphs::{ErrorType, Name};
-use kinegraph_runs::{AttemptKey, Error, Failure, Occurrence, RunId, Settlement, TimerKey};
+use kinegraph_runs::{
+    AttemptKey, Error, Failure, Made, Occurrence, RunId, Settled, Settlement, TimerKey,
+};
 use serde_json::{Value, json};
 
 use crate::calls::written;
@@ -23,8 +25,21 @@ fn busy(retry_after_seconds: Option<Duration>) -> Failure {
     }
 }
 
+/// Returns the failure that the engine makes of an attempt for which no beat came (worker §4).
+fn lost() -> Failure {
+    Failure {
+        error: Error {
+            error_type: ErrorType("attempt.lost".to_owned()),
+            message: "No beat came for 90 seconds.".to_owned(),
+            details: None,
+        },
+        retryable: true,
+        retry_after_seconds: None,
+    }
+}
+
 /// Returns each occurrence, with the literal that it is written as, or none where a text in one is not read.
-fn literals() -> Option<[(Occurrence, Value); 5]> {
+fn literals() -> Option<[(Occurrence, Value); 6]> {
     Some([
         (
             Occurrence::Started {
@@ -46,14 +61,16 @@ fn literals() -> Option<[(Occurrence, Value); 5]> {
         (
             Occurrence::AttemptSettled {
                 key: AttemptKey(ATTEMPT.to_owned()),
-                settlement: Settlement::Result(json!({"refunded": true})),
+                settlement: Settled::Given(Settlement::Result(json!({"refunded": true}))),
             },
             json!({"occurrence": "attempt_settled", "key": ATTEMPT, "settlement": {"result": {"refunded": true}}}),
         ),
         (
             Occurrence::AttemptSettled {
                 key: AttemptKey(ATTEMPT.to_owned()),
-                settlement: Settlement::Failure(busy(Some(Duration::from_millis(1500)))),
+                settlement: Settled::Given(Settlement::Failure(busy(Some(Duration::from_millis(
+                    1500,
+                ))))),
             },
             json!({
                 "occurrence": "attempt_settled",
@@ -64,12 +81,23 @@ fn literals() -> Option<[(Occurrence, Value); 5]> {
         (
             Occurrence::AttemptSettled {
                 key: AttemptKey(ATTEMPT.to_owned()),
-                settlement: Settlement::Failure(busy(None)),
+                settlement: Settled::Given(Settlement::Failure(busy(None))),
             },
             json!({
                 "occurrence": "attempt_settled",
                 "key": ATTEMPT,
                 "settlement": {"failure": {"type": "shop.busy", "message": "The shop is busy.", "retryable": true}},
+            }),
+        ),
+        (
+            Occurrence::AttemptSettled {
+                key: AttemptKey(ATTEMPT.to_owned()),
+                settlement: Settled::Made(Made::new(lost()).ok()?),
+            },
+            json!({
+                "occurrence": "attempt_settled",
+                "key": ATTEMPT,
+                "settlement": {"made": {"type": "attempt.lost", "message": "No beat came for 90 seconds.", "retryable": true}},
             }),
         ),
         (
@@ -83,7 +111,7 @@ fn literals() -> Option<[(Occurrence, Value); 5]> {
 
 /// Each occurrence is written as its literal, and its literal is read back as the occurrence.
 ///
-/// Scenario: a start, an attempt that settled with a result, one that settled with a failure that names its wait, one with a failure that names none, and a timer that fired.
+/// Scenario: a start, an attempt that settled with a result, one that settled with a failure that names its wait, one with a failure that names none, one with a failure that the engine made, under `made`, and a timer that fired.
 ///
 /// Expected behavior:
 /// - each writes its literal, its kind under `occurrence`, and the run's id under `run` or the key that it names under `key`;
@@ -108,6 +136,7 @@ fn an_occurrence_is_read_past_a_member_that_it_does_not_know() {
         (started, mut started_literal),
         _,
         (failed, mut failed_literal),
+        _,
         _,
         _,
     ] = literals().unwrap();
@@ -136,7 +165,7 @@ fn a_wait_of_more_seconds_than_a_duration_holds_is_read_as_the_longest() {
     };
     let longest = Occurrence::AttemptSettled {
         key: AttemptKey(ATTEMPT.to_owned()),
-        settlement: Settlement::Failure(busy(Some(Duration::MAX))),
+        settlement: Settled::Given(Settlement::Failure(busy(Some(Duration::MAX)))),
     };
 
     let read_long = read::<Occurrence>(&settled(1e20));
@@ -174,7 +203,7 @@ fn a_wait_is_read_from_the_double_nearest_to_its_numeral() {
     );
 }
 
-/// An occurrence that is not written as one is refused: a kind that the build does not know, a member that it knows in another shape, a member that it needs and is not there, a settlement with a second member, a wait that no wait is, and null where errors §1 leaves a member out.
+/// An occurrence that is not written as one is refused: a kind that the build does not know, a member that it knows in another shape, a member that it needs and is not there, a settlement with a second member, a wait that no wait is, null where errors §1 leaves a member out, and under `made` a failure that the engine does not make.
 ///
 /// Scenario: each case below, read as an occurrence, beside the start that each of the first is changed from.
 ///
@@ -184,6 +213,7 @@ fn a_wait_is_read_from_the_double_nearest_to_its_numeral() {
 fn an_occurrence_that_is_not_written_so_is_refused() {
     let start = json!({"occurrence": "started", "run": "run-1", "trigger": "on_order", "event": null, "input": null, "space": "shop"});
     let failure = json!({"type": "shop.busy", "message": "Busy.", "retryable": true});
+    let lost_literal = json!({"type": "attempt.lost", "message": "Lost.", "retryable": true});
     let settled = |settlement: Value| json!({"occurrence": "attempt_settled", "key": ATTEMPT, "settlement": settlement});
     let with = |member: &str, value: Value| {
         let mut failure = failure.clone();
@@ -235,6 +265,20 @@ fn an_occurrence_that_is_not_written_so_is_refused() {
             with("retry_after_seconds", Value::Null),
         ),
         ("details that are null", with("details", Value::Null)),
+        (
+            "a failure made of a type that a kind states",
+            settled(json!({"made": failure})),
+        ),
+        (
+            "a made failure beside a given one",
+            settled(json!({"made": lost_literal, "failure": failure})),
+        ),
+        (
+            "a made failure that its row does not let say it may not be tried again",
+            settled(
+                json!({"made": {"type": "attempt.lost", "message": "Lost.", "retryable": false}}),
+            ),
+        ),
     ] {
         assert_eq!(read::<Occurrence>(&refused), None, "{case}: {refused}");
     }

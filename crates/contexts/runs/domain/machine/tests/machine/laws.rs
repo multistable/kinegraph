@@ -33,15 +33,15 @@ const fn status(ended: &Ended) -> Status {
 fn the_same_arguments_give_the_same_step() {
     TestRunner::default()
         .run(&cases(), |case| {
-            for ((before, made), (occurrence, at)) in steps(&case.graph, &case.occurrences, None)
+            for ((before, stepped), (occurrence, at)) in steps(&case.graph, &case.occurrences, None)
                 .iter()
                 .zip(&case.occurrences)
             {
                 let again = step_at(&case.graph, before.as_ref(), occurrence, *at).ok();
-                prop_assert_eq!(again.as_ref(), Some(made));
+                prop_assert_eq!(again.as_ref(), Some(stepped));
                 let written =
                     |step: &Step| serde_json::to_string(&(&step.state, &step.commands)).ok();
-                prop_assert_eq!(again.as_ref().and_then(written), written(made));
+                prop_assert_eq!(again.as_ref().and_then(written), written(stepped));
             }
             Ok(())
         })
@@ -67,13 +67,13 @@ fn applying_the_occurrences_again_gives_the_state() {
                     .map(|(_, step)| step.state.clone()),
                 &last
             );
-            for (index, (_, made)) in live.iter().enumerate() {
+            for (index, (_, stepped)) in live.iter().enumerate() {
                 let snapshot: State =
-                    serde_json::from_value(serde_json::to_value(&made.state).unwrap()).unwrap();
-                prop_assert_eq!(&snapshot, &made.state);
+                    serde_json::from_value(serde_json::to_value(&stepped.state).unwrap()).unwrap();
+                prop_assert_eq!(&snapshot, &stepped.state);
                 prop_assert_eq!(
                     serde_json::to_string(&snapshot).ok(),
-                    serde_json::to_string(&made.state).ok()
+                    serde_json::to_string(&stepped.state).ok()
                 );
                 let rest = case.occurrences.get(index + 1..).unwrap_or_default();
                 let replayed = steps(&case.graph, rest, Some(snapshot.clone()))
@@ -97,11 +97,11 @@ fn applying_the_occurrences_again_gives_the_state() {
 fn the_log_only_grows_and_no_phase_moves_back() {
     TestRunner::default()
         .run(&cases(), |case| {
-            for (before, made) in steps(&case.graph, &case.occurrences, None) {
+            for (before, stepped) in steps(&case.graph, &case.occurrences, None) {
                 let Some(before) = before else { continue };
-                prop_assert!(made.state.tokens.starts_with(&before.tokens));
+                prop_assert!(stepped.state.tokens.starts_with(&before.tokens));
                 for (firing, reached) in &before.firings {
-                    let after = made.state.firings.get(firing).map(runs::Reached::phase);
+                    let after = stepped.state.firings.get(firing).map(runs::Reached::phase);
                     prop_assert!(
                         after.is_some_and(|after| after == reached.phase()
                             || move_phase(reached.phase(), after).is_ok()),
@@ -124,8 +124,8 @@ fn the_log_only_grows_and_no_phase_moves_back() {
 fn a_duplicate_changes_nothing() {
     TestRunner::default()
         .run(&cases(), |case| {
-            let made = steps(&case.graph, &case.occurrences, None);
-            for ((before, made), (occurrence, _)) in made.iter().zip(&case.occurrences).skip(1) {
+            let all = steps(&case.graph, &case.occurrences, None);
+            for ((before, stepped), (occurrence, _)) in all.iter().zip(&case.occurrences).skip(1) {
                 let open = before.as_ref().is_some_and(|state| match occurrence {
                     Occurrence::TimerFired { key } => state.timers.contains_key(key),
                     Occurrence::AttemptSettled { key, settlement: _ } => (state.jobs.iter())
@@ -141,8 +141,8 @@ fn a_duplicate_changes_nothing() {
                 if open {
                     continue;
                 }
-                prop_assert_eq!(Some(&made.state), before.as_ref());
-                prop_assert!(made.commands.is_empty());
+                prop_assert_eq!(Some(&stepped.state), before.as_ref());
+                prop_assert!(stepped.commands.is_empty());
             }
             Ok(())
         })
@@ -160,15 +160,17 @@ fn a_duplicate_changes_nothing() {
 fn a_run_that_is_not_final_has_a_timer_or_a_job_open() {
     TestRunner::default()
         .run(&cases(), |case| {
-            for (_, made) in steps(&case.graph, &case.occurrences, None) {
-                if made.state.status == Status::Running {
-                    prop_assert!(!(made.state.timers.is_empty() && made.state.jobs.is_empty()));
+            for (_, stepped) in steps(&case.graph, &case.occurrences, None) {
+                if stepped.state.status == Status::Running {
+                    prop_assert!(
+                        !(stepped.state.timers.is_empty() && stepped.state.jobs.is_empty())
+                    );
                 }
-                let firings = (made.state.timers.values().map(|timer| &timer.firing))
-                    .chain(made.state.jobs.values().map(|job| &job.firing));
+                let firings = (stepped.state.timers.values().map(|timer| &timer.firing))
+                    .chain(stepped.state.jobs.values().map(|job| &job.firing));
                 for firing in firings {
                     prop_assert_eq!(
-                        made.state.firings.get(firing),
+                        stepped.state.firings.get(firing),
                         Some(&runs::Reached::Running)
                     );
                 }
@@ -272,12 +274,12 @@ fn a_completed_run_has_every_firing_settled() {
     // The tally needs outcomes that only some cases reach, so this law runs over four times the cases of the others.
     TestRunner::new(ProptestConfig::with_cases(1_024))
         .run(&cases(), |case| {
-            let made = steps(&case.graph, &case.occurrences, None);
+            let all = steps(&case.graph, &case.occurrences, None);
             let mut seen = seen.borrow_mut();
-            for ((_, step), (_, at)) in made.iter().zip(&case.occurrences) {
+            for ((_, step), (_, at)) in all.iter().zip(&case.occurrences) {
                 tally(step, &case.graph, *at, &mut seen);
             }
-            let last = &made.last().unwrap().1.state;
+            let last = &all.last().unwrap().1.state;
             prop_assert_ne!(last.status, Status::Running);
             prop_assert!(
                 last.firings
@@ -285,10 +287,11 @@ fn a_completed_run_has_every_firing_settled() {
                     .all(|reached| reached.phase().is_settled())
             );
             prop_assert_eq!(last.firings.len(), case.nodes);
-            for (_, made) in &made {
-                if made.state.status == Status::Completed {
+            for (_, stepped) in &all {
+                if stepped.state.status == Status::Completed {
                     prop_assert!(
-                        made.state
+                        stepped
+                            .state
                             .firings
                             .values()
                             .all(|reached| reached.phase().is_settled())
@@ -337,23 +340,23 @@ fn the_status_worked_out_again_is_the_one_stored() {
     TestRunner::default()
         .run(&cases(), |case| {
             let key = kinegraph_machine::finish_key(&RunId("r1".to_owned()));
-            for (_, made) in steps(&case.graph, &case.occurrences, None) {
-                let finishes: Vec<&Command> = (made.commands.iter())
+            for (_, stepped) in steps(&case.graph, &case.occurrences, None) {
+                let finishes: Vec<&Command> = (stepped.commands.iter())
                     .filter(|command| matches!(command, Command::Finish { key: _, ended: _ }))
                     .collect();
-                match ending(&case.graph, &made.state) {
+                match ending(&case.graph, &stepped.state) {
                     Some(ended) if !finishes.is_empty() => {
-                        prop_assert_eq!(made.state.status, status(&ended));
+                        prop_assert_eq!(stepped.state.status, status(&ended));
                         let finish = Command::Finish {
                             key: key.clone(),
                             ended,
                         };
                         prop_assert_eq!(finishes, vec![&finish]);
-                        prop_assert_eq!(made.commands.last(), Some(&finish));
+                        prop_assert_eq!(stepped.commands.last(), Some(&finish));
                     }
-                    Some(_) => prop_assert_ne!(made.state.status, Status::Running),
+                    Some(_) => prop_assert_ne!(stepped.state.status, Status::Running),
                     None => {
-                        prop_assert_eq!(made.state.status, Status::Running);
+                        prop_assert_eq!(stepped.state.status, Status::Running);
                         prop_assert!(finishes.is_empty());
                     }
                 }

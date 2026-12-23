@@ -4,9 +4,11 @@
 import json
 from pathlib import Path
 
+import jsonschema
 import pytest
 from generated import Checked, checked
 from pydantic import ValidationError
+from schemas import definition, validate
 
 from kinegraph import problem
 
@@ -275,3 +277,33 @@ def test_a_refusal_that_the_pages_do_not_allow_is_refused(refusal: dict[str, obj
     """
     with pytest.raises(ValidationError):
         problem.DeploymentRefusal.model_validate(refusal)
+
+
+def test_a_member_that_a_reason_s_schema_refuses_is_kept_and_written_back() -> None:
+    """A member that a reason's schema refuses is read with the reason and written back with it.
+
+    The generator writes such a member as one that may hold any value, so the model keeps what
+    a value holds there, though no server writes it.
+
+    Scenario: a `name_twice` that holds a `kind`, which `manifest_unasked` and `manifest_refused`
+    state and it does not, is read through `DeploymentRefusal` and written back.
+
+    Expected behavior:
+    - it is read, and its reason holds the `kind`;
+    - what `written()` gives holds the `kind`;
+    - the published schema refuses what was written.
+    """
+    refusal = {
+        "stage": "given",
+        "reasons": [{"reason": "name_twice", "workflows": ["refund"], "kind": "shop.refund@1"}],
+    }
+
+    read = problem.DeploymentRefusal.model_validate(refusal).root
+    [reason] = read.reasons
+    written = json.loads(read.written())
+
+    assert isinstance(reason, problem.DeploymentNameTwice)
+    assert reason.kind == "shop.refund@1"
+    assert written == refusal
+    with pytest.raises(jsonschema.ValidationError):
+        validate(written, definition("problem.v1.json", "DeploymentRefusal"))

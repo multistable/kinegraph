@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::aids::given::Folder;
 use crate::handed::handed;
-use crate::shop::ready;
+use crate::shop::{ready, texts};
 
 /// What a call to the desk takes: a key, which takes a secret, and other keys in a list.
 #[derive(Clone, Serialize, Deserialize, JsonSchema)]
@@ -222,6 +222,53 @@ fn a_secret_with_no_value_fails_its_attempt_with_what_was_not_found() {
             said("text", "its file is not UTF-8"),
         ]
     );
+}
+
+/// What a call to the door takes: its code, which takes a secret, read as a number.
+#[derive(Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Coded {
+    /// The door's code.
+    #[schemars(transform = kinegraph_sdk::takes::secret)]
+    code: u32,
+}
+
+/// Gives back the door's code.
+async fn opens(_job: Job, config: Coded) -> Result<u32, Failed> {
+    Ok(config.code)
+}
+
+/// The configuration is held to its type once its secrets are in: the type alone answers for a secret's text.
+///
+/// Scenario: the door's code is read as a number, and its secret's file holds `XYZW-secret-text`.
+///
+/// Expected behavior:
+/// - the attempt fails with `config.violated` at the code, expecting `u32` and finding a string;
+/// - no text of the failure holds the secret's value.
+#[test]
+fn a_configuration_refused_with_its_secret_in_fails_as_violated() {
+    let folder = Folder::new();
+    folder.holds("door_code", b"XYZW-secret-text");
+    let kind = effect("shop.door@1", "Open the door.", opens).example(Coded { code: 1 }, 1);
+    let code = Pointer::root().key("code");
+    let job = handed(
+        "shop.door@1",
+        &json!({"code": null}),
+        &[("door_code", code)],
+    );
+
+    let body =
+        serde_json::to_value(ready(kind.attempt(&job, Some(folder.path()))).unwrap()).unwrap();
+
+    let failure = &body["failure"];
+    assert_eq!(
+        (&failure["type"], &failure["details"]),
+        (
+            &json!("config.violated"),
+            &json!({"at": "/code", "expected": "u32", "found": "string"})
+        )
+    );
+    assert!(!texts(failure).iter().any(|said| said.contains("XYZW")));
 }
 
 /// A read of a secret that names no position holding null is not a job, and nothing of it is filled or read.

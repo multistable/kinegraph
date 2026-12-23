@@ -11,7 +11,7 @@ A workflow says what happens, in what order, and what to do when a step fails. k
 - **A check names the fault, the line and the fix.**
 - **A run survives a crash.** The same workflow runs on a laptop with nothing else installed, on one server, or on Temporal.
 
-People will watch, start, stop and approve runs in a web page that ships with the server.
+Agents and people will start, stop, answer and read runs from the command line, and through the same calls in a web page that ships with the server.
 
 ## The name
 
