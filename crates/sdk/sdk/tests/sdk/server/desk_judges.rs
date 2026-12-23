@@ -159,7 +159,7 @@ fn the_test_server_writes_the_replies_that_it_holds_as_it_stops() {
 /// Scenario: the test server's longest hold is a tenth of a second; it holds its reply to `beat` for its stop, or for nine beats, and is asked one beat, which is answered before the server is stopped.
 ///
 /// Expected behavior:
-/// - the beat is answered `200`, at the end of the hold;
+/// - the beat is answered `200`, no earlier than the longest hold after it was asked;
 /// - the server fails its test, saying what the reply was held for.
 #[test]
 fn the_test_server_fails_its_test_with_a_reply_held_past_its_longest_hold() {
@@ -173,15 +173,22 @@ fn the_test_server_fails_its_test_with_a_reply_held_past_its_longest_hold() {
             "the reply to `beat` was held for `beat` asked 9 times, and it was asked 1",
         ),
     ];
+    let longest = Duration::from_millis(100);
     for (held, said) in rows {
         let desk = Desk::serving(None);
-        desk.holding_at_most(Duration::from_millis(100));
+        desk.holding_at_most(longest);
         desk.reply_to("beat", held);
 
-        let (status, _) = asked_aside(&desk).join().unwrap();
+        let (status, answered) = asked_aside(&desk).join().unwrap();
 
+        let asked = desk.asked()[0].at;
         let faults = desk.stopped();
         assert_eq!(status, "HTTP/1.1 200 OK", "{said}");
+        assert!(
+            answered >= asked + longest,
+            "{said}: answered {:?} after it was asked",
+            answered - asked
+        );
         assert_eq!(faults, [said], "{said}");
     }
 }
