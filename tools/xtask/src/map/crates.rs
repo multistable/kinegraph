@@ -7,6 +7,9 @@ use serde_json::Value;
 
 use super::{FILE, Map, Place};
 
+/// The row whose crates alone take a line of `imports-also`, the command line's: a pack is built as anyone's pack is, and a row below `contexts` imports no context whatever a line says.
+const CLI: &str = "cli";
+
 impl Map {
     /// Returns the faults of the workspace's crates under `crates/`: a crate at no place, an import that the map refuses, and a line of `imports-also` in the map's `text` that allows nothing it names. A dependency of tests alone is not read.
     pub(super) fn crates(&self, metadata: &Value, text: &str) -> Vec<String> {
@@ -57,7 +60,10 @@ impl Map {
     /// Returns why the map refuses that the crate `named`, by its folder under `crates/`, at `from`, imports `to`, or nothing where it allows it.
     fn refused(&self, named: &str, from: &Place<'_>, to: &Place<'_>) -> Option<String> {
         let rank = |list: &[String], name: &str| list.iter().position(|listed| listed == name);
-        let context = to.part.map(|(context, _)| context);
+        let context = to
+            .part
+            .map(|(context, _)| context)
+            .filter(|_| from.row == CLI);
         let also = context.filter(|context| {
             self.imports_also
                 .get(named)
@@ -99,7 +105,7 @@ impl Map {
         }
     }
 
-    /// Returns the faults of `imports-also`, each at its line of the map's `text`: a line that names no crate of `held`, each by its folder under `crates/` with the contexts that it imports; one whose crate's row has no line under `imports-alone`, so that it allows nothing; and a name that is no context of the map, or a context of which the crate imports no crate.
+    /// Returns the faults of `imports-also`, each at its line of the map's `text`: a line for a crate of a row other than `cli`; one that names no crate of `held`, each by its folder under `crates/` with the contexts that it imports; and a name that is no context of the map, or a context of which the crate imports no crate.
     fn also(&self, held: &BTreeMap<String, BTreeSet<String>>, text: &str) -> Vec<String> {
         let mut faults = Vec::new();
         for (named, contexts) in &self.imports_also {
@@ -110,15 +116,14 @@ impl Map {
                     || FILE.to_owned(),
                     |number| format!("{FILE}:{}", number + 1),
                 );
+            if named.split('/').next() != Some(CLI) {
+                faults.push(format!("{at}: `imports-also` names `{named}`, and only a crate of `{CLI}` takes a line of it; remove the line"));
+                continue;
+            }
             let Some(imported) = held.get(named) else {
                 faults.push(format!("{at}: `imports-also` names `{named}`, which is the folder of no crate of the workspace; write a crate's folder under `crates/`, or remove the line"));
                 continue;
             };
-            let row = named.split('/').next().unwrap_or_default();
-            if !self.imports_alone.contains_key(row) {
-                faults.push(format!("{at}: `imports-also` names `{named}`, whose row `{row}` has no line under `imports-alone`, so the line allows nothing; remove it"));
-                continue;
-            }
             for context in contexts {
                 let mend = if contexts.len() == 1 {
                     "remove the line"
