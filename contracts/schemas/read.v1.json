@@ -73,27 +73,22 @@
         },
         "messages": {
           "type": "array",
-          "maxItems": 0,
           "description": "The messages that the reply holds (record §2.5). This build writes none."
         },
         "receipts": {
           "type": "array",
-          "maxItems": 0,
           "description": "The receipts that the reply holds (record §2.5). This build writes none."
         },
         "asked_jobs": {
           "type": "array",
-          "maxItems": 0,
           "description": "The jobs that a process asked for, which the reply holds (record §2.7). This build writes none."
         },
         "asked_approvals": {
           "type": "array",
-          "maxItems": 0,
           "description": "The approvals that a process asked for, which the reply holds (record §2.7). This build writes none."
         },
         "turn_summaries": {
           "type": "array",
-          "maxItems": 0,
           "description": "The summaries of turns that the reply holds (record §2.8). This build writes none."
         }
       },

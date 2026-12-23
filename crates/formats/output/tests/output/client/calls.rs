@@ -44,13 +44,51 @@ fn what_the_types_write_passes_its_definition() {
     }
 }
 
+/// Returns each reply that the types write with what a later build may add to it: a member more, and a message in `messages`, a list that this build writes empty, each by the file and the definition that state it.
+fn replies_with_more() -> Vec<(&'static str, &'static str, Value)> {
+    let [started, _] = values::start_replies().map(|reply| written(&reply));
+    let [record, _] = values::read_replies().map(|reply| written(&reply));
+    vec![
+        (
+            START,
+            "StartReply",
+            with(&started, "", "later", Some(json!(1))),
+        ),
+        (
+            READ,
+            "ReadReply",
+            with(&record, "", "later", Some(json!(1))),
+        ),
+        (
+            READ,
+            "ReadReply",
+            with(&record, "/run", "later", Some(json!(1))),
+        ),
+        (
+            READ,
+            "ReadReply",
+            with(
+                &record,
+                "/firings/0/attempts/0/failure",
+                "later",
+                Some(json!(1)),
+            ),
+        ),
+        (
+            READ,
+            "ReadReply",
+            with(&record, "", "messages", Some(json!([{"message": "m-1"}]))),
+        ),
+    ]
+}
+
 /// A body holds no member that its call does not take, nor one in another form than its page gives; a reply is read past a member more.
 ///
-/// Scenario: bodies that the types write are planted with one fault at a time and validated against their definitions: a `start` with a member more, with no workflow, with a workflow `Refunds`, with an event that is a list, with an empty key, with a label named `Team`, with a label whose text is a number, with a trigger `by hand`, and with an event that is null; a `read` held with no `after`, one held for 61 seconds, one after 0, and one with a member more. Then each reply is given a member more, and the run's own fields in what `read` answers too, and the failure of the first attempt of its first firing.
+/// Scenario: bodies that the types write are planted with one fault at a time and validated against their definitions: a `start` with a member more, with no workflow, with a workflow `Refunds`, with an event that is a list, with an empty key, with a label named `Team`, with a label whose text is a number, with a trigger `by hand`, and with an event that is null; a `read` held with no `after`, one held for 61 seconds, one after 0, and one with a member more. Then each reply is given a member more, and the run's own fields in what `read` answers too, and the failure of the first attempt of its first firing; and what `read` answers is given a message in `messages`, a list that this build writes empty and a later one writes parts in.
 ///
 /// Expected behavior:
 /// - each planted body has a complaint;
-/// - each reply with a member more passes.
+/// - each reply with a member more passes, and so does the reply with a message.
 #[test]
 fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
     let start = written(&values::start());
@@ -98,35 +136,7 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
         );
     }
 
-    let [started, _] = values::start_replies().map(|reply| written(&reply));
-    let [record, _] = values::read_replies().map(|reply| written(&reply));
-    for (file, definition, value) in [
-        (
-            START,
-            "StartReply",
-            with(&started, "", "later", Some(json!(1))),
-        ),
-        (
-            READ,
-            "ReadReply",
-            with(&record, "", "later", Some(json!(1))),
-        ),
-        (
-            READ,
-            "ReadReply",
-            with(&record, "/run", "later", Some(json!(1))),
-        ),
-        (
-            READ,
-            "ReadReply",
-            with(
-                &record,
-                "/firings/0/attempts/0/failure",
-                "later",
-                Some(json!(1)),
-            ),
-        ),
-    ] {
+    for (file, definition, value) in replies_with_more() {
         assert_eq!(
             complaints_of_at(file, definition, &value),
             Ok(Vec::new()),

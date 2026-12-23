@@ -3,7 +3,7 @@
 //!
 //! The body is read as a server reads it, as `start`'s is: a member that the call does not take is refused, and so is one in another form, null among them. A wait with no `after` is refused too, since the page makes it `malformed` (API §7.1), and the schema states the same by `dependentRequired`.
 //!
-//! The reply holds the record's number, the run's own fields where they are in it, and the seven lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings and tokens (record §2.2, §2.4); messages, receipts, what a process asked for and the summaries of turns are each read past by a client as a part of a form that a later edition states (API §9), and this build's reply holds none of them: each of their five lists, `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, is an [`Unwritten`], which its type writes `[]` and its schema states empty.
+//! The reply holds the record's number, the run's own fields where they are in it, and the seven lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings and tokens (record §2.2, §2.4); messages, receipts, what a process asked for and the summaries of turns are each read past by a client as a part of a form that a later edition states (API §9), and this build's reply holds none of them: each of their five lists, `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, is an [`Unwritten`], which its type writes `[]`; its schema states a list and no more, so that a client takes the parts that a later build writes there.
 
 use std::borrow::Cow;
 use std::num::NonZeroU64;
@@ -108,8 +108,8 @@ impl JsonSchema for Unwritten {
         "Unwritten".into()
     }
 
-    /// States the empty list, in place: the member that holds one says which parts it is the list of.
+    /// States a list and no more, in place: a later build writes parts there, which a client reads past (API §9). The member that holds one says which parts it is the list of.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
-        json_schema!({"type": "array", "maxItems": 0})
+        json_schema!({"type": "array"})
     }
 }
