@@ -112,7 +112,7 @@ struct Stop {
     stopped: Mutex<bool>,
     /// Rung where the server stops.
     rung: Condvar,
-    /// Rung where the server is asked a call, and where it begins to hold a reply.
+    /// Rung where the server is asked a call, where it begins to hold a reply, and where it stops, so that a reply held for a call wakes to the stop.
     asked: Condvar,
 }
 
