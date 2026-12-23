@@ -89,11 +89,11 @@ pub enum Unfit {
         /// What does not pass, and where in the payload.
         violation: Violation,
     },
-    /// Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, or holds details that do not pass (errors §5).
+    /// Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, holds details that do not pass, or says of another attempt what the row of its error type does not (scenario §2, errors §5).
     ErrorRefused {
         /// The `error`.
         at: Pointer,
-        /// Where the details do not pass, the violation, with its place in the error; none where the error type is not one that the node can fail with.
+        /// The violation, with its place in the error, where the details do not pass or the error does not say of another attempt what its row says; none where the error type is not one that the node can fail with.
         #[serde(skip_serializing_if = "Option::is_none")]
         violation: Option<Violation>,
     },
