@@ -5,7 +5,7 @@ use kinegraph_rehearsal::{Steps, rehearse_steps};
 use kinegraph_rehearsals::Rehearsed;
 use kinegraph_runs::{Command, Instant, Occurrence};
 
-use super::aids::fitted;
+use super::aids::{START, fitted};
 
 /// A step as a test reads it: the occurrence's kind, its instant, and each command that it asked for.
 type Shown = (&'static str, Instant, Vec<String>);
@@ -52,12 +52,11 @@ fn instant(text: &str) -> Instant {
 /// - with 500 cents, three steps: `started` at the start, asking `run` of `refund`'s attempt 1; its settlement at the same instant, asking attempt 2; and that one's settlement 1.5 seconds later, asking `finish`.
 #[test]
 fn a_rehearsal_gives_each_occurrence_in_order_with_its_step_s_commands() {
-    let start = "2000-01-01T00:00:00Z";
     let (_, small) = made("small");
     assert_eq!(
         small,
         [
-            ("started", instant(start), vec!["set_timer".to_owned()]),
+            ("started", instant(START), vec!["set_timer".to_owned()]),
             (
                 "timer_fired",
                 instant("2000-01-31T00:00:00Z"),
@@ -69,10 +68,10 @@ fn a_rehearsal_gives_each_occurrence_in_order_with_its_step_s_commands() {
     assert_eq!(
         big,
         [
-            ("started", instant(start), vec!["run refund 1".to_owned()]),
+            ("started", instant(START), vec!["run refund 1".to_owned()]),
             (
                 "attempt_settled",
-                instant(start),
+                instant(START),
                 vec!["run refund 2".to_owned()]
             ),
             (
@@ -123,7 +122,7 @@ fn a_refused_start_makes_no_step_and_an_unanswered_one_ends_at_its_asking() {
         asked,
         [(
             "started",
-            instant("2000-01-01T00:00:00Z"),
+            instant(START),
             vec!["run refund 1".to_owned()]
         )]
     );
