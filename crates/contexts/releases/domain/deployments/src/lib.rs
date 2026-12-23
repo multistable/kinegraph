@@ -3,7 +3,7 @@
 //!
 //! A [`Revision`] is a document together with the manifests of the kinds that it names, named by its digest (deployments §1). Only a graph that the check made, beside the document that the check made it of or one of its canonical form, makes one, so a revision that nothing checked cannot be given here; and the digest is the check's, of the object that deployments §1 states, so one document beside the same manifests is one revision however often it is made (law D3).
 //!
-//! [`Live`] is what is live in a space: at most one revision of each workflow (law D2). [`make`] makes the revisions that a deployment states live over it, and gives what is [`Made`]: what is live after, the revisions that became live, and the changes, in the order of their workflows' names (deployments §7). A workflow that has no live revision is added; one whose live revision is another is changed, with what differs between the two (deployments §6); one whose live revision stays is no change, so a deployment made again over what it left makes none (law D5). A workflow that the deployment does not state stays as it is: this build does not prune, so it retires none.
+//! [`Live`] is what is live in a space: at most one revision of each workflow (law D2). It is read from what was kept, by [`Live::read`], each [`LiveRevision`] for what a deployment needs of it: its workflow, its digest, its document and the digest of each of its manifests. Nothing of it is checked again, since only what a deployment states is checked (deployments §3), and a text that cannot be read so is [`Unmade::KeptAstray`]. [`make`] makes the revisions that a deployment states live over it, and gives what is [`Made`]: what is live after, the revisions that became live, and the changes, in the order of their workflows' names (deployments §7). A workflow that has no live revision is added; one whose live revision is another is changed, with what differs between the two (deployments §6); one whose live revision stays is no change, so a deployment made again over what it left makes none (law D5). A workflow that the deployment does not state stays as it is: this build does not prune, so it retires none.
 //!
 //! [`deploy`] judges what a deployment is [`Given`] by the first two stages of deployments §3, the workflows [`Stated`] by a document or by the digest of a revision [`Kept`], and refuses it with every reason of the first stage that finds one, as `releases`' refusal; or makes what passed through [`make`]. Where the texts given back for a revision kept are not the revision stated, it makes nothing and says so apart from any refusal, as [`Unmade::KeptAstray`]: the store's fault, not the deployment's. The deployment's number and its keeping are the store's.
 //!
@@ -16,6 +16,6 @@ mod make;
 mod revision;
 
 pub use deploy::{Given, Kept, Stated, Unmade, deploy};
-pub use live::Live;
+pub use live::{Live, LiveRevision};
 pub use make::{Made, make};
 pub use revision::{NotItsDocument, Revision};

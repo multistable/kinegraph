@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a deployment makes: the revisions that it states made live, and its changes (deployments §5, §6).
 
+use std::collections::BTreeMap;
+
 use releases::Change;
 
 use crate::differs::differs;
+use crate::live::LiveRevision;
 use crate::{Live, Revision};
 
 /// What a deployment makes (deployments §5): what is live after it, the revisions that it made live, and its changes.
@@ -46,7 +49,10 @@ pub fn make(live: &Live, stated: impl IntoIterator<Item = Revision>) -> Made {
     let mut after = live.clone();
     let mut revisions = Vec::new();
     let mut changes = Vec::new();
-    for revision in Live::new(stated).revisions() {
+    let stated: BTreeMap<String, Revision> = (stated.into_iter())
+        .map(|revision| (revision.workflow().as_str().to_owned(), revision))
+        .collect();
+    for revision in stated.values() {
         let workflow = revision.workflow().clone();
         let digest = revision.digest().clone();
         match live.revision(&workflow) {
@@ -58,11 +64,11 @@ pub fn make(live: &Live, stated: impl IntoIterator<Item = Revision>) -> Made {
             Some(before) => changes.push(Change::Changed {
                 workflow,
                 revision: digest,
-                differs: differs(before, revision),
+                differs: differs(before, &LiveRevision::of(revision)),
             }),
         }
         revisions.push(revision.clone());
-        after.insert(revision.clone());
+        after.insert(revision);
     }
     Made {
         live: after,

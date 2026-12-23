@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use graphs::KindAndVersion;
 use json_strategies::{twins, values};
-use kinegraph_deployments::{Live, Revision, make};
+use kinegraph_deployments::{Live, LiveRevision, Revision, make};
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use proptest::sample::Index;
@@ -157,7 +157,7 @@ fn twice_is_once() {
                 for (name, revision) in last {
                     let live = made.live().revision(revision.workflow());
                     prop_assert_eq!(
-                        live.map(Revision::digest),
+                        live.map(LiveRevision::digest),
                         Some(revision.digest()),
                         "{}",
                         name

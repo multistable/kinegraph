@@ -286,7 +286,7 @@ fn alone(lock_file: &LockFile, found: &[Found<'_>]) -> Result<Vec<Revision>, Unm
 }
 
 /// Returns that `kept` was kept astray.
-fn astray(kept: &Kept) -> Unmade {
+pub(crate) fn astray(kept: &Kept) -> Unmade {
     Unmade::KeptAstray {
         workflow: kept.workflow.clone(),
         revision: kept.digest.clone(),
