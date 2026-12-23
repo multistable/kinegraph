@@ -2479,6 +2479,7 @@
       ]
     },
     "DoctorFound": {
+      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds.",
       "anyOf": [
         {
           "type": "object",
@@ -2523,9 +2524,14 @@
             "role"
           ],
           "description": "Of `space`: the principal's role in the space."
+        },
+        {
+          "type": "object",
+          "description": "Of a case that a later build of version 1 adds: the members that every case holds.",
+          "properties": {},
+          "required": []
         }
-      ],
-      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds."
+      ]
     },
     "RoleOrDev": {
       "anyOf": [
@@ -2541,29 +2547,14 @@
       "description": "What a principal holds in a space, as `whoami` writes it where a role goes."
     },
     "Role": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "viewer",
-          "description": "Watches: reads what the space keeps, and asks what a deployment would change."
-        },
-        {
-          "type": "string",
-          "const": "operator",
-          "description": "Also acts on runs: starts, messages, stops, answers and labels them."
-        },
-        {
-          "type": "string",
-          "const": "admin",
-          "description": "Also changes what is live, and deletes the records of runs that have ended."
-        },
-        {
-          "type": "string",
-          "const": "worker",
-          "description": "Does a space's work: takes jobs and hands in a provider's events, and reads nothing."
-        }
-      ],
-      "description": "A named set of permissions. A credential gives at most one in a space (principals §3)."
+      "type": "string",
+      "description": "A named set of permissions. A credential gives at most one in a space (principals §3). The words that this build writes, of a set that a later build may add to: `viewer`: Watches: reads what the space keeps, and asks what a deployment would change. `operator`: Also acts on runs: starts, messages, stops, answers and labels them. `admin`: Also changes what is live, and deletes the records of runs that have ended. `worker`: Does a space's work: takes jobs and hands in a provider's events, and reads nothing.",
+      "examples": [
+        "viewer",
+        "operator",
+        "admin",
+        "worker"
+      ]
     },
     "Dev": {
       "oneOf": [
@@ -4302,64 +4293,21 @@
       "description": "The details of `forbidden`."
     },
     "Permission": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "read",
-          "description": "Read what the space keeps."
-        },
-        {
-          "type": "string",
-          "const": "plan",
-          "description": "Ask what a deployment would change."
-        },
-        {
-          "type": "string",
-          "const": "start",
-          "description": "Start a run by a workflow's name."
-        },
-        {
-          "type": "string",
-          "const": "message",
-          "description": "Send a message to a run."
-        },
-        {
-          "type": "string",
-          "const": "stop",
-          "description": "Ask a run to stop."
-        },
-        {
-          "type": "string",
-          "const": "answer",
-          "description": "Answer an approval or a held firing."
-        },
-        {
-          "type": "string",
-          "const": "label",
-          "description": "Put a label on a run."
-        },
-        {
-          "type": "string",
-          "const": "deploy",
-          "description": "Make a deployment."
-        },
-        {
-          "type": "string",
-          "const": "delete",
-          "description": "Delete the record of a run that has ended."
-        },
-        {
-          "type": "string",
-          "const": "work",
-          "description": "Take jobs, beat and settle."
-        },
-        {
-          "type": "string",
-          "const": "hand_in",
-          "description": "Hand in a provider's events."
-        }
-      ],
-      "description": "Leave to do one act (principals §3)."
+      "type": "string",
+      "description": "Leave to do one act (principals §3). The words that this build writes, of a set that a later build may add to: `read`: Read what the space keeps. `plan`: Ask what a deployment would change. `start`: Start a run by a workflow's name. `message`: Send a message to a run. `stop`: Ask a run to stop. `answer`: Answer an approval or a held firing. `label`: Put a label on a run. `deploy`: Make a deployment. `delete`: Delete the record of a run that has ended. `work`: Take jobs, beat and settle. `hand_in`: Hand in a provider's events.",
+      "examples": [
+        "read",
+        "plan",
+        "start",
+        "message",
+        "stop",
+        "answer",
+        "label",
+        "deploy",
+        "delete",
+        "work",
+        "hand_in"
+      ]
     },
     "TooLargeDetails": {
       "type": "object",

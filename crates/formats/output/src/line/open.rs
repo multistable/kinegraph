@@ -5,8 +5,8 @@
 
 use serde_json::{Map, Value, json};
 
-/// The definitions of the line's schema that are sets of words that the page does not call closed (command line §2, §5, §8).
-const OPEN_WORDS: [&str; 9] = [
+/// The definitions of the line's schema that are sets of words that the page does not call closed (command line §2, §5, §8), and a principal's role and a permission, which `forbidden`'s details and the check `space` carry and which neither the command line page nor principals §3 calls closed.
+const OPEN_WORDS: [&str; 11] = [
     "CredentialWhy",
     "CredentialSource",
     "UnreachableWhy",
@@ -16,6 +16,8 @@ const OPEN_WORDS: [&str; 9] = [
     "Named",
     "CheckId",
     "NotRun",
+    "Role",
+    "Permission",
 ];
 
 /// The definitions of the line's schema that are sums under a tag whose words the page does not call closed, each with its tag: `file_unreadable`'s `why` (command line §5), a check's `outcome` (command line §8), an event's name (command line §1), how a rehearsal stopped, and the reason of what a scenario's refusal finds (scenario §6).
@@ -27,8 +29,8 @@ const OPEN_TAGS: [(&str, &str); 5] = [
     ("Unfit", "reason"),
 ];
 
-/// The definitions of the line's schema that are sums of cases with no tag, of a set that a later build may add a case to: a difference, by the expectation that it is of (scenario §6).
-const OPEN_SUMS: [&str; 1] = ["Difference"];
+/// The definitions of the line's schema that are sums of cases with no tag, of a set that a later build may add a case to: a difference, by the expectation that it is of (scenario §6), and what a check found, by the check, of which a later build may add a row (command line §8).
+const OPEN_SUMS: [&str; 2] = ["Difference", "DoctorFound"];
 
 /// Returns the line's schema `text` as the contract of a reader of version 1: each set of words that the page does not call closed is a text, and no object refuses a member.
 pub(crate) fn opened(text: &str) -> String {
