@@ -188,3 +188,25 @@ fn the_reader_refuses_a_whole_number_with_a_fraction_and_takes_a_problem_as_a_li
     assert_eq!(read(&listed), read(&problem));
     assert_ne!(complaints_at(SCHEMA, &listed), Ok(Vec::new()));
 }
+
+/// A problem that no line could carry is not read: one of a reason that this build knows with another class, and one that names a reason of the program's own. A leaf meets such a reply as `reply_unread` (command line §5).
+///
+/// Scenario: the problem of `gone` is read with the reason `forbidden` and the class `transient`; with the reason `unknown_leaf`, one of the program's own, and the class `invalid_input`; and with `forbidden` and its own class.
+///
+/// Expected behavior:
+/// - neither is read;
+/// - `forbidden` with its own class, `refused`, is read.
+#[test]
+fn a_problem_that_no_line_could_carry_is_not_read() {
+    let named = |reason: &str, code: &str| {
+        let mut problem = later();
+        problem["type"] = json!(format!("/v1/reasons/{reason}"));
+        problem["reason"] = json!(reason);
+        problem["code"] = json!(code);
+        problem
+    };
+
+    assert!(read(&named("forbidden", "transient")).is_none());
+    assert!(read(&named("unknown_leaf", "invalid_input")).is_none());
+    assert!(read(&named("forbidden", "refused")).is_some());
+}

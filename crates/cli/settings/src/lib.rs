@@ -8,16 +8,14 @@ mod credentials;
 mod file;
 mod layer;
 mod read;
-mod refusal;
 mod rules;
 mod store;
 mod table;
 mod takes;
 
 pub use address::Address;
-pub use file::{Place, Unread};
-pub use layer::Layer;
+pub use file::Unread;
+pub use output::{FileRefused, FileUnreadable, Layer, NoFile, SettingRefusal};
 pub use read::{Given, Mode, NotRead, Settings, read};
-pub use refusal::Refusal;
 pub use store::Store;
 pub use table::options;
