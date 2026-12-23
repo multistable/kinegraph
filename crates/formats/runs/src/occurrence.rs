@@ -3,13 +3,13 @@
 //!
 //! An occurrence is written as an object whose member `occurrence` names its kind, beside what names it and what it carries. Its id is made from these (machine §2): the run's id for a start, and the occurrence's kind and the key that it names for the other two. The runner keeps it with the instant at which it recorded it, so that applying the occurrences again gives the same state (machine §1).
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use access::Space;
 use graphs::Name;
 
-use crate::{AttemptKey, RunId, Settlement, TimerKey};
+use crate::{AttemptKey, Failure, Made, RunId, Settlement, TimerKey};
 
 /// One thing that happened to a run.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -32,12 +32,55 @@ pub enum Occurrence {
     AttemptSettled {
         /// The attempt's key, the key of the `run` that asked for the attempt.
         key: AttemptKey,
-        /// How the attempt ended: its result or its failure.
-        settlement: Settlement,
+        /// How the attempt ended: its result or its failure, as a worker or the program of a mounted process gave it, or a failure that the engine made.
+        settlement: Settled,
     },
     /// A timer's time came (machine §5.5).
     TimerFired {
         /// The timer's key, the key of the `set_timer` that set it.
         key: TimerKey,
     },
+}
+
+/// How an attempt ended, as `attempt_settled` carries it (machine §2): what a worker or the program of a mounted process gave, which the machine judges (machine §5.3, errors §4), or a failure that the engine made, which it takes as it stands.
+///
+/// It is written as an object of exactly one member: `result` or `failure`, as a [`Settlement`] is, or `made`, which holds the failure that the engine made. It is told apart by that one member, so it is not read past a second one, known or not.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Settled {
+    /// What a worker or the program of a mounted process gave.
+    Given(Settlement),
+    /// A failure that the engine made of the attempt, where it settled the attempt as failed (worker §4).
+    Made(Made),
+}
+
+/// A settlement as it is written: one member, which names what it holds.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum WrittenSettled {
+    /// A result that was given.
+    Result(Value),
+    /// A failure that was given.
+    Failure(Failure),
+    /// A failure that the engine made.
+    Made(Made),
+}
+
+impl Serialize for Settled {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Given(settlement) => settlement.serialize(serializer),
+            Self::Made(made) => serializer.serialize_newtype_variant("Settled", 2, "made", made),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Settled {
+    /// Reads a settlement through the form that it is written in.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(match WrittenSettled::deserialize(deserializer)? {
+            WrittenSettled::Result(result) => Self::Given(Settlement::Result(result)),
+            WrittenSettled::Failure(failure) => Self::Given(Settlement::Failure(failure)),
+            WrittenSettled::Made(made) => Self::Made(made),
+        })
+    }
 }
