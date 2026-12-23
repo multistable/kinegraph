@@ -16,7 +16,7 @@ use std::io::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
 
-use output::Code;
+use output::{Code, ProgramReason};
 use settings::{Given, NotRead, Settings, Unread};
 
 use crate::asked::Asked;
@@ -64,15 +64,15 @@ fn main() -> std::io::Result<ExitCode> {
 
 /// Returns the exit class of a settings file that is not read: that of its reason's code (command line §4, §5).
 const fn class(unread: &Unread) -> u8 {
-    match unread {
-        Unread::NoFile { path: _ } => Code::NotFound.exit_class(),
-        Unread::ReadRefused { path: _, why: _ } => Code::Refused.exit_class(),
+    let reason = match unread {
+        Unread::NoFile(_) => ProgramReason::NoFile,
+        Unread::ReadRefused(_) => ProgramReason::ReadRefused,
         Unread::Unreadable {
-            path: _,
-            why: _,
-            place: _,
-        } => Code::InvalidInput.exit_class(),
-    }
+            details: _,
+            said: _,
+        } => ProgramReason::FileUnreadable,
+    };
+    reason.code().exit_class()
 }
 
 /// Returns the server's settings that `options` give, with the process's variables, a relative path read from the folder that the program was started in, which is asked for only then.

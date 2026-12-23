@@ -14,8 +14,8 @@ mod table;
 mod takes;
 
 pub use address::Address;
-pub use file::{Place, Unread};
-pub use output::{Layer, SettingRefusal};
+pub use file::Unread;
+pub use output::{FileRefused, FileUnreadable, Layer, NoFile, SettingRefusal};
 pub use read::{Given, Mode, NotRead, Settings, read};
 pub use store::Store;
 pub use table::options;
