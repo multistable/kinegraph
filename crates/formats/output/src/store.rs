@@ -1,80 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A store that a server does not start on, or that `migrate` does not move: the program's own reasons `store_refused` and `store_unreachable` (command line §5), each with its details.
+//! A store that a server does not start on, or that `migrate` does not move: the details of the program's own reasons `store_refused` and `store_unreachable` (command line §5), each a case of [`ProgramRefusal`](crate::ProgramRefusal).
 //!
-//! A [`StoreRefusal`] gives what the line's `error` and `fix` say of it: its reason, its code, its message and its fix, the same each time for a reason, and its details under the keys that the page's tables give. `store_refused`'s `why` holds the cases that this build writes. `not_verified`, which only a `postgres` store gives, and `other_runner`, which only the holding of a store gives, are added by what first writes them; so is `sqlstate`, which only a `postgres` database gives, among the details of `in_use`, `not_admitted` and `store_unreachable`, and `schema`, among those of `not_made`.
+//! `store_refused`'s `why` holds the cases that this build writes. `not_verified`, which only a `postgres` store gives, and `other_runner`, which only the holding of a store gives, are added by what first writes them; so is `sqlstate`, which only a `postgres` database gives, among the details of `in_use`, `not_admitted` and `store_unreachable`, and `schema`, among those of `not_made`.
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::{Class, ProgramReason};
-
-/// Why a server does not start on its store, or `migrate` does not move it: one of the program's own two reasons of a store, with its details (command line §5).
-///
-/// # Examples
-///
-/// ```
-/// use kinegraph_output::{Class, StoreRefusal, StoreRefused};
-///
-/// let details = StoreRefused::Version {
-///     server_version: 3,
-///     store_version: Some(1),
-/// };
-/// assert_eq!(
-///     serde_json::to_value(&details).unwrap(),
-///     serde_json::json!({"why": "version", "server_version": 3, "store_version": 1})
-/// );
-/// let refusal = StoreRefusal::Refused(details);
-/// assert_eq!((refusal.reason(), refusal.code()), ("store_refused", Class::Refused));
-/// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum StoreRefusal {
-    /// `store_refused`: the store is refused for the reason that `why` names.
-    Refused(StoreRefused),
-    /// `store_unreachable`: the store that the settings name does not answer.
-    Unreachable(StoreUnreachable),
-}
-
-impl StoreRefusal {
-    /// Returns the reason's name, as the line's `error` writes it as `reason`.
-    #[must_use]
-    pub const fn reason(&self) -> &'static str {
-        match self {
-            Self::Refused(_) => "store_refused",
-            Self::Unreachable(_) => "store_unreachable",
-        }
-    }
-
-    /// Returns the reason's code, which the line's `error` writes as `code`, and which sets the exit class (command line §4).
-    #[must_use]
-    pub const fn code(&self) -> Class {
-        match self {
-            Self::Refused(_) => Class::Refused,
-            Self::Unreachable(_) => Class::Transient,
-        }
-    }
-
-    /// Returns the reason's message: one sentence that says what happened, the same each time.
-    #[must_use]
-    pub const fn message(&self) -> &'static str {
-        self.program_reason().message()
-    }
-
-    /// Returns the reason's fix: what to do next, as an instruction, the same each time.
-    #[must_use]
-    pub const fn fix(&self) -> &'static str {
-        self.program_reason().fix()
-    }
-
-    /// Returns the program's reason that the refusal is of, whose sentences it says.
-    const fn program_reason(&self) -> ProgramReason {
-        match self {
-            Self::Refused(_) => ProgramReason::StoreRefused,
-            Self::Unreachable(_) => ProgramReason::StoreUnreachable,
-        }
-    }
-}
-
 /// The details of `store_refused`: why the store is refused, by the first of its three stages that does not pass, reaching, holding and reading it, with the keys beside it (command line §5).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "why", rename_all = "snake_case")]
 pub enum StoreRefused {
     /// Reaching it: `migrate` is asked to move a `memory` store, which it refuses (versions §3).
@@ -107,7 +40,7 @@ pub enum StoreRefused {
 }
 
 /// The details of `store_unreachable`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct StoreUnreachable {
     /// What the system says, in its words.
     pub why: String,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program's own reasons of a store against the command line's tables, and what each writes.
 
-use kinegraph_output::{StoreRefusal, StoreRefused, StoreUnreachable};
+use kinegraph_output::{ProgramReason, ProgramRefusal, StoreRefused, StoreUnreachable};
 use serde_json::{Value, json};
 
 use crate::tables::{quoted, table};
@@ -56,20 +56,14 @@ fn after_why(refused: Option<&StoreRefused>) -> Option<StoreRefused> {
     }
 }
 
-/// Returns a refusal of each of the two reasons.
-fn both() -> Vec<StoreRefusal> {
-    std::iter::successors(after_reason(None), |refusal| after_reason(Some(refusal))).collect()
-}
-
-/// Returns the reason that the test lists after `refusal`, or the first where it is none: a match that names every case, so that a reason added to the type does not build until it has an arm here. The walk lists a reason only where another reason's arm leads to it, so whoever adds a reason leads the walk to it.
-fn after_reason(refusal: Option<&StoreRefusal>) -> Option<StoreRefusal> {
-    match refusal {
-        None => Some(StoreRefusal::Refused(StoreRefused::InUse)),
-        Some(StoreRefusal::Refused(_)) => Some(StoreRefusal::Unreachable(StoreUnreachable {
+/// Returns a refusal of each of the two reasons. That every reason has a case of the program's refusal is held by `each_program_refusal_writes_its_reasons_keys_alone`.
+fn both() -> [ProgramRefusal; 2] {
+    [
+        ProgramRefusal::StoreRefused(StoreRefused::InUse),
+        ProgramRefusal::StoreUnreachable(StoreUnreachable {
             why: "disk I/O error".to_owned(),
-        })),
-        Some(StoreRefusal::Unreachable(_)) => None,
-    }
+        }),
+    ]
 }
 
 /// Returns the name of the case of `why` that `refused` writes.
@@ -126,13 +120,15 @@ fn typed_reasons() -> Vec<(String, String, Vec<String>)> {
     let mut typed: Vec<_> = both()
         .iter()
         .map(|refusal| {
-            let keys = match refusal {
-                StoreRefusal::Refused(_) => vec!["why".to_owned()],
-                StoreRefusal::Unreachable(unreachable) => written(unreachable),
+            let reason = refusal.reason();
+            let keys = if reason == ProgramReason::StoreRefused {
+                vec!["why".to_owned()]
+            } else {
+                written(refusal)
             };
             (
-                refusal.reason().to_owned(),
-                refusal.code().name().to_owned(),
+                reason.name().to_owned(),
+                reason.code().name().to_owned(),
                 keys,
             )
         })
@@ -268,8 +264,8 @@ fn each_refusal_writes_its_details() {
 /// - `store_refused`'s fix names each `why` in backticks.
 #[test]
 fn each_reason_of_a_store_has_two_sentences_of_its_own() {
-    let [refused, unreachable] = both().try_into().unwrap();
-    for refusal in [&refused, &unreachable] {
+    let [refused, unreachable] = both().map(|refusal| refusal.reason());
+    for refusal in [refused, unreachable] {
         for sentence in [refusal.message(), refusal.fix()] {
             assert!(
                 sentence.starts_with(|first: char| first.is_ascii_uppercase())
@@ -277,7 +273,7 @@ fn each_reason_of_a_store_has_two_sentences_of_its_own() {
                     && !sentence.contains('\n')
                     && !sentence.contains(". "),
                 "{}: {sentence}",
-                refusal.reason()
+                refusal.name()
             );
         }
         assert_ne!(refusal.message(), refusal.fix());

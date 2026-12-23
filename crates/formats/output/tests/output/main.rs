@@ -20,6 +20,7 @@ mod malformed;
 mod line {
     mod codes;
     mod reasons;
+    mod refusals;
     mod stores;
 }
 #[path = "../../../graphs/tests/graphs/name_texts.rs"]
