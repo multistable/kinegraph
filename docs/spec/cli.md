@@ -82,7 +82,7 @@ A refusal exits with the class of its `code`, and a result with `0`. A leaf that
 
 Six of the seven codes are the API's six classes by the same names (API §4), and a server's problem keeps its class (§5). `usage` is the command line's own. The command line's `generic` holds one case that the API's does not: a scenario that does not pass.
 
-**One invocation that asks for the line gets none:** where the system refuses the write of the line, as it does to a pipe whose reader has gone, the program exits `1`, with one note on standard error.
+**One invocation that asks for the line gets none:** where the system refuses the write of the line, as it does to a pipe whose reader has gone, the program exits as the line that it could not write would have: `0` where the leaf did what it was asked, and otherwise the class of the refusal's `code`. It writes one note on standard error.
 
 ## 5. The reasons
 
@@ -286,6 +286,8 @@ Each law names what holds it.
 **Why only switches stand before a leaf's path.** Whether an option takes a value is the leaf's to say, and before its path no leaf is named. A switch takes none, so the words after it are read the same whichever it is.
 
 **Why a next action names the server that the leaf asked.** A next action is run as it is written. One that left the server to the variables would ask whichever server the next shell names.
+
+**Why a reader that goes does not change the exit.** An agent that pipes a write through `head` reads the exit. Were it `1`, the agent would take a write that was done for one that failed, and do it again.
 
 **Why a secret is never an argument.** The words of an invocation are shown to every user of a machine by its list of processes, and they stay in a shell's history. A variable and a file are read by the program alone.
 
