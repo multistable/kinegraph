@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The suite that each adapter of the port passes: it reads back what it keeps as it was kept, numbers the deployments of each space from 1 with no gap, keeps one only over the number that it was judged against, and orders names by their bytes.
+
+mod revisions;
+
+use std::collections::BTreeSet;
+use std::num::{NonZeroU8, NonZeroU32};
+
+use access::Space;
+use deployments::Kept;
+use graphs::{Digest, WorkflowName};
+use releases::Workflow;
+
+use self::revisions::Revisions;
+use crate::{Deployment, KeptDeployments, LiveKept, NotKept, Unavailable};
+
+/// A clause of the port, in the order in which [`suite`] holds an adapter to them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clause {
+    /// A space in which nothing was kept has no deployment, no live revision, no workflow and no revision kept.
+    Empty,
+    /// The deployments of a space are numbered from 1 with no gap, one that changes nothing among them (deployments §7).
+    Numbered,
+    /// What is live is read back as it was kept, each text byte for byte, in the order of the workflows' names, compared byte by byte; a revision asked for by its workflow and its digest is read back so too, in no stated order.
+    ReadBack,
+    /// A deployment over a number that is not the space's last, below it or above it, is not kept, and nothing of it is.
+    Moved,
+    /// A later deployment's revision is the live one of its workflow, and the one that it took the place of is kept still: a revision is never dropped (deployments §1).
+    Later,
+    /// A revision kept before, made live again by a later deployment that gives it with other texts of the same digest, stays kept once, with the texts that it was first kept with: a revision is never changed (deployments §1, §5).
+    Again,
+    /// A revision is found under its digest for its own workflow alone.
+    OfItsWorkflow,
+    /// What is kept in one space is not in another.
+    Apart,
+    /// Each space numbers its own deployments from 1, and keeping one in a space leaves every other as it was.
+    EachSpace,
+    /// The workflows of a space are answered in the order of their names, compared byte by byte, from the first name past the one given, whether or not it names a workflow, as many as asked at most.
+    Workflows,
+}
+
+/// How an adapter breaks a clause of the port, in the state that [`suite`] arranged: what it returns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Broken {
+    /// It answered that it is unavailable, though what it keeps was arranged to answer.
+    Unavailable(Clause),
+    /// It answered otherwise than the clause says.
+    Answered(Clause),
+}
+
+/// Holds an adapter to each clause of the port, in order, and returns how it breaks the first that it breaks, if it does.
+///
+/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps four deployments in `space`, and then one in `other`.
+///
+/// # Errors
+///
+/// Returns [`Broken`] at the first clause that the adapter breaks.
+pub async fn suite(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    other: &Space,
+) -> Result<(), Broken> {
+    let kept = Revisions::new();
+    empty(adapter, space, &kept, Clause::Empty).await?;
+    numbered(adapter, space, &kept).await?;
+    moved(adapter, space, &kept).await?;
+    later(adapter, space, &kept).await?;
+    again(adapter, space, &kept).await?;
+    empty(adapter, other, &kept, Clause::Apart).await?;
+    each_space(adapter, space, other, &kept).await?;
+    workflows(adapter, space, &kept).await
+}
+
+/// Holds that `space` is empty: no deployment, no live revision, no workflow, and none of the suite's revisions kept.
+async fn empty(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    kept: &Revisions,
+    clause: Clause,
+) -> Result<(), Broken> {
+    let live = read(adapter.live(space).await, clause)?;
+    let listed = read(adapter.workflows(space, None, NonZeroU8::MAX).await, clause)?;
+    let every = [&kept.orders, &kept.rerun, &kept.refunds, &kept.changed];
+    let found = read(adapter.revisions(space, &asked(&every)).await, clause)?;
+    same(
+        &(live, listed, found),
+        &(standing(None, &[]), Vec::new(), Vec::new()),
+        clause,
+    )
+}
+
+/// Holds the first two deployments to [`Clause::Numbered`], and what they leave to [`Clause::ReadBack`].
+async fn numbered(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    kept: &Revisions,
+) -> Result<(), Broken> {
+    let made = [&kept.refunds, &kept.orders, &kept.rerun];
+    let first = adapter.keep(space, &over(0, &made)).await;
+    numbers(first, Ok(number(1)), Clause::Numbered)?;
+    let second = adapter.keep(space, &over(1, &[])).await;
+    numbers(second, Ok(number(2)), Clause::Numbered)?;
+
+    let live = read(adapter.live(space).await, Clause::ReadBack)?;
+    let found = read(
+        (adapter.revisions(space, &asked(&[&kept.refunds, &kept.orders]))).await,
+        Clause::ReadBack,
+    )?;
+    same(
+        &(live, unordered(found)),
+        &(
+            standing(Some(2), &[&kept.orders, &kept.rerun, &kept.refunds]),
+            unordered(vec![kept.refunds.clone(), kept.orders.clone()]),
+        ),
+        Clause::ReadBack,
+    )
+}
+
+/// Holds deployments over a number that is not the space's last, below it, none, and above it, to [`Clause::Moved`].
+async fn moved(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    kept: &Revisions,
+) -> Result<(), Broken> {
+    for after in [0, 1, 3] {
+        let stale = adapter.keep(space, &over(after, &[&kept.changed])).await;
+        numbers(stale, Err(NotKept::Moved), Clause::Moved)?;
+    }
+    let live = read(adapter.live(space).await, Clause::Moved)?;
+    let found = read(
+        adapter.revisions(space, &asked(&[&kept.changed])).await,
+        Clause::Moved,
+    )?;
+    same(
+        &(live, found),
+        &(
+            standing(Some(2), &[&kept.orders, &kept.rerun, &kept.refunds]),
+            Vec::new(),
+        ),
+        Clause::Moved,
+    )
+}
+
+/// Holds a third deployment to [`Clause::Later`].
+async fn later(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    kept: &Revisions,
+) -> Result<(), Broken> {
+    let third = adapter.keep(space, &over(2, &[&kept.changed])).await;
+    numbers(third, Ok(number(3)), Clause::Later)?;
+    let live = read(adapter.live(space).await, Clause::Later)?;
+    let both = asked(&[&kept.orders, &kept.changed]);
+    let found = read(adapter.revisions(space, &both).await, Clause::Later)?;
+    same(
+        &(live, unordered(found)),
+        &(
+            standing(Some(3), &[&kept.changed, &kept.rerun, &kept.refunds]),
+            unordered(vec![kept.orders.clone(), kept.changed.clone()]),
+        ),
+        Clause::Later,
+    )
+}
+
+/// Holds a fourth deployment, which makes the first revision of `orders` live again written another way, to [`Clause::Again`], and what the four keep to [`Clause::OfItsWorkflow`].
+async fn again(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    kept: &Revisions,
+) -> Result<(), Broken> {
+    let fourth = adapter.keep(space, &over(3, &[&kept.orders_again])).await;
+    numbers(fourth, Ok(number(4)), Clause::Again)?;
+    let live = read(adapter.live(space).await, Clause::Again)?;
+    let both = asked(&[&kept.orders, &kept.changed]);
+    let found = read(adapter.revisions(space, &both).await, Clause::Again)?;
+    same(
+        &(live, unordered(found)),
+        &(
+            standing(Some(4), &[&kept.orders, &kept.rerun, &kept.refunds]),
+            unordered(vec![kept.orders.clone(), kept.changed.clone()]),
+        ),
+        Clause::Again,
+    )?;
+
+    let elsewhere = BTreeSet::from([(kept.refunds.workflow.clone(), kept.orders.digest.clone())]);
+    let found = read(
+        adapter.revisions(space, &elsewhere).await,
+        Clause::OfItsWorkflow,
+    )?;
+    same(&found, &Vec::new(), Clause::OfItsWorkflow)
+}
+
+/// Holds a first deployment in `other`, after the four of `space`, to [`Clause::EachSpace`].
+async fn each_space(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    other: &Space,
+    kept: &Revisions,
+) -> Result<(), Broken> {
+    let first = adapter.keep(other, &over(0, &[&kept.changed])).await;
+    numbers(first, Ok(number(1)), Clause::EachSpace)?;
+    let there = read(adapter.live(other).await, Clause::EachSpace)?;
+    let here = read(adapter.live(space).await, Clause::EachSpace)?;
+    same(
+        &(there, here),
+        &(
+            standing(Some(1), &[&kept.changed]),
+            standing(Some(4), &[&kept.orders, &kept.rerun, &kept.refunds]),
+        ),
+        Clause::EachSpace,
+    )
+}
+
+/// Holds the lists of the space's workflows to [`Clause::Workflows`]: whole, in pages, and from names that name no workflow.
+async fn workflows(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    kept: &Revisions,
+) -> Result<(), Broken> {
+    let past = |name: &str| Some(WorkflowName(name.to_owned()));
+    let all = [&kept.orders, &kept.rerun, &kept.refunds];
+    let lists = [
+        (None, NonZeroU8::MAX, all.to_vec()),
+        (None, NonZeroU8::MIN, vec![&kept.orders]),
+        (past("orders"), NonZeroU8::MIN, vec![&kept.rerun]),
+        (past("re-run"), NonZeroU8::MAX, vec![&kept.refunds]),
+        (past("refunds"), NonZeroU8::MAX, Vec::new()),
+        (past("re"), NonZeroU8::MAX, vec![&kept.rerun, &kept.refunds]),
+        (past("re-s"), NonZeroU8::MAX, vec![&kept.refunds]),
+    ];
+    for (after, limit, expected) in lists {
+        let listed = read(
+            adapter.workflows(space, after.as_ref(), limit).await,
+            Clause::Workflows,
+        )?;
+        same(
+            &listed,
+            &expected.into_iter().map(workflow).collect(),
+            Clause::Workflows,
+        )?;
+    }
+    Ok(())
+}
+
+/// Returns what was read, or [`Broken::Unavailable`] at `clause`.
+fn read<T>(answer: Result<T, Unavailable>, clause: Clause) -> Result<T, Broken> {
+    answer.map_err(|Unavailable| Broken::Unavailable(clause))
+}
+
+/// Holds that a deployment was kept, or not, as `expected` says, at `clause`.
+fn numbers(
+    answer: Result<NonZeroU32, NotKept>,
+    expected: Result<NonZeroU32, NotKept>,
+    clause: Clause,
+) -> Result<(), Broken> {
+    match answer {
+        Err(NotKept::Unavailable) => Err(Broken::Unavailable(clause)),
+        Ok(_) | Err(NotKept::Moved) => same(&answer, &expected, clause),
+    }
+}
+
+/// Returns `Ok(())` where the adapter answered `read` as the clause expects, or the clause broken.
+fn same<T: PartialEq>(read: &T, expected: &T, clause: Clause) -> Result<(), Broken> {
+    if read == expected {
+        Ok(())
+    } else {
+        Err(Broken::Answered(clause))
+    }
+}
+
+/// Returns the deployment number `number`, from 1.
+fn number(number: u32) -> NonZeroU32 {
+    NonZeroU32::MIN.saturating_add(number.saturating_sub(1))
+}
+
+/// Returns a deployment over the deployment numbered `after`, or over none where it is 0, that made `live` live.
+fn over(after: u32, live: &[&Kept]) -> Deployment {
+    Deployment {
+        after: NonZeroU32::new(after),
+        live: live.iter().map(|&kept| kept.clone()).collect(),
+    }
+}
+
+/// Returns what is live after the deployment numbered `last`, with `revisions` live, in the order given.
+fn standing(last: Option<u32>, revisions: &[&Kept]) -> LiveKept {
+    LiveKept {
+        last: last.and_then(NonZeroU32::new),
+        revisions: revisions.iter().map(|&kept| kept.clone()).collect(),
+    }
+}
+
+/// Returns what asks for each of `revisions` by its workflow and its digest.
+fn asked(revisions: &[&Kept]) -> BTreeSet<(WorkflowName, Digest)> {
+    (revisions.iter())
+        .map(|kept| (kept.workflow.clone(), kept.digest.clone()))
+        .collect()
+}
+
+/// Returns `revisions` in an order of the suite's own, by workflow and digest and then texts, so that two answers that hold the same revisions, as often each, compare equal whatever order each was answered in.
+fn unordered(mut revisions: Vec<Kept>) -> Vec<Kept> {
+    revisions.sort_by(|one, other| {
+        (&one.workflow, &one.digest, &one.document, &one.manifests).cmp(&(
+            &other.workflow,
+            &other.digest,
+            &other.document,
+            &other.manifests,
+        ))
+    });
+    revisions
+}
+
+/// Returns the workflow of `kept`, as `workflows` lists it while `kept` is live.
+fn workflow(kept: &Kept) -> Workflow {
+    Workflow {
+        name: kept.workflow.clone(),
+        revision: Some(kept.digest.clone()),
+    }
+}

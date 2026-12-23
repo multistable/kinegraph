@@ -38,7 +38,7 @@ pub fn judge_start(
 ) -> Result<Occurrence, StartRefusal> {
     let refused = |step: StartStep, violation| StartRefusal { step, violation };
     let (place, node, taken) =
-        triggered(graph, trigger).ok_or_else(|| refused(StartStep::Workflow, None))?;
+        triggered(graph, trigger).map_err(|_| refused(StartStep::Workflow, None))?;
     if let Some(violation) =
         (taken.event_validator()).and_then(|validator| violated(validator, &event))
     {
@@ -68,16 +68,37 @@ pub fn judge_start(
     })
 }
 
-/// Returns the trigger that a start that names `named` starts from, with its node and its place in the document's `nodes`: the trigger of that id, or, where it names none, the graph's one trigger; none where `named` is no trigger's id, or where it names none and the graph has more than one trigger, or none.
-fn triggered<'g>(graph: &'g Graph, named: Option<&Name>) -> Option<(usize, &'g Node, &'g Trigger)> {
+/// Why a start takes no trigger of its graph (starts §1): it names no trigger of the graph, or none where the graph has several. The check refuses a document with no trigger, so a checked graph has one or several, and there is no third case.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoTrigger {
+    /// The start names a node that is not one of the graph's triggers.
+    NotOfTheGraph,
+    /// The start names none, and the graph has several triggers.
+    NoneOfSeveral,
+}
+
+/// Returns the trigger that a start that names `named` starts from, with its node and its place in the document's `nodes` (starts §1): the trigger of that id, or, where it names none, the graph's one trigger. It is the one place where that is decided, for [`judge_start`] and for every reader above the machine.
+///
+/// # Errors
+///
+/// [`NoTrigger::NotOfTheGraph`] where `named` is no trigger's id, and [`NoTrigger::NoneOfSeveral`] where it names none and the graph has several triggers.
+pub fn triggered<'g>(
+    graph: &'g Graph,
+    named: Option<&Name>,
+) -> Result<(usize, &'g Node, &'g Trigger), NoTrigger> {
     let mut triggers =
         (graph.nodes().iter().enumerate()).filter_map(|(place, node)| match node.shape() {
             Shape::Trigger(trigger) => Some((place, node, trigger)),
             Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => None,
         });
-    let Some(named) = named else {
-        let only = triggers.next()?;
-        return triggers.next().is_none().then_some(only);
-    };
-    triggers.find(|(_, node, _)| node.id() == named)
+    match named {
+        Some(named) => {
+            (triggers.find(|(_, node, _)| node.id() == named)).ok_or(NoTrigger::NotOfTheGraph)
+        }
+        // The check refuses a document with no trigger, so a checked graph has one or several.
+        None => match (triggers.next(), triggers.next()) {
+            (Some(only), None) => Ok(only),
+            (Some(_), Some(_)) | (None, _) => Err(NoTrigger::NoneOfSeveral),
+        },
+    }
 }

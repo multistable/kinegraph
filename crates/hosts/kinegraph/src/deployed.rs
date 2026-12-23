@@ -20,7 +20,8 @@ impl DeployedSpaces for NothingDeployed {
 mod tests {
     use std::collections::BTreeSet;
 
-    use deployed_spaces::{at_once, suite};
+    use at_once::at_once;
+    use deployed_spaces::suite;
 
     use super::NothingDeployed;
 

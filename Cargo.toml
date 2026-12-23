@@ -11,11 +11,14 @@ members = [
     "crates/contexts/access/domain/principals",
     "crates/contexts/access/ports/deployed-spaces",
     "crates/contexts/graphs/domain/check",
+    "crates/contexts/rehearsals/domain/rehearsal",
     "crates/contexts/releases/domain/deployments",
+    "crates/contexts/releases/ports/kept-deployments",
     "crates/contexts/runs/domain/machine",
     "crates/formats/access",
     "crates/formats/graphs",
     "crates/formats/output",
+    "crates/formats/rehearsals",
     "crates/formats/releases",
     "crates/formats/runs",
     "crates/hosts/kinegraph",
@@ -24,12 +27,14 @@ members = [
     "crates/mechanisms/predicate",
     "crates/mechanisms/validator",
     "crates/sdk/sdk",
+    "crates/utils/at-once",
     "crates/utils/found",
     "crates/utils/json-strategies",
     "crates/utils/listen",
     "crates/utils/nesting",
     "crates/utils/number",
     "crates/utils/pointer",
+    "crates/utils/sqlite",
     "crates/utils/ui-files",
     "tools/replay",
     "tools/xtask",
@@ -62,20 +67,24 @@ publish = false
 # build links.
 [workspace.dependencies]
 access = { package = "kinegraph-access", path = "crates/formats/access" }
+at-once = { package = "kinegraph-at-once", path = "crates/utils/at-once" }
 canonical = { package = "kinegraph-canonical", path = "crates/mechanisms/canonical" }
 check = { package = "kinegraph-check", path = "crates/contexts/graphs/domain/check" }
 deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contexts/access/ports/deployed-spaces" }
+deployments = { package = "kinegraph-deployments", path = "crates/contexts/releases/domain/deployments" }
 found = { package = "kinegraph-found", path = "crates/utils/found" }
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
+machine = { package = "kinegraph-machine", path = "crates/contexts/runs/domain/machine" }
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
 number = { package = "kinegraph-number", path = "crates/utils/number" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predicate" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
+rehearsals = { package = "kinegraph-rehearsals", path = "crates/formats/rehearsals" }
 releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
@@ -109,6 +118,12 @@ tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring
 rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
 # The machine's certificates, or those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name.
 rustls-native-certs = { version = "0.8.5", default-features = false }
+# SQLite, compiled in by `bundled`, so that a store needs no library of the system.
+# `deny.toml` lets `kinegraph-sqlite` alone name it. The default features are off:
+# `cache` would bring a crate for a cache of statements that nothing here uses, and
+# `ffi-sqlite-wasm-rs` a binding for WebAssembly. `hooks`, which adds no crate, gives the
+# authorizer that refuses a move's text a statement that begins or ends a transaction.
+rusqlite = { version = "0.43.0", default-features = false, features = ["bundled", "hooks"] }
 # The worker's lines, said through the facade that the program's own logger writes, or nothing.
 log = { version = "0.4.35", default-features = false }
 

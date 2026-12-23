@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An instant as the engine writes it: text in the form of RFC 3339, in UTC, in the one form that types §2.6 gives what the engine writes (worker §2).
 //!
-//! An [`Instant`] is made by reading a text, and only the one form that it writes becomes one, so an instant that is read writes the text that it was read from. It holds the date and the time of day in UTC, from the first instant of the year 0 to the last of the year 9999, which are all that the form can write. An instant holds a second to the nanosecond, and is written as one text (types §2.6): its fraction holds 1 to 9 digits, the last of them not `0`, a whole second is written with none, and its seconds are `00` to `59`. This reader reads what the engine writes; an instant that an author writes may be written in any form of RFC 3339 in UTC (types §2.6), and is read by another.
+//! An [`Instant`] is made by reading a text, and only the one form that it writes becomes one, so an instant that is read writes the text that it was read from. It holds the date and the time of day in UTC, from the first instant of the year 0 to the last of the year 9999, which are all that the form can write. An instant holds a second to the nanosecond, and is written as one text (types §2.6): its fraction holds 1 to 9 digits, the last of them not `0`, a whole second is written with none, and its seconds are `00` to `59`. This reader reads what the engine writes. An instant that the engine did not write, such as a scenario's `at`, is a [`GivenInstant`]: it may be written in two more ways (types §2.6), and holds an [`Instant`], which it writes.
 
 use std::fmt;
 use std::str::FromStr;
@@ -18,14 +18,22 @@ use serde_json::Number;
 const WRITTEN_AS_AN_INSTANT: &str =
     r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{0,8}[1-9])?Z$";
 
+/// The pattern that the schema states for a given instant: the forms that [`GivenInstant::from_str`] reads, and no other. As for [`Instant`], a pattern cannot know the calendar.
+const GIVEN_AS_AN_INSTANT: &str =
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?(Z|\+00:00)$";
+
 /// An instant, as the engine writes it: text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of a second of 1 to 9 digits, the last of them not `0`, after the seconds where it has one; its seconds are `00` to `59` (types §2.6). It names an instant to the nanosecond.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema)]
 pub struct Instant(#[schemars(with = "String", pattern(WRITTEN_AS_AN_INSTANT))] DateTime);
 
+/// An instant that the engine did not write, such as a scenario's `at` (types §2.6): text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SS`, with a fraction of a second of 1 to 9 digits after the seconds where it has one, its last digit `0` or not, and then `Z` or `+00:00`; its seconds are `00` to `59`. It holds the instant that it names, and is written as the engine writes one, so `2026-12-21T09:30:00.500+00:00` is written `2026-12-21T09:30:00.5Z`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema)]
+pub struct GivenInstant(#[schemars(with = "String", pattern(GIVEN_AS_AN_INSTANT))] Instant);
+
 /// Why a text is not an instant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotAnInstant {
-    /// The text is not written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of 1 to 9 digits after the seconds where it has one, the last of them not `0`.
+    /// The text is not written in a form that its reader reads: for an [`Instant`], `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of 1 to 9 digits after the seconds where it has one, the last of them not `0`; for a [`GivenInstant`], that form, or one whose fraction ends in `0`, or one with `+00:00` where `Z` stands.
     Form,
     /// The text has the form, and names no instant: a day that the calendar does not have, an hour past 23, or a second past 59, a leap second among them.
     Calendar,
@@ -73,28 +81,40 @@ impl Instant {
             return Number::from(between.as_secs());
         }
         // The nearest double to the seconds is read from their exact decimal, the whole seconds and the nine digits of the nanoseconds, which rounds once; adding the nanoseconds over 10^9 to the seconds would round twice.
+        let sign = if between.is_negative() { "-" } else { "" };
         let decimal = format!(
-            "{}.{:09}",
+            "{sign}{}.{:09}",
             between.as_secs().unsigned_abs(),
             nanos.unsigned_abs()
         );
-        let negative = between.is_negative();
-        if let Some(magnitude) = decimal
-            .parse::<f64>()
-            .ok()
-            .filter(|seconds| seconds.fract() != 0.0)
-            && let Some(number) = Number::from_f64(if negative { -magnitude } else { magnitude })
-        {
-            return number;
-        }
-        // The nearest double has no fraction, so it is the nearest integer to the seconds: the whole seconds, carried by one where the nanoseconds are half a second or more.
-        let carry = match nanos {
-            500_000_000.. => 1,
-            ..=-500_000_000 => -1,
-            _ => 0,
-        };
-        Number::from(between.as_secs() + carry)
+        // The decimal is always read, and its double is finite, since two instants are less than 2^39 seconds apart: the whole seconds stand where a number cannot be missing.
+        (decimal.parse().ok())
+            .and_then(number::json)
+            .unwrap_or_else(|| Number::from(between.as_secs()))
     }
+}
+
+/// Returns `seconds` as a duration, as the engine takes the seconds that it adds to an instant (types §2.6): to the nearest nanosecond, and to the even one of two that are equally near. More seconds than a duration holds, about 584 billion years, are the longest duration: from any instant it reaches past the last, and [`Instant::later_by`] it is the last, as the page has it. There is none where `seconds` is below 0 or is no number.
+///
+/// A retry's wait and the wait that a failure names are both read by it, so that the two are one rule.
+///
+/// # Examples
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use kinegraph_runs::duration_of;
+///
+/// assert_eq!(duration_of(1.5), Some(Duration::from_millis(1_500)));
+/// assert_eq!(duration_of(1e30), Some(Duration::MAX));
+/// assert_eq!(duration_of(-1.0), None);
+/// ```
+#[must_use]
+pub fn duration_of(seconds: f64) -> Option<Duration> {
+    // The standard library refuses seconds below 0, seconds that are no number, and more seconds than a duration holds; of the three, only the last are above 0.
+    Duration::try_from_secs_f64(seconds)
+        .ok()
+        .or_else(|| (seconds > 0.0).then_some(Duration::MAX))
 }
 
 impl FromStr for Instant {
@@ -114,38 +134,85 @@ impl FromStr for Instant {
     /// # Ok::<(), NotAnInstant>(())
     /// ```
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let Some(written) = text
+        let written = text
             .strip_suffix('Z')
-            .filter(|written| is_written_as_an_instant(written))
-        else {
-            return Err(NotAnInstant::Form);
-        };
-        // jiff reads a leap second as the second before it, so a second of 60 is refused before jiff reads it.
-        if written.get(17..19) == Some("60") {
-            return Err(NotAnInstant::Calendar);
-        }
-        written
-            .parse::<DateTime>()
-            .map(Self)
-            .map_err(|_| NotAnInstant::Calendar)
+            .filter(|written| is_written_as_an_instant(written, Fraction::EndsInOneToNine))
+            .ok_or(NotAnInstant::Form)?;
+        civil(written).map(Self)
     }
 }
 
-/// Returns whether `written`, an instant's text without its `Z`, is written `YYYY-MM-DDTHH:MM:SS`, with a fraction of 1 to 9 digits, the last of them not `0`, where it has one.
-fn is_written_as_an_instant(written: &str) -> bool {
+impl GivenInstant {
+    /// Returns the instant that it names.
+    #[must_use]
+    pub fn instant(self) -> Instant {
+        self.0
+    }
+}
+
+impl FromStr for GivenInstant {
+    type Err = NotAnInstant;
+
+    /// Reads a given instant: in an [`Instant`]'s one form, or with a fraction that ends in `0`, or with `+00:00` where `Z` stands (types §2.6). It refuses any other text, and one that names no instant.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::{GivenInstant, NotAnInstant};
+    ///
+    /// let at: GivenInstant = "2026-12-21T09:30:00.500+00:00".parse()?;
+    /// assert_eq!(at.to_string(), "2026-12-21T09:30:00.5Z");
+    /// assert_eq!("2026-12-21T09:30:00+01:00".parse::<GivenInstant>(), Err(NotAnInstant::Form));
+    /// # Ok::<(), NotAnInstant>(())
+    /// ```
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let written = text
+            .strip_suffix('Z')
+            .or_else(|| text.strip_suffix("+00:00"))
+            .filter(|written| is_written_as_an_instant(written, Fraction::AnyDigits))
+            .ok_or(NotAnInstant::Form)?;
+        civil(written).map(|at| Self(Instant(at)))
+    }
+}
+
+/// Reads the date and the time of day that `written` names, a text whose form is judged, or refuses it for the calendar.
+fn civil(written: &str) -> Result<DateTime, NotAnInstant> {
+    // jiff reads a leap second as the second before it, so a second of 60 is refused before jiff reads it.
+    if written.get(17..19) == Some("60") {
+        return Err(NotAnInstant::Calendar);
+    }
+    written
+        .parse::<DateTime>()
+        .map_err(|_| NotAnInstant::Calendar)
+}
+
+/// What the last digit of an instant's fraction may be.
+#[derive(Clone, Copy)]
+enum Fraction {
+    /// 1 to 9, as the engine writes it.
+    EndsInOneToNine,
+    /// Any digit, as a given instant may be written.
+    AnyDigits,
+}
+
+/// Returns whether `written`, an instant's text without its `Z` or its offset, is written `YYYY-MM-DDTHH:MM:SS`, with a fraction of 1 to 9 digits, whose last is as `fraction` says, where it has one.
+fn is_written_as_an_instant(written: &str, fraction: Fraction) -> bool {
     let shape = b"0000-00-00T00:00:00";
-    let Some((whole, fraction)) = written.as_bytes().split_at_checked(shape.len()) else {
+    let Some((whole, written_fraction)) = written.as_bytes().split_at_checked(shape.len()) else {
         return false;
     };
     whole.iter().zip(shape).all(|(byte, shape)| match shape {
         b'0' => byte.is_ascii_digit(),
         _ => byte == shape,
-    }) && match fraction {
+    }) && match written_fraction {
         [] => true,
         [b'.', digits @ ..] => {
             (1..=9).contains(&digits.len())
                 && digits.iter().all(u8::is_ascii_digit)
-                && digits.last() != Some(&b'0')
+                && match fraction {
+                    Fraction::EndsInOneToNine => digits.last() != Some(&b'0'),
+                    Fraction::AnyDigits => true,
+                }
         }
         [_, ..] => false,
     }
@@ -170,6 +237,30 @@ impl<'de> Deserialize<'de> for Instant {
         let text = String::deserialize(deserializer)?;
         text.parse().map_err(|why| match why {
             NotAnInstant::Form => D::Error::custom("not written as an instant"),
+            NotAnInstant::Calendar => D::Error::custom("names no instant"),
+        })
+    }
+}
+
+impl fmt::Display for GivenInstant {
+    /// Writes the instant that it names, in the engine's one form.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+impl Serialize for GivenInstant {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for GivenInstant {
+    /// Reads a given instant as [`GivenInstant::from_str`] does, so a text that it refuses is refused.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse().map_err(|why| match why {
+            NotAnInstant::Form => D::Error::custom("not written as a given instant"),
             NotAnInstant::Calendar => D::Error::custom("names no instant"),
         })
     }

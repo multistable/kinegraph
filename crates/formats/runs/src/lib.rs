@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs: what a worker and the engine say to each other, a failure, a violation, an instant, a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused.
+//! The published language of runs: what a worker and the engine say to each other, a failure, a violation, an instant, as the engine writes one and as one is given to it ([`GivenInstant`]), a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused.
 //!
 //! The types of the worker's calls are the source of the schema by which a worker's library in another language reads and writes the three calls that `docs/spec/worker.md` states, and of the forms that errors §1 gives a failure and a violation. A violation's place is a pointer and its kind one of seven, and a secret's place is a pointer inside the configuration, never the whole of it. A schema says what each member holds and in what form; whether an attempt that a call names was handed out, and what a result must pass, is the engine's to judge. A call's body is written and never read here; each answer is read as a worker reads it, past a member that it does not know (API §9), and a verdict that the protocol does not have is refused.
 //!
@@ -13,7 +13,7 @@
 //!
 //! A run's [`record`] is what a reader is shown of the run (record §2), one type for each part that this build writes, each with its schema; a [`StartRefusal`] says which step of a start's judging refused it (starts §2), and a [`StartKey`] is a start's key, a text of at least one character, which a record names. Both are written and never read here: a reader in Rust comes when a store or a client first reads a record. Of record §2, these are not written yet, and each comes with what first writes it: a run's `caller`, `labels`, `stop` and `expires_at`, the status `pending` and those that a runner writes, with `written_by` of `runner`, a firing's `asked`, `turns` and `called_run`, an attempt's `worker` and `handed_out_at`, messages and receipts (§2.5), what a process asked for (§2.7), and what is open of a called run, an approval, a held firing and a process.
 //!
-//! Of the four error types that a library or a provider makes (errors §4), each of the three whose row of errors §3.1 states details has them as a type: a [`Violation`] for `config.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema. The worker's contract states the first of the two, whose failure a worker's library writes, so that a library in another language can write its details from the contract; no library writes the second's failure yet, and it comes into the contract with the first that does.
+//! Of the four error types that a library or a provider makes (errors §4), each of the three for which errors §3.1 states details has them as a type: a [`Violation`] for `config.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema, and [`attempt_error_details`] gives, for each error of an attempt, the schema of the details that errors §3.1 states for its type. The worker's contract states the first of the two, whose failure a worker's library writes, so that a library in another language can write its details from the contract; no library writes the second's failure yet, and it comes into the contract with the first that does.
 //!
 //! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, so that a crate which imports the published language alone can name what it must write.
 //!
@@ -51,10 +51,10 @@ pub use calls::{
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
-pub use error::{ConnectionNotFound, Error, SecretNotFound, SecretWhat};
+pub use error::{ConnectionNotFound, Error, SecretNotFound, SecretWhat, attempt_error_details};
 pub use failure::Failure;
 pub use found::Found;
-pub use instant::{Instant, NotAnInstant};
+pub use instant::{GivenInstant, Instant, NotAnInstant, duration_of};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
 pub use occurrence::Occurrence;
 pub use phase::Phase;

@@ -9,8 +9,8 @@ use found::Found;
 use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
 use runs::{
-    Attempt, AttemptKey, Command, ConnectionNotFound, Error, Failure, Firing, Instant, JobKey,
-    OpenJob, Phase, Reached, SecretNotFound, Settlement, State, Taken, Violation,
+    Attempt, AttemptKey, Command, Error, Failure, Firing, Instant, JobKey, OpenJob, Phase, Reached,
+    Settlement, State, Taken, Violation, attempt_error_details, duration_of,
 };
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
@@ -169,9 +169,11 @@ pub(crate) fn another_attempt(
         .flatten()
 }
 
-/// Returns the wait before the attempt that follows the attempt numbered `made` (machine §5.3): `first_seconds` of `retry` before the second, and `factor` times longer before each one after; or `named`, the wait that the failure named, where it is longer. The seconds are made a duration in one place, [`duration_of`].
+/// Returns the wait before the attempt that follows the attempt numbered `made` (machine §5.3): `first_seconds` of `retry` before the second, and `factor` times longer before each one after; or `named`, the wait that the failure named, where it is longer. The seconds are made a duration in one place, [`duration_of`], by which the failure's own wait is read too.
 pub(crate) fn wait_before(retry: &Retry, made: NonZeroU32, named: Option<Duration>) -> Duration {
-    let wait = duration_of(retry.first_seconds() * power_of(retry.factor(), made.get() - 1));
+    // A first wait of 0 seconds times a factor that has grown past every double is no number, and 0 seconds times anything are no wait.
+    let wait = duration_of(retry.first_seconds() * power_of(retry.factor(), made.get() - 1))
+        .unwrap_or_default();
     named.map_or(wait, |named| named.max(wait))
 }
 
@@ -190,15 +192,6 @@ pub(crate) fn power_of(factor: f64, power: u32) -> f64 {
         }
     }
     product
-}
-
-/// Returns `seconds` as a duration, rounded to the nearest nanosecond, as the standard library rounds them: the longest duration where they are more than it holds, and none where they are not more than 0.
-pub(crate) fn duration_of(seconds: f64) -> Duration {
-    Duration::try_from_secs_f64(seconds).unwrap_or(if seconds > 0.0 {
-        Duration::MAX
-    } else {
-        Duration::ZERO
-    })
 }
 
 /// Returns the `run` of the attempt numbered `number` at the job `job` of the firing `firing` of the effect `effect`, of the node `node`, given `config`, not to start before `not_before` (machine §3).
@@ -272,33 +265,47 @@ fn engine_retryable(made: EngineErrorType, said: Option<&Failure>) -> bool {
 
 /// Returns nothing where `failure` passes what `effect`'s kind states, or the violation that describes it, counted from the failure (errors §4).
 ///
-/// A failure passes where its error type is one that the kind states, with the `details` that it states for it, and none where it states none; or one of the four that a library or a provider makes, with the `details` that its row of errors §3.1 states. A stated type whose failure holds no `details` though its kind states them does not pass: an error holds the `details` that its type states (errors §1).
+/// A failure passes where its error type is one that the kind states, or one of the four that a library or a provider makes, and its `details` pass [`details_violated`].
 fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
     let error_type = &failure.error.error_type;
-    let row;
+    if effect.failures().contains_key(error_type)
+        || EngineErrorType::of(error_type).is_some_and(EngineErrorType::in_a_failure)
+    {
+        return details_violated(effect, &failure.error);
+    }
+    let types = (effect.failures().keys().cloned())
+        .chain(
+            (EngineErrorType::ALL.into_iter())
+                .filter(|made| made.in_a_failure())
+                .map(EngineErrorType::error_type),
+        )
+        .map(|error_type| Value::String(error_type.0))
+        .collect();
+    Some(violation(&Unmet {
+        at: Pointer::root().key("type"),
+        keyword: "enum".to_owned(),
+        keyword_at: Pointer::root().key("enum"),
+        expected: Some(Value::Array(types)),
+        found: Found::String,
+        of_a_key: false,
+    }))
+}
+
+/// Returns nothing where the `details` of `error`, which an attempt at `effect`'s work failed with, pass what is stated of them, or the violation that describes them, counted from the error (errors §1, §4). It is the one place where an error's details are held to its type, for the machine and for every reader above it.
+///
+/// What is stated of them is what the kind states for the error's type, where it states the type, and else the details that errors §3.1 states for its type, where it is an error of an attempt ([`attempt_error_details`]); of any other type, nothing is. Details that a schema states pass it. Two violations have no schema to fail, and each is written as the keyword that a schema would state, so that its `expected` is in the validator's words, as every other violation's is: details where none are stated, as `false` at `/details` would refuse them ("no value"), and none where some are, as `required` would ("this key, which is required"). A schema that the validator did not read is answered as the first where details are given, and as the second where none are.
+#[must_use]
+pub fn details_violated(effect: &Effect, error: &Error) -> Option<Violation> {
+    let error_type = &error.error_type;
+    let engine;
     let read = if effect.failures().contains_key(error_type) {
         effect.details_validator(error_type).map(Ok)
-    } else if let Some(made) = EngineErrorType::of(error_type).filter(|made| made.in_a_failure()) {
-        // A row's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_validated_against_its_row`, which passes a failure of each row's type, holds; one that it did not read is answered below as details that do not pass.
-        row = row_details(made).map(|schema| Validator::new(&Value::Object(schema)));
-        row.as_ref().map(Result::as_ref)
     } else {
-        let types = (effect.failures().keys().cloned())
-            .chain(
-                (EngineErrorType::ALL.into_iter())
-                    .filter(|made| made.in_a_failure())
-                    .map(EngineErrorType::error_type),
-            )
-            .map(|error_type| Value::String(error_type.0))
-            .collect();
-        return Some(violation(&Unmet {
-            at: Pointer::root().key("type"),
-            keyword: "enum".to_owned(),
-            keyword_at: Pointer::root().key("enum"),
-            expected: Some(Value::Array(types)),
-            found: Found::String,
-            of_a_key: false,
-        }));
+        // An error of an attempt's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_validated_against_its_row`, which passes a failure of each such type, holds; one that it did not read is answered below as details that do not pass.
+        engine = EngineErrorType::of(error_type)
+            .and_then(attempt_error_details)
+            .map(|schema| Validator::new(&schema));
+        engine.as_ref().map(Result::as_ref)
     };
     let details_at = Pointer::root().key("details");
     let unmet = |keyword: &str, expected: Value, found: Found| {
@@ -311,7 +318,7 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
             of_a_key: false,
         }))
     };
-    match (read, &failure.error.details) {
+    match (read, &error.details) {
         (None, None) => None,
         (None | Some(Err(_)), Some(_)) => unmet("false", Value::Bool(false), Found::Object),
         (Some(_), None) => unmet("required", json!(["details"]), Found::Missing),
@@ -321,39 +328,5 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
                 ..violation
             })
         }
-    }
-}
-
-/// Returns the schema of the `details` that the row of errors §3.1 states for `made`, one of the four that a library or a provider makes, each as its type of the published language states it, or none where it states none: `attempt.crashed`, and every type that is not of the four, whose `details` no failure is judged by here.
-fn row_details(made: EngineErrorType) -> Option<Map<String, Value>> {
-    match made {
-        EngineErrorType::SecretNotFound => SecretNotFound::schema().as_object().cloned(),
-        EngineErrorType::ConnectionNotFound => ConnectionNotFound::schema().as_object().cloned(),
-        EngineErrorType::ConfigViolated => Violation::schema().as_object().cloned(),
-        EngineErrorType::AttemptCrashed
-        | EngineErrorType::AttemptLost
-        | EngineErrorType::AttemptTimedOut
-        | EngineErrorType::AttemptNoWorker
-        | EngineErrorType::AttemptNoRunner
-        | EngineErrorType::ClosingMissing
-        | EngineErrorType::ResultViolated
-        | EngineErrorType::FailureViolated
-        | EngineErrorType::ExpressionFailed
-        | EngineErrorType::EmissionViolated
-        | EngineErrorType::CollectToleranceExceeded
-        | EngineErrorType::CallNotLive
-        | EngineErrorType::CallNotCallable
-        | EngineErrorType::CallArgumentsViolated
-        | EngineErrorType::CallTooDeep
-        | EngineErrorType::CallNotCompleted
-        | EngineErrorType::RunEnded
-        | EngineErrorType::ItemUpstreamFailed
-        | EngineErrorType::ItemSkipped
-        | EngineErrorType::RunUnansweredFailure
-        | EngineErrorType::RunStalled
-        | EngineErrorType::RunNoOutput
-        | EngineErrorType::EngineFailed
-        | EngineErrorType::EngineLost
-        | EngineErrorType::SubscriptionNoResult => None,
     }
 }

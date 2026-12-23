@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The publishing jobs of `release.yml`: when they run, and the exact text of what runs while the release is dry.
+//! The publishing jobs of `release.yml`: when they run, what they wait on, and the exact text of what runs while the release is dry; and where each program is built and run.
 
 use crate::workflow::{held, steps};
 
@@ -213,4 +213,74 @@ fn the_release_pull_request_is_opened_as_held() {
         uncommented(&workflow),
         uncommented(include_str!("release-pr.txt"))
     );
+}
+
+/// Returns the line of the head of `job` in `workflow` that starts with `key`, without it.
+fn head_line<'a>(workflow: &'a str, job: &str, key: &str) -> &'a str {
+    let (_, rest) = workflow.split_once(&format!("\n  {job}:\n")).unwrap();
+    let (head, _) = rest.split_once("\n    steps:\n").unwrap();
+    head.lines()
+        .find_map(|line| line.strip_prefix(&format!("    {key}: ")))
+        .unwrap()
+}
+
+/// A release waits on every run of the program, and a development build on none of `prove`, whose Apple-silicon runner often does not come.
+///
+/// Scenario: the `needs` of each publishing job and of the job `dev` of `release.yml` are read.
+///
+/// Expected behavior:
+/// - `publish-npm` needs `attest` and every job that runs the program: `prove`, `prove-musl` and `prove-clients`; each later publishing job needs the one before it;
+/// - `dev` needs `attest`, `prove-musl` and `prove-clients`, and not `prove`.
+#[test]
+fn a_release_waits_on_every_run_and_a_development_build_on_no_run_of_prove() {
+    let release = held("workflows/release.yml");
+    assert_eq!(
+        head_line(&release, "publish-npm", "needs"),
+        "[plan, attest, prove, prove-musl, prove-clients]"
+    );
+    for pair in PUBLISHING.windows(2) {
+        let before = format!("[plan, {}]", pair[0]);
+        assert_eq!(head_line(&release, pair[1], "needs"), before, "{}", pair[1]);
+    }
+    assert_eq!(
+        head_line(&release, "dev", "needs"),
+        "[attest, prove-musl, prove-clients]"
+    );
+}
+
+/// Each program is built on its platform's builder and run on its runner, and the Apple-silicon program is held to its signature before it is packed.
+///
+/// Scenario: the jobs `build`, `prove` and `prove-musl` of `release.yml` are read, and the steps of `build`, each found by its text without its comment lines.
+///
+/// Expected behavior:
+/// - `build` runs on the matrix's `builder`, and `prove` and `prove-musl` on its `runner`;
+/// - one step of `build`, for `aarch64-apple-darwin` alone, after the build and before the packing, runs `codesign --verify` on the program, since the linker signs no Intel program; no other step of `build` runs `codesign`.
+#[test]
+fn a_program_is_built_on_its_builder_and_run_on_its_runner() {
+    let release = held("workflows/release.yml");
+    let runs_on = |job: &str| head_line(&release, job, "runs-on");
+    assert_eq!(
+        [runs_on("build"), runs_on("prove"), runs_on("prove-musl")],
+        [
+            "${{ matrix.builder }}",
+            "${{ matrix.runner }}",
+            "${{ matrix.runner }}"
+        ]
+    );
+    let steps = steps(&release, "build");
+    let at = |text: &str| {
+        steps
+            .iter()
+            .position(|step| held_text(step).contains(text))
+            .unwrap()
+    };
+    let signed = steps[at("codesign")];
+    assert!(signed.contains("\n        if: matrix.target == 'aarch64-apple-darwin'\n"));
+    assert!(signed.contains(
+        "\n        run: codesign --verify --verbose \"target/$TARGET/release/kinegraph\"\n"
+    ));
+    let codesigns = steps.iter().map(|step| step.matches("codesign").count());
+    assert_eq!(codesigns.sum::<usize>(), 1);
+    assert!(at("cargo build") < at("codesign"));
+    assert!(at("codesign") < at("package.py platform"));
 }

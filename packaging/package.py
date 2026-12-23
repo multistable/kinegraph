@@ -42,8 +42,9 @@ Run with `uv run --no-project packaging/package.py <command>`:
   digest, or the version of `buildx` that builds it.
 - `image-name archive|index` prints the name of the image's layout, as one
   tar, or of its index.
-- `matrix [--musl]` prints the platforms as a job's matrix: each target, its
-  runner and its wheel's name; with `--musl`, the Linux targets alone.
+- `matrix [--musl]` prints the platforms as a job's matrix: each target, the
+  runner that runs it and the one that builds it, and its wheel's name; with
+  `--musl`, the Linux targets alone.
 - `files` prints the name of every artefact that a release run makes, one a line.
 - `sums --check S FILE...` refuses unless the `SHA256SUMS` S names each FILE with its
   SHA-256; a job that uploads or publishes runs it on each file first.

@@ -16,8 +16,8 @@ use std::time::Duration;
 
 use check::Graph;
 use graphs::{Name, WorkflowName};
-use kinegraph_machine::{Record, Seen, Step, job_key, root_tag};
-use runs::record::{Attempt, Firing};
+use kinegraph_machine::{Seen, Step, job_key, record_after, root_tag};
+use runs::record::{Attempt, Firing, Record};
 use runs::{Instant, JobKey, Occurrence, RunId, Settlement, StartKey};
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
@@ -62,7 +62,7 @@ pub(super) fn recorded(
     for (hours, occurrence) in (0..).zip(occurrences) {
         let at = hour(hours);
         let step = step_at(graph, state.as_ref(), occurrence, at).unwrap();
-        let after = Record::after(record.as_ref(), graph, occurrence, at, &step, seen);
+        let after = record_after(record.as_ref(), graph, occurrence, at, &step, seen);
         state = Some(step.state.clone());
         record = Some(after.clone());
         made.push((step, after));

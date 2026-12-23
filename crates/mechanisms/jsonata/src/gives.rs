@@ -51,18 +51,33 @@ pub enum Gives {
     /// One of `JSONata`'s functions, named and not called, or a regular expression: a
     /// function, which no value of JSON is.
     Function,
-    /// Anything else, with its operands, which may be anything. A call of a function is
-    /// one, written or made by `~>`: its operands are the read of what it is evaluated at,
-    /// which a function may take for a first argument that the call leaves out, what names
-    /// its function where that is read, and its arguments; and those of a `~>` are its
-    /// left operand and its right.
+    /// Anything else, with its operands, which may be anything; this is the one list of what
+    /// gives anything:
+    /// - a call of a function, written or made by `~>`, whose operands are what names its
+    ///   function where that is read, and its arguments, and those of a `~>` its left operand
+    ///   and its right;
+    /// - a path with a step that is no key, brackets that hold no number, or a name bound by
+    ///   `@` or `#`; and `*`, `**` and `%`;
+    /// - a `$name` that names none of `JSONata`'s functions, or one that the expression binds;
+    /// - a condition; a block of no expression or of more than one; a range, `??`, `?:` and
+    ///   `:=`; a grouping, a sort and a transform; an object with a key that is not written as
+    ///   a text;
+    /// - `undefined`, and a numeral that JSON cannot hold;
+    /// - a read where what it reads from is not known, as within a transform;
+    /// - any other form of `jsonata-core`'s tree.
+    ///
+    /// What a call is evaluated at, which its function may take for a first argument that the
+    /// call leaves out, is no operand: at the root, [`Expression::calls`](crate::Expression::calls)
+    /// tells the call; within a step, the path's read up to that step reads what the call
+    /// stands at; and within a filter, the filter's read of what it stands at, whole.
     Unknown(Vec<Gives>),
 }
 
 impl Gives {
     /// Returns each read that it is worked out from, in the order of its tree. It holds
     /// every read that an evaluation can make, or a read of what holds it, as `x` holds
-    /// `x.a`; and it can hold one that no evaluation makes.
+    /// `x.a`, but the root that a call at the root takes for its first argument, which the
+    /// call tells; and it can hold one that no evaluation makes.
     #[must_use]
     pub fn reads(&self) -> Vec<&Read> {
         let mut reads = Vec::new();
@@ -99,7 +114,7 @@ impl Gives {
 
 /// Returns what `tree` gives, evaluated over the whole of a value.
 pub(crate) fn gives(tree: &AstNode) -> Gives {
-    Walk { bound: bound(tree) }.gives(tree, &Some(Within::default()))
+    Walk::of(tree).gives(tree, &Some(Within::default()))
 }
 
 /// Where a tree is evaluated: at what a read reaches, or at a place that is not known, as
@@ -108,14 +123,24 @@ type At = Option<Within>;
 
 /// A walk over a tree, which knows the names that the expression binds, so that a bound
 /// name is not taken for `JSONata`'s function of that name.
-struct Walk {
+pub(crate) struct Walk {
     /// The names that the expression binds.
     bound: HashSet<String>,
 }
 
 impl Walk {
+    /// Returns the walk over `tree`, which knows the names that it binds.
+    pub(crate) fn of(tree: &AstNode) -> Self {
+        Self { bound: bound(tree) }
+    }
+
+    /// Returns whether the expression binds `name`.
+    pub(crate) fn binds(&self, name: &str) -> bool {
+        self.bound.contains(name)
+    }
+
     /// Returns what `node` gives, evaluated at `at`.
-    fn gives(&self, node: &AstNode, at: &At) -> Gives {
+    pub(crate) fn gives(&self, node: &AstNode, at: &At) -> Gives {
         match node {
             AstNode::String(text) => Gives::Literal(Value::String(text.clone())),
             AstNode::Number(number) => literal(*number),
@@ -214,7 +239,7 @@ impl Walk {
     /// Returns whether `name` is of one of `JSONata`'s functions, as `jsonata-core`
     /// evaluates a name that nothing binds, where the expression binds no name of it.
     fn function(&self, name: &str) -> bool {
-        !self.bound.contains(name)
+        !self.binds(name)
             && Evaluator::new()
                 .evaluate(&AstNode::Variable(name.to_owned()), &JValue::Null)
                 .is_ok_and(|value| value.is_builtin())
@@ -252,15 +277,10 @@ impl Walk {
     }
 
     /// Returns what a call gives, with `args`, evaluated at `at`, where `named` is what
-    /// names its function, where that is read: anything, with the read of what it is
-    /// evaluated at, `named`, and what each argument gives.
+    /// names its function, where that is read: anything, with `named` and what each argument
+    /// gives.
     fn call(&self, named: Option<Gives>, args: &[AstNode], at: &At) -> Gives {
-        Gives::Unknown(
-            iter::once(read(at, Vec::new()))
-                .chain(named)
-                .chain(self.all(args, at))
-                .collect(),
-        )
+        Gives::Unknown(named.into_iter().chain(self.all(args, at)).collect())
     }
 
     /// Returns what an object built of `pairs` gives, evaluated at `at`: each key with what
@@ -285,9 +305,15 @@ impl Walk {
     /// are keys and indexes alone; and else anything, with the read as far as it goes, what
     /// each step through which it does not go on gives where that step stands, and what
     /// stands between its brackets. What stands between brackets is evaluated within the
-    /// read, which it shares. `*` and `**` give the read of where they stand, `%` the read
-    /// of the whole, which it may reach from a path that holds its own; and a step that
-    /// binds `@` ends the read at its input, from which the steps after it read.
+    /// read, which it shares; a filter that is no index works out its condition against what
+    /// it stands at, so it gives the read of that, whole, beside what its condition gives, and
+    /// `[]` and `#`, which keep what they stand at a list or number its items, each give the
+    /// read of that, whole, too. `*` and `**` give the read of where they stand, `%` the read
+    /// of the whole, which it may reach from a path that holds its own; a step that binds
+    /// `@` ends the read at its input, from which the steps after it read; and `$$` after the
+    /// first step, where it binds no name by `@`, ends the read so far and opens a read of the
+    /// whole, which goes on through the keys and indexes after it, as it does where `$$`
+    /// stands first.
     fn path(&self, steps: &[PathStep], at: &At) -> Gives {
         let mut reading = reach(steps, at).map(Arc::new);
         let mut count = 0;
@@ -296,7 +322,14 @@ impl Walk {
         for (number, step) in steps.iter().enumerate() {
             keys_alone &= plain(step);
             let node = &step.node;
-            if !goes_on(step, number) {
+            if number > 0 && whole_again(step) {
+                keys_alone = false;
+                operands.extend(reading.take().map(ended));
+                reading = (steps.get(number..))
+                    .and_then(|rest| reach(rest, at))
+                    .map(Arc::new);
+                count = 0;
+            } else if !goes_on(step, number) {
                 keys_alone = false;
                 let here = if number == 0 {
                     at.clone()
@@ -308,17 +341,24 @@ impl Walk {
             } else if matches!(node, AstNode::Name(_)) {
                 count += 1;
             }
+            if step.index_var.is_some() {
+                let here = reading.as_ref().map(|read| Within::part(read, count));
+                operands.push(read(&here, Vec::new()));
+            }
             for stage in &step.stages {
-                let Stage::Filter(between) = stage else {
-                    keys_alone = false;
-                    continue;
-                };
-                if index(between).is_some() {
-                    count += 1;
-                } else {
-                    keys_alone = false;
-                    let here = reading.as_ref().map(|read| Within::part(read, count));
-                    operands.push(self.gives(between, &here));
+                match stage {
+                    Stage::Filter(between) if index(between).is_some() => count += 1,
+                    Stage::Filter(between) => {
+                        keys_alone = false;
+                        let here = reading.as_ref().map(|read| Within::part(read, count));
+                        operands.push(read(&here, Vec::new()));
+                        operands.push(self.gives(between, &here));
+                    }
+                    Stage::KeepArray | Stage::Index(_) => {
+                        keys_alone = false;
+                        let here = reading.as_ref().map(|read| Within::part(read, count));
+                        operands.push(read(&here, Vec::new()));
+                    }
                 }
             }
         }
@@ -342,10 +382,15 @@ fn ended(read: Arc<Read>) -> Gives {
 /// the steps after one that does read from its input.
 fn goes_on(step: &PathStep, number: usize) -> bool {
     let node = &step.node;
-    step.focus.is_none()
-        && (matches!(node, AstNode::Name(_))
-            || matches!(node, AstNode::Variable(name) if name.is_empty())
-            || (number == 0 && matches!(node, AstNode::ParentVariable(name) if name.is_empty())))
+    (number == 0 && whole_again(step))
+        || (step.focus.is_none()
+            && (matches!(node, AstNode::Name(_))
+                || matches!(node, AstNode::Variable(name) if name.is_empty())))
+}
+
+/// Returns whether `step` reads the whole again: `$$`, where it binds no name by `@`.
+fn whole_again(step: &PathStep) -> bool {
+    step.focus.is_none() && matches!(&step.node, AstNode::ParentVariable(name) if name.is_empty())
 }
 
 /// Returns the read of the keys and indexes that `steps` read from what `at` reaches, up
