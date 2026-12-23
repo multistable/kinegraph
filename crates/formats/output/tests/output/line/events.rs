@@ -8,7 +8,7 @@ use kinegraph_output::{
 };
 use serde_json::{Value, json};
 
-use crate::schemas::{complaints_of_at, with};
+use crate::schemas::{complaints_of_at, schema_at, with};
 use crate::tables::quoted;
 
 /// The page that states the events, as the repository holds it.
@@ -214,4 +214,29 @@ fn an_event_is_printed_as_a_line_is() {
             bound: Line::RESULT_BYTES,
         })
     );
+}
+
+/// The line's schema names each event once in the description of `event`, though the sense of each case opens with its name.
+///
+/// Scenario: the description of `event` in the definition `Event` of the line's schema is read.
+///
+/// Expected behavior:
+/// - it gives the sense of `ready` as its case says it;
+/// - no name of an event stands twice in a row before its sense.
+#[test]
+fn the_description_of_event_names_each_event_once() {
+    let schema = schema_at(SCHEMA).unwrap();
+
+    let said = schema
+        .pointer("/$defs/Event/properties/event/description")
+        .and_then(Value::as_str)
+        .unwrap();
+
+    assert!(
+        said.contains("`ready`: the line's version and command"),
+        "{said}"
+    );
+    for name in EventName::ALL.map(EventName::name) {
+        assert!(!said.contains(&format!("`{name}`: `{name}`")), "{said}");
+    }
 }

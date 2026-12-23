@@ -79,14 +79,18 @@ fn words(schema: &Value) -> Vec<(String, Option<String>)> {
     [consts, listed].concat()
 }
 
-/// Returns a set of words as a text, with its words as `examples` and each word's sense in its description.
+/// Returns a set of words as a text, with its words as `examples` and each word's sense in its description, which names the word once: before its sense, where the sense does not open with it already.
 fn open_words(schema: &Value) -> Value {
     let words = words(schema);
     let senses: Vec<String> = words
         .iter()
         .map(|(word, said)| {
-            said.as_ref()
-                .map_or_else(|| format!("`{word}`"), |said| format!("`{word}`: {said}"))
+            let named = format!("`{word}`");
+            match said {
+                Some(said) if said.starts_with(&named) => said.clone(),
+                Some(said) => format!("{named}: {said}"),
+                None => named,
+            }
         })
         .collect();
     let opening = schema.get("description").and_then(Value::as_str);

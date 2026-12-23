@@ -130,7 +130,7 @@
       "properties": {
         "event": {
           "type": "string",
-          "description": "The words that this build writes, of a set that a later build may add to: `ready`: `ready`: the line's version and command, the server and the space that the leaf asked, and what a caller needs to go on, which the leaf's description states. `heartbeat`: `heartbeat`: nothing else was written for 15 seconds. `end`: `end`: how the leaf ended, and what may follow.",
+          "description": "The words that this build writes, of a set that a later build may add to: `ready`: the line's version and command, the server and the space that the leaf asked, and what a caller needs to go on, which the leaf's description states. `heartbeat`: nothing else was written for 15 seconds. `end`: how the leaf ended, and what may follow.",
           "examples": [
             "ready",
             "heartbeat",
