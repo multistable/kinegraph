@@ -241,6 +241,8 @@ Never said, with what is said instead:
 
 ## Why
 
+**Why a switch's ports each need an edge.** A case that leads nowhere is a branch that someone wrote and nothing follows, which is a mistake far more often than a wish.
+
 **Why a collect tolerates every failure unless it says otherwise.** A list is most often gathered for what could be had from it: the answers of the vendors that did answer. A collect that failed at the first failed item would have every author write the tolerance. One that states a count or a fraction fails early, since nothing that the other items do can bring it back under.
 
 **Why a collect is skipped where its map did not run.** With no list there is nothing to gather, and an empty result would read as a list that had no items. A map over a list with no item did run, and its collect fires with nothing gathered.
