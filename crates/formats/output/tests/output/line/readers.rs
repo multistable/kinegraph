@@ -60,12 +60,12 @@ fn result() -> Value {
 
 /// A line of `store_refused` passes the schema for each `why` that §5's table names, with the keys beside it, those that this build does not write among them.
 ///
-/// Scenario: the `why` column of §5's table of a refused store is read; a line of `store_refused` is given the details of each word, each of `not_admitted` and `not_made` once with each of its two keys; then `not_verified` without `host` and `not_admitted` with neither key.
+/// Scenario: the `why` column of §5's table of a refused store is read; a line of `store_refused` is given the details of each word, each of `not_admitted`, `not_made` and `not_moved` once with each of its two keys, and `not_admitted` once more with `setting`; then `not_verified` without `host`, `not_admitted` with neither key, and `not_moved` with neither.
 ///
 /// Expected behavior:
 /// - the words of the details are the table's, in its order;
 /// - each line passes;
-/// - each of the last two fails.
+/// - each of the last three fails.
 #[test]
 fn each_why_of_the_stores_table_passes_the_schema() {
     let rows = table(CLI, "| Stage | `why` |").unwrap();
@@ -80,12 +80,15 @@ fn each_why_of_the_stores_table_passes_the_schema() {
         json!({"why": "not_a_store", "path": "/srv/kinegraph.db"}),
         json!({"why": "not_admitted", "sqlstate": "28000"}),
         json!({"why": "not_admitted", "path": "/srv/kinegraph.db"}),
+        json!({"why": "not_admitted", "path": "/srv/kinegraph.db", "setting": "journal_mode"}),
         json!({"why": "in_use", "sqlstate": "55P03"}),
         json!({"why": "in_use"}),
         json!({"why": "other_runner"}),
         json!({"why": "not_made", "path": "/srv/kinegraph.db"}),
         json!({"why": "not_made", "schema": "kinegraph"}),
         json!({"why": "version", "server_version": 2, "store_version": 3}),
+        json!({"why": "not_moved", "server_version": 2, "store_version": 1, "said": "table two already exists"}),
+        json!({"why": "not_moved", "server_version": 2, "store_version": 1, "table": "child"}),
     ];
     let line = refusal(&ProgramRefusal::StoreRefused(StoreRefused::InUse));
 
@@ -102,6 +105,7 @@ fn each_why_of_the_stores_table_passes_the_schema() {
     for one in [
         json!({"why": "not_verified"}),
         json!({"why": "not_admitted"}),
+        json!({"why": "not_moved", "server_version": 2, "store_version": 1}),
     ] {
         let planted = with(&line, "/error", "details", Some(one));
         assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");

@@ -7,7 +7,9 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 /// The details of `store_refused`: why the store is refused, by the first of its three stages that does not pass, reaching, holding and reading it, with the keys beside it (command line §5).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+///
+/// It writes the details; it states no schema. The line's schema states `store_refused`'s words by hand, in `store_refused()` of `line/schema.rs`, every word of §5's table among them, whether or not this build writes it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "why", rename_all = "snake_case")]
 pub enum StoreRefused {
     /// Reaching it: `migrate` is asked to move a `memory` store, which it refuses (versions §3).
@@ -53,7 +55,7 @@ pub enum StoreRefused {
 }
 
 /// Why a move of a store was not made: one of the two keys beside `not_moved`'s versions (command line §5).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum MoveNotMade {
     /// The database refused the move, from its first statement to its commit, for what a statement says or for what the store holds.
