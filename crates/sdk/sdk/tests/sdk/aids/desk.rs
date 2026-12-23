@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The test server that a worker's calls are made to, on this machine, the Python package's twin, which writes the replies of `replies.rs`.
 //!
-//! The test server answers each request with the next reply that its test gives it for that call, or else the next that it gives for any, on a thread of its own for each connection, and keeps what it was asked, and when. It writes each reply when the reply says: a reply held for a call waits on the calls that it was asked, never on the clock. It is written from the worker calls' schemas: it judges each body that it is asked by the schema of its call, and each reply that it writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served fails with each fault, by the call's name and the pointer of the fault, where the server is dropped. Over TLS it serves the configuration that its test gives it, as `given.rs` makes one. The library's own tests of its worker read this file too, beside the loop: it names nothing of the library, so that both trees build it.
+//! The test server answers each request with the next reply that its test gives it for that call, or else the next that it gives for any, on a thread of its own for each connection, and keeps what it was asked, and when. It writes each reply when the reply says: a reply held for a call waits on the calls that it was asked, not on the clock, and one held past its longest is written with a fault that fails its test. It is written from the worker calls' schemas: it judges each body that it is asked by the schema of its call, and each reply that it writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served fails with each fault, by the call's name and the pointer of the fault, where the server is dropped. Over TLS it serves the configuration that its test gives it, as `given.rs` makes one. The library's own tests of its worker read this file too, beside the loop: it names nothing of the library, so that both trees build it.
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -32,7 +32,7 @@ pub(crate) const CALLS: [(&str, &str, &str); 3] = [
     ("settle", "Settle", "SettleReply"),
 ];
 
-/// The longest that the test server holds a reply for what its test waits on, after which it writes it and fails the test, so that no test waits for ever on a worker that never asks what it waits on.
+/// The longest that the test server holds a reply for what its test waits on, unless its test shortens it, after which it writes it and fails the test, so that no test waits for ever on a worker that never asks what it waits on.
 const LONGEST_HOLD: Duration = Duration::from_secs(10);
 
 /// Returns a server's refusal of a call as `unavailable`: the body of its 503.
@@ -99,6 +99,10 @@ struct Held {
     asked: Vec<Asked>,
     /// The faults of what it was asked and answered.
     faults: Vec<String>,
+    /// The longest that it holds a reply, where its test shortened it.
+    longest_hold: Option<Duration>,
+    /// How many replies it has begun to hold for a call or for its stop.
+    holds: usize,
 }
 
 /// The stop of a test server, which a late reply waits on beside its wait.
@@ -108,7 +112,7 @@ struct Stop {
     stopped: Mutex<bool>,
     /// Rung where the server stops.
     rung: Condvar,
-    /// Rung where the server is asked a call.
+    /// Rung where the server is asked a call, and where it begins to hold a reply.
     asked: Condvar,
 }
 
@@ -137,18 +141,27 @@ impl Stop {
 
 /// Waits until the reply is to be written, and returns the fault of a hold that lasted its longest, if any.
 fn waited(written: &Written, held: &Mutex<Held>, stop: &Stop, name: &str) -> Option<String> {
+    let mut guard = held.lock().unwrap_or_else(PoisonError::into_inner);
+    let longest = guard.longest_hold.unwrap_or(LONGEST_HOLD);
+    if !matches!(written, Written::Late(_)) {
+        guard.holds += 1;
+        stop.asked.notify_all();
+    }
     match written {
         Written::Late(wait) => {
+            drop(guard);
             stop.wait(*wait);
             None
         }
-        Written::AtStop => (!stop.wait(LONGEST_HOLD)).then(|| {
-            format!("the reply to `{name}` was held for the server's stop, which did not come")
-        }),
+        Written::AtStop => {
+            drop(guard);
+            (!stop.wait(longest)).then(|| {
+                format!("the reply to `{name}` was held for the server's stop, which did not come")
+            })
+        }
         Written::After(call, times) => {
-            let guard = held.lock().unwrap_or_else(PoisonError::into_inner);
             let (guard, _) = (stop.asked)
-                .wait_timeout_while(guard, LONGEST_HOLD, |held| {
+                .wait_timeout_while(guard, longest, |held| {
                     !stop.is_stopped() && asked_of(held, call) < *times
                 })
                 .unwrap_or_else(PoisonError::into_inner);
@@ -235,6 +248,11 @@ impl Desk {
         (self.held().by_call.entry(call.to_owned()).or_default()).push_back(reply);
     }
 
+    /// Has the test server hold a reply for what its test waits on for the time given at most, in place of ten seconds: for a test of a hold that outlasts its longest, which would otherwise wait those ten seconds.
+    pub(crate) fn holding_at_most(&self, longest: Duration) {
+        self.held().longest_hold = Some(longest);
+    }
+
     /// Waits until the test server has been asked as many calls as given, or for the time given at most, and returns whether it was.
     pub(crate) fn awaited(&self, calls: usize, within: Duration) -> bool {
         let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
@@ -242,6 +260,15 @@ impl Desk {
             .wait_timeout_while(held, within, |held| held.asked.len() < calls)
             .unwrap_or_else(PoisonError::into_inner);
         held.asked.len() >= calls
+    }
+
+    /// Waits until the test server has begun to hold as many replies for a call or for its stop as given, or for the time given at most, and returns whether it has: a reply held for a call waits from then on for the call, or for the stop.
+    pub(crate) fn awaited_holds(&self, holds: usize, within: Duration) -> bool {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let (held, _) = (self.stop.asked)
+            .wait_timeout_while(held, within, |held| held.holds < holds)
+            .unwrap_or_else(PoisonError::into_inner);
+        held.holds >= holds
     }
 
     /// Returns what the test server was asked, in order.

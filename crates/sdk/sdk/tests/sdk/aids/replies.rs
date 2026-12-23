@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The replies that the test server of `desk.rs` writes, and when it writes each: at once, after a wait, once it has been asked a call as many times as its test waits for, or only at its stop, so that a test orders a reply after what the worker asks by what happened, not by the clock.
+//! The replies that the test server of `desk.rs` writes, and when it writes each: at once, after a wait, once it has been asked a call as many times as its test waits for, or only at its stop, so that a test orders a reply after what the worker asks by what happened, not by the clock. A reply held for a call or for the stop is held for ten seconds at most, or less where its test shortens the server's longest hold; past it, the server writes the reply and records a fault, which fails the test.
 
 use std::time::Duration;
 
 use hyper::StatusCode;
 use serde_json::{Value, json};
 
-/// When the test server writes a reply.
+/// When the test server writes a reply. A reply held for a call or for the stop is held for the server's longest hold at most, and then written with a fault.
 #[derive(Clone, Debug)]
 pub(super) enum Written {
     /// After a wait, or at once where the server stops first.
     Late(Duration),
-    /// Once the server has been asked the call of the name given as many times as given, or where it stops first.
+    /// Once the server has been asked the call of the name given as many times as given, or where it stops first, or past its longest hold, with a fault.
     After(String, usize),
-    /// Where the server stops.
+    /// Where the server stops, or past its longest hold, with a fault.
     AtStop,
 }
 
@@ -44,7 +44,7 @@ impl Reply {
         }
     }
 
-    /// Returns the reply, written once the server has been asked the call of the name given as many times as given, counting those asked before, or where it stops first: a reply that its test orders after what the worker asks, whatever the scheduler does.
+    /// Returns the reply, written once the server has been asked the call of the name given as many times as given, counting those asked before, or where it stops first, or past the server's longest hold, with a fault that fails the test: a reply that its test orders after what the worker asks, whatever the scheduler does.
     pub(crate) fn after(self, call: &str, times: usize) -> Self {
         Self {
             written: Written::After(call.to_owned(), times),
@@ -52,7 +52,7 @@ impl Reply {
         }
     }
 
-    /// Returns the reply, written only where the server stops: a call that the worker asks and that is answered only after its test is done.
+    /// Returns the reply, written only where the server stops, or past its longest hold, with a fault that fails the test: a call that the worker asks and that is answered only after its test is done.
     pub(crate) fn held(self) -> Self {
         Self {
             written: Written::AtStop,
