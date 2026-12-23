@@ -83,7 +83,7 @@ impl StoreRefusal {
 pub enum StoreRefused {
     /// Reaching it: `migrate` is asked to move a `memory` store, which it refuses (versions §3).
     Memory,
-    /// At any stage: the file that `store.data` names is there, and is not a SQLite database or is found damaged.
+    /// At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version a number below 0, which no move writes (versions §3).
     NotAStore {
         /// The file, as the system resolves it.
         path: String,
