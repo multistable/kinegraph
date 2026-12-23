@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::digest::digest;
 use crate::findings::{Finding, Findings, Object, Refused};
-use crate::forms::{self, guard, optional, reads};
+use crate::forms::{self, grouped, guard, optional, reads};
 use crate::graph::{Edge, Graph, Guard, Node, Shape};
 use crate::kinds::{Carried, Checked, Core, Judged, Ports, carried};
 use crate::lock::{Key, LockFile, Manifest, Written};
@@ -246,16 +246,19 @@ fn workflow_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option
     name
 }
 
-/// Judges what a node, `object` at `at`, says of itself for a reader: its label, text of 120
-/// characters at most, and its description, text.
+/// Judges what a node, `object` at `at`, says of itself for a reader: its label, text of
+/// [`LONGEST_LABEL`] characters at most, and its description, text.
 fn described(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) {
     if let Some(label) = object.get("label") {
         let label = label
             .as_str()
             .filter(|label| label.chars().count() <= LONGEST_LABEL);
         if label.is_none() {
-            let message = "A label is text of 120 characters at most, and this value is not.";
-            findings.add(at.key("label"), message.to_owned());
+            let message = format!(
+                "A label is text of {} characters at most, and this value is not.",
+                grouped(LONGEST_LABEL)
+            );
+            findings.add(at.key("label"), message);
         }
     }
     if let Some(description) = object.get("description") {
