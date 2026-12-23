@@ -153,15 +153,15 @@ fn a_read_held_with_no_after_is_refused() {
     }
 }
 
-/// What `read` answers writes the record's number, the run's own fields where it holds them, and each of the six lists of API §7.1, an empty one as `[]`.
+/// What `read` answers writes the record's number, the run's own fields where it holds them, and each of the seven lists of API §7.1, an empty one as `[]`.
 ///
 /// Scenario: what `read` answers with a whole record, and with an update in which nothing changed, is written as JSON.
 ///
 /// Expected behavior:
-/// - the whole record writes `number`, `run`, `firings` and `tokens` with their parts, and `messages`, `receipts`, `asked_jobs` and `asked_approvals` as `[]`;
-/// - the update writes `number` and the six lists, each `[]`, and no member `run`.
+/// - the whole record writes `number`, `run`, `firings` and `tokens` with their parts, and `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries` as `[]`;
+/// - the update writes `number` and the seven lists, each `[]`, and no member `run`.
 #[test]
-fn a_read_s_reply_writes_the_six_lists_each_where_it_is_empty() {
+fn a_read_s_reply_writes_the_seven_lists_each_where_it_is_empty() {
     let [whole, nothing] = values::read_replies();
     let whole = written::<ReadReply>(&whole);
     let nothing = written::<ReadReply>(&nothing);
@@ -172,6 +172,7 @@ fn a_read_s_reply_writes_the_six_lists_each_where_it_is_empty() {
         "receipts",
         "asked_jobs",
         "asked_approvals",
+        "turn_summaries",
     ];
 
     assert_eq!(

@@ -7,7 +7,8 @@ use std::num::NonZeroU64;
 use graphs::{Name, WorkflowName};
 use kinegraph_runs::record::Status;
 use kinegraph_runs::{
-    Labels, Read, ReadReply, RunId, Start, StartKey, StartReply, StartVerdict, WaitSeconds,
+    Labels, Read, ReadReply, RunId, Start, StartKey, StartReply, StartVerdict, Unwritten,
+    WaitSeconds,
 };
 use serde_json::json;
 
@@ -71,7 +72,7 @@ pub(crate) fn reads() -> [Read; 3] {
     ]
 }
 
-/// Returns what `read` answers with a whole record, numbered 3: the run's own fields, a firing and a token, and the four lists of what this build writes none of, empty; and an update after 3 in which nothing changed, with no run's own fields.
+/// Returns what `read` answers with a whole record, numbered 3: the run's own fields, a firing and a token, and the five lists of what this build writes none of, empty; and an update after 3 in which nothing changed, with no run's own fields.
 pub(crate) fn read_replies() -> [ReadReply; 2] {
     let number = NonZeroU64::new(3).unwrap();
     let [_, succeeded, ..] = record_values::firings();
@@ -80,10 +81,11 @@ pub(crate) fn read_replies() -> [ReadReply; 2] {
         run: Some(record_values::run(Status::Running, Vec::new())),
         firings: vec![succeeded],
         tokens: vec![record_values::token()],
-        messages: Vec::new(),
-        receipts: Vec::new(),
-        asked_jobs: Vec::new(),
-        asked_approvals: Vec::new(),
+        messages: Unwritten,
+        receipts: Unwritten,
+        asked_jobs: Unwritten,
+        asked_approvals: Unwritten,
+        turn_summaries: Unwritten,
     };
     let nothing = ReadReply {
         number,

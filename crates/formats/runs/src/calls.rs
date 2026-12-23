@@ -17,7 +17,7 @@ use serde::{Deserialize, Deserializer};
 pub use beat::{Beat, BeatReply, BeatVerdict};
 pub use job::{Job, SecretRead, Work};
 pub use labels::{LabelName, Labels, NotALabelName};
-pub use read::{Read, ReadReply};
+pub use read::{Read, ReadReply, Unwritten};
 pub use settle::{Settle, SettleReply, Settlement};
 pub use start::{Start, StartReply, StartVerdict};
 pub use take::{Take, TakeReply};

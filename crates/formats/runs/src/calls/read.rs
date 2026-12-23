@@ -3,14 +3,15 @@
 //!
 //! The body is read as a server reads it, as `start`'s is: a member that the call does not take is refused, and so is one in another form, null among them. A wait with no `after` is refused too, since the page makes it `malformed` (API §7.1), and the schema states the same by `dependentRequired`.
 //!
-//! The reply holds the record's number, the run's own fields where they are in it, and the six lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings and tokens (record §2.2, §2.4); messages, receipts and what a process asked for are each read past by a client as a part of a form that a later edition states (API §9), and this build's reply holds none of them.
+//! The reply holds the record's number, the run's own fields where they are in it, and the seven lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings and tokens (record §2.2, §2.4); messages, receipts, what a process asked for and the summaries of turns are each read past by a client as a part of a form that a later edition states (API §9), and this build's reply holds none of them: each of those four lists is an [`Unwritten`], which its type writes `[]` and its schema states empty.
 
+use std::borrow::Cow;
 use std::num::NonZeroU64;
 
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
-use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::Value;
+use serde::ser::SerializeSeq as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::record::{Firing, Run, Token};
 use crate::{RunId, WaitSeconds};
@@ -76,11 +77,39 @@ pub struct ReadReply {
     /// The tokens that the reply holds (record §2.4).
     pub tokens: Vec<Token>,
     /// The messages that the reply holds (record §2.5). This build writes none.
-    pub messages: Vec<Value>,
+    pub messages: Unwritten,
     /// The receipts that the reply holds (record §2.5). This build writes none.
-    pub receipts: Vec<Value>,
+    pub receipts: Unwritten,
     /// The jobs that a process asked for, which the reply holds (record §2.7). This build writes none.
-    pub asked_jobs: Vec<Value>,
+    pub asked_jobs: Unwritten,
     /// The approvals that a process asked for, which the reply holds (record §2.7). This build writes none.
-    pub asked_approvals: Vec<Value>,
+    pub asked_approvals: Unwritten,
+    /// The summaries of turns that the reply holds (record §2.8). This build writes none.
+    pub turn_summaries: Unwritten,
+}
+
+/// A list of a record's parts that this build does not write: it is written `[]`, and holds nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Unwritten;
+
+impl Serialize for Unwritten {
+    /// Writes the empty list.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_seq(Some(0))?.end()
+    }
+}
+
+impl JsonSchema for Unwritten {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        "Unwritten".into()
+    }
+
+    /// States the empty list, in place: the member that holds one says which parts it is the list of.
+    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({"type": "array", "maxItems": 0})
+    }
 }
