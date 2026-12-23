@@ -114,7 +114,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `server_unverified` | `refused` | the server's certificate is not verified (§6) | `server` |
 | `leaf_timed_out` | `transient` | the leaf did not finish within the time that its description states (`timeout_seconds`, §7) | `timeout_seconds` |
 | `not_ready` | `generic` | a check of `doctor` failed (§8) | `checks`, each with its `id` and its `outcome`, and where it failed what it found, its fix and the invocation to run next |
-| `unchanged_retry` | `refused` | the program, with no server asked, refuses the same invocation of a session a third time in the same way, with nothing written between (§12) | `reason` and `fix`, those of the refusal that repeated |
+| `unchanged_retry` | `refused` | the program refuses the same invocation of a session as `usage` a third time, with the same refusal (§12) | `reason` and `fix`, those of the refusal that repeated |
 | `reply_unread` | `generic` | the server's reply is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
 | `document_refused` | `invalid_input` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
 | `scenario_refused` | `invalid_input` | a scenario does not fit its document, so none is rehearsed ([scenario](scenario.md) §6), among them one whose document cannot be read or is refused by the check | `count`, how many scenarios do not fit, and `scenarios`, as many as fit, each with its name and each thing that does not fit, with its JSON Pointer into the scenario, and the check's findings where they are what does not fit |
@@ -142,7 +142,7 @@ A leaf may have reasons of its own beside these. Its description lists every rea
 
 **How an invocation's words are read.** A word that opens with `--` is an *option*. An option whose schema in the leaf's `parameters` is a boolean is a *switch*, which is `true` where it is given. Any other takes a value: the next word, or what follows `=` in the same word, as in `--server=http://127.0.0.1:5463`. Every other word is *positional*. Before the leaf's path only `--human`, `--help` and `--version` may stand, and each is a switch. Every leaf takes `--human` and `--help`, before its path or after it, and `--version` is taken where no leaf is named. The longest path of the tree that the first positional words spell names the leaf, and the words after it are the leaf's own: its options, and its positional arguments in the order of its `template`. With no positional word the leaf is `describe`. `--version` runs no leaf: its result holds `version`, the program's version, and its `command` is `kinegraph`.
 
-**An invocation is refused for the first of these that holds,** in this order: `invalid_word`, `unknown_leaf`, `unknown_option` and `invalid_variable`. Then, where `--help` is given, the invocation is answered as §7 says, and nothing more is judged. Then `invalid_argument`, `unconfirmed`, `no_space` and `credential_unusable`, in that order. Then what the leaf meets as it runs, in the order that the page that states it gives. Where a session is named, a refusal that the program found is given as `unchanged_retry` in its place where §12 says so.
+**An invocation is refused for the first of these that holds,** in this order: `invalid_word`, `unknown_leaf`, `unknown_option` and `invalid_variable`. Then, where `--help` is given, the invocation is answered as §7 says, and nothing more is judged. Then `invalid_argument`, `unconfirmed`, `no_space` and `credential_unusable`, in that order. Then what the leaf meets as it runs, in the order that the page that states it gives. Where a session is named, a `usage` refusal is given as `unchanged_retry` in its place where §12 says so.
 
 ## 6. A leaf that asks a server
 
@@ -325,7 +325,7 @@ The record is a SQLite file, `cli.db`, in `.kinegraph/lake/` under the folder in
 | `at` | the instant at which the invocation began |
 | `path` | the path of the leaf that answered, and none where no leaf answered |
 | `options` | the names of the options that were given, and never their values |
-| `words` | the digest of the invocation's words, in which an argument that names a file stands as the digest of the file's content. So an invocation whose file was edited is another invocation |
+| `words` | the digest of the invocation's words, in which a file that a word names, as an argument, as an option's value or by `@<path>`, stands as the digest of the file's content. So an invocation whose file was edited is another invocation |
 | `exit` | the exit class (§4) |
 | `reason` | the reason, where the line is a refusal |
 | `refusal` | the digest of the refusal's `code`, `reason` and `details`, where the line is a refusal |
@@ -336,7 +336,7 @@ Writing a row changes nothing that a leaf does. Where the record's file cannot b
 
 **A repeat is noticed.** Two invocations of a session are the same where their `words` are. A refusal for a reason that the session has met before for the same invocation holds `attempts` in its `error` (§2).
 
-**An unchanged retry is refused as one.** Where the program refuses an invocation with no server asked, for a reason whose code is not `transient`, and the session's rows hold that refusal of the same invocation twice already, with the same `refusal` and with no result of a leaf whose effect is `write` or `destructive` since the first of the two, the program gives `unchanged_retry` in the refusal's place. Its details hold the reason that repeated and that reason's fix. The leaf runs as it always does before the program finds this, so an invocation that would now pass passes, and one that is refused otherwise than before is refused as it stands. A refusal that a server judged, and one whose code is `transient`, is counted and never given so, however often it repeats.
+**An unchanged retry is refused as one.** Where the program refuses an invocation as `usage`, and the session's rows hold that refusal of the same invocation twice already, with the same `refusal`, the program gives `unchanged_retry` in the refusal's place. Its details hold the reason that repeated and that reason's fix. The program reads the invocation as it always does before it finds this, so an invocation that would now pass passes, and one that is refused otherwise than before is refused as it stands. No other refusal is ever given so, however often it repeats: one that a leaf met as it ran, such as a document that the check refuses or a scenario that does not pass, and one that a server judged, are counted alone.
 
 ## 13. What is not promised
 
