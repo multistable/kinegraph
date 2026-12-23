@@ -44,7 +44,7 @@ fn timeout_left_out() -> Option<&'static str> {
         .next()
 }
 
-/// Each value that a retry's field and `timeout_seconds` take where both the node and its kind's manifest leave them out is the one that document §2 writes, so that the published language states each once and as the page does.
+/// Each value that a retry's field and `timeout_seconds` take where both the node and its kind's manifest leave them out, and a node's `join` and `on_error` where it leaves them out, is the one that document §2 writes, so that the published language states each once and as the page does.
 ///
 /// Scenario: document §2's table of `retry` is read for its column "Left out", in the rows of `attempts`, `first_seconds`, `factor`, `exhausted` and `hold_seconds`; its line on `timeout_seconds` for what it is where both leave it out; and its table of a node's fields for the word that the cells of `join` and `on_error` write after "Left out" and ", it is".
 ///
