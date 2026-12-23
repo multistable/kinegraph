@@ -32,9 +32,12 @@ pub(crate) fn between<'t>(text: &'t str, before: &str, until: &str) -> Option<&'
     rest.get(..rest.find(until)?)
 }
 
-/// Returns the one number that `text` writes, with its grouping commas taken out, so that "2,592,000" reads as "2592000"; none where the text holds anything beside one number, which is digits and commas, and at least one digit.
+/// Returns the one number that `text` writes, with its grouping commas taken out, so that "2,592,000" reads as "2592000"; none where the text holds anything beside one number. A number is digits alone, or a first group of one to three digits and then groups of exactly three, each after a comma, so that "1,20" and "25,9200" are none.
 pub(crate) fn number(text: &str) -> Option<String> {
-    let written = text.chars().all(|c| c.is_ascii_digit() || c == ',');
-    let digit = text.chars().any(|c| c.is_ascii_digit());
-    (written && digit).then(|| text.replace(',', ""))
+    let digits = |group: &str| !group.is_empty() && group.chars().all(|c| c.is_ascii_digit());
+    let mut groups = text.split(',');
+    let first = groups.next()?;
+    let grouped = !text.contains(',')
+        || (first.len() <= 3 && groups.all(|group| group.len() == 3 && digits(group)));
+    (digits(first) && grouped).then(|| text.replace(',', ""))
 }
