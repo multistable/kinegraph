@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Graphs' own names, which its published language writes: a workflow's name, a name in a document, a kind and its version, a kind's name, the name of a trigger's kind, an error type and a kind's version, each with the form that its page gives it. A document writes a connection's name too, which is access's (`access::ConnectionName`).
 //!
-//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A text whose form is yet to be judged is given to `written`, of a [`WorkflowName`], a [`Name`], a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
+//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A [`WorkflowName`] is made by [`WorkflowName::written`] alone, so whatever holds one holds a name that document §1 admits. A text whose form is yet to be judged is given to `written`, of a [`WorkflowName`], a [`Name`], a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
-pub struct WorkflowName(#[schemars(pattern(r"^[a-z0-9]+(-[a-z0-9]+)*$"))] pub String);
+pub struct WorkflowName(#[schemars(pattern(r"^[a-z0-9]+(-[a-z0-9]+)*$"))] String);
 
 impl WorkflowName {
     /// Returns the workflow's name that `text` writes, or none where `text` is not written as a workflow's name is: groups of lower-case letters and digits, joined by single hyphens (document §1).
@@ -18,7 +18,7 @@ impl WorkflowName {
     /// ```
     /// use kinegraph_graphs::WorkflowName;
     ///
-    /// assert_eq!(WorkflowName::written("refund-2"), Some(WorkflowName("refund-2".to_owned())));
+    /// assert_eq!(WorkflowName::written("refund-2").as_ref().map(WorkflowName::as_str), Some("refund-2"));
     /// assert_eq!(WorkflowName::written("refund--2"), None);
     /// ```
     #[must_use]
@@ -38,9 +38,9 @@ impl WorkflowName {
     /// ```
     /// use kinegraph_graphs::WorkflowName;
     ///
-    /// let name = WorkflowName::written("refund-2");
-    /// assert_eq!(name.as_ref().map(WorkflowName::as_str), Some("refund-2"));
-    /// assert_eq!(WorkflowName::written("Refund"), None);
+    /// let name = WorkflowName::written("refund-2").ok_or("no workflow's name")?;
+    /// assert_eq!(name.as_str(), "refund-2");
+    /// # Ok::<(), &str>(())
     /// ```
     #[must_use]
     pub fn as_str(&self) -> &str {

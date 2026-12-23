@@ -7,7 +7,6 @@ use std::num::{NonZeroU8, NonZeroU32};
 use access::Space;
 use at_once::at_once;
 use deployed_spaces::DeployedSpaces;
-use graphs::WorkflowName;
 use kept_deployments::{KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
 
@@ -140,33 +139,6 @@ fn a_keep_whose_live_revision_sqlite_refuses_keeps_nothing() {
     let kept = at_once(tables.keep(&space, &over(0, &[&revision("orders", 1, "{}", &[])])));
 
     assert_eq!(kept, Some(Err(NotKept::Unavailable)));
-    assert_eq!(
-        at_once(tables.live(&space)),
-        Some(Ok(LiveKept {
-            last: None,
-            revisions: Vec::new(),
-        }))
-    );
-}
-
-/// A keep of a revision whose workflow's name is not of its form keeps nothing, since the adapter's reads would refuse the name.
-///
-/// Scenario: on a new database, the adapter is asked to keep a deployment over none in one space, of a revision of each of four workflows' names that graphs' format does not admit: `Orders`, the empty name, `orders--two` and `orders_two`; then it is asked what is live.
-///
-/// Expected behavior:
-/// - each keep answers that it is unavailable;
-/// - what is live has no last deployment and no revision.
-#[test]
-fn a_keep_of_a_workflow_named_not_as_its_form_keeps_nothing() {
-    let tables = Tables::new(connection(&database("named-not-as-its-form"), PATIENT));
-    let space: Space = "shop".parse().unwrap();
-
-    for name in ["Orders", "", "orders--two", "orders_two"] {
-        let mut made = revision("orders", 1, "{}", &["{}"]);
-        made.workflow = WorkflowName(name.to_owned());
-        let kept = at_once(tables.keep(&space, &over(0, &[&made])));
-        assert_eq!(kept, Some(Err(NotKept::Unavailable)), "{name:?}");
-    }
     assert_eq!(
         at_once(tables.live(&space)),
         Some(Ok(LiveKept {
