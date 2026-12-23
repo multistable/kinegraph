@@ -10,11 +10,12 @@ writes the reply and records a fault, which fails the test. It is written from t
 schemas: it judges each body that it is asked by the schema of its call, and each reply that it
 writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply
 where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A
-test that it served fails with each fault, by the call's name and the pointer of the fault. Each
-file of the server's tests serves it. Beside it stand a beat asked of a server, a server's problem
-and the header sent beside it, the problem `unavailable` that more than one file sends, the two
-replies that more than one file gives it, a `beat`'s `go_on` and a `settle`'s `accepted`, and the
-variable that names a credential's file.
+test that it served fails with each fault, by the call's name and the pointer of the fault, and
+with a call that its test gave no reply for, whose connection it drops, as the Rust test server
+does. Each file of the server's tests serves it. Beside it stand a beat asked of a server, a
+server's problem and the header sent beside it, the problem `unavailable` that more than one file
+sends, the two replies that more than one file gives it, a `beat`'s `go_on` and a `settle`'s
+`accepted`, and the variable that names a credential's file.
 """
 
 import asyncio
@@ -121,6 +122,14 @@ class Desk(ThreadingHTTPServer):
         """
         self.longest_hold = seconds
 
+    def awaited(self, calls: int, within: float) -> bool:
+        """Waits until the server has been asked as many calls as given, or for the time given.
+
+        Returns whether it was.
+        """
+        with self.changed:
+            return self.changed.wait_for(lambda: len(self.asked) >= calls, within)
+
     def awaited_holds(self, holds: int, within: float) -> bool:
         """Waits until the server has begun to hold as many replies as given, or for the time given.
 
@@ -192,9 +201,15 @@ class Clerk(BaseHTTPRequestHandler):
                 )
         except Exception as error:  # noqa: BLE001 -- kept as a fault, which fails the test
             desk.faults.append(f"the body of `{name}` could not be judged: {error!r}")
+        # The reply is taken in one step, since each request is answered on a thread of its own:
+        # two that asked whether one was left could both find the last.
+        try:
+            reply = desk.replies.pop(0)
+        except IndexError:
+            reply = unanswered
         sent, self.wfile, self.judged = self.wfile, io.BytesIO(), True
         try:
-            desk.replies.pop(0)(self)
+            reply(self)
             written = self.wfile.getvalue()
         finally:
             self.wfile = sent
@@ -324,6 +339,17 @@ def unjudged(reply: Reply) -> Reply:
         reply(clerk)
 
     return write
+
+
+def unanswered(clerk: BaseHTTPRequestHandler) -> None:
+    """Writes nothing to a call that its test gave no reply for, and records the fault that says so.
+
+    The connection is then dropped, so that the worker reads no reply, and the fault fails the test.
+    """
+    desk = clerk.server
+    assert isinstance(desk, Desk)
+    desk.faults.append(f"`{called(clerk.path)}` was asked, and no reply was given")
+    clerk.close_connection = True
 
 
 def late(seconds: float, reply: Reply) -> Reply:
