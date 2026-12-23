@@ -5,7 +5,7 @@
 
 use serde::Serialize;
 
-use crate::Class;
+use crate::{Class, ProgramReason};
 
 /// Why a server does not start on its store, or `migrate` does not move it: one of the program's own two reasons of a store, with its details (command line §5).
 ///
@@ -55,24 +55,20 @@ impl StoreRefusal {
     /// Returns the reason's message: one sentence that says what happened, the same each time.
     #[must_use]
     pub const fn message(&self) -> &'static str {
-        match self {
-            Self::Refused(_) => {
-                "The store that the settings name is refused, for the reason that `why` names."
-            }
-            Self::Unreachable(_) => "The store that the settings name does not answer.",
-        }
+        self.program_reason().message()
     }
 
     /// Returns the reason's fix: what to do next, as an instruction, the same each time.
     #[must_use]
     pub const fn fix(&self) -> &'static str {
+        self.program_reason().fix()
+    }
+
+    /// Returns the program's reason that the refusal is of, whose sentences it says.
+    const fn program_reason(&self) -> ProgramReason {
         match self {
-            Self::Refused(_) => {
-                "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names."
-            }
-            Self::Unreachable(_) => {
-                "Give the same invocation again once the store that the settings name answers."
-            }
+            Self::Refused(_) => ProgramReason::StoreRefused,
+            Self::Unreachable(_) => ProgramReason::StoreUnreachable,
         }
     }
 }

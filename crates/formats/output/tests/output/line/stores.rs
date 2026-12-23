@@ -80,13 +80,13 @@ fn why(refused: &StoreRefused) -> String {
 
 /// Returns the rows of the program's own reasons that `page` gives for a store, each as its name, its code and the keys of its details that this build writes, in the order of their names; or none where a row has another form.
 fn tabled_reasons(page: &str) -> Option<Vec<(String, String, Vec<String>)>> {
-    let rows = table(page, "| Reason | Code | Given where |")?;
+    let rows = table(page, "| Reason | Code | Answers | Given where |")?;
     let mut tabled = rows
         .iter()
         .skip(1)
         .filter(|cells| cells.get(1).is_some_and(|name| name.contains("`store_")))
         .map(|cells| {
-            let [_, name, code, _, details, _] = cells.as_slice() else {
+            let [_, name, code, _, _, details, _] = cells.as_slice() else {
                 return None;
             };
             Some((

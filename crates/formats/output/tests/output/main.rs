@@ -19,6 +19,7 @@ mod malformed;
 #[cfg(test)]
 mod line {
     mod codes;
+    mod reasons;
     mod stores;
 }
 #[path = "../../../graphs/tests/graphs/name_texts.rs"]
