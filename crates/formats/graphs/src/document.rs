@@ -9,7 +9,7 @@ use serde_json::{Map, Value as Json};
 
 use access::ConnectionName;
 
-use crate::bounds::{LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS};
+use crate::bounds::{LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, MOST_LABEL_CHARACTERS};
 use crate::{ConfigurationValue, Guard, KindAndVersion, Name, Object, One, Value, WorkflowName};
 
 /// A workflow, as one file states it (document §1).
@@ -50,7 +50,7 @@ pub struct Node {
     pub kind: KindAndVersion,
     /// A short name for people.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(length(max = 120))]
+    #[schemars(length(max = MOST_LABEL_CHARACTERS))]
     pub label: Option<String>,
     /// What the node is for.
     #[serde(skip_serializing_if = "Option::is_none")]

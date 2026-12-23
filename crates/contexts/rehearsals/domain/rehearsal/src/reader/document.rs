@@ -2,6 +2,7 @@
 //! Item 2 of scenario §6: the scenario's document, checked beside its project's lock file (scenario §1, manifest §5).
 
 use check::{Graph, LockFile, Parsed, check, check_lock_file, parse};
+use deployments::{NotItsDocument, Revision};
 use pointer::Pointer;
 use rehearsals::Unfit;
 
@@ -14,8 +15,12 @@ pub struct Beside<'t> {
     pub lock_file: Option<&'t str>,
 }
 
-/// Returns the checked graph of the document that `beside` hands, or the reason of item 2: `document_unreadable` where it is not handed, and `document_refused`, at `/document`, with the check's findings where the check refuses the document or the lock file: those of parsing each, else those of checking the document beside the lock file.
-pub(super) fn checked(beside: Beside<'_>) -> Result<Graph, Unfit> {
+/// Returns the revision of the document that `beside` hands (deployments §1): its checked graph, with the manifests of the kinds that it names, by the digest that both make; or the reason of item 2: `document_unreadable` where it is not handed, and `document_refused`, at `/document`, with the check's findings where the check refuses the document or the lock file: those of parsing each, else those of checking the document beside the lock file.
+///
+/// # Errors
+///
+/// The outer error is item 2's reason; the inner, [`NotItsDocument`], is where the revision does not take the graph that the check made of the document that it parsed just now, which no input is known to reach.
+pub(super) fn checked(beside: Beside<'_>) -> Result<Result<Revision, NotItsDocument>, Unfit> {
     let at = Pointer::root().key("document");
     let Some(document) = beside.document else {
         return Err(Unfit::DocumentUnreadable { at });
@@ -25,7 +30,9 @@ pub(super) fn checked(beside: Beside<'_>) -> Result<Graph, Unfit> {
         findings: findings.into_iter().map(Into::into).collect(),
     };
     match (parse(document, None), lock_file(beside.lock_file)) {
-        (Ok(parsed), Ok(lock_file)) => check(&parsed, &lock_file).map_err(refused),
+        (Ok(parsed), Ok(lock_file)) => check(&parsed, &lock_file)
+            .map(|graph: Graph| Revision::new(graph, &parsed))
+            .map_err(refused),
         (parsed, lock_file) => Err(refused(
             (parsed.err().into_iter().flatten())
                 .chain(lock_file.err().into_iter().flatten())

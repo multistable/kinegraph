@@ -261,12 +261,12 @@ pub(crate) fn judged(effect: &Effect, settled: &Settled) -> Judged {
     }
 }
 
-/// Returns whether another attempt may follow an attempt that the engine failed with `engine_type`, by its row's last column (errors §3.1): allowed, not allowed, or as `said`, the failure that did not pass, said.
+/// Returns whether another attempt may follow an attempt that the engine failed with `engine_type`, by its row's last column (errors §3.1), as the published language reads it ([`AnotherAttempt::retryable`]): the row's word where it has one, else as `said`, the failure that did not pass, said; and no other attempt where the type has no row.
 fn engine_retryable(engine_type: EngineErrorType, said: Option<&Failure>) -> bool {
-    match engine_type.another_attempt() {
-        Some(AnotherAttempt::Allowed) => true,
-        Some(AnotherAttempt::AsTheFailureSaid) => said.is_some_and(|failure| failure.retryable),
-        Some(AnotherAttempt::NotAllowed) | None => false,
+    match engine_type.another_attempt().map(AnotherAttempt::retryable) {
+        Some(Some(retryable)) => retryable,
+        Some(None) => said.is_some_and(|failure| failure.retryable),
+        None => false,
     }
 }
 

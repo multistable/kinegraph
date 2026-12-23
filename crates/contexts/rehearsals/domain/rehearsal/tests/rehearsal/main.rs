@@ -34,6 +34,13 @@ mod reader {
     mod named;
     mod stand_ins;
 }
+/// The rehearsal: a scenario run on the machine with a held clock.
+mod rehearse {
+    mod aids;
+    mod answers;
+    mod laws;
+    mod stops;
+}
 
 use kinegraph_rehearsal::{Beside, Fitted, NotRead, fit, read};
 use kinegraph_rehearsals::Unfit;
