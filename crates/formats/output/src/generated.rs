@@ -10,7 +10,10 @@ use std::borrow::Cow;
 use access::Whoami;
 use graphs::{Document, LockFile, Manifest};
 use rehearsals::{Rehearsed, Scenario, ScenarioRefusal};
-use runs::{Beat, BeatReply, SecretNotFound, Settle, SettleReply, Take, TakeReply, record};
+use runs::{
+    Beat, BeatReply, Read, ReadReply, SecretNotFound, Settle, SettleReply, Start, StartReply, Take,
+    TakeReply, record,
+};
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
 use serde_json::{Map, Value, json};
@@ -63,6 +66,10 @@ pub fn generated() -> Vec<Generated> {
             text: schema::<Reasons>(),
         },
         Generated {
+            path: "contracts/schemas/read.v1.json",
+            text: schema::<ReadCall>(),
+        },
+        Generated {
             path: "contracts/schemas/record.v1.json",
             text: read_past(&schema::<RecordParts>()),
         },
@@ -73,6 +80,10 @@ pub fn generated() -> Vec<Generated> {
         Generated {
             path: "contracts/schemas/scenario.v1.json",
             text: written(&scenario_schema()),
+        },
+        Generated {
+            path: "contracts/schemas/start.v1.json",
+            text: schema::<StartCall>(),
         },
         Generated {
             path: "contracts/schemas/whoami.v1.json",
@@ -112,6 +123,44 @@ impl JsonSchema for WorkerCalls {
         // Stated under `$defs` alone, after the calls: a failure's details are no call's body, so the root does not take them.
         let _ = generator.subschema_for::<SecretNotFound>();
         calls
+    }
+}
+
+/// The call `start` of runs (API §7.1), which one file states, as `whoami`'s file states that call: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
+struct StartCall;
+
+impl JsonSchema for StartCall {
+    fn schema_name() -> Cow<'static, str> {
+        "StartCall".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "The call `start` of runs (API §7.1, starts §1 to §3): its body, `Start`, and its reply, `StartReply`, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one.",
+            "anyOf": [
+                generator.subschema_for::<Start>(),
+                generator.subschema_for::<StartReply>(),
+            ],
+        })
+    }
+}
+
+/// The call `read` of runs (API §7.1), which one file states, as `whoami`'s file states that call: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
+struct ReadCall;
+
+impl JsonSchema for ReadCall {
+    fn schema_name() -> Cow<'static, str> {
+        "ReadCall".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "The call `read` of runs (API §6, §7.1): its body, `Read`, and its reply, `ReadReply`, the record or an update, with the parts of a record as `record.v1.json` states them, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one. A reply's object takes a member that it does not state, which a client reads past (API §9).",
+            "anyOf": [
+                generator.subschema_for::<Read>(),
+                generator.subschema_for::<ReadReply>(),
+            ],
+        })
     }
 }
 

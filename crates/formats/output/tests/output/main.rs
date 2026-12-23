@@ -7,6 +7,10 @@ extern crate releases as kinegraph_releases;
 extern crate runs as kinegraph_runs;
 
 mod classes;
+mod client_calls;
+#[cfg(test)]
+#[path = "../../../runs/tests/runs/client_values.rs"]
+mod client_values;
 #[path = "../../../access/tests/access/connection_texts.rs"]
 mod connection_texts;
 mod contexts;

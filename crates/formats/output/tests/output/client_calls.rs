@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The two calls that a client makes of runs, `start` and `read`, against the schemas that the crate writes for them, one file for each call. The values are the runs crate's, whose own test holds the exact JSON that they write.
+
+use serde_json::{Value, json};
+
+use crate::client_values as values;
+use crate::schemas::{complaints_at, complaints_of_at, with};
+use crate::worker_values::written;
+
+/// Where the crate writes the schema of `start`.
+const START: &str = "contracts/schemas/start.v1.json";
+
+/// Where the crate writes the schema of `read`.
+const READ: &str = "contracts/schemas/read.v1.json";
+
+/// Returns each body and each reply that the types write, by the file and the definition that state it.
+fn every_value() -> Vec<(&'static str, &'static str, Value)> {
+    let mut values = vec![
+        (START, "Start", written(&values::bare_start())),
+        (START, "Start", written(&values::start())),
+    ];
+    values.extend(values::start_replies().map(|reply| (START, "StartReply", written(&reply))));
+    values.extend(values::reads().map(|asked| (READ, "Read", written(&asked))));
+    values.extend(values::read_replies().map(|reply| (READ, "ReadReply", written(&reply))));
+    values
+}
+
+/// What the types write passes the definition of its own, and its file's root.
+///
+/// Scenario: a `start` bare and with every member given, what `start` answers with each verdict, a `read` of the whole record, of an update and of an update held, and what `read` answers with a whole record and with an update in which nothing changed, are written as JSON and validated against their definitions in `contracts/schemas/start.v1.json` and `contracts/schemas/read.v1.json`, each read alone, and against the file's root.
+///
+/// Expected behavior:
+/// - each passes its definition;
+/// - each passes its file's root.
+#[test]
+fn what_the_types_write_passes_its_definition() {
+    for (file, definition, value) in every_value() {
+        assert_eq!(
+            complaints_of_at(file, definition, &value),
+            Ok(Vec::new()),
+            "{definition}: {value}"
+        );
+        assert_eq!(complaints_at(file, &value), Ok(Vec::new()), "{value}");
+    }
+}
+
+/// A body holds no member that its call does not take, nor one in another form than its page gives; a reply is read past a member more.
+///
+/// Scenario: bodies that the types write are planted with one fault at a time and validated against their definitions: a `start` with a member more, with no workflow, with a workflow `Refunds`, with an event that is a list, with an empty key, with a label named `Team`, with a label whose text is a number, with a trigger `by hand`, and with an event that is null; a `read` held with no `after`, one held for 61 seconds, one after 0, and one with a member more. Then each reply is given a member more, and the run's own fields in what `read` answers too.
+///
+/// Expected behavior:
+/// - each planted body has a complaint;
+/// - each reply with a member more passes.
+#[test]
+fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
+    let start = written(&values::start());
+    let [whole, after, held] = values::reads().map(|asked| written(&asked));
+    let planted = [
+        (START, "Start", with(&start, "", "labels2", Some(json!({})))),
+        (START, "Start", with(&start, "", "workflow", None)),
+        (
+            START,
+            "Start",
+            with(&start, "", "workflow", Some(json!("Refunds"))),
+        ),
+        (START, "Start", with(&start, "", "event", Some(json!([])))),
+        (START, "Start", with(&start, "", "key", Some(json!("")))),
+        (
+            START,
+            "Start",
+            with(&start, "/labels", "Team", Some(json!("billing"))),
+        ),
+        (
+            START,
+            "Start",
+            with(&start, "/labels", "team", Some(json!(1))),
+        ),
+        (
+            START,
+            "Start",
+            with(&start, "", "trigger", Some(json!("by hand"))),
+        ),
+        (START, "Start", with(&start, "", "event", Some(Value::Null))),
+        (READ, "Read", with(&held, "", "after", None)),
+        (
+            READ,
+            "Read",
+            with(&held, "", "wait_seconds", Some(json!(61))),
+        ),
+        (READ, "Read", with(&after, "", "after", Some(json!(0)))),
+        (READ, "Read", with(&whole, "", "follow", Some(json!(true)))),
+    ];
+    for (file, definition, value) in planted {
+        assert_ne!(
+            complaints_of_at(file, definition, &value),
+            Ok(Vec::new()),
+            "{definition}: {value}"
+        );
+    }
+
+    let [started, _] = values::start_replies().map(|reply| written(&reply));
+    let [record, _] = values::read_replies().map(|reply| written(&reply));
+    for (file, definition, value) in [
+        (
+            START,
+            "StartReply",
+            with(&started, "", "later", Some(json!(1))),
+        ),
+        (
+            READ,
+            "ReadReply",
+            with(&record, "", "later", Some(json!(1))),
+        ),
+        (
+            READ,
+            "ReadReply",
+            with(&record, "/run", "later", Some(json!(1))),
+        ),
+    ] {
+        assert_eq!(
+            complaints_of_at(file, definition, &value),
+            Ok(Vec::new()),
+            "{definition}: {value}"
+        );
+    }
+}
