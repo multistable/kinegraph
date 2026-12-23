@@ -296,7 +296,7 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
     read.on_error = if object.contains_key("on_error") {
         on_error
     } else {
-        Some(OnError::FailRun)
+        Some(OnError::LEFT_OUT)
     };
     let Some((kind, version, carried)) = kind else {
         return read;
@@ -335,9 +335,9 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
             version,
             shape,
             ports: ports.into_iter().map(|(port, _)| port).collect(),
-            join: join.unwrap_or(Join::AllSuccess),
+            join: join.unwrap_or(Join::LEFT_OUT),
             when,
-            on_error: on_error.unwrap_or(OnError::FailRun),
+            on_error: on_error.unwrap_or(OnError::LEFT_OUT),
         });
     read.checked = Some((checked, ports));
     read

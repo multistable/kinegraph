@@ -115,7 +115,8 @@ fn a_choice_s_ports_are_its_cases_and_its_default_each_once() {
 /// Expected behavior:
 /// - the transform's join is `any_success`, its guard a predicate of the subject
 ///   `input.cents`, and its failure continues;
-/// - the start's join is `all_success` and its failure fails the run; it has no guard.
+/// - the start's join is `Join::LEFT_OUT` and its failure `OnError::LEFT_OUT`, the format's names
+///   for a node that leaves them out; it has no guard.
 #[test]
 fn a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form() {
     let guard = json!({"op": "is_truthy", "subject": "input.cents"});
@@ -129,7 +130,7 @@ fn a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form() {
     assert_eq!(done.on_error(), OnError::Continue);
     let start = graph.node(&name("start")).unwrap();
     let held = (start.join(), start.when(), start.on_error());
-    assert_eq!(held, (Join::AllSuccess, None, OnError::FailRun));
+    assert_eq!(held, (Join::LEFT_OUT, None, OnError::LEFT_OUT));
 }
 
 /// Each join and each `on_error` that a node states is given as the one of that name: the
