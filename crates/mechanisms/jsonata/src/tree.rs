@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The trees that a tree holds, each one level down.
+//! The trees that a tree holds, each one level down, and the names that a step of a path binds.
 
 use std::iter;
 
-use jsonata_core::ast::{AstNode, Stage};
+use jsonata_core::ast::{AstNode, PathStep, Stage};
 
 /// Returns the trees that `tree` holds one level down, in the order that the text writes
 /// them: each step of a path, and what stands between its brackets, among them.
@@ -72,6 +72,18 @@ pub(crate) fn inside(tree: &AstNode) -> Vec<&AstNode> {
             .chain(delete.as_deref())
             .collect(),
     }
+}
+
+/// Returns the names that `step` binds, in the order that the text writes them: by `@`, and by
+/// `#` before its stages and after each.
+pub(crate) fn bound_by(step: &PathStep) -> impl Iterator<Item = &String> {
+    step.focus
+        .iter()
+        .chain(&step.index_var)
+        .chain(step.stages.iter().filter_map(|stage| match stage {
+            Stage::Index(name) => Some(name),
+            Stage::Filter(_) | Stage::KeepArray => None,
+        }))
 }
 
 /// Returns what stands between the brackets of a step, in `stages`, in the order that the

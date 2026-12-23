@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::path::{Step, index, plain};
 use crate::read::{Read, Within};
-use crate::tree::inside;
+use crate::tree::{bound_by, inside};
 
 /// What an expression gives, by the form of its tree. Each case holds what it is worked
 /// out from, its operands, and says what it demands of them; each operand says what it
@@ -477,13 +477,7 @@ fn bound(tree: &AstNode) -> HashSet<String> {
             names.insert(name.clone());
         }
         if let AstNode::Path { steps } = tree {
-            for step in steps {
-                names.extend(step.focus.iter().chain(&step.index_var).cloned());
-                names.extend(step.stages.iter().filter_map(|stage| match stage {
-                    Stage::Index(name) => Some(name.clone()),
-                    Stage::Filter(_) | Stage::KeepArray => None,
-                }));
-            }
+            names.extend(steps.iter().flat_map(bound_by).cloned());
         }
         trees.extend(inside(tree));
     }

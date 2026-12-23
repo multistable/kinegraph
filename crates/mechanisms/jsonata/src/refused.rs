@@ -9,10 +9,10 @@
 //! which `JSONata`'s parser does not read, or is `$$` or a name with `[]`, which `jsonata-core`
 //! cannot bind; it is refused as the parse refuses it, with `S0212`.
 
-use jsonata_core::ast::{AstNode, BinaryOp, Stage};
+use jsonata_core::ast::{AstNode, BinaryOp};
 
 use crate::failure::{Refusal, Unread};
-use crate::tree::inside;
+use crate::tree::{bound_by, inside};
 
 /// The functions that an expression never names: `$eval` evaluates a text, `$now` and
 /// `$millis` read the clock, and `$random` and `$shuffle` draw at random.
@@ -132,15 +132,7 @@ fn refusal(tree: &AstNode, stands: Stands) -> Option<Refusal> {
     };
     steps
         .iter()
-        .flat_map(|step| {
-            step.focus
-                .iter()
-                .chain(&step.index_var)
-                .chain(step.stages.iter().filter_map(|stage| match stage {
-                    Stage::Index(name) => Some(name),
-                    Stage::Filter(_) | Stage::KeepArray => None,
-                }))
-        })
+        .flat_map(bound_by)
         .find(|name| never(name) || *name == ONE_ARGUMENT)
         .map(|name| named(name))
 }
