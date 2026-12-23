@@ -217,7 +217,7 @@ fn each_call_over_a_table_that_is_gone_is_unreadable() {
     let space: Space = "shop".parse().unwrap();
     let made = revision("orders", 1, "{}", &[]);
     let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
-    let after = WorkflowName("orders".to_owned());
+    let after = WorkflowName::written("orders").unwrap();
 
     assert_eq!(
         (

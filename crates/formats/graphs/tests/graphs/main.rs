@@ -10,5 +10,6 @@ mod name_texts;
 mod read;
 #[path = "../../../access/tests/access/tables.rs"]
 mod tables;
+#[cfg(test)]
 mod values;
 mod written;

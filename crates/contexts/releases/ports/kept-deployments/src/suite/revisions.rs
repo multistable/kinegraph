@@ -21,17 +21,17 @@ pub(super) struct Revisions {
 }
 
 impl Revisions {
-    /// Returns the five.
-    pub(super) fn new() -> Self {
-        let orders = revision("orders", &json!(1), &[]);
-        let refunds = revision("refunds", &json!("é 𝄞"), &[pay()]);
-        Self {
+    /// Returns the five, or none where a name of theirs is no workflow's name.
+    pub(super) fn new() -> Option<Self> {
+        let orders = revision("orders", &json!(1), &[])?;
+        let refunds = revision("refunds", &json!("é 𝄞"), &[pay()])?;
+        Some(Self {
             orders_again: Kept {
                 document: document("orders", &json!(1), &[]).to_string(),
                 ..orders.clone()
             },
             orders,
-            rerun: revision("re-run", &json!(1), &[]),
+            rerun: revision("re-run", &json!(1), &[])?,
             refunds: Kept {
                 document: format!(
                     "\u{feff}{}",
@@ -40,8 +40,8 @@ impl Revisions {
                 manifests: vec![ANY_TEXT.to_owned()],
                 ..refunds
             },
-            changed: revision("orders", &json!(2), &[pay()]),
-        }
+            changed: revision("orders", &json!(2), &[pay()])?,
+        })
     }
 }
 
@@ -75,8 +75,8 @@ fn document(name: &str, value: &Value, manifests: &[Value]) -> Value {
     json!({"kinegraph": 1, "name": name, "nodes": nodes, "edges": edges})
 }
 
-/// Returns the revision of the workflow `name` as it is kept: a document that makes `value`, and where `manifests` holds one, that names `shop.pay@1` after it; each text written across lines; named by its digest (deployments §1).
-fn revision(name: &str, value: &Value, manifests: &[Value]) -> Kept {
+/// Returns the revision of the workflow `name` as it is kept: a document that makes `value`, and where `manifests` holds one, that names `shop.pay@1` after it; each text written across lines; named by its digest (deployments §1). None where `name` is no workflow's name.
+fn revision(name: &str, value: &Value, manifests: &[Value]) -> Option<Kept> {
     let document = document(name, value, manifests);
     let mut kinds = Map::new();
     for manifest in manifests {
@@ -86,13 +86,13 @@ fn revision(name: &str, value: &Value, manifests: &[Value]) -> Kept {
         );
     }
     let named = json!({"document": digest(&document).as_str(), "kinds": kinds});
-    Kept {
-        workflow: WorkflowName(name.to_owned()),
+    Some(Kept {
+        workflow: WorkflowName::written(name)?,
         digest: digest(&named),
         document: format!("{document:#}\n"),
         manifests: manifests
             .iter()
             .map(|manifest| format!("{manifest:#}\n"))
             .collect(),
-    }
+    })
 }

@@ -63,15 +63,15 @@ fn kept(
 ///
 /// The workflow's name is held to its form before anything of `made` is written, and is [`NotRead::Unavailable`] where it is not of it, since the reads refuse such a name: so the adapter writes no row that its own reads refuse, and the keep's transaction, not committed, keeps nothing.
 fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<(), NotRead> {
-    let workflow = WorkflowName::written(&made.workflow.0).ok_or(NotRead::Unavailable)?;
-    let key = params![space.as_str(), workflow.0, made.digest.as_str()];
+    let workflow = WorkflowName::written(made.workflow.as_str()).ok_or(NotRead::Unavailable)?;
+    let key = params![space.as_str(), workflow.as_str(), made.digest.as_str()];
     let added = writing
         .execute(
             "INSERT INTO releases_revisions (space, workflow, digest, document) \
              VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING",
             params![
                 space.as_str(),
-                workflow.0,
+                workflow.as_str(),
                 made.digest.as_str(),
                 made.document
             ],
@@ -86,7 +86,7 @@ fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<()
                      VALUES (?1, ?2, ?3, ?4, ?5)",
                     params![
                         space.as_str(),
-                        workflow.0,
+                        workflow.as_str(),
                         made.digest.as_str(),
                         place,
                         manifest

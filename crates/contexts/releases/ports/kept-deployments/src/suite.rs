@@ -56,13 +56,15 @@ pub enum Broken {
 ///
 /// # Errors
 ///
-/// Returns [`Broken`] at the first clause that the adapter breaks.
+/// Returns [`Broken`] at the first clause that the adapter breaks. The suite makes its own workflows' names from texts by [`WorkflowName::written`]: were one of those texts no workflow's name, it would return [`Broken::Answered`] at the first clause that holds the name.
 pub async fn suite(
     adapter: &impl KeptDeployments,
     space: &Space,
     other: &Space,
 ) -> Result<(), Broken> {
-    let kept = Revisions::new();
+    let Some(kept) = Revisions::new() else {
+        return Err(Broken::Answered(Clause::Empty));
+    };
     empty(adapter, space, &kept, Clause::Empty).await?;
     numbered(adapter, space, &kept).await?;
     moved(adapter, space, &kept).await?;
@@ -219,18 +221,20 @@ async fn workflows(
     space: &Space,
     kept: &Revisions,
 ) -> Result<(), Broken> {
-    let past = |name: &str| Some(WorkflowName(name.to_owned()));
     let all = [&kept.orders, &kept.rerun, &kept.refunds];
     let lists = [
         (None, NonZeroU8::MAX, all.to_vec()),
         (None, NonZeroU8::MIN, vec![&kept.orders]),
-        (past("orders"), NonZeroU8::MIN, vec![&kept.rerun]),
-        (past("re-run"), NonZeroU8::MAX, vec![&kept.refunds]),
-        (past("refunds"), NonZeroU8::MAX, Vec::new()),
-        (past("re"), NonZeroU8::MAX, vec![&kept.rerun, &kept.refunds]),
-        (past("re-s"), NonZeroU8::MAX, vec![&kept.refunds]),
+        (Some("orders"), NonZeroU8::MIN, vec![&kept.rerun]),
+        (Some("re-run"), NonZeroU8::MAX, vec![&kept.refunds]),
+        (Some("refunds"), NonZeroU8::MAX, Vec::new()),
+        (Some("re"), NonZeroU8::MAX, vec![&kept.rerun, &kept.refunds]),
+        (Some("re-s"), NonZeroU8::MAX, vec![&kept.refunds]),
     ];
     for (after, limit, expected) in lists {
+        let after = (after.map(WorkflowName::written))
+            .map(|name| name.ok_or(Broken::Answered(Clause::Workflows)))
+            .transpose()?;
         let listed = read(
             adapter.workflows(space, after.as_ref(), limit).await,
             Clause::Workflows,

@@ -10,7 +10,7 @@ pub(crate) fn refusals() -> Vec<Refusal> {
     let workflows = |names: &[&str]| {
         names
             .iter()
-            .map(|name| WorkflowName((*name).to_owned()))
+            .map(|name| WorkflowName::written(name).unwrap())
             .collect()
     };
     let finding = || Finding {

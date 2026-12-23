@@ -64,7 +64,7 @@ fn texts_that_make_another_revision_make_nothing_and_are_no_refusal() {
         assert_eq!(
             stated_as(&found, given.clone()),
             Err(Unmade::KeptAstray {
-                workflow: WorkflowName("refunds".to_owned()),
+                workflow: WorkflowName::written("refunds").unwrap(),
                 revision: found.digest.clone(),
             }),
             "{given:?}"
@@ -82,7 +82,7 @@ fn texts_that_make_another_revision_make_nothing_and_are_no_refusal() {
 fn a_revisions_texts_kept_under_another_workflow_make_nothing() {
     let orders = kept(&paying("orders", &json!(1)), &[pay("Pay an order.")]);
     let under_refunds = Kept {
-        workflow: WorkflowName("refunds".to_owned()),
+        workflow: WorkflowName::written("refunds").unwrap(),
         ..orders.clone()
     };
 
@@ -91,7 +91,7 @@ fn a_revisions_texts_kept_under_another_workflow_make_nothing() {
     assert_eq!(
         made,
         Err(Unmade::KeptAstray {
-            workflow: WorkflowName("refunds".to_owned()),
+            workflow: WorkflowName::written("refunds").unwrap(),
             revision: orders.digest,
         })
     );

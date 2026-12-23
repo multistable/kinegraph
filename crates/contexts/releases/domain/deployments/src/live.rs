@@ -27,7 +27,7 @@ impl Live {
     /// Returns the live revision of `workflow`, or none where it has none.
     #[must_use]
     pub fn revision(&self, workflow: &WorkflowName) -> Option<&Revision> {
-        self.revisions.get(&workflow.0)
+        self.revisions.get(workflow.as_str())
     }
 
     /// Returns the live revisions, in the order of their workflows' names as text.
@@ -38,6 +38,6 @@ impl Live {
     /// Makes `revision` the live revision of its workflow.
     pub(crate) fn insert(&mut self, revision: Revision) {
         self.revisions
-            .insert(revision.workflow().0.clone(), revision);
+            .insert(revision.workflow().as_str().to_owned(), revision);
     }
 }

@@ -7,6 +7,7 @@ use std::num::{NonZeroU8, NonZeroU32};
 use access::Space;
 use at_once::at_once;
 use deployed_spaces::DeployedSpaces;
+use graphs::WorkflowName;
 use kept_deployments::{KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
 
@@ -161,7 +162,9 @@ fn a_keep_of_a_workflow_named_not_as_its_form_keeps_nothing() {
     let space: Space = "shop".parse().unwrap();
 
     for name in ["Orders", "", "orders--two", "orders_two"] {
-        let kept = at_once(tables.keep(&space, &over(0, &[&revision(name, 1, "{}", &["{}"])])));
+        let mut made = revision("orders", 1, "{}", &["{}"]);
+        made.workflow = WorkflowName(name.to_owned());
+        let kept = at_once(tables.keep(&space, &over(0, &[&made])));
         assert_eq!(kept, Some(Err(NotKept::Unavailable)), "{name:?}");
     }
     assert_eq!(

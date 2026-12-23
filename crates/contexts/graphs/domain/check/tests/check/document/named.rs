@@ -2,7 +2,7 @@
 //! A document's workflow's name and the kind of each of its nodes, with its version, read by
 //! their forms before it is checked and judging nothing (document §1, §2).
 
-use graphs::{KindAndVersion, WorkflowName};
+use graphs::KindAndVersion;
 use kinegraph_check::{Named, named, parse};
 use serde_json::{Value, json};
 
@@ -13,7 +13,7 @@ use crate::document::{changed, document};
 fn read(document: &Value) -> (Option<String>, Vec<String>) {
     let parsed = parse(&document.to_string(), None).unwrap();
     let named: Named = named(&parsed);
-    let name = named.name().map(|WorkflowName(name)| name.clone());
+    let name = named.name().map(|name| name.as_str().to_owned());
     let kinds = named
         .kinds()
         .iter()

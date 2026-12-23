@@ -30,6 +30,22 @@ impl WorkflowName {
         };
         text.split('-').all(group).then(|| Self(text.to_owned()))
     }
+
+    /// Returns the name, as it was read.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::WorkflowName;
+    ///
+    /// let name = WorkflowName::written("refund-2");
+    /// assert_eq!(name.as_ref().map(WorkflowName::as_str), Some("refund-2"));
+    /// assert_eq!(WorkflowName::written("Refund"), None);
+    /// ```
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 /// A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too.
