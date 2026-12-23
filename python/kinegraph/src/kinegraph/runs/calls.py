@@ -192,9 +192,9 @@ class Violation(Model):
         extra="forbid",
     )
     at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
-    """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound."""
+    """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1)."""
     expected: str
-    """What the schema, the bound or the rule expected there."""
+    """What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."""
     found: Found
     """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
 

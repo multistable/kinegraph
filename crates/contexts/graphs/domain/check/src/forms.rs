@@ -16,6 +16,8 @@ pub(crate) mod reads;
 pub(crate) mod takes;
 mod whole;
 
+use std::fmt::Display;
+
 use graphs::bounds::{MOST_EXPRESSION_CHARACTERS, MOST_EXPRESSION_DEPTH};
 use jsonata::{Bounds, Path, Refusal, Step};
 use pointer::Pointer;
@@ -221,9 +223,9 @@ pub(crate) fn refused(refusal: &Refusal, text: &str) -> String {
     }
 }
 
-/// Returns `number` written with a comma between each group of three digits, as the pages
-/// write a bound.
-pub(crate) fn grouped(number: usize) -> String {
+/// Returns `number`, a whole number, written with a comma between each group of three digits,
+/// as the pages write a bound.
+pub(crate) fn grouped(number: impl Display) -> String {
     let digits = number.to_string();
     let mut written = String::new();
     for (index, digit) in digits.chars().enumerate() {

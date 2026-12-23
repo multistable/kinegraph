@@ -2,6 +2,7 @@
 //! The graph: a document that the check took, which only the check makes (types §1).
 
 mod formed;
+pub mod positions;
 mod shape;
 
 use std::collections::{BTreeMap, BTreeSet};

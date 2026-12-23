@@ -158,21 +158,21 @@ class Violation(Model):
     """Where a value does not pass, what was expected there, and the kind of value that was found."""
 
     at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
-    """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound."""
+    """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1)."""
     expected: str
-    """What the schema, the bound or the rule expected there."""
+    """What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."""
     found: Found
     """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
 
 
 class Finding(Model):
-    """One thing that the check finds wrong in a document, a manifest or a lock file, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of, and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).
+    """One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of, and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).
 
     The check's own finding is this one with its place in a file, `file`, `line` and `column`, where it read one. A finding of a deployment has no such place, since a deployment gives its documents and its manifests in a request (types §3, deployments §2).
     """
 
     at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
-    """A JSON Pointer (RFC 6901) into the document, the manifest or the lock file that the finding is of."""
+    """A JSON Pointer (RFC 6901) into the document, the manifest, the lock file or the scenario that the finding is of."""
     message: str
     """One sentence that says what is wrong, and the mend where a page states one."""
 

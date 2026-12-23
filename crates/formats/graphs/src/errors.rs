@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The error types that the engine makes (errors §3): one closed set, with what the rule for retries may do after each and which of them a failure may name; and of which kinds an attempt at a node's work can fail with an error type ([`FailsAnAttempt`], errors §5).
+//! The error types that the engine makes (errors §3): one closed set, with what the rule for retries may do after each, which of them a failure may name, and which a failure that the engine made of an attempt may name; and of which kinds an attempt at a node's work can fail with an error type ([`FailsAnAttempt`], errors §5).
 //!
 //! One list makes the set, [`EngineErrorType::ALL`] and each case's word, so that none of them holds a case that another lacks. Each case is written as its page writes it, by [`Display`](fmt::Display) and [`EngineErrorType::error_type`], and read back only from that word, by [`EngineErrorType::of`]: neither goes through a serializer, and nothing here reads or writes the set as JSON. A kind's own error type is none of them: it stays an open [`ErrorType`], and `of` tells the two apart.
 
@@ -51,7 +51,7 @@ engine_error_types! {
     SecretNotFound = "secret.not_found",
     /// The provider knows no connection of the name that the node gives (errors §3.1).
     ConnectionNotFound = "connection.not_found",
-    /// The configuration of the node, or of a job that a process asked for, does not pass its kind's schema; or a turn's `with` gives a field or a position that machine §5.11 does not let it give (errors §3.1).
+    /// The configuration of the node, or of a job that a process asked for, does not pass its kind's schema; or a turn's `with` gives a field or a position that machine §5.11 does not let it give; or its kind's own type refuses it with its secrets in, as the library found (errors §3.1, worker §2).
     ConfigViolated = "config.violated",
     /// An expression of the node failed as it ran, or a guard gave no boolean (errors §3.1).
     ExpressionFailed = "expression.failed",
@@ -175,6 +175,41 @@ impl EngineErrorType {
             | Self::ClosingMissing
             | Self::ResultViolated
             | Self::FailureViolated
+            | Self::ExpressionFailed
+            | Self::EmissionViolated
+            | Self::CollectToleranceExceeded
+            | Self::CallNotLive
+            | Self::CallNotCallable
+            | Self::CallArgumentsViolated
+            | Self::CallTooDeep
+            | Self::CallNotCompleted
+            | Self::RunEnded
+            | Self::ItemUpstreamFailed
+            | Self::ItemSkipped
+            | Self::RunUnansweredFailure
+            | Self::RunStalled
+            | Self::RunNoOutput
+            | Self::EngineFailed
+            | Self::EngineLost
+            | Self::SubscriptionNoResult => false,
+        }
+    }
+
+    /// Returns whether a failure that the engine made of an attempt may name this error type (machine §2): the three with which the engine settles as failed an attempt that no worker ended (worker §4); `attempt.no_runner`, with which a runner settles the attempt at the work of a process that is mounted under another (local runner §3); and the two with which the engine fails an attempt whose result or failure did not pass (errors §4). The four of [`Self::in_a_failure`] reach the engine in a failure that it judges, and `closing.missing` is the error of a firing whose attempt settled with nothing (machine §5.3), so no made failure names one of those.
+    #[must_use]
+    pub const fn in_a_made_failure(self) -> bool {
+        match self {
+            Self::AttemptLost
+            | Self::AttemptTimedOut
+            | Self::AttemptNoWorker
+            | Self::AttemptNoRunner
+            | Self::ResultViolated
+            | Self::FailureViolated => true,
+            Self::AttemptCrashed
+            | Self::SecretNotFound
+            | Self::ConnectionNotFound
+            | Self::ConfigViolated
+            | Self::ClosingMissing
             | Self::ExpressionFailed
             | Self::EmissionViolated
             | Self::CollectToleranceExceeded
