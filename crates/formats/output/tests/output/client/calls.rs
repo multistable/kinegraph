@@ -46,7 +46,7 @@ fn what_the_types_write_passes_its_definition() {
 
 /// A body holds no member that its call does not take, nor one in another form than its page gives; a reply is read past a member more.
 ///
-/// Scenario: bodies that the types write are planted with one fault at a time and validated against their definitions: a `start` with a member more, with no workflow, with a workflow `Refunds`, with an event that is a list, with an empty key, with a label named `Team`, with a label whose text is a number, with a trigger `by hand`, and with an event that is null; a `read` held with no `after`, one held for 61 seconds, one after 0, and one with a member more. Then each reply is given a member more, and the run's own fields in what `read` answers too.
+/// Scenario: bodies that the types write are planted with one fault at a time and validated against their definitions: a `start` with a member more, with no workflow, with a workflow `Refunds`, with an event that is a list, with an empty key, with a label named `Team`, with a label whose text is a number, with a trigger `by hand`, and with an event that is null; a `read` held with no `after`, one held for 61 seconds, one after 0, and one with a member more. Then each reply is given a member more, and the run's own fields in what `read` answers too, and the failure of the first attempt of its first firing.
 ///
 /// Expected behavior:
 /// - each planted body has a complaint;
@@ -115,6 +115,16 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
             READ,
             "ReadReply",
             with(&record, "/run", "later", Some(json!(1))),
+        ),
+        (
+            READ,
+            "ReadReply",
+            with(
+                &record,
+                "/firings/0/attempts/0/failure",
+                "later",
+                Some(json!(1)),
+            ),
         ),
     ] {
         assert_eq!(

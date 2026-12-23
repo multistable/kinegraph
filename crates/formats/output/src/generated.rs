@@ -56,7 +56,7 @@ pub fn generated() -> Vec<Generated> {
         },
         Generated {
             path: "contracts/schemas/line.v1.json",
-            text: opened(&read_past(&schema::<Line>())),
+            text: opened(&read_past(&schema::<Line>(), &[])),
         },
         Generated {
             path: "contracts/schemas/lock.v1.json",
@@ -64,7 +64,7 @@ pub fn generated() -> Vec<Generated> {
         },
         Generated {
             path: "contracts/schemas/problem.v1.json",
-            text: read_past(&schema::<Problem>()),
+            text: read_past(&schema::<Problem>(), &[]),
         },
         Generated {
             path: "contracts/schemas/reasons.v1.json",
@@ -72,15 +72,15 @@ pub fn generated() -> Vec<Generated> {
         },
         Generated {
             path: "contracts/schemas/read.v1.json",
-            text: schema::<ReadCall>(),
+            text: read_past(&schema::<ReadCall>(), &["Read"]),
         },
         Generated {
             path: "contracts/schemas/record.v1.json",
-            text: read_past(&schema::<RecordParts>()),
+            text: read_past(&schema::<RecordParts>(), &[]),
         },
         Generated {
             path: "contracts/schemas/rehearsal.v1.json",
-            text: read_past(&schema::<Rehearsal>()),
+            text: read_past(&schema::<Rehearsal>(), &[]),
         },
         Generated {
             path: "contracts/schemas/scenario.v1.json",
@@ -243,8 +243,8 @@ fn written(schema: &Value) -> String {
     format!("{schema:#}\n")
 }
 
-/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it: a reader of a record or of a problem reads past such a member (API §1, §9), and so does a reader of what a rehearsal gives (scenario §6), so each of the files says so of every object in it. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
-fn read_past(text: &str) -> String {
+/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it, but in the definitions under `$defs` that `leaves` names: a reader of a record or of a problem reads past such a member (API §1, §9), and so does a reader of what a rehearsal gives (scenario §6), so each of the files says so of every object in it. A file that states a call's body beside its reply leaves the body's definition, since the server refuses a member that the call does not take, and a reply's objects, which a client reads, are read past as every other. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
+fn read_past(text: &str, leaves: &[&str]) -> String {
     let Ok(mut schema) = serde_json::from_str::<Value>(text) else {
         return text.to_owned();
     };
@@ -258,7 +258,16 @@ fn read_past(text: &str) -> String {
                         object.remove(keyword);
                     }
                 }
-                objects.extend(object.values_mut());
+                for (keyword, member) in object.iter_mut() {
+                    match (keyword.as_str(), member) {
+                        ("$defs", Value::Object(definitions)) => objects.extend(
+                            (definitions.iter_mut())
+                                .filter(|(name, _)| !leaves.contains(&name.as_str()))
+                                .map(|(_, definition)| definition),
+                        ),
+                        (_, member) => objects.push(member),
+                    }
+                }
             }
             Value::Array(items) => objects.extend(items.iter_mut()),
             Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
