@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-output"
-description = "What the program says of itself, the problem that answers every refusal and the reasons that it names, the program's own refusal of a store, and the files by which other languages read the published language."
+description = "What the program says of itself and prints as its line, the problem that answers every refusal and the reasons that it names, the program's own refusals, and the files by which other languages read the published language."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,20 +12,25 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# found says the kind of value that `malformed` found, as a violation says it,
+# found says the kind of value that `malformed` found, as a violation says it;
+# nesting counts a line's nesting before it is read, so serde_json reads it with its
+# own bound on depth switched off (`unbounded_depth`); own-members makes each case of
+# a refusal's `why` refuse the members of the others;
 # releases gives the refusal of a deployment, which `deployment_refused` holds, and
 # rehearsals gives a scenario and what a rehearsal gives, whose schemas `generated` writes.
 [dependencies]
 access.workspace = true
 found.workspace = true
 graphs.workspace = true
+nesting.workspace = true
+own-members.workspace = true
 pointer.workspace = true
 rehearsals.workspace = true
 releases.workspace = true
 runs.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["unbounded_depth"] }
 
 [dev-dependencies]
 # The tests validate the pages' examples, planted faults and the types' output against the generated schemas. It fetches nothing, since every feature is off.

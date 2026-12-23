@@ -27,7 +27,7 @@ fn one() -> NonZeroU32 {
 }
 
 /// Returns a refusal of every case, each with every key that it can write.
-fn every_refusal() -> Vec<ProgramRefusal> {
+pub(crate) fn every_refusal() -> Vec<ProgramRefusal> {
     std::iter::successors(after(None), |refusal| after(Some(refusal))).collect()
 }
 

@@ -21,7 +21,7 @@ A result, of `kinegraph --version`:
 A refusal, of `kinegraph chek`:
 
 ```json
-{"format_version":1,"ok":false,"command":"kinegraph chek","error":{"code":"usage","reason":"unknown_leaf","message":"The invocation names no leaf of the tree.","details":{"words":"chek"}},"fix":"Name a leaf of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"kinegraph describe check","description":"Describe `check`, the leaf nearest to what was asked."},{"command":"kinegraph describe","description":"Describe the program: its version, and every leaf of its tree."}]}
+{"format_version":1,"ok":false,"command":"kinegraph chek","error":{"code":"usage","reason":"unknown_leaf","answers":"caller","message":"The invocation names no leaf of the tree.","details":{"words":"chek"}},"fix":"Name a leaf of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"kinegraph describe check","description":"Describe `check`, the leaf nearest to what was asked."},{"command":"kinegraph describe","description":"Describe the program: its version, and every leaf of its tree."}]}
 ```
 
 ## 2. The fields
@@ -47,10 +47,13 @@ The parts of `error`:
 |---|---|---|
 | `code` | text | the refusal's code, one of the seven of §4. It sets the exit class. A program branches on it |
 | `reason` | text | the fixed name of why, in lower case with underscores (§5). A program branches on it |
+| `answers` | text | who can clear the refusal. `caller`: the one that gave the invocation can clear it, by changing it or by giving it again later. `server`: nothing that the caller changes will clear it, and whoever runs the server must change a role, a setting, the store or a build. It is fixed for each reason, and absent where the reason is a server's that the program does not know (§3) |
 | `message` | text | the reason's sentence, which is the same each time. A program never reads it for a value |
 | `details` | object | what this refusal says beyond its reason, under the keys that the reason states |
 | `details_cut` | boolean | present, and `true`, where a server's details were cut to the bound of a line (§10) |
 | `attempts` | whole number | present where the session has met this reason for the same invocation before: how many times, this one among them (§12) |
+
+A reason answers `server` only where nothing on the caller's side clears it. Every reason of a leaf that asks no server answers `caller`: whoever gave the invocation runs what it works on.
 
 Each of `next_actions` is a *next action*, an object with `command`, an invocation that runs as it is written, and `description`, what it does, in one sentence. A next action holds no placeholder. A value that the program or a server found stands in a next action as one shell word: in single quotes wherever `sh`, `bash` or `zsh` would otherwise read it as more than one. It is made from the tree and from what the program or a server found, and never from a word as the caller wrote it (§10). No next action holds `--yes`.
 
@@ -90,7 +93,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 
 ## 5. The reasons
 
-**A server's problem is carried whole.** Where a leaf asks a server and is answered with a problem (API §4), the line is a refusal whose `code` is the problem's `code`, whose `reason` is its `reason`, whose `message` is its `title`, whose `details` are its `details`, and whose `fix` is its `fix`. So what an agent learns of a reason from the API holds of the command line, and `GET /v1/reasons` lists them (API §4). Details that would be past the bound of a line are cut (§10).
+**A server's problem is carried whole.** Where a leaf asks a server and is answered with a problem (API §4), the line is a refusal whose `code` is the problem's `code`, whose `reason` is its `reason`, whose `message` is its `title`, whose `details` are its `details`, whose `fix` is its `fix`, and whose `answers` is the one that the list of reasons gives the reason (API §4). So what an agent learns of a reason from the API holds of the command line, and `GET /v1/reasons` lists them (API §4). Details that would be past the bound of a line are cut (§10).
 
 **The program's own reasons** are those that no server gives as a problem's:
 

@@ -6,6 +6,7 @@
 use std::num::NonZeroU32;
 
 use graphs::Finding;
+use own_members::own_members_only;
 use rehearsals::{Rehearsed, ScenarioRefusal};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -141,6 +142,7 @@ pub struct FileRefused {
 /// The details of `file_unreadable`: why the file is not read, with the keys beside it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "why", rename_all = "snake_case")]
+#[schemars(transform = own_members_only)]
 pub enum FileUnreadable {
     /// It is a folder.
     Folder {

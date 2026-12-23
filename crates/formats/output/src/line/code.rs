@@ -9,15 +9,6 @@ use serde::{Deserialize, Serialize};
 use crate::Class;
 
 /// Which of seven kinds a refusal is, written as the `code` of the line's `error`.
-///
-/// # Examples
-///
-/// ```
-/// use kinegraph_output::{Class, Code};
-///
-/// assert_eq!(Code::from(Class::NotFound), Code::NotFound);
-/// assert_eq!((Code::Usage.name(), Code::Usage.exit_class()), ("usage", 2));
-/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Code {
@@ -64,6 +55,15 @@ impl Code {
     }
 
     /// Returns the exit class of a refusal of the code: the number that the program ends with. A result ends with `0`, which no code has.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_output::{Class, Code};
+    ///
+    /// assert_eq!(Code::from(Class::NotFound).exit_class(), 3);
+    /// assert_eq!((Code::Usage.name(), Code::Usage.exit_class()), ("usage", 2));
+    /// ```
     #[must_use]
     pub const fn exit_class(self) -> u8 {
         match self {

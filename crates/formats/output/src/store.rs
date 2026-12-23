@@ -3,12 +3,14 @@
 //!
 //! `store_refused`'s `why` holds the cases that this build writes. `not_verified`, which only a `postgres` store gives, and `other_runner`, which only the holding of a store gives, are added by what first writes them; so is `sqlstate`, which only a `postgres` database gives, among the details of `in_use`, `not_admitted` and `store_unreachable`, and `schema`, among those of `not_made`.
 
+use own_members::own_members_only;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 /// The details of `store_refused`: why the store is refused, by the first of its three stages that does not pass, reaching, holding and reading it, with the keys beside it (command line §5).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "why", rename_all = "snake_case")]
+#[schemars(transform = own_members_only)]
 pub enum StoreRefused {
     /// Reaching it: `migrate` is asked to move a `memory` store, which it refuses (versions §3).
     Memory,

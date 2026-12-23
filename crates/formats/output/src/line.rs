@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the program prints for an invocation: its line, of the form of command line §2, with the codes and the reasons of its refusals (command line §4, §5).
 
+mod asked;
 mod code;
 mod details;
+mod outcome;
+mod printed;
 mod program_reason;
+mod read;
 mod refusal;
+mod result;
+mod schema;
 mod setting;
+mod text;
 
+pub use asked::{Named, NextAction, ServerAsked, Source, SpaceAsked};
 pub use code::Code;
 pub use details::{
     CredentialSource, CredentialUnusable, CredentialWhy, DocumentRefused, FileRefused,
@@ -15,6 +23,11 @@ pub use details::{
     ServerUnverified, SettingsRefused, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
     UnreachableWhy,
 };
+pub use outcome::{Given, LineError, LineReason, Out, Outcome, Refused};
+pub use printed::{Line, Unmade};
 pub use program_reason::ProgramReason;
+pub use read::NotALine;
 pub use refusal::ProgramRefusal;
+pub use result::LeafResult;
 pub use setting::{Layer, SettingRefusal};
+pub use text::Unwritten;
