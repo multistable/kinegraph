@@ -91,7 +91,11 @@ fn the_pypi_upload_runs_the_image_that_each_dry_run_checks() {
     let tag = image
         .strip_prefix("ghcr.io/pypa/gh-action-pypi-publish:")
         .unwrap();
-    assert_eq!(used, [tag]);
+    assert_eq!(
+        used,
+        [tag],
+        "one step of `release.yml` uses the `PyPI` upload action, at the commit that is the tag of `pypi-action`'s image in `packaging/release.toml`: where the action was bumped, move that image's tag to the commit on the `uses:` line, and its digest to the one that the dry run's check then finds"
+    );
 }
 
 /// The address that a dry run of npm publishes to, on which nothing listens.
