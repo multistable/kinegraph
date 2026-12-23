@@ -50,21 +50,17 @@ const NODE: [&str; 11] = [
 /// The fields that an edge takes (document §3).
 const EDGE: [&str; 4] = ["from", "port", "to", "when"];
 
-/// The six joins, by name (foundations §2.2).
-const JOINS: [(&str, Join); 6] = [
-    ("all_success", Join::AllSuccess),
-    ("none_failed_min_one_success", Join::NoneFailedMinOneSuccess),
-    ("all_done", Join::AllDone),
-    ("any_success", Join::AnySuccess),
-    ("any_failed", Join::AnyFailed),
-    ("all_failed", Join::AllFailed),
-];
+/// Returns the six joins, each by its word, in the order of foundations §2.2's table, as the
+/// published language states them.
+fn joins() -> [(&'static str, Join); 6] {
+    Join::ALL.map(|join| (join.word(), join))
+}
 
-/// What a node's failure does, by name (foundations §2.3).
-const ON_ERROR: [(&str, OnError); 2] = [
-    ("fail_run", OnError::FailRun),
-    ("continue", OnError::Continue),
-];
+/// Returns what a node's failure does, each by its word, in the order of document §2's row, as
+/// the published language states them (foundations §2.3).
+fn on_errors() -> [(&'static str, OnError); 2] {
+    OnError::ALL.map(|on_error| (on_error.word(), on_error))
+}
 
 /// The finding of a field that holds a list, where it holds another value.
 pub(crate) const NOT_A_LIST: &str = "This field holds a list, and this value is not one.";
@@ -289,9 +285,9 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
     described(findings, at, object);
     let when = optional(findings, at, object, "when", guard);
     read.states_join = object.contains_key("join");
-    let join = findings.one_of(at, object, "join", &JOINS).ok().flatten();
+    let join = findings.one_of(at, object, "join", &joins()).ok().flatten();
     let on_error = findings
-        .one_of(at, object, "on_error", &ON_ERROR)
+        .one_of(at, object, "on_error", &on_errors())
         .ok()
         .flatten();
     read.on_error = if object.contains_key("on_error") {
