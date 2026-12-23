@@ -3,6 +3,8 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::{Arc, Barrier};
+use std::thread;
 use std::time::Duration;
 
 use kinegraph_sqlite::{Connection, Fault, make, memory, open, version};
@@ -208,4 +210,36 @@ fn a_database_in_memory_is_at_version_0_with_foreign_keys() {
 
     assert_eq!(number(&kept, "foreign_keys"), 1);
     assert_eq!(version(&kept), Ok(0));
+}
+
+/// A file that another makes while it is opened is opened whole, and not refused: SQLite, which did not find it as it opened it for writing, may find it as it looks again, and open it read-only.
+///
+/// Scenario: two hundred times, on a new path, one thread makes the file while another opens it, at once, again and again until it is no longer missing.
+///
+/// Expected behavior:
+/// - each time, both are opened.
+#[test]
+fn a_file_that_another_makes_meanwhile_is_opened_whole() {
+    let root = folder("made-meanwhile");
+    for round in 0..200 {
+        let path = root.join(format!("{round}.db"));
+        let start = Arc::new(Barrier::new(2));
+        let maker = {
+            let (path, start) = (path.clone(), Arc::clone(&start));
+            thread::spawn(move || {
+                start.wait();
+                make(&path, PATIENT).map(drop)
+            })
+        };
+        start.wait();
+        let opened = loop {
+            match open(&path, PATIENT) {
+                Err(Fault::Missing) => {}
+                other => break other.map(drop),
+            }
+        };
+        let made = maker.join().unwrap();
+
+        assert_eq!((made, opened), (Ok(()), Ok(())), "round {round}");
+    }
 }
