@@ -183,7 +183,7 @@ fn ordering() -> Vec<Rehearsal> {
     ]
 }
 
-/// Returns the scenarios of what this build does not carry out, and of an expectation of `tokens` that holds no entry.
+/// Returns the scenarios of what this build does not carry out, of an expectation of `tokens` that holds no entry, and of a start that is refused beside what is not carried out.
 #[cfg(test)]
 fn not_carried_out() -> Vec<Rehearsal> {
     vec![
@@ -201,6 +201,12 @@ fn not_carried_out() -> Vec<Rehearsal> {
             Document::Waits(60, 60, Guarded::No),
             Example::None,
             json!({"expect": {"tokens": []}}),
+        ),
+        rehearsal(
+            "no event, an arrival and a token",
+            Document::Thin,
+            Example::None,
+            json!({"arrivals": [{"stop": {}}], "expect": {"tokens": [{"node": "shape"}]}}),
         ),
     ]
 }
