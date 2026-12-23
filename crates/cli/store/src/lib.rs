@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A server's store, as its settings name it (settings §2): reached, its version read, and moved forward by the moves that a host hands it (versions §3), or refused with the reason that the command line gives (command line §5).
 //!
-//! [`migrate`] is what `kinegraph migrate` does of a store. A `memory` store is refused, since no other invocation reaches it. A `sqlite` store is opened where its file is there, and made where it is missing, with the folders above it; then each move past its version is made, as [`sqlite::forward`] makes them, and the opened connection is given back, with the version that was found, where there was a store, and the version that was left. The host hands that connection on to the adapters.
+//! [`migrate`] is what `kinegraph migrate` does of a store. A `memory` store is refused, since no other invocation reaches it. A `sqlite` store is opened where its file is there, and made where it is missing, with the folders above it; then each move past its version is made, as [`sqlite::forward`] makes them, and the opened connection is given back, with the version that was found, where there was a store, and the version that was left.
 //!
 //! The moves are the host's: one list, in their one order, each the text of its statements, and a store's version is how many of them it holds. So the version of the store that the build is at is the count of the moves.
 //!
@@ -20,7 +20,7 @@ pub const BUSY: Duration = Duration::from_secs(10);
 /// A store reached and moved: the connection opened on it, and the versions that were found and left.
 #[derive(Debug)]
 pub struct Opened {
-    /// The connection to the store, which the host hands on to the adapters.
+    /// The connection to the store, still open.
     pub connection: Connection,
     /// The version that the store was found at, or none where no file was there as it was reached and no move had been made of it: the store was made here. Where another made and moved it meanwhile, the version that the other left.
     pub found: Option<u32>,
