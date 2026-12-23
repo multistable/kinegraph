@@ -6,6 +6,8 @@ mod differs;
 #[cfg(test)]
 mod laws;
 #[cfg(test)]
+mod live;
+#[cfg(test)]
 mod made;
 #[cfg(test)]
 mod refused;
