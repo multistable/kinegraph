@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How the test server of `desk.rs` judges what it is asked and what it answers, and when it writes a reply that it holds; the judging is the twin of the last tests of the Python package's `test_server.py`.
+//! How the test server of `desk.rs` judges what it is asked and what it answers, and when it writes a reply that it holds; the judging is the twin of the Python package's `test_server_desk.py`.
 //!
 //! A test whose server found a fault fails as the server is dropped; these tests stop it by hand and read the faults that it would fail with.
 
