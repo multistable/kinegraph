@@ -12,28 +12,32 @@ fn made() -> Connection {
     connection
 }
 
-/// Every table and index that releases' move makes is named for releases.
+/// Every table and index that releases' move makes is named for releases, and belongs to a table of releases.
 ///
-/// Scenario: releases' move is made in a new database, and the table of each name that the database holds is read from `sqlite_schema`, SQLite's own indexes among them.
+/// Scenario: releases' move is made in a new database, and the name of each table and index that the database holds is read from `sqlite_schema` with the table that it belongs to, SQLite's own indexes among them.
 ///
 /// Expected behavior:
-/// - each is of a table whose name starts `releases_`, and there are the four tables.
+/// - each name starts `releases_`, or, of an index that SQLite makes for a key, `sqlite_autoindex_releases_`;
+/// - each belongs to a table whose name starts `releases_`, and there are the four tables.
 #[test]
 fn every_name_that_releases_move_makes_is_releases_own() {
     let connection = made();
     let mut statement = connection
-        .prepare("SELECT tbl_name, type FROM sqlite_schema ORDER BY name")
+        .prepare("SELECT name, tbl_name, type FROM sqlite_schema ORDER BY name")
         .unwrap();
-    let names: Vec<(String, String)> = statement
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+    let names: Vec<(String, String, String)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap();
 
+    let own = |name: &str| {
+        name.starts_with("releases_") || name.starts_with("sqlite_autoindex_releases_")
+    };
     let foreign: Vec<_> = (names.iter())
-        .filter(|(table, _)| !table.starts_with("releases_"))
+        .filter(|(name, table, _)| !own(name) || !table.starts_with("releases_"))
         .collect();
-    let tables = names.iter().filter(|(_, kind)| kind == "table").count();
+    let tables = names.iter().filter(|(_, _, kind)| kind == "table").count();
     assert_eq!((foreign, tables), (Vec::new(), 4));
 }
 
