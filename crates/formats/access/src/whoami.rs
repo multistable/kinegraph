@@ -95,14 +95,14 @@ struct DevInSpace<'a> {
 /// # Examples
 ///
 /// ```
-/// use kinegraph_access::{Granted, Role};
+/// use kinegraph_access::{Role, RoleOrDev};
 ///
-/// assert_eq!(serde_json::to_value(Granted::Role(Role::Viewer))?, "viewer");
-/// assert_eq!(serde_json::to_value(Granted::Dev)?, "dev");
+/// assert_eq!(serde_json::to_value(RoleOrDev::Role(Role::Viewer))?, "viewer");
+/// assert_eq!(serde_json::to_value(RoleOrDev::Dev)?, "dev");
 /// # Ok::<(), serde_json::Error>(())
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Granted {
+pub enum RoleOrDev {
     /// A role that a credential gives.
     Role(Role),
     /// The development identity, which has every permission and no role.
@@ -112,36 +112,36 @@ pub enum Granted {
 /// What a principal holds in a space, as `whoami` writes it where a role goes.
 #[derive(Serialize, JsonSchema)]
 #[serde(untagged)]
-#[schemars(rename = "Granted")]
-enum GrantedWritten {
+#[schemars(rename = "RoleOrDev")]
+enum RoleOrDevWritten {
     /// A role that a credential gives.
     Role(Role),
     /// `dev`, of the development identity.
     Dev(Dev),
 }
 
-impl From<Granted> for GrantedWritten {
-    fn from(granted: Granted) -> Self {
-        match granted {
-            Granted::Role(role) => Self::Role(role),
-            Granted::Dev => Self::Dev(Dev::Dev),
+impl From<RoleOrDev> for RoleOrDevWritten {
+    fn from(role_or_dev: RoleOrDev) -> Self {
+        match role_or_dev {
+            RoleOrDev::Role(role) => Self::Role(role),
+            RoleOrDev::Dev => Self::Dev(Dev::Dev),
         }
     }
 }
 
-impl Serialize for Granted {
+impl Serialize for RoleOrDev {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        GrantedWritten::from(*self).serialize(serializer)
+        RoleOrDevWritten::from(*self).serialize(serializer)
     }
 }
 
-impl JsonSchema for Granted {
+impl JsonSchema for RoleOrDev {
     fn schema_name() -> Cow<'static, str> {
-        GrantedWritten::schema_name()
+        RoleOrDevWritten::schema_name()
     }
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        GrantedWritten::json_schema(generator)
+        RoleOrDevWritten::json_schema(generator)
     }
 }
 

@@ -15,4 +15,4 @@ pub use connection::{ConnectionName, NotAConnectionName};
 pub use role::{NotARole, Permission, Role};
 pub use secret::{NotASecretName, SecretName};
 pub use space::{NotASpace, Space};
-pub use whoami::{Granted, Whoami};
+pub use whoami::{RoleOrDev, Whoami};

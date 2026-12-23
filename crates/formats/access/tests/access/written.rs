@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use kinegraph_access::{Granted, Role, Whoami};
+use kinegraph_access::{Role, RoleOrDev, Whoami};
 use serde_json::json;
 
 use crate::by_name::{space, spaces};
@@ -85,12 +85,12 @@ fn what_a_principal_holds_is_written_as_whoami_writes_it() {
 
     let roles: Vec<_> = Role::ALL
         .into_iter()
-        .map(|role| serde_json::to_value(Granted::Role(role)).unwrap())
+        .map(|role| serde_json::to_value(RoleOrDev::Role(role)).unwrap())
         .collect();
 
     assert_eq!(roles, ["viewer", "operator", "admin", "worker"]);
     assert_eq!(
-        serde_json::to_value(Granted::Dev).unwrap(),
+        serde_json::to_value(RoleOrDev::Dev).unwrap(),
         development["every_space"]
     );
 }

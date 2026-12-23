@@ -3,7 +3,7 @@
 //!
 //! A [`Check`] holds its `id` and its `outcome`, and what the outcome holds beside it: `found`, `fix`, `reason` and `next` of one that was run, `why` of one that was not. What a check found has keys of its own for each check that its row gives some to, so [`Check::new`] refuses a check that holds what another check finds. [`Checks`] holds every check of the table, in its order, so [`Checks::new`] refuses a list that is not the table's. That the ids, their order and the keys of `found` are §8's table is held by `the_checks_are_section_8s_table`.
 
-use access::Granted;
+use access::RoleOrDev;
 use own_members::own_members_only;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -103,7 +103,7 @@ pub enum Found {
     /// Of `space`: the principal's role in the space.
     Space {
         /// The role, as `whoami` writes it, which is `dev` of the development identity.
-        role: Granted,
+        role: RoleOrDev,
     },
 }
 

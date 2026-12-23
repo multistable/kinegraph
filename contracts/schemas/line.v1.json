@@ -2538,7 +2538,7 @@
           "type": "object",
           "properties": {
             "role": {
-              "$ref": "#/$defs/Granted",
+              "$ref": "#/$defs/RoleOrDev",
               "description": "The role, as `whoami` writes it, which is `dev` of the development identity."
             }
           },
@@ -2550,7 +2550,7 @@
       ],
       "description": "What a check that was run read, under the keys that its row gives."
     },
-    "Granted": {
+    "RoleOrDev": {
       "anyOf": [
         {
           "$ref": "#/$defs/Role",

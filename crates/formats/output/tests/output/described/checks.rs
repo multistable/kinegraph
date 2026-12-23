@@ -94,7 +94,7 @@ fn the_checks_are_section_8s_table() {
             principal: "listed:watch".to_owned(),
         },
         Found::Space {
-            role: access::Granted::Dev,
+            role: access::RoleOrDev::Dev,
         },
     ];
 
