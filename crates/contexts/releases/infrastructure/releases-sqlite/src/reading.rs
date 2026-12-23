@@ -19,12 +19,18 @@ const NO_SUCH: i32 = 1;
 /// What the database holds cannot be read back where a value is not of the type asked for, by the two errors that the adapter's statements reach: a text that is not UTF-8 ([`Error::Utf8Error`]), and a value of another type than its column's, which a table made again with no types holds ([`Error::InvalidColumnType`]); where SQLite cannot make a statement because a table or a column that the move made is not there, which it answers with its code of an error that no other code names, since the adapter's statements are fixed and name only what the move made: the driver hands that code over as [`Error::SqlInputError`] where SQLite names a place in the statement, as for a column, and as [`Error::SqliteFailure`] otherwise, so the code is read from both; and where a page is damaged or the file is no database ([`ErrorCode::DatabaseCorrupt`], [`ErrorCode::NotADatabase`]).
 pub(crate) fn failed(error: &Error) -> NotRead {
     let value = matches!(error, Error::Utf8Error(..) | Error::InvalidColumnType(..));
-    let said =
-        if let Error::SqliteFailure(said, _) | Error::SqlInputError { error: said, .. } = error {
-            Some(said)
-        } else {
-            None
-        };
+    let said = if let Error::SqliteFailure(said, _)
+    | Error::SqlInputError {
+        error: said,
+        msg: _,
+        sql: _,
+        offset: _,
+    } = error
+    {
+        Some(said)
+    } else {
+        None
+    };
     let held = said.is_some_and(|said| {
         matches!(
             said.code,
