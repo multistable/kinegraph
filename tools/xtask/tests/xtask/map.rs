@@ -4,7 +4,7 @@
 use crate::tree::Tree;
 
 /// Each crate, with the crates of the workspace that it imports.
-const CRATES: [(&str, &[&str]); 22] = [
+const CRATES: [(&str, &[&str]); 23] = [
     ("packs/first", &["packs/two"]),
     ("packs/two", &[]),
     ("packs/reads", &["contexts/runs/domain/rule"]),
@@ -42,10 +42,12 @@ const CRATES: [(&str, &[&str]); 22] = [
         &["contexts/rehearsals/domain/trial"],
     ),
     ("contexts/access/domain/rights", &[]),
+    ("contexts/access/infrastructure/keys", &[]),
     (
         "cli/settings",
         &[
             "contexts/access/domain/rights",
+            "contexts/access/infrastructure/keys",
             "contexts/graphs/domain/text",
         ],
     ),
@@ -54,8 +56,8 @@ const CRATES: [(&str, &[&str]); 22] = [
     ("cli/bare", &[]),
 ];
 
-/// The lines of `imports-also` that the test's map holds beside the repository's own: a crate that the workspace does not hold, its key in single quotes, a crate with an empty line, a crate that imports neither context that its line names, of which one is no context, and crates of rows other than `cli`: a pack that imports the context that its line names, a crate of `sdk`, and a crate of `utils`.
-const ALSO: &str = "'cli/gone' = [\"runs\"]\n\"cli/bare\" = []\n\"cli/leaf\" = [\"runs\", \"nowhere\"]\n\"packs/reads\" = [\"runs\"]\n\"sdk/kind\" = [\"runs\"]\n\"utils/low\" = [\"runs\"]\n";
+/// The lines of `imports-also` that the test's map holds beside the repository's own: a crate that the workspace does not hold, its key in single quotes, a crate with an empty line, a crate that does not import the one context that its line names, a crate that imports neither context that its line names, of which one is no context, and crates of rows other than `cli`: a pack that imports the context that its line names, a crate of `sdk`, and a crate of `utils`.
+const ALSO: &str = "'cli/gone' = [\"runs\"]\n\"cli/bare\" = []\n\"cli/asks\" = [\"graphs\"]\n\"cli/leaf\" = [\"runs\", \"nowhere\"]\n\"packs/reads\" = [\"runs\"]\n\"sdk/kind\" = [\"runs\"]\n\"utils/low\" = [\"runs\"]\n";
 
 /// Writes the workspace of [`CRATES`] into `tree`, with a crate at no place, and a crate that imports a host for its tests alone and one for its build.
 fn workspace(tree: &Tree) {
@@ -102,10 +104,10 @@ fn workspace(tree: &Tree) {
 
 /// The map refuses what imports upward or across its exceptions, a crate or folder at no place, and an order of Python's that is not its own, and allows the rest.
 ///
-/// Scenario: the repository's own map, its line for `cli/settings` given `releases` too, with lines more under `imports-also`, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import, a pack's of a pack and the library's of plumbing among them; a crate of `cli` that its map's line names with `access` and `releases` imports `access` and `graphs`, a crate of `cli` that no line names imports it and `formats`, and another imports `runs`; the lines more name a crate that the workspace does not hold, by a key in single quotes, a crate of `cli` with no context, a context that their crate does not import, a word that is no context, and crates of rows other than `cli`: a pack that imports the context that its line names, a crate of `sdk` and a crate of `utils`; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts; then that page with no block, and no page; then no map, and a map that is not of its form.
+/// Scenario: the repository's own map, its line for `cli/settings` given `releases` too, with lines more under `imports-also`, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import, a pack's of a pack and the library's of plumbing among them; a crate of `cli` that its map's line names with `access` and `releases` imports `access`, access's `infrastructure` and `graphs`, a crate of `cli` that no line names imports it and `formats`, and another imports `runs`; the lines more name a crate that the workspace does not hold, by a key in single quotes, a crate of `cli` with no context, a crate's one context that it does not import, a context that their crate does not import, a word that is no context, and crates of rows other than `cli`: a pack that imports the context that its line names, a crate of `sdk` and a crate of `utils`; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts; then that page with no block, and no page; then no map, and a map that is not of its form.
 ///
 /// Expected behavior:
-/// - `map` exits 1, and prints each refused crate, import, folder and line of `imports-also` once, the line's at its line of the map, and nothing that the map allows: the named crate's import of `access`, and the import of the named crate by a crate of its row; a line's refused name is to be removed where another of its names stands, and the line where none does; a pack's import of a context is refused as before, with no word of `imports-also`;
+/// - `map` exits 1, and prints each refused crate, import, folder and line of `imports-also` once, the line's at its line of the map, and nothing that the map allows: the named crate's import of `access`, and the import of the named crate by a crate of its row; a line's refused name is to be removed where another of its names stands, and the line where none does; a pack's import of a context is refused as before, with no word of `imports-also`; a named crate's import of a context's `infrastructure` is refused as before;
 /// - a page with no block under its heading, and no page, are each refused;
 /// - without a map it exits 2, and says which file and what to do;
 /// - with a map that is not of its form it exits 2, and says so and what to do.
@@ -186,6 +188,11 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
             "{}: `imports-also` names no context for `cli/bare`; remove the line",
             line("cli/bare")
         ),
+        &format!(
+            "{}: `imports-also` names `graphs` for `cli/asks`, which imports no crate of `graphs`; remove the line",
+            line("cli/asks")
+        ),
+        "crates/cli/settings/Cargo.toml: it imports `keys`, and only `hosts` imports `infrastructure`",
         &format!(
             "{}: `imports-also` names `packs/reads`, and only a crate of `cli` takes a line of it; remove the line",
             line("packs/reads")
