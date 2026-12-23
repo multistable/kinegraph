@@ -166,22 +166,31 @@ fn the_bounds_are_the_pages() {
     assert_ne!(bounds(&planted), bounds(CLI));
 }
 
-/// A line nests no deeper than anything that is read, and one that would is not written.
+/// A line nests no deeper than anything that is read: one at the bound is written and read, and one a level deeper is neither.
 ///
-/// Scenario: a result's line whose result is a list nested 254 deep, which with the line's own object and nothing more is 255, and one nested 256 deep, are written.
+/// Scenario: a result's line whose result is a list nested 255 deep, which with the line's own object is 256, the bound, is written and read; then one nested 256 deep is written, and the text of the first with its result nested a level deeper is read.
 ///
 /// Expected behavior:
-/// - the first is written;
-/// - the second is not, as too deep.
+/// - the line at the bound is written, and read back as it was;
+/// - the line a level deeper is not written, as too deep, and its text is refused as no JSON.
 #[test]
 fn a_line_nests_no_deeper_than_what_is_read() {
     let nested = |depth: usize| (0..depth).fold(json!(1), |inner, _| json!([inner]));
+    let at_the_bound = result(Map::new(), nested(nesting::DEEPEST - 1));
 
-    assert!(result(Map::new(), nested(254)).text().is_ok());
+    let text = at_the_bound.text().unwrap();
+    let deeper = text.replacen("\"result\":", "\"result\":[", 1).replacen(
+        ",\"next_actions\"",
+        "],\"next_actions\"",
+        1,
+    );
+
+    assert_eq!(Line::read(&text), Ok(at_the_bound));
     assert_eq!(
-        result(Map::new(), nested(256)).text(),
+        result(Map::new(), nested(nesting::DEEPEST)).text(),
         Err(Unwritten::TooDeep)
     );
+    assert_eq!(Line::read(&deeper), Err(NotALine::NotJson));
 }
 
 /// A line of a version that the reader does not know is refused unread, and a field that it does not know is read past.
