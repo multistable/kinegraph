@@ -4,10 +4,10 @@
 use std::ffi::OsString;
 use std::fmt;
 
-/// The option that names the file of the server's settings. The others that `serve` takes are those of its settings that a start takes as options ([`settings::options`]).
+/// The option that names the file of the server's settings. The others that `serve` and `migrate` take are those of its settings that a start takes as options ([`settings::options`]).
 pub(crate) const CONFIG: &str = "--config";
 
-/// Returns each option that `serve` takes, each with a value: [`CONFIG`], then the settings' own.
+/// Returns each option that `serve` and `migrate` take, each with a value: [`CONFIG`], then the settings' own.
 fn options() -> impl Iterator<Item = &'static str> {
     std::iter::once(CONFIG).chain(settings::options())
 }
@@ -19,6 +19,8 @@ pub(crate) enum Asked {
     Describe,
     /// A server, given these options, each by its name with its value, in their order.
     Serve(Vec<(&'static str, String)>),
+    /// The server's store moved forward, the server's settings given these options, as `Serve` is.
+    Migrate(Vec<(&'static str, String)>),
 }
 
 /// That the words ask for nothing that the program does.
@@ -30,18 +32,19 @@ impl Asked {
     ///
     /// # Errors
     ///
-    /// [`Refused`] where they ask for nothing that the program does: they are no command, or give `serve` an option that it does not take, one with no value, or one twice.
+    /// [`Refused`] where they ask for nothing that the program does: they are no command, or give `serve` or `migrate` an option that it does not take, one with no value, or one twice.
     pub(crate) fn read(words: &[OsString]) -> Result<Self, Refused> {
         let words: Option<Vec<&str>> = words.iter().map(|word| word.to_str()).collect();
         match words.as_deref() {
             Some(["describe"]) => Ok(Self::Describe),
             Some(["serve", options @ ..]) => given(options).map(Self::Serve).ok_or(Refused),
+            Some(["migrate", options @ ..]) => given(options).map(Self::Migrate).ok_or(Refused),
             Some(_) | None => Err(Refused),
         }
     }
 }
 
-/// Returns each option that `words` give, by its name with its value: the next word, or what follows `=` in the same word. None where a word is no option of `serve`, has no value, or names one given before.
+/// Returns each option that `words` give, by its name with its value: the next word, or what follows `=` in the same word. None where a word is no option of `serve` and `migrate`, has no value, or names one given before.
 fn given(words: &[&str]) -> Option<Vec<(&'static str, String)>> {
     let mut words = words.iter();
     let mut given: Vec<(&'static str, String)> = Vec::new();
@@ -60,19 +63,19 @@ fn given(words: &[&str]) -> Option<Vec<(&'static str, String)>> {
 }
 
 impl fmt::Display for Refused {
-    /// Writes the commands to give, with each option that `serve` takes.
+    /// Writes the commands to give, with each option that `serve` and `migrate` take.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "usage: kinegraph describe\n       kinegraph serve"
-        )?;
-        for option in options() {
-            let value = if option == CONFIG {
-                "file"
-            } else {
-                option.trim_start_matches('-')
-            };
-            write!(formatter, " [{option} <{value}>]")?;
+        write!(formatter, "usage: kinegraph describe")?;
+        for leaf in ["serve", "migrate"] {
+            write!(formatter, "\n       kinegraph {leaf}")?;
+            for option in options() {
+                let value = if option == CONFIG {
+                    "file"
+                } else {
+                    option.trim_start_matches('-')
+                };
+                write!(formatter, " [{option} <{value}>]")?;
+            }
         }
         Ok(())
     }
@@ -119,27 +122,34 @@ mod tests {
         );
     }
 
-    /// `serve` takes `--config` and each option of the settings' table, and refuses one that the table lacks; the usage line names each.
+    /// `serve` and `migrate` take `--config` and each option of the settings' table, and refuse one that the table lacks; the usage line names each.
     ///
-    /// Scenario: `serve` is given each option that it takes, with a value; then `--store`, which the table names no option of; and the usage line is written.
+    /// Scenario: `serve` and `migrate` are each given each option that they take, with a value; then `--store`, which the table names no option of; and the usage line is written.
     ///
     /// Expected behavior:
-    /// - each option is taken, with its value;
-    /// - `--store` is refused;
-    /// - the usage line is the two commands, `serve` with `--config <file>`, `--mode <mode>` and `--listen <listen>`.
+    /// - each option is taken by each, with its value;
+    /// - `--store` is refused by each;
+    /// - the usage line is the three commands, `serve` and `migrate` each with `--config <file>`, `--mode <mode>` and `--listen <listen>`.
     #[test]
     fn serve_takes_the_options_of_the_settings_table() {
         for option in options() {
+            let given = vec![(option, "x".to_owned())];
             assert_eq!(
                 read(&format!("serve {option} x")),
-                Ok(Asked::Serve(vec![(option, "x".to_owned())])),
+                Ok(Asked::Serve(given.clone())),
+                "{option}"
+            );
+            assert_eq!(
+                read(&format!("migrate {option} x")),
+                Ok(Asked::Migrate(given)),
                 "{option}"
             );
         }
         assert_eq!(read("serve --store memory"), Err(Refused));
+        assert_eq!(read("migrate --store memory"), Err(Refused));
         assert_eq!(
             Refused.to_string(),
-            "usage: kinegraph describe\n       kinegraph serve [--config <file>] [--mode <mode>] [--listen <listen>]"
+            "usage: kinegraph describe\n       kinegraph serve [--config <file>] [--mode <mode>] [--listen <listen>]\n       kinegraph migrate [--config <file>] [--mode <mode>] [--listen <listen>]"
         );
     }
 }

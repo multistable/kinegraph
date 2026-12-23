@@ -2,6 +2,8 @@
 //! The built program, run as its caller runs it.
 
 #[cfg(test)]
+mod migrating;
+#[cfg(test)]
 mod routes;
 #[cfg(test)]
 mod running;
@@ -62,11 +64,11 @@ fn describe_prints_one_line_that_meets_the_schema() {
 ///
 /// Expected behavior:
 /// - standard output is empty each time;
-/// - standard error says the two commands, or, for each value of `--listen`, the refusal of `listen` from the option, with what to give;
+/// - standard error says the three commands, or, for each value of `--listen`, the refusal of `listen` from the option, with what to give;
 /// - the program exits 2, `usage`, for the words, and 6, `invalid_input`, for each value of `--listen` (command line §4).
 #[test]
 fn other_words_are_refused_with_what_to_give() {
-    const USAGE: &str = "usage: kinegraph describe\n       kinegraph serve [--config <file>] [--mode <mode>] [--listen <listen>]\n";
+    const USAGE: &str = "usage: kinegraph describe\n       kinegraph serve [--config <file>] [--mode <mode>] [--listen <listen>]\n       kinegraph migrate [--config <file>] [--mode <mode>] [--listen <listen>]\n";
     const LISTEN: &str = "kinegraph: `listen` (option): Give `--listen` an IP address and a port, as `127.0.0.1:5463` or `[::1]:5463`.\n";
     let refused: [(&[&str], &str); 9] = [
         (&[], USAGE),
