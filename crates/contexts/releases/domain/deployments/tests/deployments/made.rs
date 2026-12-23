@@ -161,7 +161,8 @@ fn the_changes_stand_in_the_order_of_their_workflows_names() {
 ///
 /// Expected behavior:
 /// - one change, `refunds` added with the revision that gives 2, which alone is made live;
-/// - what is live of the two is that revision, given either way.
+/// - what is live of the two is that revision, given either way;
+/// - what is live of either alone is not what is live of the other, since the two differ in their digests.
 #[test]
 fn of_two_revisions_of_one_workflow_the_later_stands() {
     let (first, later) = (of("refunds", 1), of("refunds", 2));
@@ -183,6 +184,7 @@ fn of_two_revisions_of_one_workflow_the_later_stands() {
         manifests: Vec::new(),
     };
     let read = Live::read([&kept(&first, 1), &kept(&later, 2)]);
+    assert_ne!(Live::new([first.clone()]), Live::new([later.clone()]));
     assert_eq!(
         Live::new([first, later.clone()]),
         Live::new([later.clone()])
