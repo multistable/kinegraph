@@ -437,17 +437,19 @@ fn named<'s>(
 /// Returns the rule and the sentence of the finding of a read of the node `id` by `field`, the
 /// step that follows it, where
 /// `reading` does not give it: a node that the document does not hold, where its nodes were
-/// read, or from which no path leads to the reader, where its edges were read too; no step, or
-/// an index, since a node is no source alone; a field that a node is not read at; and
-/// `output`, where only the node's port `error` leads to the reader. None where it gives it.
+/// read, which is `unknown_reference`, as an edge's end that names such a node is; a node that
+/// the document holds and from which no path leads to the reader, where its edges were read
+/// too, which is `not_an_ancestor`; no step, or an index, since a node is no source alone; a
+/// field that a node is not read at; and `output`, where only the node's port `error` leads to
+/// the reader. None where it gives it.
 fn node(reading: &Reading<'_>, id: &str, field: Option<&Step>) -> Option<(Rule, String)> {
     let quoted = Value::from(id);
     let name = Name(id.to_owned());
-    let known = match (&reading.nodes, reading.ids) {
-        (Some(nodes), _) => nodes.contains_key(&name),
-        (None, Some(ids)) => ids.contains(&name),
-        (None, None) => true,
-    };
+    if reading.ids.is_some_and(|ids| !ids.contains(&name)) {
+        let message = format!("The document holds no node {quoted}.");
+        return Some((Rule::UnknownReference, message));
+    }
+    let known = (reading.nodes.as_ref()).is_none_or(|nodes| nodes.contains_key(&name));
     if !known {
         let message = format!(
             "A read names a node from which a path of edges leads to its reader, and no path \

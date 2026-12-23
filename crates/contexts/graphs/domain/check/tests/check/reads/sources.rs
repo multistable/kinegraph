@@ -5,8 +5,8 @@
 use serde_json::{Value, json};
 
 use super::{
-    EVENT_ELSEWHERE, SECRET_ELSEWHERE, after_a_start, edge, expr, no_field, no_path, no_run_key,
-    no_source, not_event, not_for_the_output, transform,
+    EVENT_ELSEWHERE, SECRET_ELSEWHERE, after_a_start, edge, expr, no_field, no_node, no_path,
+    no_run_key, no_source, not_event, not_for_the_output, transform,
 };
 use crate::document::{checked, found};
 
@@ -66,7 +66,7 @@ fn a_node_s_expression_reads_only_what_its_node_may_read() {
             found(&at(4), &no_path("b")),
             found(&at(5), &no_field("outputs")),
             found(&at(6), &no_run_key("deep")),
-            found(&at(7), &no_path("ghost")),
+            found(&at(7), &no_node("ghost")),
             found(&at(15), &no_run_key("deep")),
         ]
     );

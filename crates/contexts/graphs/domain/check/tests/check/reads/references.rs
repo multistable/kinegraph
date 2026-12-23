@@ -11,7 +11,7 @@ use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
 
 use super::{
-    SECRET_ELSEWHERE, after_a_start, edge, expr, no_field, no_path, no_run_key, transform,
+    SECRET_ELSEWHERE, after_a_start, edge, expr, no_field, no_node, no_path, no_run_key, transform,
 };
 use crate::document::{checked, found};
 
@@ -87,7 +87,7 @@ fn a_node_whose_id_is_refused_is_not_refused_again_where_it_is_read() {
 ///
 /// Expected behavior:
 /// - the document is refused at the edge's end, at the first read for its field, and at the
-///   second for the node that no path leads from.
+///   second for the node that the document does not hold.
 #[test]
 fn a_fault_in_an_edge_silences_no_finding_that_does_not_turn_on_the_edges() {
     let nodes = [transform(
@@ -100,7 +100,7 @@ fn a_fault_in_an_edge_silences_no_finding_that_does_not_turn_on_the_edges() {
         refused,
         [
             found("/nodes/1/with/value/0", &no_field("outputs")),
-            found("/nodes/1/with/value/1", &no_path("ghost")),
+            found("/nodes/1/with/value/1", &no_node("ghost")),
             found("/edges/1/to", "The document holds no node \"nowhere\"."),
         ]
     );
@@ -143,7 +143,7 @@ fn a_switch_s_guard_reads_only_what_its_node_may_read() {
         checked(&after_a_start(&nodes, &edges, None)).unwrap_err(),
         [
             found(&at(1), SECRET_ELSEWHERE),
-            found(&format!("{}/subject", at(2)), &no_path("ghost")),
+            found(&format!("{}/subject", at(2)), &no_node("ghost")),
             found(
                 &format!("{}/conditions/1/subject", at(3)),
                 &no_run_key("deep")

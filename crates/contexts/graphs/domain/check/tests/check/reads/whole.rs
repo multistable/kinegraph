@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 
-use super::{EVENT_ELSEWHERE, SECRET_ELSEWHERE, after_a_start, edge, expr, no_path, transform};
+use super::{EVENT_ELSEWHERE, SECRET_ELSEWHERE, after_a_start, edge, expr, no_node, transform};
 use crate::document::{checked, found};
 
 /// The finding of `$` at the whole, followed at once by no key.
@@ -111,7 +111,7 @@ fn at(index: usize) -> String {
 ///   also as a secret read elsewhere; `$$` at the next two; then `*`, `**` and `%`;
 /// - nothing of the next five;
 /// - each of the last five is refused as its read is from the whole: a secret read elsewhere,
-///   `event` read elsewhere, `steps` alone, a node alone, and a node that no path leads from;
+///   `event` read elsewhere, `steps` alone, a node alone, and a node that the document does not hold;
 /// - each of the four after them as `$` or `$$` followed by no key at once, `[]` or `#`
 ///   standing between.
 #[test]
@@ -158,7 +158,7 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
             found(&at(15), EVENT_ELSEWHERE),
             found(&at(16), &steps_alone("names none")),
             found(&at(17), &node_alone("names none")),
-            found(&at(18), &no_path("ghost")),
+            found(&at(18), &no_node("ghost")),
             found(&at(19), CONTEXT),
             found(&at(20), ROOT),
             found(&at(21), CONTEXT),
