@@ -3,14 +3,18 @@
 
 #[cfg(test)]
 mod calls;
-mod client_calls;
-#[cfg(test)]
-mod client_values;
+/// What a client asks of runs: the members of its bodies, a wait, labels and a key, as a server reads them, and the calls `start` and `read`.
+mod client {
+    mod calls;
+    mod labels;
+    #[cfg(test)]
+    pub(crate) mod values;
+    mod waits;
+}
 mod commands;
 mod editions;
 mod instant_texts;
 mod instants;
-mod labels;
 /// A failure: one that the engine made of an attempt.
 mod failure {
     mod made;
@@ -31,7 +35,6 @@ mod shown {
 }
 mod states;
 mod statuses;
-mod waits;
 mod written;
 
 #[cfg(test)]

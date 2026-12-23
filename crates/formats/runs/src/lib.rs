@@ -39,7 +39,6 @@ mod error;
 mod failure;
 mod instant;
 mod keys;
-mod labels;
 mod occurrence;
 mod phase;
 pub mod record;
@@ -49,8 +48,9 @@ mod status;
 mod violation;
 
 pub use calls::{
-    Beat, BeatReply, BeatVerdict, Job, Read, ReadReply, SecretRead, Settle, SettleReply,
-    Settlement, Start, StartReply, StartVerdict, Take, TakeReply, WaitSeconds, Work,
+    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, NotALabelName, Read, ReadReply,
+    SecretRead, Settle, SettleReply, Settlement, Start, StartReply, StartVerdict, Take, TakeReply,
+    WaitSeconds, Work,
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
@@ -59,7 +59,6 @@ pub use failure::{Failure, Made, NotMade};
 pub use found::Found;
 pub use instant::{GivenInstant, Instant, NotAnInstant, duration_of};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
-pub use labels::{LabelName, Labels, NotALabelName};
 pub use occurrence::{Occurrence, Settled};
 pub use phase::Phase;
 pub use pointer::Pointer;
