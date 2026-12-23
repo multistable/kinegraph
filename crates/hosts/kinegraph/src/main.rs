@@ -16,6 +16,7 @@ use std::io::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
 
+use output::Code;
 use settings::{Given, NotRead, Settings, Unread};
 
 use crate::asked::Asked;
@@ -50,36 +51,27 @@ fn main() -> std::io::Result<ExitCode> {
                 for refusal in refusals {
                     writeln!(stderr, "kinegraph: {refusal}")?;
                 }
-                return Ok(ExitCode::from(INVALID_INPUT));
+                return Ok(ExitCode::from(Code::InvalidInput.exit_class()));
             }
         },
         Err(refused) => {
             writeln!(stderr, "{refused}")?;
-            return Ok(ExitCode::from(2));
+            return Ok(ExitCode::from(Code::Usage.exit_class()));
         }
     }
     Ok(ExitCode::SUCCESS)
 }
 
-/// The exit class of a file that is not there (command line §4).
-const NOT_FOUND: u8 = 3;
-
-/// The exit class of a file that the system refuses to read.
-const REFUSED: u8 = 4;
-
-/// The exit class of settings that do not pass, and of a file that is not what a start takes.
-const INVALID_INPUT: u8 = 6;
-
-/// Returns the exit class of a settings file that is not read.
+/// Returns the exit class of a settings file that is not read: that of its reason's code (command line §4, §5).
 const fn class(unread: &Unread) -> u8 {
     match unread {
-        Unread::NoFile { path: _ } => NOT_FOUND,
-        Unread::ReadRefused { path: _, why: _ } => REFUSED,
+        Unread::NoFile { path: _ } => Code::NotFound.exit_class(),
+        Unread::ReadRefused { path: _, why: _ } => Code::Refused.exit_class(),
         Unread::Unreadable {
             path: _,
             why: _,
             place: _,
-        } => INVALID_INPUT,
+        } => Code::InvalidInput.exit_class(),
     }
 }
 
