@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the program says of itself, and the schemas by which other languages read the published language.
 //!
-//! [`Description`] is what `kinegraph describe` prints, [`Checks`] are what `doctor` gives, and an [`Event`] is what a leaf that stays writes. [`Problem`] is the body of every reply that refuses, made from a [`Refusal`]; [`ProblemRead`] is that body as a client reads it, which may name a reason that this build does not know; and [`Reasons`] is what the server answers of the reasons that a refusal names. [`Line`] is what the program prints for an invocation, with what it says, a [`Said`]; [`ProgramRefusal`] is a refusal of the program's own, where no server gave a problem, with its [`ProgramReason`] and the [`Code`] that sets the exit class. These types, and those of each context's crate in `crates/formats`, are the source: the files that [`generated`] lists are written from them, and every other language's types are written from those files.
+//! [`Described`] is what `kinegraph describe` gives: the [`Program`], which a server answers too, or one [`LeafDescription`]. [`Checks`] are what `doctor` gives, and an [`Event`] is what a leaf that stays writes. [`Problem`] is the body of every reply that refuses, made from a [`Refusal`]; [`ProblemRead`] is that body as a client reads it, which may name a reason that this build does not know; and [`Reasons`] is what the server answers of the reasons that a refusal names. [`Line`] is what the program prints for an invocation, with what it says, a [`Said`]; [`ProgramRefusal`] is a refusal of the program's own, where no server gave a problem, with its [`ProgramReason`] and the [`Code`] that sets the exit class. These types, and those of each context's crate in `crates/formats`, are the source: the files that [`generated`] lists are written from them, and every other language's types are written from those files.
 
 mod answers;
 mod class;
 mod context;
-mod description;
+mod described;
 mod doctor;
 mod generated;
 mod line;
@@ -20,7 +20,10 @@ mod store;
 pub use answers::Answers;
 pub use class::Class;
 pub use context::Context;
-pub use description::Description;
+pub use described::{
+    Asks, Described, Effect, Lasting, Leaf, LeafDescription, LeafError, NotALeaf, Program,
+    ResultSchema,
+};
 pub use doctor::{Check, CheckId, CheckOutcome, Checks, Found, NotAsChecked, NotRun};
 pub use generated::{Generated, generated, scenario_schema};
 pub use line::{
@@ -31,7 +34,7 @@ pub use line::{
     ProgramRefusal, Ran, Readied, Ready, Refused, ReplyUnread, Said, ScenarioRefused, ServeReady,
     ServerAsked, ServerUnreachable, ServerUnverified, SettingRefusal, SettingsRefused, Source,
     SpaceAsked, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy,
-    Unwritten,
+    Unwritten, Version,
 };
 pub use problem::Problem;
 pub use problem_read::ProblemRead;

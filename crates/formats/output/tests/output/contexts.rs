@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The contexts of the answer against the map of the workspace.
 
-use kinegraph_output::{Context, Description, generated};
+use kinegraph_output::{Context, Program, generated};
 use serde_json::{Value, json};
 use toml::Table;
 
@@ -28,7 +28,7 @@ fn mapped(map: &str) -> Option<Vec<Stated>> {
 
 /// Returns the contexts of the answer, in its order, each with the sentence that the generated schema gives it, or none where a context is in the one and not in the other.
 fn answered() -> Option<Vec<Stated>> {
-    let answer = serde_json::to_value(Description::of("1.2.3", "Apache-2.0")).ok()?;
+    let answer = serde_json::to_value(Program::of("1.2.3", "Apache-2.0")).ok()?;
     let schema: Value = serde_json::from_str(&generated().first()?.text).ok()?;
     let names = answer.get("contexts")?.as_array()?;
     let cases = schema.pointer("/$defs/Context/oneOf")?.as_array()?;

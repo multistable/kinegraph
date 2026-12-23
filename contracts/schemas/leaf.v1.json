@@ -1,0 +1,389 @@
+{
+  "description": "A leaf's description, as `kinegraph describe <path>` gives it under `leaf` (command line §7). Under `$defs`, `Described` is what `describe` gives: the program under `program`, or one leaf under `leaf`.",
+  "allOf": [
+    {
+      "$ref": "#/$defs/LeafDescription"
+    }
+  ],
+  "title": "LeafParts",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "LeafDescription": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The leaf's path in the tree: lower-case words of letters, digits and hyphens, one space apart.",
+          "pattern": "^[a-z0-9-]+( [a-z0-9-]+)*$"
+        },
+        "description": {
+          "type": "string",
+          "description": "What the leaf does, as an order, in one sentence."
+        },
+        "template": {
+          "type": "string",
+          "description": "The form of an invocation of the leaf, with each argument written `<name>` and each part that may be left out in square brackets."
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The JSON Schema of the leaf's `args`: each positional argument and each option, by its name. An option whose schema is a boolean is a switch, and one that makes the leaf do more states its effect as `x-effect`."
+        },
+        "result": {
+          "type": "string",
+          "description": "The name of the schema of the leaf's result, written as a schema's `$ref` writes one. A leaf that stays gives no result."
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Invocations that the leaf takes as they are written.",
+          "maxItems": 3
+        },
+        "effect": {
+          "$ref": "#/$defs/Effect",
+          "description": "What the leaf does to what it works on."
+        },
+        "untrusted": {
+          "type": "boolean",
+          "description": "Present where the leaf's result, or its events, hold content that a run, a delivery or an upkeep carried.",
+          "const": true
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Permission"
+          },
+          "description": "The permissions that the leaf's calls need, and none for a leaf that asks no server."
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "description": "How long the leaf may take in all, in whole seconds, across every call that it makes. A leaf that stays states none.",
+          "minimum": 1
+        },
+        "server": {
+          "type": "boolean",
+          "description": "Whether the leaf asks a server."
+        },
+        "stays": {
+          "type": "boolean",
+          "description": "Whether the leaf stays."
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventName"
+          },
+          "description": "Of a leaf that stays: the names of the events that it writes."
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LeafError"
+          },
+          "description": "The reasons that an invocation of the leaf can meet."
+        }
+      },
+      "required": [
+        "path",
+        "description",
+        "template",
+        "parameters",
+        "examples",
+        "effect",
+        "permissions",
+        "server",
+        "stays",
+        "errors"
+      ],
+      "description": "A leaf's description, as `describe` writes it: §7's fields in the table's order, each that the table gives \"where\" something holds only where it does."
+    },
+    "Effect": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "read",
+          "description": "It changes nothing."
+        },
+        {
+          "type": "string",
+          "const": "write",
+          "description": "It changes what it works on."
+        },
+        {
+          "type": "string",
+          "const": "destructive",
+          "description": "It removes or ends something, and does nothing without `--yes`."
+        }
+      ],
+      "description": "What a leaf does to what it works on."
+    },
+    "Permission": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "read",
+          "description": "Read what the space keeps."
+        },
+        {
+          "type": "string",
+          "const": "plan",
+          "description": "Ask what a deployment would change."
+        },
+        {
+          "type": "string",
+          "const": "start",
+          "description": "Start a run by a workflow's name."
+        },
+        {
+          "type": "string",
+          "const": "message",
+          "description": "Send a message to a run."
+        },
+        {
+          "type": "string",
+          "const": "stop",
+          "description": "Ask a run to stop."
+        },
+        {
+          "type": "string",
+          "const": "answer",
+          "description": "Answer an approval or a held firing."
+        },
+        {
+          "type": "string",
+          "const": "label",
+          "description": "Put a label on a run."
+        },
+        {
+          "type": "string",
+          "const": "deploy",
+          "description": "Make a deployment."
+        },
+        {
+          "type": "string",
+          "const": "delete",
+          "description": "Delete the record of a run that has ended."
+        },
+        {
+          "type": "string",
+          "const": "work",
+          "description": "Take jobs, beat and settle."
+        },
+        {
+          "type": "string",
+          "const": "hand_in",
+          "description": "Hand in a provider's events."
+        }
+      ],
+      "description": "Leave to do one act (principals §3)."
+    },
+    "EventName": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "ready",
+          "description": "The first event: what a caller needs to go on."
+        },
+        {
+          "type": "string",
+          "const": "heartbeat",
+          "description": "Written after each 15 seconds in which nothing else was."
+        },
+        {
+          "type": "string",
+          "const": "end",
+          "description": "The last event: how the leaf ended."
+        }
+      ],
+      "description": "The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7)."
+    },
+    "LeafError": {
+      "type": "object",
+      "description": "A reason that an invocation of the leaf can meet.",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "pattern": "^[a-z]+(_[a-z]+)*$",
+          "description": "The reason's fixed name."
+        },
+        "code": {
+          "$ref": "#/$defs/Code"
+        },
+        "answers": {
+          "$ref": "#/$defs/Answers"
+        },
+        "exit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7,
+          "description": "The exit class that a refusal for the reason ends with (command line §4)."
+        },
+        "fix": {
+          "type": "string",
+          "description": "What to do next, as an instruction, the same each time for the reason."
+        }
+      },
+      "required": [
+        "reason",
+        "code",
+        "answers",
+        "exit",
+        "fix"
+      ]
+    },
+    "Code": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "generic",
+          "description": "A failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, and a check of `doctor` that fails."
+        },
+        {
+          "type": "string",
+          "const": "usage",
+          "description": "The invocation, or a variable that the program reads, is not in a form that the leaf takes."
+        },
+        {
+          "type": "string",
+          "const": "not_found",
+          "description": "What the leaf was asked about is not there."
+        },
+        {
+          "type": "string",
+          "const": "refused",
+          "description": "What was asked may not be done as things stand."
+        },
+        {
+          "type": "string",
+          "const": "unauthenticated",
+          "description": "The server wants a credential, or a good one."
+        },
+        {
+          "type": "string",
+          "const": "invalid_input",
+          "description": "A file or a value that the leaf was given is not what the leaf takes."
+        },
+        {
+          "type": "string",
+          "const": "transient",
+          "description": "The leaf could not finish, and the same invocation may succeed later."
+        }
+      ],
+      "description": "Which of seven kinds a refusal is, written as the `code` of the line's `error`."
+    },
+    "Answers": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "caller",
+          "description": "The one that gave the request or the invocation can clear it, by changing it or by giving it again later."
+        },
+        {
+          "type": "string",
+          "const": "server",
+          "description": "Nothing that the caller changes will clear it: whoever runs the server must change a role, a setting, the store or a build."
+        }
+      ],
+      "description": "Who can clear a refusal for a reason."
+    },
+    "Described": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "program": {
+              "$ref": "#/$defs/Program"
+            }
+          },
+          "required": [
+            "program"
+          ],
+          "additionalProperties": false,
+          "description": "The program, by `kinegraph describe`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "leaf": {
+              "$ref": "#/$defs/LeafDescription"
+            }
+          },
+          "required": [
+            "leaf"
+          ],
+          "additionalProperties": false,
+          "description": "One leaf, by `kinegraph describe <path>`."
+        }
+      ],
+      "description": "What `describe` gives: the program, or one leaf, under the name of what it describes."
+    },
+    "Program": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The program's name."
+        },
+        "version": {
+          "type": "string",
+          "description": "The program's version."
+        },
+        "licence": {
+          "type": "string",
+          "description": "The program's licence, as an SPDX licence expression."
+        },
+        "contexts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Context"
+          },
+          "description": "The contexts that the program is designed in, from the top down. One is listed before it has code."
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "licence",
+        "contexts"
+      ],
+      "description": "What the program says of itself."
+    },
+    "Context": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "intake",
+          "description": "What arrives from outside, and what it starts."
+        },
+        {
+          "type": "string",
+          "const": "rehearsals",
+          "description": "What would happen."
+        },
+        {
+          "type": "string",
+          "const": "runs",
+          "description": "What happens when a graph runs."
+        },
+        {
+          "type": "string",
+          "const": "releases",
+          "description": "What is live, and how it got there."
+        },
+        {
+          "type": "string",
+          "const": "graphs",
+          "description": "What a workflow's document says, and whether it is right."
+        },
+        {
+          "type": "string",
+          "const": "access",
+          "description": "Who is asking, in which space, and may they."
+        }
+      ],
+      "description": "A part of the program with its own words and its own code."
+    }
+  }
+}

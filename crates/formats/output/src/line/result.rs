@@ -7,7 +7,7 @@ use access::Whoami;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::Checks;
+use crate::{Checks, Described};
 
 /// A type that a leaf gives as its `result`.
 pub trait LeafResult: Serialize + JsonSchema {
@@ -20,7 +20,23 @@ impl LeafResult for Whoami {
     const SCHEMA: &'static str = "whoami.v1.json";
 }
 
+/// What `describe` gives: the program, or one leaf (command line §7).
+impl LeafResult for Described {
+    const SCHEMA: &'static str = "leaf.v1.json#/$defs/Described";
+}
+
 /// What `doctor` gives where no check failed: every check (command line §8).
 impl LeafResult for Checks {
     const SCHEMA: &'static str = "doctor.v1.json";
+}
+
+/// What `kinegraph --version` gives: the program's version (command line §5).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Version {
+    /// The program's version (versions §4).
+    pub version: String,
+}
+
+impl LeafResult for Version {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/Version";
 }

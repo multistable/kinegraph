@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-output"
-description = "What the program says of itself and prints as its line, the problem that answers every refusal and the reasons that it names, the program's own refusals, and the files by which other languages read the published language."
+description = "What the program says of itself and of each leaf, and prints as its line and its events, the problem that answers every refusal and the reasons that it names, the program's own refusals, doctor's checks, and the files by which other languages read the published language."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

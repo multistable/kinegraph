@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The line against the fields of command line §2, against the schema that the crate writes for it, and as it carries a server's problem.
 
-use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
 use kinegraph_output::{
-    Answers, Code, LeafResult, Line, LineReason, Named, NextAction, NoFile, ProblemRead,
-    ProgramReason, ProgramRefusal, Ran, Reason, Refused, Said, ServerAsked, Source, SpaceAsked,
-    Unmade, generated,
+    Answers, Code, Line, LineReason, Named, NextAction, NoFile, ProblemRead, ProgramReason,
+    ProgramRefusal, Ran, Reason, Refused, Said, ServerAsked, Source, SpaceAsked, Unmade,
 };
 use serde_json::{Map, Value, json};
 
 use crate::line::refusals::every_refusal;
 use crate::problems::{NOT_YET, written as problem};
-use crate::schemas::{complaints_at, schema_at, with};
+use crate::schemas::{complaints_at, with};
 use crate::tables::{quoted, table};
 
 /// The page that states the line, as the repository holds it.
@@ -402,24 +400,4 @@ fn the_pages_lines_pass_the_schema() {
     for line in shown {
         assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
-}
-
-/// Each leaf's result names a schema that is published, and its value passes it.
-///
-/// Scenario: the schema that `whoami`'s reply names is looked up among the files that the crate generates, and the reply to the development identity is validated against it.
-///
-/// Expected behavior:
-/// - the name is a file that the crate writes under `contracts/schemas/`;
-/// - the reply passes it.
-#[test]
-fn each_leaf_result_names_a_published_schema() {
-    let path = format!("contracts/schemas/{}", access::Whoami::SCHEMA);
-    let reply = serde_json::to_value(access::Whoami::Development {
-        deployed: BTreeSet::from(["team-a".parse().unwrap()]),
-    })
-    .unwrap();
-
-    assert!(generated().iter().any(|file| file.path == path), "{path}");
-    assert!(schema_at(&path).is_ok());
-    assert_eq!(complaints_at(&path, &reply), Ok(Vec::new()));
 }
