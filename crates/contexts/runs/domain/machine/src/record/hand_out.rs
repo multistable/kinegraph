@@ -7,7 +7,7 @@ use runs::{AttemptKey, Instant, JobKey};
 use super::run::handed_out;
 use crate::{attempt_key, job_key};
 
-/// Returns the record after the attempt `attempt` was handed out at `at`, to `worker` where a worker took it, of the run whose record was `before` (record §1, §2.3): the attempt says `handed_out_at`, and `worker` where one was given, as an attempt at the server's own work names none (local §4); each of the run's `open` entries for a job says `handed_out` as the firings then say it of its firing ([`handed_out`]), so its job's says it and no other's changes; and the firing and the run's own fields, the two parts that changed, have the next number, which the record then has.
+/// Returns the record after the attempt `attempt` was handed out at `at`, to `worker` where a worker took it, of the run whose record was `before` (record §1, §2.3): the attempt says `handed_out_at`, and `worker` where one was given, as an attempt at the server's own work names none (local §4); each of the run's `open` entries for a job says `handed_out` as the firings then say it of its firing, by the rule that a step's record follows (record §2.6), so its job's says it and no other's changes; and the firing and the run's own fields, the two parts that changed, have the next number, which the record then has.
 ///
 /// Where the attempt is not the newest attempt of a job that is open in `before`, has ended, is handed out already, or is not yet ready, as `at` is before its `ready_at` (worker §4), it returns `before` as it stood, with its number.
 ///
