@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as `read` writes one (API §7.1). [`Record::parts`] writes each part as the text that a store keeps of it, a [`PartText`], and a [`RecordWrite`] is what a runner sends of its record at one write (record §7).
+//! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as the machine works it out (record §1). [`Record::parts`] writes each part as the text that a store keeps of it, a [`PartText`], and a [`RecordWrite`] is what a runner sends of its record at one write (record §7).
 //!
 //! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. The schema of each case refuses a member that another case states and it does not, by `own_members_only`, so that a run's `"status": "running"` with an `ended_at` does not pass. A member that no case holds is still read past (API §1).
 //!
@@ -22,7 +22,7 @@ use crate::{Edition, Error, Instant, JobKey, Labels, RunId, StartKey, Tag, Timer
 pub use firing::{Attempt, Firing, OutsideWork, Phase};
 pub use parts::{PartKind, PartText, RecordWrite};
 
-/// A run's whole record, as `read` writes one (API §7.1): its number (record §1), and each of its parts as it stands (record §7). Of the lists that `read` names, this build writes `firings` and `tokens`; each other comes with what first writes its parts.
+/// A run's whole record, as the machine works it out (record §1, §2): its number, and each of its parts as it stands. What `read` answers is [`ReadReply`](crate::ReadReply).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Record {
     /// The record's number: that of the last write that changed it (record §1).
