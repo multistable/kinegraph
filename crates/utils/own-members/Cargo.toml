@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-own-members"
-description = "What makes each case of a schema's `oneOf` refuse a member that only another case states."
+description = "What makes each case of a schema's `oneOf` refuse a member that another case states and it does not."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -12,8 +12,8 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# graphs names a workflow, a kind and a finding of the check; own-members closes each reason of
-# a stage to its own members.
+# graphs names a workflow, a kind and a finding of the check; own-members makes each reason of
+# a stage refuse a member that another reason states and it does not.
 [dependencies]
 graphs.workspace = true
 own-members.workspace = true

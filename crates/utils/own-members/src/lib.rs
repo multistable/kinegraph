@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What makes each case of a schema's `oneOf` refuse a member that only another case states.
+//! What makes each case of a schema's `oneOf` refuse a member that another case states and it does not.
 //!
 //! A type whose cases each carry only their own members, such as an enum written under a tag,
 //! has for its schema a `oneOf` of its cases, and JSON Schema takes in each case any member
 //! that the case does not name. [`own_members_only`], given as the type's schema transform,
-//! closes each case to the members that the other cases state, and to no other: a member that
-//! no case states is still taken.
+//! makes each case refuse each member that another case states and it does not, and no other: a
+//! member that no case states is still taken.
 
 use schemars::Schema;
 use serde_json::{Map, Value};
 
-/// Makes the schema of each case of a `oneOf` refuse a member that only another case states, and leaves any other schema as it is. A member that no case states is still taken.
+/// Makes the schema of each case of a `oneOf` refuse a member that another case states and it does not, and leaves any other schema as it is. A member that no case states is still taken.
 ///
 /// A case states a member where its `properties` name it. In each case, every member that another case states and it does not is given the schema `false`.
 ///

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of `kinegraph-own-members`: each case of a `oneOf` given `false` for a member that only another case states, and every other part of a schema left as it is. Each compares the whole schema with the one expected, so that nothing else is seen to change.
+//! The tests of `kinegraph-own-members`: each case of a `oneOf` given `false` for a member that another case states and it does not, and every other part of a schema left as it is. Each compares the whole schema with the one expected, so that nothing else is seen to change.
 
 use kinegraph_own_members::own_members_only;
 use schemars::Schema;
@@ -12,7 +12,7 @@ fn owned(schema: &Value) -> Option<Value> {
     Some(schema.to_value())
 }
 
-/// Each case of a `oneOf` refuses a member that only another case states, and keeps its own.
+/// Each case of a `oneOf` refuses a member that another case states and it does not, and keeps its own.
 ///
 /// Scenario: a `oneOf` of two cases, the first stating `a`, a text, and the second `b`, a number.
 ///
@@ -21,7 +21,7 @@ fn owned(schema: &Value) -> Option<Value> {
 /// - the second gains `a` with the schema `false` and keeps `b` as it was;
 /// - nothing else of the schema changes.
 #[test]
-fn each_case_refuses_a_member_that_only_another_case_states() {
+fn each_case_refuses_a_member_that_another_case_states_and_it_does_not() {
     let schema = json!({"oneOf": [
         {"type": "object", "properties": {"a": {"type": "string"}}, "required": ["a"]},
         {"type": "object", "properties": {"b": {"type": "number"}}}
