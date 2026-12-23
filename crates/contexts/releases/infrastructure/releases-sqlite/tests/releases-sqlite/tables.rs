@@ -41,9 +41,9 @@ fn every_name_that_releases_move_makes_is_releases_own() {
     assert_eq!((foreign, tables), (Vec::new(), 4));
 }
 
-/// Each table refuses a value of another type than its column's, a number out of its range, a digest not of its form, a place below 0, and a manifest or a live revision of no revision kept.
+/// Each table refuses a value of another type than its column's, a number out of its range, a digest not of its form, a place below 0, a manifest or a live revision of no revision kept, a NULL in any column, and a second row of one key.
 ///
-/// Scenario: in a database with releases' tables and one revision kept, a row is written for each: a deployment numbered 0, and one past 2³² − 1; a number written as a text that is no whole number; a revision whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; a manifest at a place below 0, and one of a revision not kept; a live revision not kept; and, in each table, a blob in a text column that no check covers: a document, a space's name, a manifest, and, with foreign keys off so that only its type refuses it, a live digest. The last is written last.
+/// Scenario: in a database with releases' tables and one revision kept, a row is written for each: a deployment numbered 0, and one past 2³² − 1; a number written as a text that is no whole number; a revision whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; a manifest at a place below 0, and one of a revision not kept; a live revision not kept; and, in each table, a blob in a text column that no check covers: a document, a space's name, a manifest, and, with foreign keys off so that only its type refuses it, a live digest. The last is written last. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
 ///
 /// Expected behavior:
 /// - each is refused as a broken constraint.
@@ -96,4 +96,79 @@ fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
             "{row}"
         );
     }
+
+    for table in names(
+        &made(),
+        "SELECT name FROM sqlite_schema WHERE type = ?1",
+        "table",
+    ) {
+        let seeded = seeded(&digest);
+        refused(
+            &seeded,
+            &table,
+            &format!("INSERT INTO {table} SELECT * FROM {table}"),
+        );
+        let columns = names(&seeded, "SELECT name FROM pragma_table_info(?1)", &table);
+        assert!(!columns.is_empty(), "{table}");
+        seeded
+            .execute_batch(&format!(
+                "PRAGMA foreign_keys = OFF; CREATE TEMP TABLE kept AS SELECT * FROM {table};
+                 DELETE FROM {table}; PRAGMA foreign_keys = ON;"
+            ))
+            .unwrap();
+        for column in &columns {
+            let values: Vec<&str> = (columns.iter())
+                .map(|other| if other == column { "NULL" } else { other })
+                .collect();
+            let row = format!(
+                "INSERT INTO {table} ({}) SELECT {} FROM kept",
+                columns.join(", "),
+                values.join(", ")
+            );
+            refused(&seeded, &table, &row);
+        }
+    }
+}
+
+/// Returns a database with releases' tables and one row in each, all of one revision of `digest`.
+fn seeded(digest: &str) -> Connection {
+    let connection = made();
+    connection
+        .execute_batch(&format!(
+            "INSERT INTO releases_deployments VALUES ('shop', 1);
+             INSERT INTO releases_revisions VALUES ('shop', 'orders', '{digest}', '{{}}');
+             INSERT INTO releases_manifests VALUES ('shop', 'orders', '{digest}', 0, '{{}}');
+             INSERT INTO releases_live VALUES ('shop', 'orders', '{digest}');"
+        ))
+        .unwrap();
+    connection
+}
+
+/// Returns the first column of each row that `sql` reads of `connection`, given `argument`.
+fn names(connection: &Connection, sql: &str, argument: &str) -> Vec<String> {
+    let mut statement = connection.prepare(sql).unwrap();
+    statement
+        .query_map([argument], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// Asserts that `connection` refuses `row` as a broken constraint, and that `table` holds as many rows after as before.
+fn refused(connection: &Connection, table: &str, row: &str) {
+    let count = || -> i64 {
+        connection
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    };
+    let before = count();
+    let refused = connection.execute_batch(row).err();
+    assert_eq!(
+        refused.as_ref().and_then(sqlite::Error::sqlite_error_code),
+        Some(ErrorCode::ConstraintViolation),
+        "{row}"
+    );
+    assert_eq!(count(), before, "{row}");
 }
