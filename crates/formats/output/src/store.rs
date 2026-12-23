@@ -68,7 +68,7 @@ impl StoreRefusal {
     pub const fn fix(&self) -> &'static str {
         match self {
             Self::Refused(_) => {
-                "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names."
+                "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names."
             }
             Self::Unreachable(_) => {
                 "Give the same invocation again once the store that the settings name answers."
@@ -88,10 +88,13 @@ pub enum StoreRefused {
         /// The file, as the system resolves it.
         path: String,
     },
-    /// At any stage: the store answers and refuses the server for a cause that no other case and no reason for now names: the system refuses it the writing of a `sqlite` store's file that is there.
+    /// At any stage: the store answers and refuses the server for a cause that no other case and no reason for now names: the system refuses it the writing of a `sqlite` store's file that is there, or that file does not keep a setting that the server gives its connection.
     NotAdmitted {
         /// The file, as the system resolves it.
         path: String,
+        /// The setting that the file does not keep, as SQLite names it, where that is why.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        setting: Option<&'static str>,
     },
     /// Holding it, or at any stage: another server, or another program, holds the store: it does not give a server whose runner is local sole use (local runner §1), or, at any stage, it holds the store locked against whoever meets it: a `sqlite` store's file.
     InUse,
@@ -107,6 +110,32 @@ pub enum StoreRefused {
         /// The store's version, where there is a store.
         #[serde(skip_serializing_if = "Option::is_none")]
         store_version: Option<u32>,
+    },
+    /// Reading it: a move of the store to the next version was begun and was not made, so the store stays at the version before it (versions §3).
+    NotMoved {
+        /// The version of the store that the build is at.
+        server_version: u32,
+        /// The store's version: the one before the move that was not made.
+        store_version: u32,
+        /// Why the move was not made, under the key that says it.
+        #[serde(flatten)]
+        cause: MoveNotMade,
+    },
+}
+
+/// Why a move of a store was not made: one of the two keys beside `not_moved`'s versions (command line §5).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum MoveNotMade {
+    /// The database failed a statement of the move.
+    Failed {
+        /// What the database said of the statement, in its words.
+        said: String,
+    },
+    /// Once the move's statements had run, a row of `table` references no row.
+    Dangling {
+        /// The table of that row, as the database names it.
+        table: String,
     },
 }
 
