@@ -42,12 +42,13 @@ mechanisms = ["utils"]
 sdk = ["formats"]
 cli = ["cli", "formats", "utils"]
 
-# A crate that also imports contexts, beside what its row's line allows: each by
-# its folder under `crates/`, with the contexts that it imports and no other. A
-# crate that joins a row is held to the row's line until a line here names it. A
-# line that names a crate that the workspace does not hold, or a context that its
-# crate does not import, is refused. What is read is what a crate's own manifest
-# names, so a leaf may use a crate that is named here.
+# A crate of `cli` that also imports contexts, beside what the row's line allows:
+# each by its folder under `crates/`, with the contexts that it imports and no
+# other. A crate that joins the row is held to the row's line until a line here
+# names it. A line is refused that names a crate of another row or one that the
+# workspace does not hold, that names no context, or that names a context that
+# its crate does not import. What is read is what a crate's own manifest names,
+# so a leaf may use a crate that is named here.
 [imports-also]
 # What a server reads as it starts. It holds no leaf, and it reads the credentials
 # that the settings list as access's `principals` defines them.
