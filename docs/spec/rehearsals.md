@@ -22,7 +22,7 @@ Owns, defined here:
 | Word | Meaning |
 |---|---|
 | **scenario** | a graph, its input, what arrives and when, the stand-ins, and what is expected |
-| **stand-in** | the answer that a scenario gives in place of the world: a result of an attempt, a message, a person's answer |
+| **stand-in** | the answer that a scenario gives in place of a node's work: how an attempt ends, or what a process or a called run emits (scenario §2). A message and an answer are arrivals (scenario §3) |
 | **held clock** | the time of a rehearsal, which no clock moves: it goes to the next instant at which something is due |
 | **expectation** | what a scenario says must happen |
 | **difference** | a way in which what happened is not what was expected |
