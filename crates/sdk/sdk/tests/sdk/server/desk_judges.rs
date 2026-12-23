@@ -12,7 +12,7 @@ use kinegraph_sdk::Server;
 use serde_json::{Value, json};
 
 use super::beat;
-use crate::aids::desk::{Desk, answered, go_on, problem};
+use crate::aids::desk::{Desk, LONGEST_HOLD, answered, go_on, problem};
 use crate::aids::given::{beat_body, told};
 
 /// Returns the status line with which the test server answers a body posted at a run call's name.
@@ -136,7 +136,6 @@ fn the_test_server_writes_the_replies_that_it_holds_as_it_stops() {
         desk.awaited_holds(2, WITHIN),
         "the two replies were not held"
     );
-    let half = desk.longest_hold() / 2;
     let began = now();
     let faults = desk.stopped();
     let took = began.elapsed();
@@ -146,7 +145,7 @@ fn the_test_server_writes_the_replies_that_it_holds_as_it_stops() {
         (answered.iter()).all(|(status, at)| status == "HTTP/1.1 200 OK" && *at >= began),
         "{answered:?}"
     );
-    assert!(took < half, "the stop took {took:?}");
+    assert!(took < LONGEST_HOLD / 2, "the stop took {took:?}");
     assert_eq!(faults, Vec::<String>::new());
 }
 
