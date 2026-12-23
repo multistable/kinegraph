@@ -8,7 +8,7 @@ use access::Space;
 use at_once::at_once;
 use deployed_spaces::DeployedSpaces;
 use graphs::WorkflowName;
-use kept_deployments::{KeptDeployments, LiveKept, NotKept, Unavailable};
+use kept_deployments::{KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
 
 use crate::files::{HASTY, PATIENT, connection, database, over, revision};
@@ -74,9 +74,9 @@ fn each_call_that_sqlite_fails_is_unavailable() {
             at_once(tables.keep(&space, &over(0, &[&made]))),
         ),
         (
-            Some(Err(Unavailable)),
-            Some(Err(Unavailable)),
-            Some(Err(Unavailable)),
+            Some(Err(NotRead::Unavailable)),
+            Some(Err(NotRead::Unavailable)),
+            Some(Err(NotRead::Unavailable)),
             Some(Err(deployed_spaces::Unavailable)),
             Some(Err(NotKept::Unavailable)),
         )

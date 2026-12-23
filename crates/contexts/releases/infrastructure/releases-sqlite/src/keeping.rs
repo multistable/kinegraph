@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use access::Space;
 use deployments::Kept;
 use graphs::WorkflowName;
-use kept_deployments::{Deployment, NotKept, Unavailable};
+use kept_deployments::{Deployment, NotKept, NotRead};
 use sqlite::{Connection, Transaction, params, write};
 
 use crate::reading::{failed, last};
@@ -19,15 +19,23 @@ pub(crate) fn keep(
     space: &Space,
     deployment: &Deployment,
 ) -> Result<NonZeroU32, NotKept> {
-    kept(connection, space, deployment).unwrap_or(Err(NotKept::Unavailable))
+    kept(connection, space, deployment).unwrap_or_else(|not_read| Err(not_kept(not_read)))
 }
 
-/// Keeps `deployment` in `space`, or returns [`NotKept::Moved`], or [`Unavailable`] where the database did not answer; a transaction that is not committed rolls back as it is dropped.
+/// Returns why a deployment is not kept, where what the keep reads was not read as `not_read` says.
+pub(crate) const fn not_kept(not_read: NotRead) -> NotKept {
+    match not_read {
+        NotRead::Unavailable => NotKept::Unavailable,
+        NotRead::Unreadable => NotKept::Unreadable,
+    }
+}
+
+/// Keeps `deployment` in `space`, or returns [`NotKept::Moved`], or [`NotRead`] where the database did not answer or what the keep reads cannot be read; a transaction that is not committed rolls back as it is dropped.
 fn kept(
     connection: &mut Connection,
     space: &Space,
     deployment: &Deployment,
-) -> Result<Result<NonZeroU32, NotKept>, Unavailable> {
+) -> Result<Result<NonZeroU32, NotKept>, NotRead> {
     let writing = write(connection).map_err(failed)?;
     let last = last(&writing, space)?;
     if last != deployment.after {
@@ -35,7 +43,7 @@ fn kept(
     }
     let number = last
         .map_or(Some(NonZeroU32::MIN), |last| last.checked_add(1))
-        .ok_or(Unavailable)?;
+        .ok_or(NotRead::Unavailable)?;
     writing
         .execute(
             "INSERT INTO releases_deployments (space, number) VALUES (?1, ?2)",
@@ -53,9 +61,9 @@ fn kept(
 ///
 /// A revision kept already is left as it is: `ON CONFLICT DO NOTHING` passes over the row of its key alone, where `INSERT OR IGNORE` would pass over a row that a `CHECK` refuses as well.
 ///
-/// The workflow's name is held to its form before anything of `made` is written, and is [`Unavailable`] where it is not of it, since the reads refuse such a name: so the adapter writes no row that its own reads refuse, and the keep's transaction, not committed, keeps nothing.
-fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<(), Unavailable> {
-    let workflow = WorkflowName::written(&made.workflow.0).ok_or(Unavailable)?;
+/// The workflow's name is held to its form before anything of `made` is written, and is [`NotRead::Unavailable`] where it is not of it, since the reads refuse such a name: so the adapter writes no row that its own reads refuse, and the keep's transaction, not committed, keeps nothing.
+fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<(), NotRead> {
+    let workflow = WorkflowName::written(&made.workflow.0).ok_or(NotRead::Unavailable)?;
     let key = params![space.as_str(), workflow.0, made.digest.as_str()];
     let added = writing
         .execute(
@@ -71,7 +79,7 @@ fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<()
         .map_err(failed)?;
     if added == 1 {
         for (place, manifest) in made.manifests.iter().enumerate() {
-            let place = i64::try_from(place).map_err(|_| Unavailable)?;
+            let place = i64::try_from(place).map_err(|_| NotRead::Unavailable)?;
             writing
                 .execute(
                     "INSERT INTO releases_manifests (space, workflow, digest, place, manifest) \

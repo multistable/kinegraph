@@ -6,7 +6,7 @@ use std::num::NonZeroU8;
 use access::Space;
 use at_once::at_once;
 use deployed_spaces::DeployedSpaces;
-use kept_deployments::{KeptDeployments, NotKept, Unavailable};
+use kept_deployments::{KeptDeployments, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
 
 use crate::files::{PATIENT, connection, database, over, revision};
@@ -28,9 +28,11 @@ fn answered<T, E: Into<Answer>>(answer: Option<Result<T, E>>) -> Answer {
     }
 }
 
-impl From<Unavailable> for Answer {
-    fn from(Unavailable: Unavailable) -> Self {
-        Self::Unavailable
+impl From<NotRead> for Answer {
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable | NotRead::Unreadable => Self::Unavailable,
+        }
     }
 }
 
@@ -43,7 +45,7 @@ impl From<deployed_spaces::Unavailable> for Answer {
 impl From<NotKept> for Answer {
     fn from(not_kept: NotKept) -> Self {
         match not_kept {
-            NotKept::Unavailable => Self::Unavailable,
+            NotKept::Unavailable | NotKept::Unreadable => Self::Unavailable,
             NotKept::Moved => Self::Answered,
         }
     }

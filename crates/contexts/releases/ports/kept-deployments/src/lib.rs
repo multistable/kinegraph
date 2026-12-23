@@ -7,7 +7,7 @@
 //!
 //! Of what deployments §5 says is kept of a deployment, this build keeps its number and what it made live. Who made it and when, its labels and its evidence are not kept: `deploy` takes no labels and no evidence in this build, and no call of it reads a deployment back by its number. So [`suite`] holds an adapter to what [`KeptDeployments::live`], [`KeptDeployments::revisions`] and [`KeptDeployments::workflows`] answer after each deployment, and to nothing else of the deployment itself.
 //!
-//! Each adapter passes [`suite`], which it is handed empty. An adapter whose store can fail to answer holds its [`Unavailable`] in its own tests, since only it can make its store stop. So too an adapter holds in its own tests, against its store with two connections, that of two keeps at once over one `after`, one is kept: [`suite`] awaits each keep before the next, so an adapter that reads the last number and keeps in two steps passes it. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
+//! Each adapter passes [`suite`], which it is handed empty. An adapter whose store can fail to answer holds its [`NotRead::Unavailable`] in its own tests, since only it can make its store stop; so too it holds its [`NotRead::Unreadable`] there, since only it can plant in its store what it cannot read. So too an adapter holds in its own tests, against its store with two connections, that of two keeps at once over one `after`, one is kept: [`suite`] awaits each keep before the next, so an adapter that reads the last number and keeps in two steps passes it. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
 mod suite;
 
@@ -25,14 +25,14 @@ pub use suite::{Broken, Clause, suite};
 /// What keeps the deployments of each space, and the revisions that they made live.
 pub trait KeptDeployments {
     /// Returns what is live in `space`: the number of its last deployment, and the live revision of each of its workflows, both as they stood at one instant, the revisions in the order of their workflows' names, compared byte by byte.
-    fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, Unavailable>> + Send;
+    fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, NotRead>> + Send;
 
     /// Returns the revision kept in `space` of each workflow of `asked` under the digest beside it, in no stated order, leaving out each that is not kept: under each workflow and digest, the texts that were kept under them, and no others.
     fn revisions(
         &self,
         space: &Space,
         asked: &BTreeSet<(WorkflowName, Digest)>,
-    ) -> impl Future<Output = Result<Vec<Kept>, Unavailable>> + Send;
+    ) -> impl Future<Output = Result<Vec<Kept>, NotRead>> + Send;
 
     /// Returns the workflows of `space`, each by its name with the digest of its live revision, in the order of their names, compared byte by byte, at most `limit` of them. Where `after` is given, they start at the first name that follows it in that order, whether or not `after` names a workflow of the space: the port does not hold what a client sends back as `after` (API §5) to be a name that the space has.
     fn workflows(
@@ -40,7 +40,7 @@ pub trait KeptDeployments {
         space: &Space,
         after: Option<&WorkflowName>,
         limit: NonZeroU8,
-    ) -> impl Future<Output = Result<Vec<Workflow>, Unavailable>> + Send;
+    ) -> impl Future<Output = Result<Vec<Workflow>, NotRead>> + Send;
 
     /// Keeps `deployment` in `space`, all of it or none of it, and returns its number: the one after its `after`. Each revision that it made live is kept, where it is not yet, and is its workflow's live one; one kept already keeps the texts that it was first kept with.
     ///
@@ -48,7 +48,7 @@ pub trait KeptDeployments {
     ///
     /// # Errors
     ///
-    /// [`NotKept::Moved`] where the number of the space's last deployment is not `deployment`'s `after`, below it or above it, and [`NotKept::Unavailable`] where the store did not answer; in either, nothing of it is kept.
+    /// [`NotKept::Moved`] where the number of the space's last deployment is not `deployment`'s `after`, below it or above it; [`NotKept::Unavailable`] where the store did not answer; and [`NotKept::Unreadable`] where it holds, of what the keep reads, something that cannot be read back as it was kept. In each, nothing of it is kept.
     fn keep(
         &self,
         space: &Space,
@@ -74,9 +74,14 @@ pub struct Deployment {
     pub live: Vec<Kept>,
 }
 
-/// What keeps the deployments did not answer, so nothing is known of them.
+/// Why nothing is read of what is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Unavailable;
+pub enum NotRead {
+    /// What keeps the deployments did not answer, so nothing is known of them.
+    Unavailable,
+    /// What keeps the deployments answered, and holds something that cannot be read back as it was kept, so nothing that it gave is taken.
+    Unreadable,
+}
 
 /// Why a deployment is not kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,4 +90,6 @@ pub enum NotKept {
     Moved,
     /// What keeps the deployments did not answer.
     Unavailable,
+    /// What keeps the deployments answered, and holds something that cannot be read back as it was kept, so nothing that it gave is taken.
+    Unreadable,
 }

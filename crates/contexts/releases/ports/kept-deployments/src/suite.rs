@@ -12,7 +12,7 @@ use graphs::{Digest, WorkflowName};
 use releases::Workflow;
 
 use self::revisions::Revisions;
-use crate::{Deployment, KeptDeployments, LiveKept, NotKept, Unavailable};
+use crate::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +44,8 @@ pub enum Clause {
 pub enum Broken {
     /// It answered that it is unavailable, though what it keeps was arranged to answer.
     Unavailable(Clause),
+    /// It answered that what it keeps cannot be read, though the suite kept only what can be.
+    Unreadable(Clause),
     /// It answered otherwise than the clause says.
     Answered(Clause),
 }
@@ -242,9 +244,12 @@ async fn workflows(
     Ok(())
 }
 
-/// Returns what was read, or [`Broken::Unavailable`] at `clause`.
-fn read<T>(answer: Result<T, Unavailable>, clause: Clause) -> Result<T, Broken> {
-    answer.map_err(|Unavailable| Broken::Unavailable(clause))
+/// Returns what was read, or how it was not read, as [`Broken::Unavailable`] or [`Broken::Unreadable`] at `clause`.
+fn read<T>(answer: Result<T, NotRead>, clause: Clause) -> Result<T, Broken> {
+    answer.map_err(|not_read| match not_read {
+        NotRead::Unavailable => Broken::Unavailable(clause),
+        NotRead::Unreadable => Broken::Unreadable(clause),
+    })
 }
 
 /// Holds that a deployment was kept, or not, as `expected` says, at `clause`.
@@ -255,6 +260,7 @@ fn numbers(
 ) -> Result<(), Broken> {
     match answer {
         Err(NotKept::Unavailable) => Err(Broken::Unavailable(clause)),
+        Err(NotKept::Unreadable) => Err(Broken::Unreadable(clause)),
         Ok(_) | Err(NotKept::Moved) => same(&answer, &expected, clause),
     }
 }

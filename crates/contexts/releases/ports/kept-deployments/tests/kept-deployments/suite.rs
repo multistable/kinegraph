@@ -84,3 +84,19 @@ fn an_adapter_that_does_not_answer_is_caught() {
         Some(Err(Broken::Unavailable(Clause::Empty)))
     );
 }
+
+/// An adapter that holds what it cannot read breaks the first clause as unreadable.
+///
+/// Scenario: the suite is run over an adapter that answers that what it keeps cannot be read at every call.
+///
+/// Expected behavior:
+/// - it breaks `Empty` as unreadable.
+#[test]
+fn an_adapter_that_cannot_read_what_it_keeps_is_caught() {
+    let (space, other) = spaces();
+
+    assert_eq!(
+        at_once(suite(&Keeping::with(Fault::Unreadable), &space, &other)),
+        Some(Err(Broken::Unreadable(Clause::Empty)))
+    );
+}

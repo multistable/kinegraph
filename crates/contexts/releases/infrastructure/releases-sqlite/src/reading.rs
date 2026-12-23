@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the adapter reads: what is live in a space, its revisions asked for, its workflows, and the spaces in which something was deployed, each row read as the port's type or answered as [`Unavailable`].
+//! What the adapter reads: what is live in a space, its revisions asked for, its workflows, and the spaces in which something was deployed, each row read as the port's type or answered as [`NotRead::Unavailable`].
 
 use std::collections::BTreeSet;
 use std::num::{NonZeroU8, NonZeroU32};
@@ -7,17 +7,17 @@ use std::num::{NonZeroU8, NonZeroU32};
 use access::Space;
 use deployments::Kept;
 use graphs::{Digest, WorkflowName};
-use kept_deployments::{LiveKept, Unavailable};
+use kept_deployments::{LiveKept, NotRead};
 use releases::Workflow;
 use sqlite::{Connection, Error, OptionalExtension, params, read};
 
-/// Returns [`Unavailable`] for what SQLite answered as an error: the database did not answer, or a row could not be read.
-pub(crate) fn failed(_: Error) -> Unavailable {
-    Unavailable
+/// Returns [`NotRead::Unavailable`] for what SQLite answered as an error: the database did not answer, or a row could not be read.
+pub(crate) fn failed(_: Error) -> NotRead {
+    NotRead::Unavailable
 }
 
 /// Returns what is live in `space`, read in one transaction.
-pub(crate) fn live(connection: &mut Connection, space: &Space) -> Result<LiveKept, Unavailable> {
+pub(crate) fn live(connection: &mut Connection, space: &Space) -> Result<LiveKept, NotRead> {
     let reading = read(connection).map_err(failed)?;
     let last = last(&reading, space)?;
     let live = {
@@ -37,9 +37,9 @@ pub(crate) fn live(connection: &mut Connection, space: &Space) -> Result<LiveKep
     let mut revisions = Vec::with_capacity(live.len());
     for (workflow, digest) in live {
         let digest = digest_of(&digest)?;
-        let workflow = WorkflowName::written(&workflow).ok_or(Unavailable)?;
+        let workflow = WorkflowName::written(&workflow).ok_or(NotRead::Unavailable)?;
         let kept = revision(&reading, space, workflow, digest)?;
-        revisions.push(kept.ok_or(Unavailable)?);
+        revisions.push(kept.ok_or(NotRead::Unavailable)?);
     }
     Ok(LiveKept { last, revisions })
 }
@@ -49,7 +49,7 @@ pub(crate) fn revisions(
     connection: &mut Connection,
     space: &Space,
     asked: &BTreeSet<(WorkflowName, Digest)>,
-) -> Result<Vec<Kept>, Unavailable> {
+) -> Result<Vec<Kept>, NotRead> {
     let reading = read(connection).map_err(failed)?;
     let mut found = Vec::with_capacity(asked.len());
     for (workflow, digest) in asked {
@@ -66,7 +66,7 @@ pub(crate) fn workflows(
     space: &Space,
     after: Option<&WorkflowName>,
     limit: NonZeroU8,
-) -> Result<Vec<Workflow>, Unavailable> {
+) -> Result<Vec<Workflow>, NotRead> {
     let mut statement = connection
         .prepare(
             "SELECT workflow, digest FROM releases_live \
@@ -86,7 +86,7 @@ pub(crate) fn workflows(
     (rows.into_iter())
         .map(|(workflow, digest)| {
             Ok(Workflow {
-                name: WorkflowName::written(&workflow).ok_or(Unavailable)?,
+                name: WorkflowName::written(&workflow).ok_or(NotRead::Unavailable)?,
                 revision: Some(digest_of(&digest)?),
             })
         })
@@ -94,7 +94,7 @@ pub(crate) fn workflows(
 }
 
 /// Returns each space in which a deployment was kept.
-pub(crate) fn spaces(connection: &Connection) -> Result<BTreeSet<Space>, Unavailable> {
+pub(crate) fn spaces(connection: &Connection) -> Result<BTreeSet<Space>, NotRead> {
     let mut statement = connection
         .prepare("SELECT DISTINCT space FROM releases_deployments")
         .map_err(failed)?;
@@ -103,15 +103,12 @@ pub(crate) fn spaces(connection: &Connection) -> Result<BTreeSet<Space>, Unavail
         .collect::<Result<Vec<String>, Error>>()
         .map_err(failed)?;
     (rows.iter())
-        .map(|space| space.parse().map_err(|_| Unavailable))
+        .map(|space| space.parse().map_err(|_| NotRead::Unavailable))
         .collect()
 }
 
 /// Returns the number of the last deployment kept in `space`, or none where none was.
-pub(crate) fn last(
-    connection: &Connection,
-    space: &Space,
-) -> Result<Option<NonZeroU32>, Unavailable> {
+pub(crate) fn last(connection: &Connection, space: &Space) -> Result<Option<NonZeroU32>, NotRead> {
     let greatest: Option<i64> = connection
         .query_row(
             "SELECT max(number) FROM releases_deployments WHERE space = ?1",
@@ -123,20 +120,20 @@ pub(crate) fn last(
         .map(|number| {
             (u32::try_from(number).ok())
                 .and_then(NonZeroU32::new)
-                .ok_or(Unavailable)
+                .ok_or(NotRead::Unavailable)
         })
         .transpose()
 }
 
 /// Returns the revision kept in `space` of `workflow` under `digest`, with its manifests in their places, or none where it is not kept.
 ///
-/// The manifests are read in the order of their places, and are [`Unavailable`] where the places do not run from 0 with no gap, as the adapter writes them: a manifest there that the revision was not kept with, or one gone, would change the texts that it reads back.
+/// The manifests are read in the order of their places, and are [`NotRead::Unavailable`] where the places do not run from 0 with no gap, as the adapter writes them: a manifest there that the revision was not kept with, or one gone, would change the texts that it reads back.
 fn revision(
     connection: &Connection,
     space: &Space,
     workflow: WorkflowName,
     digest: Digest,
-) -> Result<Option<Kept>, Unavailable> {
+) -> Result<Option<Kept>, NotRead> {
     let key = params![space.as_str(), workflow.0, digest.as_str()];
     let document: Option<String> = connection
         .query_row(
@@ -165,9 +162,9 @@ fn revision(
         .map(|(index, (place, manifest))| {
             (i64::try_from(index).ok() == Some(place))
                 .then_some(manifest)
-                .ok_or(Unavailable)
+                .ok_or(NotRead::Unavailable)
         })
-        .collect::<Result<Vec<String>, Unavailable>>()?;
+        .collect::<Result<Vec<String>, NotRead>>()?;
     Ok(Some(Kept {
         workflow,
         digest,
@@ -176,7 +173,7 @@ fn revision(
     }))
 }
 
-/// Returns the digest that `text` writes, or [`Unavailable`] where it is not written as deployments §1 writes one.
-fn digest_of(text: &str) -> Result<Digest, Unavailable> {
-    text.parse().map_err(|_| Unavailable)
+/// Returns the digest that `text` writes, or [`NotRead::Unavailable`] where it is not written as deployments §1 writes one.
+fn digest_of(text: &str) -> Result<Digest, NotRead> {
+    text.parse().map_err(|_| NotRead::Unavailable)
 }
