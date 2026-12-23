@@ -24,10 +24,11 @@ const NEVER_NAMED: [&str; 5] = ["eval", "now", "millis", "random", "shuffle"];
 /// part of a date above the largest that the picture gives.
 const ONE_ARGUMENT: &str = "toMillis";
 
-/// Where a tree stands, as the walk meets it: in the right operand of a `~>`, as the
-/// parser groups the text, or elsewhere.
+/// Where a tree stands beside each `~>`, as the walk meets it: in the right operand of one,
+/// as the parser groups the text, or elsewhere. Not where a tree stands beside a step, which
+/// the walk of the places that take a value whole asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Stands {
+enum Chain {
     /// In the right operand of a `~>`, however deep.
     InRightOperand,
     /// Outside the right operand of every `~>`.
@@ -39,9 +40,9 @@ enum Stands {
 /// before the trees that it holds: a path's names, bound by `@` and `#`, are its own, and
 /// are met before its steps.
 pub(crate) fn refused(tree: &AstNode) -> Option<Refusal> {
-    let mut trees = vec![(tree, Stands::Elsewhere)];
-    while let Some((tree, stands)) = trees.pop() {
-        if let Some(refusal) = refusal(tree, stands) {
+    let mut trees = vec![(tree, Chain::Elsewhere)];
+    while let Some((tree, chain)) = trees.pop() {
+        if let Some(refusal) = refusal(tree, chain) {
             return Some(refusal);
         }
         if let AstNode::Binary {
@@ -50,9 +51,9 @@ pub(crate) fn refused(tree: &AstNode) -> Option<Refusal> {
             rhs,
         } = tree
         {
-            trees.extend([(&**rhs, Stands::InRightOperand), (&**lhs, stands)]);
+            trees.extend([(&**rhs, Chain::InRightOperand), (&**lhs, chain)]);
         } else {
-            trees.extend(inside(tree).into_iter().rev().map(|inner| (inner, stands)));
+            trees.extend(inside(tree).into_iter().rev().map(|inner| (inner, chain)));
         }
     }
     None
@@ -88,9 +89,9 @@ pub(crate) fn binds_no_name(tree: &AstNode) -> Option<Refusal> {
     None
 }
 
-/// Returns why `tree` itself is refused, apart from the trees that it holds, where it is,
-/// as it `stands`.
-fn refusal(tree: &AstNode, stands: Stands) -> Option<Refusal> {
+/// Returns why `tree` itself is refused, apart from the trees that it holds, where it is
+/// beside each `~>`, as `chain` says.
+fn refusal(tree: &AstNode, chain: Chain) -> Option<Refusal> {
     if let AstNode::Binary { op, lhs: _, rhs: _ } = tree
         && let Some(operator) = unwritten(*op)
     {
@@ -123,7 +124,7 @@ fn refusal(tree: &AstNode, stands: Stands) -> Option<Refusal> {
         is_builtin: true,
     } = tree
         && (never(name)
-            || (name == ONE_ARGUMENT && (args.len() != 1 || stands == Stands::InRightOperand)))
+            || (name == ONE_ARGUMENT && (args.len() != 1 || chain == Chain::InRightOperand)))
     {
         return Some(named(name));
     }
