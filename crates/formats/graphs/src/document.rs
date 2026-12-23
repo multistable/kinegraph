@@ -97,6 +97,46 @@ pub enum Join {
     AllFailed,
 }
 
+impl Join {
+    /// Every join, in the order of foundations §2.2's table.
+    pub const ALL: [Self; 6] = [
+        Self::AllSuccess,
+        Self::NoneFailedMinOneSuccess,
+        Self::AllDone,
+        Self::AnySuccess,
+        Self::AnyFailed,
+        Self::AllFailed,
+    ];
+
+    /// Returns the join's word, as a node's `join` writes it.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::AllSuccess => "all_success",
+            Self::NoneFailedMinOneSuccess => "none_failed_min_one_success",
+            Self::AllDone => "all_done",
+            Self::AnySuccess => "any_success",
+            Self::AnyFailed => "any_failed",
+            Self::AllFailed => "all_failed",
+        }
+    }
+
+    /// Returns the join that `text` names, or none where it is none of the six words.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::Join;
+    ///
+    /// assert_eq!(Join::written("any_success"), Some(Join::AnySuccess));
+    /// assert_eq!(Join::written("one_success"), None);
+    /// ```
+    #[must_use]
+    pub fn written(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|join| join.word() == text)
+    }
+}
+
 /// What a node's failure does to its run (foundations §2.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -105,6 +145,37 @@ pub enum OnError {
     FailRun,
     /// The node answers for its own failure, which then does not fail the run: a firing that failed or, where the node stays open, a closing on its `failed` port. Where the node settles once, an edge may leave its `error` port: where the firing failed, that edge is taken if its guard holds, and the node's other edges are not taken (foundations §2.2, §2.3).
     Continue,
+}
+
+impl OnError {
+    /// Both words of `on_error`, in the order of document §2's row.
+    pub const ALL: [Self; 2] = [Self::FailRun, Self::Continue];
+
+    /// Returns the word, as a node's `on_error` writes it.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::FailRun => "fail_run",
+            Self::Continue => "continue",
+        }
+    }
+
+    /// Returns what `text` says that a node's failure does, or none where it is neither of the two words.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::OnError;
+    ///
+    /// assert_eq!(OnError::written("continue"), Some(OnError::Continue));
+    /// assert_eq!(OnError::written("ignore"), None);
+    /// ```
+    #[must_use]
+    pub fn written(text: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|on_error| on_error.word() == text)
+    }
 }
 
 /// How a node's work is tried again (document §2). A field that is left out takes what the kind's manifest says, and where it says nothing, the value that the document page gives.

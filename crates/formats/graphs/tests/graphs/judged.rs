@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The names whose form `written` judges: what each takes and what it refuses, a kind's namespace, what an error type opens with, and the order of names; and the words that `x-takes` writes.
+//! The names whose form `written` judges: what each takes and what it refuses, a kind's namespace, what an error type opens with, and the order of names; and the words that `x-takes`, a node's `join` and its `on_error` write.
 
 use kinegraph_graphs::{
-    ErrorType, KindAndVersion, KindName, KindVersion, Name, Takes, WorkflowName,
+    ErrorType, Join, KindAndVersion, KindName, KindVersion, Name, OnError, Takes, WorkflowName,
 };
+use serde_json::Value;
 
 use crate::name_texts::{
     Texts, error_types, kind_names, kind_versions, kinds_and_versions, names_in_a_document,
@@ -143,4 +144,44 @@ fn x_takes_writes_three_words_and_reads_no_other() {
     assert_eq!(words.map(Takes::written), Takes::ALL.map(Some));
     let others = ["literal", "Expression", ""].map(Takes::written);
     assert_eq!(others, [None, None, None]);
+}
+
+/// A node's `join` is one of six words and its `on_error` one of two, the ones of foundations §2.2's table and of document §2's row, in their order; each is the word that the document writes, and is read back as what it says; any other text says nothing.
+///
+/// Scenario: every case of `Join` and of `OnError` is written as its word and as JSON, each word is read back, and `one_success`, `All_success`, `continue_run` and an empty text are read.
+///
+/// Expected behavior:
+/// - the joins' words are `all_success`, `none_failed_min_one_success`, `all_done`, `any_success`, `any_failed` and `all_failed`, and those of `on_error` are `fail_run` and `continue`;
+/// - each case is written as JSON as its word;
+/// - each word reads back as its case;
+/// - the four other texts read as none, of either.
+#[test]
+fn a_join_and_on_error_write_their_pages_words_and_read_no_other() {
+    let joins = Join::ALL.map(Join::word);
+    assert_eq!(
+        joins,
+        [
+            "all_success",
+            "none_failed_min_one_success",
+            "all_done",
+            "any_success",
+            "any_failed",
+            "all_failed",
+        ]
+    );
+    assert_eq!(
+        Join::ALL.map(|join| serde_json::to_value(join).ok()),
+        joins.map(|word| Some(Value::from(word)))
+    );
+    assert_eq!(joins.map(Join::written), Join::ALL.map(Some));
+    let on_error = OnError::ALL.map(OnError::word);
+    assert_eq!(on_error, ["fail_run", "continue"]);
+    assert_eq!(
+        OnError::ALL.map(|on_error| serde_json::to_value(on_error).ok()),
+        on_error.map(|word| Some(Value::from(word)))
+    );
+    assert_eq!(on_error.map(OnError::written), OnError::ALL.map(Some));
+    let others = ["one_success", "All_success", "continue_run", ""];
+    assert_eq!(others.map(Join::written), [None; 4]);
+    assert_eq!(others.map(OnError::written), [None; 4]);
 }
