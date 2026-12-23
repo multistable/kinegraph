@@ -12,16 +12,20 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# `access` gives a space's name; `deployments` reads back a revision as it was kept;
+# `graphs` a workflow's name; `kept-deployments` is the port that the use cases ask;
+# `releases` the calls' bodies and replies.
 [dependencies]
 access.workspace = true
-check.workspace = true
+deployments.workspace = true
 graphs.workspace = true
 kept-deployments.workspace = true
 releases.workspace = true
-serde_json.workspace = true
 
-# `at-once` runs the use cases in their tests, over the port's adapter in memory, which
-# names `deployments`' revision as it is kept.
+# `at-once` runs the use cases in their tests, over the port's adapter in memory; `check`
+# works out the digests of the revisions that they keep (deployments §1), and `serde_json`
+# writes their texts.
 [dev-dependencies]
 at-once.workspace = true
-deployments.workspace = true
+check.workspace = true
+serde_json.workspace = true

@@ -18,10 +18,15 @@ fn object(value: Value) -> Map<String, Value> {
 
 /// Returns the manifest of the effect `shop.pay@1`.
 fn pay() -> Value {
+    effect("shop.pay", "1")
+}
+
+/// Returns the manifest of the effect `kind` at `version`.
+fn effect(kind: &str, version: &str) -> Value {
     json!({
         "manifest": 1,
-        "kind": "shop.pay",
-        "version": "1",
+        "kind": kind,
+        "version": version,
         "shape": "effect",
         "description": "Pay an order.",
         "config": {"type": "object", "additionalProperties": false},
@@ -31,15 +36,29 @@ fn pay() -> Value {
 
 /// A revision is answered as it was kept: its document, and its manifests in the order kept, each read from its text as it was written, across lines and with characters past ASCII.
 ///
-/// Scenario: a revision of `refunds` is kept in `shop` with its document written across lines that end in a carriage return and a line feed, and two manifests, each written across lines; `revision` is asked for it by its workflow and its digest.
+/// Scenario: a revision of `refunds` that names `shop.pay@1` and `shop.mail@2` is kept in `shop` under its digest, with its document written across lines that end in a carriage return and a line feed, and the two kinds' manifests, each written across lines; `revision` is asked for it by its workflow and its digest.
 ///
 /// Expected behavior:
 /// - it answers the document and the two manifests, in the order kept, each as the object that its text holds.
 #[test]
 fn a_revision_is_answered_with_its_document_and_its_manifests_as_kept() {
     let adapter = Keeping::default();
-    let refunds = document("refunds", &json!("é 𝄞"));
-    let other = json!({"manifest": 1, "kind": "shop.mail", "version": "2"});
+    let refunds = json!({
+        "kinegraph": 1,
+        "name": "refunds",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "make", "kind": "transform@1", "with": {"value": "é 𝄞"}},
+            {"id": "pay", "kind": "shop.pay@1"},
+            {"id": "mail", "kind": "shop.mail@2"}
+        ],
+        "edges": [
+            {"from": "start", "to": "make"},
+            {"from": "make", "to": "pay"},
+            {"from": "pay", "to": "mail"}
+        ]
+    });
+    let other = effect("shop.mail", "2");
     let text = format!("{refunds:#}").replace('\n', "\r\n");
     let manifests = [format!("{:#}\n", pay()), format!("{other:#}\n")];
     let kept = kept("refunds", &text, &[&manifests[0], &manifests[1]]);
@@ -109,6 +128,44 @@ fn a_kept_text_that_is_no_json_object_is_unreadable() {
     ];
 
     for kept in &revisions {
+        let adapter = Keeping::default();
+        deploy(&adapter, &shop(), std::slice::from_ref(kept));
+        let body = RevisionBody {
+            workflow: kept.workflow.clone(),
+            revision: kept.digest.clone(),
+        };
+
+        assert_eq!(
+            at_once(revision(&adapter, &shop(), &body)).unwrap(),
+            Err(NotAnswered::Unreadable),
+            "{kept:?}"
+        );
+    }
+}
+
+/// Texts given back under a revision's digest that are not that revision's are a fault of the server's own: a revision is read back and held to its workflow and its digest, as a live one that a deployment replaces is.
+///
+/// Scenario: in one space, the texts of a revision of `orders` are kept as `refunds`' under the digest that they make; in another, the texts of a revision of `refunds` that gives 1 are kept under the digest of the one that gives 2. `revision` is asked for each as it was kept.
+///
+/// Expected behavior:
+/// - each is `Unreadable`.
+#[test]
+fn texts_that_are_not_the_revision_kept_are_unreadable() {
+    let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
+    let refunds = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
+    let later = kept("refunds", &document("refunds", &json!(2)).to_string(), &[]);
+    let astray = [
+        deployments::Kept {
+            workflow: refunds.workflow.clone(),
+            ..orders
+        },
+        deployments::Kept {
+            digest: later.digest,
+            ..refunds
+        },
+    ];
+
+    for kept in &astray {
         let adapter = Keeping::default();
         deploy(&adapter, &shop(), std::slice::from_ref(kept));
         let body = RevisionBody {

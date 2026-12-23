@@ -4,10 +4,8 @@
 use std::collections::BTreeSet;
 
 use access::Space;
-use check::parse;
 use kept_deployments::{KeptDeployments, NotRead};
 use releases::{RevisionBody, RevisionReply};
-use serde_json::{Map, Value};
 
 /// Why `revision` answers no revision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,15 +14,15 @@ pub enum NotAnswered {
     NotFound,
     /// What keeps the deployments did not serve the call: the calls answer `unavailable` (API §4).
     Unavailable,
-    /// What keeps the deployments cannot read back what it holds, or a text that it gave back is no JSON object: a fault of the server's own, which the calls answer `internal_error` (API §4).
+    /// What keeps the deployments cannot read back what it holds, or gave back texts that are not the revision that they were kept as: a fault of the server's own, which the calls answer `internal_error` (API §4).
     Unreadable,
 }
 
-/// Returns the revision of `body`'s workflow kept in `space` under `body`'s digest, as `kept` keeps it: its document, and each of its manifests in the order kept, each read from its text as a JSON object. Nothing of it is checked: a revision is named by what it holds, so a caller can work its digest out.
+/// Returns the revision of `body`'s workflow kept in `space` under `body`'s digest, as `kept` keeps it: its document, and each of its manifests in the order kept, read back from their texts and held to the workflow and the digest by [`Kept::read_back`](deployments::Kept::read_back), and not checked.
 ///
 /// # Errors
 ///
-/// [`NotAnswered::NotFound`] where `kept` keeps no revision of the workflow under the digest; [`NotAnswered::Unreadable`] where a text that it gives back is no JSON object; and [`NotAnswered::Unavailable`] and [`NotAnswered::Unreadable`] as `kept` answers.
+/// [`NotAnswered::NotFound`] where `kept` keeps no revision of the workflow under the digest; [`NotAnswered::Unreadable`] where the texts that it gives back are not read back so; and [`NotAnswered::Unavailable`] and [`NotAnswered::Unreadable`] as `kept` answers.
 pub async fn revision(
     kept: &impl KeptDeployments,
     space: &Space,
@@ -37,25 +35,11 @@ pub async fn revision(
     })?;
     // The port finds a revision for its own workflow alone, under the digest asked.
     let revision = found.into_iter().next().ok_or(NotAnswered::NotFound)?;
+    let (document, manifests) = (revision.read_back())
+        .ok_or(NotAnswered::Unreadable)?
+        .into_parts();
     Ok(RevisionReply {
-        document: object(&revision.document)?,
-        manifests: (revision.manifests.iter())
-            .map(|manifest| object(manifest))
-            .collect::<Result<_, _>>()?,
+        document,
+        manifests,
     })
-}
-
-/// Returns the JSON object that `text` holds, read as the check reads a file.
-///
-/// # Errors
-///
-/// [`NotAnswered::Unreadable`] where `text` holds no JSON object.
-fn object(text: &str) -> Result<Map<String, Value>, NotAnswered> {
-    let parsed = parse(text, None).map_err(|_| NotAnswered::Unreadable)?;
-    match parsed.value() {
-        Value::Object(object) => Ok(object.clone()),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
-            Err(NotAnswered::Unreadable)
-        }
-    }
 }

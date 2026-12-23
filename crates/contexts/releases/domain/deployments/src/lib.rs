@@ -7,15 +7,19 @@
 //!
 //! [`deploy`] judges what a deployment is [`Given`] by the first two stages of deployments §3, the workflows [`Stated`] by a document or by the digest of a revision [`Kept`], and refuses it with every reason of the first stage that finds one, as `releases`' refusal; or makes what passed through [`make`]. Where the texts given back for a revision kept are not the revision that they were kept as, one stated or a live one that a revision stated replaces, it makes nothing and says so apart from any refusal, as [`Unmade::KeptAstray`]: the store's fault, not the deployment's. The deployment's number and its keeping are the store's.
 //!
+//! [`Kept::read_back`] reads a revision kept back from its texts, as a [`ReadBack`]: held to its workflow and its digest, and not checked. What differs from a live revision that a deployment replaces is read so, and so is a revision that is asked for as it was kept.
+//!
 //! Everything here takes values and gives values: no clock, no store and no network.
 
 mod deploy;
 mod differs;
 mod live;
 mod make;
+mod read_back;
 mod revision;
 
 pub use deploy::{Given, Kept, Stated, Unmade, deploy};
 pub use live::Live;
 pub use make::{Made, make};
+pub use read_back::ReadBack;
 pub use revision::{NotItsDocument, Revision};

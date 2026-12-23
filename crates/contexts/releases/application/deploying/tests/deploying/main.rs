@@ -22,11 +22,11 @@ use at_once::at_once;
 #[cfg(test)]
 use deployments::Kept;
 #[cfg(test)]
-use graphs::WorkflowName;
+use graphs::{Digest, WorkflowName};
 #[cfg(test)]
 use kept_deployments::{Deployment, KeptDeployments};
 #[cfg(test)]
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 /// Returns the space `shop`.
 #[cfg(test)]
@@ -48,15 +48,41 @@ fn document(name: &str, value: &Value) -> Value {
     })
 }
 
-/// Returns a revision of the workflow `name` as it is kept, whose texts are `document` and `manifests`, under the digest of `document`: what keeps the revisions judges nothing, so any digest will do.
+/// Returns the digest of deployments §1 of a revision whose document is `document` and whose manifests are `manifests`, worked out here apart from the crate.
+#[cfg(test)]
+fn named(document: &Value, manifests: &[Value]) -> Digest {
+    let text = |manifest: &Value, member: &str| {
+        (manifest.get(member).and_then(Value::as_str))
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let kinds: Map<String, Value> = (manifests.iter())
+        .map(|manifest| {
+            (
+                format!("{}@{}", text(manifest, "kind"), text(manifest, "version")),
+                Value::String(check::digest(manifest).as_str().to_owned()),
+            )
+        })
+        .collect();
+    check::digest(&json!({"document": check::digest(document).as_str(), "kinds": kinds}))
+}
+
+/// Returns a revision of the workflow `name` as it is kept, whose texts are `document` and `manifests`, under the digest of deployments §1 that they make; where a text is not JSON, under the digest of the document's text, since no digest of §1 is made of it.
 #[cfg(test)]
 fn kept(name: &str, document: &str, manifests: &[&str]) -> Kept {
+    let read = |text: &str| serde_json::from_str::<Value>(text).ok();
+    let values = (manifests.iter())
+        .map(|manifest| read(manifest))
+        .collect::<Option<Vec<_>>>();
+    let digest = match (read(document), values) {
+        (Some(document), Some(manifests)) => named(&document, &manifests),
+        (None, _) | (_, None) => check::digest(&Value::String(document.to_owned())),
+    };
     Kept {
         workflow: WorkflowName::written(name).unwrap(),
-        digest: check::digest(&Value::String(document.to_owned())),
+        digest,
         document: document.to_owned(),
-        manifests: manifests
-            .iter()
+        manifests: (manifests.iter())
             .map(|&manifest| manifest.to_owned())
             .collect(),
     }
