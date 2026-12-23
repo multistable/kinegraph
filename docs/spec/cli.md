@@ -241,7 +241,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `runs start <workflow>` | `start` | w |
 | `runs find` | `find` | r |
 | `runs read <run>` | `read` | r |
-| `runs wait <run>` | `read`, held and asked again until the run has ended or the leaf's time is up. One answer | r |
+| `runs wait <run>` | `read`, held and asked again until the run has ended. One answer; where the leaf's time is up first, it is refused as `leaf_timed_out` (§7) | r |
 | `runs follow <run>` | `follow` | r, stays |
 | `runs message <run>` | `message` | w |
 | `runs answer <run>` | `answer` | w |
@@ -275,7 +275,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | Leaf | What it does | What it works on | Effect |
 |---|---|---|---|
 | `describe` | says what the program is, or what one leaf is | this page (§7) | r |
-| `docs [page [section]]` | prints the pages that the build was made from, with no server asked | these pages | r |
+| `docs [<page> [<section>]]` | prints the pages that the build was made from, with no server asked | these pages | r |
 | `doctor` | says whether this machine, this folder and the server that it names are ready to work with, check by check, with the fix for each fault | this page | r |
 
 **The tree is bounded:** at most 30 first words and 60 leaves, which the census counts (§14).
