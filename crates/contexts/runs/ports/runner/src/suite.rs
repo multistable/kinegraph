@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The suite that every runner passes (foundations §3, L13): each of [`cases`] run whole through the runner by a [`Driver`], and held to two clauses, the observations of the run and the order of its commands.
 //!
-//! What is compared is what foundations §3 lists, of what this build makes: the run's final status, its error type and its output; each firing's node, tag, phase and active ports; each token's node, port, tag and payload, which is what its firing emitted; and the commands with their keys, in order. Messages, their verdicts and receipts join with the change that gives the machine messages. Times and the wording of an error are not compared.
+//! What is compared is what foundations §3 lists, of what this build makes: the run's final status, its error type and its output; each firing's node, tag, phase with the error type of one that failed, active ports and payload, which is what the firing was given (its `config`, record §2.2), after secrets are withheld; each token's node, port, tag and payload, which is what its firing emitted; and the commands with their keys, in order. Messages, their verdicts and receipts join with the change that gives the machine messages. Times and the wording of an error are not compared.
 //!
 //! An id made at random is replaced by the order in which it was first seen. The one that this build makes is the run's own id, which the machine writes first in each key of a command (machine §4): it is written `1` there, so two runs whose ids differ are compared as one. A rehearsal names its run `rehearsal` (scenario §1), and that id is replaced as any run's is.
 //!
@@ -18,7 +18,7 @@ use runs::{Command, RunId};
 
 pub use case::Case;
 pub use cases::cases;
-pub use observed::{CommandSeen, FiringSeen, Observed, RunSeen, TokenSeen, observed};
+pub use observed::{CommandSeen, FiringSeen, Observed, PhaseSeen, RunSeen, TokenSeen, observed};
 
 /// A clause of the suite, in the order in which [`suite`] holds a runner to them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -15,8 +15,8 @@ use access::Space;
 use runs::RunId;
 
 pub use suite::{
-    Broken, Case, Clause, CommandSeen, Driver, FiringSeen, Observed, Ran, RunSeen, TokenSeen,
-    Unfinished, cases, observed, suite,
+    Broken, Case, Clause, CommandSeen, Driver, FiringSeen, Observed, PhaseSeen, Ran, RunSeen,
+    TokenSeen, Unfinished, cases, observed, suite,
 };
 
 /// A runner: what carries out the machine's commands and keeps its occurrences (foundations §5), here the local runner or the Temporal runner.

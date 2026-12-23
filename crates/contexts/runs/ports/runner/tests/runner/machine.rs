@@ -3,12 +3,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::{Future, ready};
+use std::num::NonZeroU32;
 
 use access::Space;
+use graphs::ErrorType;
 use kinegraph_runner::{Case, Driver, Ran, Unfinished};
 use machine::{Seen, apply, judge_start, record_after};
-use runs::{Command, Instant, Occurrence, RunId};
-use serde_json::Value;
+use runs::record::{Phase, Record, Status};
+use runs::{
+    Attempt, Command, Error, Failure, Instant, Made, Occurrence, RunId, Settled, Settlement,
+};
+use serde_json::{Value, json};
 
 /// A driver over the machine's steps, for the run `run`, with the fault that `plant` names.
 pub(crate) struct Machine {
@@ -35,6 +40,22 @@ pub(crate) enum Plant {
     Renamed,
     /// It does not run a case to its end.
     Stopped,
+    /// It settles each attempt that the case settles with a worker's failure with a failure of the engine's making, `attempt.lost`.
+    Made,
+    /// It loses what each firing was given.
+    Unconfigured,
+    /// It gives the record's first firing twice.
+    Doubled,
+    /// It says that the run has not ended.
+    Unended,
+    /// It writes the record's last firing as skipped.
+    Rephased,
+    /// It settles every attempt with the first settlement of its node's list.
+    FirstAlways,
+    /// It settles a third attempt that fails as if it had succeeded, going on past the last failed attempt.
+    LastSucceeds,
+    /// It loses the token of each wait whose timer fired.
+    Untimed,
 }
 
 impl Machine {
@@ -90,8 +111,7 @@ impl Machine {
             for command in &asked {
                 let (instant, occurrence) = match command {
                     Command::Run(attempt) => {
-                        let settlement = case.settlement(&attempt.node, attempt.attempt);
-                        let settlement = settlement.ok_or(Unfinished)?.clone();
+                        let settlement = self.settlement(case, attempt)?;
                         let key = attempt.key.clone();
                         let settled = Occurrence::AttemptSettled { key, settlement };
                         (attempt.not_before, settled)
@@ -119,12 +139,72 @@ impl Machine {
         }
     }
 
+    /// Returns how `attempt` settles, as `case` says and as the plant has it.
+    fn settlement(&self, case: &Case, attempt: &Attempt) -> Result<Settled, Unfinished> {
+        let place = if self.plant == Plant::FirstAlways {
+            NonZeroU32::MIN
+        } else {
+            attempt.attempt
+        };
+        let settled = case.settlement(&attempt.node, place).ok_or(Unfinished)?;
+        Ok(match (self.plant, settled) {
+            (Plant::Made, Settled::Given(Settlement::Failure(_))) => Settled::Made(
+                Made::new(Failure {
+                    error: Error {
+                        error_type: ErrorType("attempt.lost".to_owned()),
+                        message: "No beat came.".to_owned(),
+                        details: None,
+                    },
+                    retryable: true,
+                    retry_after_seconds: None,
+                })
+                .map_err(|_| Unfinished)?,
+            ),
+            (Plant::LastSucceeds, Settled::Given(Settlement::Failure(_)))
+                if attempt.attempt.get() == 3 =>
+            {
+                Settled::Given(Settlement::Result(json!({"refund_id": "r1"})))
+            }
+            (_, settled) => settled.clone(),
+        })
+    }
+
     /// Returns what the driver says that it saw of the run `run`, which ended with `record` after `commands`, as its plant has it.
-    fn ran(&self, run: RunId, mut record: runs::record::Record, commands: Vec<Command>) -> Ran {
-        if self.plant == Plant::Dropped
-            && let Some(token) = record.tokens.last_mut()
-        {
-            token.payload = Value::Null;
+    fn ran(&self, run: RunId, mut record: Record, commands: Vec<Command>) -> Ran {
+        match self.plant {
+            Plant::Dropped => {
+                if let Some(token) = record.tokens.last_mut() {
+                    token.payload = Value::Null;
+                }
+            }
+            Plant::Unconfigured => {
+                for firing in &mut record.firings {
+                    firing.work = None;
+                }
+            }
+            Plant::Doubled => {
+                if let Some(first) = record.firings.first().cloned() {
+                    record.firings.push(first);
+                }
+            }
+            Plant::Unended => record.run.status = Status::Running,
+            Plant::Rephased => {
+                if let Some(last) = record.firings.last_mut() {
+                    last.phase = Phase::Skipped;
+                }
+            }
+            Plant::Untimed => {
+                (record.tokens).retain(|token| token.payload.get("resumed_at").is_none());
+            }
+            Plant::Nothing
+            | Plant::Reversed
+            | Plant::Hidden
+            | Plant::AsOwed
+            | Plant::Renamed
+            | Plant::Stopped
+            | Plant::Made
+            | Plant::FirstAlways
+            | Plant::LastSucceeds => {}
         }
         let run = match self.plant {
             Plant::Renamed => RunId("another".to_owned()),
@@ -133,7 +213,15 @@ impl Machine {
             | Plant::Hidden
             | Plant::Dropped
             | Plant::AsOwed
-            | Plant::Stopped => run,
+            | Plant::Stopped
+            | Plant::Made
+            | Plant::Unconfigured
+            | Plant::Doubled
+            | Plant::Unended
+            | Plant::Rephased
+            | Plant::FirstAlways
+            | Plant::LastSucceeds
+            | Plant::Untimed => run,
         };
         let commands = (self.plant != Plant::Hidden).then_some(commands);
         Ran {

@@ -2,13 +2,12 @@
 //! The suite's cases, over the documents and the manifest of the fixture beside the crate (`cases/`): the thin workflow, which takes a refund for an order of more than 100 cents and waits 30 days for a smaller one, its refund succeeding at once, succeeding after two failures, or failing at each attempt; and two waits whose timers are set in one order and fire in the other.
 
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 
 use graphs::{ErrorType, Name};
 use runs::{Error, Failure, Settled, Settlement};
 use serde_json::{Value, json};
 
-use super::{Case, CommandSeen, FiringSeen, Observed, RunSeen, TokenSeen};
+use super::{Case, CommandSeen, FiringSeen, Observed, PhaseSeen, RunSeen, TokenSeen};
 
 /// The thin workflow: a start; a transform `shape` that reads the input's `cents`; a switch `route` that makes `big` active where they are more than 100, and else `small`; the effect `refund` of `shop.refund@1` on `big`; and the wait `pause` of 30 days on `small`. Its output is `{"done": true}`.
 const THIN: &str = include_str!("../../cases/thin.json");
@@ -44,7 +43,7 @@ fn thin_big() -> Case {
         settlements: refund(vec![refunded()]),
         expected: Observed {
             run: completed(),
-            firings: refunding("succeeded"),
+            firings: refunding(succeeded(&["main"])),
             tokens: refunded_tokens(),
             commands: Some(vec![attempt(1), finish()]),
         },
@@ -61,13 +60,13 @@ fn thin_small() -> Case {
         settlements: BTreeMap::new(),
         expected: Observed {
             run: completed(),
-            firings: BTreeSet::from([
-                firing("pause", "succeeded", &["main"]),
-                firing("refund", "skipped", &[]),
-                firing("route", "succeeded", &["small"]),
-                firing("shape", "succeeded", &["main"]),
-                firing("start", "succeeded", &["main"]),
-            ]),
+            firings: vec![
+                firing("pause", succeeded(&["main"])),
+                firing("refund", PhaseSeen::Skipped),
+                firing("route", succeeded(&["small"])),
+                firing("shape", succeeded(&["main"])),
+                firing("start", succeeded(&["main"])),
+            ],
             tokens: vec![
                 token("pause", "main", waited(2_592_000)),
                 token("route", "small", json!({"active_ports": ["small"]})),
@@ -89,7 +88,7 @@ fn thin_retried() -> Case {
         settlements: refund(vec![busy(), busy(), refunded()]),
         expected: Observed {
             run: completed(),
-            firings: refunding("succeeded"),
+            firings: refunding(succeeded(&["main"])),
             tokens: refunded_tokens(),
             commands: Some(vec![attempt(1), attempt(2), attempt(3), finish()]),
         },
@@ -105,12 +104,12 @@ fn thin_failed() -> Case {
         event: json!({"cents": 500}),
         settlements: refund(vec![busy()]),
         expected: Observed {
-            run: RunSeen {
-                status: "failed",
-                error: Some("run.unanswered_failure".to_owned()),
-                output: None,
+            run: RunSeen::Failed {
+                error: error_type("run.unanswered_failure"),
             },
-            firings: refunding("failed"),
+            firings: refunding(PhaseSeen::Failed {
+                error: error_type("shop.busy"),
+            }),
             tokens: vec![
                 token("route", "big", json!({"active_ports": ["big"]})),
                 token("shape", "main", json!({"value": {"cents": 500}})),
@@ -131,13 +130,13 @@ fn two_waits() -> Case {
         settlements: BTreeMap::new(),
         expected: Observed {
             run: completed(),
-            firings: BTreeSet::from([
-                firing("after_early", "succeeded", &["main"]),
-                firing("after_late", "succeeded", &["main"]),
-                firing("early", "succeeded", &["main"]),
-                firing("late", "succeeded", &["main"]),
-                firing("start", "succeeded", &["main"]),
-            ]),
+            firings: vec![
+                firing("after_early", succeeded(&["main"])),
+                firing("after_late", succeeded(&["main"])),
+                firing("early", succeeded(&["main"])),
+                firing("late", succeeded(&["main"])),
+                firing("start", succeeded(&["main"])),
+            ],
             tokens: vec![
                 token("after_early", "main", waited(1)),
                 token("after_late", "main", waited(1)),
@@ -170,7 +169,7 @@ fn refunded() -> Settled {
 fn busy() -> Settled {
     Settled::Given(Settlement::Failure(Failure {
         error: Error {
-            error_type: ErrorType("shop.busy".to_owned()),
+            error_type: error_type("shop.busy"),
             message: "The desk is closed.".to_owned(),
             details: None,
         },
@@ -181,10 +180,8 @@ fn busy() -> Settled {
 
 /// Returns a run that completed with the output `{"done": true}`.
 fn completed() -> RunSeen {
-    RunSeen {
-        status: "completed",
-        error: None,
-        output: Some(json!({"done": true})),
+    RunSeen::Completed {
+        output: json!({"done": true}),
     }
 }
 
@@ -193,16 +190,23 @@ fn name(text: &str) -> Name {
     Name(text.to_owned())
 }
 
-/// Returns the firings of the thin workflow's run for an order of more than 100 cents, whose refund ends in `phase`.
-fn refunding(phase: &'static str) -> BTreeSet<FiringSeen> {
-    let ports: &[&str] = if phase == "succeeded" { &["main"] } else { &[] };
-    BTreeSet::from([
-        firing("pause", "skipped", &[]),
-        firing("refund", phase, ports),
-        firing("route", "succeeded", &["big"]),
-        firing("shape", "succeeded", &["main"]),
-        firing("start", "succeeded", &["main"]),
-    ])
+/// Returns the error type `text`.
+fn error_type(text: &str) -> ErrorType {
+    ErrorType(text.to_owned())
+}
+
+/// Returns the firings of the thin workflow's run for an order of more than 100 cents, whose refund ends in `phase`, in the order of their nodes. The refund was given its configuration, `{"order_id": "o1"}`.
+fn refunding(phase: PhaseSeen) -> Vec<FiringSeen> {
+    vec![
+        firing("pause", PhaseSeen::Skipped),
+        FiringSeen {
+            payload: Some(json!({"order_id": "o1"})),
+            ..firing("refund", phase)
+        },
+        firing("route", succeeded(&["big"])),
+        firing("shape", succeeded(&["main"])),
+        firing("start", succeeded(&["main"])),
+    ]
 }
 
 /// Returns the tokens of the thin workflow's run for an order of 500 cents, whose refund succeeded, in the order of their nodes: the refund's first.
@@ -229,12 +233,19 @@ fn waited(seconds: u32) -> Value {
     json!({"resumed_at": "instant", "waited_seconds": seconds})
 }
 
-/// Returns a firing of `node` under the root tag, in `phase`, that made `ports` active.
-fn firing(node: &str, phase: &'static str, ports: &[&str]) -> FiringSeen {
+/// Returns a firing of `node` under the root tag, in `phase`, whose work is not done outside the machine, so that it has no payload.
+fn firing(node: &str, phase: PhaseSeen) -> FiringSeen {
     FiringSeen {
         node: node.to_owned(),
         tag: ROOT.to_owned(),
         phase,
+        payload: None,
+    }
+}
+
+/// Returns the phase of a firing that succeeded and made `ports` active.
+fn succeeded(ports: &[&str]) -> PhaseSeen {
+    PhaseSeen::Succeeded {
         ports: ports.iter().map(|&port| port.to_owned()).collect(),
     }
 }
@@ -251,24 +262,21 @@ fn token(node: &str, port: &str, payload: Value) -> TokenSeen {
 
 /// Returns the `run` of attempt `number` at the job of `refund`'s firing under the root tag (machine §4).
 fn attempt(number: u32) -> CommandSeen {
-    CommandSeen {
-        command: "run",
+    CommandSeen::Run {
         key: format!(r#"[[1,["refund",[]]],{number}]"#),
     }
 }
 
 /// Returns the `set_timer` of the wait of `node`'s firing under the root tag (machine §4).
 fn timer(node: &str) -> CommandSeen {
-    CommandSeen {
-        command: "set_timer",
+    CommandSeen::SetTimer {
         key: format!(r#"[1,["{node}",[]],"wait",1]"#),
     }
 }
 
 /// Returns the run's `finish` (machine §4).
 fn finish() -> CommandSeen {
-    CommandSeen {
-        command: "finish",
+    CommandSeen::Finish {
         key: r#"[1,"finish"]"#.to_owned(),
     }
 }

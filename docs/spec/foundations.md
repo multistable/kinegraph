@@ -148,7 +148,7 @@ So the firings and tokens of a run are bounded by numbers that its documents sta
 Two engines, or two runners, give *the same* run when these observations are equal:
 
 - the run's final status, its error type and its output;
-- each firing's node, tag, phase, active ports and payload, after secrets are withheld;
+- each firing's node, tag, phase with the error type of one that failed, active ports and payload, which is what the firing was given (its `config`, [record](record.md) §2.2), after secrets are withheld;
 - each token's node, port, tag and payload, after secrets are withheld;
 - the commands with their keys, in order;
 - each message's verdict, and each receipt.
