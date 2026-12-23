@@ -126,7 +126,7 @@ fn the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_told() {
     );
 }
 
-/// Runs the example program as a worker of the test server, and sends it the signal named once it has made its `asked`th call and, where a line is given, said that line on standard error, or else a tenth of a second after the call; then waits for it to end.
+/// Runs the example program as a worker of the test server, and sends it the signal named once it has made its `asked`th call and, where a line is given, said that line on standard error, or else a tenth of a second after the call, or at its next call if that comes first; then waits for it to end.
 fn stopped(desk: &Desk, stop: &str, asked: usize, said: Option<&str>) -> Ended {
     let mut running = program(
         &[],
@@ -169,7 +169,7 @@ fn stopped(desk: &Desk, stop: &str, asked: usize, said: Option<&str>) -> Ended {
             heard.push(line);
         }
     } else {
-        // A tenth of a second more, unless the program asks another call first, as the worker that is handed a job asks none.
+        // A tenth of a second more, or until the program asks another call, so that a call that it asks then, whether it should or not, is asked before the signal.
         let _ = desk.awaited(asked + 1, Duration::from_millis(100));
     }
     let sent = Command::new("kill")
@@ -257,7 +257,7 @@ fn a_signal_stops_a_worker_whose_take_waits_to_be_asked_again() {
 
 /// A `take` said to wait past what the clock holds rests, after one asked at once, till a stop.
 ///
-/// Scenario: the example program's first `take` is refused as `unavailable`, with a wait of 2^64 - 1 seconds; the one that it asks at once holding nothing is answered with no job; and the program is sent `SIGTERM` a tenth of a second later.
+/// Scenario: the example program's first `take` is refused as `unavailable`, with a wait of 2^64 - 1 seconds; the one that it asks at once holding nothing is answered with no job; and the program is sent `SIGTERM` a tenth of a second later, or at a third `take` if one comes first.
 ///
 /// Expected behavior:
 /// - the program ends with status 0;

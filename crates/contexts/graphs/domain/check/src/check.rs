@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use graphs::bounds::MOST_LABEL_CHARACTERS;
 use graphs::{Join, KindAndVersion, KindName, KindVersion, Name, OnError, WorkflowName};
 use pointer::Pointer;
 use serde_json::{Map, Value};
@@ -64,9 +65,6 @@ fn on_errors() -> [(&'static str, OnError); 2] {
 
 /// The finding of a field that holds a list, where it holds another value.
 pub(crate) const NOT_A_LIST: &str = "This field holds a list, and this value is not one.";
-
-/// The most characters of a node's label (document §2).
-const LONGEST_LABEL: usize = 120;
 
 /// A node, read: what the judgments of structure need of it, and the graph's node where every
 /// field that it needs was read.
@@ -247,16 +245,16 @@ fn workflow_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option
 }
 
 /// Judges what a node, `object` at `at`, says of itself for a reader: its label, text of
-/// [`LONGEST_LABEL`] characters at most, and its description, text.
+/// [`MOST_LABEL_CHARACTERS`] characters at most, and its description, text.
 fn described(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) {
     if let Some(label) = object.get("label") {
         let label = label
             .as_str()
-            .filter(|label| label.chars().count() <= LONGEST_LABEL);
+            .filter(|label| label.chars().count() <= MOST_LABEL_CHARACTERS);
         if label.is_none() {
             let message = format!(
                 "A label is text of {} characters at most, and this value is not.",
-                grouped(LONGEST_LABEL)
+                grouped(MOST_LABEL_CHARACTERS)
             );
             findings.add(at.key("label"), message);
         }

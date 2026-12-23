@@ -39,30 +39,32 @@ pub enum Clause {
     Workflows,
 }
 
-/// How an adapter breaks a clause of the port, in the state that [`suite`] arranged: what it returns.
+/// Why [`suite`] does not pass: how an adapter breaks a clause of the port, in the state that the suite arranged; or, at a clause whose workflows' names the suite makes, that a text of its own is no workflow's name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Broken {
     /// It answered that it is unavailable, though what it keeps was arranged to answer.
     Unavailable(Clause),
     /// It answered that what it keeps cannot be read, though the suite kept only what can be.
     Unreadable(Clause),
-    /// It answered otherwise than the clause says.
+    /// It answered otherwise than the clause says; or a text of the suite's own is no workflow's name, which the suite finds before it asks the adapter anything by that text.
     Answered(Clause),
 }
 
-/// Holds an adapter to each clause of the port, in order, and returns how it breaks the first that it breaks, if it does.
+/// Holds an adapter to each clause of the port, in order, and returns why it does not pass at the first clause where it does not: how the adapter breaks it, or that the suite cannot make a workflow's name of its own there.
 ///
 /// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps four deployments in `space`, and then one in `other`.
 ///
 /// # Errors
 ///
-/// Returns [`Broken`] at the first clause that the adapter breaks.
+/// Returns [`Broken`] at the first clause that the adapter breaks, or at the first whose workflows' names the suite cannot make. The suite makes its own workflows' names from texts by [`WorkflowName::written`]: were one of those texts no workflow's name, it would return [`Broken::Answered`] at the first clause that holds the name.
 pub async fn suite(
     adapter: &impl KeptDeployments,
     space: &Space,
     other: &Space,
 ) -> Result<(), Broken> {
-    let kept = Revisions::new();
+    let Some(kept) = Revisions::new() else {
+        return Err(Broken::Answered(Clause::Empty));
+    };
     empty(adapter, space, &kept, Clause::Empty).await?;
     numbered(adapter, space, &kept).await?;
     moved(adapter, space, &kept).await?;
@@ -219,18 +221,20 @@ async fn workflows(
     space: &Space,
     kept: &Revisions,
 ) -> Result<(), Broken> {
-    let past = |name: &str| Some(WorkflowName(name.to_owned()));
     let all = [&kept.orders, &kept.rerun, &kept.refunds];
     let lists = [
         (None, NonZeroU8::MAX, all.to_vec()),
         (None, NonZeroU8::MIN, vec![&kept.orders]),
-        (past("orders"), NonZeroU8::MIN, vec![&kept.rerun]),
-        (past("re-run"), NonZeroU8::MAX, vec![&kept.refunds]),
-        (past("refunds"), NonZeroU8::MAX, Vec::new()),
-        (past("re"), NonZeroU8::MAX, vec![&kept.rerun, &kept.refunds]),
-        (past("re-s"), NonZeroU8::MAX, vec![&kept.refunds]),
+        (Some("orders"), NonZeroU8::MIN, vec![&kept.rerun]),
+        (Some("re-run"), NonZeroU8::MAX, vec![&kept.refunds]),
+        (Some("refunds"), NonZeroU8::MAX, Vec::new()),
+        (Some("re"), NonZeroU8::MAX, vec![&kept.rerun, &kept.refunds]),
+        (Some("re-s"), NonZeroU8::MAX, vec![&kept.refunds]),
     ];
     for (after, limit, expected) in lists {
+        let after = (after.map(WorkflowName::written))
+            .map(|name| name.ok_or(Broken::Answered(Clause::Workflows)))
+            .transpose()?;
         let listed = read(
             adapter.workflows(space, after.as_ref(), limit).await,
             Clause::Workflows,

@@ -40,7 +40,7 @@ fn digest(text: &str) -> Option<Digest> {
 
 /// Returns the workflow's name `name`.
 fn workflow(name: &str) -> WorkflowName {
-    WorkflowName(name.to_owned())
+    WorkflowName::written(name).unwrap()
 }
 
 /// Returns a document of the workflow `refunds`, as a JSON object.

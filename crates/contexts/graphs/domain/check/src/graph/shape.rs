@@ -80,7 +80,9 @@ pub struct Wait {
 /// check has read, or an expression, which a run works out.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DurationSeconds {
-    /// A literal: a whole number of seconds, from 1 to 2,592,000.
+    /// A literal: a whole number of seconds, from
+    /// [`LEAST_WAIT_SECONDS`](graphs::bounds::LEAST_WAIT_SECONDS) to
+    /// [`MOST_WAIT_SECONDS`](graphs::bounds::MOST_WAIT_SECONDS).
     Literal(NonZeroU32),
     /// An expression, which gives the number of seconds in a run.
     Expression(Expression),
@@ -191,8 +193,9 @@ impl Case {
 }
 
 impl Wait {
-    /// Returns how long the wait lasts: a whole number of seconds from 1 to 2,592,000, or an
-    /// expression.
+    /// Returns how long the wait lasts: a whole number of seconds from
+    /// [`LEAST_WAIT_SECONDS`](graphs::bounds::LEAST_WAIT_SECONDS) to
+    /// [`MOST_WAIT_SECONDS`](graphs::bounds::MOST_WAIT_SECONDS), or an expression.
     #[must_use]
     pub fn duration_seconds(&self) -> &DurationSeconds {
         &self.duration_seconds

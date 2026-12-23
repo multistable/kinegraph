@@ -825,7 +825,10 @@ dependencies = [
 name = "kinegraph-rehearsal"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-access",
+ "kinegraph-canonical",
  "kinegraph-check",
+ "kinegraph-deployments",
  "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-machine",

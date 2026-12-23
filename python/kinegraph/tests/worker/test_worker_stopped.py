@@ -7,11 +7,11 @@ settles them is in `test_worker_served.py`.
 """
 
 import asyncio
+import queue
 import signal
 import subprocess
 import threading
 import time
-from collections.abc import Iterator
 from pathlib import Path
 from typing import IO
 
@@ -74,12 +74,13 @@ def stopped(
     """Runs the program, and sends it the signal once it has made its `asked`th call.
 
     Where a line is given, the signal waits until the program has said it on its standard error;
-    else it comes a tenth of a second after the call. Returns its status, what it wrote on its
-    standard output, and what it said on its standard error, each line by line. Its waits end
-    together within 3 seconds of the start, inside the test's own time: it fails the test, and
-    signals nothing, where the program has not made its first calls or said the line by then, and
-    fails it where the program has not ended by then after the signal. No way out of it leaves
-    the program running: one that has not ended is killed.
+    else it comes a tenth of a second after the call, or at the program's next call if that comes
+    first, so that a call that the program asks then, whether it should or not, is asked before the
+    signal. Returns its status, what it wrote on its standard output, and what it said on its
+    standard error, each line by line. Its waits end together within 3 seconds of the start, inside
+    the test's own time: it fails the test, and signals nothing, where the program has not made its
+    first calls or said the line by then, and fails it where the program has not ended by then after
+    the signal. No way out of it leaves the program running: one that has not ended is killed.
     """
     with subprocess.Popen(
         program(tmp_path, PROGRAM, desk.address),
@@ -91,23 +92,26 @@ def stopped(
         assert out is not None
         assert err is not None
         heard: list[str] = []
-        reader = threading.Thread(target=lambda: heard.extend(heard_from(err)))
+        lines: queue.Queue[str] = queue.Queue()
+        reader = threading.Thread(target=said_to, args=(err, lines))
         reader.start()
         until = time.monotonic() + ALLOWED
         try:
-            while len(desk.asked) < asked and time.monotonic() < until:
-                time.sleep(0.01)
-            if len(desk.asked) < asked:
+            if not desk.awaited(asked, until - time.monotonic()):
+                heard += drained(lines)
                 pytest.fail(
                     f"the worker did not start: it made {len(desk.asked)} of its first {asked} "
                     f"calls in {ALLOWED} seconds, so it was sent no signal; it said {heard}"
                 )
-            while said is not None and said not in heard and time.monotonic() < until:
-                time.sleep(0.01)
-            if said is not None and said not in heard:
-                pytest.fail(f"the worker did not say {said!r} in {ALLOWED} seconds, but {heard}")
+            while said is not None and said not in heard:
+                try:
+                    heard.append(lines.get(timeout=max(until - time.monotonic(), 0)))
+                except queue.Empty:
+                    pytest.fail(
+                        f"the worker did not say {said!r} in {ALLOWED} seconds, but {heard}"
+                    )
             if said is None:
-                time.sleep(0.1)
+                desk.awaited(asked + 1, 0.1)
             running.send_signal(stop)
             try:
                 running.wait(timeout=max(until - time.monotonic(), 0))
@@ -121,13 +125,22 @@ def stopped(
                 running.kill()
                 running.wait()
             reader.join()
+            heard += drained(lines)
         return running.returncode, out.read().decode().splitlines(), heard
 
 
-def heard_from(err: IO[bytes]) -> Iterator[str]:
-    """Gives each line that a program says on its standard error, as it says it."""
+def said_to(err: IO[bytes], lines: queue.Queue[str]) -> None:
+    """Puts each line that a program says on its standard error, as it says it."""
     for line in err:
-        yield line.decode().rstrip("\n")
+        lines.put(line.decode().rstrip("\n"))
+
+
+def drained(lines: queue.Queue[str]) -> list[str]:
+    """Returns the lines that are said and not yet read, in the order that they were said."""
+    taken: list[str] = []
+    while not lines.empty():
+        taken.append(lines.get_nowait())
+    return taken
 
 
 @pytest.mark.parametrize("stop", [signal.SIGINT, signal.SIGTERM], ids=["SIGINT", "SIGTERM"])
@@ -202,7 +215,7 @@ def test_a_take_said_to_wait_past_what_the_clock_holds_rests_until_the_stop(
 
     Scenario: a worker's first `take` is refused as `unavailable`, with a wait of 2^64 - 1
     seconds; the one that it asks at once holding nothing is answered with no job; and the
-    program is sent `SIGTERM` a tenth of a second later.
+    program is sent `SIGTERM` a tenth of a second later, or at a third `take` if one comes first.
 
     Expected behavior:
     - the program ends with status 0, and `run()` returns;

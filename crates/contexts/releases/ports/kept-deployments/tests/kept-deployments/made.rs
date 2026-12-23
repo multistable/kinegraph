@@ -52,7 +52,7 @@ fn a_revision_read_back_is_made_again_under_its_digest() {
                 .collect::<Vec<_>>()),
             Ok(vec![kept.digest.clone()]),
             "{}",
-            kept.workflow.0
+            kept.workflow.as_str()
         );
     }
     assert_eq!(

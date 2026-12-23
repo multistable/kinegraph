@@ -16,7 +16,12 @@ fn of(name: &str, value: i64) -> Revision {
 /// Returns the digests of what is live, each with its workflow's name.
 fn live(made: &Live) -> Vec<(String, String)> {
     (made.revisions())
-        .map(|revision| (revision.workflow().0.clone(), revision.digest().to_string()))
+        .map(|revision| {
+            (
+                revision.workflow().as_str().to_owned(),
+                revision.digest().to_string(),
+            )
+        })
         .collect()
 }
 
@@ -36,7 +41,7 @@ fn a_workflow_with_no_live_revision_is_added() {
     assert_eq!(
         made.changes(),
         [Change::Added {
-            workflow: WorkflowName("refunds".to_owned()),
+            workflow: WorkflowName::written("refunds").unwrap(),
             revision: stated.digest().clone(),
         }]
     );
@@ -60,7 +65,7 @@ fn a_workflow_whose_live_revision_is_another_is_changed() {
     assert_eq!(
         made.changes(),
         [Change::Changed {
-            workflow: WorkflowName("refunds".to_owned()),
+            workflow: WorkflowName::written("refunds").unwrap(),
             revision: stated.digest().clone(),
             differs: Differs {
                 nodes: vec![Name("make".to_owned())],
@@ -106,7 +111,7 @@ fn a_revision_live_already_is_no_change_and_what_is_not_stated_stays() {
                     workflow,
                     revision: _,
                     differs: _,
-                } => workflow.0.clone(),
+                } => workflow.as_str().to_owned(),
             })
             .collect::<Vec<_>>(),
         ["refunds"]
@@ -138,18 +143,18 @@ fn the_changes_stand_in_the_order_of_their_workflows_names() {
             Change::Added {
                 workflow,
                 revision: _,
-            } => (workflow.0.as_str(), "added"),
+            } => (workflow.as_str(), "added"),
             Change::Changed {
                 workflow,
                 revision: _,
                 differs: _,
-            } => (workflow.0.as_str(), "changed"),
+            } => (workflow.as_str(), "changed"),
         })
         .collect();
     assert_eq!(names, [("a", "added"), ("b", "changed"), ("c", "added")]);
     assert_eq!(
         (made.revisions().iter())
-            .map(|revision| revision.workflow().0.as_str())
+            .map(|revision| revision.workflow().as_str())
             .collect::<Vec<_>>(),
         ["a", "b", "c"]
     );
@@ -171,7 +176,7 @@ fn of_two_revisions_of_one_workflow_the_later_stands() {
     assert_eq!(
         made.changes(),
         [Change::Added {
-            workflow: WorkflowName("refunds".to_owned()),
+            workflow: WorkflowName::written("refunds").unwrap(),
             revision: later.digest().clone(),
         }]
     );
