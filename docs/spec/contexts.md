@@ -185,6 +185,7 @@ Each page that keeps a table headed `| Not said | Said |` is a context's own pag
 | approvals | a wait that a person ends: the request, the answer and its expiry are runs' words |
 | the catalogue of kinds | part of what a graph may say, so graphs |
 | packs and providers | what the engine runs, not a language of it: a pack is a row of its own, and a provider is code outside the server, whose kinds have manifests, as every kind that is not kinegraph's own has |
+| the command line | a row of the workspace ([`crates/AGENTS.md`](../../crates/AGENTS.md)): its leaves adapt an invocation to a call or to a context's own code, and compose calls where a leaf says so; it owns no word of a context |
 
 ## Why
 
