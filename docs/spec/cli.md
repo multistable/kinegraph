@@ -208,16 +208,74 @@ A leaf, under `leaf`:
 
 ## 8. The tree
 
-The *tree* is the leaves of a build, in their order. It grows with what the program does, and `describe` gives the whole tree of the build at hand. These leaves are stated so far, each beside the page that states what it works on:
+The *tree* is the leaves of a build, in their order, and `describe` gives the whole tree of the build at hand. A leaf's words follow the API's calls.
 
-| Leaf | What it does | What it works on |
+**A leaf that gives one call of the API is written `<context> <call>`:** the context's name, then the call's own name from the API page. The few leaves that ask a server and are no one call's say in their descriptions what they compose, and none is a second name for a call. **A leaf that makes one call takes the call's members by their own names.** A member that names what the leaf works on is a positional argument, as the template says. Every other member is an option of the member's own name, with a hyphen for each underscore: `started_from` is `--started-from`.
+
+| The member is | The option takes | Example |
 |---|---|---|
-| `describe` | says what the program is, or what one leaf is | this page (§7) |
-| `check` | checks a document where it is, and asks no server | [document](document.md) §7 |
-| `test` | rehearses scenarios where they are, each against the document that it names, and asks no server | [scenario](scenario.md) |
-| `config check`, `config show` | check a server's settings, and show them | [settings](settings.md) §1 |
-| `migrate` | moves a store forward | [versions](versions.md) §3 |
-| `serve` | starts a server, and stays (§1) | settings, versions §3, and [local runner](local.md) §1 |
+| a text, a number, a word of a closed set | the value as it is | `--key o1` |
+| a list | the option once for each item | `--status failed --status stopped` |
+| an object | JSON text; or `@<path>`, to read it from a file; or `@-`, to read it from standard input | `--event @event.json`, `--labels '{"lead":"l1"}'` |
+
+No leaf has an option that its call lacks, but `--server`, `--space`, `--out`, `--human`, `--help` and `--yes`. A leaf that answers a list takes `--limit` and `--after` (§10).
+
+**A revision is written in one word,** `<workflow>@<digest>`, wherever a leaf takes one.
+
+The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w** `write`, **d** `destructive`; and "stays" marks a leaf that stays (§1).
+
+*An author, in a folder. No server is asked.*
+
+| Leaf | What it does | What it works on | Effect |
+|---|---|---|---|
+| `check` | checks a document where it is | [document](document.md) §7 | r |
+| `test` | rehearses scenarios where they are, each against the document that it names | [scenario](scenario.md) | r |
+
+*A reader or an operator of a space. Each asks a server, and makes the call of the [API](api.md) §7 that it names.*
+
+| Leaf | Call | Effect |
+|---|---|---|
+| `runs start <workflow>` | `start` | w |
+| `runs find` | `find` | r |
+| `runs read <run>` | `read` | r |
+| `runs wait <run>` | `read`, held and asked again until the run has ended or the leaf's time is up. One answer | r |
+| `runs follow <run>` | `follow` | r, stays |
+| `runs message <run>` | `message` | w |
+| `runs answer <run>` | `answer` | w |
+| `runs stop <run>` | `stop` | d |
+| `runs label <run>` | `label` | w |
+| `runs delete <run>` | `delete` | d |
+| `runs workers` | `workers` | r |
+| `releases plan <folder>` | `plan`, with the folder's documents checked and its scenarios rehearsed as `check` and `test` do, as its evidence | r |
+| `releases deploy [<folder>]` | `deploy`, with the evidence that `releases plan` composes. `--evidence @<file>` gives the evidence in place of it, and `--revision <workflow>@<digest>`, once for each workflow, names a revision of the workflow in place of a document | w |
+| `releases deployments` | `deployments` | r |
+| `releases deployment <number>` | `deployment` | r |
+| `releases workflows` | `workflows` | r |
+| `releases revision <workflow>@<digest>` | `revision` | r |
+| `intake deliveries` | `deliveries` | r |
+| `intake delivery <id>` | `delivery` | r |
+| `intake subscriptions` | `subscriptions` | r |
+| `access whoami` | `whoami` | r |
+| `access acts` | `acts` | r |
+
+*Whoever runs a server, on its machine.*
+
+| Leaf | What it does | What it works on | Effect |
+|---|---|---|---|
+| `serve` | starts a server | settings, versions §3, and [local runner](local.md) §1 | w, stays |
+| `worker` | starts a worker of the kinds that the build carries | [worker](worker.md) | w, stays |
+| `config check`, `config show` | check a server's settings, and show each with where it came from | [settings](settings.md) §1 | r |
+| `migrate` | moves a store forward | [versions](versions.md) §3 | w |
+
+*The program about itself.*
+
+| Leaf | What it does | What it works on | Effect |
+|---|---|---|---|
+| `describe` | says what the program is, or what one leaf is | this page (§7) | r |
+| `docs [page [section]]` | prints the pages that the build was made from, with no server asked | these pages | r |
+| `doctor` | says whether this machine, this folder and the server that it names are ready to work with, check by check, with the fix for each fault | this page | r |
+
+**The tree is bounded:** at most 30 first words and 60 leaves, which the census counts (§12).
 
 `serve` reads its settings first, and is refused as `settings_refused` where they do not pass. Then it takes its store, and is refused as `store_unreachable` or `store_refused`. Then it listens, and is refused as `listen_refused`.
 
@@ -236,7 +294,7 @@ The *tree* is the leaves of a build, in their order. It grows with what the prog
 2. Inside a text, `"`, `\` and the characters U+0000 to U+001F are escaped as JSON asks. So are those that could end a line for some reader or steer a terminal, each as `\u` and four lower-case hexadecimal digits: U+007F to U+009F, U+2028, U+2029, and the bidirectional controls U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069.
 3. A text that the caller gave is carried no longer than its first 128 characters, and one that was cut is followed by `…`. This holds in `command`, in `args` and in the details of the program's own reasons.
 4. **A refusal's line is 4,096 bytes at most, and a result's line 8,192.** A list in a refusal's `details` holds as many items as fit, and a count beside it says how many there are. Where a server's problem would be past the bound, its `details` are given in part, and `details_cut` says so (§2).
-5. **A result that would be longer is given in part, or in a file.** The leaf gives a part that fits, such as counts and the first items, with `result_cut` (§2), and its next actions ask for the rest. Where the invocation gives `--out` and a path, the leaf writes its whole result to that file as one JSON value, and its line's `result` holds instead `out`, the path as the system resolves it, with `bytes` and `sha256`: the file, not the result, which the description's schema states (§7). A leaf's description says whether it takes `--out`.
+5. **A result that would be longer is given in part, or in a file.** The leaf gives a part that fits, such as counts and the first items, with `result_cut` (§2), and its next actions ask for the rest. A leaf that answers a list takes `--limit` and `--after`, the two members that every list of the API takes (API §5), and its next action asks for the rest with the `next` that the server gave. Where the invocation gives `--out` and a path, the leaf writes its whole result to that file as one JSON value, and its line's `result` holds instead `out`, the path as the system resolves it, with `bytes` and `sha256`: the file, not the result, which the description's schema states (§7). A leaf's description says whether it takes `--out`.
 6. No next action holds a word as the caller wrote it. What it names is what the program or a server found: a run's id, a leaf's path, a file as the system resolves it, and the server and the space as §6 says. Where a next action would need a value that only the caller has, such as a payload, it is left out.
 7. A line nests no deeper than anything that is read ([bounds](bounds.md) §1).
 
