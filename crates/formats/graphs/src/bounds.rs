@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The bounds of an expression, of a predicate and of a pattern, as bounds §2 states each: one home, which the schemas, the check and the machine read.
+//! The bounds of an expression, of a predicate and of a pattern, as bounds §2 states each: one home, which the schemas and the check read.
 //!
 //! Beside them, the most characters of a node's label, the bounds of a held firing's window, `hold_seconds`, and the window where it is left out, and what a retry's other fields and `timeout_seconds` take where they are left out, as document §2 states each: the schema of a node reads the label's bound, and the schema of a `retry`, a node's or a manifest's, reads the window's. What follows the last failed attempt where `exhausted` is left out stands on its type, [`Exhausted::LEFT_OUT`](crate::Exhausted::LEFT_OUT).
 //!
