@@ -39,14 +39,14 @@ pub enum Clause {
     Workflows,
 }
 
-/// How an adapter breaks a clause of the port, in the state that [`suite`] arranged: what it returns.
+/// Why [`suite`] does not pass: how an adapter breaks a clause of the port, in the state that the suite arranged; or, at a clause whose workflows' names the suite makes, that a text of its own is no workflow's name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Broken {
     /// It answered that it is unavailable, though what it keeps was arranged to answer.
     Unavailable(Clause),
     /// It answered that what it keeps cannot be read, though the suite kept only what can be.
     Unreadable(Clause),
-    /// It answered otherwise than the clause says.
+    /// It answered otherwise than the clause says; or a text of the suite's own is no workflow's name, which the suite finds before it asks the adapter anything by that text.
     Answered(Clause),
 }
 
@@ -56,7 +56,7 @@ pub enum Broken {
 ///
 /// # Errors
 ///
-/// Returns [`Broken`] at the first clause that the adapter breaks. The suite makes its own workflows' names from texts by [`WorkflowName::written`]: were one of those texts no workflow's name, it would return [`Broken::Answered`] at the first clause that holds the name.
+/// Returns [`Broken`] at the first clause that the adapter breaks, or at the first whose workflows' names the suite cannot make. The suite makes its own workflows' names from texts by [`WorkflowName::written`]: were one of those texts no workflow's name, it would return [`Broken::Answered`] at the first clause that holds the name.
 pub async fn suite(
     adapter: &impl KeptDeployments,
     space: &Space,
