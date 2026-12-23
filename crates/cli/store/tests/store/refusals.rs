@@ -110,19 +110,28 @@ fn each_fault_is_the_command_line_s_refusal_of_it() {
 
 /// A store's refusal is the program's refusal of the same reason, with the same details.
 ///
-/// Scenario: `store_refused` with `in_use`, and `store_unreachable` with what the system said, are each made the program's refusal.
+/// Scenario: `store_refused` with `in_use`, `store_refused` with `not_moved`, its two versions and the table that a move left dangling, and `store_unreachable` with what the system said, are each made the program's refusal.
 ///
 /// Expected behavior:
 /// - the first is the program's `store_refused` with `in_use`;
-/// - the second is the program's `store_unreachable`, with what the system said.
+/// - the second is the program's `store_refused` with `not_moved`, the same two versions and the same table;
+/// - the third is the program's `store_unreachable`, with what the system said.
 #[test]
 fn a_stores_refusal_is_the_programs_refusal_of_its_reason() {
     let unreachable = || StoreUnreachable {
         why: "disk I/O error".to_owned(),
     };
+    let not_moved = || StoreRefused::NotMoved {
+        server_version: 1,
+        store_version: 0,
+        cause: MoveNotMade::Dangling {
+            table: "releases_live".to_owned(),
+        },
+    };
 
     let made = [
         refused(StoreRefused::InUse),
+        refused(not_moved()),
         StoreRefusal::Unreachable(unreachable()),
     ]
     .map(ProgramRefusal::from);
@@ -131,6 +140,7 @@ fn a_stores_refusal_is_the_programs_refusal_of_its_reason() {
         made,
         [
             ProgramRefusal::StoreRefused(StoreRefused::InUse),
+            ProgramRefusal::StoreRefused(not_moved()),
             ProgramRefusal::StoreUnreachable(unreachable()),
         ]
     );
