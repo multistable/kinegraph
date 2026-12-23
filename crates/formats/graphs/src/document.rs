@@ -108,7 +108,7 @@ impl Join {
         Self::AllFailed,
     ];
 
-    /// The join of a node that leaves `join` out, which a node with one in-edge or none may: `all_success` (document §2).
+    /// The join of a node that leaves `join` out, where it may: `all_success` (document §2). A node may where it has one in-edge or none and is no collect or receive, which take no join.
     pub const LEFT_OUT: Self = Self::AllSuccess;
 
     /// Returns the join's word, as a node's `join` writes it.
