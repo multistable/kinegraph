@@ -66,7 +66,7 @@
         "role"
       ],
       "answers": "server",
-      "fix": "Present a credential whose role holds the permission that the details name; where they name no role, one that is for every space."
+      "fix": "Have whoever runs the server give the principal a role that holds the permission that the details name, or, where they name no role, a credential that is for every space."
     },
     {
       "reason": "unsupported_media_type",
