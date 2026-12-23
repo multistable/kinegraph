@@ -2,7 +2,8 @@
 """A problem: the body of a reply that refuses (API §4).
 
 The model is for reading a problem that a server wrote. A member that a reason's schema refuses
-stands here as a member that may hold any value and holds none: no server writes it.
+stands here as a member that may hold any value: no server writes one. A value that holds one is
+read with it and written back with it, though the schema refuses it there.
 
 Written from `contracts/schemas/problem.v1.json`, and never by hand, by:
 
