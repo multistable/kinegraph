@@ -71,20 +71,18 @@ const TAGGED: &str = r#"id: tagged
 
 /// The step that uploads to `PyPI` runs the action at the commit whose image every dry run checks by its digest.
 ///
-/// Scenario: the lines of `release.yml` that use the `PyPI` upload action are read, and the image of `pypi-action` in `packaging/release.toml`.
+/// Scenario: every line of `release.yml` that names the `PyPI` upload action is read, whatever the form of its key or its quoting, but for comment lines; and the image of `pypi-action` in `packaging/release.toml`.
 ///
 /// Expected behavior:
-/// - one line uses the action, and its commit, after `pypa/gh-action-pypi-publish@`, is the tag of that image: a bump of either alone is red.
+/// - one line names the action, and its commit, after `pypa/gh-action-pypi-publish@` up to the first space or quote, is the tag of that image: a bump of either alone, or a second step that uses the action, is red.
 #[test]
 fn the_pypi_upload_runs_the_image_that_each_dry_run_checks() {
     let release = held("workflows/release.yml");
     let used: Vec<_> = release
         .lines()
-        .filter_map(|line| {
-            line.trim()
-                .strip_prefix("uses: pypa/gh-action-pypi-publish@")
-        })
-        .map(|pin| pin.split_once(' ').map_or(pin, |(commit, _)| commit))
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .filter_map(|line| line.split_once("pypa/gh-action-pypi-publish@"))
+        .map(|(_, pin)| pin.split([' ', '"', '\'']).next().unwrap_or(pin))
         .collect();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let packaging = std::fs::read_to_string(root.join("packaging/release.toml")).unwrap();
