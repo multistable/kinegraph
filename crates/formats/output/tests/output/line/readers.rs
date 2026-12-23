@@ -36,7 +36,7 @@ fn refusal(refusal: &ProgramRefusal) -> Value {
 
 /// Returns a result's line with a server and a space, as JSON.
 fn result() -> Value {
-    let given = Ran {
+    let ran = Ran {
         args: Map::new(),
         result: json!({}),
         result_cut: false,
@@ -44,7 +44,7 @@ fn result() -> Value {
     };
     let line = Line::new(
         "kinegraph runs find".to_owned(),
-        Said::Result(given),
+        Said::Result(ran),
         Vec::new(),
     )
     .unwrap()

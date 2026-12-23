@@ -169,13 +169,13 @@ impl Serialize for Line {
         line.serialize_entry("ok", &self.ok())?;
         line.serialize_entry("command", &self.command)?;
         match &self.said {
-            Said::Result(given) => {
-                line.serialize_entry("args", &given.args)?;
-                line.serialize_entry("result", &given.result)?;
-                if given.result_cut {
+            Said::Result(ran) => {
+                line.serialize_entry("args", &ran.args)?;
+                line.serialize_entry("result", &ran.result)?;
+                if ran.result_cut {
                     line.serialize_entry("result_cut", &true)?;
                 }
-                if given.untrusted {
+                if ran.untrusted {
                     line.serialize_entry("untrusted", &true)?;
                 }
             }

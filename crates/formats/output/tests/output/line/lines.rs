@@ -30,7 +30,7 @@ fn describe() -> NextAction {
 
 /// Returns a result's line with every field that a result can hold.
 fn every_result_field() -> Line {
-    let given = Ran {
+    let ran = Ran {
         args: Map::from_iter([("run".to_owned(), json!("r1"))]),
         result: json!({"items": []}),
         result_cut: true,
@@ -38,7 +38,7 @@ fn every_result_field() -> Line {
     };
     Line::new(
         "kinegraph runs find".to_owned(),
-        Said::Result(given),
+        Said::Result(ran),
         vec![describe()],
     )
     .unwrap()
@@ -168,7 +168,7 @@ fn the_line_writes_the_fields_of_section_2() {
 #[test]
 fn a_refusal_without_next_actions_is_not_made() {
     let refused = Refused::from(&ProgramRefusal::NoSpace);
-    let given = Ran {
+    let ran = Ran {
         args: Map::new(),
         result: json!({}),
         result_cut: false,
@@ -183,7 +183,7 @@ fn a_refusal_without_next_actions_is_not_made() {
         ),
         Err(Unmade::NoNextAction)
     );
-    assert!(Line::new("kinegraph".to_owned(), Said::Result(given), Vec::new()).is_ok());
+    assert!(Line::new("kinegraph".to_owned(), Said::Result(ran), Vec::new()).is_ok());
 }
 
 /// Every line that the type writes passes its schema: a result, and a refusal of every case of the program's own, each with its reason's code, who answers it and its details.
