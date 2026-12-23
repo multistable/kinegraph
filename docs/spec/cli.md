@@ -58,7 +58,7 @@ Each of `next_actions` is a *next action*, an object with `command`, an invocati
 
 A line whose `ok` is `true` holds `result`, and neither `error` nor `fix`. A line whose `ok` is `false` holds `error` and `fix`, and no `result`.
 
-**A leaf that judges says `false` for a no.** `check` judges a document, and `test` judges its scenarios (§8). Where what such a leaf judged did not pass, its line is a refusal, with what was found in `details`. So one field says whether a caller goes on, and a document that the check refuses is a refusal from the leaf that checks it as it is from the one that deploys it.
+**A leaf that judges says `false` for a no.** `check` judges a document, `test` judges its scenarios, and `doctor` judges whether the program is ready to work where it runs (§8). Where what such a leaf judged did not pass, its line is a refusal, with what was found in `details`. So one field says whether a caller goes on, and a document that the check refuses is a refusal from the leaf that checks it as it is from the one that deploys it.
 
 ## 3. The line's version, and a reader's two duties
 
@@ -116,6 +116,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `server_unreachable` | `transient` | no reply came within the time of §6, the connection failed, or something in front of the server answered `429`, `502`, `503` or `504` with no problem | `server`, and `why` |
 | `server_unverified` | `refused` | the server's certificate is not verified (§6) | `server` |
 | `leaf_timed_out` | `transient` | the leaf did not finish within the time that its description states (`timeout_seconds`, §7) | `timeout_seconds` |
+| `not_ready` | `generic` | a check of `doctor` failed (§8) | `checks`, each with its `id`, `outcome`, finding, fix and next command |
 | `unchanged_retry` | `refused` | the program would refuse a line of the session for the same reason a third time, with nothing written since (§12) | `reason` and `fix`, those of the earlier refusals |
 | `reply_unread` | `generic` | the server's reply is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
 | `document_refused` | `invalid_input` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
@@ -282,6 +283,8 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 `serve` reads its settings first, and is refused as `settings_refused` where they do not pass. Then it takes its store, and is refused as `store_unreachable` or `store_refused`. Then it listens, and is refused as `listen_refused`.
 
 `test` reads each scenario that it is given, and checks the document that the scenario names, as scenario §6 says. Where a scenario does not fit, its document's refusal among the reasons, `test` rehearses none and is refused as `scenario_refused`. Then it rehearses each, and is refused as `not_passed` where one does not pass. Scenarios that name different documents are rehearsed alike, each against its own.
+
+`doctor` runs its checks in this order: this machine, this folder, and the settings file; then, where a server is named, that the server answers, that it takes the credential, and that the space is there. Each check has an `id`, an `outcome` of `passed`, `failed` or `not_run`, a finding, a fix, and the next command to run. A check is `not_run` where an earlier check's failure leaves nothing for it to check, or where it asks a server and none is named. Where a check fails, `doctor` is refused as `not_ready`, with the list in `details`; where none fails, the same list is its result.
 
 ## 9. The rendering for a person
 
