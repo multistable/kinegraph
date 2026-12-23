@@ -182,7 +182,7 @@ fn positions(
             "shape" => found.push((inside, "one of the variants `Flat`, `Round`, `Boxed`")),
             "mark" => found.push((inside, "a character")),
             "size" => found.push((inside, "an array of length 2")),
-            "tag" => found.push((inside, "a tag")),
+            "tag" => found.push((inside, "a value that the type's own reader takes")),
             "items" => {
                 for (index, each) in member.as_array().into_iter().flatten().enumerate() {
                     positions(each, &inside.index(index), Standing::Item, found);
@@ -204,7 +204,7 @@ fn positions(
 /// Scenario: 256 generated shelves, whose names hold `/` and `~`, each with a long text planted at one of its positions that holds a count, an item, an enum's variant, a character, a list of fixed length or a tag whose reader written by hand refuses it with the text it found, at any depth, in a list or under a name.
 ///
 /// Expected behavior:
-/// - the attempt fails with `config.violated`, at the position planted, expecting what that position takes, and finding a string;
+/// - the attempt fails with `config.violated`, at the position planted, expecting what that position takes, or at a tag a value that the type's own reader takes, since the words of a tag's reader are its own, and finding a string;
 /// - no text of the failure, its message among them, holds the planted text.
 #[test]
 fn a_violation_is_where_the_fault_was_planted_and_holds_no_value() {
@@ -436,17 +436,23 @@ fn what_serde_json_reads_the_library_reads_the_same() {
         .unwrap();
 }
 
-/// A code, which its own reader reads from a text that opens with `c-`, and refuses with the text in its message.
+/// A code, which its own reader reads from a text that opens with `c-` and goes on, refusing one that does not open so with the text in its message, and one that stops at `c-` as serde's own readers refuse, in words of its own.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 struct Code(String);
 
 impl<'de> Deserialize<'de> for Code {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let text = String::deserialize(deserializer)?;
-        if text.starts_with("c-") {
-            Ok(Self(text))
-        } else {
+        if !text.starts_with("c-") {
             Err(serde::de::Error::custom(format!("`{text}` is no code")))
+        } else if text == "c-" {
+            let expected = &"a code that goes on after its opening `c-`";
+            Err(serde::de::Error::invalid_value(
+                serde::de::Unexpected::Str(&text),
+                expected,
+            ))
+        } else {
+            Ok(Self(text))
         }
     }
 }
@@ -459,28 +465,29 @@ struct Coded {
     code: Code,
 }
 
-/// A reader written by hand that refuses a value is said to refuse it, and nothing of what it wrote is kept, since it may hold the value.
+/// A reader written by hand that refuses a value is said to refuse it, and nothing of what it wrote is kept, since it may hold the value (errors §1).
 ///
-/// Scenario: a kind takes a code, whose own reader refuses a text that does not open with `c-` and writes the text in its message, and is handed the code `XYZW-secret-text`.
+/// Scenario: a kind takes a code, whose own reader refuses a text that does not open with `c-` and writes the text in its message, and refuses the text `c-` as serde's own readers refuse, in words of its own; it is handed the code `XYZW-secret-text`, then `c-`.
 ///
 /// Expected behavior:
 /// - the attempt fails with `config.violated` at `/code`, expecting a value that the type's own reader takes, and finding a string;
-/// - no text of the failure holds the code.
+/// - no text of the failure holds the code, or the words of the code's reader.
 #[test]
 fn what_a_reader_written_by_hand_says_is_not_kept() {
     let kind = echo(Coded {
         code: Code("c-1".to_owned()),
     });
+    for given in ["XYZW-secret-text", "c-"] {
+        let failure = settled(&kind, &json!({"code": given}))["failure"].clone();
 
-    let failure = settled(&kind, &json!({"code": "XYZW-secret-text"}))["failure"].clone();
-
-    assert_eq!(
-        failure["details"],
-        json!({"at": "/code", "expected": "a value that the type's own reader takes", "found": "string"})
-    );
-    assert!(
-        !texts(&failure)
-            .iter()
-            .any(|said| said.contains("XYZW-secret-text"))
-    );
+        let expected = "a value that the type's own reader takes";
+        let details = json!({"at": "/code", "expected": expected, "found": "string"});
+        assert_eq!(failure["details"], details, "{given}");
+        let said = texts(&failure);
+        assert!(
+            !said
+                .iter()
+                .any(|text| text.contains("XYZW") || text.contains("goes on"))
+        );
+    }
 }
