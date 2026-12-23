@@ -10,6 +10,13 @@ mod running;
 #[cfg(test)]
 mod settings;
 #[cfg(test)]
+#[path = "../../../../utils/sqlite/tests/sqlite/files.rs"]
+#[expect(
+    dead_code,
+    reason = "the file is shared; the program's tests give no busy time, and take its folders alone"
+)]
+mod shared;
+#[cfg(test)]
 mod stops;
 
 use std::process::{Command, Output};

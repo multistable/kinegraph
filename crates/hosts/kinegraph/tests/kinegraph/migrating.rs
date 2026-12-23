@@ -9,17 +9,7 @@ use std::process::{Child, Command, Output, Stdio};
 
 use output::{StoreRefusal, StoreRefused};
 
-/// Returns a folder of the test `name`'s own, under cargo's own temporary folder, emptied.
-fn folder(name: &str) -> PathBuf {
-    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join("kinegraph-migrate")
-        .join(name);
-    if folder.exists() {
-        fs::remove_dir_all(&folder).unwrap();
-    }
-    fs::create_dir_all(&folder).unwrap();
-    folder
-}
+use crate::shared::folder;
 
 /// Returns `kinegraph migrate` in development, with no option and the variables of a `sqlite` store in the file at `data` alone.
 fn migrate(data: &Path) -> Command {
