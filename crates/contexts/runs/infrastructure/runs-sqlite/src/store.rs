@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The store's module: every statement of runs' four tables, the port's calls over them, and the four functions over a transaction that a caller has begun, which the module of the local runner's own port calls in its one transaction of a step, so that no statement of that module names one of these tables (the ruling on the local runner's port, item 6).
+//! The store's module: every statement of runs' four tables, the port's calls over them, and the four functions over a transaction that a caller has begun, which the module of the local runner's own port calls in its one transaction of a step, so that no statement of that module names one of these tables.
 //!
 //! - [`record_written`]: the record's write, the parts and the number, made only where the store holds the number that the write was made from, and said so.
 //! - [`run_ended`]: the run's end, its ended mark and the removal of its `started`.

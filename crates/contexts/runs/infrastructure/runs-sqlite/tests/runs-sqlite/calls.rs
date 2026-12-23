@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The port's calls that one run makes, counted, with the statements that the adapter's head states for each: the figures that the delivery reports of store calls per run, until a count of SQLite's own measures the statements.
+//! What one run asks of its store, in the port's calls and in the statements that the head states for each, which are stated and not a count of SQLite's own: the calls are counted as the run makes them.
 
 use std::num::NonZeroU64;
 use std::sync::{Mutex, PoisonError};
