@@ -275,10 +275,10 @@ impl ErrorType {
     /// ```
     #[must_use]
     pub fn fails_an_attempt(&self) -> FailsAnAttempt {
-        let Some(made) = EngineErrorType::of(self) else {
+        let Some(engine_type) = EngineErrorType::of(self) else {
             return FailsAnAttempt::OfAKindThatStatesIt;
         };
-        match made {
+        match engine_type {
             EngineErrorType::AttemptNoRunner | EngineErrorType::ClosingMissing => {
                 FailsAnAttempt::OfNoKind
             }
@@ -307,7 +307,7 @@ impl ErrorType {
             | EngineErrorType::RunNoOutput
             | EngineErrorType::EngineFailed
             | EngineErrorType::EngineLost
-            | EngineErrorType::SubscriptionNoResult => match made.another_attempt() {
+            | EngineErrorType::SubscriptionNoResult => match engine_type.another_attempt() {
                 Some(_) => FailsAnAttempt::OfEveryKind,
                 None => FailsAnAttempt::OfNoKind,
             },
