@@ -85,14 +85,18 @@ fn the_order_of_nodes_is_in_a_document_s_digest() {
 /// A field that is left out is not filled in: a document that writes a default and one that
 /// leaves it out are two documents, of two digests (document §1).
 ///
-/// Scenario: the document of the four kinds, and the same whose transform `amount` writes
-/// `join: all_success`, which it leaves out.
+/// Scenario: the document of the four kinds, and the same whose transform `amount` writes the
+/// word of `Join::LEFT_OUT` as its `join`, which it leaves out.
 ///
 /// Expected behavior:
-/// - both are graphs, whose `amount` has the join `all_success`, of two digests.
+/// - both are graphs, whose `amount` has the join `Join::LEFT_OUT`, of two digests.
 #[test]
 fn a_default_written_and_left_out_are_two_digests() {
-    let written = changed(document(), "/nodes/1/join", Some(json!("all_success")));
+    let written = changed(
+        document(),
+        "/nodes/1/join",
+        Some(json!(Join::LEFT_OUT.word())),
+    );
     let (one, other) = (checked(&document()).unwrap(), checked(&written).unwrap());
     let amount = |graph: &Graph| {
         graph
@@ -102,7 +106,7 @@ fn a_default_written_and_left_out_are_two_digests() {
     };
     assert_eq!(
         (amount(&one), amount(&other)),
-        (Join::AllSuccess, Join::AllSuccess)
+        (Join::LEFT_OUT, Join::LEFT_OUT)
     );
     assert_ne!(one.digest(), other.digest());
 }

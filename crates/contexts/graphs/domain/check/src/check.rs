@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::digest::digest;
 use crate::findings::{Finding, Findings, Object, Refused};
-use crate::forms::{self, guard, optional, reads};
+use crate::forms::{self, grouped, guard, optional, reads};
 use crate::graph::{Edge, Graph, Guard, Node, Shape};
 use crate::kinds::{Carried, Checked, Core, Judged, Ports, carried};
 use crate::lock::{Key, LockFile, Manifest, Written};
@@ -50,21 +50,17 @@ const NODE: [&str; 11] = [
 /// The fields that an edge takes (document §3).
 const EDGE: [&str; 4] = ["from", "port", "to", "when"];
 
-/// The six joins, by name (foundations §2.2).
-const JOINS: [(&str, Join); 6] = [
-    ("all_success", Join::AllSuccess),
-    ("none_failed_min_one_success", Join::NoneFailedMinOneSuccess),
-    ("all_done", Join::AllDone),
-    ("any_success", Join::AnySuccess),
-    ("any_failed", Join::AnyFailed),
-    ("all_failed", Join::AllFailed),
-];
+/// Returns the six joins, each by its word, in the order of foundations §2.2's table, as the
+/// published language states them.
+fn joins() -> [(&'static str, Join); 6] {
+    Join::ALL.map(|join| (join.word(), join))
+}
 
-/// What a node's failure does, by name (foundations §2.3).
-const ON_ERROR: [(&str, OnError); 2] = [
-    ("fail_run", OnError::FailRun),
-    ("continue", OnError::Continue),
-];
+/// Returns what a node's failure does, each by its word, in the order of document §2's row, as
+/// the published language states them (foundations §2.3).
+fn on_errors() -> [(&'static str, OnError); 2] {
+    OnError::ALL.map(|on_error| (on_error.word(), on_error))
+}
 
 /// The finding of a field that holds a list, where it holds another value.
 pub(crate) const NOT_A_LIST: &str = "This field holds a list, and this value is not one.";
@@ -82,7 +78,7 @@ pub(crate) struct ReadNode {
     pub(crate) id: Option<Name>,
     /// Whether it states a join, of whatever form.
     pub(crate) states_join: bool,
-    /// What its failure does, where it was read: `fail_run` where it is left out.
+    /// What its failure does, where it was read: [`OnError::LEFT_OUT`] where it is left out.
     pub(crate) on_error: Option<OnError>,
     /// Its kind, where this build checks it, and its ports where its configuration gives them.
     pub(crate) checked: Option<(Checked, Option<Ports>)>,
@@ -250,16 +246,19 @@ fn workflow_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option
     name
 }
 
-/// Judges what a node, `object` at `at`, says of itself for a reader: its label, text of 120
-/// characters at most, and its description, text.
+/// Judges what a node, `object` at `at`, says of itself for a reader: its label, text of
+/// [`LONGEST_LABEL`] characters at most, and its description, text.
 fn described(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) {
     if let Some(label) = object.get("label") {
         let label = label
             .as_str()
             .filter(|label| label.chars().count() <= LONGEST_LABEL);
         if label.is_none() {
-            let message = "A label is text of 120 characters at most, and this value is not.";
-            findings.add(at.key("label"), message.to_owned());
+            let message = format!(
+                "A label is text of {} characters at most, and this value is not.",
+                grouped(LONGEST_LABEL)
+            );
+            findings.add(at.key("label"), message);
         }
     }
     if let Some(description) = object.get("description") {
@@ -289,15 +288,15 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
     described(findings, at, object);
     let when = optional(findings, at, object, "when", guard);
     read.states_join = object.contains_key("join");
-    let join = findings.one_of(at, object, "join", &JOINS).ok().flatten();
+    let join = findings.one_of(at, object, "join", &joins()).ok().flatten();
     let on_error = findings
-        .one_of(at, object, "on_error", &ON_ERROR)
+        .one_of(at, object, "on_error", &on_errors())
         .ok()
         .flatten();
     read.on_error = if object.contains_key("on_error") {
         on_error
     } else {
-        Some(OnError::FailRun)
+        Some(OnError::LEFT_OUT)
     };
     let Some((kind, version, carried)) = kind else {
         return read;
@@ -336,9 +335,9 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
             version,
             shape,
             ports: ports.into_iter().map(|(port, _)| port).collect(),
-            join: join.unwrap_or(Join::AllSuccess),
+            join: join.unwrap_or(Join::LEFT_OUT),
             when,
-            on_error: on_error.unwrap_or(OnError::FailRun),
+            on_error: on_error.unwrap_or(OnError::LEFT_OUT),
         });
     read.checked = Some((checked, ports));
     read
