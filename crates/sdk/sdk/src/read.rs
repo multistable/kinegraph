@@ -194,7 +194,7 @@ const PAST_UNSIGNED: f64 = 18_446_744_073_709_551_616.0;
 /// The least whole number of 64 bits with a sign, -2 to the 63rd, as a double.
 const LEAST_SIGNED: f64 = -9_223_372_036_854_775_808.0;
 
-/// Returns the whole number of 64 bits that a double is, where it has no fraction and that whole number is exact, so that `1.0` is read as `1` (types §2.6).
+/// Returns the whole number of 64 bits that a double is, where it has no fraction and stands within the range of a whole number of 64 bits, with a sign or with none, so that `1.0` is read as `1` (types §2.6).
 ///
 /// It reads a double past 2^53 too: one with no fraction is a whole number however large, as `1e19` is, and where the text that it was read from named another, the double had already rounded it, since a whole number is exact up to 2^53 alone (types §2.6), so the number read is the double's.
 #[expect(
