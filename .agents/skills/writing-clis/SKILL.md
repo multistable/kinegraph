@@ -1,6 +1,6 @@
 ---
 name: writing-clis
-description: "How a leaf of the program `kinegraph` is written, and a refusal that a caller reads: the line and its exits, reasons and who clears them, how an invocation's words are read, what a leaf declares, bounds and `--out`, next actions, a leaf that stays, and the census. Use before you add or change a leaf, a call of the API, a reason or a refusal, before a page or a guide quotes a `kinegraph` line, and before you change `docs/spec/cli.md`."
+description: "How a leaf of the program `kinegraph` is written, and a refusal that a caller reads: the line and its exits, reasons and who clears them, how an invocation's words are read, what a leaf declares, bounds and `--out`, next actions, a leaf that stays, and the census. Use before you add or change a leaf, a call of the API, a reason or a refusal, before a page or a guide quotes an invocation of `kinegraph`, and before you change `docs/spec/cli.md`."
 ---
 
 # Writing a leaf
@@ -29,7 +29,7 @@ A credential is never an argument: it comes from a variable or a file, and is re
 11. **A leaf that gives one call of the API is named `<context> <call>`,** the context's name, then the call's own name from the API page; a leaf that asks no server keeps its own name, and a leaf that composes says so in its description (§8). There is one leaf for each act, and no second name. Held by a reader. The census's check is *parity*.
 12. **A leaf takes its call's members by their own names:** what it works on is positional, as its template says, and every other member is an option of the member's name, with a hyphen for each underscore (§8). Held by a reader. The census's check is *parity*.
 13. **A call lands with its leaf.** A change that adds a call to the [API page](../../../docs/spec/api.md) adds its leaf to the tree of §8 in the same change, or adds the call to the list of calls that no hand makes (§14), with who makes it. Held by a reader. The census's check is *parity*.
-14. **A leaf lands with the lines that quote it.** A change to a leaf's path, its options or its arguments changes, in the same change, each page, hub and skill that quotes a `kinegraph` line of it, so that every quoted line runs as it is written. Held by a reader.
+14. **A leaf lands with what quotes it.** A change to a leaf's path, its options or its arguments changes, in the same change, each page, hub and skill that quotes an invocation of it, so that every quoted invocation runs as it is written. Held by a reader.
 15. **A screen lands after its leaves.** A screen of the web page shows and does nothing that a leaf does not, and is built once the leaves that it shows are in the tree. Held by a reader.
 16. **A leaf is its entry in the tree and a function.** The entry is what `describe <path>` gives (§7): its path, description, template, parameters, the name of its result's schema, examples, effect, permissions, time limit, whether it asks a server, whether it stays, its events, and its reasons. The function takes the parsed arguments and returns an outcome. A leaf declares the effect of its plain form, and an option that makes the effect stronger declares its own, which the description says. Held by a reader. The census's check is *effects are declared*.
 17. **A leaf that asks a server reaches it through the API alone,** as any other client does, and imports no context; so it can do nothing that another client could not. Where a crate goes is [`architecture`](../architecture/SKILL.md)'s. Held by a reader.
@@ -52,5 +52,5 @@ A credential is never an argument: it comes from a variable or a file, and is re
 - The leaf's entry is in the tree of §8, its effect in the table's column, and its page says what it works on.
 - Each reason that it can meet is in a table of §5 or of the page that states the leaf, with its code, its details and `answers`.
 - Each next action that it gives runs as it is written.
-- Each page and guide that quotes the leaf quotes a line that runs.
+- Each page and guide that quotes an invocation of the leaf quotes one that runs.
 - `cargo xtask verify` passes.
