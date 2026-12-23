@@ -132,12 +132,15 @@ class Desk(ThreadingHTTPServer):
         """Stops holding replies, and waits until each request is answered and judged.
 
         Each held reply is written at once, with no fault, so that a fault of its judging is found
-        before the server's faults are read.
+        before the server's faults are read. The wait lasts the longest hold at most; where a
+        request is still being answered then, the server records a fault that says so, which fails
+        the test. Rust's test server waits on each of its connections with no such limit.
         """
         with self.changed:
             self.stopping = True
             self.changed.notify_all()
-            self.changed.wait_for(lambda: not self.answering, self.longest_hold)
+            if not self.changed.wait_for(lambda: not self.answering, self.longest_hold):
+                self.faults.append("a request was still being answered as the server stopped")
 
 
 class Clerk(BaseHTTPRequestHandler):
@@ -381,7 +384,9 @@ def held(reply: Reply) -> Reply:
 def serving(tls: ssl.SSLContext | None) -> Iterator[Desk]:
     """Serves a test server for as long as the test runs, and then stops it.
 
-    Its stop writes each reply that it holds, and then fails the test with each fault found.
+    Its stop writes each reply that it holds, waits until each request is answered and judged, for
+    its longest hold at most, and then fails the test with each fault found, and with one that
+    says that a request was still being answered where the wait gave up.
     """
     made = Desk(tls)
     # The server looks for its stop each hundredth of a second, so that a test ends at once.

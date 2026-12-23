@@ -3,7 +3,10 @@
 
 These are the twins of the Rust library's `server/desk_judges.rs`. A test whose server found a
 fault fails as the server stops; these tests serve it by hand and stop it, and read the fault that
-it fails with.
+it fails with. Two have no twin, as they hold what only this server does: it judges a reply as it
+writes it, so its stop waits for each request to be answered before it reads the faults, for its
+longest hold at most, where Rust's server judges a reply's bytes before it holds them, and its
+stop joins the thread of each connection.
 """
 
 import http.client
@@ -24,6 +27,7 @@ from desk import (
     answered,
     beat,
     held,
+    late,
     problem,
     serving,
 )
@@ -178,6 +182,66 @@ def test_the_test_server_fails_its_test_with_a_reply_held_past_its_longest_hold(
     assert answered_at >= asked + longest, f"answered {answered_at - asked} s after it was asked"
     with pytest.raises(pytest.fail.Exception, match=re.escape(said)):
         next(made, None)
+
+
+# What the test server says before its faults, where it fails a test.
+FAILED = "the test server was asked or answered out of its schemas: "
+
+
+def test_the_test_server_judges_a_reply_that_it_held_before_it_reads_its_faults() -> None:
+    """A reply held for the stop is judged before the stop reads the server's faults.
+
+    Scenario: the test server holds for its stop a reply to `beat` whose verdict is none of the
+    schema's, written a fifth of a second after the stop wakes it; a beat is asked on a thread of
+    its own, and the server is stopped once it holds the reply.
+
+    Expected behavior:
+    - the beat is answered `200`;
+    - the stop fails the test with the reply's one fault, at `/verdict`.
+    """
+    made = serving(None)
+    desk = next(made)
+    desk.replies.append(held(late(0.2, answered(200, {"verdict": "maybe"}))))
+
+    asked = asked_aside(desk)
+    assert desk.awaited_holds(1, WITHIN), "the beat was not held"
+    with pytest.raises(pytest.fail.Exception) as failed:
+        next(made, None)
+
+    status, _ = asked()
+    assert status == HTTPStatus.OK
+    assert str(failed.value) == (
+        FAILED + "the reply to `beat` does not pass at `/verdict`: "
+        "'maybe' is not valid under any of the given schemas"
+    )
+
+
+def test_the_test_server_fails_its_test_with_a_request_still_answered_past_its_longest_hold() -> (
+    None
+):
+    """A stop that gives up its wait for a request still being answered fails the test.
+
+    Scenario: the test server holds for its stop a reply to `beat` written half a second after the
+    stop wakes it; a beat is asked on a thread of its own, and once the server holds the reply,
+    its longest hold is made a tenth of a second and it is stopped.
+
+    Expected behavior:
+    - the stop fails the test with one fault, which says that a request was still being answered;
+    - the beat is answered `200` all the same.
+    """
+    made = serving(None)
+    desk = next(made)
+    desk.replies.append(held(late(0.5, GO_ON)))
+
+    asked = asked_aside(desk)
+    assert desk.awaited_holds(1, WITHIN), "the beat was not held"
+    desk.holding_at_most(0.1)
+    with pytest.raises(pytest.fail.Exception) as failed:
+        next(made, None)
+
+    assert str(failed.value) == FAILED + "a request was still being answered as the server stopped"
+    status, _ = asked()
+    assert status == HTTPStatus.OK
 
 
 def test_the_test_server_fails_its_test_with_a_body_out_of_the_schema() -> None:
