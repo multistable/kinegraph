@@ -1,4 +1,4 @@
-`crates/sdk/` is the row `sdk`: what a kind's work is written with in Rust ([`crates/map.toml`](../map.toml)). [`crates/AGENTS.md`](../AGENTS.md) holds for it too. Its words are the pages': a manifest's and a lock file's are the [manifest page](../../docs/spec/manifest.md)'s, a failure's the [errors page](../../docs/spec/errors.md)'s, and a job's the [worker page](../../docs/spec/worker.md)'s. The Python package writes the same kinds, and the last rule says what the two share.
+`crates/sdk/` is the row `sdk`: what a kind's work is written with in Rust ([`crates/map.toml`](../map.toml)). [`crates/AGENTS.md`](../AGENTS.md) holds for it too. Its words are the pages': a manifest's and a lock file's are the [manifest page](../../docs/spec/manifest.md)'s, a failure's the [errors page](../../docs/spec/errors.md)'s, and a job's the [worker page](../../docs/spec/worker.md)'s. The Python package writes the same kinds, and a rule that names it says what the two share.
 
 ## Rules
 
@@ -15,12 +15,12 @@
 - **The library holds a filled configuration to its kind's own type and to no schema (worker §2):** the type alone answers for a secret's text. Held by `a_configuration_that_its_type_refuses_fails_the_attempt_with_its_violation`, `a_configuration_is_held_to_what_its_type_reads_and_to_no_keyword_beyond` and `a_configuration_refused_with_its_secret_in_fails_as_violated`.
 - **Every way that an attempt ends gives a body,** each of those that the doc of `Effect::attempt` lists in `crates/sdk/sdk/src/attempt.rs`; a job not in form alone is refused. Held by the tests of `crates/sdk/sdk/tests/sdk/attempts.rs` and `crates/sdk/sdk/tests/sdk/secrets.rs`.
 - **A worker's server is reached as the Python package's `server` reaches it,** by twin tests of the same names, `crates/sdk/sdk/tests/sdk/server/` and `python/kinegraph/tests/server/`, and the library installs nothing for the whole process but what `Worker::run` installs: tokio's handlers of `SIGINT` and `SIGTERM`, for as long as the process lives. The head of `crates/sdk/sdk/src/server.rs` says the ways in which the two differ, each for its reason. Held by the twin tests, and by `a_program_that_installed_another_default_provider_still_connects`.
-- **A worker serves as the Python package's `worker` serves,** by twin tests of the same names, `crates/sdk/sdk/src/worker/tests/` and `crates/sdk/sdk/tests/sdk/worker.rs` against `python/kinegraph/tests/worker/`. A reply to `take` refused whole, and a job not in form, end the worker as a refusal for good does: it stops taking, drops the work that it holds, settles nothing and gives the refusal. The head of `crates/sdk/sdk/src/worker.rs` says the ways in which the two differ, each for its reason. Held by the twin tests.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 
 ## Map
 
 - `crates/sdk/sdk`: `kinegraph-sdk`, the library: `effect` and the kind that it makes, the marks of what a position takes, the failures that a kind states and that a handler gives back, the job, the library's part of an attempt, with its secrets and what it withholds, the worker that carries a program's kinds, gives their lock file and serves them, and the server that a worker is told and calls. Its `Job`, `kinegraph_sdk::Job`, is the job that a handler is handed; `runs::Job` is a job as `take` hands it out.
+- [`crates/sdk/sdk/src/worker/`](sdk/src/worker/AGENTS.md): the worker, with `src/worker.rs` above it, whose rules and words its hub says.
 
 ## Language
 
@@ -38,7 +38,3 @@ Owns:
 - **not an effect**: said of a kind whose manifest cannot be worked out; `NotAnEffect` says why, opening with the kind and naming what is refused and its mend.
 - **not in form**: said of a job handed out whose read of a secret names no position of its configuration that holds null, which is not a job as worker §2 writes it; `NotInForm` refuses it, and nothing of it is filled. A worker ends on it, as the Python package's does, which [`python/AGENTS.md`](../../python/AGENTS.md) reads it for.
 - **not started**: said of a worker that what it is told would refuse a leaf, or whose code gives it no kind or names a number of slots that a `take` cannot ask for, or whose folder of secrets cannot be named; `NotStarted` says why, by the command line's reason. [`python/AGENTS.md`](../../python/AGENTS.md) reads it for the Python package's.
-- **not carried**: said of a worker that gives no lock file, since a kind that it carries is not an effect or it carries two of one kind and version; `NotCarried` says which.
-- **not run**: said of a worker that ended otherwise than at its stop; `NotRun` says why.
-- **not served**: said of a worker whose server refused a call in a way that asking again does not mend, or handed it a job not in form; `NotRun::NotServed` carries the refusal as a leaf says it. [`python/AGENTS.md`](../../python/AGENTS.md) reads it.
-- **slot**: room for one attempt that a worker holds at once, which counts as the laws of `crates/sdk/sdk/src/worker.rs` say; `max_jobs` is how many a worker has. Not graphs' slot, a path in a template, nor conformance's, what asks one call's cases. [`python/AGENTS.md`](../../python/AGENTS.md) reads it.
