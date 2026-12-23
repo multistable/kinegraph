@@ -5,7 +5,7 @@ use std::num::NonZeroU64;
 
 use check::Graph;
 use graphs::KindAndVersion;
-use runs::record::{Open, Run, Status, WrittenBy};
+use runs::record::{Firing, Open, Run, Status, WrittenBy};
 use runs::{Command, Ended, Instant};
 
 use super::{Seen, stamped};
@@ -13,10 +13,11 @@ use crate::Step;
 
 /// Returns the run's own fields after `step`, made at `now`, as the write numbered `next` holds them, of the run whose fields were `before`, or of one that had none where `before` is none.
 ///
-/// What the state holds of the run comes from the state, and what the runner saw from `seen`. Its status is `running` until the step that asks `finish`, which gives how the run ended, `completed`, `failed` or `cancelled`, with `now` as its end; after that it stays as it stood, since nothing is open after a run's end and no step asks `finish` again (machine §5.10).
+/// What the state holds of the run comes from the state, and what the runner saw from `seen`. A job is handed out where the newest attempt that `firings`, the firings after the step, hold of its firing was handed out and has not ended. Its status is `running` until the step that asks `finish`, which gives how the run ended, `completed`, `failed` or `cancelled`, with `now` as its end; after that it stays as it stood, since nothing is open after a run's end and no step asks `finish` again (machine §5.10).
 pub(super) fn written(
     before: Option<&Run>,
     graph: &Graph,
+    firings: &[Firing],
     step: &Step,
     now: Instant,
     seen: &Seen,
@@ -47,7 +48,15 @@ pub(super) fn written(
             tag: job.firing.tag.clone(),
             key: key.clone(),
             kind: KindAndVersion::of(node.kind(), node.version()),
-            handed_out: seen.handed_out.contains(key),
+            handed_out: firings.iter().any(|firing| {
+                firing.node == job.firing.node
+                    && firing.tag == job.firing.tag
+                    && (firing.work.as_ref())
+                        .and_then(|work| work.attempts.last())
+                        .is_some_and(|newest| {
+                            newest.handed_out_at.is_some() && newest.ended_at.is_none()
+                        })
+            }),
         })
     });
     let timers = state.timers.iter().map(|(key, timer)| Open::Timer {

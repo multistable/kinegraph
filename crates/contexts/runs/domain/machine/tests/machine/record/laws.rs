@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What every record of a generated run holds (record §1, §2, §8), over the generated cases of the machine's laws, each run's record worked out after each of its steps from the record before it.
+//! What every record of a generated run holds (record §1, §2, §8), over the generated cases of the machine's laws, each run's record worked out after each of its steps from the record before it, and each attempt that a step asks for handed out at that step's instant.
 
 use super::Definitions;
 use crate::laws::cases::{Case, cases, steps};
 use graphs::{Name, WorkflowName};
-use kinegraph_machine::{Seen, Step, record_after};
+use kinegraph_machine::{Seen, Step, record_after, record_handed_out};
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
-use runs::record::{Firing, Open, Phase, Record, Status};
-use runs::{Instant, Occurrence, State, Tag};
+use runs::record::{Firing, Open, Phase, Record, Status, Worker};
+use runs::{Command, Instant, Occurrence, State, Tag};
 use serde_json::{Value, json};
 
-/// One write of a generated run's record: the occurrence and its instant, the state before the step and the step, and the record before it and after it.
+/// One write of a generated run's record after a step: the occurrence and its instant, the state before the step and the step, and the record before it, after the hand-outs of the step before, and after it.
 struct Write<'c> {
     occurrence: &'c Occurrence,
     at: Instant,
@@ -21,22 +21,22 @@ struct Write<'c> {
     after: Record,
 }
 
-/// Returns what the runner saw of every generated run: the workflow `graph`, with no key and no principal, and every job that the run ever opens handed out.
-fn seen(case: &Case) -> Seen {
-    let handed_out = (steps(&case.graph, &case.occurrences, None).into_iter())
-        .flat_map(|(_, step)| step.state.jobs.into_keys())
-        .collect();
+/// Returns what the runner saw of every generated run: the workflow `graph`, with no key and no principal.
+fn seen() -> Seen {
     Seen {
         workflow: WorkflowName::written("graph").unwrap(),
         key: None,
         started_by: None,
-        handed_out,
     }
 }
 
-/// Returns each write of the record of `case`'s run, after each of its steps, worked out from the record before it.
+/// Returns each write of the record of `case`'s run, after each of its steps, worked out from the record before it; after each, every attempt that the step asked `run` for is handed out at the step's instant to the worker `w1` of the build `b1`, and the next step's record is worked out from the record that the hand-outs gave.
 fn writes(case: &Case) -> Vec<Write<'_>> {
-    let seen = seen(case);
+    let seen = seen();
+    let worker = Worker {
+        name: "w1".to_owned(),
+        build: "b1".to_owned(),
+    };
     let mut before: Option<Record> = None;
     let mut writes = Vec::new();
     for ((state, step), (occurrence, at)) in steps(&case.graph, &case.occurrences, None)
@@ -44,12 +44,19 @@ fn writes(case: &Case) -> Vec<Write<'_>> {
         .zip(&case.occurrences)
     {
         let after = record_after(before.as_ref(), &case.graph, occurrence, *at, &step, &seen);
+        let handed_out =
+            (step.commands.iter()).fold(after.clone(), |record, command| match command {
+                Command::Run(asked) => record_handed_out(&record, &asked.key, Some(&worker), *at),
+                Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => {
+                    record
+                }
+            });
         writes.push(Write {
             occurrence,
             at: *at,
             state,
             step,
-            before: before.replace(after.clone()),
+            before: before.replace(handed_out),
             after,
         });
     }
@@ -184,7 +191,7 @@ fn state_firings(state: &State) -> Vec<Settled<'_>> {
 fn a_record_worked_out_again_from_the_same_step_is_the_same_record() {
     TestRunner::default()
         .run(&cases(), |case| {
-            let seen = seen(&case);
+            let seen = seen();
             let live = writes(&case);
             for write in &live {
                 let again = record_after(
@@ -364,14 +371,14 @@ fn the_parts_at_a_new_number_are_exactly_those_that_changed() {
         .unwrap();
 }
 
-/// What a record wrote of a token, of a firing's start and settling, and of an attempt that ended never changes (law 3, R1).
+/// What a record wrote of a token, of a firing's start and settling, and of an attempt never changes: when it was ready, the worker that took it and when, and all of it once it ended (law 3, R1).
 ///
 /// Scenario: 256 generated cases; each record is compared with the record before it.
 ///
 /// Expected behavior:
 /// - the tokens before are the start of the tokens after, each as it was written;
 /// - a firing that had started before started at the same instant after; one that had settled before is at the same phase after, with the same instants;
-/// - each attempt before is in the firing after, and one that had ended is as it was written.
+/// - each attempt before is in the firing after, with the same `ready_at`, the same `worker` and `handed_out_at` where it had them, and one that had ended is as it was written.
 #[test]
 fn what_a_record_wrote_of_a_token_a_start_or_an_ended_attempt_never_changes() {
     TestRunner::default()
@@ -404,6 +411,13 @@ fn what_a_record_wrote_of_a_token_a_start_or_an_ended_attempt_never_changes() {
                     proptest::prop_assert!(attempts_after.len() >= attempts_before.len());
                     for (was, now) in attempts_before.iter().zip(&attempts_after) {
                         prop_assert_eq!(was.attempt, now.attempt);
+                        prop_assert_eq!(was.ready_at, now.ready_at);
+                        if was.handed_out_at.is_some() {
+                            prop_assert_eq!(
+                                (&was.worker, was.handed_out_at),
+                                (&now.worker, now.handed_out_at)
+                            );
+                        }
                         if was.ended_at.is_some() {
                             prop_assert_eq!(was, now);
                         }

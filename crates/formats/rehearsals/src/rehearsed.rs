@@ -24,7 +24,7 @@ pub enum Rehearsed {
     Ended {
         /// The scenario's name.
         scenario: ScenarioName,
-        /// The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`.
+        /// The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and an attempt at an effect's work ends at its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`.
         record: Record,
         /// Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none.
         differences: Vec<Difference>,
@@ -35,7 +35,7 @@ pub enum Rehearsed {
         scenario: ScenarioName,
         /// The node whose work was asked for.
         node: Name,
-        /// The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`.
+        /// The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and an attempt at an effect's work ends at its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`.
         record: Record,
         /// None, since the rehearsal compared nothing.
         differences: [Difference; 0],
