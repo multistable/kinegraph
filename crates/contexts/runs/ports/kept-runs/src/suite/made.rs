@@ -23,6 +23,8 @@ pub(super) struct Made {
     pub(super) long: StartKey,
     /// The long key without its last character.
     pub(super) shorter: StartKey,
+    /// A key that no start of the suite is kept under.
+    pub(super) unkept: StartKey,
     /// The digest of the revision that every start runs.
     revision: Digest,
     /// The trigger of every start.
@@ -39,6 +41,7 @@ impl Made {
             refunds: WorkflowName::written("refunds")?,
             orders: WorkflowName::written("orders")?,
             key: StartKey::new("order-42".to_owned())?,
+            unkept: StartKey::new("order-43".to_owned())?,
             shorter: StartKey::new(long.chars().take(99_999).collect())?,
             long: StartKey::new(long)?,
             revision: format!("sha256:{}", "a".repeat(64)).parse().ok()?,

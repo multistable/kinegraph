@@ -63,6 +63,8 @@ pub(crate) enum Fault {
     KeyDropped,
     /// It keeps a start of a run that it keeps already, in place of the run's record.
     Replaced,
+    /// Keeps the key of a start whose run is kept already.
+    KeyOfAgain,
     /// It makes the run of a write whose run is not kept.
     AnyRun,
     /// It keys the runs of every space by their ids alone.
@@ -181,6 +183,11 @@ impl Keeping {
             return Ok(Keep::Named(RunId(named.clone())));
         }
         let at = self.run(space, &start.started.run);
+        if self.has(Fault::KeyOfAgain)
+            && let Some(key) = &key
+        {
+            keys.insert(key.clone(), start.started.run.0.clone());
+        }
         if self.runs.lock().unwrap().contains_key(&at) && !self.has(Fault::Replaced) {
             return Err(NotKept::Unavailable);
         }
