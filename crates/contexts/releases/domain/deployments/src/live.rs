@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What is live in a space: at most one revision of each workflow (deployments §1, law D2), each by its workflow and its digest, and, for one read back from what was kept, its texts, unread.
 //!
-//! What a deployment needs of a live revision is its workflow and its digest, and, of one that a revision stated takes the place of, what differs between the two: its document and, for each kind that it names, the digest of that kind's manifest (deployments §6). The check judges none of it again, since the second stage checks only what a deployment states, and this build does not judge the third, which judges what a deployment would leave and will read more of what is live when the check takes it. So a revision kept is read only where a deployment replaces it, by [`make`](crate::make): its document is parsed and is an object that names its workflow, each manifest is parsed and gives its kind and its version, each as a node writes them, and its digest; and the document and the manifests must make the digest that it was kept under, worked out as a revision's is (deployments §1), with no check. Texts that cannot be read so, or that make another digest, are not what was kept, so they are [`Unmade::KeptAstray`]: what mends them is the store or the build, never another deployment.
+//! What a deployment needs of a live revision is its workflow and its digest, and, of one that a revision stated takes the place of, what differs between the two: its document and, for each kind that it names, the digest of that kind's manifest (deployments §6). The check judges none of it again, since the second stage checks only what a deployment states, and this build does not judge the third, which judges what a deployment would leave and will read more of what is live when the check takes it. So a revision kept is read only where a deployment replaces it, by [`make`](crate::make) through [`Kept::read_back`]: its document is parsed and is an object that names its workflow, each manifest is parsed and gives its kind and its version, each as a node writes them, and its digest; and the document and the manifests must make the digest that it was kept under, worked out as a revision's is (deployments §1), with no check. Texts that cannot be read so, or that make another digest, are not what was kept, so they are [`Unmade::KeptAstray`]: what mends them is the store or the build, never another deployment.
 
 use std::collections::BTreeMap;
 
-use check::{digest, named, parse};
-use graphs::{Digest, KindAndVersion, KindName, KindVersion, WorkflowName};
+use graphs::{Digest, WorkflowName};
 use serde_json::{Map, Value};
 
 use crate::deploy::astray;
-use crate::revision::named_by;
 use crate::{Kept, Revision, Unmade};
 
 /// What is live in a space: the live revision of each workflow that has one, by the workflow's name. A workflow that has none is not in it. Two are equal where each workflow has the revision of one digest in both, however each was given.
@@ -136,30 +134,12 @@ impl Compared {
         }
     }
 
-    /// Returns the revision that `kept` holds as what differs compares it, read and not checked; none where its document is not a JSON object that names its workflow, a manifest is not JSON, states no kind or no version in its form, or states the kind and the version of another, or where the texts make another digest than `kept`'s.
+    /// Returns the revision that `kept` holds as what differs compares it, read back and held to its workflow and its digest, and not checked, by [`Kept::read_back`]; none where it gives none.
     fn read(kept: &Kept) -> Option<Self> {
-        let document = parse(&kept.document, None).ok()?;
-        if named(&document).name() != Some(&kept.workflow) {
-            return None;
-        }
-        let (mut kinds, mut named_as) = (BTreeMap::new(), Vec::new());
-        for manifest in &kept.manifests {
-            let manifest = parse(manifest, None).ok()?;
-            let value = manifest.value();
-            let text = |member: &str| value.get(member).and_then(Value::as_str);
-            let kind = text("kind").and_then(KindName::written)?;
-            let version = text("version").and_then(KindVersion::written)?;
-            named_as.push((KindAndVersion::of(&kind, &version), digest(value)));
-            if kinds.insert((kind.0, version.0), digest(value)).is_some() {
-                return None;
-            }
-        }
-        if named_by(&digest(document.value()), named_as) != kept.digest {
-            return None;
-        }
+        let read = kept.read_back()?;
         Some(Self {
-            document: document.value().as_object()?.clone(),
-            kinds,
+            document: read.document,
+            kinds: read.kinds,
         })
     }
 }

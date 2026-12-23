@@ -660,6 +660,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-deploying"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-check",
+ "kinegraph-deployments",
+ "kinegraph-graphs",
+ "kinegraph-kept-deployments",
+ "kinegraph-releases",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-deployments"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -845,9 +859,11 @@ dependencies = [
  "kinegraph-machine",
  "kinegraph-output",
  "kinegraph-pointer",
+ "kinegraph-predicate",
  "kinegraph-rehearsals",
  "kinegraph-runs",
  "kinegraph-validator",
+ "proptest",
  "serde_json",
 ]
 

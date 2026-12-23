@@ -11,7 +11,8 @@
 //! missing is compared as null; [`Test::Exists`] and [`Test::IsNull`] tell the two apart.
 //! A subject of any type may be tested: a test that takes a type is false of a subject of
 //! another, as an ordering is of a boolean, and the test that negates it is then true, as
-//! `NotContains` is of a number.
+//! `NotContains` is of a number. [`equal`] is that one equality of two values, for a
+//! caller that compares two values with no predicate.
 
 mod equal;
 mod pattern;
@@ -19,6 +20,7 @@ mod predicate;
 mod refusal;
 mod test;
 
+pub use equal::equal;
 pub use pattern::Pattern;
 pub use predicate::Predicate;
 pub use refusal::{Bounds, Refusal};

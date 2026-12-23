@@ -12,22 +12,28 @@ use crate::pointer;
 
 /// A run that ends is rehearsed to its end, as the run that scenario §1 states: the id `rehearsal`, the revision that its document and its manifests make, `rehearsal` as who started it, the instant at which the scenario starts it, and the clock moved to each instant at which something is due, so a wait of 30 days passes in one move (scenario §1, §4, §6).
 ///
-/// Scenario: `thin` is rehearsed with 5 cents, so its switch makes `small` active and the run waits 30 days, once with no `at` and once with an `at`.
+/// Scenario: `thin` is rehearsed with 5 cents, so its switch makes `small` active and the run waits 30 days, once with no `at` and once with the `at` `2026-12-21T09:30:00+00:00`.
 ///
 /// Expected behavior:
-/// - the rehearsal stops as `ended`, with no difference, and the record's run is `rehearsal`, of the revision's digest, started by `rehearsal` at the scenario's `at`, or at `2000-01-01T00:00:00Z` where it names none;
+/// - the rehearsal stops as `ended`, with no difference, and the record's run is `rehearsal`, of the revision's digest, started by `rehearsal` at the scenario's `at`, written `2026-12-21T09:30:00Z`, or at `2000-01-01T00:00:00Z` where it names none;
 /// - the run completed 30 days after it started, with its output, and its tokens are the start's, the transform's, the switch's on `small` and the wait's, in that order.
 #[test]
 fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
-    for (name, started, ended) in [
-        ("small", START, "2000-01-31T00:00:00Z"),
+    for (name, at, started, ended) in [
+        ("small", None, START, "2000-01-31T00:00:00Z"),
         (
             "small, at an instant",
+            Some("2026-12-21T09:30:00+00:00"),
             "2026-12-21T09:30:00Z",
             "2027-01-20T09:30:00Z",
         ),
     ] {
         let fitted = fitted(name);
+        assert_eq!(
+            fitted.scenario.at,
+            at.map(|at| at.parse().unwrap()),
+            "{name}"
+        );
         let rehearsed = rehearse(&fitted).unwrap();
         let Rehearsed::Ended {
             scenario: _,
@@ -152,14 +158,13 @@ fn a_status_that_is_not_the_one_expected_is_a_difference() {
     }
 }
 
-/// What this build does not carry out is answered once the start is judged, once and whole, and nothing after the start is applied: what the machine refuses of the graph at the start, then each arrival, which the machine takes none of yet, then an expectation of `tokens` that holds an entry, since no token is compared yet. An expectation of `tokens` with no entry has nothing to compare, and is rehearsed. A start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared.
+/// What this build does not carry out is answered once the start is judged, once and whole, and nothing after the start is applied: what the machine refuses of the graph at the start, then each arrival, which the machine takes none of yet. An expectation of a token is no such thing. A start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared.
 ///
-/// Scenario: a start and two waits after it are rehearsed, the edge to the second holding a guard, with two arrivals, a request to stop and another after 5 seconds, and an expectation of a token of `a`; then the two waits with no guard, no arrival and an expectation of `tokens` that holds none; then `thin` with no event, so its start is refused, with an arrival and an expectation of a token of `shape`.
+/// Scenario: a start and two waits after it are rehearsed, the edge to the second holding a guard, with two arrivals, a request to stop and another after 5 seconds, and an expectation of a token of `a`; then `thin` with no event, so its start is refused, with an arrival and an expectation of a token of `shape`.
 ///
 /// Expected behavior:
-/// - the first is not carried out, for the edge's guard, then the arrival at `/arrivals/0` and the one at `/arrivals/1`, then the expectation at `/expect/tokens`;
-/// - the second is rehearsed, and stops as `ended`;
-/// - the third stops as `refused` at `input`, with no difference.
+/// - the first is not carried out, for the edge's guard, then the arrival at `/arrivals/0` and the one at `/arrivals/1`, and for nothing more;
+/// - the second stops as `refused` at `input`, with no difference.
 #[test]
 fn what_this_build_does_not_carry_out_is_answered_whole() {
     let Err(NotRehearsed::NotCarriedOut(things)) = rehearsed("a guard, two arrivals and a token")
@@ -177,24 +182,8 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
     ));
     assert_eq!(
         things.get(1..),
-        Some(
-            &[
-                arrival("/arrivals/0"),
-                arrival("/arrivals/1"),
-                Uncarried::Tokens {
-                    at: pointer("/expect/tokens")
-                }
-            ][..]
-        )
+        Some(&[arrival("/arrivals/0"), arrival("/arrivals/1")][..])
     );
-    assert!(matches!(
-        rehearsed("no token expected"),
-        Ok(Rehearsed::Ended {
-            scenario: _,
-            record: _,
-            differences: _,
-        })
-    ));
     let refused = rehearsed("no event, an arrival and a token");
     let Ok(Rehearsed::Refused {
         scenario: _,
