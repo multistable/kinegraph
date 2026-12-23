@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A leaf's description: what `kinegraph describe <path>` gives under `leaf`, and `<path> --help` too (command line §7).
 //!
-//! It is made by [`LeafDescription::new`] alone, from its [`Leaf`], and holds what the page asks of each field. Its path is lower-case words of letters, digits and hyphens, one space apart; it has at most three examples; an option that states an effect of its own, as `x-effect` in its schema in `parameters`, states one of the three, and more than the leaf's. Whether the leaf asks a server, and whether it stays, are each a closed sum, [`Asks`] and [`Lasting`], so a leaf that asks no server holds no permission, a leaf that stays holds no time limit, and one that does not stay holds no events. A leaf that stays gives no result, since it writes events and never a result's line, so `result` is the schema's name of a leaf that does not stay, which [`ResultSchema::of`] takes from a [`LeafResult`] alone. The schema of a description states the two sums too: a leaf that stays states its events and neither a result nor a time limit, one that does not stay states those two and no events, and one that asks no server states no permission. That the fields are §7's is held by `a_leafs_fields_are_section_7s`.
+//! It is made by [`LeafDescription::new`] alone, from its [`Leaf`], and holds what the page asks of each field. Its path is lower-case words of letters, digits and hyphens, one space apart; it has at most three examples, and none of a leaf whose effect is `destructive` holds `--yes`; an option that states an effect of its own, as `x-effect` in its schema in `parameters`, states one of the three, and more than the leaf's, and `out` states none, since it writes a file of the caller's and changes no effect. Whether the leaf asks a server, and whether it stays, are each a closed sum, [`Asks`] and [`Lasting`], so a leaf that asks no server holds no permission, a leaf that stays holds no time limit, and one that does not stay holds no events. A leaf that stays gives no result, since it writes events and never a result's line, so `result` is the schema's name of a leaf that does not stay, which [`ResultSchema::of`] takes from a [`LeafResult`] alone. The schema of a description states the two sums too: a leaf that stays states its events and neither a result nor a time limit, one that does not stay states those two and no events, and one that asks no server states no permission. That the fields are §7's is held by `a_leafs_fields_are_section_7s`.
 
 use std::borrow::Cow;
 use std::num::NonZeroU32;
@@ -103,8 +103,10 @@ pub enum NotALeaf {
     Examples,
     /// It stays, and does not write both `ready` and `end`.
     Events,
-    /// The option, by its name, states an effect of its own that is none of the three, or no more than the leaf's.
+    /// The option, by its name, states an effect of its own that is none of the three, or no more than the leaf's; or it is `out`, which writes a file of the caller's and changes no effect, and states one.
     OptionEffect(String),
+    /// An example of a leaf whose effect is `destructive` holds `--yes`.
+    ExampleConfirms,
 }
 
 impl std::fmt::Display for NotALeaf {
@@ -117,8 +119,10 @@ impl std::fmt::Display for NotALeaf {
             Self::Events => formatter.write_str("a leaf that stays writes `ready` and `end`"),
             Self::OptionEffect(option) => write!(
                 formatter,
-                "the option `{option}` states an effect that is none of the three, or no more than the leaf's"
+                "the option `{option}` states an effect that is none of the three, or no more than the leaf's, or is `out`, which writes a file of the caller's and changes no effect"
             ),
+            Self::ExampleConfirms => formatter
+                .write_str("an example of a leaf whose effect is `destructive` holds `--yes`"),
         }
     }
 }
@@ -140,6 +144,11 @@ impl LeafDescription {
         }
         if leaf.examples.len() > EXAMPLES {
             return Err(NotALeaf::Examples);
+        }
+        if leaf.effect == Effect::Destructive
+            && leaf.examples.iter().any(|example| confirms(example))
+        {
+            return Err(NotALeaf::ExampleConfirms);
         }
         match &leaf.lasting {
             Lasting::Stays { events }
@@ -177,7 +186,12 @@ fn is_path(path: &str) -> bool {
         })
 }
 
-/// Returns the first option of `parameters` whose schema states an effect of its own that is none of the three, or no more than `effect`.
+/// Returns whether `example` holds `--yes` among its words.
+fn confirms(example: &str) -> bool {
+    example.split(' ').any(|word| word == "--yes")
+}
+
+/// Returns the first option of `parameters` whose schema states an effect of its own that is none of the three, or no more than `effect`, or that is `out`, which writes a file of the caller's and changes no effect (command line §7).
 fn an_option_doing_no_more(parameters: &Map<String, Value>, effect: Effect) -> Option<String> {
     let options = parameters.get("properties").and_then(Value::as_object)?;
     options.iter().find_map(|(name, schema)| {
@@ -186,7 +200,7 @@ fn an_option_doing_no_more(parameters: &Map<String, Value>, effect: Effect) -> O
             .as_str()
             .and_then(Effect::named)
             .is_some_and(|stated| stated > effect);
-        (!more).then(|| name.clone())
+        (name == "out" || !more).then(|| name.clone())
     })
 }
 

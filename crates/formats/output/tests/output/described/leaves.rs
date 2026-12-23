@@ -25,13 +25,13 @@ const SCHEMA: &str = "contracts/schemas/leaf.v1.json";
 /// The fields of the program's table that the program's description does not hold yet: they join it with the server that answers them.
 const NOT_YET: [&str; 4] = ["editions", "store", "leaves", "options"];
 
-/// Returns `access whoami`, a leaf that asks a server and finishes, with every field that such a leaf holds.
+/// Returns `access whoami`, a leaf that asks a server and finishes, with every field that such a leaf holds: among its options, `out`, which states no effect, and `watch`, which does more than the leaf.
 fn whoami() -> Leaf {
     Leaf {
         path: "access whoami".to_owned(),
         description: "Say who the credential is, and its role in each space.".to_owned(),
         template: "kinegraph access whoami".to_owned(),
-        parameters: json!({"type": "object", "properties": {"out": {"type": "string", "x-effect": "write"}}})
+        parameters: json!({"type": "object", "properties": {"out": {"type": "string"}, "watch": {"type": "boolean", "x-effect": "write"}}})
             .as_object()
             .cloned()
             .unwrap(),
@@ -186,14 +186,14 @@ fn the_programs_fields_are_section_7s() {
 
 /// A leaf's description is made only as §7 says of each field.
 ///
-/// Scenario: a leaf is given, one fault at a time, a path with a capital letter, a path with two spaces, four examples, events without `end` though it stays, an option whose `x-effect` is `read` on a leaf whose effect is `read`, and an option whose `x-effect` is no effect.
+/// Scenario: a leaf is given, one fault at a time, a path with a capital letter, a path with two spaces, four examples, events without `end` though it stays, an option whose `x-effect` is `read` on a leaf whose effect is `read`, an option whose `x-effect` is no effect, an option `out` that states `write`, and the effect `destructive` with an example that holds `--yes`.
 ///
 /// Expected behavior:
 /// - each is refused, for its own fault;
 /// - the effects are §7's three, from the least to the most, and its row names `x-effect` as the keyword of an option's own.
 #[test]
 fn a_leaf_is_made_only_as_section_7_says() {
-    let faults: [(Fault, NotALeaf); 6] = [
+    let faults: [(Fault, NotALeaf); 8] = [
         (
             |leaf| leaf.path = "access Whoami".to_owned(),
             NotALeaf::Path,
@@ -221,6 +221,21 @@ fn a_leaf_is_made_only_as_section_7_says() {
         (
             |leaf| leaf.parameters = option_of("signal"),
             NotALeaf::OptionEffect("to".to_owned()),
+        ),
+        (
+            |leaf| {
+                let out = json!({"properties": {"out": {"type": "string", "x-effect": "write"}}});
+                leaf.parameters = out.as_object().cloned().unwrap();
+            },
+            NotALeaf::OptionEffect("out".to_owned()),
+        ),
+        (
+            |leaf| {
+                leaf.effect = Effect::Destructive;
+                leaf.parameters = Map::new();
+                leaf.examples = vec!["kinegraph runs delete r1 --yes".to_owned()];
+            },
+            NotALeaf::ExampleConfirms,
         ),
     ];
 
