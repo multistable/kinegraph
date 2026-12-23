@@ -27,10 +27,6 @@ const RETRY: [&str; 6] = [
     "hold_seconds",
 ];
 
-/// The most attempts, and the longest attempt in seconds: the most that the format's count of
-/// 32 bits holds.
-const MOST_COUNT: f64 = 4_294_967_295.0;
-
 /// Returns whether a value is of a field's form.
 type Fits = fn(&Value) -> bool;
 
@@ -43,6 +39,7 @@ pub(crate) fn retry<'v>(
     retry: &'v Value,
 ) -> Option<&'v Map<String, Value>> {
     let retry = findings.object(at, retry, Object::Retry, &RETRY).ok()?;
+    let attempts = format!("a whole number from 1 to {}", grouped(u32::MAX));
     let hold = format!(
         "a whole number of seconds from {} to {}",
         grouped(LEAST_HOLD_SECONDS),
@@ -51,8 +48,8 @@ pub(crate) fn retry<'v>(
     let forms: [(&str, Fits, &str); 4] = [
         (
             "attempts",
-            |value| whole(value, 1.0, MOST_COUNT),
-            "a whole number from 1 to 4,294,967,295",
+            |value| whole(value, 1.0, f64::from(u32::MAX)),
+            attempts.as_str(),
         ),
         (
             "first_seconds",
@@ -89,12 +86,15 @@ pub(crate) fn retry<'v>(
 }
 
 /// Judges `timeout_seconds`, at `at`: a whole number of seconds of 1 or more (document §2),
-/// which the format's count holds.
+/// which the format's count of 32 bits holds, so at most `u32::MAX`.
 pub(crate) fn timeout(findings: &mut Findings, at: &Pointer, timeout: &Value) {
-    if !whole(timeout, 1.0, MOST_COUNT) {
-        let message = "\"timeout_seconds\" is a whole number of seconds from 1 to 4,294,967,295, \
-                       and this value is not one.";
-        findings.add(at.clone(), message.to_owned());
+    if !whole(timeout, 1.0, f64::from(u32::MAX)) {
+        let message = format!(
+            "\"timeout_seconds\" is a whole number of seconds from 1 to {}, and this value is not \
+             one.",
+            grouped(u32::MAX)
+        );
+        findings.add(at.clone(), message);
     }
 }
 
@@ -185,7 +185,7 @@ fn field<T>(
     reason = "a whole number from 0 to the most that 32 bits hold is a u32 exactly"
 )]
 fn count(value: &Value) -> Option<u32> {
-    whole(value, 0.0, MOST_COUNT).then(|| value.as_f64().map(|count| count as u32))?
+    whole(value, 0.0, f64::from(u32::MAX)).then(|| value.as_f64().map(|count| count as u32))?
 }
 
 /// Returns `value` as a count of 1 or more, which the check proves of `attempts` and
