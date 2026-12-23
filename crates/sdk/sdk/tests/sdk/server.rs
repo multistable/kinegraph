@@ -12,6 +12,6 @@ use kinegraph_sdk::{Answered, Context, Refused, Server};
 use runs::BeatReply;
 
 /// Returns what the server answers to one `beat`, on a runtime of its own.
-pub(crate) fn beat(at: &Server, hold_seconds: u32) -> Result<Answered<BeatReply>, Refused> {
-    ran(at.call(Context::Runs, "beat", &beat_body(), hold_seconds))
+pub(crate) fn beat(at: &Server, wait_seconds: u32) -> Result<Answered<BeatReply>, Refused> {
+    ran(at.call(Context::Runs, "beat", &beat_body(), wait_seconds))
 }

@@ -234,7 +234,7 @@ class Server:
         body: Model | dict[str, JsonValue],
         reply: type[ReplyT] | TypeAdapter[ReplyT],
         *,
-        hold_seconds: int = 0,
+        wait_seconds: int = 0,
     ) -> Answered[ReplyT] | Refused:
         """Returns what the server answers to one call: the call's reply, or the refusal.
 
@@ -244,7 +244,7 @@ class Server:
         was withheld from it, and which the engine judges. `reply` reads the call's reply: its
         model, or an adapter of the models of which it is one; a member that the model does not
         know is read past, at any depth, whatever the model says of such members (API §9).
-        `hold_seconds` is how long the call asks the server to hold it (API §6), beyond which a
+        `wait_seconds` is how long the call asks the server to hold it (API §6), beyond which a
         reply is waited for 60 seconds.
         """
         path = f"/v1/spaces/{quote(self.space, safe='')}/{context}/{name}"
@@ -252,7 +252,7 @@ class Server:
             written = body.written()
         else:
             written = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
-        exchanged = await self._exchanged(path, written.encode(), hold_seconds)
+        exchanged = await self._exchanged(path, written.encode(), wait_seconds)
         if isinstance(exchanged, Refused):
             return exchanged
         status, headers, given = exchanged
@@ -282,10 +282,10 @@ class Server:
         )
 
     async def _exchanged(
-        self, path: str, content: bytes, hold_seconds: int
+        self, path: str, content: bytes, wait_seconds: int
     ) -> tuple[int, http.client.HTTPMessage, bytes] | Refused:
         """Returns the reply's status, headers and body, or the refusal where no reply came."""
-        patience = hold_seconds + _REPLY_SECONDS
+        patience = wait_seconds + _REPLY_SECONDS
         try:
             async with asyncio.timeout(patience):
                 return await self._exchange(path, content)
