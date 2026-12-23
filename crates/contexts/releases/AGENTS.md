@@ -23,13 +23,14 @@
 ## Map
 
 - `ports/kept-deployments`: the port by which releases keeps the deployments of each space and the revisions that they made live, and reads back what is live, a revision by its digest and the space's workflows; the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
+- [`infrastructure/releases-sqlite`](infrastructure/releases-sqlite/AGENTS.md): releases' tables in SQLite, the move that makes them, and the adapter of `ports/kept-deployments` and of access's `deployed-spaces`, with the rules of its own hub.
 - `domain/deployments`: what a deployment refuses, by its first two stages (deployments §3, §8), and what it makes: the revisions that it states, each a checked graph with its manifests and named by its digest, made live over what is live in a space, with the changes that it makes and what differs in each (deployments §1, §5, §6).
 
 ## Language
 
 Owns the words that [its page](../../../docs/spec/releases.md) lists, each as the page that it names defines it.
 
-Reads from below: a space's name, from access's format; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's name, a kind with its version, a digest and a finding, from graphs' format; the refusal and its reasons, a change and what differs in it, from releases' format.
+Reads from below: a space's name, from access's format; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's id, a kind with its version, a digest and a finding, from graphs' format; the refusal and its reasons, a change and what differs in it, from releases' format. A database's move, the [versions](../../../docs/spec/versions.md) page's word (§3), from `crates/utils/sqlite`.
 
 What it never says, and what it says at a boundary instead, are its page's.
 
@@ -38,4 +39,5 @@ What it never says, and what it says at a boundary instead, are its page's.
 ```sh
 cargo test --package kinegraph-deployments  # what a deployment refuses and makes, and the laws D3 and D5
 cargo test --package kinegraph-kept-deployments  # the port's suite, against an adapter that keeps to it and each fault
+cargo test --package kinegraph-releases-sqlite  # both ports' suites over SQLite, the one step of a keep, and its tables
 ```
