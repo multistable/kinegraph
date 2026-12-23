@@ -105,7 +105,7 @@ A rehearsal starts no run for a call, so it shows none of the four ways in which
 
 A `tag` is written as a record writes one (record §2.2), and is the root tag where left out.
 
-The rehearsal gives the machine the occurrence that the call would record: `message`, `answered` or `hold_answered`, or `stop_requested`. The run judges it as it judges any, and the rehearsal's result says what the call would have been answered (§6). So an arrival may be one that the run refuses: a message that does not pass its receive's schema, a second message with one id, an answer to an approval that is not open.
+The rehearsal gives the machine the occurrence that the call would record: `message`, `answered` or `hold_answered`, or `stop_requested`. The run judges it as it judges any, and what the rehearsal gives says what the call would have been answered (§6). So an arrival may be one that the run refuses: a message that does not pass its receive's schema, a second message with one id, an answer to an approval that is not open.
 
 An approval that no arrival answers waits until its window ends, and its node closes on `timed_out`. A message for a process gets its verdict as any does (machine §5.8), and one that is admitted is taken by no turn (§4).
 
