@@ -107,8 +107,10 @@ pub(super) fn said(expected: &dyn Expected) -> String {
 ///
 /// So what of a kind's code `expected` can hold is this, and nothing else:
 /// - in serde's shapes, a type's, a variant's, a tag's or a content's name, where it is an identifier or identifiers joined by `::`;
+/// - in serde's shapes, a count of digits alone, which `serde_derive` writes of the type and a reader written by hand can write too, though it be the number that the reader refused;
 /// - an identifier that a reader written by hand writes into one of serde's shapes, which the judge cannot tell from a name, though it be the value that the reader refused;
-/// - through `unknown_field` and `unknown_variant`, which do not pass here, the names of the type's fields or variants as the type writes them, whatever their characters.
+/// - through `unknown_field` and `unknown_variant`, which do not pass here, the names of the type's fields or variants as the type writes them, whatever their characters;
+/// - a text that a reader written by hand gives and that is whole one of serde's own words, which holds nothing of a value.
 ///
 /// Every other text that a reader written by hand gives is said in the library's own words.
 fn serdes_own(text: &str) -> bool {

@@ -356,6 +356,53 @@ enum Dashed {
     One(u32),
 }
 
+/// A measure, whose reader written by hand refuses a number by writing it into serde's shape of a length, and a text in one of serde's own words.
+#[derive(Debug)]
+struct Measure;
+
+impl<'de> Deserialize<'de> for Measure {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match Value::deserialize(deserializer)? {
+            Value::Number(number) => {
+                let length = format!("an array of length {number}");
+                let found = serde::de::Unexpected::Other("number");
+                Err(serde::de::Error::invalid_value(found, &length.as_str()))
+            }
+            Value::Null
+            | Value::Bool(_)
+            | Value::String(_)
+            | Value::Array(_)
+            | Value::Object(_) => Err(serde::de::Error::invalid_type(
+                serde::de::Unexpected::Other("value"),
+                &"a boolean",
+            )),
+        }
+    }
+}
+
+/// What a reader written by hand writes in serde's shapes is kept: a count of digits, though it be the number that the reader refused, and a text that is whole one of serde's own words, as the doc of `serdes_own` says.
+///
+/// Scenario: a measure, whose reader written by hand refuses a number by writing it into serde's shape of a length and a text in serde's words for a boolean, is given `4242`, then `"x"`.
+///
+/// Expected behavior:
+/// - the first is said as `an array of length 4242`, which holds the number refused;
+/// - the second as `a boolean`.
+#[test]
+fn what_a_reader_written_by_hand_writes_in_serdes_shapes_is_kept() {
+    let said = [
+        expected::<Measure>(&json!(4242)),
+        expected::<Measure>(&json!("x")),
+    ];
+
+    assert_eq!(
+        said,
+        [
+            Some("an array of length 4242".to_owned()),
+            Some("a boolean".to_owned())
+        ]
+    );
+}
+
 /// A text of serde's shape keeps a name only where it is an identifier, or identifiers joined by `::`, and a count only where it is digits; every other text, a reader's written by hand among them, is said in the library's own words.
 ///
 /// Scenario: what was expected is said of texts of serde's shapes with a type's name, a variant's, a tag's or a count in them, and of texts that a reader written by hand could give: its own words, a name with a space or punctuation, a count in words or with a letter, a shape with nothing where its name stands, a nonzero number that serde does not read as one, and a text that may be a value; then an adjacently tagged enum whose tag, `type-name`, is no identifier is given a key more than its tag and its content.
