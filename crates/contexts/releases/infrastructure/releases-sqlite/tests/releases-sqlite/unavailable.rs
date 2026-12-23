@@ -1,15 +1,55 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Where SQLite fails a call for any cause but what the database holds, the call answers that it is unavailable, and nothing is kept: a keep, where another connection holds the write lock past the busy time, where SQLite refuses one of its writes after others, where a workflow's name is not of its form, or where the space's last number is the largest, after which there is none. No test makes a read wait: in the write-ahead log a writer does not stop a reader, and no other connection can take the database for itself alone while the adapter's is open.
+//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a keep then keeps nothing: each call, where SQLite interrupts it; a keep, where another connection holds the write lock past the busy time, or where SQLite refuses one of its writes after others. A keep answers so too where the adapter refuses it itself: where a workflow's name is not of its form, or where the space's last number is the largest, after which there is none.
 
-use std::num::NonZeroU32;
+use std::collections::BTreeSet;
+use std::num::{NonZeroU8, NonZeroU32};
 
 use access::Space;
 use at_once::at_once;
-use kept_deployments::{KeptDeployments, LiveKept, NotKept};
+use deployed_spaces::DeployedSpaces;
+use kept_deployments::{KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
 
 use crate::files::{connection, database, over, revision};
 use crate::shared::{HASTY, PATIENT};
+
+/// Each call that SQLite interrupts answers that it is unavailable, and access's port that the spaces are unavailable.
+///
+/// Scenario: on a database in which one deployment of `orders` was kept in `shop`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first step; it is asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
+///
+/// Expected behavior:
+/// - each of the three reads of the port answers that it is unavailable, and the keep so too;
+/// - the spaces are unavailable.
+#[test]
+fn each_call_that_sqlite_interrupts_is_unavailable() {
+    let path = database("interrupted");
+    let space: Space = "shop".parse().unwrap();
+    let made = revision("orders", 1, "{}", &["{}"]);
+    at_once(Tables::new(connection(&path, PATIENT)).keep(&space, &over(0, &[&made])))
+        .unwrap()
+        .unwrap();
+    let mut own = connection(&path, PATIENT);
+    own.progress_handler(1, Some(|| true)).unwrap();
+    let tables = Tables::new(own);
+    let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
+
+    assert_eq!(
+        (
+            at_once(tables.live(&space)),
+            at_once(tables.revisions(&space, &asked)),
+            at_once(tables.workflows(&space, None, NonZeroU8::MAX)),
+            at_once(tables.spaces()),
+            at_once(tables.keep(&space, &over(1, &[]))),
+        ),
+        (
+            Some(Err(NotRead::Unavailable)),
+            Some(Err(NotRead::Unavailable)),
+            Some(Err(NotRead::Unavailable)),
+            Some(Err(deployed_spaces::Unavailable)),
+            Some(Err(NotKept::Unavailable)),
+        )
+    );
+}
 
 /// A keep that waits past its busy time for the write lock is unavailable, keeps nothing, and the reads answer meanwhile.
 ///
