@@ -103,7 +103,14 @@ pub(super) fn said(expected: &dyn Expected) -> String {
 
 /// Returns whether a text has a shape that serde's own readers, `serde_derive` or this library's reader write.
 ///
-/// A shape holds a name only where `serde_derive` or serde writes a type's or a variant's name, or a tag's, and there the name must be a Rust identifier of letters, digits and `_`, or such identifiers joined by `::`; it holds a number only where serde writes a length or a count, and there the number must be digits alone. So the only word of a kind's code that `expected` can hold is the name of a type, which `serde_derive` writes of the code's own identifiers: a text that a reader written by hand gives is kept only where it has one of these shapes, and then all of it that is not serde's words is identifiers or digits. A value that such a reader wrote into a shape is kept only where the value is itself an identifier, of no space and no punctuation; the rest is said in the library's own words.
+/// A shape holds a name only where `serde_derive` or serde writes a type's, a variant's, a tag's or a content's name, and there the name must be a Rust identifier of ASCII letters, digits and `_`, or such identifiers joined by `::`; it holds a number only where serde writes a length or a count, and there the number must be digits alone.
+///
+/// So what of a kind's code `expected` can hold is this, and nothing else:
+/// - in serde's shapes, a type's, a variant's, a tag's or a content's name, where it is an identifier or identifiers joined by `::`;
+/// - an identifier that a reader written by hand writes into one of serde's shapes, which the judge cannot tell from a name, though it be the value that the reader refused;
+/// - through `unknown_field` and `unknown_variant`, which do not pass here, the names of the type's fields or variants as the type writes them, whatever their characters.
+///
+/// Every other text that a reader written by hand gives is said in the library's own words.
 fn serdes_own(text: &str) -> bool {
     WORDS.contains(&text)
         || NUMBERS.contains(&text)

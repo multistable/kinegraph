@@ -201,7 +201,7 @@ fn positions(
 
 /// A violation's position is where the fault was planted, and no text of it holds the value that was planted.
 ///
-/// Scenario: 256 generated shelves, whose names hold `/` and `~`, each with a long text planted at one of its positions that holds a count, an item, an enum's variant, a character, a list of fixed length or a tag whose reader written by hand refuses it with the text it found, at any depth, in a list or under a name.
+/// Scenario: 256 generated shelves, whose names hold `/` and `~`, each with a long text planted at one of its positions that holds a count, an item, an enum's variant, a character, a list of fixed length or a tag whose reader written by hand refuses it in words of its own, at any depth, in a list or under a name.
 ///
 /// Expected behavior:
 /// - the attempt fails with `config.violated`, at the position planted, expecting what that position takes, or at a tag a value that the type's own reader takes, since the words of a tag's reader are its own, and finding a string;
