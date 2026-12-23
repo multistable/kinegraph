@@ -12,24 +12,36 @@ use super::fixtures::{
 
 /// Each attempt is answered from the node's stand-in by its number, an attempt past the list's end by its last, at the instant from which it may start, so a wait before another attempt passes on the held clock; and the record hands out no job: an attempt ends at the instant from which it may start (scenario §2, §4, §6).
 ///
-/// Scenario: `thin` is rehearsed with 500 cents, so `refund` is asked for, whose retry makes 3 attempts with a first wait of 1.5 seconds that doubles: once with the stand-in `shop.busy`, that another attempt could help, then an output; once with `shop.busy` alone.
+/// Scenario: `thin` is rehearsed with 500 cents, so `refund` is asked for, whose retry makes 3 attempts with a first wait of 1.5 seconds that doubles: once with the stand-in `shop.busy`, that another attempt could help, then an output; once with `shop.refused`, saying the same, then `shop.busy`.
 ///
 /// Expected behavior:
-/// - the first run completes after two attempts, which ended at its start and 1.5 seconds later, the second with no failure;
-/// - the second run fails after three attempts, each `shop.busy`, which ended at its start, 1.5 seconds later and 4.5 seconds later.
+/// - the first run completes after two attempts, which ended at its start and 1.5 seconds later, the first `shop.busy` and the second with no failure;
+/// - the second run fails after three attempts, `shop.refused`, `shop.busy` and `shop.busy`, which ended at its start, 1.5 seconds later and 4.5 seconds later.
 #[test]
 fn an_attempt_is_answered_by_its_number_and_past_the_list_by_its_last() {
     let busy = json!({"error": {"type": "shop.busy", "message": "The desk is closed.", "retryable": true}});
-    for (answers, status, ended) in [
+    let refused = json!({"error": {
+        "type": "shop.refused",
+        "message": "The desk refused the refund.",
+        "retryable": true,
+        "details": {"reason": "late"}
+    }});
+    for (answers, status, ended, failed) in [
         (
             json!([busy, {"output": {"refund_id": "r1"}}]),
             "completed",
             vec![START, "2000-01-01T00:00:01.5Z"],
+            vec![json!("shop.busy"), Value::Null],
         ),
         (
-            json!([busy]),
+            json!([refused, busy]),
             "failed",
             vec![START, "2000-01-01T00:00:01.5Z", "2000-01-01T00:00:04.5Z"],
+            vec![
+                json!("shop.refused"),
+                json!("shop.busy"),
+                json!("shop.busy"),
+            ],
         ),
     ] {
         let record = record_of(&rehearsed(&json!({
@@ -38,23 +50,21 @@ fn an_attempt_is_answered_by_its_number_and_past_the_list_by_its_last() {
         })));
         assert_eq!(record["run"]["status"], status);
         let attempts = attempts(&record, "refund");
-        assert_eq!(
+        let read = |field: &str, inner: Option<&str>| {
             (attempts.iter())
-                .map(|attempt| attempt["ended_at"].clone())
-                .collect::<Vec<_>>(),
+                .map(|attempt| {
+                    inner.map_or_else(
+                        || attempt[field].clone(),
+                        |inner| attempt[field][inner].clone(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            read("ended_at", None),
             ended.into_iter().map(Value::from).collect::<Vec<_>>()
         );
-        let failed = (attempts.iter())
-            .map(|attempt| attempt["failure"]["type"].clone())
-            .collect::<Vec<_>>();
-        assert_eq!(
-            failed.last(),
-            Some(if status == "completed" {
-                &Value::Null
-            } else {
-                &busy["error"]["type"]
-            })
-        );
+        assert_eq!(read("failure", Some("type")), failed);
     }
 }
 
