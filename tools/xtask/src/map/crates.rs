@@ -105,7 +105,7 @@ impl Map {
         }
     }
 
-    /// Returns the faults of `imports-also`, each at the line of the map's `text` where TOML read its list: a line for a crate of a row other than `cli`; one that names no crate of `held`, each by its folder under `crates/` with the contexts that it imports; and a name that is no context of the map, or a context of which the crate imports no crate.
+    /// Returns the faults of `imports-also`, each at the line of the map's `text` where TOML read its list: a line for a crate of a row other than `cli`; one that names no crate of `held`, each by its folder under `crates/` with the contexts that it imports; one that names no context; and a name that is no context of the map, or a context of which the crate imports no crate, whose mend is to remove the line where every name of it is refused, and the name otherwise. A name written twice allows what it allows once.
     fn also(&self, held: &BTreeMap<String, BTreeSet<String>>, text: &str) -> Vec<String> {
         let mut faults = Vec::new();
         for (named, contexts) in &self.imports_also {
@@ -120,17 +120,33 @@ impl Map {
                 faults.push(format!("{at}: `imports-also` names `{named}`, which is the folder of no crate of the workspace; write a crate's folder under `crates/`, or remove the line"));
                 continue;
             };
+            if contexts.is_empty() {
+                faults.push(format!(
+                    "{at}: `imports-also` names no context for `{named}`; remove the line"
+                ));
+                continue;
+            }
+            let mut names: Vec<&String> = Vec::new();
             for context in contexts {
-                let mend = if contexts.len() == 1 {
-                    "remove the line"
-                } else {
-                    "remove the name"
-                };
-                if !self.contexts.contains(context) {
-                    faults.push(format!("{at}: `imports-also` names `{context}` for `{named}`, and it is no context of the map; name a context of `contexts`, or {mend}"));
-                } else if !imported.contains(context) {
-                    faults.push(format!("{at}: `imports-also` names `{context}` for `{named}`, which imports no crate of `{context}`; {mend}"));
+                if !names.contains(&context) {
+                    names.push(context);
                 }
+            }
+            let refused: Vec<(&String, bool)> = (names.iter())
+                .filter(|context| !imported.contains(context.as_str()))
+                .map(|context| (*context, self.contexts.contains(context)))
+                .collect();
+            let mend = if refused.len() == names.len() {
+                "remove the line"
+            } else {
+                "remove the name"
+            };
+            for (context, known) in refused {
+                faults.push(if known {
+                    format!("{at}: `imports-also` names `{context}` for `{named}`, which imports no crate of `{context}`; {mend}")
+                } else {
+                    format!("{at}: `imports-also` names `{context}` for `{named}`, and it is no context of the map; name a context of `contexts`, or {mend}")
+                });
             }
         }
         faults
