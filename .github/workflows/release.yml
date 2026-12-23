@@ -219,7 +219,7 @@ jobs:
   build:
     name: build ${{ matrix.target }}
     needs: [plan, bundle, notices]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.builder }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -243,6 +243,14 @@ jobs:
           path: ui/bundle/files
       - name: Build the program
         run: cargo build --release --locked --package kinegraph --target "$TARGET"
+      # No run on Apple silicon stands between this build and a development build, and
+      # Apple silicon kills a program whose signature does not hold when it starts. The
+      # system asks a signature of an Apple-silicon program alone, and the linker signs no
+      # other; nothing after `cargo build` changes the program's bytes. Its processor, and
+      # the oldest macOS it runs on, are held by the packing step below.
+      - name: Check that the Apple-silicon program's signature holds
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: codesign --verify --verbose "target/$TARGET/release/kinegraph"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ needs.plan.outputs.uv }}
@@ -270,7 +278,8 @@ jobs:
           retention-days: 30
 
   # The image, of the Linux program of its archive, built twice by the pinned
-  # BuildKit and refused unless both builds are the same bytes, as ci.yml builds it.
+  # BuildKit and refused unless both builds are the same bytes, by the command that
+  # ci.yml builds it with, `packaging/package.py image`.
   image:
     name: image
     needs: build
@@ -286,41 +295,22 @@ jobs:
         with:
           name: platform-x86_64-unknown-linux-musl
           path: platform
-      - name: Read the pins of buildx and BuildKit
+      - name: Read the pin of buildx
         id: pins
-        run: |
-          echo "buildx=$(python3 -I packaging/package.py image-pin buildx)" >> "$GITHUB_OUTPUT"
-          echo "buildkit=$(python3 -I packaging/package.py image-pin buildkit)" >> "$GITHUB_OUTPUT"
+        run: echo "buildx=$(python3 -I packaging/package.py image-pin buildx)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           version: v${{ steps.pins.outputs.buildx }}
           driver: docker
           cache-binary: false
-      - name: Start BuildKit, tried three times
-        env:
-          BUILDKIT: ${{ steps.pins.outputs.buildkit }}
-        run: .github/thrice.sh docker buildx create --use --bootstrap --driver docker-container --driver-opt "image=$BUILDKIT"
+      - name: Make the image's builder, and pull the base of the image, tried three times
+        run: .github/thrice.sh python3 -I packaging/package.py image-fetch
       - name: Build the image twice, refused unless both builds are the same bytes, each holding the archive's program
-        env:
-          SOURCE: ${{ github.server_url }}/${{ github.repository }}
-          REVISION: ${{ github.sha }}
-        run: |
-          docker buildx version | grep -F " v$(python3 -I packaging/package.py image-pin buildx) "
-          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
-          base=$(python3 -I packaging/package.py image-pin base)
-          version=$(python3 -I packaging/package.py version | jq -r .version)
-          for n in 1 2; do
-            python3 -I packaging/package.py image-context --archives platform --out "context-$n"
-            find "context-$n" -exec touch --date "$n days" {} +
-            docker buildx build --no-cache --platform linux/amd64 --build-arg BUILDKIT_MULTI_PLATFORM=1 --provenance=false --sbom=false --build-arg BASE="$base" --build-arg SOURCE="$SOURCE" --build-arg VERSION="$version" --build-arg REVISION="$REVISION" --file "context-$n/Containerfile" --output "type=oci,tar=false,dest=layout-$n,rewrite-timestamp=true" "context-$n"
-            python3 -I packaging/package.py image-pack --layout "layout-$n" --archives platform --out "image-$n"
-          done
-          diff -r image-1 image-2
-          sha256sum image-1/*
+        run: python3 -I packaging/package.py image --archives platform --out image
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image
-          path: image-1/*
+          path: image/*
           if-no-files-found: error
           retention-days: 30
 
@@ -565,7 +555,9 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       WHEEL: ${{ matrix.wheel }}
-      ALPINE: public.ecr.aws/docker/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+      # From Google's mirror of Docker Hub, by the same digest: Amazon's public registry
+      # refused the runners' anonymous pulls with `toomanyrequests: Rate exceeded`.
+      ALPINE: mirror.gcr.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -580,6 +572,8 @@ jobs:
           path: sums
       - name: Check each file against this run's SHA256SUMS
         run: python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
+      - name: Pull Alpine, tried three times
+        run: .github/thrice.sh docker pull --quiet "$ALPINE"
       - name: Run the program from its archive, and from its wheel installed by pip, on musl, and compare what each says
         run: |
           docker run --rm -v "$PWD:/w:ro" -e WHEEL -e TARGET "$ALPINE" sh -euc '
@@ -907,7 +901,10 @@ jobs:
   dev:
     name: development build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'multistable/kinegraph'
-    needs: [attest, prove, prove-musl, prove-clients]
+    # It waits on no run of `prove`, whose Apple-silicon runner often does not come at
+    # all: a development build is no release. `prove` still runs each platform's program
+    # in the same run, red when one fails, and each publishing job still needs it.
+    needs: [attest, prove-musl, prove-clients]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

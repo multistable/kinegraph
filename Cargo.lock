@@ -813,6 +813,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-rehearsal"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-check",
+ "kinegraph-found",
+ "kinegraph-graphs",
+ "kinegraph-machine",
+ "kinegraph-output",
+ "kinegraph-pointer",
+ "kinegraph-rehearsals",
+ "kinegraph-runs",
+ "kinegraph-validator",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-rehearsals"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -834,6 +850,20 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "kinegraph-releases-sqlite"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-deployed-spaces",
+ "kinegraph-deployments",
+ "kinegraph-graphs",
+ "kinegraph-kept-deployments",
+ "kinegraph-releases",
+ "kinegraph-sqlite",
 ]
 
 [[package]]

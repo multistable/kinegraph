@@ -59,12 +59,12 @@ fn a_transform_emits_what_its_value_gives() {
     assert_eq!(made.state.status, Status::Completed);
 }
 
-/// A node's expression reads each source that it is given, and no other: the input, each node before it, the time of the step, the run and its space; and a read of the whole of what it reads from gives those sources alone (document §4).
+/// A node's expression reads each source that it is given: the input, each node before it, the time of the step, the run and its space (document §4).
 ///
-/// Scenario: a start, a wait `hold` of a minute after it, a transform `beside` after the start, and a transform `b` after the wait, whose value reads each source. The run starts at 09:30, and the wait's timer fires an hour later, at 10:30.
+/// Scenario: a start, a wait `hold` of a minute after it, and a transform `b` after the wait, whose value reads each source. The run starts at 09:30, and the wait's timer fires an hour later, at 10:30.
 ///
 /// Expected behavior:
-/// - `b` emits the input; the start's event; the wait's `waited_seconds`, 60; of the wait, that it succeeded, was not skipped nor upstream failed, and has a null error; `now` as 10:30, the step's; the run's id, its revision, its start at 09:30 and its depth, 0; the space `shop`; the five sources, in document §4's order; and the nodes before it, `start` and `hold`, without `beside`.
+/// - `b` emits the input; the start's event; the wait's `waited_seconds`, 60; of the wait, that it succeeded, was not skipped nor upstream failed, and has a null error; `now` as 10:30, the step's; the run's id, its revision, its start at 09:30 and its depth, 0; and the space `shop`.
 #[test]
 fn a_node_s_expression_reads_each_source_that_it_is_given() {
     let value = json!({
@@ -74,18 +74,15 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
         "phases": {"$expr": "[steps.hold.successful, steps.hold.skipped, steps.hold.upstream_failed, steps.hold.error]"},
         "now": {"$expr": "now"},
         "run": {"$expr": "run"},
-        "space": {"$expr": "space"},
-        "sources": {"$expr": "$keys($)"},
-        "steps": {"$expr": "$keys(steps)"}
+        "space": {"$expr": "space"}
     });
     let graph = graph(&document(
         &json!([
             {"id": "start", "kind": "on_start@1"},
             {"id": "hold", "kind": "wait@1", "with": {"duration_seconds": 60}},
-            {"id": "beside", "kind": "transform@1", "with": {"value": 1}},
             {"id": "b", "kind": "transform@1", "with": {"value": value}}
         ]),
-        &json!([{"from": "start", "to": "hold"}, {"from": "start", "to": "beside"}, {"from": "hold", "to": "b"}]),
+        &json!([{"from": "start", "to": "hold"}, {"from": "hold", "to": "b"}]),
         None,
     ));
     let input = json!({"cents": 150});
@@ -112,9 +109,7 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
             "phases": [true, false, false, null],
             "now": "2026-12-21T10:30:00Z",
             "run": {"id": "r1", "revision": revision, "started_at": "2026-12-21T09:30:00Z", "depth": 0},
-            "space": "shop",
-            "sources": ["input", "steps", "now", "run", "space"],
-            "steps": ["start", "hold"]
+            "space": "shop"
         }}))
     );
 }
@@ -154,20 +149,23 @@ fn a_node_s_source_says_whether_it_was_skipped_or_its_upstream_failed() {
     );
 }
 
-/// A read of a node gives only what it emitted on a port that leads to the reader: a node that only another's `error` edge reaches reads no `output` of it, though that node emitted on `main` (types §2.2, rule 4). The check refuses a read of that `output`, so the node is read whole.
+/// A node that only another's `error` edge reaches reads that node's firing by its fields, though that node emitted on `main`: the check refuses a read of its `output` there (types §2.2, rule 4).
 ///
-/// Scenario: a start, a transform `t` after it that says `on_error: continue` and succeeds, emitting `{"value": 1}` on `main`, which no edge leaves; and a transform `r` that only `t`'s `error` edge enters, under `all_done`, whose value reads `steps.t`, whole.
+/// Scenario: a start, a transform `t` after it that says `on_error: continue` and succeeds, emitting `{"value": 1}` on `main`, which no edge leaves; and a transform `r` that only `t`'s `error` edge enters, under `all_done`, whose value reads `steps.t.successful` and `steps.t.error`.
 ///
 /// Expected behavior:
 /// - `t` succeeds and `r` fires, since its one in-edge is not taken and `all_done` takes that;
-/// - `r` emits `t`'s firing as its value, with no `output`: it succeeded, was neither skipped nor upstream failed, and has no error.
+/// - `r` emits that `t` succeeded, and its null error.
 #[test]
-fn a_node_reads_no_output_of_a_node_whose_error_edge_alone_leads_to_it() {
+fn a_node_that_only_an_error_edge_reaches_reads_the_firing_by_its_fields() {
     let graph = graph(&document(
         &json!([
             {"id": "start", "kind": "on_start@1"},
             {"id": "t", "kind": "transform@1", "on_error": "continue", "with": {"value": 1}},
-            {"id": "r", "kind": "transform@1", "join": "all_done", "with": {"value": {"$expr": "steps.t"}}}
+            {"id": "r", "kind": "transform@1", "join": "all_done", "with": {"value": {
+                "successful": {"$expr": "steps.t.successful"},
+                "error": {"$expr": "steps.t.error"}
+            }}}
         ]),
         &json!([
             {"from": "start", "to": "t"},
@@ -177,9 +175,10 @@ fn a_node_reads_no_output_of_a_node_whose_error_edge_alone_leads_to_it() {
     ));
     let made = step(&graph, None, &started("start", json!({}))).unwrap();
     assert_eq!(emitted(&made.state, "t"), Some(&json!({"value": 1})));
-    let firing =
-        json!({"successful": true, "skipped": false, "upstream_failed": false, "error": null});
-    assert_eq!(emitted(&made.state, "r"), Some(&json!({"value": firing})));
+    assert_eq!(
+        emitted(&made.state, "r"),
+        Some(&json!({"value": {"successful": true, "error": null}}))
+    );
 }
 
 /// An expression that fails as it runs fails its transform's firing with `expression.failed`, at the expression's position; a firing that failed and that nothing answers for fails the run with `run.unanswered_failure`, and a node that says `on_error: continue` answers for its own (kinds §2, errors §3.1, §3.3, foundations §2.3).
@@ -265,12 +264,12 @@ fn a_node_reads_the_error_of_a_firing_that_failed() {
     assert_eq!(made.state.status, Status::Completed);
 }
 
-/// The output is worked out as the run completes, over the run's input and its nodes and nothing else: each expression gives its value in its place, and a member or an item that gives none is left out (document §6, types §2.6).
+/// The output is worked out as the run completes, over the run's input and its nodes: each expression gives its value in its place, and a member or an item that gives none is left out (document §6, types §2.6).
 ///
-/// Scenario: a start with the input `{"cents": 150}`, a transform `amount` after it whose value is `input.cents`, and a transform `done` after that whose value is twice `amount`'s; the output reads `done`'s value, an input that is not there, in a list whether `amount` succeeded and an input that is not there, and the keys of the whole of what it reads.
+/// Scenario: a start with the input `{"cents": 150}`, a transform `amount` after it whose value is `input.cents`, and a transform `done` after that whose value is twice `amount`'s; the output reads `done`'s value, an input that is not there, and in a list whether `amount` succeeded and an input that is not there.
 ///
 /// Expected behavior:
-/// - the run completes with the output `{"done": 300, "list": [true], "sources": ["input", "steps"]}`.
+/// - the run completes with the output `{"done": 300, "list": [true]}`.
 #[test]
 fn a_run_completes_with_its_output_worked_out() {
     let graph = graph(&document(
@@ -283,15 +282,14 @@ fn a_run_completes_with_its_output_worked_out() {
         Some(json!({
             "done": {"$expr": "steps.done.output.value"},
             "missing": {"$expr": "input.none"},
-            "list": [{"$expr": "steps.amount.successful"}, {"$expr": "input.none"}],
-            "sources": {"$expr": "$keys($)"}
+            "list": [{"$expr": "steps.amount.successful"}, {"$expr": "input.none"}]
         })),
     ));
     let made = step(&graph, None, &started("start", json!({"cents": 150}))).unwrap();
     assert_eq!(
         ended(&made),
         Some(&Ended::Completed {
-            output: json!({"done": 300, "list": [true], "sources": ["input", "steps"]})
+            output: json!({"done": 300, "list": [true]})
         })
     );
 }
@@ -361,62 +359,4 @@ fn an_output_that_cannot_be_worked_out_fails_the_run() {
         is(error, error_type, &details);
         assert_eq!(made.state.status, Status::Failed);
     }
-}
-
-/// A read made through the whole of what an expression reads from names nothing by its keys, so the start takes it; it is evaluated over the sources that the reader is given and no others, and gives no value where it reaches what is not there, of a node's reader and of the output's (document §4, §6).
-///
-/// Scenario: a start, a literal transform `a` after it, a literal transform `beside` after the start, a transform `b` after `a`, and a literal transform `later` after `b`. `b`'s value reads, each through `$lookup` over the whole, the node ids under `steps`, `secrets`, and `later` under `steps`; and the keys of the whole. The output reads, each through `$lookup` over the whole, the node ids under `steps`, `secrets` and `now`; and the keys of the whole.
-///
-/// Expected behavior:
-/// - the run starts and completes;
-/// - `b` emits `{"value": {"steps": ["start", "a"], "sources": ["input", "steps", "now", "run", "space"]}}`: the nodes before it alone, and `secrets` and `later` left out, since each gives no value;
-/// - the run's output is `{"steps": ["start", "a", "beside", "b", "later"], "sources": ["input", "steps"]}`: every node, and `secrets` and `now` left out, since the output is given neither.
-#[test]
-fn a_read_through_the_whole_reaches_only_what_its_reader_is_given() {
-    let value = json!({
-        "steps": {"$expr": "$keys($lookup($, \"steps\"))"},
-        "secrets": {"$expr": "$lookup($, \"secrets\")"},
-        "later": {"$expr": "$lookup($lookup($, \"steps\"), \"later\")"},
-        "sources": {"$expr": "$keys($)"}
-    });
-    let output = json!({
-        "steps": {"$expr": "$keys($lookup($, \"steps\"))"},
-        "secrets": {"$expr": "$lookup($, \"secrets\")"},
-        "now": {"$expr": "$lookup($, \"now\")"},
-        "sources": {"$expr": "$keys($)"}
-    });
-    let graph = graph(&document(
-        &json!([
-            {"id": "start", "kind": "on_start@1"},
-            {"id": "a", "kind": "transform@1", "with": {"value": 1}},
-            {"id": "beside", "kind": "transform@1", "with": {"value": 1}},
-            {"id": "b", "kind": "transform@1", "with": {"value": value}},
-            {"id": "later", "kind": "transform@1", "with": {"value": 1}}
-        ]),
-        &json!([
-            {"from": "start", "to": "a"},
-            {"from": "start", "to": "beside"},
-            {"from": "a", "to": "b"},
-            {"from": "b", "to": "later"}
-        ]),
-        Some(output),
-    ));
-    let made = step(&graph, None, &started("start", json!({}))).unwrap();
-    assert_eq!(made.state.status, Status::Completed);
-    assert_eq!(
-        emitted(&made.state, "b"),
-        Some(&json!({"value": {
-            "steps": ["start", "a"],
-            "sources": ["input", "steps", "now", "run", "space"]
-        }}))
-    );
-    assert_eq!(
-        ended(&made),
-        Some(&Ended::Completed {
-            output: json!({
-                "steps": ["start", "a", "beside", "b", "later"],
-                "sources": ["input", "steps"]
-            })
-        })
-    );
 }

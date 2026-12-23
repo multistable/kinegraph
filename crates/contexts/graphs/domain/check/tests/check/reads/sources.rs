@@ -10,23 +10,22 @@ use super::{
 };
 use crate::document::{checked, found};
 
-/// A node's expression reads `input`, the nodes before it, `now`, `run` and `space`, and the
-/// whole of what it reads from; each other read is refused at its own position, by what it
-/// names. An index between the keys is passed over.
+/// A node's expression reads `input`, the nodes before it, `now`, `run` and `space`; each other
+/// read is refused at its own position, by what it names. An index between the keys of a source
+/// other than `steps` is passed over.
 ///
 /// Scenario: a start, a literal transform `a` after it, a transform `b` after `a` and a
 /// transform `later` after `b`. `b`'s value is a list of expressions that read `secrets`,
 /// `event`, a key that names no source, `later`, which is after it, `b` itself, a field that a
 /// node is not read at, a key that the run does not have and a node that the graph does not
-/// hold; of seven that read what `b` may read: `input`, the whole of what it reads from, `a`'s
-/// value, `now`, the run's id, the space, and the whole of `steps`; and of four that write an
-/// index between their keys: `steps.a[0].outputs`, `$[0].secrets`, `steps[0].later` and
-/// `run[0].deep`.
+/// hold; of seven that read what `b` may read: `input`, `a`'s value, `now`, the run's id, the
+/// space, the whole of the run, and an index into `a`'s value; and of two that write an index
+/// between the keys of a source: `run[0].deep` and `input[0].cents`.
 ///
 /// Expected behavior:
-/// - the document is refused with one finding at each of the eight reads and each of the four
-///   with an index, at `/nodes/2/with/value/<index>`, naming what it reads that `b` may not;
-/// - nothing of the seven.
+/// - the document is refused with one finding at each of the eight reads and at `run[0].deep`,
+///   at `/nodes/2/with/value/<index>`, naming what it reads that `b` may not;
+/// - nothing of the seven, nor of `input[0].cents`.
 #[test]
 fn a_node_s_expression_reads_only_what_its_node_may_read() {
     let reads = [
@@ -39,16 +38,14 @@ fn a_node_s_expression_reads_only_what_its_node_may_read() {
         "run.deep",
         "steps.ghost.output",
         "input.cents",
-        "$keys($)",
         "steps.a.output.value",
         "now",
         "run.id",
         "space",
-        "$keys(steps)",
-        "steps.a[0].outputs",
-        "$[0].secrets",
-        "steps[0].later",
+        "run",
+        "steps.a.output[0].value",
         "run[0].deep",
+        "input[0].cents",
     ];
     let value: Value = reads.iter().map(|text| expr(text)).collect();
     let nodes = [
@@ -70,10 +67,7 @@ fn a_node_s_expression_reads_only_what_its_node_may_read() {
             found(&at(5), &no_field("outputs")),
             found(&at(6), &no_run_key("deep")),
             found(&at(7), &no_path("ghost")),
-            found(&at(15), &no_field("outputs")),
-            found(&at(16), SECRET_ELSEWHERE),
-            found(&at(17), &no_path("later")),
-            found(&at(18), &no_run_key("deep")),
+            found(&at(15), &no_run_key("deep")),
         ]
     );
 }

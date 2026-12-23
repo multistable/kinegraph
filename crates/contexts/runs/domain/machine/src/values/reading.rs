@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an expression reads (document §4): the sources that its reader is given, built in one place for every expression that a run, or the judging of its start, works out, and the reads that name by their keys what this build gives no value of, which `apply` of a `started` refuses, whole, as not carried out. The check refuses each such read but that of a secret, whole, in an effect's configuration (document §4, §7 items 11 and 14), so that read is the one that a checked graph brings here.
 //!
-//! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node (document §6, types §2.2); and a trigger's `input_mapping` reads `event` alone (document §5). `secrets` is read by no expression that this build works out, since a secret is read only where the work is done outside the machine, and `event` by none but a trigger's `input_mapping`, since a door's key is worked out by no trigger of this build (document §4). So what an expression is given is every source that it may read, and no other, and a read of the whole of it, as a function's call may make, reads what is true.
+//! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node (document §6, types §2.2); and a trigger's `input_mapping` reads `event` alone (document §5). `secrets` is read by no expression that this build works out, since a secret is read only where the work is done outside the machine, and `event` by none but a trigger's `input_mapping`, since a door's key is worked out by no trigger of this build (document §4). So an expression is given every source that it may read. That it reads no other is the check's to refuse (document §4, §7 items 14 and 15): every read of a checked graph names by its keys a source that its reader may read, and what that source holds, but a secret's, whole, in an effect's configuration; so no checked graph can tell what a reader is given beyond what it names, and that a node is given no node but those before it is held by `a_node_is_given_of_steps_the_nodes_before_it_alone`, below.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use check::{Graph, NODE_FIELDS, RUN_FIELDS};
 use graphs::Name;
@@ -27,29 +27,15 @@ pub(crate) enum Reader<'r> {
 /// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since every node of this build is in the root region; of a mapping, none.
 pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
     match reader {
-        Reader::Node(node) => ancestors(graph, node),
+        Reader::Node(node) => graph.readable(node).into_keys().cloned().collect(),
         Reader::Output => graph.nodes().iter().map(|node| node.id().clone()).collect(),
         Reader::Mapping => BTreeSet::new(),
     }
 }
 
-/// Returns the ids of the nodes from which a path of edges leads to `node`.
-fn ancestors(graph: &Graph, node: &Name) -> BTreeSet<Name> {
-    let mut found = BTreeSet::new();
-    let mut next = vec![node.clone()];
-    while let Some(id) = next.pop() {
-        for edge in graph.in_edges(&id) {
-            if found.insert(edge.from().clone()) {
-                next.push(edge.from().clone());
-            }
-        }
-    }
-    found
-}
-
 /// Returns the first read of `expression`, in the order of its tree, that `reader` is given no value of in this build, written as a path up to the key that names what is not given; or none where it is given each. `nodes` are the nodes that `reader` may read, as [`readable`] gives them.
 ///
-/// A read names what is not given where its keys start with one that names no source that the reader may read: `secrets`, by any reader; `event`, by any but a mapping; and every source but `event`, by a mapping; with `steps` and a key that is not the id of a node that it may read; with that and a key that is not a field of a node's source; or with `run` and a key that is not a field of the run. An index between its keys is passed over: an index into an object reads the object as a list of one, so `steps.a[0].outputs` names what `steps.a.outputs` names. A read of the whole of what the expression reads from, or of the whole of a source, names nothing by its keys; what it reaches through that whole is evaluated over the sources that [`node_sources`] and [`output_sources`] give, which hold what the reader may read and nothing else.
+/// A read names what is not given where its keys start with one that names no source that the reader may read: `secrets`, by any reader; `event`, by any but a mapping; and every source but `event`, by a mapping; with `steps` and a key that is not the id of a node that it may read; with that and a key that is not a field of a node's source; or with `run` and a key that is not a field of the run. An index between its keys is passed over: an index into an object reads the object as a list of one. A read with no key, or that stops at `steps` or at a node, names nothing here. Of a checked graph, this finds a secret's read alone, whole, in an effect's configuration: the check refuses each other read that it names, and each read that names nothing here (document §4, §7 items 14 and 15).
 pub(crate) fn unread(
     expression: &Expression,
     reader: Reader<'_>,
@@ -142,6 +128,10 @@ pub(crate) fn output_sources(graph: &Graph, state: &State) -> Value {
 /// A read of a node gives what it emitted on a port from which a path of edges leads to the reader, and of several such ports the first in the order of the document's edges (types §2.2, rule 4). A port leads to a node's reader where one of its out-edges enters the reader or a node that the reader may read, as [`readable`] gives them; a token on any other port is not read, so a node that emitted on no port that leads gives no `output`. Nothing is emitted on `error` (foundations §2.3). A node of this build emits on more ports than one only as a choice, the same payload on each port that it made active (kinds §2), so the token read is the first of its firing on a port that leads. No edge enters the output, and the output reads the token of the firing under the root tag, whichever port holds it (types §2.2, rule 4).
 fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value> {
     let nodes = readable(graph, reader);
+    let leading = match reader {
+        Reader::Node(reader) => graph.readable(reader),
+        Reader::Output | Reader::Mapping => BTreeMap::new(),
+    };
     let mut steps = Map::new();
     for node in graph.nodes() {
         let id = node.id();
@@ -153,8 +143,7 @@ fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value>
             tag: root_tag(),
         };
         let leads = |port: &Name| match reader {
-            Reader::Node(reader) => (graph.out_edges(id, port))
-                .any(|edge| edge.to() == reader || nodes.contains(edge.to())),
+            Reader::Node(_) => leading.get(id).is_some_and(|ports| ports.contains(port)),
             Reader::Output => true,
             Reader::Mapping => false,
         };
@@ -193,4 +182,59 @@ fn fields<const N: usize>(names: &[&str; N], values: [Option<Value>; N]) -> Map<
     (names.iter().zip(values))
         .filter_map(|(name, value)| value.map(|value| ((*name).to_owned(), value)))
         .collect()
+}
+
+/// What a node is given of `steps`, over a run of a graph that the check took.
+#[cfg(test)]
+mod tests {
+    use graphs::Name;
+    use runs::{Instant, Occurrence, RunId};
+    use serde_json::json;
+
+    use super::node_sources;
+    use crate::apply;
+
+    /// A node is given, of `steps`, each node from which a path of edges leads to it, and no other (types §2.2, rule 1).
+    ///
+    /// Scenario: a start, a transform `a` after it and a transform `b` after `a`, and a transform `beside` after the start, from which no edge leads to `b`; the run starts and completes in that step, and what `b` is given is built at its end.
+    ///
+    /// Expected behavior:
+    /// - what `b` is given of `steps` holds `start` and `a`, in the document's order, and no other node.
+    #[test]
+    fn a_node_is_given_of_steps_the_nodes_before_it_alone() {
+        let document = json!({
+            "kinegraph": 1,
+            "name": "beside",
+            "nodes": [
+                {"id": "start", "kind": "on_start@1"},
+                {"id": "a", "kind": "transform@1", "with": {"value": 1}},
+                {"id": "b", "kind": "transform@1", "with": {"value": 2}},
+                {"id": "beside", "kind": "transform@1", "with": {"value": 3}}
+            ],
+            "edges": [
+                {"from": "start", "to": "a"},
+                {"from": "a", "to": "b"},
+                {"from": "start", "to": "beside"}
+            ]
+        });
+        let graph = check::check(
+            &check::parse(&document.to_string(), None).unwrap(),
+            &check::LockFile::empty(),
+        )
+        .unwrap();
+        let digest = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
+        let started = Occurrence::Started {
+            run: RunId("r1".to_owned()),
+            trigger: Name("start".to_owned()),
+            event: json!({}),
+            input: json!({}),
+            space: "shop".parse().unwrap(),
+        };
+        let now: Instant = "2026-12-21T09:30:00Z".parse().unwrap();
+        let state = apply(&graph, &digest, None, &started, now).unwrap().state;
+        let sources = node_sources(&graph, &state, &Name("b".to_owned()), now);
+        let given: Vec<&str> = (sources.get("steps").and_then(|steps| steps.as_object()))
+            .map_or_else(Vec::new, |steps| steps.keys().map(String::as_str).collect());
+        assert_eq!(given, ["start", "a"]);
+    }
 }

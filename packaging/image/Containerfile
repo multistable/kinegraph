@@ -5,11 +5,10 @@
 #
 # The image of the program `kinegraph`: the static program of each Linux archive
 # that is built, with the archive's licence files, on distroless's static base,
-# running as its `nonroot` user. munus's image holds no licence file. The
-# job `cluster` of `.github/workflows/ci.yml` builds it with `docker buildx`, from
-# the context `packaging/package.py image-context` writes, the base and BuildKit
-# pinned in `packaging/release.toml`; no step runs in it, so each platform is
-# built without emulation.
+# running as its `nonroot` user. munus's image holds no licence file.
+# `packaging/package.py image` builds it with `docker buildx`, from a context of
+# the archives, the base and BuildKit pinned in `packaging/release.toml`; no step
+# runs in it, so each platform is built without emulation.
 ARG BASE
 FROM ${BASE}
 ARG TARGETARCH

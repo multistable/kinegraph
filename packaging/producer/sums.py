@@ -17,12 +17,14 @@ from producer.release import Release, npm_tag
 
 
 def matrix(release: Release, *, musl: bool = False) -> str:
-    """The platforms as the JSON of a job's matrix: each target, its runner and its wheel's
-    name and its npm package's file; with `musl`, the Linux targets alone."""
+    """The platforms as the JSON of a job's matrix: each target, the runner that runs its
+    program and the one that builds it, its wheel's name and its npm package's file; with
+    `musl`, the Linux targets alone."""
     rows = [
         {
             "target": p["target"],
             "runner": p["runner"],
+            "builder": p.get("builder", p["runner"]),
             "wheel": release.wheel_name(p),
             "npm": release.npm_file(p["npm"]),
         }

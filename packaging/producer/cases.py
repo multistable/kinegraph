@@ -6,6 +6,7 @@
 
 import gzip
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -32,7 +33,7 @@ from producer.release import (
     licence_files,
     python_spelling,
 )
-from producer.sums import dev_tag, files, npm_files, stable, unsummed, untagged
+from producer.sums import dev_tag, files, matrix, npm_files, stable, unsummed, untagged
 from producer.wheels import Build, pypi_accepts, record_line, wheel, wheel_problems
 
 Cases = list[tuple[str, bool]]
@@ -370,6 +371,14 @@ def sums_cases(release: Release) -> Cases:
     except SystemExit:
         short = True
     results.append(("a development build is never named by a short commit", short))
+    rows = json.loads(matrix(release))["include"]
+    apart = [(r["target"], r["builder"], r["runner"]) for r in rows if r["builder"] != r["runner"]]
+    results.append(
+        (
+            "only the Apple-silicon program is built on another runner than it runs on, Intel's",
+            apart == [("aarch64-apple-darwin", "macos-15-intel", "macos-15")],
+        )
+    )
     return results
 
 

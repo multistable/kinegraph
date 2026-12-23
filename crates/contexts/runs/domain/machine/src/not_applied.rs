@@ -60,7 +60,7 @@ pub enum NotCarriedOut {
         /// The node.
         node: Name,
     },
-    /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` by any, `event` by any but a trigger's `input_mapping`, and every other by a mapping, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. A read made through the whole of what the expression reads from, as `$lookup($, "secrets")`, names nothing by its keys: it is evaluated over exactly the sources that its reader is given, and gives no value where it reaches what is not there.
+    /// An expression, or a path that a predicate tests, that names by its keys what its reader is given no value of in this build (document §4, types §2.2): a source that it may not read, `secrets` by any, `event` by any but a trigger's `input_mapping`, and every other by a mapping, a node that is not before it, or a field that a node's source or the run's does not have; and, in the output, `now`, `run` and `space`. An index between the keys is passed over, since an index into an object reads it as a list of one. The check refuses each such read but a secret's, whole, in an effect's configuration, and each read that takes a value whole and not by the key of a source (document §4, §7 items 11, 14 and 15), so that secret's read is the one of a checked graph that this names.
     Source {
         /// Where the expression, or the guard that tests the path, stands: a JSON Pointer into the document.
         position: Pointer,
@@ -255,25 +255,12 @@ fn unread_in(
     nodes: &BTreeSet<Name>,
     things: &mut Vec<NotCarriedOut>,
 ) {
-    match formed {
-        Formed::Literal(_) => {}
-        Formed::Expression(expression) => {
-            things.extend(unread(expression.parsed(), reader, nodes).map(|source| {
-                NotCarriedOut::Source {
-                    position: at.clone(),
-                    source,
-                }
-            }));
-        }
-        Formed::Object(members) => {
-            for (key, member) in members {
-                unread_in(member, &at.key(key), reader, nodes, things);
+    for (at, expression) in formed.expressions(at) {
+        things.extend(unread(expression.parsed(), reader, nodes).map(|source| {
+            NotCarriedOut::Source {
+                position: at.clone(),
+                source,
             }
-        }
-        Formed::List(items) => {
-            for (index, item) in items.iter().enumerate() {
-                unread_in(item, &at.index(index), reader, nodes, things);
-            }
-        }
+        }));
     }
 }
