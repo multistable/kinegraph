@@ -28,7 +28,9 @@ workspace = true
 # one from which its contract's file is written; `pointer` says where in a scenario a thing
 # stands; `rehearsals` gives a scenario's types and its refusal's; `runs` a violation, a
 # given instant, which the calendar judges, a stand-in's failure, and what builds a failure
-# that the engine made; `validator` holds a scenario's value to that schema, and a stand-in's
+# that the engine made, and to the rehearsal a run's id, an instant, the occurrences that the
+# machine is given, a step's commands with the attempt that `run` asks for, how an attempt
+# settles, a run's state and status, and its record; `validator` holds a scenario's value to that schema, and a stand-in's
 # payload to its port's, and gives the unmet keyword that a violation is written from; and
 # `serde_json` holds the values that a scenario carries.
 [dependencies]
