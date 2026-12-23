@@ -5,6 +5,7 @@ use std::num::NonZeroU32;
 
 use access::Space;
 use deployments::Kept;
+use graphs::WorkflowName;
 use kept_deployments::{Deployment, NotKept, Unavailable};
 use sqlite::{Connection, Transaction, params, write};
 
@@ -51,15 +52,18 @@ fn kept(
 /// Keeps `made` in `space` where it is not kept yet, with its manifests in their places, and makes it its workflow's live revision.
 ///
 /// A revision kept already is left as it is: `ON CONFLICT DO NOTHING` passes over the row of its key alone, where `INSERT OR IGNORE` would pass over a row that a `CHECK` refuses as well.
+///
+/// The workflow's name is held to its form before anything of `made` is written, and is [`Unavailable`] where it is not of it, since the reads refuse such a name: so the adapter writes no row that its own reads refuse, and the keep's transaction, not committed, keeps nothing.
 fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<(), Unavailable> {
-    let key = params![space.as_str(), made.workflow.0, made.digest.as_str()];
+    let workflow = WorkflowName::written(&made.workflow.0).ok_or(Unavailable)?;
+    let key = params![space.as_str(), workflow.0, made.digest.as_str()];
     let added = writing
         .execute(
             "INSERT INTO releases_revisions (space, workflow, digest, document) \
              VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING",
             params![
                 space.as_str(),
-                made.workflow.0,
+                workflow.0,
                 made.digest.as_str(),
                 made.document
             ],
@@ -74,7 +78,7 @@ fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<()
                      VALUES (?1, ?2, ?3, ?4, ?5)",
                     params![
                         space.as_str(),
-                        made.workflow.0,
+                        workflow.0,
                         made.digest.as_str(),
                         place,
                         manifest
