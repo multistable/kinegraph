@@ -99,7 +99,7 @@ struct Held {
     asked: Vec<Asked>,
     /// The faults of what it was asked and answered.
     faults: Vec<String>,
-    /// The longest that it holds a reply, where its test shortened it.
+    /// The longest that it holds a reply, where its test gave another through `Desk::holding_at_most`.
     longest_hold: Option<Duration>,
     /// How many replies it has begun to hold for a call or for its stop.
     holds: usize,

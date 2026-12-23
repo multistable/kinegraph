@@ -49,9 +49,10 @@ PROBLEM = ("Content-Type", "application/problem+json")
 CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
 
 # The longest that the test server holds a reply for what its test waits on, in seconds, unless its
-# test shortens it, after which it writes the reply and fails the test, so that no test waits for
-# ever on a worker that never asks what it waits on. Less than the 4 seconds that a test may last,
-# so that the test fails with the fault and not with its timeout; Rust's test server holds ten.
+# test gives another through `Desk.holding_at_most`, after which it writes the reply and fails the
+# test, so that no test waits for ever on a worker that never asks what it waits on. Less than the
+# 4 seconds that a test may last, so that the test fails with the fault and not with its timeout;
+# Rust's test server holds ten.
 LONGEST_HOLD = 3.0
 
 # The definitions of `worker.v1.json` that each call's body and its reply are judged by.
