@@ -17,8 +17,8 @@ use crate::line::schema::LineErrorSchema;
 use crate::line::text::{Unwritten, printed};
 use crate::{Line, Unmade};
 
-/// The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+/// The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7), ordered as the page lists the events: `ready`, `heartbeat`, `end`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EventName {
     /// The first event: what a caller needs to go on.

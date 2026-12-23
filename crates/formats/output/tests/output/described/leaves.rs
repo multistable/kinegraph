@@ -64,7 +64,7 @@ fn serve() -> Leaf {
         untrusted: false,
         asks: Asks::NoServer,
         lasting: Lasting::Stays {
-            events: vec![EventName::Ready, EventName::Heartbeat, EventName::End],
+            events: BTreeSet::from([EventName::Ready, EventName::Heartbeat, EventName::End]),
         },
         errors: vec![LeafError::Program(ProgramReason::ListenRefused)],
     }
@@ -209,7 +209,7 @@ fn a_leaf_is_made_only_as_section_7_says() {
         (
             |leaf| {
                 leaf.lasting = Lasting::Stays {
-                    events: vec![EventName::Ready, EventName::Heartbeat],
+                    events: BTreeSet::from([EventName::Ready, EventName::Heartbeat]),
                 };
             },
             NotALeaf::Events,
@@ -240,7 +240,7 @@ fn a_leaf_is_made_only_as_section_7_says() {
         (
             |leaf| {
                 leaf.lasting = Lasting::Stays {
-                    events: vec![EventName::Heartbeat, EventName::End],
+                    events: BTreeSet::from([EventName::Heartbeat, EventName::End]),
                 };
             },
             NotALeaf::Events,
@@ -267,6 +267,32 @@ fn a_leaf_is_made_only_as_section_7_says() {
     let named: Vec<&str> = Effect::ALL.into_iter().map(Effect::name).collect();
     assert_eq!(quoted(first)[..], named[..]);
     assert!(quoted(&effect).iter().any(|word| word == Effect::KEYWORD));
+}
+
+/// The events of a leaf that stays are a set, written in the order in which the page lists them, and the schema refuses an event named twice.
+///
+/// Scenario: a leaf that stays is given its events as `end`, `ready` and `heartbeat`, and written; then its description is given the events `ready`, `end` and `ready`.
+///
+/// Expected behavior:
+/// - it writes `ready`, `heartbeat` and `end`, in that order;
+/// - the schema refuses the events with `ready` twice.
+#[test]
+fn a_leafs_events_are_a_set_in_the_pages_order() {
+    let mut leaf = serve();
+    leaf.lasting = Lasting::Stays {
+        events: BTreeSet::from([EventName::End, EventName::Ready, EventName::Heartbeat]),
+    };
+
+    let written = serde_json::to_value(LeafDescription::new(leaf).unwrap()).unwrap();
+
+    assert_eq!(written["events"], json!(["ready", "heartbeat", "end"]));
+    let twice = with(
+        &written,
+        "",
+        "events",
+        Some(json!(["ready", "end", "ready"])),
+    );
+    assert_ne!(complaints_at(SCHEMA, &twice), Ok(Vec::new()));
 }
 
 /// A fault that a test plants in a leaf.

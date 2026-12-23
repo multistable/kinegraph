@@ -75,7 +75,8 @@
           "items": {
             "$ref": "#/$defs/EventName"
           },
-          "description": "Of a leaf that stays: the names of the events that it writes."
+          "description": "Of a leaf that stays: the names of the events that it writes, each once, in the order in which the page lists them.",
+          "uniqueItems": true
         },
         "errors": {
           "type": "array",
@@ -240,7 +241,7 @@
           "description": "The last event: how the leaf ended."
         }
       ],
-      "description": "The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7)."
+      "description": "The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7), ordered as the page lists the events: `ready`, `heartbeat`, `end`."
     },
     "LeafError": {
       "type": "object",

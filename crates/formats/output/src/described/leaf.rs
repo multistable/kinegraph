@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A leaf's description: what `kinegraph describe <path>` gives under `leaf`, and `<path> --help` too (command line §7).
 //!
-//! It is made by [`LeafDescription::new`] alone, from its [`Leaf`], and holds what the page asks of each field. Its path is lower-case words of letters, digits and hyphens, one space apart; it has at most three examples, and none of a leaf whose effect is `destructive` holds `--yes`; an option that states an effect of its own, as `x-effect` in its schema in `parameters`, states one of the three, and more than the leaf's, and `out` states none, since it writes a file of the caller's and changes no effect. Whether the leaf asks a server, and whether it stays, are each a closed sum, [`Asks`] and [`Lasting`], so a leaf that asks no server holds no permission, a leaf that stays holds no time limit, and one that does not stay holds no events. A leaf that stays gives no result, since it writes events and never a result's line, so `result` is the schema's name of a leaf that does not stay, which [`ResultSchema::of`] takes from a [`LeafResult`] alone. The schema of a description states the two sums too: a leaf that stays states its events and neither a result nor a time limit, one that does not stay states those two and no events, and one that asks no server states no permission. That the fields are §7's is held by `a_leafs_fields_are_section_7s`.
+//! It is made by [`LeafDescription::new`] alone, from its [`Leaf`], and holds what the page asks of each field. Its path is lower-case words of letters, digits and hyphens, one space apart; it has at most three examples, and none of a leaf whose effect is `destructive` holds `--yes`; an option that states an effect of its own, as `x-effect` in its schema in `parameters`, states one of the three, and more than the leaf's, and `out` states none, since it writes a file of the caller's and changes no effect. Whether the leaf asks a server, and whether it stays, are each a closed sum, [`Asks`] and [`Lasting`], so a leaf that asks no server holds no permission, a leaf that stays holds no time limit, and one that does not stay holds no events; a leaf's events are a set, written in the order in which the page lists them. A leaf that stays gives no result, since it writes events and never a result's line, so `result` is the schema's name of a leaf that does not stay, which [`ResultSchema::of`] takes from a [`LeafResult`] alone. The schema of a description states the two sums too: a leaf that stays states its events and neither a result nor a time limit, one that does not stay states those two and no events, and one that asks no server states no permission. That the fields are §7's is held by `a_leafs_fields_are_section_7s`.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
 use access::Permission;
@@ -71,8 +72,8 @@ pub enum Lasting {
     },
     /// It stays, and writes events.
     Stays {
-        /// The names of the events that it writes.
-        events: Vec<EventName>,
+        /// The names of the events that it writes, each once, in the order in which the page lists them.
+        events: BTreeSet<EventName>,
     },
 }
 
@@ -238,9 +239,10 @@ struct Written<'a> {
     server: bool,
     /// Whether the leaf stays.
     stays: bool,
-    /// Of a leaf that stays: the names of the events that it writes.
-    #[serde(default, skip_serializing_if = "none")]
-    events: &'a [EventName],
+    /// Of a leaf that stays: the names of the events that it writes, each once, in the order in which the page lists them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(extend("uniqueItems" = true))]
+    events: Vec<EventName>,
     /// The reasons that an invocation of the leaf can meet.
     errors: &'a [LeafError],
 }
@@ -256,11 +258,6 @@ fn section_7s_rules(schema: &mut Schema) {
     schema.insert("if".to_owned(), no_server);
     let no_permission = json!({"properties": {"permissions": {"maxItems": 0}}});
     schema.insert("then".to_owned(), no_permission);
-}
-
-/// Returns whether a leaf writes no events, so that it states none.
-const fn none(events: &&[EventName]) -> bool {
-    events.is_empty()
 }
 
 impl<'a> From<&'a Leaf> for Written<'a> {
@@ -281,12 +278,12 @@ impl<'a> From<&'a Leaf> for Written<'a> {
             Asks::NoServer => (false, &[]),
             Asks::Server { permissions } => (true, permissions),
         };
-        let (result, timeout_seconds, events): (_, _, &[EventName]) = match lasting {
+        let (result, timeout_seconds, events) = match lasting {
             Lasting::Finishes {
                 result,
                 timeout_seconds,
-            } => (Some(result.name()), Some(*timeout_seconds), &[]),
-            Lasting::Stays { events } => (None, None, events),
+            } => (Some(result.name()), Some(*timeout_seconds), Vec::new()),
+            Lasting::Stays { events } => (None, None, events.iter().copied().collect()),
         };
         Self {
             path,
