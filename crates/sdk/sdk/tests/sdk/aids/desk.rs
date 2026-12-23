@@ -143,10 +143,6 @@ impl Stop {
 fn waited(written: &Written, held: &Mutex<Held>, stop: &Stop, name: &str) -> Option<String> {
     let mut guard = held.lock().unwrap_or_else(PoisonError::into_inner);
     let longest = guard.longest_hold.unwrap_or(LONGEST_HOLD);
-    if !matches!(written, Written::Late(_)) {
-        guard.holds += 1;
-        stop.asked.notify_all();
-    }
     match written {
         Written::Late(wait) => {
             drop(guard);
@@ -154,12 +150,16 @@ fn waited(written: &Written, held: &Mutex<Held>, stop: &Stop, name: &str) -> Opt
             None
         }
         Written::AtStop => {
+            guard.holds += 1;
+            stop.asked.notify_all();
             drop(guard);
             (!stop.wait(longest)).then(|| {
                 format!("the reply to `{name}` was held for the server's stop, which did not come")
             })
         }
         Written::After(call, times) => {
+            guard.holds += 1;
+            stop.asked.notify_all();
             let (guard, _) = (stop.asked)
                 .wait_timeout_while(guard, longest, |held| {
                     !stop.is_stopped() && asked_of(held, call) < *times
