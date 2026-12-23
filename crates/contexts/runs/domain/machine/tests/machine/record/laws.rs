@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What every record of a generated run holds (record §1, §2, §8), over the generated cases of the machine's laws, each run's record worked out after each of its steps from the record before it.
+//! What every record of a generated run holds (record §1, §2, §7, §8), over the generated cases of the machine's laws, each run's record worked out after each of its steps from the record before it.
 
 use super::Definitions;
 use crate::laws::cases::{Case, cases, steps};
@@ -430,6 +430,32 @@ fn every_part_passes_its_definition_in_the_published_schema() {
         .run(&cases(), |case| {
             for Write { after, .. } in writes(&case) {
                 prop_assert_eq!(definitions.unmet(&after), Vec::new());
+            }
+            Ok(())
+        })
+        .unwrap();
+}
+
+/// Each part's text that a store keeps reads back, as JSON, as the part written as a value: no part is written as the empty text in place of what it holds (record §7).
+///
+/// Scenario: 256 generated cases; the texts of the parts of each record are made, and each is read as JSON.
+///
+/// Expected behavior:
+/// - the texts are read back as the run's own fields, then each firing and each token, each written as a JSON value, in the record's order.
+#[test]
+fn each_part_s_text_reads_back_as_the_part_written_as_a_value() {
+    TestRunner::default()
+        .run(&cases(), |case| {
+            for Write { after, .. } in writes(&case) {
+                let read: Vec<Option<Value>> = (after.parts().iter())
+                    .map(|part| serde_json::from_str(&part.text).ok())
+                    .collect();
+                let mut written = vec![serde_json::to_value(&after.run).ok()];
+                written.extend(
+                    (after.firings.iter()).map(|firing| serde_json::to_value(firing).ok()),
+                );
+                written.extend((after.tokens.iter()).map(|token| serde_json::to_value(token).ok()));
+                prop_assert_eq!(read, written);
             }
             Ok(())
         })

@@ -156,7 +156,7 @@ fn text(kind: PartKind, name: String, place: String, part: &impl Changed) -> Par
         name,
         place,
         changed: part.changed(),
-        // No part reaches the other arm: a part's maps are keyed by text, and serde_json writes every value that one holds.
+        // No part reaches the other arm: a part's maps are keyed by text, and serde_json writes every value that one holds. Held by the machine's `each_part_s_text_reads_back_as_the_part_written_as_a_value`, over generated records.
         text: serde_json::to_string(part).unwrap_or_default(),
     }
 }
