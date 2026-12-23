@@ -9,7 +9,7 @@ use crate::{attempt_key, job_key};
 
 /// Returns the record after the attempt `attempt` was handed out at `at`, to `worker` where a worker took it, of the run whose record was `before` (record §1, §2.3): the attempt says `handed_out_at`, and `worker` where one was given, as an attempt at the server's own work names none (local §4); each of the run's `open` entries for a job says `handed_out` as the firings then say it of its firing ([`handed_out`]), so its job's says it and no other's changes; and the firing and the run's own fields, the two parts that changed, have the next number, which the record then has.
 ///
-/// Where the attempt is not the newest attempt of a job that is open in `before`, has ended, or is handed out already, it returns `before` as it stood, with its number.
+/// Where the attempt is not the newest attempt of a job that is open in `before`, has ended, is handed out already, or is not yet ready, as `at` is before its `ready_at` (worker §4), it returns `before` as it stood, with its number.
 ///
 /// The function reads nothing but its arguments: the same arguments give the same record.
 #[must_use]
@@ -28,6 +28,7 @@ pub fn record_handed_out(
             attempt_key(&job, newest.attempt) == *attempt
                 && newest.ended_at.is_none()
                 && newest.handed_out_at.is_none()
+                && newest.ready_at <= at
         });
         (waits && is_open(open, &job)).then(|| {
             firing.changed = next;

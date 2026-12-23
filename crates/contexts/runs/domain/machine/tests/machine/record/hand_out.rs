@@ -288,3 +288,44 @@ fn a_hand_out_says_its_own_job_is_handed_out_and_no_other() {
 
     assert_eq!(handed_out(&settled_record), [true, false]);
 }
+
+/// No attempt is handed out before it is ready: a hand-out at an instant before the attempt's `ready_at` gives the record as it stood, and one at its `ready_at` hands it out (worker §4, record §2.3).
+///
+/// Scenario: a run of `refunding` starts at 09:30, and at 10:30 `refund`'s attempt 1 settles with `shop.busy`, which may be tried again after 60 seconds, so attempt 2 is asked for, ready at 10:31; attempt 2 is handed out at 10:30:30, and then at 10:31.
+///
+/// Expected behavior:
+/// - attempt 2 is ready at 10:31;
+/// - the hand-out at 10:30:30 gives the record after the settlement, with its number;
+/// - the hand-out at 10:31 says that attempt 2 was handed out at 10:31, and its job that it is handed out.
+#[test]
+fn no_attempt_is_handed_out_before_it_is_ready() {
+    let busy = settled(
+        "refund",
+        1,
+        failure(
+            "shop.busy",
+            &Value::Null,
+            Again::After(Duration::from_secs(60)),
+        ),
+    );
+    let written = records(
+        &refunds(&json!({})),
+        &[crate::started("start", json!({})), busy],
+        &seen(),
+    );
+    let settled_record = &written[1];
+    let ready = hour(1).later_by(Duration::from_secs(60));
+    assert_eq!(attempts(settled_record)[1].ready_at, ready);
+
+    let early = record_handed_out(
+        settled_record,
+        &refund(2),
+        Some(&worker()),
+        hour(1).later_by(Duration::from_secs(30)),
+    );
+    let on_time = record_handed_out(settled_record, &refund(2), Some(&worker()), ready);
+
+    assert_eq!(early, *settled_record);
+    assert_eq!(attempts(&on_time)[1].handed_out_at, Some(ready));
+    assert_eq!(handed_out(&on_time), [true]);
+}
