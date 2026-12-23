@@ -143,21 +143,13 @@ fn a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form() {
 /// - for each, the format writes the node's join, or what its failure does, as the name stated.
 #[test]
 fn each_join_and_each_on_error_is_given_as_the_one_of_its_name() {
-    let joins = [
-        "all_success",
-        "none_failed_min_one_success",
-        "all_done",
-        "any_success",
-        "any_failed",
-        "all_failed",
-    ];
-    for written in joins {
+    for written in Join::ALL.map(Join::word) {
         let document = changed(document(), "/nodes/4/join", Some(json!(written)));
         let graph = checked(&document).unwrap();
         let join = graph.node(&name("done")).unwrap().join();
         assert_eq!(serde_json::to_value(join).unwrap(), Value::from(written));
     }
-    for written in ["fail_run", "continue"] {
+    for written in OnError::ALL.map(OnError::word) {
         let document = changed(document(), "/nodes/1/on_error", Some(json!(written)));
         let graph = checked(&document).unwrap();
         let on_error = graph.node(&name("amount")).unwrap().on_error();
