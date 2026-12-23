@@ -20,10 +20,11 @@ mod files;
 #[path = "../../../runs/tests/runs/instant_texts.rs"]
 mod instant_texts;
 mod malformed;
-/// The line, the codes of its refusals and the program's own reasons (command line §2, §4, §5).
+/// The line, the codes of its refusals, the program's own reasons and the events of a leaf that stays (command line §1, §2, §4, §5).
 #[cfg(test)]
 mod line {
     mod codes;
+    mod events;
     mod lines;
     mod readers;
     mod reasons;

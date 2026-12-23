@@ -124,6 +124,262 @@
   "title": "Line",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "Event": {
+      "type": "object",
+      "description": "One JSON object that a leaf that stays writes, on a line of its own (command line §1 item 5): `ready` first, `end` last, and `heartbeat` between.",
+      "properties": {
+        "event": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `ready`: `ready`: the line's version and command, the server and the space that the leaf asked, and what a caller needs to go on, which the leaf's description states. `heartbeat`: `heartbeat`: nothing else was written for 15 seconds. `end`: `end`: how the leaf ended, and what may follow.",
+          "examples": [
+            "ready",
+            "heartbeat",
+            "end"
+          ]
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "ready"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "description": "`ready`: the line's version and command, the server and the space that the leaf asked, and what a caller needs to go on, which the leaf's description states.",
+            "properties": {
+              "untrusted": {
+                "const": true,
+                "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+              },
+              "format_version": {
+                "const": 1,
+                "description": "The line's version."
+              },
+              "command": {
+                "type": "string",
+                "description": "The program's name and the leaf's path."
+              },
+              "server": {
+                "$ref": "#/$defs/ServerAsked"
+              },
+              "space": {
+                "$ref": "#/$defs/SpaceAsked"
+              }
+            },
+            "required": [
+              "event",
+              "format_version",
+              "command"
+            ],
+            "allOf": [
+              {
+                "$ref": "#/$defs/Readied"
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "heartbeat"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "description": "`heartbeat`: nothing else was written for 15 seconds.",
+            "properties": {
+              "untrusted": {
+                "const": true,
+                "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+              }
+            },
+            "required": [
+              "event"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "end"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "description": "`end`: how the leaf ended, and what may follow.",
+            "properties": {
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                },
+                "description": "Invocations that may follow, the most useful first."
+              },
+              "ok": {
+                "type": "boolean",
+                "description": "Whether the leaf ended well."
+              },
+              "untrusted": {
+                "const": true,
+                "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+              },
+              "error": {
+                "$ref": "#/$defs/LineError"
+              },
+              "fix": {
+                "type": "string",
+                "description": "What to do next, as an instruction, the same each time for a reason."
+              }
+            },
+            "required": [
+              "event",
+              "ok",
+              "next_actions"
+            ],
+            "oneOf": [
+              {
+                "description": "It ended well.",
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "next_actions": {
+                    "type": "array"
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "error"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "fix"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "description": "It ended badly, and holds at least one next action.",
+                "properties": {
+                  "ok": {
+                    "const": false
+                  },
+                  "next_actions": {
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "error",
+                  "fix"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ServerAsked": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Its address, as the program parsed it."
+        },
+        "source": {
+          "$ref": "#/$defs/Source",
+          "description": "The place that gave it."
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "description": "The server that a leaf asked, or tried to."
+    },
+    "Source": {
+      "type": "string",
+      "description": "The place of command line §6's table that gave the server. The words that this build writes, of a set that a later build may add to: `option` `variable` `default`",
+      "examples": [
+        "option",
+        "variable",
+        "default"
+      ]
+    },
+    "SpaceAsked": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/Space",
+          "description": "Its name."
+        },
+        "source": {
+          "$ref": "#/$defs/Named",
+          "description": "The place that named it."
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "description": "The space that a leaf asked about, or tried to."
+    },
+    "Space": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
+    },
+    "Named": {
+      "type": "string",
+      "description": "The place of command line §6's table that named the space: there is no default. The words that this build writes, of a set that a later build may add to: `option` `variable`",
+      "examples": [
+        "option",
+        "variable"
+      ]
+    },
+    "Readied": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ServeReady",
+          "description": "`serve`'s."
+        }
+      ],
+      "description": "What a caller needs to go on from a leaf's `ready`, by the leaf: a closed sum, which a leaf that stays joins with its own."
+    },
+    "ServeReady": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "The address at which the server listens."
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "description": "What `serve`'s `ready` holds beside the line's members."
+    },
     "LineError": {
       "type": "object",
       "description": "Why the invocation is refused.",
@@ -4627,65 +4883,6 @@
         }
       ],
       "description": "Who can clear a refusal for a reason."
-    },
-    "ServerAsked": {
-      "type": "object",
-      "properties": {
-        "value": {
-          "type": "string",
-          "description": "Its address, as the program parsed it."
-        },
-        "source": {
-          "$ref": "#/$defs/Source",
-          "description": "The place that gave it."
-        }
-      },
-      "required": [
-        "value",
-        "source"
-      ],
-      "description": "The server that a leaf asked, or tried to."
-    },
-    "Source": {
-      "type": "string",
-      "description": "The place of command line §6's table that gave the server. The words that this build writes, of a set that a later build may add to: `option` `variable` `default`",
-      "examples": [
-        "option",
-        "variable",
-        "default"
-      ]
-    },
-    "SpaceAsked": {
-      "type": "object",
-      "properties": {
-        "value": {
-          "$ref": "#/$defs/Space",
-          "description": "Its name."
-        },
-        "source": {
-          "$ref": "#/$defs/Named",
-          "description": "The place that named it."
-        }
-      },
-      "required": [
-        "value",
-        "source"
-      ],
-      "description": "The space that a leaf asked about, or tried to."
-    },
-    "Space": {
-      "type": "string",
-      "maxLength": 63,
-      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
-      "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
-    },
-    "Named": {
-      "type": "string",
-      "description": "The place of command line §6's table that named the space: there is no default. The words that this build writes, of a set that a later build may add to: `option` `variable`",
-      "examples": [
-        "option",
-        "variable"
-      ]
     }
   }
 }

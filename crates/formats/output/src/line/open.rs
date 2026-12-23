@@ -18,10 +18,11 @@ const OPEN_WORDS: [&str; 9] = [
     "NotRun",
 ];
 
-/// The definitions of the line's schema that are sums under a tag whose words the page does not call closed, each with its tag: `file_unreadable`'s `why` (command line §5), a check's `outcome` (command line §8), how a rehearsal stopped, and the reason of what a scenario's refusal finds (scenario §6).
-const OPEN_TAGS: [(&str, &str); 4] = [
+/// The definitions of the line's schema that are sums under a tag whose words the page does not call closed, each with its tag: `file_unreadable`'s `why` (command line §5), a check's `outcome` (command line §8), an event's name (command line §1), how a rehearsal stopped, and the reason of what a scenario's refusal finds (scenario §6).
+const OPEN_TAGS: [(&str, &str); 5] = [
     ("FileUnreadable", "why"),
     ("Check", "outcome"),
+    ("Event", "event"),
     ("Rehearsed", "stopped"),
     ("Unfit", "reason"),
 ];

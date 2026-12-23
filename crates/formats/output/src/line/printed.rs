@@ -199,7 +199,7 @@ impl Serialize for Line {
 }
 
 /// A refusal's `error`, as the line writes it: its parts in the page's order, each that the page gives "where" something holds only where it does.
-struct Written<'a>(&'a LineError);
+pub(crate) struct Written<'a>(pub(crate) &'a LineError);
 
 impl Serialize for Written<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

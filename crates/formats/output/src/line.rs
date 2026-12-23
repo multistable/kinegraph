@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the program prints for an invocation: its line, of the form of command line §2, with the codes and the reasons of its refusals (command line §4, §5).
+//! What the program prints for an invocation: its line, of the form of command line §2, with the codes and the reasons of its refusals (command line §4, §5), and the events of a leaf that stays (command line §1 item 5).
 
 mod asked;
 mod code;
 mod details;
+mod event;
 mod open;
 mod printed;
 mod program_reason;
@@ -24,6 +25,7 @@ pub use details::{
     ServerUnverified, SettingsRefused, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
     UnreachableWhy,
 };
+pub use event::{End, Ended, Event, EventName, Heartbeat, Readied, Ready, ServeReady};
 pub(crate) use open::opened;
 pub use printed::{Line, Unmade};
 pub use program_reason::ProgramReason;
