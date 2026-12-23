@@ -18,7 +18,6 @@ use graphs::EngineErrorType;
 use runs::{Failure, SecretNotFound, SecretRead, SecretWhat};
 use serde_json::{Map, Value};
 
-use crate::Retryable;
 use crate::failure::made;
 
 /// Why a job is not one as worker §2 writes it. It names no position, since a position's steps can be keys of the configuration, which are the run's content (security §4).
@@ -133,6 +132,5 @@ fn missing(name: &str, what: SecretWhat) -> Failure {
         EngineErrorType::SecretNotFound,
         format!("No value of the secret `{name}` is found: {said}."),
         Some(details.details()),
-        Retryable::No,
     )
 }
