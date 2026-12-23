@@ -278,7 +278,8 @@ jobs:
           retention-days: 30
 
   # The image, of the Linux program of its archive, built twice by the pinned
-  # BuildKit and refused unless both builds are the same bytes, as ci.yml builds it.
+  # BuildKit and refused unless both builds are the same bytes, by the command that
+  # ci.yml builds it with, `packaging/package.py image`.
   image:
     name: image
     needs: build
@@ -294,41 +295,22 @@ jobs:
         with:
           name: platform-x86_64-unknown-linux-musl
           path: platform
-      - name: Read the pins of buildx and BuildKit
+      - name: Read the pin of buildx
         id: pins
-        run: |
-          echo "buildx=$(python3 -I packaging/package.py image-pin buildx)" >> "$GITHUB_OUTPUT"
-          echo "buildkit=$(python3 -I packaging/package.py image-pin buildkit)" >> "$GITHUB_OUTPUT"
+        run: echo "buildx=$(python3 -I packaging/package.py image-pin buildx)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           version: v${{ steps.pins.outputs.buildx }}
           driver: docker
           cache-binary: false
-      - name: Start BuildKit, tried three times
-        env:
-          BUILDKIT: ${{ steps.pins.outputs.buildkit }}
-        run: .github/thrice.sh docker buildx create --use --bootstrap --driver docker-container --driver-opt "image=$BUILDKIT"
+      - name: Make the image's builder, and pull the base of the image, tried three times
+        run: .github/thrice.sh python3 -I packaging/package.py image-fetch
       - name: Build the image twice, refused unless both builds are the same bytes, each holding the archive's program
-        env:
-          SOURCE: ${{ github.server_url }}/${{ github.repository }}
-          REVISION: ${{ github.sha }}
-        run: |
-          docker buildx version | grep -F " v$(python3 -I packaging/package.py image-pin buildx) "
-          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
-          base=$(python3 -I packaging/package.py image-pin base)
-          version=$(python3 -I packaging/package.py version | jq -r .version)
-          for n in 1 2; do
-            python3 -I packaging/package.py image-context --archives platform --out "context-$n"
-            find "context-$n" -exec touch --date "$n days" {} +
-            docker buildx build --no-cache --platform linux/amd64 --build-arg BUILDKIT_MULTI_PLATFORM=1 --provenance=false --sbom=false --build-arg BASE="$base" --build-arg SOURCE="$SOURCE" --build-arg VERSION="$version" --build-arg REVISION="$REVISION" --file "context-$n/Containerfile" --output "type=oci,tar=false,dest=layout-$n,rewrite-timestamp=true" "context-$n"
-            python3 -I packaging/package.py image-pack --layout "layout-$n" --archives platform --out "image-$n"
-          done
-          diff -r image-1 image-2
-          sha256sum image-1/*
+        run: python3 -I packaging/package.py image --archives platform --out image
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image
-          path: image-1/*
+          path: image/*
           if-no-files-found: error
           retention-days: 30
 

@@ -3,7 +3,7 @@
 //!
 //! A node's expressions read `input`, `steps.<id>` of each node before it, `now`, `run` and `space`; the output reads `input` and `steps.<id>` of each node (document §6, types §2.2); and a trigger's `input_mapping` reads `event` alone (document §5). `secrets` is read by no expression that this build works out, since a secret is read only where the work is done outside the machine, and `event` by none but a trigger's `input_mapping`, since a door's key is worked out by no trigger of this build (document §4). So an expression is given every source that it may read. That it reads no other is the check's to refuse (document §4, §7 items 14 and 15): every read of a checked graph names by its keys a source that its reader may read, and what that source holds, but a secret's, whole, in an effect's configuration; so no checked graph can tell what a reader is given beyond what it names, and that a node is given no node but those before it is held by `a_node_is_given_of_steps_the_nodes_before_it_alone`, below.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use check::{Graph, NODE_FIELDS, RUN_FIELDS};
 use graphs::Name;
@@ -27,24 +27,10 @@ pub(crate) enum Reader<'r> {
 /// Returns the ids of the nodes that `reader` may read: of a node's expression, each node from which a path of edges leads to it, its ancestors (types §2.2, rule 1); of the output, every node, since every node of this build is in the root region; of a mapping, none.
 pub(crate) fn readable(graph: &Graph, reader: Reader<'_>) -> BTreeSet<Name> {
     match reader {
-        Reader::Node(node) => ancestors(graph, node),
+        Reader::Node(node) => graph.readable(node).into_keys().cloned().collect(),
         Reader::Output => graph.nodes().iter().map(|node| node.id().clone()).collect(),
         Reader::Mapping => BTreeSet::new(),
     }
-}
-
-/// Returns the ids of the nodes from which a path of edges leads to `node`.
-fn ancestors(graph: &Graph, node: &Name) -> BTreeSet<Name> {
-    let mut found = BTreeSet::new();
-    let mut next = vec![node.clone()];
-    while let Some(id) = next.pop() {
-        for edge in graph.in_edges(&id) {
-            if found.insert(edge.from().clone()) {
-                next.push(edge.from().clone());
-            }
-        }
-    }
-    found
 }
 
 /// Returns the first read of `expression`, in the order of its tree, that `reader` is given no value of in this build, written as a path up to the key that names what is not given; or none where it is given each. `nodes` are the nodes that `reader` may read, as [`readable`] gives them.
@@ -142,6 +128,10 @@ pub(crate) fn output_sources(graph: &Graph, state: &State) -> Value {
 /// A read of a node gives what it emitted on a port from which a path of edges leads to the reader, and of several such ports the first in the order of the document's edges (types §2.2, rule 4). A port leads to a node's reader where one of its out-edges enters the reader or a node that the reader may read, as [`readable`] gives them; a token on any other port is not read, so a node that emitted on no port that leads gives no `output`. Nothing is emitted on `error` (foundations §2.3). A node of this build emits on more ports than one only as a choice, the same payload on each port that it made active (kinds §2), so the token read is the first of its firing on a port that leads. No edge enters the output, and the output reads the token of the firing under the root tag, whichever port holds it (types §2.2, rule 4).
 fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value> {
     let nodes = readable(graph, reader);
+    let leading = match reader {
+        Reader::Node(reader) => graph.readable(reader),
+        Reader::Output | Reader::Mapping => BTreeMap::new(),
+    };
     let mut steps = Map::new();
     for node in graph.nodes() {
         let id = node.id();
@@ -153,8 +143,7 @@ fn steps(graph: &Graph, state: &State, reader: Reader<'_>) -> Map<String, Value>
             tag: root_tag(),
         };
         let leads = |port: &Name| match reader {
-            Reader::Node(reader) => (graph.out_edges(id, port))
-                .any(|edge| edge.to() == reader || nodes.contains(edge.to())),
+            Reader::Node(_) => leading.get(id).is_some_and(|ports| ports.contains(port)),
             Reader::Output => true,
             Reader::Mapping => false,
         };

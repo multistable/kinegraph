@@ -9,6 +9,7 @@ use graphs::{KindName, KindVersion, Name};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
+use crate::attempts::whole;
 use crate::findings::{Findings, Object, Refused};
 use crate::forms::{self, Form, NO_EXPRESSION, form, guard, optional, path_text};
 use crate::graph::{Case, Choice, DurationSeconds, Mode, Shape, Transform, Trigger, Wait};
@@ -232,11 +233,6 @@ fn names_error(findings: &mut Findings, at: &Pointer, port: &Name) -> bool {
     error
 }
 
-/// Returns whether `seconds` is a wait's length: a whole number from 1 to 2,592,000 (kinds §4).
-fn within(seconds: f64) -> bool {
-    seconds.fract() == 0.0 && (1.0..=LONGEST_WAIT).contains(&seconds)
-}
-
 /// Judges a switch's configuration, and returns its ports and what it chooses by: its ports, each
 /// case's, then the default where no case names it, none where `cases` is left out, empty or no
 /// list, or a case or a port is refused, or names `error`, whatever the default names; and its cases in their
@@ -392,7 +388,7 @@ fn wait(
             findings.add(at, NO_EXPRESSION.to_owned());
             return None;
         }
-        Form::Literal => duration.as_f64().filter(|seconds| within(*seconds)),
+        Form::Literal => (duration.as_f64()).filter(|_| whole(duration, 1.0, LONGEST_WAIT)),
     };
     let Some(seconds) = seconds else {
         let meant = duration.as_str().and_then(path_text);
