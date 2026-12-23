@@ -215,13 +215,13 @@
       "fix": "Write a literal in its place.",
       "example": {
         "given": {
-          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}], \"input_schema\": {\"type\": {\"$expr\": \"input\"}}}"
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\", \"with\": {\"event_schema\": {\"default\": {\"$expr\": \"input\"}}}}]}"
         },
         "found": [
           {
             "rule": "expression_not_taken",
             "of": "document",
-            "at": "/input_schema/type"
+            "at": "/nodes/0/with/event_schema/default"
           }
         ]
       }
@@ -532,7 +532,7 @@
           {
             "rule": "does_not_pass",
             "of": "manifest",
-            "at": "/examples/0/with"
+            "at": "/examples/0/with/cents"
           }
         ]
       }

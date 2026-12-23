@@ -6,7 +6,7 @@
     {
       "rule": "does_not_pass",
       "of": "manifest",
-      "at": "/examples/0/with"
+      "at": "/examples/0/with/cents"
     }
   ]
 }
