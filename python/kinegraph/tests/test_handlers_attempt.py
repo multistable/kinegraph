@@ -7,7 +7,7 @@ import math
 from datetime import UTC, datetime
 
 import pytest
-from pydantic import BaseModel, ConfigDict, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from schemas import validate
 from shop import GIVEN, Busy, Closed, Reimbursed, Reimbursement, Window, handed, same, settled
 
@@ -36,6 +36,13 @@ class Weighed(BaseModel):
     """The parcel's weight."""
     scale: str
     """The scale that weighed it."""
+
+
+class Copied(Reimbursement):
+    """What a reimbursement takes, with the copies of its slip."""
+
+    copies: int = Field(default=1, json_schema_extra={"minimum": 1})
+    """How many copies of the slip are printed, which the schema states and the type does not."""
 
 
 # The instant of `GIVEN`, and what the handler gives for it.
@@ -128,6 +135,34 @@ def test_an_attempt_that_succeeds_settles_its_result_as_the_port_writes_it() -> 
     result = {"reimbursement_id": "k1/o1", "paidAt": "2026-12-01T09:30:00Z"}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "result": result})
     validate(result, json.loads(reimburse.manifest())["ports"]["main"]["schema"])
+
+
+def test_a_configuration_is_held_to_what_its_type_reads_and_to_no_keyword_beyond() -> None:
+    """The library holds a filled configuration to its kind's own type, and to no schema.
+
+    Scenario: the kind's schema states that `copies` is at least 1, which its type `int` does not
+    hold, and the attempt is handed a configuration whose `copies` is 0.
+
+    Expected behavior:
+    - the kind's schema states the keyword;
+    - the attempt runs the handler with the 0, and settles its result.
+    """
+    printed: list[int] = []
+    example = Example(Copied.model_validate_json(json.dumps(GIVEN)), PAID)
+
+    @effect("shop.reprint@1", examples=[example])
+    async def reprint(job: Job, config: Copied) -> Reimbursed:
+        """Reimburse an order, and print its slip as many times as its configuration says."""
+        printed.append(config.copies)
+        return Reimbursed(reimbursement_id=f"{job.key}/{config.order_id}", paidAt=config.paid_at)
+
+    stated = json.loads(reprint.manifest())["config"]["properties"]["copies"]
+    assert stated["minimum"] == 1
+
+    body = settled(asyncio.run(reprint.attempt(handed({**GIVEN, "copies": 0}))))
+
+    assert body["result"] == {"reimbursement_id": "k1/o1", "paidAt": "2026-12-01T09:30:00Z"}
+    assert printed == [0]
 
 
 def test_a_handler_is_handed_the_trace_of_its_own_attempt() -> None:

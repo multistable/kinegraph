@@ -10,13 +10,13 @@ use access::Space;
 
 /// What says in which spaces something was deployed.
 pub trait DeployedSpaces {
-    /// Returns each space in which something was deployed, or [`Unavailable`] where what keeps the deployments did not answer.
+    /// Returns each space in which something was deployed, or [`Unavailable`] where what keeps the deployments did not serve the call, whether it did not answer or what it holds of the spaces could not be read.
     ///
     /// [`Unavailable`] is for an adapter whose source can fail to answer. Such an adapter's own tests hold it, since only it can make its source stop; [`suite`] does not.
     fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, Unavailable>> + Send;
 }
 
-/// What keeps the deployments did not answer, so the spaces are not known.
+/// What keeps the deployments did not serve the call, whether it did not answer or what it holds of the spaces could not be read, so the spaces are not known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unavailable;
 

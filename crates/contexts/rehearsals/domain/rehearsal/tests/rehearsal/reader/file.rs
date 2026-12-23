@@ -184,9 +184,9 @@ fn a_scenario_that_does_not_pass_its_schema_is_refused_with_its_first_violation(
     );
 }
 
-/// A scenario whose `at` is written in an instant's form and names no instant, a day that the calendar does not have, an hour past 23, or a second past 59, passes the schema, whose pattern cannot state the calendar, and is refused at `at` (types §2.6).
+/// A scenario whose `at` is written in an instant's form and names no instant, a day that the calendar does not have, an hour past 23, or a minute or a second past 59, passes the schema, whose pattern cannot state the calendar, and is refused at `at` (types §2.6).
 ///
-/// The cases are the runs formats' list of those refused for the calendar: a second of 60, written with `Z` and with `+00:00`, the 30th of February, and an hour of 24.
+/// The cases are the runs formats' list of those refused for the calendar: a second of 60, written with `Z` and with `+00:00`, the 30th of February, an hour of 24, and a minute of 60.
 ///
 /// Scenario: the scenario is read with each text of that list at `at`.
 ///

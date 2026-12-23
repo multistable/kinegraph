@@ -5,10 +5,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
+use rusqlite::{Connection, OptionalExtension};
 
 use crate::fault::{Fault, fault};
 use crate::opening::{Keys, foreign_keys};
+use crate::write;
 
 /// What [`forward`] did: the version that it found, and the version that it left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,9 +82,7 @@ fn applied(
     let given = u32::try_from(moves.len()).unwrap_or(u32::MAX);
     let mut found = None;
     loop {
-        let transaction = connection
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(|error| fault(&error))?;
+        let transaction = write(connection).map_err(|error| fault(&error))?;
         let now = version(&transaction)?;
         let first = *found.get_or_insert(now);
         if now > given {

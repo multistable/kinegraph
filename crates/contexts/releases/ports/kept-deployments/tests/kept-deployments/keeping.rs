@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use kinegraph_access::Space;
 use kinegraph_deployments::Kept;
 use kinegraph_graphs::{Digest, WorkflowName};
-use kinegraph_kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, Unavailable};
+use kinegraph_kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_releases::Workflow;
 
 /// A fault that the adapter keeps with, each against one clause of the port.
@@ -17,6 +17,12 @@ use kinegraph_releases::Workflow;
 pub(crate) enum Fault {
     /// It answers that it is unavailable, at every call.
     Unavailable,
+    /// It answers that what it keeps cannot be read, at every call.
+    Unreadable,
+    /// It answers that it is unavailable at every keep, and reads as it should.
+    KeepUnavailable,
+    /// It answers that what a keep reads cannot be read, at every keep, and reads as it should.
+    KeepUnreadable,
     /// It answers a space in which nothing was kept as one whose last deployment is numbered 1.
     NeverEmpty,
     /// It numbers each deployment two after the last.
@@ -93,14 +99,17 @@ impl Keeping {
         self.fault == Some(fault)
     }
 
-    /// Returns what `answer` gives of the kept state of `space`, or [`Unavailable`] where it keeps with that fault.
+    /// Returns what `answer` gives of the kept state of `space`, or [`NotRead::Unavailable`] or [`NotRead::Unreadable`] where it keeps with that fault.
     fn reading<T>(
         &self,
         space: &Space,
         answer: impl FnOnce(&mut InSpace) -> T,
-    ) -> Result<T, Unavailable> {
+    ) -> Result<T, NotRead> {
         if self.has(Fault::Unavailable) {
-            return Err(Unavailable);
+            return Err(NotRead::Unavailable);
+        }
+        if self.has(Fault::Unreadable) {
+            return Err(NotRead::Unreadable);
         }
         let key = if self.has(Fault::OneSpace) {
             String::new()
@@ -201,7 +210,7 @@ impl Keeping {
 }
 
 impl KeptDeployments for Keeping {
-    fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, Unavailable>> + Send {
+    fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, NotRead>> + Send {
         ready(self.reading(space, |kept| {
             let live = if self.has(Fault::InOrderMade) {
                 kept.live.clone()
@@ -224,7 +233,7 @@ impl KeptDeployments for Keeping {
         &self,
         space: &Space,
         asked: &BTreeSet<(WorkflowName, Digest)>,
-    ) -> impl Future<Output = Result<Vec<Kept>, Unavailable>> + Send {
+    ) -> impl Future<Output = Result<Vec<Kept>, NotRead>> + Send {
         ready(self.reading(space, |kept| {
             (asked.iter())
                 .flat_map(|(workflow, digest)| self.found(kept, &workflow.0, digest))
@@ -237,7 +246,7 @@ impl KeptDeployments for Keeping {
         space: &Space,
         after: Option<&WorkflowName>,
         limit: NonZeroU8,
-    ) -> impl Future<Output = Result<Vec<Workflow>, Unavailable>> + Send {
+    ) -> impl Future<Output = Result<Vec<Workflow>, NotRead>> + Send {
         ready(self.reading(space, |kept| {
             let skipping = [Fault::HyphenSkipped, Fault::ListHyphenSkipped];
             let skipped = self.has_any(&skipping);
@@ -276,7 +285,16 @@ impl KeptDeployments for Keeping {
         space: &Space,
         deployment: &Deployment,
     ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
+        if self.has(Fault::KeepUnavailable) {
+            return ready(Err(NotKept::Unavailable));
+        }
+        if self.has(Fault::KeepUnreadable) {
+            return ready(Err(NotKept::Unreadable));
+        }
         let kept = self.reading(space, |kept| self.kept(kept, deployment));
-        ready(kept.unwrap_or(Err(NotKept::Unavailable)))
+        ready(kept.unwrap_or_else(|not_read| match not_read {
+            NotRead::Unavailable => Err(NotKept::Unavailable),
+            NotRead::Unreadable => Err(NotKept::Unreadable),
+        }))
     }
 }

@@ -138,13 +138,17 @@ fn the_details_of_what_was_not_found_have_the_schema_that_their_type_states() {
 fn each_error_of_an_attempt_gives_the_details_stated_for_its_type() {
     use graphs::EngineErrorType;
     use kinegraph_runs::{ConnectionNotFound, SecretNotFound, Violation, attempt_error_details};
-    for made in EngineErrorType::ALL {
-        let expected = match made.to_string().as_str() {
+    for engine_type in EngineErrorType::ALL {
+        let expected = match engine_type.to_string().as_str() {
             "secret.not_found" => Some(SecretNotFound::schema()),
             "connection.not_found" => Some(ConnectionNotFound::schema()),
             "config.violated" | "result.violated" | "failure.violated" => Some(Violation::schema()),
             _ => None,
         };
-        assert_eq!(attempt_error_details(made), expected, "{made}");
+        assert_eq!(
+            attempt_error_details(engine_type),
+            expected,
+            "{engine_type}"
+        );
     }
 }

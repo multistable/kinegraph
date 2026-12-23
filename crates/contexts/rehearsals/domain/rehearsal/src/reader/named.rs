@@ -7,10 +7,14 @@ use machine::{NoTrigger, triggered};
 use pointer::Pointer;
 use rehearsals::{Expect, Scenario, Unfit};
 
-use super::stand_ins;
+use super::{Fault, stand_ins};
 
 /// Returns the trigger that the scenario's run starts from, where nothing that the scenario names is unfit; else each thing that items 3 to 5 find, at least one, in the page's order.
-pub(super) fn held(scenario: &Scenario, graph: &Graph) -> Result<Name, Vec<Unfit>> {
+///
+/// # Errors
+///
+/// The fault that a stand-in meets ([`stand_ins::unfit`]).
+pub(super) fn held(scenario: &Scenario, graph: &Graph) -> Result<Result<Name, Vec<Unfit>>, Fault> {
     // Item 3: the trigger that the machine starts the run from, or the reason of the case in which it finds none.
     let trigger = match triggered(graph, scenario.trigger.as_ref()) {
         Ok((_, node, _)) => Ok(node.id().clone()),
@@ -23,15 +27,15 @@ pub(super) fn held(scenario: &Scenario, graph: &Graph) -> Result<Name, Vec<Unfit
     };
     let mut reasons: Vec<Unfit> = trigger.as_ref().err().cloned().into_iter().collect();
     if let Some(stand_ins) = &scenario.stand_ins {
-        reasons.extend(stand_ins::unfit(stand_ins, graph));
+        reasons.extend(stand_ins::unfit(stand_ins, graph)?);
     }
     if let Some(expect) = &scenario.expect {
         reasons.extend(expected(expect, graph));
     }
-    match trigger {
+    Ok(match trigger {
         Ok(trigger) if reasons.is_empty() => Ok(trigger),
         Ok(_) | Err(_) => Err(reasons),
-    }
+    })
 }
 
 /// Returns what item 5 finds of `expect`: of each expected token, a node that the graph does not have, or else a port that its node does not have; and of each expected receipt, its edge, since a checked graph has no message edge.

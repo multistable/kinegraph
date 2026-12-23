@@ -9,7 +9,8 @@ use at_once::at_once;
 use kept_deployments::KeptDeployments;
 use kinegraph_releases_sqlite::Tables;
 
-use crate::files::{PATIENT, connection, database, in_memory, over, revision};
+use crate::files::{connection, database, in_memory, over, revision};
+use crate::shared::PATIENT;
 
 /// Returns the two spaces that the suites are run over.
 fn spaces() -> (Space, Space) {

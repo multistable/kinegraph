@@ -69,12 +69,12 @@ fn a_settlement_is_judged_against_what_its_kind_states() {
     let graph = refunds(&json!({"retry": {"attempts": 1}}));
     let state = begun(&graph);
     for (settlement, (error_type, details)) in cases {
-        let made = step(&graph, Some(&state), &settled("refund", 1, settlement)).unwrap();
-        assert_eq!(failed_with(&made.state, "refund"), (error_type, details));
-        assert!(made.state.taken.contains(&taken(1)));
-        assert_eq!(runs(&made), Vec::<&Attempt>::new());
-        assert!(made.state.jobs.is_empty());
-        assert_eq!(made.state.status, Status::Failed);
+        let stepped = step(&graph, Some(&state), &settled("refund", 1, settlement)).unwrap();
+        assert_eq!(failed_with(&stepped.state, "refund"), (error_type, details));
+        assert!(stepped.state.taken.contains(&taken(1)));
+        assert_eq!(runs(&stepped), Vec::<&Attempt>::new());
+        assert!(stepped.state.jobs.is_empty());
+        assert_eq!(stepped.state.status, Status::Failed);
     }
 }
 
@@ -97,7 +97,8 @@ fn a_library_type_s_failure_is_validated_against_its_row() {
         ("connection.not_found", json!({"name": "crm"})),
         ("config.violated", violation),
     ];
-    let kept = kept.map(|(made, details)| (made, details.clone(), own(made, &details)));
+    let kept =
+        kept.map(|(error_type, details)| (error_type, details.clone(), own(error_type, &details)));
     let one_of = "a value that exactly one schema of \"oneOf\" takes";
     let pointer = "text in which the pattern \"^(/([^~/]|~[01])*)*$\" is found";
     let required = "this key, which is required";
@@ -151,19 +152,19 @@ fn a_library_type_s_failure_is_validated_against_its_row() {
     let graph = refunds(&json!({"retry": {"attempts": 1}}));
     let state = begun(&graph);
     for (error_type, details, judged) in kept.into_iter().chain(refused) {
-        let made = step(
+        let stepped = step(
             &graph,
             Some(&state),
             &settled("refund", 1, failure(error_type, &details, Again::May)),
         )
         .unwrap();
         assert_eq!(
-            failed_with(&made.state, "refund"),
+            failed_with(&stepped.state, "refund"),
             judged,
             "{error_type} {details}"
         );
         assert!(
-            made.state.taken.contains(&taken(1)),
+            stepped.state.taken.contains(&taken(1)),
             "{error_type} {details}"
         );
     }

@@ -78,6 +78,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, one of its timers, or the end of a job or of an approval that it asked for |
 | event | runs | not said of what the machine takes: an **occurrence** |
 | event | the program, on the [API](api.md) page | not said of what a reader that keeps up with a run is told, as in "event stream": an **update**, which a reader asks for, or is sent in a stream. Of a stream, event is the word of its format, for the record, an update or the end that is sent in it (API §6) |
+| event | the program, on the [command line](cli.md) page | **event, of a leaf that stays**: one JSON object that such a leaf writes, on a line of its own (command line §1) |
 | failure | runs | the value that an attempt settles with where its work did not succeed: an error, and whether another attempt could help. The attempt is a **failed attempt** |
 | failure | graphs | not said of a document that is not right: the check reports **findings** |
 | failure | releases | not said of a deployment that is not made: a **refusal** |
@@ -141,6 +142,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
 | script | the program, on the [agent](agent.md) page | a file of replies that stand where a model's service is, on a server in `development` |
 | script | the [command line](cli.md), [principals](principals.md) and [security](security.md) pages | the plain sense: a program that someone wrote to run other programs, or one that a page runs in a browser |
+| session | access | what a person has after signing in ([principals](principals.md) §2.2) |
+| session | the program, on the [command line](cli.md) page | **session, of a caller**: the invocations that one `KINEGRAPH_SESSION` names |
 | step | runs | **step**, of the machine: one call of the machine, with one occurrence taken in and everything that it makes ready fired |
 | step | runs | a step of a start's judging: one of the five by whose order a start is settled (starts §2), named in a refusal's `step`. Both senses stay inside runs, since the API's `start_refused` names the member so. A page of runs says which it means where both stand |
 | token | runs | what the machine took in on a port |
@@ -183,6 +186,7 @@ Each page that keeps a table headed `| Not said | Said |` is a context's own pag
 | approvals | a wait that a person ends: the request, the answer and its expiry are runs' words |
 | the catalogue of kinds | part of what a graph may say, so graphs |
 | packs and providers | what the engine runs, not a language of it: a pack is a row of its own, and a provider is code outside the server, whose kinds have manifests, as every kind that is not kinegraph's own has |
+| the command line | a row of the workspace ([`crates/AGENTS.md`](../../crates/AGENTS.md)): its leaves adapt an invocation to a call or to a context's own code, and compose calls where a leaf says so; it owns no word of a context |
 
 ## Why
 
@@ -190,7 +194,7 @@ Each page that keeps a table headed `| Not said | Said |` is a context's own pag
 
 **Why a word that a context owns has one meaning inside it, and not one across the specification.** Inside a context, a word for two concepts would make its one model hold two meanings under one name. Across contexts, a word that two of them need in their own senses, such as event or arrival, is the natural word in each, and one meaning for all would leave one context with the natural word and give each other context a stranger one for its own concept. §3 gathers in one table what the contexts' pages name under "Translates at", with other shared words met so far, so that a reader who crosses a boundary finds them in one place. The alternative, one meaning for each word of the whole specification, was rejected for that cost.
 
-**Why six, and not more.** Each of the five in §4 was weighed as a context and uses the words of one that exists. A context is earned by a language of its own, never made by splitting one.
+**Why six, and not more.** Each of the first five in §4 was weighed as a context and uses the words of one that exists. A context is earned by a language of its own, never made by splitting one.
 
 **Why a strict order.** A context that may use only what is below it can be read, built and tested from the bottom up, and a cycle cannot arise. The alternative, contexts that call each other through events in both directions, was rejected: it hides the order instead of removing it.
 

@@ -3,13 +3,17 @@
 
 `kinegraph.handlers` is the package's one surface for a handler, and imports what this module
 works out: the schemas of a configuration and of an output, the examples, a kind's text and its
-connection, the reasons for what no manifest can state, and the place where a configuration
-that its model refuses is at. No name here is the package's own, but `NotAnEffect`, which
+connection, the reasons for what no manifest can state, and the violation of a configuration
+that its model refuses, whose place, which `kinegraph.placed` reads, it cuts to what the
+configuration holds. No name here is the package's own, but `NotAnEffect`, which
 `kinegraph.handlers` gives.
 
 A violation keeps pydantic's message only where all that the message puts in comes from the
 type. A kind's code that raises one of pydantic's own error types with a context of its own making
 puts that context into pydantic's message, and the library cannot tell it from pydantic's own.
+So more of a kind's text passes here than through the Rust library, which keeps serde's words
+only in the shapes of serde's own readers, and names in them only where they are identifiers, as
+the head of `crates/sdk/sdk/src/read/said.rs` says.
 """
 
 import json

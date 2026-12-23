@@ -158,21 +158,21 @@ pub(crate) fn attempt_settled(
     Some((state, commands))
 }
 
-/// Returns the number of the next attempt at a job after its attempt numbered `made` failed as `failed` says, or none where no other attempt is made (machine §5.3): another is made where the failure allows one and fewer than the `attempts` of `retry` have been made, counted from the job's first. The page's clause on `non_retryable_error_types` waits for the check to give that list, which it refuses so far.
+/// Returns the number of the next attempt at a job after its attempt numbered `number` failed as `failed` says, or none where no other attempt is made (machine §5.3): another is made where the failure allows one and fewer than the `attempts` of `retry` have been made, counted from the job's first. The page's clause on `non_retryable_error_types` waits for the check to give that list, which it refuses so far.
 pub(crate) fn another_attempt(
     retry: &Retry,
-    made: NonZeroU32,
+    number: NonZeroU32,
     failed: &FailedAttempt,
 ) -> Option<NonZeroU32> {
-    (failed.retryable && made < retry.attempts())
-        .then(|| made.checked_add(1))
+    (failed.retryable && number < retry.attempts())
+        .then(|| number.checked_add(1))
         .flatten()
 }
 
-/// Returns the wait before the attempt that follows the attempt numbered `made` (machine §5.3): `first_seconds` of `retry` before the second, and `factor` times longer before each one after; or `named`, the wait that the failure named, where it is longer. The seconds are made a duration in one place, [`duration_of`], by which the failure's own wait is read too.
-pub(crate) fn wait_before(retry: &Retry, made: NonZeroU32, named: Option<Duration>) -> Duration {
+/// Returns the wait before the attempt that follows the attempt numbered `number` (machine §5.3): `first_seconds` of `retry` before the second, and `factor` times longer before each one after; or `named`, the wait that the failure named, where it is longer. The seconds are made a duration in one place, [`duration_of`], by which the failure's own wait is read too.
+pub(crate) fn wait_before(retry: &Retry, number: NonZeroU32, named: Option<Duration>) -> Duration {
     // A first wait of 0 seconds times a factor that has grown past every double is no number, and 0 seconds times anything are no wait.
-    let wait = duration_of(retry.first_seconds() * power_of(retry.factor(), made.get() - 1))
+    let wait = duration_of(retry.first_seconds() * power_of(retry.factor(), number.get() - 1))
         .unwrap_or_default();
     named.map_or(wait, |named| named.max(wait))
 }
@@ -261,9 +261,9 @@ pub(crate) fn judged(effect: &Effect, settled: &Settled) -> Judged {
     }
 }
 
-/// Returns whether another attempt may follow an attempt that the engine failed with `made`, by its row's last column (errors §3.1): allowed, not allowed, or as `said`, the failure that did not pass, said.
-fn engine_retryable(made: EngineErrorType, said: Option<&Failure>) -> bool {
-    match made.another_attempt() {
+/// Returns whether another attempt may follow an attempt that the engine failed with `engine_type`, by its row's last column (errors §3.1): allowed, not allowed, or as `said`, the failure that did not pass, said.
+fn engine_retryable(engine_type: EngineErrorType, said: Option<&Failure>) -> bool {
+    match engine_type.another_attempt() {
         Some(AnotherAttempt::Allowed) => true,
         Some(AnotherAttempt::AsTheFailureSaid) => said.is_some_and(|failure| failure.retryable),
         Some(AnotherAttempt::NotAllowed) | None => false,
@@ -283,7 +283,7 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
     let types = (effect.error_types().cloned())
         .chain(
             (EngineErrorType::ALL.into_iter())
-                .filter(|made| made.in_a_failure())
+                .filter(|engine_type| engine_type.in_a_failure())
                 .map(EngineErrorType::error_type),
         )
         .map(|error_type| Value::String(error_type.0))
