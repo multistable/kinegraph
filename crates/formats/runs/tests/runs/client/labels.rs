@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's labels and a start's key, as a server reads them from a start's body, against starts §1 and §3 and bounds §1.
+//! A run's labels and a start's key, as a server reads them from a start's body, against starts §1 and §3 and bounds §1, whose bound of a value is read from the page.
 
 use std::collections::BTreeMap;
 
@@ -114,4 +114,22 @@ fn a_start_s_key_is_a_text_of_a_character_at_least() {
     for refused in [json!(""), json!(42), Value::Null] {
         assert_eq!(read::<StartKey>(&refused), None, "{refused}");
     }
+}
+
+/// The page of the language's bounds.
+const BOUNDS: &str = include_str!("../../../../../../docs/spec/bounds.md");
+
+/// The bound of a label's text is a value's bound, as bounds §1 writes it, so that the published language states it as the page does.
+///
+/// Scenario: bounds §1 is read for the number between "**A value is at most " and " bytes,", with its grouping commas taken out.
+///
+/// Expected behavior:
+/// - it is `Labels::MOST_TEXT_BYTES`.
+#[test]
+fn a_label_s_text_is_held_to_the_bound_that_bounds_writes_of_a_value() {
+    let written = (BOUNDS.split_once("**A value is at most "))
+        .and_then(|(_, rest)| rest.split_once(" bytes,"))
+        .map(|(number, _)| number.replace(',', ""));
+
+    assert_eq!(written, Some(Labels::MOST_TEXT_BYTES.to_string()));
 }
