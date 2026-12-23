@@ -254,3 +254,31 @@ fn a_later_rehearsal_passes_the_schema() {
         Ok(Vec::new())
     );
 }
+
+/// A case of the line's schema takes a key that another case states, though the published format that it comes from refuses it there: a later build of version 1 may add that key to the case (command line §3).
+///
+/// Scenario: a line of `scenario_refused` is given a scenario refused as `document_unreadable`, with its `at` and with `findings`, a key that only `document_refused` states, which `rehearsal.v1.json` refuses beside `document_unreadable`.
+///
+/// Expected behavior:
+/// - the line passes.
+#[test]
+fn a_case_takes_a_key_that_another_case_states() {
+    let scenario_refused = refusal(&ProgramRefusal::ScenarioRefused(ScenarioRefused {
+        count: 1,
+        scenarios: Vec::new(),
+    }));
+    let unreadable = json!([{"reasons": [{
+        "reason": "document_unreadable",
+        "at": "/document",
+        "findings": [],
+    }]}]);
+
+    let line = with(
+        &scenario_refused,
+        "/error/details",
+        "scenarios",
+        Some(unreadable),
+    );
+
+    assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
+}
