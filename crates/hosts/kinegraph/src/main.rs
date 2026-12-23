@@ -51,7 +51,7 @@ fn main() -> std::io::Result<ExitCode> {
                 Ok(line) => writeln!(stdout, "{line}")?,
                 Err(refusal) => {
                     writeln!(stderr, "kinegraph: {}", migrate::said(&refusal))?;
-                    return Ok(ExitCode::from(exit(refusal.code())));
+                    return Ok(ExitCode::from(refusal.reason().code().exit_class()));
                 }
             },
             Err(not_read) => return unread(&mut stderr, not_read),

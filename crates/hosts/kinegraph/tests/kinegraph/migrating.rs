@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 
-use output::{StoreRefusal, StoreRefused};
+use output::{ProgramRefusal, StoreRefused};
 
 use crate::shared::folder;
 
@@ -28,15 +28,13 @@ fn migrated(data: &Path) -> Output {
 }
 
 /// Returns what the program says of `refusal`: one line on standard error, its reason, its details as JSON, and its fix.
-fn said(refusal: &StoreRefusal) -> String {
-    let StoreRefusal::Refused(refused) = refusal else {
-        panic!("{refusal:?}");
-    };
+fn said(refusal: &ProgramRefusal) -> String {
+    let reason = refusal.reason();
     format!(
         "kinegraph: {} {}: {}\n",
-        refusal.reason(),
-        serde_json::to_string(refused).unwrap(),
-        refusal.fix()
+        reason.name(),
+        serde_json::Value::Object(refusal.details()),
+        reason.fix()
     )
 }
 
@@ -137,7 +135,7 @@ fn a_newer_store_is_refused_as_its_version() {
 
     let ran = streams(&migrated(&data));
 
-    let refusal = StoreRefusal::Refused(StoreRefused::Version {
+    let refusal = ProgramRefusal::StoreRefused(StoreRefused::Version {
         server_version: 1,
         store_version: Some(2),
     });
@@ -161,7 +159,7 @@ fn a_store_in_memory_is_refused() {
         .output()
         .unwrap();
 
-    let refusal = StoreRefusal::Refused(StoreRefused::Memory);
+    let refusal = ProgramRefusal::StoreRefused(StoreRefused::Memory);
     assert_eq!(streams(&ran), (String::new(), said(&refusal), Some(4)));
 }
 
@@ -182,7 +180,7 @@ fn a_file_that_is_no_database_is_refused_as_no_store() {
 
     let ran = streams(&migrated(&data));
 
-    let refusal = StoreRefusal::Refused(StoreRefused::NotAStore {
+    let refusal = ProgramRefusal::StoreRefused(StoreRefused::NotAStore {
         path: data.display().to_string(),
     });
     assert_eq!(ran, (String::new(), said(&refusal), Some(4)));

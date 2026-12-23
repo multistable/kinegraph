@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The leaf `migrate`: the server's store, as its settings name it, moved forward by the program's moves (versions §3), and what it prints of it or of its refusal (command line §4, §5).
 
-use output::StoreRefusal;
+use output::ProgramRefusal;
 use serde_json::{Map, Value};
 use settings::Settings;
 
@@ -14,9 +14,10 @@ pub(crate) const MOVES: &[&str] = &[releases_sqlite::MAKE_TABLES];
 ///
 /// # Errors
 ///
-/// The store's refusal, as [`store::migrate`] gives it.
-pub(crate) fn line(settings: &Settings) -> Result<String, StoreRefusal> {
-    let opened = store::migrate(settings.store(), MOVES, store::BUSY)?;
+/// The program's refusal of the store's reason, made from what [`store::migrate`] gives.
+pub(crate) fn line(settings: &Settings) -> Result<String, ProgramRefusal> {
+    let opened =
+        store::migrate(settings.store(), MOVES, store::BUSY).map_err(ProgramRefusal::from)?;
     let mut result = Map::new();
     result.insert("left".to_owned(), Value::from(opened.left));
     if let Some(found) = opened.found {
@@ -26,18 +27,15 @@ pub(crate) fn line(settings: &Settings) -> Result<String, StoreRefusal> {
 }
 
 /// Returns what the program says of `refusal` on standard error: its reason, its details as JSON, and its fix.
-pub(crate) fn said(refusal: &StoreRefusal) -> String {
-    let details = match refusal {
-        StoreRefusal::Refused(refused) => serde_json::to_string(refused),
-        StoreRefusal::Unreachable(unreachable) => serde_json::to_string(unreachable),
-    };
-    let details = details.unwrap_or_default();
-    format!("{} {details}: {}", refusal.reason(), refusal.fix())
+pub(crate) fn said(refusal: &ProgramRefusal) -> String {
+    let reason = refusal.reason();
+    let details = Value::Object(refusal.details());
+    format!("{} {details}: {}", reason.name(), reason.fix())
 }
 
 #[cfg(test)]
 mod tests {
-    use output::{StoreRefusal, StoreUnreachable};
+    use output::{ProgramRefusal, StoreUnreachable};
 
     use super::said;
 
@@ -49,7 +47,7 @@ mod tests {
     /// - it is `store_unreachable`, its details with what the system said, and the fix to give the same invocation again once the store answers.
     #[test]
     fn a_store_that_does_not_answer_is_said_with_its_fix() {
-        let refusal = StoreRefusal::Unreachable(StoreUnreachable {
+        let refusal = ProgramRefusal::StoreUnreachable(StoreUnreachable {
             why: "disk I/O error".to_owned(),
         });
 
