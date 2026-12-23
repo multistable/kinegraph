@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as `read` writes one (API §7.1).
+//! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as `read` writes one (API §7.1). [`Record::parts`] writes each part as the text that a store keeps of it, a [`PartText`], and a [`RecordWrite`] is what a runner sends of its record at one write (record §7).
 //!
 //! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. The schema of each case refuses a member that another case states and it does not, by `own_members_only`, so that a run's `"status": "running"` with an `ended_at` does not pass. A member that no case holds is still read past (API §1).
 //!
 //! A run's [`Status`] and a firing's [`Phase`] hold every case that a state's hold (machine §7), so that a record can be written of whatever a state holds, and a run's status `pending` too, which a start writes before the run has a state (record §1, machine §1); so a `pending` run has no edition yet, which it takes at its first step (versions §2). [`WrittenBy`] and [`Open`] hold the cases that this build writes. Each other case is added with what first writes it: of a run's status, the endings that a runner writes (record §3), and so `runner` of who wrote it; and of what is open, a called run, an approval, a held firing and a process.
 
 mod firing;
+mod parts;
 
 use std::num::NonZeroU64;
 
@@ -19,6 +20,7 @@ use own_members::own_members_only;
 use crate::{Edition, Error, Instant, JobKey, Labels, RunId, StartKey, Tag, TimerKey, TimerName};
 
 pub use firing::{Attempt, Firing, OutsideWork, Phase};
+pub use parts::{PartKind, PartText, RecordWrite};
 
 /// A run's whole record, as `read` writes one (API §7.1): its number (record §1), and each of its parts as it stands (record §7). Of the lists that `read` names, this build writes `firings` and `tokens`; each other comes with what first writes its parts.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
