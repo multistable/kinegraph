@@ -134,9 +134,9 @@ fn each_member_that_a_case_writes_is_required() {
     }
 }
 
-/// What the pages do not allow is not taken: a stage or a reason that they do not name, a refusal with no reason, a reason under a stage that does not give it, a reason about workflows that names none, a reason about one workflow that names two, a manifest's reason that names one, a document's reason that names two, a name that is no workflow's, and a kind with no version.
+/// What the pages do not allow is not taken: a stage or a reason that they do not name, a refusal with no reason, a reason under a stage that does not give it, a reason about workflows that names none, a reason about one workflow that names two, a manifest's reason that names one, a document's reason that names two, a name that is no workflow's, a kind with no version, and a member that another reason of the stage holds and the reason does not.
 ///
-/// Scenario: eighteen refusals, each with one such fault, are validated against `DeploymentRefusal`: a stage and a reason that the pages do not name; no reason; a reason under a stage that does not give it, `call_cycle` under `given`, `name_twice` under `alone` and `document_refused` under `together`; `name_twice`, `digest_unknown`, `placeholder` and `call_cycle` naming no workflow; `name_twice`, `digest_unknown` and `placeholder` naming two; `manifest_unasked` and `manifest_refused` naming one; `document_refused` naming two; a name with a capital; and `manifest_unasked` with a kind and no version.
+/// Scenario: nineteen refusals, each with one such fault, are validated against `DeploymentRefusal`: a stage and a reason that the pages do not name; no reason; a reason under a stage that does not give it, `call_cycle` under `given`, `name_twice` under `alone` and `document_refused` under `together`; `name_twice`, `digest_unknown`, `placeholder` and `call_cycle` naming no workflow; `name_twice`, `digest_unknown` and `placeholder` naming two; `manifest_unasked` and `manifest_refused` naming one; `document_refused` naming two; a name with a capital; `manifest_unasked` with a kind and no version; and `name_twice` with a `kind`, which only `manifest_unasked` and `manifest_refused` hold.
 ///
 /// Expected behavior:
 /// - each has at least one complaint.
@@ -204,6 +204,10 @@ fn what_the_pages_do_not_allow_is_not_taken() {
         refused(
             "given",
             json!({"reason": "manifest_unasked", "workflows": [], "kind": "refund"}),
+        ),
+        refused(
+            "given",
+            json!({"reason": "name_twice", "workflows": ["refund"], "kind": "shop.refund@1"}),
         ),
     ];
 
