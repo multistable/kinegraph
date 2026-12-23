@@ -132,9 +132,9 @@ fn a_scenario_s_schema_takes_what_the_page_allows_and_nothing_else() {
     }
 }
 
-/// What a rehearsal gives holds what its way of stopping holds: an ended or unanswered rehearsal needs its record, and an unanswered or refused one has no difference. A member that no case holds is read past (API §1, §9).
+/// What a rehearsal gives holds what its way of stopping holds, and no member that only another way holds: an ended or unanswered rehearsal needs its record, a refused one has none, and an unanswered or refused one has no difference. A member that no case holds is read past (API §1, §9).
 ///
-/// Scenario: the values are planted with one fault at a time and validated against their definitions: an ended rehearsal with no `record`, and with no `differences`; an unanswered one with no `node`, and with a difference; a refused one with no `refusal`, and with a difference; a rehearsal that stopped `waiting`, which this build does not write; a difference with no `at`; and a difference of `status` whose `found` is a token's, as only a difference of an entry of `tokens` holds; and a token found whose `holds` has a key that is no JSON Pointer, which a schema read past keeps refusing, since a pattern states its keys. Then an ended rehearsal and a refusal with a member that no case holds.
+/// Scenario: the values are planted with one fault at a time and validated against their definitions: an ended rehearsal with no `record`, and with no `differences`; an unanswered one with no `node`, and with a difference; a refused one with no `refusal`, with a difference, and with the ended one's `record`; a rehearsal that stopped `waiting`, which this build does not write; a difference with no `at`; and a difference of `status` whose `found` is a token's, as only a difference of an entry of `tokens` holds; and a token found whose `holds` has a key that is no JSON Pointer, which a schema read past keeps refusing, since a pattern states its keys. Then an ended rehearsal and a refusal with a member that no case holds.
 ///
 /// Expected behavior:
 /// - each planted value has a complaint;
@@ -161,6 +161,10 @@ fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
         (
             "Rehearsed",
             with(&refused, "", "differences", Some(json!([difference]))),
+        ),
+        (
+            "Rehearsed",
+            with(&refused, "", "record", Some(ended["record"].clone())),
         ),
         (
             "Rehearsed",
@@ -234,9 +238,9 @@ fn the_reader_and_the_scenario_s_schema_admit_the_same_given_instants() {
     }
 }
 
-/// A scenario's refusal holds at least one thing, each of a reason that the page's items name, with what that reason needs.
+/// A scenario's refusal holds at least one thing, each of a reason that the page's items name, with what that reason needs and no member that only another reason holds.
 ///
-/// Scenario: the refusals are planted with one fault at a time and validated against the definition `ScenarioRefusal` of `contracts/schemas/rehearsal.v1.json`: a refusal with no thing; a thing of a reason that the page does not name; a `file_refused` with no `findings`, and with none in them; a `document_refused` with no `findings`, and with none in them; a `payload_refused` with no `violation`; and an `unknown_edge` with no `at`.
+/// Scenario: the refusals are planted with one fault at a time and validated against the definition `ScenarioRefusal` of `contracts/schemas/rehearsal.v1.json`: a refusal with no thing; a thing of a reason that the page does not name; a `file_refused` with no `findings`, with none in them, and with an `at`; a `document_refused` with no `findings`, and with none in them; a `payload_refused` with no `violation`; and an `unknown_edge` with no `at`.
 ///
 /// Expected behavior:
 /// - each planted value has a complaint.
@@ -254,6 +258,7 @@ fn a_refusal_holds_what_each_of_its_reasons_holds() {
         ),
         with(&file_refused, "/reasons/0", "findings", None),
         with(&file_refused, "/reasons/0", "findings", Some(json!([]))),
+        with(&file_refused, "/reasons/0", "at", Some(json!("/document"))),
         with(&document_refused, "/reasons/0", "findings", None),
         with(&document_refused, "/reasons/0", "findings", Some(json!([]))),
         with(&refusal, "/reasons/6", "violation", None),

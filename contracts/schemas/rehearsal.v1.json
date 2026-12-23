@@ -34,7 +34,9 @@
                 "$ref": "#/$defs/Difference"
               },
               "description": "Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none."
-            }
+            },
+            "node": false,
+            "refusal": false
           },
           "required": [
             "stopped",
@@ -67,7 +69,8 @@
               "type": "array",
               "maxItems": 0,
               "description": "None, since the rehearsal compared nothing."
-            }
+            },
+            "refusal": false
           },
           "required": [
             "stopped",
@@ -97,7 +100,9 @@
               "type": "array",
               "maxItems": 0,
               "description": "None, since the rehearsal compared nothing."
-            }
+            },
+            "record": false,
+            "node": false
           },
           "required": [
             "stopped",
@@ -108,7 +113,7 @@
           "description": "The start was refused (starts §2), so there is no run and no record. The rehearsal compared nothing."
         }
       ],
-      "description": "What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found."
+      "description": "What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found. The schema of each way refuses a member that only another way holds, so that a `refused` result with a `record` does not pass."
     },
     "ScenarioName": {
       "type": "string",
@@ -1093,7 +1098,9 @@
               },
               "description": "The check's findings of the file, as it parses one, at least one (types §3).",
               "minItems": 1
-            }
+            },
+            "violation": false,
+            "at": false
           },
           "required": [
             "reason",
@@ -1111,7 +1118,9 @@
             "violation": {
               "$ref": "#/$defs/Violation",
               "description": "What does not pass, and where in the scenario."
-            }
+            },
+            "findings": false,
+            "at": false
           },
           "required": [
             "reason",
@@ -1130,7 +1139,9 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "`/document`."
-            }
+            },
+            "findings": false,
+            "violation": false
           },
           "required": [
             "reason",
@@ -1157,7 +1168,8 @@
               },
               "description": "The check's findings, at least one, each with a pointer into the document, the lock file or a manifest that it is of (types §3).",
               "minItems": 1
-            }
+            },
+            "violation": false
           },
           "required": [
             "reason",
@@ -1177,7 +1189,9 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The scenario's root, where `trigger` is missing."
-            }
+            },
+            "findings": false,
+            "violation": false
           },
           "required": [
             "reason",
@@ -1196,7 +1210,9 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "`/trigger`."
-            }
+            },
+            "findings": false,
+            "violation": false
           },
           "required": [
             "reason",
@@ -1215,7 +1231,9 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The stand-in, under `/stand_ins`, or the expectation's `node`."
-            }
+            },
+            "findings": false,
+            "violation": false
           },
           "required": [
             "reason",
@@ -1234,7 +1252,9 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The stand-in, under `/stand_ins`."
-            }
+            },
+            "findings": false,
+            "violation": false
           },
           "required": [
             "reason",
@@ -1253,7 +1273,9 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The stand-in, under `/stand_ins`."
-            }
+            },
+            "findings": false,
+            "violation": false
           },
           "required": [
             "reason",
@@ -1272,7 +1294,9 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The emission's or the expectation's `port`."
-            }
+            },
+            "findings": false,
+            "violation": false
           },
           "required": [
             "reason",
@@ -1291,7 +1315,9 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The expectation's `edge`."
-            }
+            },
+            "findings": false,
+            "violation": false
           },
           "required": [
             "reason",
@@ -1314,7 +1340,8 @@
             "violation": {
               "$ref": "#/$defs/Violation",
               "description": "What does not pass, and where in the payload."
-            }
+            },
+            "findings": false
           },
           "required": [
             "reason",
@@ -1338,7 +1365,8 @@
             "violation": {
               "description": "Where the details do not pass, the violation, with its place in the error; none where the error type is not one that the node can fail with.",
               "$ref": "#/$defs/Violation"
-            }
+            },
+            "findings": false
           },
           "required": [
             "reason",
@@ -1347,7 +1375,7 @@
           "description": "Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, or holds details that do not pass (errors §5)."
         }
       ],
-      "description": "One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`."
+      "description": "One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`. The schema of each reason refuses a member that only another reason holds, so that a `file_refused` with an `at` does not pass."
     },
     "Finding": {
       "type": "object",
