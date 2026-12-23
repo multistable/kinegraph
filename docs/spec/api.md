@@ -177,7 +177,7 @@ Each item holds the run's own fields (record §2.1) without `input` and `output`
 |---|---|
 | `number` | the record's number |
 | `run` | the run's own fields (record §2.1), with their `changed` |
-| `firings`, `tokens`, `messages`, `receipts`, `asked_jobs`, `asked_approvals` | the record's other parts (record §2.2 to §2.5, §2.7), each kind as a list |
+| `firings`, `tokens`, `messages`, `receipts`, `asked_jobs`, `asked_approvals`, `turn_summaries` | the record's other parts (record §2.2 to §2.5, §2.7, §2.8), each kind as a list |
 
 With no `after`, the reply is the whole record. With `after`, it is the update: `number`, and of the rest what changed after that number alone (record §7), so `run` is left out where the run's own fields did not change, and a list may be empty. With `after` and `wait_seconds`, the server holds the request until the record's number is greater than `after` (§6). `wait_seconds` with no `after` is `malformed`.
 

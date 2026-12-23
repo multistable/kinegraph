@@ -53,7 +53,8 @@ A record holds every firing of the run, each by its node and its tag:
 | `asked` | for an approval node: its title and its context as they were resolved (kinds §6) |
 | `error` | where the firing failed: its error ([errors](errors.md) §1) |
 | `attempts` | the attempts at its work (§2.3) |
-| `turns` | for a process that takes turns: `settled`, how many of its turns have settled; and over those turns, `attempts`, how many attempts were made at them, `jobs` and `approvals`, how many of each they asked for, and `input_tokens` and `output_tokens`, each summed over those of them that asked a model (§2.8) |
+| `turns` | for a process that takes turns: how many it has taken |
+| `turn_totals` | for a process that takes turns: `settled`, how many of its turns have settled; and over those turns, `attempts`, how many attempts were made at them, `jobs` and `approvals`, how many of each they asked for, and `input_tokens` and `output_tokens`, each summed over those of them that asked a model (§2.8) |
 | `called_run` | for a call: the id of the run that it started |
 | `started_at`, `ended_at` | the instants at which the firing started and settled |
 | `changed` | the record's number at the write that last changed the firing |
@@ -156,7 +157,7 @@ An asked approval:
 
 A turn of a process leaves a *summary* when it settles. The runner writes it after the step that takes the turn's result (machine §5.4), and it never changes. A turn that is at work has none: its firing's `attempts`, which are those of its newest turn (§2.3), show it. A turn that never settles leaves none either, as where its attempts run out and its firing fails, or where its firing closes while it is at work: its attempts stay in its firing's `attempts`, since no later turn takes their place. So no summary is of a turn at work, an ending that a runner writes settles no turn (§3), and a rehearsal's record holds none, since a rehearsal takes no turn of a process ([scenario](scenario.md) §4).
 
-**Each summary is a part of its own** (§7), as a token is. A firing has 500 indexes for its turns' summaries, and a turn's summary stands at the index of its number, counted round from 1 to 500: the summary of turn 501 takes the index of turn 1's. So a record holds the summaries of each firing's newest 500 turns.
+**Each summary is a part of its own** (§7), as a token is. A firing has 500 indexes for its turns' summaries, and a turn's summary stands at the index of its number, counted round from 1 to 500: the summary of turn 501 takes the index of turn 1's. So a record holds the summaries of the newest 500 of each firing's turns that settled.
 
 | Field | What it is |
 |---|---|
@@ -263,7 +264,7 @@ Never said, with what is said instead:
 
 **Why the attempts of the newest turn alone.** A process may take turns for months. Its tokens are bounded by its ports' caps, and its attempts would be bounded by nothing.
 
-**Why a turn leaves a summary, and as a part of its own.** A firing keeps the attempts of its newest turn alone, so what a turn before it did would go with its attempts: when it was asked for and when it settled, how often it was tried, the error type with which it last failed, what it asked for, and what it used of a model. Its summary keeps that much, and the firing's `turns` sums what of it can be summed over every turn that settled. Each summary is a part of its own, as a token is, so that the write after a turn's step carries the one summary that the step made. Inside the firing, each change to a long process's firing would carry all 500 again, and a step that changed several such firings would be past what the Temporal runner hands over in one piece, though every value in it was small ([bounds](bounds.md) §5). With a fixed number of indexes, no part is removed, a reader that puts each part where the one that it holds was keeps the newest 500, and an update stays small.
+**Why a turn leaves a summary, and as a part of its own.** A firing keeps the attempts of its newest turn alone, so what a turn before it did would go with its attempts: when it was asked for and when it settled, how often it was tried, the error type with which it last failed, what it asked for, and what it used of a model. Its summary keeps that much, and the firing's `turn_totals` sums what of it can be summed over every turn that settled. Each summary is a part of its own, as a token is, so that the write after a turn's step carries the one summary that the step made. Inside the firing, each change to a long process's firing would carry all 500 again, and a step that changed several such firings would be past what the Temporal runner hands over in one piece, though every value in it was small ([bounds](bounds.md) §5). With a fixed number of indexes, no part is removed, a reader that puts each part where the one that it holds was keeps the newest 500, and an update stays small.
 
 **Why a token is a part of its own.** A firing that stays open may emit hundreds of times. Were its tokens inside its entry, each update would carry all of them again.
 
