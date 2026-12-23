@@ -68,7 +68,7 @@ fn fetches(workflow: &str) -> Vec<(&str, bool)> {
 /// Scenario: `ci.yml` and `release.yml` are read, and then `ci.yml` with the tries taken off the line that makes the image's builder; a pull fails twice and then succeeds, and another fails each time.
 ///
 /// Expected behavior:
-/// - each line of both that runs `docker pull` or `package.py image-fetch` runs it by `.github/thrice.sh`: in `ci.yml` the pull of the cluster's images and the image's fetch, in `release.yml` the image's fetch;
+/// - each line of both that runs `docker pull` or `package.py image-fetch` runs it by `.github/thrice.sh`: in `ci.yml` the pull of the cluster's images and the image's fetch, in `release.yml` the image's fetch and the pull of Alpine;
 /// - the line that lost its tries is found;
 /// - the first pull ends well after three tries, with a warning for each that failed;
 /// - the second ends as its last try did, after three.
@@ -76,7 +76,7 @@ fn fetches(workflow: &str) -> Vec<(&str, bool)> {
 fn a_pull_is_tried_three_times() {
     let (ci, release) = (held("workflows/ci.yml"), held("workflows/release.yml"));
     let tried = |workflow: &str| fetches(workflow).iter().filter(|(_, tried)| *tried).count();
-    assert_eq!((tried(&ci), tried(&release)), (2, 1));
+    assert_eq!((tried(&ci), tried(&release)), (2, 2));
     for workflow in [&ci, &release] {
         let untried: Vec<_> = fetches(workflow)
             .into_iter()
