@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The bounds of an expression, of a predicate and of a pattern, as bounds §2 states each: one home, which the schemas, the check and the machine read.
 //!
-//! Beside them, the bounds of a held firing's window, `hold_seconds`, and the window where it is left out, as document §2 states the three: the schema of a node's `retry` reads the bounds.
+//! Beside them, the bounds of a held firing's window, `hold_seconds`, and the window where it is left out, as document §2 states the three: the schema of a `retry`, a node's or a manifest's, reads the bounds.
 
 /// The most characters, each a Unicode code point, that an expression may hold: "An expression is at most 8,192 characters" (bounds §2). A guard in CEL is held to it too.
 pub const MOST_EXPRESSION_CHARACTERS: usize = 8_192;
