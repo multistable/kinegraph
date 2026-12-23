@@ -41,7 +41,7 @@ fn thin_big() -> Case {
         document: THIN,
         manifests: &[REFUND],
         event: json!({"cents": 500}),
-        answers: refund(vec![refunded()]),
+        settlements: refund(vec![refunded()]),
         expected: Observed {
             run: completed(),
             firings: refunding("succeeded"),
@@ -58,7 +58,7 @@ fn thin_small() -> Case {
         document: THIN,
         manifests: &[REFUND],
         event: json!({"cents": 50}),
-        answers: BTreeMap::new(),
+        settlements: BTreeMap::new(),
         expected: Observed {
             run: completed(),
             firings: BTreeSet::from([
@@ -86,7 +86,7 @@ fn thin_retried() -> Case {
         document: THIN,
         manifests: &[REFUND],
         event: json!({"cents": 500}),
-        answers: refund(vec![busy(), busy(), refunded()]),
+        settlements: refund(vec![busy(), busy(), refunded()]),
         expected: Observed {
             run: completed(),
             firings: refunding("succeeded"),
@@ -103,7 +103,7 @@ fn thin_failed() -> Case {
         document: THIN,
         manifests: &[REFUND],
         event: json!({"cents": 500}),
-        answers: refund(vec![busy()]),
+        settlements: refund(vec![busy()]),
         expected: Observed {
             run: RunSeen {
                 status: "failed",
@@ -128,7 +128,7 @@ fn two_waits() -> Case {
         document: TWO_WAITS,
         manifests: &[],
         event: json!({}),
-        answers: BTreeMap::new(),
+        settlements: BTreeMap::new(),
         expected: Observed {
             run: completed(),
             firings: BTreeSet::from([
@@ -156,9 +156,9 @@ fn two_waits() -> Case {
     }
 }
 
-/// Returns the answers of the node `refund`.
-fn refund(answers: Vec<Settled>) -> BTreeMap<Name, Vec<Settled>> {
-    BTreeMap::from([(name("refund"), answers)])
+/// Returns the settlements of the node `refund`.
+fn refund(settlements: Vec<Settled>) -> BTreeMap<Name, Vec<Settled>> {
+    BTreeMap::from([(name("refund"), settlements)])
 }
 
 /// Returns a refund that succeeded, with the `refund_id` `r1`.

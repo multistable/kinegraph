@@ -37,8 +37,8 @@ pub enum Broken {
         /// The case's name.
         case: &'static str,
     },
-    /// The run's observations are not the case's, at the clause.
-    Answered {
+    /// The run's observations are not equal to the case's, at the clause.
+    Unequal {
         /// The clause that the run breaks.
         clause: Clause,
         /// The case's name.
@@ -51,13 +51,13 @@ pub enum Broken {
     },
 }
 
-/// What runs one case on a runner from its start to its end, in the runner's own tests: it gives the case's document and manifests to the runner as its host would, starts the run with the case's event, answers each attempt as [`Case::answer`] says, lets each timer fire at its instant, and gives what it saw once the run has ended.
+/// What runs one case on a runner from its start to its end, in the runner's own tests: it gives the case's document and manifests to the runner as its host would, starts the run with the case's event, settles each attempt as [`Case::settlement`] says, lets each timer fire at its instant, and gives what it saw once the run has ended.
 pub trait Driver {
     /// Runs `case` on the runner to its end, and returns what was seen of the run.
     ///
     /// # Errors
     ///
-    /// [`Unfinished`] where the run did not end: the runner refused or failed a call, or asked for what the case does not answer.
+    /// [`Unfinished`] where the run did not end: the runner refused or failed a call, or asked for what the case does not settle.
     fn drive(&self, case: &Case) -> impl Future<Output = Result<Ran, Unfinished>>;
 }
 
@@ -80,7 +80,7 @@ pub struct Unfinished;
 ///
 /// # Errors
 ///
-/// [`Broken::Unfinished`] at the first case that the driver does not run to its end; else [`Broken::Answered`] at the first case whose observations are not the case's, at the first clause that they break, and [`Broken::NotShown`] at the first case of [`Clause::Order`] where the driver shows no commands.
+/// [`Broken::Unfinished`] at the first case that the driver does not run to its end; else [`Broken::Unequal`] at the first case whose observations are not the case's, at the first clause that they break, and [`Broken::NotShown`] at the first case of [`Clause::Order`] where the driver shows no commands.
 pub async fn suite(driver: &impl Driver) -> Result<(), Broken> {
     let mut seen = Vec::new();
     for case in cases() {
@@ -97,7 +97,7 @@ pub async fn suite(driver: &impl Driver) -> Result<(), Broken> {
             &observations.tokens,
         ) != (&expected.run, &expected.firings, &expected.tokens)
         {
-            return Err(Broken::Answered {
+            return Err(Broken::Unequal {
                 clause: Clause::Observations,
                 case: case.name,
             });
@@ -108,7 +108,7 @@ pub async fn suite(driver: &impl Driver) -> Result<(), Broken> {
             return Err(Broken::NotShown { case: case.name });
         };
         if Some(commands) != case.expected.commands.as_ref() {
-            return Err(Broken::Answered {
+            return Err(Broken::Unequal {
                 clause: Clause::Order,
                 case: case.name,
             });

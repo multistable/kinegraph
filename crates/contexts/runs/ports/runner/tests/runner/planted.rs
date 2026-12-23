@@ -17,7 +17,7 @@ use crate::machine::{Machine, Plant};
 fn a_driver_that_reverses_a_step_s_commands_breaks_the_order() {
     assert_eq!(
         at_once(suite(&Machine::planted(Plant::Reversed))),
-        Some(Err(Broken::Answered {
+        Some(Err(Broken::Unequal {
             clause: Clause::Order,
             case: "two_waits",
         }))
@@ -35,7 +35,7 @@ fn a_driver_that_reverses_a_step_s_commands_breaks_the_order() {
 fn a_driver_that_takes_what_is_due_as_it_was_owed_breaks_the_order() {
     assert_eq!(
         at_once(suite(&Machine::planted(Plant::AsOwed))),
-        Some(Err(Broken::Answered {
+        Some(Err(Broken::Unequal {
             clause: Clause::Order,
             case: "two_waits",
         }))
@@ -66,7 +66,7 @@ fn a_driver_that_shows_no_commands_does_not_pass_the_order() {
 fn a_driver_that_loses_a_payload_breaks_the_observations() {
     assert_eq!(
         at_once(suite(&Machine::planted(Plant::Dropped))),
-        Some(Err(Broken::Answered {
+        Some(Err(Broken::Unequal {
             clause: Clause::Observations,
             case: "thin_big",
         }))
@@ -84,7 +84,7 @@ fn a_driver_that_loses_a_payload_breaks_the_observations() {
 fn a_driver_that_says_another_run_than_its_keys_breaks_the_order() {
     assert_eq!(
         at_once(suite(&Machine::planted(Plant::Renamed))),
-        Some(Err(Broken::Answered {
+        Some(Err(Broken::Unequal {
             clause: Clause::Order,
             case: "thin_big",
         }))

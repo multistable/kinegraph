@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A driver over the machine's own steps, with no runner around them: it judges the case's start, applies each occurrence at its instant as a runner takes them, soonest first and in the order owed where two are due at once, answers each attempt as the case says, and works the record out after each step. A plant gives it one fault of a runner.
+//! A driver over the machine's own steps, with no runner around them: it judges the case's start, applies each occurrence at its instant as a runner takes them, soonest first and in the order owed where two are due at once, settles each attempt as the case says, and works the record out after each step. A plant gives it one fault of a runner.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::{Future, ready};
@@ -90,7 +90,7 @@ impl Machine {
             for command in &asked {
                 let (instant, occurrence) = match command {
                     Command::Run(attempt) => {
-                        let settlement = case.answer(&attempt.node, attempt.attempt);
+                        let settlement = case.settlement(&attempt.node, attempt.attempt);
                         let settlement = settlement.ok_or(Unfinished)?.clone();
                         let key = attempt.key.clone();
                         let settled = Occurrence::AttemptSettled { key, settlement };
