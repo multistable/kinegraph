@@ -26,7 +26,7 @@ fn range(text: &str) -> Option<(String, String)> {
 
 /// Each bound of a node's label and of a wait's `duration_seconds` is the one that its page writes, so that the published language states each once and as the page does.
 ///
-/// Scenario: the cell "What it holds" of the row `label` of document §2's table of a node's fields, and of the row `duration_seconds` of kinds §4's table of `wait`, each read inside its section, are read for the numbers that they write, each number alone with its grouping commas taken out.
+/// Scenario: the cell "What it holds" of the row `label` of document §2's table of a node's fields, and of the row `duration_seconds` of kinds §4's table of `wait`, read inside document §2 and inside `wait`'s own part of kinds §4, are read for the numbers that they write, each number alone with its grouping commas taken out.
 ///
 /// Expected behavior:
 /// - the cell of `label` writes `120`, after "of" and before "characters at most", for `MOST_LABEL_CHARACTERS`;
@@ -44,12 +44,14 @@ fn each_bound_of_a_label_and_a_wait_is_what_its_page_writes() {
         .and_then(|cell| between(cell, " of ", " characters at most"))
         .and_then(number);
     assert_eq!(most, Some(MOST_LABEL_CHARACTERS.to_string()));
-    let duration = row(
-        KINDS,
-        "## 4. A timer",
-        "| Field | What it holds |",
-        "duration_seconds",
-    );
+    let duration = section(KINDS, "## 4. A timer").and_then(|timer| {
+        row(
+            timer,
+            "### wait",
+            "| Field | What it holds |",
+            "duration_seconds",
+        )
+    });
     let (least, most) = (duration.as_ref())
         .and_then(|cells| cells.get(2))
         .and_then(|cell| between(cell, " from ", ", which is 30 days"))
