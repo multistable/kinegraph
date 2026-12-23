@@ -7,26 +7,26 @@ use kinegraph_graphs::bounds::{
 };
 use kinegraph_graphs::{Exhausted, Join, OnError};
 
-use crate::tables::table;
+use crate::pages::{number, row};
 
 /// The page of documents.
 const PAGE: &str = include_str!("../../../../../docs/spec/document.md");
 
-/// Returns the cell of the column "Left out" of document §2's table of `retry`, in the row of `field`, or none where the table or the row is not where the page puts it.
+/// Returns the cell of the column "Left out" of document §2's table of `retry`, in the row of `field`, read inside document §2 as [`row`] reads it; none where the section, the table or the row is not there.
 fn left_out(field: &str) -> Option<String> {
-    let rows = table(PAGE, "| Field | What it holds | Left out |")?;
-    let named = format!("`{field}`");
-    let row = rows.iter().find(|cells| cells.get(1) == Some(&named))?;
-    row.get(3).cloned()
+    let cells = row(
+        PAGE,
+        "## 2. Nodes",
+        "| Field | What it holds | Left out |",
+        field,
+    )?;
+    cells.get(3).cloned()
 }
 
-/// Returns the word in backticks that ends the cell "What it holds" of document §2's table of a node's fields, in the row of `field`, after "Left out" and ", it is", or none where the table, the row or the words are not where the page puts them, or where anything follows the word.
+/// Returns the word in backticks that ends the cell "What it holds" of document §2's table of a node's fields, in the row of `field`, read inside document §2 as [`row`] reads it, after "Left out" and ", it is"; none where the section, the table, the row or the words are not there, or where anything follows the word.
 fn node_left_out(field: &str) -> Option<String> {
-    let nodes = PAGE.get(PAGE.find("## 2. Nodes")?..)?;
-    let rows = table(nodes, "| Field | What it holds | |")?;
-    let named = format!("`{field}`");
-    let row = rows.iter().find(|cells| cells.get(1) == Some(&named))?;
-    let holds = row.get(2)?;
+    let cells = row(PAGE, "## 2. Nodes", "| Field | What it holds | |", field)?;
+    let holds = cells.get(2)?;
     let left_out = holds.get(holds.find("Left out")?..)?;
     let said = left_out.get(left_out.find(", it is ")? + ", it is ".len()..)?;
     let word = said.strip_prefix('`')?.strip_suffix('`')?;
@@ -51,7 +51,7 @@ fn timeout_left_out() -> Option<&'static str> {
 /// Expected behavior:
 /// - the page writes `3` for `ATTEMPTS_LEFT_OUT`, `1` for `FIRST_SECONDS_LEFT_OUT` and `2` for `FACTOR_LEFT_OUT`;
 /// - it writes `` `fail` `` for `Exhausted::LEFT_OUT`, as its word;
-/// - it writes `259,200` for `HOLD_SECONDS_LEFT_OUT`, read with its digits alone;
+/// - it writes `259,200` for `HOLD_SECONDS_LEFT_OUT`, read as one number with its grouping commas taken out;
 /// - its line on `timeout_seconds` writes `60` for `TIMEOUT_SECONDS_LEFT_OUT`;
 /// - the cell of `join` writes `all_success` for `Join::LEFT_OUT`, and the cell of `on_error` writes `fail_run` for `OnError::LEFT_OUT`, each as its word.
 #[test]
@@ -66,7 +66,7 @@ fn what_is_taken_where_a_field_is_left_out_is_what_the_page_writes() {
         left_out("exhausted"),
         Some(format!("`{}`", Exhausted::LEFT_OUT.word()))
     );
-    let hold = left_out("hold_seconds").map(|cell| cell.replace(',', ""));
+    let hold = left_out("hold_seconds").and_then(|cell| number(&cell));
     assert_eq!(hold, Some(HOLD_SECONDS_LEFT_OUT.to_string()));
     assert_eq!(
         timeout_left_out(),

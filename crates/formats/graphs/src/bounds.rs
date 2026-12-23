@@ -14,7 +14,7 @@ pub const MOST_EXPRESSION_DEPTH: usize = 64;
 /// The most levels deep that a predicate may be, counted through the predicates that it joins: "A predicate is at most 64 deep" (bounds §2).
 pub const MOST_PREDICATE_DEPTH: usize = 64;
 
-/// The most characters, each a Unicode code point, that a pattern may hold: "a pattern is at most 8,192 characters" (bounds §2).
+/// The most characters, each a Unicode code point, that a pattern may hold: "a predicate's pattern is at most 8,192 characters" (bounds §2).
 pub const MOST_PATTERN_CHARACTERS: usize = 8_192;
 
 /// The most bytes that a pattern may build to, as the `regex` crate counts what it builds of a pattern: it "builds to at most 10,485,760 bytes" (bounds §2).
