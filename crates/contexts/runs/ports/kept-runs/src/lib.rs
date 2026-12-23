@@ -3,7 +3,7 @@
 //!
 //! A start is kept all of it or none of it: its key where it has one, the `started` that it was judged to, the digest of the revision that the run runs, and the record's first write. A key names at most one run of its workflow in its space, for as long as the run's record is kept (starts §3): of starts kept at once with one key for one workflow in a space, one is kept, and each other is answered with the run that the key names, [`Keep::Named`], and nothing of it is kept. A key has no bound but the body's (starts §3), so an adapter keeps a key of any length.
 //!
-//! A run's record is kept as the texts of its parts, each a [`PartText`], and read back as those texts, byte for byte: what keeps them reads no member of a text, and knows no kind of part by its name, so a part of a kind that a later build writes is kept and given back as any other. A write is ordered (record §1, law R1): each part is kept where its `changed` is greater than the one held under its kind and its key, or where none is held, and the record's number becomes the greater of the two. So a write that arrives late, twice, or after one that was lost changes nothing that a later write made. The write that ends the run is its last (law R4): one numbered past it is [`NotKept::Ended`], and one that is not changes nothing and is answered as made.
+//! A run's record is kept as the texts of its parts, each a [`PartText`], and read back as those texts, byte for byte: what keeps them reads no member of a text, and knows no kind of part by its name, so a part of a kind that a later build writes is kept and given back as any other. A write is ordered (record §1, law R1): each part is kept where its `changed` is greater than the one held under its kind and its name, or where none is held, and the record's number becomes the greater of the two. So a write that arrives late, twice, or after one that was lost changes nothing that a later write made. The write that ends the run is its last (law R4): one numbered past it is [`NotKept::Ended`], and one that is not changes nothing and is answered as made.
 //!
 //! Beside the texts, an adapter keeps only what a call of the port reads: the record's number, the key, the revision's digest, and that the run ended. The start's `started` is kept for the runner that goes on from it, and the write that ends the run takes it away, so that nothing that a run goes on from outlives it (local §5, record §4); the start's key stays. No call of this port reads either back, so [`suite`] holds neither.
 //!
@@ -52,7 +52,7 @@ pub trait KeptRuns {
         after: Option<NonZeroU64>,
     ) -> impl Future<Output = Result<Option<KeptParts>, NotRead>> + Send;
 
-    /// Writes `write` of the record of `run` in `space`, all of it or none of it: each part where its `changed` is greater than the one held under its kind and its key, or where none is held, with its place and its text; and the record's number becomes the greater of the two. Where `write` ends the run, the run is ended, and the start's `started` is taken away.
+    /// Writes `write` of the record of `run` in `space`, all of it or none of it: each part where its `changed` is greater than the one held under its kind and its name, or where none is held, with its place and its text; and the record's number becomes the greater of the two. Where `write` ends the run, the run is ended, and the start's `started` is taken away.
     ///
     /// A write numbered no further than one that ended the run changes nothing and is answered as made.
     ///

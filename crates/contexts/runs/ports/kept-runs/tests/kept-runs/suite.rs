@@ -31,7 +31,7 @@ fn an_adapter_that_keeps_to_the_port_passes() {
 
 /// An adapter with a fault breaks the clause that the fault is against, and none before it.
 ///
-/// Scenario: the suite is run over an empty adapter for each fault: it answers a run never kept as one with no part; keeps a start whose key names a run; keys a start by its key alone; keeps every space as one; keys a start with no key as one key; cuts a key to 255 characters; drops carriage returns and trims each text; gives the parts back in the order written; orders a kind's parts by their keys; answers an update with the parts changed at its `after` too; keeps the parts of the write that arrives last; numbers the record as that write; keeps only the parts changed at the write's number; keeps only the kinds that it knows; takes a write past the end; keeps a late write's parts after the end; drops the key at the end; makes the run of a write whose run is not kept; or keys runs by their ids alone.
+/// Scenario: the suite is run over an empty adapter for each fault: it answers a run never kept as one with no part; keeps a start whose key names a run; keys a start by its key alone; keeps every space as one; keys a start with no key as one key; cuts a key to 255 characters; drops carriage returns and trims each text; gives the parts back in the order written; orders a kind's parts by their names; answers an update with the parts changed at its `after` too; keeps the parts of the write that arrives last; numbers the record as that write; keeps only the parts changed at the write's number; keeps only the kinds that it knows; takes a write past the end; keeps a late write's parts after the end; drops the key at the end; makes the run of a write whose run is not kept; or keys runs by their ids alone.
 ///
 /// Expected behavior:
 /// - each breaks, by its answer, the clause named beside it below.
@@ -47,7 +47,7 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
         (Fault::ShortKey, Clause::LongKey),
         (Fault::Normalised, Clause::ReadBack),
         (Fault::InOrderWritten, Clause::ReadBack),
-        (Fault::ByKey, Clause::Lost),
+        (Fault::ByName, Clause::Lost),
         (Fault::AtLeast, Clause::Update),
         (Fault::LastWins, Clause::Ordered),
         (Fault::NumberFollows, Clause::Ordered),

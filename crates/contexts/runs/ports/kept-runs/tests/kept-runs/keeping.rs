@@ -37,8 +37,8 @@ pub(crate) enum Fault {
     Normalised,
     /// It gives the parts back in the order in which they were first written.
     InOrderWritten,
-    /// It orders the parts of a kind by their keys, not their places.
-    ByKey,
+    /// It orders the parts of a kind by their names, not their places.
+    ByName,
     /// It answers what changed after a number with each part whose `changed` is that number or greater.
     AtLeast,
     /// It keeps the parts of the write that arrives last, whatever their `changed`.
@@ -66,9 +66,9 @@ pub(crate) enum Fault {
 struct Kept {
     /// The record's number.
     number: u64,
-    /// Each part, by its kind and its key.
+    /// Each part, by its kind and its name.
     parts: BTreeMap<(String, String), PartText>,
-    /// The order in which each part was first written, by its kind and its key.
+    /// The order in which each part was first written, by its kind and its name.
     written: Vec<(String, String)>,
     /// Whether a write ended the run.
     ended: bool,
@@ -225,7 +225,7 @@ impl Keeping {
             {
                 continue;
             }
-            let at = (part.kind.as_str().to_owned(), part.key.clone());
+            let at = (part.kind.as_str().to_owned(), part.name.clone());
             let held = kept.parts.get(&at).map(|held| held.changed);
             if held.is_some_and(|held| held >= part.changed) && !self.has(Fault::LastWins) {
                 continue;
@@ -262,10 +262,10 @@ impl Keeping {
             part.changed.get() > after || (self.has(Fault::AtLeast) && part.changed.get() == after)
         });
         if !self.has(Fault::InOrderWritten) {
-            let by_key = self.has(Fault::ByKey);
+            let by_name = self.has(Fault::ByName);
             parts.sort_by(|one, other| {
                 let order = |part: &PartText| {
-                    let within = if by_key { &part.key } else { &part.place };
+                    let within = if by_name { &part.name } else { &part.place };
                     (
                         part.kind.as_str().as_bytes().to_vec(),
                         within.as_bytes().to_vec(),

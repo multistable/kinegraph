@@ -3,7 +3,7 @@
 //!
 //! A store keeps each part as the text that was written of it, a [`PartText`], with its kind, what names it among the parts of its kind, where it stands among them, and the number of the write that last changed it. It reads no member of a text and knows no kind by name, so a member that a later build adds to a part, and a kind of part that a later build writes, cost a store nothing: what it was given, it gives back. [`Record::parts`] makes the texts of a record.
 //!
-//! A part's key and its place are texts that a store compares byte by byte, and nothing reads a part out of them. The run's own fields are the one part of their kind, and both are empty. A firing's are its node, a space and its tag: no node's id holds a space (document §2), so the firings of one node stand together, in the byte order of their tags. A token's key is its id, and its place its position in the order in which the machine took the tokens, written in twenty digits: a token never changes (law 3), and a run's tokens only grow, so a token's place never moves.
+//! A part's name and its place are texts that a store compares byte by byte, and nothing reads a part out of them. The run's own fields are the one part of their kind, and both are empty. A firing's are its node, a space and its tag: no node's id holds a space (document §2), so the firings of one node stand together, in the byte order of their tags. A token's name is its id, and its place its position in the order in which the machine took the tokens, written in twenty digits: a token never changes (law 3), and a run's tokens only grow, so a token's place never moves.
 //!
 //! A [`RecordWrite`] is what a runner sends of its record after a step: the record's number, each part changed after the last write that the runner knows was made, and whether the record shows the run ended (record §1, R1 and R4). [`RecordWrite::of`] makes one.
 
@@ -54,7 +54,7 @@ pub struct PartText {
     /// The kind of the part.
     pub kind: PartKind,
     /// What names the part among the parts of its kind: unique among them, and the same at every write of the part.
-    pub key: String,
+    pub name: String,
     /// Where the part stands among the parts of its kind, compared byte by byte.
     pub place: String,
     /// The record's number at the write that last changed the part.
@@ -80,8 +80,8 @@ impl Record {
     pub fn parts(&self) -> Vec<PartText> {
         let run = text(PartKind::RUN, String::new(), String::new(), &self.run);
         let firings = self.firings.iter().map(|firing| {
-            let key = format!("{} {}", firing.node.0, firing.tag.0);
-            text(PartKind::FIRINGS, key.clone(), key, firing)
+            let name = format!("{} {}", firing.node.0, firing.tag.0);
+            text(PartKind::FIRINGS, name.clone(), name, firing)
         });
         let tokens = (0_u64..).zip(&self.tokens).map(|(position, token)| {
             text(
@@ -149,11 +149,11 @@ impl Changed for super::Token {
     }
 }
 
-/// Returns the text of `part` of the kind `kind`, named by `key` and standing at `place`.
-fn text(kind: PartKind, key: String, place: String, part: &impl Changed) -> PartText {
+/// Returns the text of `part` of the kind `kind`, named `name` and standing at `place`.
+fn text(kind: PartKind, name: String, place: String, part: &impl Changed) -> PartText {
     PartText {
         kind,
-        key,
+        name,
         place,
         changed: part.changed(),
         // No part reaches the other arm: a part's maps are keyed by text, and serde_json writes every value that one holds.

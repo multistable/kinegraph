@@ -14,13 +14,13 @@ fn json(part: &PartText) -> Value {
     serde_json::from_str(&part.text).unwrap()
 }
 
-/// A record's parts are the run's own fields, each firing and each token, each written as the record writes it, with its kind, its key, its place and the number that last changed it.
+/// A record's parts are the run's own fields, each firing and each token, each written as the record writes it, with its kind, its name, its place and the number that last changed it.
 ///
 /// Scenario: the parts of a running run's record, with a pending firing of `pause`, a running one of `refund` and the token that `total` emitted, are made.
 ///
 /// Expected behavior:
 /// - there are four: `run`, two `firings` and one `tokens`, in that order;
-/// - the run's key and place are empty; a firing's are its node, a space and its tag; the token's key is its id and its place twenty zeros;
+/// - the run's name and place are empty; a firing's are its node, a space and its tag; the token's name is its id and its place twenty zeros;
 /// - each text writes what the record writes of that part, and each `changed` is the part's own.
 #[test]
 fn a_record_s_parts_are_its_run_its_firings_and_its_tokens() {
@@ -33,7 +33,7 @@ fn a_record_s_parts_are_its_run_its_firings_and_its_tokens() {
             .iter()
             .map(|part| (
                 part.kind.as_str(),
-                part.key.as_str(),
+                part.name.as_str(),
                 part.place.as_str(),
                 part.changed.get()
             ))
@@ -93,7 +93,7 @@ fn a_part_s_place_keeps_a_node_s_firings_together_and_tokens_in_their_order() {
         of_kind.sort_by(|one, other| one.place.cmp(&other.place));
         of_kind
             .into_iter()
-            .map(|part| part.key.clone())
+            .map(|part| part.name.clone())
             .collect::<Vec<_>>()
     };
 

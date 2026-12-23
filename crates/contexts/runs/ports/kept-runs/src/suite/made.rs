@@ -124,7 +124,7 @@ pub(super) fn firing(node: &str, tag: &str, changed: u64) -> PartText {
     )
 }
 
-/// Returns the token at the position `position`, added at `changed`, whose key is `t` and the position past 8: so the keys of the tokens at 0 and 1, `t9` and `t10`, are in the other order than their places.
+/// Returns the token at the position `position`, added at `changed`, whose name is `t` and the position past 8: so the names of the tokens at 0 and 1, `t9` and `t10`, are in the other order than their places.
 pub(super) fn token(position: u64, changed: u64) -> PartText {
     PartText {
         place: format!("{position:020}"),
@@ -145,12 +145,12 @@ pub(super) fn made_up(changed: u64) -> PartText {
     }
 }
 
-/// Returns a part of `kind` named `key` and standing at `key`, changed at `changed`, written `text`.
-fn part(kind: &PartKind, key: &str, changed: u64, text: &str) -> PartText {
+/// Returns a part of `kind` named `name` and standing at `name`, changed at `changed`, written `text`.
+fn part(kind: &PartKind, name: &str, changed: u64, text: &str) -> PartText {
     PartText {
         kind: kind.clone(),
-        key: key.to_owned(),
-        place: key.to_owned(),
+        name: name.to_owned(),
+        place: name.to_owned(),
         changed: numbered(changed),
         text: text.to_owned(),
     }
