@@ -3,8 +3,8 @@
 
 use std::path::Path;
 
-use kinegraph_store::refusal;
-use output::{MoveNotMade, StoreRefusal, StoreRefused, StoreUnreachable};
+use kinegraph_store::{StoreRefusal, refusal};
+use output::{MoveNotMade, ProgramRefusal, StoreRefused, StoreUnreachable};
 use sqlite::Fault;
 
 /// The file of the store of these tests.
@@ -106,4 +106,32 @@ fn each_fault_is_the_command_line_s_refusal_of_it() {
         let named = format!("{fault:?}");
         assert_eq!(refusal(fault, Path::new(PATH), 2), expected, "{named}");
     }
+}
+
+/// A store's refusal is the program's refusal of the same reason, with the same details.
+///
+/// Scenario: `store_refused` with `in_use`, and `store_unreachable` with what the system said, are each made the program's refusal.
+///
+/// Expected behavior:
+/// - the first is the program's `store_refused` with `in_use`;
+/// - the second is the program's `store_unreachable`, with what the system said.
+#[test]
+fn a_stores_refusal_is_the_programs_refusal_of_its_reason() {
+    let unreachable = || StoreUnreachable {
+        why: "disk I/O error".to_owned(),
+    };
+
+    let made = [
+        refused(StoreRefused::InUse),
+        StoreRefusal::Unreachable(unreachable()),
+    ]
+    .map(ProgramRefusal::from);
+
+    assert_eq!(
+        made,
+        [
+            ProgramRefusal::StoreRefused(StoreRefused::InUse),
+            ProgramRefusal::StoreUnreachable(unreachable()),
+        ]
+    );
 }

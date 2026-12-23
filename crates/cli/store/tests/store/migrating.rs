@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 
-use kinegraph_store::{Opened, migrate};
-use output::{MoveNotMade, StoreRefusal, StoreRefused};
+use kinegraph_store::{Opened, StoreRefusal, migrate};
+use output::{MoveNotMade, StoreRefused};
 use settings::Store;
 use sqlite::{Connection, forward, make, open, version, write};
 

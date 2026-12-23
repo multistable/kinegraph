@@ -5,17 +5,36 @@
 //!
 //! The moves are the host's: one list, in their one order, each the text of its statements, and a store's version is how many of them it holds. So the version of the store that the build is at is the count of the moves.
 //!
-//! What fails is one of the command line's two reasons of a store, `store_refused` with its `why`, or `store_unreachable`; [`refusal`] says which, for each way in which SQLite fails.
+//! What fails is one of the command line's two reasons of a store, `store_refused` with its `why`, or `store_unreachable`, a [`StoreRefusal`], which a host makes the program's refusal of that reason; [`refusal`] says which, for each way in which SQLite fails.
 
 use std::path::Path;
 use std::time::Duration;
 
-use output::{MoveNotMade, StoreRefusal, StoreRefused, StoreUnreachable};
+use output::{MoveNotMade, ProgramRefusal, StoreRefused, StoreUnreachable};
 use settings::Store;
 use sqlite::{Connection, Fault, forward, make, open};
 
 /// How long a connection to a `sqlite` store waits for a lock that another holds, such as that of another `migrate` that moves the same store, before the store is `in_use`.
 pub const BUSY: Duration = Duration::from_secs(10);
+
+/// Why a store is not reached or not moved: one of the command line's two reasons of a store, with its details (command line §5), and no other reason of the program's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StoreRefusal {
+    /// `store_refused`: the store is refused for the reason that `why` names.
+    Refused(StoreRefused),
+    /// `store_unreachable`: the store that the settings name does not answer.
+    Unreachable(StoreUnreachable),
+}
+
+impl From<StoreRefusal> for ProgramRefusal {
+    /// Returns the program's refusal of the store's reason, with the same details.
+    fn from(refusal: StoreRefusal) -> Self {
+        match refusal {
+            StoreRefusal::Refused(refused) => Self::StoreRefused(refused),
+            StoreRefusal::Unreachable(unreachable) => Self::StoreUnreachable(unreachable),
+        }
+    }
+}
 
 /// A store reached and moved: the connection opened on it, and the versions that were found and left.
 #[derive(Debug)]
