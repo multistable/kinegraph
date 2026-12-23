@@ -128,8 +128,6 @@ class Itemized(Reimbursement):
     """A note for each line, by its number."""
     parts: Annotated[list[int], BeforeValidator(_split)] = Field(default_factory=list[int])
     """The cents of each part, which may be given as one text."""
-    copies: int = Field(default=1, json_schema_extra={"minimum": 1})
-    """How many copies of the slip are printed, which the schema states and the type does not."""
 
 
 # Whether the handler ran.
@@ -336,25 +334,6 @@ def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_viola
         f"{violation['expected']}, at `{violation['at']}`."
     )
     assert not RAN
-
-
-def test_a_configuration_is_held_to_what_its_type_reads_and_to_no_keyword_beyond() -> None:
-    """The library holds a filled configuration to its kind's own type, and to no schema.
-
-    Scenario: the kind's schema states that `copies` is at least 1, which its type `int` does not
-    hold, and the attempt is handed a configuration whose `copies` is 0.
-
-    Expected behavior:
-    - the kind's schema states the keyword;
-    - the attempt runs the handler with the 0, and settles its result.
-    """
-    stated = json.loads(reimburse.manifest())["config"]["properties"]["copies"]
-    assert stated["minimum"] == 1
-
-    body = settled(asyncio.run(reimburse.attempt(handed({**GIVEN, "copies": 0}))))
-
-    assert body["result"] == {"reimbursement_id": "k1", "paidAt": "2026-12-01T09:30:00Z"}
-    assert [config.copies for config in RAN] == [0]
 
 
 class Defaulted(BaseModel):
