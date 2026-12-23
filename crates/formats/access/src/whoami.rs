@@ -90,6 +90,61 @@ struct DevInSpace<'a> {
     role: Dev,
 }
 
+/// What a principal holds in a space, as `whoami` writes it where a role goes: a role, or `dev` of the development identity.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_access::{Granted, Role};
+///
+/// assert_eq!(serde_json::to_value(Granted::Role(Role::Viewer))?, "viewer");
+/// assert_eq!(serde_json::to_value(Granted::Dev)?, "dev");
+/// # Ok::<(), serde_json::Error>(())
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Granted {
+    /// A role that a credential gives.
+    Role(Role),
+    /// The development identity, which has every permission and no role.
+    Dev,
+}
+
+/// What a principal holds in a space, as `whoami` writes it where a role goes.
+#[derive(Serialize, JsonSchema)]
+#[serde(untagged)]
+#[schemars(rename = "Granted")]
+enum GrantedWritten {
+    /// A role that a credential gives.
+    Role(Role),
+    /// `dev`, of the development identity.
+    Dev(Dev),
+}
+
+impl From<Granted> for GrantedWritten {
+    fn from(granted: Granted) -> Self {
+        match granted {
+            Granted::Role(role) => Self::Role(role),
+            Granted::Dev => Self::Dev(Dev::Dev),
+        }
+    }
+}
+
+impl Serialize for Granted {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        GrantedWritten::from(*self).serialize(serializer)
+    }
+}
+
+impl JsonSchema for Granted {
+    fn schema_name() -> Cow<'static, str> {
+        GrantedWritten::schema_name()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        GrantedWritten::json_schema(generator)
+    }
+}
+
 /// The development identity, which has every permission in every space, written `dev`.
 #[derive(Serialize, JsonSchema)]
 enum Dev {

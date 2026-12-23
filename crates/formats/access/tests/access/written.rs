@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use kinegraph_access::{Role, Whoami};
+use kinegraph_access::{Granted, Role, Whoami};
 use serde_json::json;
 
 use crate::by_name::{space, spaces};
@@ -66,5 +66,31 @@ fn a_credential_for_some_spaces_has_no_every_space() {
     assert_eq!(
         serde_json::to_value(answer).unwrap(),
         json!({"principal": "listed:ci", "spaces": [{"space": "team-a", "role": "operator"}]})
+    );
+}
+
+/// What a principal holds in a space is written as `whoami` writes it where a role goes: a role by its name, and `dev` of the development identity.
+///
+/// Scenario: each role, and the development identity, is written as JSON as a principal's holding in a space, beside the answer of `whoami` for the development identity.
+///
+/// Expected behavior:
+/// - each role is its name, as the page's table writes it;
+/// - the development identity is `dev`, the word that `whoami` writes in its `every_space`.
+#[test]
+fn what_a_principal_holds_is_written_as_whoami_writes_it() {
+    let development = serde_json::to_value(Whoami::Development {
+        deployed: spaces(&[]).unwrap(),
+    })
+    .unwrap();
+
+    let roles: Vec<_> = Role::ALL
+        .into_iter()
+        .map(|role| serde_json::to_value(Granted::Role(role)).unwrap())
+        .collect();
+
+    assert_eq!(roles, ["viewer", "operator", "admin", "worker"]);
+    assert_eq!(
+        serde_json::to_value(Granted::Dev).unwrap(),
+        development["every_space"]
     );
 }
