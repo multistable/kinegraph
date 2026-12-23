@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The test server that a worker's calls are made to, on this machine, the Python package's twin, and the replies that it writes.
+//! The test server that a worker's calls are made to, on this machine, the Python package's twin, which writes the replies of `replies.rs`.
 //!
 //! The test server answers each request with the next reply that its test gives it for that call, or else the next that it gives for any, on a thread of its own for each connection, and keeps what it was asked, and when. It is written from the worker calls' schemas: it judges each body that it is asked by the schema of its call, and each reply that it writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served fails with each fault, by the call's name and the pointer of the fault, where the server is dropped. Over TLS it serves the configuration that its test gives it, as `given.rs` makes one. The library's own tests of its worker read this file too, beside the loop: it names nothing of the library, so that both trees build it.
 
@@ -10,9 +10,10 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use hyper::StatusCode;
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use serde_json::{Value, json};
+
+pub(crate) use super::replies::{Reply, answered, go_on, raw};
 
 /// The schema of the worker's calls.
 const WORKER: &str = include_str!("../../../../../../contracts/schemas/worker.v1.json");
@@ -29,65 +30,6 @@ pub(crate) const CALLS: [(&str, &str, &str); 3] = [
     ("beat", "Beat", "BeatReply"),
     ("settle", "Settle", "SettleReply"),
 ];
-
-/// A reply that the test server writes: its bytes, whether they are judged, and how long it waits first.
-pub(crate) struct Reply {
-    /// The bytes written, after which the connection closes.
-    bytes: Vec<u8>,
-    /// Whether the reply is judged by its schema.
-    judged: bool,
-    /// How long the server waits before it writes the reply, unless it stops.
-    late: Duration,
-}
-
-impl Reply {
-    /// Returns the reply, written without judging it by its schema: one that a test's scenario says is out of the schema on purpose. The body that the call was asked is still judged.
-    pub(crate) fn unjudged(self) -> Self {
-        Self {
-            judged: false,
-            ..self
-        }
-    }
-
-    /// Returns the reply, written after a wait, or at once where the server stops first.
-    pub(crate) fn late(self, wait: Duration) -> Self {
-        Self { late: wait, ..self }
-    }
-}
-
-/// Returns a reply of a status and a body, with its length and the headers given.
-pub(crate) fn replied(status: u16, content: &[u8], headers: &[(&str, &str)]) -> Reply {
-    let reason = StatusCode::from_u16(status)
-        .ok()
-        .and_then(|status| status.canonical_reason())
-        .unwrap_or("");
-    let mut bytes = format!("HTTP/1.1 {status} {reason}\r\n").into_bytes();
-    for (name, value) in headers {
-        bytes.extend(format!("{name}: {value}\r\n").bytes());
-    }
-    bytes.extend(format!("Content-Length: {}\r\n\r\n", content.len()).bytes());
-    bytes.extend(content);
-    raw(&bytes)
-}
-
-/// Returns a reply of a status and a JSON body.
-pub(crate) fn answered(status: u16, value: &Value, headers: &[(&str, &str)]) -> Reply {
-    replied(status, value.to_string().as_bytes(), headers)
-}
-
-/// Returns a reply of the bytes given and nothing else, after which the connection closes.
-pub(crate) fn raw(bytes: &[u8]) -> Reply {
-    Reply {
-        bytes: bytes.to_vec(),
-        judged: true,
-        late: Duration::ZERO,
-    }
-}
-
-/// Returns the reply to a `beat` that says `go_on`: the worker goes on with the attempt.
-pub(crate) fn go_on() -> Reply {
-    answered(200, &json!({"verdict": "go_on"}), &[])
-}
 
 /// Returns a server's refusal of a call as `unavailable`: the body of its 503.
 pub(crate) fn unavailable() -> Value {
