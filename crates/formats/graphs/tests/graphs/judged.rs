@@ -30,7 +30,7 @@ fn misjudged(texts: &Texts, written: impl Fn(&str) -> Option<String>) -> Vec<Str
 fn written_takes_a_text_of_its_form_and_no_other() {
     let none = Vec::<String>::new();
     let workflows = misjudged(&workflow_names(), |text| {
-        WorkflowName::written(text).map(|name| name.0)
+        WorkflowName::written(text).map(|name| name.as_str().to_owned())
     });
     assert_eq!(workflows, none, "a workflow's name");
     let in_documents = misjudged(&names_in_a_document(), |text| {
@@ -122,11 +122,17 @@ fn names_are_ordered_as_their_texts_are() {
             pair("shop.refund", "2"),
         ]
     );
-    let mut workflows = [WorkflowName("b".to_owned()), WorkflowName("a-1".to_owned())];
+    let mut workflows = [
+        WorkflowName::written("b").unwrap(),
+        WorkflowName::written("a-1").unwrap(),
+    ];
     workflows.sort();
     assert_eq!(
         workflows,
-        [WorkflowName("a-1".to_owned()), WorkflowName("b".to_owned())]
+        [
+            WorkflowName::written("a-1").unwrap(),
+            WorkflowName::written("b").unwrap()
+        ]
     );
 }
 

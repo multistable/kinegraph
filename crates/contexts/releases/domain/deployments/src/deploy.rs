@@ -111,7 +111,7 @@ fn first<'g>(
             }
         }
     }
-    unknown.sort_by(|one, other| one.0.cmp(&other.0));
+    unknown.sort_by(|one, other| one.as_str().cmp(other.as_str()));
     reasons.extend(
         (unknown.into_iter()).map(|workflow| GivenReason::DigestUnknown {
             workflows: vec![workflow],
@@ -149,7 +149,10 @@ fn name_twice(given: &Given) -> Vec<GivenReason> {
             } => Some(workflow.clone()),
         };
         if let Some(name) = name {
-            counted.entry(name.0.clone()).or_insert((name, 0)).1 += 1;
+            counted
+                .entry(name.as_str().to_owned())
+                .or_insert((name, 0))
+                .1 += 1;
         }
     }
     (counted.into_values())
@@ -269,7 +272,7 @@ fn alone(lock_file: &LockFile, found: &[Found<'_>]) -> Result<Vec<Revision>, Unm
         return Ok(revisions);
     }
     refused.sort_by(|(one, _), (other, _)| match (one, other) {
-        (Some(one), Some(other)) => one.0.cmp(&other.0),
+        (Some(one), Some(other)) => one.as_str().cmp(other.as_str()),
         (Some(_), None) => Ordering::Less,
         (None, Some(_)) => Ordering::Greater,
         (None, None) => Ordering::Equal,

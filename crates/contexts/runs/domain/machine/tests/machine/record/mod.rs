@@ -38,7 +38,7 @@ pub(super) fn number(number: u64) -> NonZeroU64 {
 /// Returns what the runner saw of the run `r1` of the workflow `refunds`: started by `ana` with the key `order-42`, with an attempt handed out at each job of `handed_out`.
 pub(super) fn seen(handed_out: &[JobKey]) -> Seen {
     Seen {
-        workflow: WorkflowName("refunds".to_owned()),
+        workflow: WorkflowName::written("refunds").unwrap(),
         key: StartKey::new("order-42".to_owned()),
         started_by: Some("ana".to_owned()),
         handed_out: handed_out.iter().cloned().collect(),

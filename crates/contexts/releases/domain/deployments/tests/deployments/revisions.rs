@@ -38,7 +38,7 @@ fn a_revision_is_named_by_its_document_s_digest_and_its_kinds_manifests() {
         "sha256:43e4c81ec2f0d233914e1d41704c4ee162a32fdbc5e1eec39957397650227c7c"
     );
     assert_eq!(
-        (one.workflow().0.as_str(), other.workflow().0.as_str()),
+        (one.workflow().as_str(), other.workflow().as_str()),
         ("refunds", "refunds")
     );
 }

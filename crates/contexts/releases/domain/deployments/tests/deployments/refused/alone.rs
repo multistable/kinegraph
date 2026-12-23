@@ -74,7 +74,7 @@ fn a_kind_with_no_manifest_given_is_document_refused() {
                 AloneReason::DocumentRefused { workflows, finding } => {
                     format!(
                         "{}{}",
-                        workflows.first().map_or("", |name| name.0.as_str()),
+                        workflows.first().map_or("", |name| name.as_str()),
                         finding.at
                     )
                 }

@@ -31,7 +31,7 @@ fn a_run_s_own_fields_are_the_state_s_with_what_the_runner_saw() {
     );
     let run = Run {
         run: RunId("r1".to_owned()),
-        workflow: WorkflowName("refunds".to_owned()),
+        workflow: WorkflowName::written("refunds").unwrap(),
         revision: digest(),
         edition: Edition::One,
         status: Status::Running,

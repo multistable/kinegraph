@@ -28,6 +28,7 @@ mod names {
 }
 mod pages;
 mod problem_reads;
+#[cfg(test)]
 mod problems;
 mod reasons;
 /// A run's record against the schema of its parts.
@@ -37,6 +38,7 @@ mod record {
 #[cfg(test)]
 #[path = "../../../runs/tests/runs/shown/record_values.rs"]
 mod record_values;
+#[cfg(test)]
 #[path = "../../../releases/tests/releases/refusals.rs"]
 mod refusals;
 mod refused;
@@ -52,6 +54,7 @@ mod schemas;
 mod space_texts;
 #[path = "../../../access/tests/access/tables.rs"]
 mod tables;
+#[cfg(test)]
 #[path = "../../../graphs/tests/graphs/values.rs"]
 mod values;
 mod whoami;

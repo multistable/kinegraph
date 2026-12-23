@@ -89,7 +89,7 @@ fn what_is_live_is_read_as_of_one_deployment() {
             let live = at_once(tables.live(&space)).unwrap().unwrap();
             let last = live.last.map_or(0, NonZeroU32::get);
             let names: Vec<_> = (live.revisions.iter())
-                .map(|kept| kept.workflow.0.clone())
+                .map(|kept| kept.workflow.as_str().to_owned())
                 .collect();
             (at, last, names.join(" "), answered(&written))
         })
@@ -138,7 +138,10 @@ fn the_revisions_asked_for_are_read_as_of_one_state() {
         .map(|at| {
             let (tables, written) = reader("revisions-of-one-state", at, &space);
             let found = at_once(tables.revisions(&space, &asked)).unwrap().unwrap();
-            let names: Vec<_> = found.iter().map(|kept| kept.workflow.0.clone()).collect();
+            let names: Vec<_> = found
+                .iter()
+                .map(|kept| kept.workflow.as_str().to_owned())
+                .collect();
             (at, names.join(" "), answered(&written))
         })
         .collect();
