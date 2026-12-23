@@ -509,7 +509,7 @@
         },
         "expected": {
           "type": "string",
-          "description": "What the schema, the bound or the rule expected there."
+          "description": "What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."
         },
         "found": {
           "$ref": "#/$defs/Found",

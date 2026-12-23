@@ -160,7 +160,7 @@ class Violation(Model):
     at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
     """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound."""
     expected: str
-    """What the schema, the bound or the rule expected there."""
+    """What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."""
     found: Found
     """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
 
