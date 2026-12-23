@@ -129,6 +129,8 @@ pub(crate) fn last(
 }
 
 /// Returns the revision kept in `space` of `workflow` under `digest`, with its manifests in their places, or none where it is not kept.
+///
+/// The manifests are read in the order of their places, and are [`Unavailable`] where the places do not run from 0 with no gap, as the adapter writes them: a manifest there that the revision was not kept with, or one gone, would change the texts that it reads back.
 fn revision(
     connection: &Connection,
     space: &Space,
@@ -150,15 +152,22 @@ fn revision(
     };
     let mut statement = connection
         .prepare(
-            "SELECT manifest FROM releases_manifests \
+            "SELECT place, manifest FROM releases_manifests \
              WHERE space = ?1 AND workflow = ?2 AND digest = ?3 ORDER BY place",
         )
         .map_err(failed)?;
-    let manifests = statement
-        .query_map(key, |row| row.get(0))
+    let placed = statement
+        .query_map(key, |row| Ok((row.get(0)?, row.get(1)?)))
         .map_err(failed)?
-        .collect::<Result<Vec<String>, Error>>()
+        .collect::<Result<Vec<(i64, String)>, Error>>()
         .map_err(failed)?;
+    let manifests = (placed.into_iter().enumerate())
+        .map(|(index, (place, manifest))| {
+            (i64::try_from(index).ok() == Some(place))
+                .then_some(manifest)
+                .ok_or(Unavailable)
+        })
+        .collect::<Result<Vec<String>, Unavailable>>()?;
     Ok(Some(Kept {
         workflow,
         digest,

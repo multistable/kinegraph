@@ -69,7 +69,7 @@ fn answers_after(name: &str, written: &str) -> [Answer; 4] {
 
 /// A row that no deployment writes is answered as unavailable by each call that reads it, and by none other.
 ///
-/// Scenario: on five databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a digest of a live revision not written as deployments §1 writes one; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form. Then the adapter is asked what is live, the workflows, the spaces, and to keep a deployment over the one kept.
+/// Scenario: on seven databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a digest of a live revision not written as deployments §1 writes one; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the workflows, the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
 /// - the text that is not UTF-8: what is live is unavailable;
@@ -77,6 +77,7 @@ fn answers_after(name: &str, written: &str) -> [Answer; 4] {
 /// - the space's name: the spaces are unavailable;
 /// - the number: what is live and the keep are unavailable;
 /// - the workflow's name: what is live and the workflows are unavailable;
+/// - each of the manifests' places: what is live is unavailable;
 /// - every other call answers, and none panics.
 #[test]
 fn a_row_that_the_adapter_cannot_read_is_answered_as_unavailable() {
@@ -109,6 +110,17 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unavailable() {
             "INSERT INTO releases_revisions VALUES ('shop', 'Orders Two!', 'sha256:2222222222222222222222222222222222222222222222222222222222222222', '{}');
              INSERT INTO releases_live VALUES ('shop', 'Orders Two!', 'sha256:2222222222222222222222222222222222222222222222222222222222222222');",
             [Not, Not, Read, Read],
+        ),
+        (
+            "gap",
+            "INSERT INTO releases_manifests VALUES ('shop', 'orders', 'sha256:0101010101010101010101010101010101010101010101010101010101010101', 5, '{}');",
+            [Not, Read, Read, Read],
+        ),
+        (
+            "first-gone",
+            "INSERT INTO releases_manifests VALUES ('shop', 'orders', 'sha256:0101010101010101010101010101010101010101010101010101010101010101', 1, '{}');
+             DELETE FROM releases_manifests WHERE place = 0;",
+            [Not, Read, Read, Read],
         ),
     ];
 
