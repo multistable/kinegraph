@@ -15,10 +15,16 @@ mod files;
 #[path = "../../../runs/tests/runs/instant_texts.rs"]
 mod instant_texts;
 mod malformed;
-/// The program's own reasons, of which its line's refusals are made (command line §5).
+/// The line, the codes of its refusals and the program's own reasons (command line §2, §4, §5).
 #[cfg(test)]
 mod line {
+    mod codes;
+    mod lines;
+    mod readers;
+    mod reasons;
+    mod refusals;
     mod stores;
+    mod texts;
 }
 #[path = "../../../graphs/tests/graphs/name_texts.rs"]
 mod name_texts;
