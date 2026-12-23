@@ -1,0 +1,304 @@
+{
+  "type": "object",
+  "properties": {
+    "count": {
+      "type": "integer",
+      "description": "How many checks there are.",
+      "minimum": 0
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DoctorCheck",
+        "not": {
+          "anyOf": [
+            {
+              "properties": {
+                "outcome": {
+                  "const": "failed"
+                }
+              },
+              "required": [
+                "outcome"
+              ]
+            },
+            {
+              "properties": {
+                "why": {
+                  "const": "not_reached"
+                }
+              },
+              "required": [
+                "why"
+              ]
+            }
+          ]
+        }
+      },
+      "description": "The checks, in the order of the table."
+    }
+  },
+  "required": [
+    "count",
+    "checks"
+  ],
+  "description": "The checks of a `doctor` in which none failed: its result, as this build gives it (command line §7, §8). A `not_ready` line of any build of version 1 is read by the line's schema, which takes what a later build adds (command line §3).",
+  "title": "NoneFailed",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "DoctorCheck": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/CheckId",
+          "description": "Which check."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "passed"
+            },
+            "found": {
+              "description": "What it read, where its row names keys for it and it read them.",
+              "$ref": "#/$defs/DoctorFound"
+            },
+            "fix": false,
+            "reason": false,
+            "next": false,
+            "why": false
+          },
+          "required": [
+            "outcome"
+          ],
+          "description": "It passed."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "failed"
+            },
+            "found": {
+              "description": "What it read, where its row names keys for it and it read them.",
+              "$ref": "#/$defs/DoctorFound"
+            },
+            "fix": {
+              "type": "string",
+              "description": "What to do."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Where a leaf or a call that it asked refused: that refusal's reason, whose fix is then the check's."
+            },
+            "next": {
+              "description": "A next action, where a leaf shows the fault whole.",
+              "$ref": "#/$defs/NextAction"
+            },
+            "why": false
+          },
+          "required": [
+            "outcome",
+            "fix"
+          ],
+          "description": "It failed."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "const": "not_run"
+            },
+            "why": {
+              "$ref": "#/$defs/NotRun",
+              "description": "Why not."
+            },
+            "found": false,
+            "fix": false,
+            "reason": false,
+            "next": false
+          },
+          "required": [
+            "outcome",
+            "why"
+          ],
+          "description": "It was not run."
+        }
+      ],
+      "description": "One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential."
+    },
+    "CheckId": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "settings",
+          "description": "The settings that `--config` names."
+        },
+        {
+          "type": "string",
+          "const": "server",
+          "description": "The server, which answers `GET /v1/describe`."
+        },
+        {
+          "type": "string",
+          "const": "store",
+          "description": "The server's store, by `GET /readyz`."
+        },
+        {
+          "type": "string",
+          "const": "build",
+          "description": "The program's version beside the server's."
+        },
+        {
+          "type": "string",
+          "const": "credential",
+          "description": "The credential that the program presents."
+        },
+        {
+          "type": "string",
+          "const": "space",
+          "description": "The principal's role in the space that is named."
+        }
+      ],
+      "description": "Which check, by its `id` in §8's table."
+    },
+    "DoctorFound": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "program": {
+              "type": "string",
+              "description": "The program's version."
+            },
+            "server": {
+              "type": "string",
+              "description": "The server's version."
+            }
+          },
+          "required": [
+            "program",
+            "server"
+          ],
+          "description": "Of `build`: the two versions."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "principal": {
+              "type": "string",
+              "description": "The principal's name."
+            }
+          },
+          "required": [
+            "principal"
+          ],
+          "description": "Of `credential`: the principal, as `whoami` names it."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "role": {
+              "$ref": "#/$defs/RoleOrDev",
+              "description": "The role, as `whoami` writes it, which is `dev` of the development identity."
+            }
+          },
+          "required": [
+            "role"
+          ],
+          "description": "Of `space`: the principal's role in the space."
+        }
+      ],
+      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds."
+    },
+    "RoleOrDev": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Role",
+          "description": "A role that a credential gives."
+        },
+        {
+          "$ref": "#/$defs/Dev",
+          "description": "`dev`, of the development identity."
+        }
+      ],
+      "description": "What a principal holds in a space, as `whoami` writes it where a role goes."
+    },
+    "Role": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "viewer",
+          "description": "Watches: reads what the space keeps, and asks what a deployment would change."
+        },
+        {
+          "type": "string",
+          "const": "operator",
+          "description": "Also acts on runs: starts, messages, stops, answers and labels them."
+        },
+        {
+          "type": "string",
+          "const": "admin",
+          "description": "Also changes what is live, and deletes the records of runs that have ended."
+        },
+        {
+          "type": "string",
+          "const": "worker",
+          "description": "Does a space's work: takes jobs and hands in a provider's events, and reads nothing."
+        }
+      ],
+      "description": "A named set of permissions. A credential gives at most one in a space (principals §3)."
+    },
+    "Dev": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "dev",
+          "description": "`dev`."
+        }
+      ],
+      "description": "The development identity, which has every permission in every space, written `dev`."
+    },
+    "NextAction": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "The invocation."
+        },
+        "description": {
+          "type": "string",
+          "description": "What it does, in one sentence."
+        }
+      },
+      "required": [
+        "command",
+        "description"
+      ],
+      "description": "An invocation that may follow, written so that it runs as it is."
+    },
+    "NotRun": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "not_given",
+          "description": "What it runs on was not given."
+        },
+        {
+          "type": "string",
+          "const": "not_reached",
+          "description": "A check that it rests on did not pass, whether that check failed or was not run itself."
+        }
+      ],
+      "description": "Why a check was not run."
+    }
+  }
+}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The schema of the line, from which `contracts/schemas/line.v1.json` is written (command line §2).
 //!
-//! It states the fields, the two forms of a line, a result and a refusal, of which a line is exactly one, and for each reason that this build knows, the code, who answers it and the details that go with it. A reason that the schema does not know is still a refusal, which a reader takes by its code (command line §3), so the schema names no reason as the only ones. The file is written with every object open, since a reader reads past a field that it does not know (see `generated`). The events of a leaf that stays are not stated here.
+//! It states the fields, the two forms of a line, a result and a refusal, of which a line is exactly one, and for each reason that this build knows, the code, who answers it and the details that go with it. A reason that the schema does not know is still a refusal, which a reader takes by its code (command line §3), so the schema names no reason as the only ones. The file is written with every object open, since a reader reads past a field that it does not know (see `generated`). Under `$defs` stand the events of a leaf that stays too, as `Event`, which no line is.
 
 use std::borrow::Cow;
 
@@ -17,7 +17,7 @@ use crate::line::details::{
 };
 use crate::line::open::open_tag;
 use crate::problem::{REASON_PATTERN, details as problem_details};
-use crate::{Answers, Code, Line, ProgramReason, Reason, StoreUnreachable};
+use crate::{Answers, Code, Event, Line, NotReady, ProgramReason, Reason, StoreUnreachable};
 
 impl JsonSchema for Line {
     fn schema_name() -> Cow<'static, str> {
@@ -25,9 +25,11 @@ impl JsonSchema for Line {
     }
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        // Stated under `$defs` alone: an event is no line, so the root does not take one.
+        let _ = generator.subschema_for::<Event>();
         json_schema!({
             "type": "object",
-            "description": "The one JSON object that the program prints for an invocation (command line §2): a result, where `ok` is `true`, or a refusal, where it is `false`.",
+            "description": "The one JSON object that the program prints for an invocation (command line §2): a result, where `ok` is `true`, or a refusal, where it is `false`. Its published schema is the contract of a reader of version 1: it takes what a later build of version 1 may add (command line §3).",
             "properties": {
                 "format_version": {"const": Line::FORMAT_VERSION, "description": "The line's version, which a reader holds to the plain spelling `1` before it reads any other field (command line §3 item 1): `1.0` passes this schema, since a schema compares numbers by their value."},
                 "ok": {"type": "boolean", "description": "Whether the leaf did what it was asked and, where it judges something, found it right."},
@@ -66,7 +68,7 @@ impl JsonSchema for Line {
 }
 
 /// The parts of a refusal's `error`, which the line's schema states under `$defs`.
-struct LineErrorSchema;
+pub(crate) struct LineErrorSchema;
 
 impl JsonSchema for LineErrorSchema {
     fn schema_name() -> Cow<'static, str> {
@@ -77,8 +79,7 @@ impl JsonSchema for LineErrorSchema {
         let mut known: Vec<Value> = ProgramReason::ALL
             .into_iter()
             .map(|reason| {
-                let details = program_details(reason, generator)
-                    .map_or_else(|| json!({"type": "object"}), Schema::to_value);
+                let details = program_details(reason, generator).to_value();
                 stated(reason.name(), reason.code(), reason.answers(), &details)
             })
             .collect();
@@ -125,35 +126,35 @@ fn stated(name: &str, code: Code, answers: Answers, details: &Value) -> Value {
     })
 }
 
-/// Returns the schema of the details of one of the program's reasons, or none for the one of which no refusal can be made yet: `not_ready`, whose checks come with `doctor`.
-fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Option<Schema> {
+/// Returns the schema of the details of one of the program's reasons.
+fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Schema {
     match reason {
-        ProgramReason::InvalidWord => Some(generator.subschema_for::<InvalidWord>()),
-        ProgramReason::UnknownLeaf => Some(generator.subschema_for::<UnknownLeaf>()),
-        ProgramReason::UnknownOption => Some(generator.subschema_for::<UnknownOption>()),
-        ProgramReason::InvalidVariable => Some(generator.subschema_for::<InvalidVariable>()),
-        ProgramReason::InvalidArgument => Some(generator.subschema_for::<InvalidArgument>()),
-        ProgramReason::Unconfirmed => Some(generator.subschema_for::<Unconfirmed>()),
-        ProgramReason::NoSpace => Some(json_schema!({"type": "object"})),
-        ProgramReason::CredentialUnusable => Some(generator.subschema_for::<CredentialUnusable>()),
-        ProgramReason::NoFile => Some(generator.subschema_for::<NoFile>()),
+        ProgramReason::InvalidWord => generator.subschema_for::<InvalidWord>(),
+        ProgramReason::UnknownLeaf => generator.subschema_for::<UnknownLeaf>(),
+        ProgramReason::UnknownOption => generator.subschema_for::<UnknownOption>(),
+        ProgramReason::InvalidVariable => generator.subschema_for::<InvalidVariable>(),
+        ProgramReason::InvalidArgument => generator.subschema_for::<InvalidArgument>(),
+        ProgramReason::Unconfirmed => generator.subschema_for::<Unconfirmed>(),
+        ProgramReason::NoSpace => json_schema!({"type": "object"}),
+        ProgramReason::CredentialUnusable => generator.subschema_for::<CredentialUnusable>(),
+        ProgramReason::NoFile => generator.subschema_for::<NoFile>(),
         ProgramReason::ReadRefused | ProgramReason::WriteRefused => {
-            Some(generator.subschema_for::<FileRefused>())
+            generator.subschema_for::<FileRefused>()
         }
-        ProgramReason::FileUnreadable => Some(generator.subschema_for::<FileUnreadable>()),
-        ProgramReason::SettingsRefused => Some(generator.subschema_for::<SettingsRefused>()),
-        ProgramReason::StoreRefused => Some(store_refused()),
-        ProgramReason::StoreUnreachable => Some(generator.subschema_for::<StoreUnreachable>()),
-        ProgramReason::ListenRefused => Some(generator.subschema_for::<ListenRefused>()),
-        ProgramReason::ServerUnreachable => Some(generator.subschema_for::<ServerUnreachable>()),
-        ProgramReason::ServerUnverified => Some(generator.subschema_for::<ServerUnverified>()),
-        ProgramReason::LeafTimedOut => Some(generator.subschema_for::<LeafTimedOut>()),
-        ProgramReason::UnchangedRetry => Some(generator.subschema_for::<UnchangedRetry>()),
-        ProgramReason::ReplyUnread => Some(generator.subschema_for::<ReplyUnread>()),
-        ProgramReason::DocumentRefused => Some(generator.subschema_for::<DocumentRefused>()),
-        ProgramReason::ScenarioRefused => Some(generator.subschema_for::<ScenarioRefused>()),
-        ProgramReason::NotPassed => Some(generator.subschema_for::<NotPassed>()),
-        ProgramReason::NotReady => None,
+        ProgramReason::FileUnreadable => generator.subschema_for::<FileUnreadable>(),
+        ProgramReason::SettingsRefused => generator.subschema_for::<SettingsRefused>(),
+        ProgramReason::StoreRefused => store_refused(),
+        ProgramReason::StoreUnreachable => generator.subschema_for::<StoreUnreachable>(),
+        ProgramReason::ListenRefused => generator.subschema_for::<ListenRefused>(),
+        ProgramReason::ServerUnreachable => generator.subschema_for::<ServerUnreachable>(),
+        ProgramReason::ServerUnverified => generator.subschema_for::<ServerUnverified>(),
+        ProgramReason::LeafTimedOut => generator.subschema_for::<LeafTimedOut>(),
+        ProgramReason::UnchangedRetry => generator.subschema_for::<UnchangedRetry>(),
+        ProgramReason::ReplyUnread => generator.subschema_for::<ReplyUnread>(),
+        ProgramReason::DocumentRefused => generator.subschema_for::<DocumentRefused>(),
+        ProgramReason::ScenarioRefused => generator.subschema_for::<ScenarioRefused>(),
+        ProgramReason::NotPassed => generator.subschema_for::<NotPassed>(),
+        ProgramReason::NotReady => generator.subschema_for::<NotReady>(),
     }
 }
 
