@@ -1,6 +1,6 @@
 # Leaves that stay
 
-A leaf that stays goes on until it is told to end or what it follows ends. What it writes is command line §1, item 5, and its exit §4. *Stream* is the API's word, for a reply that stays open (API §6): a leaf that stays writes *events*. A leaf neither builds a client nor prints: the program prints the line, takes the events of a leaf that stays, and writes the file of `--out`.
+A leaf that stays goes on until it is told to end or what it follows ends. What it writes is command line §1, item 5, and its exit §4. *Stream* is the API's word, for a reply that stays open (API §6): a leaf that stays writes *events*. The program, not the leaf, takes its events ([principle 9](../SKILL.md#the-principles)).
 
 1. **A leaf that stays writes events,** each a JSON object on a line of its own, with `event`, a name that its description lists in `events`, and that event's own members (§1, §7). Held by a reader.
 2. **The first event is `ready`,** with what a caller needs to go on, which the leaf's description states: `serve`'s holds `url`. It alone holds `format_version` and `command`, with `server` and `space` where the leaf asked a server. A leaf that cannot begin writes a refusal, which is a line, and nothing else. Held by a reader.
