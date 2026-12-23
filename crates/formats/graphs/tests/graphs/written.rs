@@ -165,22 +165,22 @@ fn a_manifest_of_each_shape_leaves_out_what_is_not_given() {
 
 /// A document with every field given writes each field by the name that the document page gives it.
 ///
-/// Scenario: a document with every field given, two nodes with every field given using each error policy, each end of attempts and each language, and a configuration value of each form, a call node, a node of each other join, an edge guarded by every operator, a message edge to the call and an output with a value of each form, each with every field given, is written as JSON.
+/// Scenario: a document with every field given, two nodes with every field given using each error policy and each end of attempts, and a configuration value of each form, a call node, a node of each other join, an edge guarded by every operator, a message edge to the call and an output with a value of each form, each with every field given, is written as JSON.
 ///
 /// Expected behavior:
 /// - the JSON holds every field by its page's name, and each closed set's value as the page writes it;
-/// - each value and configuration value is the JSON that it gives: an expression holds `$expr` alone, a guard's in CEL `$expr` and `lang`, and an object or a list holds what is written there.
+/// - each value and configuration value is the JSON that it gives: an expression holds `$expr` alone, a guard's among them, and an object or a list holds what is written there.
 #[test]
 fn a_document_with_every_field_given_writes_each_by_its_name() {
     let retry = |exhausted: &str| json!({"attempts": 3, "first_seconds": 2.0, "factor": 2.0, "non_retryable_error_types": ["attempt.timed_out"], "exhausted": exhausted, "hold_seconds": 3600});
-    let full = |id: &str, lang: &str, on_error: &str, exhausted: &str| {
+    let full = |id: &str, on_error: &str, exhausted: &str| {
         json!({
             "id": id, "kind": "shop.refund@1", "label": "A step", "description": "What the step does.",
-            "join": "all_success", "when": {"$expr": "input.cents > 0", "lang": lang}, "on_error": on_error,
+            "join": "all_success", "when": {"$expr": "input.cents > 0"}, "on_error": on_error,
             "retry": retry(exhausted), "timeout_seconds": 30, "connection": "shop",
             "with": {
                 "order_id": {"$expr": "input.order_id"},
-                "cases": [{"port": "large", "when": {"$expr": "input.cents > 10000", "lang": "cel"}}],
+                "cases": [{"port": "large", "when": {"$expr": "input.cents > 10000"}}],
                 "note": null, "urgent": true, "cents": 500
             }
         })
@@ -193,8 +193,8 @@ fn a_document_with_every_field_given_writes_each_by_its_name() {
             "kinegraph": 1, "name": "refunds", "description": "Refund an order.", "input_schema": {"type": "object"},
             "nodes": [
                 {"id": "start", "kind": "on_start@1"},
-                full("refund", "jsonata", "fail_run", "fail"),
-                full("remind", "cel", "continue", "hold"),
+                full("refund", "fail_run", "fail"),
+                full("remind", "continue", "hold"),
                 {"id": "ask", "kind": "call@1"},
                 join("j1", "none_failed_min_one_success"), join("j2", "all_done"), join("j3", "any_success"),
                 join("j4", "any_failed"), join("j5", "all_failed")

@@ -174,8 +174,8 @@
     "Guard": {
       "anyOf": [
         {
-          "$ref": "#/$defs/GuardExpression",
-          "description": "An expression that gives a boolean, in `jsonata` or in `cel`."
+          "$ref": "#/$defs/Expression",
+          "description": "An expression that gives a boolean."
         },
         {
           "$ref": "#/$defs/Predicate",
@@ -184,7 +184,7 @@
       ],
       "description": "A node's, an edge's or a case's guard (document §4)."
     },
-    "GuardExpression": {
+    "Expression": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -192,31 +192,12 @@
           "type": "string",
           "description": "The expression's text.",
           "maxLength": 8192
-        },
-        "lang": {
-          "description": "The language of the text. Left out, `jsonata`.",
-          "$ref": "#/$defs/Lang"
         }
       },
       "required": [
         "$expr"
       ],
-      "description": "An expression that stands as a guard. Only a guard may say `cel`."
-    },
-    "Lang": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "jsonata",
-          "description": "`jsonata`, the language of every expression."
-        },
-        {
-          "type": "string",
-          "const": "cel",
-          "description": "CEL, with the functions of its standard definitions alone."
-        }
-      ],
-      "description": "The language that a guard's expression is written in."
+      "description": "An expression: an object with the one key `$expr`, whose value is its text (document §4)."
     },
     "Predicate": {
       "oneOf": [
@@ -852,8 +833,8 @@
     "ConfigurationValue": {
       "anyOf": [
         {
-          "$ref": "#/$defs/GuardExpression",
-          "description": "An expression, which may say its language where the position takes a guard."
+          "$ref": "#/$defs/Expression",
+          "description": "An expression."
         },
         {
           "type": "null",
@@ -1004,21 +985,6 @@
         }
       ],
       "description": "A value: a literal or an expression, where each position inside a literal object or list is a value too (document §4). A message edge's `payload` and the document's `output` hold one."
-    },
-    "Expression": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "$expr": {
-          "type": "string",
-          "description": "The expression's text.",
-          "maxLength": 8192
-        }
-      },
-      "required": [
-        "$expr"
-      ],
-      "description": "An expression: an object with the one key `$expr`, whose value is its text (document §4)."
     }
   }
 }

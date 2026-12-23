@@ -5,11 +5,10 @@ use std::collections::BTreeMap;
 
 use kinegraph_graphs::{
     Affix, AgainstLiteral, Comparand, ConfigurationValue, ConnectionField, Document, Edge, Effect,
-    EffectPort, EffectPorts, ErrorType, Example, Exhausted, Expression, Guard, GuardExpression,
-    Join, Joined, KindAndVersion, KindName, KindVersion, Lang, Literal, Manifest, Match,
-    Membership, MessageEdge, Name, Negated, Node, NodeKinds, NodePorts, Object, OnError, One,
-    Order, Predicate, Process, ProcessPort, Retry, Runner, StatedFailure, Test, Trigger,
-    TriggerKindName, Value, WorkflowName,
+    EffectPort, EffectPorts, ErrorType, Example, Exhausted, Expression, Guard, Join, Joined,
+    KindAndVersion, KindName, KindVersion, Literal, Manifest, Match, Membership, MessageEdge, Name,
+    Negated, Node, NodeKinds, NodePorts, Object, OnError, One, Order, Predicate, Process,
+    ProcessPort, Retry, Runner, StatedFailure, Test, Trigger, TriggerKindName, Value, WorkflowName,
 };
 use serde_json::{Map, json};
 
@@ -143,10 +142,7 @@ pub(crate) fn document() -> Document {
             exhausted: None,
             hold_seconds: None,
         }),
-        when: Some(Guard::Expression(GuardExpression {
-            expr: "input.cents > 0".to_owned(),
-            lang: None,
-        })),
+        when: Some(Guard::Expression(expression("input.cents > 0"))),
         ..node("refund", "shop.refund@1")
     };
     let ask = Node {
@@ -299,21 +295,16 @@ fn full_retry(exhausted: Option<Exhausted>, hold_seconds: Option<u32>) -> Retry 
     }
 }
 
-/// Returns a configuration that holds a configuration value of each form: an expression, a guard in CEL inside an object inside a list, a text, null, a boolean and a number.
+/// Returns a configuration that holds a configuration value of each form: an expression, a guard inside an object inside a list, a text, null, a boolean and a number.
 fn every_configuration_value() -> Object<ConfigurationValue> {
-    let expression = |text: &str, lang| {
-        ConfigurationValue::Expression(GuardExpression {
-            expr: text.to_owned(),
-            lang,
-        })
-    };
+    let expression = |text: &str| ConfigurationValue::Expression(expression(text));
     object([
-        ("order_id", expression("input.order_id", None)),
+        ("order_id", expression("input.order_id")),
         (
             "cases",
             ConfigurationValue::List(vec![ConfigurationValue::Object(object([
                 ("port", ConfigurationValue::Text("large".to_owned())),
-                ("when", expression("input.cents > 10000", Some(Lang::Cel))),
+                ("when", expression("input.cents > 10000")),
             ]))]),
         ),
         ("note", ConfigurationValue::Null),
@@ -359,28 +350,13 @@ fn full_node(id: &str, on_error: OnError, exhausted: Exhausted, when: Guard) -> 
     }
 }
 
-/// Returns a document with every field given: two nodes with every field given between them using each error policy, each end of attempts and each language, and a configuration value of each form, a call node, a node of each other join, an edge guarded by every operator, a message edge to the call, and an output with a value of each form.
+/// Returns a document with every field given: two nodes with every field given between them using each error policy and each end of attempts, and a configuration value of each form, a call node, a node of each other join, an edge guarded by every operator, a message edge to the call, and an output with a value of each form.
 pub(crate) fn full_document() -> Document {
-    let guard = |lang| {
-        Guard::Expression(GuardExpression {
-            expr: "input.cents > 0".to_owned(),
-            lang: Some(lang),
-        })
-    };
+    let guard = || Guard::Expression(expression("input.cents > 0"));
     let mut nodes = vec![
         node("start", "on_start@1"),
-        full_node(
-            "refund",
-            OnError::FailRun,
-            Exhausted::Fail,
-            guard(Lang::Jsonata),
-        ),
-        full_node(
-            "remind",
-            OnError::Continue,
-            Exhausted::Hold,
-            guard(Lang::Cel),
-        ),
+        full_node("refund", OnError::FailRun, Exhausted::Fail, guard()),
+        full_node("remind", OnError::Continue, Exhausted::Hold, guard()),
         node("ask", "call@1"),
     ];
     let joins = [
