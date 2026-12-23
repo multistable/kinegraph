@@ -39,7 +39,7 @@ use super::SOURCES;
 use super::whole::{self, Alone};
 use crate::check::{ReadEdge, ReadNode};
 use crate::findings::Findings;
-use crate::graph::{DurationSeconds, Formed, Guard, Shape, leading};
+use crate::graph::{DurationSeconds, Formed, Guard, Shape, leading, positions};
 
 /// The fields at which a node is read, in document §4's order: the one statement of their
 /// names, by which the check judges a read of a node, and the machine builds a node's record.
@@ -106,8 +106,8 @@ pub(crate) fn judge(
     let ids = ids.as_ref();
     let links = ids.and_then(|ids| links(ids, edges));
     let links = links.as_ref();
-    for read in nodes.unwrap_or_default() {
-        node_reads(findings, document, read, ids, links);
+    for (place, read) in nodes.unwrap_or_default().iter().enumerate() {
+        node_reads(findings, document, place, read, ids, links);
     }
     for edge in edges.unwrap_or_default() {
         let Ok(Some(when)) = &edge.when else {
@@ -129,17 +129,18 @@ pub(crate) fn judge(
             ids,
             nodes: ids.map(|ids| ids.iter().map(|id| (*id, false)).collect()),
         };
-        let at = Pointer::root().key("output");
+        let at = positions::output();
         formed(findings, &at, output, &reading, Stands::Elsewhere);
     }
 }
 
-/// Adds a finding at each read of the node `read`, from `document`, that names what the node or
-/// its mapping may not read, or what is not there to read, by the document's `ids` and `links`
-/// where they were read.
+/// Adds a finding at each read of the node `read`, at `place` in `document`, that names what the
+/// node or its mapping may not read, or what is not there to read, by the document's `ids` and
+/// `links` where they were read.
 fn node_reads<'d>(
     findings: &mut Findings,
     document: &Value,
+    place: usize,
     read: &ReadNode,
     ids: Option<&'d BTreeSet<&'d Name>>,
     links: Option<&Links<'d>>,
@@ -147,7 +148,6 @@ fn node_reads<'d>(
     let Some(node) = &read.node else {
         return;
     };
-    let at = &read.at;
     let reading = |reader| Reading {
         reader,
         ids,
@@ -157,16 +157,15 @@ fn node_reads<'d>(
         guard(
             findings,
             document,
-            &at.key("when"),
+            &positions::node(place).key("when"),
             when,
             &reading(Reader::Node),
         );
     }
-    let with = at.key("with");
     match &node.shape {
         Shape::Trigger(trigger) => {
             if let Some(mapping) = &trigger.input_mapping {
-                let at = with.key("input_mapping");
+                let at = positions::field(place, "input_mapping");
                 let reading = reading(Reader::Mapping);
                 formed(findings, &at, mapping, &reading, Stands::Elsewhere);
             }
@@ -175,7 +174,7 @@ fn node_reads<'d>(
             let reading = reading(Reader::Node);
             formed(
                 findings,
-                &with.key("value"),
+                &positions::transform_value(place),
                 &transform.value,
                 &reading,
                 Stands::Elsewhere,
@@ -184,14 +183,14 @@ fn node_reads<'d>(
         Shape::Choice(choice) => {
             let reading = reading(Reader::Node);
             for (index, case) in choice.cases.iter().enumerate() {
-                let at = with.key("cases").index(index).key("when");
+                let at = positions::case_guard(place, index);
                 guard(findings, document, &at, &case.when, &reading);
             }
         }
         Shape::Wait(wait) => match &wait.duration_seconds {
             DurationSeconds::Literal(_) => {}
             DurationSeconds::Expression(expression) => {
-                let at = with.key("duration_seconds");
+                let at = positions::field(place, "duration_seconds");
                 let reading = reading(Reader::Node);
                 let parsed = expression.parsed();
                 self::expression(findings, &at, parsed, &reading, Stands::Elsewhere);
@@ -200,7 +199,7 @@ fn node_reads<'d>(
         Shape::Effect(effect) => {
             let reading = reading(Reader::Node);
             for (field, value) in &effect.configuration {
-                let at = with.key(field);
+                let at = positions::field(place, field);
                 formed(findings, &at, value, &reading, Stands::Configuration);
             }
         }
