@@ -1,24 +1,50 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Item 4 of scenario §6: each stand-in, held to its node (scenario §2, errors §5).
 
-use check::{Node, Shape};
+use check::{Effect, Graph, Node, Shape};
 use found::Found;
-use graphs::Name;
+use graphs::{EngineErrorType, Name};
 use kinegraph_rehearsals::Unfit;
-use kinegraph_runs::{Failure, Violation};
+use kinegraph_runs::{Failure, Made, NotMade, Violation};
 use machine::details_violated;
 use serde_json::{Value, json};
+use validator::Validator;
 
 use crate::{fitted, pointer, scenario, unfit};
 
-/// Returns the failure of `error_type`, with `details` where they are some.
+/// Returns the failure of `error_type`, with `details` where they are some, saying that no other attempt could help.
 #[cfg(test)]
 fn failure(error_type: &str, details: Option<Value>) -> Value {
-    let mut error = json!({"type": error_type, "message": "It failed.", "retryable": false});
+    saying(error_type, details, false, None)
+}
+
+/// Returns the failure of `error_type`, with `details` where they are some, saying `retryable` of another attempt, and naming the wait of `wait` seconds where it is some.
+#[cfg(test)]
+fn saying(error_type: &str, details: Option<Value>, retryable: bool, wait: Option<u64>) -> Value {
+    let mut error = json!({"type": error_type, "message": "It failed.", "retryable": retryable});
     if let Some(details) = details {
         error["details"] = details;
     }
+    if let Some(wait) = wait {
+        error["retry_after_seconds"] = json!(wait);
+    }
     json!({"error": error})
+}
+
+/// Returns the effect `refund` of [`crate::returns`], in `graph`, its checked graph.
+#[cfg(test)]
+fn refund_in(graph: &Graph) -> &Effect {
+    let Some(Shape::Effect(effect)) = graph.node(&Name("refund".to_owned())).map(Node::shape)
+    else {
+        panic!("`returns` holds the effect `refund`");
+    };
+    effect
+}
+
+/// Returns the failure that `answer`'s `error` writes.
+#[cfg(test)]
+fn failure_of(answer: &Value) -> Failure {
+    serde_json::from_value(answer["error"].clone()).unwrap()
 }
 
 /// Returns the violation at `at` that expected `expected` and found `found`.
@@ -111,7 +137,7 @@ fn an_effect_s_error_is_of_a_type_that_its_attempt_can_fail_with() {
     let answers = [
         failure("shop.busy", None),
         failure("shop.closed", None),
-        failure("attempt.timed_out", None),
+        saying("attempt.timed_out", None, true, None),
         failure("connection.not_found", Some(json!({"name": "desk"}))),
         failure("attempt.no_runner", None),
         failure("run.stalled", None),
@@ -148,15 +174,9 @@ fn an_effect_s_error_is_refused_with_the_machine_s_violation_of_its_details() {
         ),
     ];
     let graph = fitted(&scenario(&json!({}))).unwrap().graph;
-    let Some(Shape::Effect(effect)) = graph.node(&Name("refund".to_owned())).map(Node::shape)
-    else {
-        panic!("`returns` holds the effect `refund`");
-    };
+    let effect = refund_in(&graph);
     let violations = (answers.iter())
-        .map(|answer| {
-            let failure: Failure = serde_json::from_value(answer["error"].clone()).unwrap();
-            details_violated(effect, &failure.error)
-        })
+        .map(|answer| details_violated(effect, &failure_of(answer).error))
         .collect::<Vec<_>>();
     assert_eq!(
         violations.iter().map(Option::is_some).collect::<Vec<_>>(),
@@ -172,4 +192,131 @@ fn an_effect_s_error_is_refused_with_the_machine_s_violation_of_its_details() {
         .collect::<Vec<_>>();
     let attempts = json!({"stand_ins": {"refund": {"attempts": answers}}});
     assert_eq!(unfit(&scenario(&attempts)), machine_s);
+}
+
+/// An effect's `error` of a type with which the engine fails an attempt settles as a failure that the engine made, so it says of another attempt what its type's row says: `retryable` as the row has it and no wait, but for `failure.violated`, whose row leaves both to the failure (scenario §2, errors §3.1). What is refused is described in the validator's words, as `const` and a schema that is `false` would refuse it.
+///
+/// Scenario: `refund`'s attempts answer, for each of `attempt.lost`, `attempt.timed_out`, `attempt.no_worker` and `result.violated`, whose rows allow another attempt, the last with a violation as its details: saying that another attempt could help; that none could; that one could after 30 seconds; and that none could after 30 seconds. Then `failure.violated`, with a violation, saying that none could, that one could, and that one could after 30 seconds.
+///
+/// Expected behavior:
+/// - each of the four saying that another attempt could help, with no wait, passes, and so does each `failure.violated`;
+/// - each saying that none could is refused at its `error`, with the violation at `/retryable` that the validator gives `false` against `{"const": true}`;
+/// - each naming a wait and saying that another could help is refused at its `error`, with the violation at `/retry_after_seconds` that the validator gives `30` against the schema `false`;
+/// - nothing else is refused, in the answers' order.
+#[test]
+fn an_error_that_the_engine_makes_says_of_another_attempt_what_its_row_says() {
+    let words = |schema: Value, value: Value, at: &str| {
+        let unmet = Validator::new(&schema).unwrap().unmet(&value);
+        violation(at, &unmet[0].expectation(), unmet[0].found)
+    };
+    let not_retryable = words(json!({"const": true}), json!(false), "/retryable");
+    let waiting = words(json!(false), json!(30), "/retry_after_seconds");
+    let mut answers = Vec::new();
+    let mut refused = Vec::new();
+    for error_type in [
+        "attempt.lost",
+        "attempt.timed_out",
+        "attempt.no_worker",
+        "result.violated",
+    ] {
+        let details = (error_type == "result.violated")
+            .then(|| json!({"at": "/refund_id", "expected": "text", "found": "number"}));
+        for (retryable, wait, violation) in [
+            (true, None, None),
+            (false, None, Some(&not_retryable)),
+            (true, Some(30), Some(&waiting)),
+            (false, Some(30), Some(&not_retryable)),
+        ] {
+            if let Some(violation) = violation {
+                refused.push(Unfit::ErrorRefused {
+                    at: pointer(&format!(
+                        "/stand_ins/refund/attempts/{}/error",
+                        answers.len()
+                    )),
+                    violation: Some(violation.clone()),
+                });
+            }
+            answers.push(saying(error_type, details.clone(), retryable, wait));
+        }
+    }
+    let violated = json!({"at": "/result", "expected": "an object", "found": "array"});
+    for (retryable, wait) in [(false, None), (true, None), (true, Some(30))] {
+        answers.push(saying(
+            "failure.violated",
+            Some(violated.clone()),
+            retryable,
+            wait,
+        ));
+    }
+    let attempts = json!({"stand_ins": {"refund": {"attempts": answers}}});
+    assert_eq!(unfit(&scenario(&attempts)), refused);
+}
+
+/// An effect's `error` of a type that a worker gives settles as a failure that a worker gave, and says either of another attempt, with a wait or none, as a worker's does (scenario §2, errors §4).
+///
+/// Scenario: `refund`'s attempts answer `attempt.crashed`, which a library makes, and `shop.busy`, which its kind states, each saying that another attempt could help, that none could, and that one could after 30 seconds.
+///
+/// Expected behavior:
+/// - nothing is refused.
+#[test]
+fn an_error_that_a_worker_gives_says_either_of_another_attempt() {
+    let answers: Vec<Value> = ["attempt.crashed", "shop.busy"]
+        .into_iter()
+        .flat_map(|error_type| {
+            [(true, None), (false, None), (true, Some(30))]
+                .map(|(retryable, wait)| saying(error_type, None, retryable, wait))
+        })
+        .collect();
+    let attempts = json!({"stand_ins": {"refund": {"attempts": answers}}});
+    assert_eq!(unfit(&scenario(&attempts)), []);
+}
+
+/// The machine's judge of an error's details and what builds a failure that the engine made agree on the details of every type that such a failure may name, so the reader, which asks the second only where the first passes, never meets the fault of their disagreeing.
+///
+/// Scenario: each error type that a failure that the engine made may name, as a failure that says of another attempt what its row says, with each of: no details; a violation; a violation at the whole value, at an escaped key, and with each of the seven words of what was found; and, as faulty details, an object with no members, a violation with a member beside its three, one whose `at` is no pointer, one whose `at` escapes nothing, one whose `found` is no word of a kind, and one whose `expected` is a number.
+///
+/// Expected behavior:
+/// - for each, the machine finds no violation of the details exactly where what builds the failure does not refuse them for its details.
+#[test]
+fn the_machine_and_a_made_failure_agree_on_its_details() {
+    let graph = fitted(&scenario(&json!({}))).unwrap().graph;
+    let effect = refund_in(&graph);
+    let one = |at: &str, found: &str| json!({"at": at, "expected": "text", "found": found});
+    let mut beside = one("/a", "string");
+    beside["note"] = json!(1);
+    let mut details = vec![
+        None,
+        Some(one("/refund_id", "number")),
+        Some(one("", "missing")),
+        Some(one("/a~0b~1c", "object")),
+        Some(json!({})),
+        Some(beside),
+        Some(one("refund_id", "string")),
+        Some(one("/a~2", "string")),
+        Some(one("/a", "thing")),
+        Some(json!({"at": "/a", "expected": 5, "found": "string"})),
+    ];
+    details.extend(
+        [
+            "null", "boolean", "number", "string", "array", "object", "missing",
+        ]
+        .map(|found| Some(one("/a", found))),
+    );
+    for made in EngineErrorType::ALL
+        .into_iter()
+        .filter(|case| case.in_a_made_failure())
+    {
+        let retryable = !matches!(
+            made.another_attempt(),
+            Some(graphs::AnotherAttempt::NotAllowed)
+        );
+        for details in &details {
+            let failure = failure_of(&saying(&made.to_string(), details.clone(), retryable, None));
+            assert_eq!(
+                details_violated(effect, &failure.error).is_none(),
+                Made::new(failure) != Err(NotMade::NotItsDetails),
+                "{made} {details:?}"
+            );
+        }
+    }
 }

@@ -12,6 +12,7 @@ mod stand_ins;
 use check::Graph;
 use graphs::Name;
 use rehearsals::{Scenario, ScenarioRefusal, Unfit};
+use runs::NotMade;
 use validator::Unread;
 
 pub use document::Beside;
@@ -33,6 +34,8 @@ pub enum Fault {
     SchemaUnread(Unread),
     /// A scenario that passes its schema was not read by its type: the reading's own words. No input is known to reach it. The schema and the type are two statements, and the type has readers of its own (of the version, a value written `null`, an instant, a name and a wait), so a change to one that the other does not follow would.
     NotReadByItsType(String),
+    /// A stand-in's `error`, whose type is one that a failure that the engine made may name and whose details pass what the machine holds them to, was refused by what builds such a failure ([`runs::Made::new`]): why, for its type or its details. No input is known to reach it. The reader asks only of a type that such a failure may name, and the machine holds the details of such a type to the schema that errors §3.1 states of them, since a kind states no type that the engine makes (manifest §7, item 11): none, or a violation of that schema, which reads as one and is written back as it stands. `the_machine_and_a_made_failure_agree_on_its_details` holds that the two judges agree.
+    NotMade(NotMade),
 }
 
 impl NotRead {
@@ -59,10 +62,10 @@ pub struct Fitted {
 ///
 /// # Errors
 ///
-/// [`NotRead::Refused`], where the scenario does not fit its document. Nothing else: a fault of the program's own is [`read`]'s alone.
+/// [`NotRead::Refused`], where the scenario does not fit its document; and [`NotRead::Fault`], with [`Fault::NotMade`], where a stand-in's `error` meets the fault that it says, which no input is known to reach.
 pub fn fit(scenario: Scenario, beside: Beside<'_>) -> Result<Fitted, NotRead> {
     let graph = document::checked(beside).map_err(NotRead::refused)?;
-    match named::held(&scenario, &graph) {
+    match named::held(&scenario, &graph).map_err(NotRead::Fault)? {
         Ok(trigger) => Ok(Fitted {
             scenario,
             graph,
