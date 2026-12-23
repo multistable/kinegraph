@@ -2,6 +2,7 @@
 //! What a run's record and a start's refusal write, against record §2 and starts §2.
 
 use found::Found;
+use kinegraph_runs::record::Status;
 use kinegraph_runs::{StartKey, StartRefusal, StartStep, Violation};
 use pointer::Pointer;
 use serde_json::{Value, json};
@@ -11,10 +12,10 @@ use crate::calls::written;
 
 /// The run's own fields of a running run write each member that record §2.1 names and this build has, its status as `running`, and what is open as a job and a timer, each told apart by `open`.
 ///
-/// Scenario: the run's own fields of a run that is running, started by `rehearsal` with the key `order-42`, and waits for `refund`'s job and `pause`'s timer, are written as JSON.
+/// Scenario: the run's own fields of a run that is running, started by `rehearsal` with the key `order-42` and the label `team` of `billing`, and waits for `refund`'s job and `pause`'s timer, are written as JSON.
 ///
 /// Expected behavior:
-/// - they are exactly the run's id, the workflow, the revision, the edition 1, the status `running` written by `machine`, the trigger, `started_by`, the key, the input, `started_at`, `open` and `changed`, 3;
+/// - they are exactly the run's id, the workflow, the revision, the edition 1, the status `running` written by `machine`, the trigger, `started_by`, the key, the labels as an object of names with their texts, the input, `started_at`, `open` and `changed`, 3;
 /// - the job names its firing by `node` and `tag`, its key, its node's kind and version in `kind`, and `handed_out`; the timer names its firing, its key, its `name` and its `at`.
 #[test]
 fn a_running_run_writes_its_own_fields_and_what_is_open() {
@@ -30,6 +31,7 @@ fn a_running_run_writes_its_own_fields_and_what_is_open() {
             "trigger": "start",
             "started_by": "rehearsal",
             "key": "order-42",
+            "labels": {"team": "billing"},
             "input": {"cents": 150},
             "started_at": "2026-12-22T09:30:00Z",
             "open": [
@@ -41,15 +43,15 @@ fn a_running_run_writes_its_own_fields_and_what_is_open() {
     );
 }
 
-/// A run that ended writes what its ending holds beside its status, and a run with no key and no principal that started it leaves both out, never writing null.
+/// A run that ended writes what its ending holds beside its status, and a run with no key, no principal that started it and no label leaves each out, never writing null.
 ///
-/// Scenario: the run's own fields of a run that completed, of one that failed, of one that was cancelled, and of one that completed with no key and no `started_by`, are written as JSON.
+/// Scenario: the run's own fields of a run that completed, of one that failed, of one that was cancelled, and of one that completed with no key, no `started_by` and no label, are written as JSON.
 ///
 /// Expected behavior:
 /// - the completed run writes `status` `completed`, its `output` and its `ended_at`, and no `error`;
 /// - the failed run writes `status` `failed`, its `error` and its `ended_at`, and no `output`;
 /// - the cancelled run writes `status` `cancelled` and its `ended_at`, and neither `output` nor `error`;
-/// - the fourth has no member `key` and no member `started_by`.
+/// - the fourth has no member `key`, no member `started_by` and no member `labels`.
 #[test]
 fn an_ended_run_writes_what_its_ending_holds_and_leaves_out_what_it_has_not() {
     let [completed, failed, cancelled, bare] = values::ended_runs().map(|run| written(&run));
@@ -72,7 +74,36 @@ fn an_ended_run_writes_what_its_ending_holds_and_leaves_out_what_it_has_not() {
         (cancelled.get("output"), cancelled.get("error")),
         (None, None)
     );
-    assert_eq!((bare.get("key"), bare.get("started_by")), (None, None));
+    assert_eq!(
+        (bare.get("key"), bare.get("started_by"), bare.get("labels")),
+        (None, None, None)
+    );
+}
+
+/// A run whose first step is not made writes the status `pending`, and leaves its edition out, which it has from its first step on (record §2.1, versions §2).
+///
+/// Scenario: the run's own fields of a run whose start is kept, and whose first step is not made, are written as JSON.
+///
+/// Expected behavior:
+/// - they write `status` `pending`, written by `machine`, and an empty `open`;
+/// - they have no member `edition`, and none of what an ending holds: `output`, `error` and `ended_at`.
+#[test]
+fn a_pending_run_writes_no_edition_and_nothing_of_an_ending() {
+    let pending = written(&values::run(Status::Pending, Vec::new()));
+
+    assert_eq!(
+        (&pending["status"], &pending["written_by"], &pending["open"]),
+        (&json!("pending"), &json!("machine"), &json!([]))
+    );
+    assert_eq!(
+        (
+            pending.get("edition"),
+            pending.get("output"),
+            pending.get("error"),
+            pending.get("ended_at")
+        ),
+        (None, None, None, None)
+    );
 }
 
 /// A firing writes its node, its tag, its phase with what that phase holds, its work where it has some, and the number of the write that last changed it.

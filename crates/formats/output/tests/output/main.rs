@@ -7,6 +7,13 @@ extern crate releases as kinegraph_releases;
 extern crate runs as kinegraph_runs;
 
 mod classes;
+/// The calls that a client makes of runs, against their schemas.
+mod client {
+    mod calls;
+}
+#[cfg(test)]
+#[path = "../../../runs/tests/runs/client/values.rs"]
+mod client_values;
 #[path = "../../../access/tests/access/connection_texts.rs"]
 mod connection_texts;
 mod contexts;

@@ -9,12 +9,15 @@
 - **A quiet run ends with the first status of foundations §2.3's list that applies, worked out by `ending` from the state that the step ends it from,** and the step asks `finish`: stalled, `run.unanswered_failure`, `run.no_output`, or completed with the output worked out. A run that does not complete settles what is left: a pending firing as skipped, a running one as failed with `run.ended`. Held by `a_quiet_run_with_a_pending_firing_fails_as_stalled_naming_its_nodes_in_order`, `a_quiet_run_with_every_firing_settled_completes`, `an_expression_that_fails_fails_its_firing`, `an_output_that_cannot_be_worked_out_fails_the_run`, `an_end_that_does_not_complete_settles_what_is_left` and `the_status_worked_out_again_is_the_one_stored`.
 - **A step holds laws L1 to L4 and L9 to L11 over generated documents of transforms, switches under each mode, with a default port and with none, waits and effects,** each open timer's and job's firing running among them: `the_same_arguments_give_the_same_step`, `applying_the_occurrences_again_gives_the_state`, `the_log_only_grows_and_no_phase_moves_back`, `a_duplicate_changes_nothing`, `a_run_that_is_not_final_has_a_timer_or_a_job_open`, `a_completed_run_has_every_firing_settled` and `the_status_worked_out_again_is_the_one_stored`. L10's second half is held over a run that completes in its start and one that completes on its wait's timer, by `the_end_of_a_run_that_completes_settles_no_firing`.
 - **A behaviour of the engine that kinegraph replaces is ported as [the porting guide](../../../docs/guide/porting.md) says:** from the pages, with each difference named. Held by a reader.
+- **What keeps a start keeps the record that the machine's `record_at_start` gives:** numbered 1, the run's own fields alone, `pending`, with no edition and nothing open; the run's first step makes it `running` and gives it its edition. Held by `a_start_writes_a_pending_record_and_its_first_step_a_running_one`.
+- **What keeps the runs judges nothing:** a record is kept as the texts of its parts and read back byte for byte, a write is ordered, and a start is kept all of it or none of it. Held by the port's suite, which each adapter passes, and by `an_adapter_that_keeps_to_the_port_passes` and `an_adapter_with_a_fault_breaks_its_clause` over the adapter of the port's tests.
 - **Change this file in the change that adds a crate to the context, or a rule of its own.**
 
 ## Map
 
-- `domain/machine`: the machine's pure core: how a start is judged before it becomes a `started` (starts §2); `apply`, the step (machine §1, §5.1, §5.2, §5.3, §5.5, §5.10), an effect's attempts among it; the values that a run reads and its output (document §4, §6); what a node's join comes to, the state of an edge, and how a firing's phase moves (foundations §2.2, §2.3); the keys that it makes (machine §4); and a run's record, worked out after each step (record §1, §2). Its rules are [its own hub](domain/machine/AGENTS.md)'s.
-- `ports/runner`: what runs asks of a runner, `Runner`, which a runner of `processes` implements; and the suite that each runner's tests run (foundations §3, L13), so far the rehearsal's, over the documents and the manifest of `cases/`.
+- `ports/kept-runs`: the port by which runs keeps the runs of each space, a start with its key and a run's record as the texts of its parts, written in order; the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
+- `domain/machine`: the machine's pure core: how a start is judged before it becomes a `started` (starts §2); `apply`, the step (machine §1, §5.1, §5.2, §5.3, §5.5, §5.10), an effect's attempts among it; the values that a run reads and its output (document §4, §6); what a node's join comes to, the state of an edge, and how a firing's phase moves (foundations §2.2, §2.3); the keys that it makes (machine §4); and a run's record, written as its start is kept and worked out after each step (record §1, §2). Its rules are [its own hub](domain/machine/AGENTS.md)'s.
+- `ports/runner`: what runs asks of a runner, `Runner`, which a runner of `processes` implements; and the suite that each runner's tests run (foundations §3, L13; a reader holds that each runner's do), so far the rehearsal's, over the documents and the manifest of `cases/`.
 
 ## Language
 
@@ -28,5 +31,6 @@ What it never says, and what it says at a boundary instead, are its page's.
 
 ```sh
 cargo test --package kinegraph-machine  # the checks of the machine's core and its step
+cargo test --package kinegraph-kept-runs  # the port's suite, against an adapter that keeps to it and each fault
 cargo test --package kinegraph-runner  # the runners' suite, over the machine's own steps
 ```

@@ -3,12 +3,13 @@
 //!
 //! The machine makes each key of its parts and writes it as the canonical form of the JSON list of those parts. Whoever holds one compares, hashes and sends back its text and never reads its parts out of it, so each is read back as it is written, judging nothing.
 //!
-//! A start's key is not one of the machine's: a caller gives it, or a trigger works it out (starts §3). It is made only of a text that is not empty, and is written and never read back here.
+//! A start's key is not one of the machine's: a caller gives it, or a trigger works it out (starts §3). It is made only of a text that is not empty, and read only so: a body whose key is empty is refused, as the server refuses it (`malformed`, API §4). Nothing bounds its length but the body's (starts §3, API §1).
 //!
 //! A run's id, a tag and a job's key are in what a worker is handed, so the schema of the worker's calls states each, with its doc as its description: each is a string, and no part of it is read. A timer's key is in a record's `open`, and a start's key in the run's own fields, and the record's schema states each so too.
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). A worker writes it in its logs as it is written, and reads no part out of it.
 #[derive(
@@ -74,5 +75,13 @@ impl StartKey {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for StartKey {
+    /// Reads a start's key as it is written, through [`StartKey::new`], so an empty text is refused.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::new(String::deserialize(deserializer)?)
+            .ok_or_else(|| D::Error::custom("an empty start's key"))
     }
 }

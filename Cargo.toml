@@ -17,6 +17,7 @@ members = [
     "crates/contexts/releases/infrastructure/releases-sqlite",
     "crates/contexts/releases/ports/kept-deployments",
     "crates/contexts/runs/domain/machine",
+    "crates/contexts/runs/ports/kept-runs",
     "crates/contexts/runs/ports/runner",
     "crates/formats/access",
     "crates/formats/graphs",

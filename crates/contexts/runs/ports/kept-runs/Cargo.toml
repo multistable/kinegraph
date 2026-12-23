@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-kept-runs"
+description = "The port by which runs keeps the runs of each space: a start with its key, and a run's record as the texts of its parts; and the suite that each adapter passes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `access` gives a space's name; `graphs` a workflow's name and a digest; `runs` a run's
+# id, a start's key, the `started` that a start is judged to, an instant, and a record's
+# parts and its write. The suite writes the event and the input of its starts from
+# `serde_json`'s values.
+[dependencies]
+access.workspace = true
+graphs.workspace = true
+runs.workspace = true
+serde_json.workspace = true
+
+# `at-once` runs the suite in the port's tests, with no runtime.
+[dev-dependencies]
+at-once.workspace = true

@@ -78,7 +78,7 @@ pub fn rehearse_steps(fitted: &Fitted) -> Result<Steps, NotRehearsed> {
     let event = (scenario.event.clone()).unwrap_or_else(|| Value::Object(Map::new()));
     let run = RunId(REHEARSAL.to_owned());
     let started = match judge_start(graph, run, space, Some(&fitted.trigger), event) {
-        Ok(started) => started,
+        Ok(started) => Occurrence::Started(started),
         Err(refusal) => {
             return Ok(Steps {
                 rehearsed: Rehearsed::Refused {
@@ -94,6 +94,7 @@ pub fn rehearse_steps(fitted: &Fitted) -> Result<Steps, NotRehearsed> {
         workflow: graph.name().clone(),
         key: None,
         started_by: Some(REHEARSAL.to_owned()),
+        labels: runs::Labels::default(),
     };
     let mut step = first_step(fitted, &started, at)?;
     let mut record = record_after(None, graph, &started, at, &step, &seen);
