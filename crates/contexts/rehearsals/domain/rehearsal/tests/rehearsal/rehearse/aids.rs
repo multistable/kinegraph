@@ -310,8 +310,8 @@ fn cancel() -> Value {
 }
 
 /// Whether the manifest of `shop.refund` holds an example.
-#[derive(Clone, Copy)]
-enum Example {
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Example {
     /// It holds two, whose outputs hold the `refund_id` `r0` and then `r9`, and the manifest of `shop.cancel`, with an example of its own, stands before it in the lock file and in the revision of a document that names both.
     Given,
     /// It holds none.
@@ -320,7 +320,7 @@ enum Example {
 
 /// Returns a scenario named `a rehearsal` of the document at `returns.json`, with `more`'s members beside its own.
 #[cfg(test)]
-fn scenario(more: &Value) -> Value {
+pub(super) fn scenario(more: &Value) -> Value {
     let mut scenario = json!({"scenario": 1, "name": "a rehearsal", "document": "returns.json"});
     if let (Some(fields), Some(more)) = (scenario.as_object_mut(), more.as_object()) {
         fields.extend(more.clone());
@@ -330,7 +330,7 @@ fn scenario(more: &Value) -> Value {
 
 /// Returns `scenario` read and fitted to `document`, beside a lock file that holds `shop.refund`'s manifest, with its examples and after `shop.cancel`'s where `example` says so.
 #[cfg(test)]
-fn fitted_to(document: &str, example: Example, scenario: &Value) -> Fitted {
+pub(super) fn fitted_to(document: &str, example: Example, scenario: &Value) -> Fitted {
     let kinds = match example {
         Example::Given => json!([cancel(), refund(example)]),
         Example::None => json!([refund(example)]),

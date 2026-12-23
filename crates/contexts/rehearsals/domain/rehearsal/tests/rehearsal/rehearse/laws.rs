@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The rehearsal's law N1 (scenario §7): the same scenario, the same result.
+//! The rehearsal's laws (scenario §7): N1, the same scenario, the same result, over the suite; and N2, a rehearsal stops, over the generated cases of [`cases`].
+
+mod cases;
 
 use std::collections::BTreeSet;
 
 use kinegraph_rehearsal::rehearse;
+use kinegraph_rehearsals::Rehearsed;
+use proptest::prop_assert;
+use proptest::test_runner::TestRunner;
 
 use super::aids::suite;
+use cases::{MOST_ATTEMPTS, cases};
 
 /// Law N1: the same scenario, the same result. Each scenario of this suite, each by a name that no other has, is rehearsed twice, and the two give the same: two results the same in their canonical form, or the same answer where it is not rehearsed (scenario §7).
 ///
@@ -27,4 +33,49 @@ fn the_same_scenario_gives_the_same_result() {
         });
         assert_eq!(first, second, "{}", rehearsal.name);
     }
+}
+
+/// Law N2: a rehearsal stops. Each generated scenario is rehearsed, and stops in one of the ways that this build writes, after no more occurrences than its document's waits and its effects' attempts allow (scenario §7, foundations §2.6): one for the start, one for each wait's timer, and one for each attempt, of which `shop.refund`'s retry makes up to three, whatever its stand-in answers.
+///
+/// Scenario: 256 generated cases (see [`cases`]), each rehearsed once.
+///
+/// Expected behavior:
+/// - each stops as `ended`, `unanswered` or `refused`, and none is answered as not carried out or as a fault;
+/// - where there is a record, its number, which each occurrence that the rehearsal gives the machine moves on by one, since each settles an attempt or fires a timer, is at most one for the start, one for each wait and three for each effect.
+#[test]
+fn a_rehearsal_stops_after_no_more_occurrences_than_its_document_allows() {
+    TestRunner::default()
+        .run(&cases(), |case| {
+            let rehearsed = rehearse(&case.fitted);
+            let record = match &rehearsed {
+                Ok(
+                    Rehearsed::Ended {
+                        scenario: _,
+                        record,
+                        differences: _,
+                    }
+                    | Rehearsed::Unanswered {
+                        scenario: _,
+                        node: _,
+                        record,
+                        differences: _,
+                    },
+                ) => Some(record),
+                Ok(Rehearsed::Refused {
+                    scenario: _,
+                    refusal: _,
+                    differences: _,
+                }) => None,
+                Err(not) => {
+                    prop_assert!(false, "not rehearsed: {not:?}");
+                    None
+                }
+            };
+            let most = 1 + case.waits + MOST_ATTEMPTS * case.effects;
+            if let Some(record) = record {
+                prop_assert!(record.number.get() <= most, "{} > {most}", record.number);
+            }
+            Ok(())
+        })
+        .unwrap();
 }

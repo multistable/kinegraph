@@ -50,3 +50,6 @@ runs.workspace = true
 serde_json.workspace = true
 validator.workspace = true
 
+# proptest generates the documents and the scenarios that law N2 is checked over.
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

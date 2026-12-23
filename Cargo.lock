@@ -836,6 +836,7 @@ dependencies = [
  "kinegraph-rehearsals",
  "kinegraph-runs",
  "kinegraph-validator",
+ "proptest",
  "serde_json",
 ]
 
