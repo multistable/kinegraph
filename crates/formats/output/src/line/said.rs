@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a line says happened: a result, or a refusal with its `error` and `fix` (command line §2).
 //!
-//! The two are one closed sum, [`Outcome`], so a line holds `result` or `error` and `fix`, never both and never neither. A refusal is made from a [`ProgramRefusal`], or carries a server's problem whole (command line §5): its code is the problem's class, its message the problem's title, its details and its fix the problem's own, and who answers it is the one that the list of reasons gives its reason, or none where the reason is one that this build does not know.
+//! The two are one closed sum, [`Said`], so a line holds `result` or `error` and `fix`, never both and never neither. A refusal is made from a [`ProgramRefusal`], or carries a server's problem whole (command line §5): its code is the problem's class, its message the problem's title, its details and its fix the problem's own, and who answers it is the one that the list of reasons gives its reason, or none where the reason is one that this build does not know.
 
 use std::num::NonZeroU32;
 
@@ -14,16 +14,16 @@ use crate::{Answers, Code, ProblemRead, ProgramReason, ProgramRefusal, Reason};
 
 /// What a line says happened.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Outcome {
+pub enum Said {
     /// The leaf did what it was asked: `ok` is `true`.
-    Result(Given),
+    Result(Ran),
     /// The invocation is refused: `ok` is `false`.
     Refusal(Refused),
 }
 
 /// A result: what the leaf ran with, and what it gives.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Given {
+pub struct Ran {
     /// What the leaf ran with, by name, and an empty object where it was given nothing.
     pub args: Map<String, Value>,
     /// What the leaf gives, of the form that its description states; or, where `--out` is given, the file that holds it.
@@ -34,7 +34,7 @@ pub struct Given {
     pub untrusted: bool,
 }
 
-impl Given {
+impl Ran {
     /// Returns the result `result` of a leaf that ran with `args`, whole and trusted.
     ///
     /// # Errors

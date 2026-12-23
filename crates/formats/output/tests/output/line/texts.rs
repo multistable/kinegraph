@@ -2,7 +2,7 @@
 //! The line as it is printed and read: its escapes and its bounds against command line §10, and its version against §3.
 
 use kinegraph_output::{
-    Given, Line, NextAction, NotALine, Outcome, ProgramRefusal, Refused, UnknownLeaf, Unwritten,
+    Line, NextAction, NotALine, ProgramRefusal, Ran, Refused, Said, UnknownLeaf, Unwritten,
 };
 use serde_json::{Map, Value, json};
 
@@ -19,7 +19,7 @@ fn describe() -> NextAction {
 
 /// Returns a result's line whose result is `result`, with `args` as what the leaf ran with.
 fn result(args: Map<String, Value>, result: Value) -> Line {
-    let given = Given {
+    let given = Ran {
         args,
         result,
         result_cut: false,
@@ -27,7 +27,7 @@ fn result(args: Map<String, Value>, result: Value) -> Line {
     };
     Line::new(
         "kinegraph".to_owned(),
-        Outcome::Result(given),
+        Said::Result(given),
         vec![describe()],
     )
     .unwrap()
@@ -40,7 +40,7 @@ fn refusal(words: &str) -> Line {
     }));
     Line::new(
         "kinegraph".to_owned(),
-        Outcome::Refusal(refused),
+        Said::Refusal(refused),
         vec![describe()],
     )
     .unwrap()
@@ -224,7 +224,7 @@ fn a_line_of_another_version_is_refused_unread() {
     later["error"]["hint"] = json!("read past");
     later["error"]["reason"] = json!("leaf_retired");
     let read = Line::read(&later.to_string()).unwrap();
-    let Outcome::Refusal(refused) = read.outcome() else {
+    let Said::Refusal(refused) = read.said() else {
         panic!("a refusal is read as a refusal");
     };
     assert_eq!(refused.error.reason().name(), "leaf_retired");

@@ -2,8 +2,8 @@
 //! The line's schema as a reader of version 1 takes it: a line that a build of version 1 may write passes, the words and keys of a later build among them (command line §3). What no build of version 1 writes still fails: `a_line_that_breaks_its_form_fails_its_schema` holds it.
 
 use kinegraph_output::{
-    CredentialSource, CredentialUnusable, CredentialWhy, FileUnreadable, Given, Layer, Line,
-    ListenRefused, ListenWhy, Named, NextAction, Outcome, ProgramRefusal, Refused, ServerAsked,
+    CredentialSource, CredentialUnusable, CredentialWhy, FileUnreadable, Layer, Line,
+    ListenRefused, ListenWhy, Named, NextAction, ProgramRefusal, Ran, Refused, Said, ServerAsked,
     ServerUnreachable, SettingRefusal, SettingsRefused, Source, SpaceAsked, StoreRefused,
     UnreachableWhy,
 };
@@ -26,7 +26,7 @@ fn refusal(refusal: &ProgramRefusal) -> Value {
     };
     let line = Line::new(
         "kinegraph serve".to_owned(),
-        Outcome::Refusal(Refused::from(refusal)),
+        Said::Refusal(Refused::from(refusal)),
         vec![describe],
     )
     .unwrap();
@@ -35,7 +35,7 @@ fn refusal(refusal: &ProgramRefusal) -> Value {
 
 /// Returns a result's line with a server and a space, as JSON.
 fn result() -> Value {
-    let given = Given {
+    let given = Ran {
         args: Map::new(),
         result: json!({}),
         result_cut: false,
@@ -43,7 +43,7 @@ fn result() -> Value {
     };
     let line = Line::new(
         "kinegraph runs find".to_owned(),
-        Outcome::Result(given),
+        Said::Result(given),
         Vec::new(),
     )
     .unwrap()

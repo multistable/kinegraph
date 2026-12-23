@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
 use kinegraph_output::{
-    Answers, Code, Given, LeafResult, Line, LineReason, Named, NextAction, NoFile, Outcome,
-    ProblemRead, ProgramReason, ProgramRefusal, Reason, Refused, ServerAsked, Source, SpaceAsked,
+    Answers, Code, LeafResult, Line, LineReason, Named, NextAction, NoFile, ProblemRead,
+    ProgramReason, ProgramRefusal, Ran, Reason, Refused, Said, ServerAsked, Source, SpaceAsked,
     Unmade, generated,
 };
 use serde_json::{Map, Value, json};
@@ -32,7 +32,7 @@ fn describe() -> NextAction {
 
 /// Returns a result's line with every field that a result can hold.
 fn every_result_field() -> Line {
-    let given = Given {
+    let given = Ran {
         args: Map::from_iter([("run".to_owned(), json!("r1"))]),
         result: json!({"items": []}),
         result_cut: true,
@@ -40,7 +40,7 @@ fn every_result_field() -> Line {
     };
     Line::new(
         "kinegraph runs find".to_owned(),
-        Outcome::Result(given),
+        Said::Result(given),
         vec![describe()],
     )
     .unwrap()
@@ -64,7 +64,7 @@ fn every_refusal_field() -> Line {
     refused.error.attempts = NonZeroU32::new(2);
     Line::new(
         "kinegraph check".to_owned(),
-        Outcome::Refusal(refused),
+        Said::Refusal(refused),
         vec![describe()],
     )
     .unwrap()
@@ -170,7 +170,7 @@ fn the_line_writes_the_fields_of_section_2() {
 #[test]
 fn a_refusal_without_next_actions_is_not_made() {
     let refused = Refused::from(&ProgramRefusal::NoSpace);
-    let given = Given {
+    let given = Ran {
         args: Map::new(),
         result: json!({}),
         result_cut: false,
@@ -180,12 +180,12 @@ fn a_refusal_without_next_actions_is_not_made() {
     assert_eq!(
         Line::new(
             "kinegraph runs find".to_owned(),
-            Outcome::Refusal(refused),
+            Said::Refusal(refused),
             Vec::new()
         ),
         Err(Unmade::NoNextAction)
     );
-    assert!(Line::new("kinegraph".to_owned(), Outcome::Result(given), Vec::new()).is_ok());
+    assert!(Line::new("kinegraph".to_owned(), Said::Result(given), Vec::new()).is_ok());
 }
 
 /// Every line that the type writes passes its schema: a result, and a refusal of every case of the program's own, each with its reason's code, who answers it and its details.
@@ -202,7 +202,7 @@ fn every_line_passes_its_schema() {
         lines.push(
             Line::new(
                 "kinegraph".to_owned(),
-                Outcome::Refusal(refused),
+                Said::Refusal(refused),
                 vec![describe()],
             )
             .unwrap(),
@@ -235,7 +235,7 @@ fn a_line_that_breaks_its_form_fails_its_schema() {
     let store = serde_json::to_value(
         Line::new(
             "kinegraph serve".to_owned(),
-            Outcome::Refusal(store),
+            Said::Refusal(store),
             vec![describe()],
         )
         .unwrap(),
@@ -318,7 +318,7 @@ fn a_problem_is_carried_whole() {
         let read: ProblemRead = serde_json::from_value(problem.clone()).unwrap();
         let line = Line::new(
             "kinegraph runs read".to_owned(),
-            Outcome::Refusal(Refused::from(&read)),
+            Said::Refusal(Refused::from(&read)),
             vec![describe()],
         )
         .unwrap();

@@ -5,12 +5,12 @@ mod asked;
 mod code;
 mod details;
 mod open;
-mod outcome;
 mod printed;
 mod program_reason;
 mod read;
 mod refusal;
 mod result;
+mod said;
 mod schema;
 mod setting;
 mod text;
@@ -25,11 +25,11 @@ pub use details::{
     UnreachableWhy,
 };
 pub(crate) use open::opened;
-pub use outcome::{Given, LineError, LineReason, Out, Outcome, Refused};
 pub use printed::{Line, Unmade};
 pub use program_reason::ProgramReason;
 pub use read::NotALine;
 pub use refusal::ProgramRefusal;
 pub use result::LeafResult;
+pub use said::{LineError, LineReason, Out, Ran, Refused, Said};
 pub use setting::{Layer, SettingRefusal};
 pub use text::Unwritten;

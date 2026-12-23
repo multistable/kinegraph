@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 
 use crate::line::asked::{NextAction, ServerAsked, SpaceAsked};
-use crate::line::outcome::{Given, LineError, LineReason, Outcome, Refused};
+use crate::line::said::{LineError, LineReason, Ran, Refused, Said};
 use crate::{Answers, Code, Line};
 
 /// Why a text is not read as a line.
@@ -113,21 +113,21 @@ impl Wire {
             space,
             next_actions,
         } = self;
-        let outcome = match (ok, result, error, fix) {
-            (true, Some(result), None, None) => Outcome::Result(Given {
+        let said = match (ok, result, error, fix) {
+            (true, Some(result), None, None) => Said::Result(Ran {
                 args: args?,
                 result,
                 result_cut: result_cut.unwrap_or(false),
                 untrusted: untrusted.unwrap_or(false),
             }),
-            (false, None, Some(error), Some(fix)) => Outcome::Refusal(Refused {
+            (false, None, Some(error), Some(fix)) => Said::Refusal(Refused {
                 args,
                 error: error.error()?,
                 fix,
             }),
             (true | false, _, _, _) => return None,
         };
-        let line = Line::new(command, outcome, next_actions).ok()?;
+        let line = Line::new(command, said, next_actions).ok()?;
         let line = match server {
             Some(server) => line.with_server(server),
             None => line,
