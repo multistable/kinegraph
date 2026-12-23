@@ -76,11 +76,12 @@ fn answers_after(name: &str, written: &str) -> [Answer; 4] {
 
 /// A row that no deployment writes is answered as unreadable by each call of the port that reads it, as unavailable by access's port, which tells no such row apart, and by no other call.
 ///
-/// Scenario: on seven databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a digest of a live revision not written as deployments §1 writes one; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the workflows, the spaces, and to keep a deployment over the one kept.
+/// Scenario: on eight databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the workflows, the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
 /// - the text that is not UTF-8: what is live is unreadable;
 /// - the digest: what is live and the workflows are unreadable;
+/// - the live revision of no revision kept: what is live is unreadable;
 /// - the space's name: the spaces are unavailable;
 /// - the number: what is live and the keep are unreadable;
 /// - the workflow's name: what is live and the workflows are unreadable;
@@ -100,6 +101,12 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
             "PRAGMA ignore_check_constraints = ON; PRAGMA foreign_keys = OFF;
              UPDATE releases_live SET digest = 'sha256:none';",
             [Not, Not, Read, Read],
+        ),
+        (
+            "live-of-none",
+            "PRAGMA foreign_keys = OFF;
+             UPDATE releases_live SET digest = 'sha256:2222222222222222222222222222222222222222222222222222222222222222';",
+            [Not, Read, Read, Read],
         ),
         (
             "space",
