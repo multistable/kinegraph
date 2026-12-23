@@ -11,10 +11,11 @@ use kinegraph_output::{
     Refusal, SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails,
 };
 use pointer::Pointer;
-use releases::GivenReason;
+use releases::{AloneReason, GivenReason, Refusal as Deployment};
 use runs::{StartRefusal, StartStep, Violation};
 use serde_json::{Value, json};
 
+use crate::refusals::refusals;
 use crate::schemas::{complaints_at, schema_at, with};
 
 /// Where the crate writes the schema of a problem.
@@ -213,6 +214,39 @@ fn a_problem_that_breaks_its_reason_fails_the_schema() {
         with(&later, "", "code", Some(json!("lost"))),
     ];
 
+    for problem in planted {
+        assert_ne!(complaints_at(SCHEMA, &problem), Ok(Vec::new()), "{problem}");
+    }
+}
+
+/// A finding that a problem holds keeps its form: its place in a file whole or not at all, and its rule written as a rule's name.
+///
+/// Scenario: the problem of `deployment_refused` whose refusal holds a document refused for one finding is planted with one fault at a time in that finding: `file` alone; `file` and `line` with no `column`; no `rule`; and `rule` as `"Not-A-Name"`.
+///
+/// Expected behavior:
+/// - the problem as it is written has no complaint;
+/// - each planted problem has a complaint.
+#[test]
+fn a_finding_that_a_problem_holds_keeps_its_form() {
+    let refused = (refusals().into_iter())
+        .find(|refusal| {
+            matches!(
+                refusal,
+                Deployment::Alone { reasons } if matches!(reasons.first(), Some(AloneReason::DocumentRefused { workflows: _, finding: _ }))
+            )
+        })
+        .unwrap();
+    let problem = serde_json::to_value(Problem::from(Refusal::DeploymentRefused(refused))).unwrap();
+    let at = "/details/reasons/0/finding";
+    let placed = with(&problem, at, "file", Some(json!("refund.json")));
+    let planted = [
+        placed.clone(),
+        with(&placed, at, "line", Some(json!(3))),
+        with(&problem, at, "rule", None),
+        with(&problem, at, "rule", Some(json!("Not-A-Name"))),
+    ];
+
+    assert_eq!(complaints_at(SCHEMA, &problem), Ok(Vec::new()));
     for problem in planted {
         assert_ne!(complaints_at(SCHEMA, &problem), Ok(Vec::new()), "{problem}");
     }
