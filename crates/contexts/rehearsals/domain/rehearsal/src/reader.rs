@@ -72,11 +72,11 @@ pub struct Fitted {
     pub trigger: Name,
 }
 
-/// Holds `scenario` to its document, as `beside` hands it with its project's lock file (scenario §6, items 2 to 5), and returns the scenario with the checked graph and its trigger, or the refusal of the first item that it does not meet: item 2's one reason, or each thing that items 3 to 5 find.
+/// Holds `scenario` to its document, as `beside` hands it with its project's lock file (scenario §6, items 2 to 5), and returns the scenario with the revision that its document and the manifests of the kinds that it names make (deployments §1) and the trigger that its run starts from, or the refusal of the first item that it does not meet: item 2's one reason, or each thing that items 3 to 5 find.
 ///
 /// # Errors
 ///
-/// [`NotRead::Refused`], where the scenario does not fit its document; and [`NotRead::Fault`], with [`Fault::NotMade`], where a stand-in's `error` meets the fault that it says, which no input is known to reach.
+/// [`NotRead::Refused`], where the scenario does not fit its document; and [`NotRead::Fault`], with [`Fault::NotMade`], where a stand-in's `error` meets the fault that it says, and with [`Fault::NotItsRevision`], where the revision does not take the checked graph that the check made of the document just now, neither of which any input is known to reach.
 pub fn fit(scenario: Scenario, beside: Beside<'_>) -> Result<Fitted, NotRead> {
     let revision = document::checked(beside)
         .map_err(NotRead::refused)?
