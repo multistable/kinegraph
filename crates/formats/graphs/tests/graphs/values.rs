@@ -122,7 +122,7 @@ pub(crate) fn every_operator() -> Predicate {
 pub(crate) fn bare_document() -> Document {
     Document {
         kinegraph: One,
-        name: WorkflowName("refunds".to_owned()),
+        name: WorkflowName::written("refunds").unwrap(),
         description: None,
         input_schema: None,
         nodes: vec![node("start", "on_start@1")],
@@ -155,7 +155,7 @@ pub(crate) fn document() -> Document {
     };
     Document {
         kinegraph: One,
-        name: WorkflowName("refunds".to_owned()),
+        name: WorkflowName::written("refunds").unwrap(),
         description: None,
         input_schema: None,
         nodes: vec![node("start", "on_start@1"), refund, ask],
@@ -398,7 +398,7 @@ pub(crate) fn full_document() -> Document {
     }
     Document {
         kinegraph: One,
-        name: WorkflowName("refunds".to_owned()),
+        name: WorkflowName::written("refunds").unwrap(),
         description: Some("Refund an order.".to_owned()),
         input_schema: Some(Map::from_iter([("type".to_owned(), json!("object"))])),
         nodes,

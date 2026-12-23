@@ -35,7 +35,7 @@ fn given(documents: &[Value], manifests: &[Value]) -> Given {
 /// Returns a workflow `workflow` stated by `revision`, a digest as text.
 fn by_digest(workflow: &str, revision: &str) -> Stated {
     Stated::Revision {
-        workflow: WorkflowName(workflow.to_owned()),
+        workflow: WorkflowName::written(workflow).unwrap(),
         revision: revision.to_owned(),
     }
 }
@@ -106,5 +106,5 @@ fn judged(given: &Given, kept: &[Kept]) -> Result<(), Refusal> {
 
 /// Returns the workflow named `name`, as a list of one.
 fn one(name: &str) -> Vec<WorkflowName> {
-    vec![WorkflowName(name.to_owned())]
+    vec![WorkflowName::written(name).unwrap()]
 }

@@ -36,7 +36,7 @@ pub(crate) fn in_memory() -> Tables {
 /// Returns a revision of `workflow`, under a digest of `byte`, with `document` and `manifests` as its texts: the adapter judges none of them.
 pub(crate) fn revision(workflow: &str, byte: u8, document: &str, manifests: &[&str]) -> Kept {
     Kept {
-        workflow: WorkflowName(workflow.to_owned()),
+        workflow: WorkflowName::written(workflow).unwrap(),
         digest: Digest::from_sha256([byte; 32]),
         document: document.to_owned(),
         manifests: manifests.iter().map(|&text| text.to_owned()).collect(),

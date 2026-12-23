@@ -45,7 +45,7 @@ fn error(error_type: &str, message: &str) -> Error {
 pub(crate) fn run(status: Status, open: Vec<Open>) -> Run {
     Run {
         run: RunId("rehearsal".to_owned()),
-        workflow: WorkflowName("refunds".to_owned()),
+        workflow: WorkflowName::written("refunds").unwrap(),
         revision: format!("sha256:{}", "a".repeat(64)).parse().unwrap(),
         edition: Edition::One,
         status,

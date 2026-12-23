@@ -12,5 +12,6 @@ mod read;
 mod stated_bounds;
 #[path = "../../../access/tests/access/tables.rs"]
 mod tables;
+#[cfg(test)]
 mod values;
 mod written;

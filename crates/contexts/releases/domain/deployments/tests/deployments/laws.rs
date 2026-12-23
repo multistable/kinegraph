@@ -143,13 +143,16 @@ fn twice_is_once() {
                 let digests = |live: &Live| -> Vec<(String, String)> {
                     (live.revisions())
                         .map(|revision| {
-                            (revision.workflow().0.clone(), revision.digest().to_string())
+                            (
+                                revision.workflow().as_str().to_owned(),
+                                revision.digest().to_string(),
+                            )
                         })
                         .collect()
                 };
                 prop_assert_eq!(digests(twice.live()), digests(made.live()));
                 let last: BTreeMap<String, Revision> = (built(&stated).into_iter())
-                    .map(|revision| (revision.workflow().0.clone(), revision))
+                    .map(|revision| (revision.workflow().as_str().to_owned(), revision))
                     .collect();
                 for (name, revision) in last {
                     let live = made.live().revision(revision.workflow());

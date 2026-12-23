@@ -39,7 +39,7 @@ fn ids<'n>(nodes: impl Iterator<Item = &'n Node>) -> Vec<&'n str> {
 #[test]
 fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
     let graph = checked(&document()).unwrap();
-    assert_eq!(graph.name().0, "refunds");
+    assert_eq!(graph.name().as_str(), "refunds");
     let input = graph.input_validator().unwrap();
     judges_as(
         input,
