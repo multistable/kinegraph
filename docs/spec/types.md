@@ -194,7 +194,7 @@ A value *passes* a schema when every keyword of the schema is true of it, the re
 | The value that a person gives a question ([machine](machine.md) §5.6) | the question's `answer_schema` | The answer is refused with the violation, and the question stays open |
 | The state that a process keeps between its turns | the schema that its kind declares for it | The turn fails as an attempt, with `result.violated` |
 
-A value that does not pass a schema, a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11) is described by one *violation*, the same at every point of entry: a pointer to the position in the value, what the schema, the bound or the rule expected there, and the kind of value that was found ([errors](errors.md) §1). A violation never carries the value itself, and what carries the violation says the point of entry.
+A value that does not pass a schema, a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11), or a configuration that its kind's own type refuses in a worker ([worker](worker.md) §2), is described by one *violation*, the same at every point of entry: a pointer to the position in the value, what the schema, the bound, the rule or the type expected there, and the kind of value that was found ([errors](errors.md) §1). A violation never carries the value itself, and what carries the violation says the point of entry.
 
 Every schema that a document or a manifest can state belongs to one row of this table, and so does the one schema that a turn gives, a question's `answer_schema`. There is no field for a schema that nothing enforces.
 
