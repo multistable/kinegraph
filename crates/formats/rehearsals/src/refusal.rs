@@ -4,9 +4,9 @@
 //! Each thing is one of a closed set of thirteen reasons, under the member `reason`; a reason that two items share, a node or a port that the document does not have, is one reason, its `at` telling which. Every reason but `file_refused` and `malformed` carries an `at`, a JSON Pointer into the scenario: the check's findings say where each is, and a malformed scenario's place is its violation's. The types are written, never read here.
 
 use graphs::Finding;
+use own_members::own_members_only;
 use pointer::Pointer;
 use runs::Violation;
-use runs::record::own_members_only;
 use schemars::JsonSchema;
 use serde::Serialize;
 

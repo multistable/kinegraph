@@ -6,6 +6,10 @@
 use std::num::NonZeroU32;
 
 use graphs::Exhausted;
+use graphs::bounds::{
+    ATTEMPTS_LEFT_OUT, FACTOR_LEFT_OUT, FIRST_SECONDS_LEFT_OUT, HOLD_SECONDS_LEFT_OUT,
+    TIMEOUT_SECONDS_LEFT_OUT,
+};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -21,9 +25,6 @@ const RETRY: [&str; 6] = [
     "exhausted",
     "hold_seconds",
 ];
-
-/// What follows a node's last failed attempt, by name (document §2).
-const EXHAUSTED: [(&str, Exhausted); 2] = [("fail", Exhausted::Fail), ("hold", Exhausted::Hold)];
 
 /// The most attempts, and the longest attempt in seconds: the most that the format's count of
 /// 32 bits holds.
@@ -73,7 +74,8 @@ pub(crate) fn retry<'v>(
             findings.add(at.key(field), message);
         }
     }
-    findings.one_of(at, retry, "exhausted", &EXHAUSTED).ok();
+    let exhausted = Exhausted::ALL.map(|exhausted| (exhausted.word(), exhausted));
+    findings.one_of(at, retry, "exhausted", &exhausted).ok();
     Some(retry)
 }
 
@@ -101,57 +103,69 @@ fn at_least(value: &Value, least: f64) -> bool {
 
 /// Returns `retry`, resolved once: each of its fields but `non_retryable_error_types`, which the
 /// check refuses where stated, as the node's `retry` states it, else as the manifest's `retry`
-/// states it, else as document §2 gives it. None where a field that one states is not of its
-/// form, which the check has refused.
+/// states it, else as document §2 gives it, by its name in the format. None where a field that
+/// one states is not of its form, which the check has refused.
 pub(crate) fn resolved(node: Option<&Value>, manifest: Option<&Value>) -> Option<Retry> {
     let stated = [node, manifest].map(|retry| retry.and_then(Value::as_object));
-    let exhausted = |value: &Value| {
-        let name = value.as_str()?;
-        EXHAUSTED
-            .iter()
-            .find(|(named, _)| *named == name)
-            .map(|(_, it)| *it)
-    };
+    let exhausted = |value: &Value| value.as_str().and_then(Exhausted::written);
     Some(Retry {
         attempts: field(
             stated,
             "attempts",
             positive,
-            NonZeroU32::MIN.saturating_add(2),
+            &Value::from(ATTEMPTS_LEFT_OUT),
         )?,
-        first_seconds: field(stated, "first_seconds", Value::as_f64, 1.0)?,
-        factor: field(stated, "factor", Value::as_f64, 2.0)?,
-        exhausted: field(stated, "exhausted", exhausted, Exhausted::Fail)?,
-        hold_seconds: field(stated, "hold_seconds", count, 259_200)?,
+        first_seconds: field(
+            stated,
+            "first_seconds",
+            Value::as_f64,
+            &Value::from(FIRST_SECONDS_LEFT_OUT),
+        )?,
+        factor: field(
+            stated,
+            "factor",
+            Value::as_f64,
+            &Value::from(FACTOR_LEFT_OUT),
+        )?,
+        exhausted: field(
+            stated,
+            "exhausted",
+            exhausted,
+            &Value::from(Exhausted::LEFT_OUT.word()),
+        )?,
+        hold_seconds: field(
+            stated,
+            "hold_seconds",
+            count,
+            &Value::from(HOLD_SECONDS_LEFT_OUT),
+        )?,
     })
 }
 
 /// Returns `timeout_seconds`, resolved once: as the node states it, else as the manifest
-/// states it, else 60 (document §2). None where the one that holds is not a count of 1 or more.
+/// states it, else [`TIMEOUT_SECONDS_LEFT_OUT`] (document §2), each read as a count of 1 or
+/// more. None where the one that holds is not one.
 pub(crate) fn timeout_resolved(
     node: Option<&Value>,
     manifest: Option<&Value>,
 ) -> Option<NonZeroU32> {
-    node.or(manifest)
-        .map_or(Some(NonZeroU32::MIN.saturating_add(59)), positive)
+    let left_out = Value::from(TIMEOUT_SECONDS_LEFT_OUT);
+    positive(node.or(manifest).unwrap_or(&left_out))
 }
 
-/// Returns the field `name` of the first of `stated` that states it, read by `read`; `left_out`
-/// where neither does, and none where it is not of its form.
+/// Returns the field `name` of the first of `stated` that states it, else `left_out`, read by
+/// `read`, so that a field left out is read as one stated is; none where it is not of its form.
 fn field<T>(
     stated: [Option<&Map<String, Value>>; 2],
     name: &str,
     read: impl Fn(&Value) -> Option<T>,
-    left_out: T,
+    left_out: &Value,
 ) -> Option<T> {
-    match stated
+    let value = stated
         .into_iter()
         .flatten()
-        .find_map(|retry| retry.get(name))
-    {
-        Some(value) => read(value),
-        None => Some(left_out),
-    }
+        .find_map(|retry| retry.get(name));
+    read(value.unwrap_or(left_out))
 }
 
 /// Returns `value` as a count: a whole number from 0 to the most that 32 bits hold, read as

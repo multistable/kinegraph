@@ -8,14 +8,14 @@ use found::Found;
 use graphs::WorkflowName;
 use kinegraph_output::{
     CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, MalformedFound, Problem, Reason,
-    Refusal, SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails, generated,
+    Refusal, SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails,
 };
 use pointer::Pointer;
 use releases::GivenReason;
 use runs::{StartRefusal, StartStep, Violation};
 use serde_json::{Value, json};
 
-use crate::schemas::complaints_at;
+use crate::schemas::{complaints_at, schema_at, with};
 
 /// Where the crate writes the schema of a problem.
 pub(crate) const SCHEMA: &str = "contracts/schemas/problem.v1.json";
@@ -199,35 +199,18 @@ fn a_problem_that_breaks_its_reason_fails_the_schema() {
     let forbidden = written(Reason::Forbidden).unwrap();
     let refused = written(Reason::CredentialRefused).unwrap();
     let start = written(Reason::StartRefused).unwrap();
-    let plant = |mut problem: Value, pointer: &str, value: Option<Value>| {
-        let (parent, key) = pointer.rsplit_once('/').unwrap();
-        let object = problem
-            .pointer_mut(parent)
-            .unwrap()
-            .as_object_mut()
-            .unwrap();
-        match value {
-            Some(value) => object.insert(key.to_owned(), value),
-            None => object.remove(key),
-        };
-        problem
-    };
-    let mut later = plant(forbidden.clone(), "/reason", Some(json!("gone")));
-    later = plant(later, "/type", Some(json!("/v1/reasons/gone")));
+    let later = with(&forbidden, "", "reason", Some(json!("gone")));
+    let later = with(&later, "", "type", Some(json!("/v1/reasons/gone")));
     let planted = [
-        plant(forbidden.clone(), "/status", Some(json!(404))),
-        plant(forbidden.clone(), "/code", Some(json!("transient"))),
-        plant(
-            forbidden.clone(),
-            "/type",
-            Some(json!("/v1/reasons/not_found")),
-        ),
-        plant(forbidden.clone(), "/details/permission", None),
-        plant(forbidden.clone(), "/details/permission", Some(json!("fly"))),
-        plant(refused, "/details/check", Some(json!("password"))),
-        plant(start, "/details/step", None),
-        plant(forbidden, "/fix", None),
-        plant(later, "/code", Some(json!("lost"))),
+        with(&forbidden, "", "status", Some(json!(404))),
+        with(&forbidden, "", "code", Some(json!("transient"))),
+        with(&forbidden, "", "type", Some(json!("/v1/reasons/not_found"))),
+        with(&forbidden, "/details", "permission", None),
+        with(&forbidden, "/details", "permission", Some(json!("fly"))),
+        with(&refused, "/details", "check", Some(json!("password"))),
+        with(&start, "/details", "step", None),
+        with(&forbidden, "", "fix", None),
+        with(&later, "", "code", Some(json!("lost"))),
     ];
 
     for problem in planted {
@@ -274,14 +257,7 @@ fn a_problem_of_a_later_reason_keeps_the_form_of_its_members() {
 /// - they name the reasons of which a problem can be made, in the registry's order: every reason but the one.
 #[test]
 fn the_schema_binds_the_reasons_of_which_a_problem_can_be_made() {
-    let schema: Value = serde_json::from_str(
-        &generated()
-            .into_iter()
-            .find(|file| file.path == SCHEMA)
-            .unwrap()
-            .text,
-    )
-    .unwrap();
+    let schema = schema_at(SCHEMA).unwrap();
 
     let bound: Vec<&str> = schema["allOf"]
         .as_array()
