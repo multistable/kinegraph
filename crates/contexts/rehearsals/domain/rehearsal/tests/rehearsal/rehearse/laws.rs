@@ -4,7 +4,7 @@
 use kinegraph_rehearsal::rehearse;
 use serde_json::json;
 
-use super::fixtures::{Example, Guarded, fitted_to, scenario, thin, waits};
+use super::aids::{Example, Guarded, fitted_to, scenario, thin, waits};
 
 /// Law N1: the same scenario, the same result. Each scenario of this suite that a rehearsal gives a result for is rehearsed twice, and the two results are the same in their canonical form (scenario §7).
 ///

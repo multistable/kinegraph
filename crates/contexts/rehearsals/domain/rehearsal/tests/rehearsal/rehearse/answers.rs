@@ -5,7 +5,7 @@ use kinegraph_rehearsal::rehearse;
 use kinegraph_rehearsals::Rehearsed;
 use serde_json::{Value, json};
 
-use super::fixtures::{
+use super::aids::{
     Example, Guarded, START, attempts, fitted_to, record_of, rehearsed, scenario, thin, tokens,
     waits,
 };

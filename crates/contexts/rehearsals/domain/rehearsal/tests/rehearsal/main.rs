@@ -36,8 +36,8 @@ mod reader {
 }
 /// The rehearsal: a scenario run on the machine with a held clock.
 mod rehearse {
+    mod aids;
     mod answers;
-    mod fixtures;
     mod laws;
     mod stops;
 }

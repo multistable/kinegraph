@@ -7,7 +7,7 @@ use kinegraph_runs::{StartStep, Status};
 use machine::NotCarriedOut;
 use serde_json::json;
 
-use super::fixtures::{
+use super::aids::{
     Example, Guarded, START, fitted_to, record_of, rehearsed, scenario, thin, tokens, waits,
 };
 use crate::pointer;
