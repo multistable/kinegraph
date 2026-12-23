@@ -1,0 +1,18 @@
+{
+  "kinegraph": 1,
+  "name": "two-waits",
+  "nodes": [
+    {"id": "start", "kind": "on_start@1"},
+    {"id": "late", "kind": "wait@1", "with": {"duration_seconds": 60}},
+    {"id": "early", "kind": "wait@1", "with": {"duration_seconds": 30}},
+    {"id": "after_late", "kind": "wait@1", "with": {"duration_seconds": 1}},
+    {"id": "after_early", "kind": "wait@1", "with": {"duration_seconds": 1}}
+  ],
+  "edges": [
+    {"from": "start", "to": "late"},
+    {"from": "start", "to": "early"},
+    {"from": "late", "to": "after_late"},
+    {"from": "early", "to": "after_early"}
+  ],
+  "output": {"done": true}
+}

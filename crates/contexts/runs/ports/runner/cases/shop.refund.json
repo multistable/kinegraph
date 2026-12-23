@@ -1,0 +1,30 @@
+{
+  "manifest": 1,
+  "kind": "shop.refund",
+  "version": "1",
+  "shape": "effect",
+  "description": "Refund an order.",
+  "config": {
+    "type": "object",
+    "properties": {"order_id": {"type": "string"}},
+    "required": ["order_id"],
+    "additionalProperties": false
+  },
+  "ports": {"main": {"schema": {
+    "type": "object",
+    "properties": {"refund_id": {"type": "string"}},
+    "required": ["refund_id"]
+  }}},
+  "failures": {
+    "shop.busy": {"description": "The desk is closed."},
+    "shop.refused": {
+      "description": "The desk refused the refund.",
+      "details": {
+        "type": "object",
+        "properties": {"reason": {"type": "string"}},
+        "required": ["reason"]
+      }
+    }
+  },
+  "retry": {"attempts": 3, "first_seconds": 1.5, "factor": 2}
+}
