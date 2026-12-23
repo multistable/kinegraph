@@ -855,6 +855,7 @@ name = "kinegraph-releases"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-graphs",
+ "kinegraph-own-members",
  "kinegraph-pointer",
  "schemars",
  "serde",
