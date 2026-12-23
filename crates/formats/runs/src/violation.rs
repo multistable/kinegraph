@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A violation: what describes a value that does not pass a schema, a bound, or a rule of what a process may ask for (types §2.5, errors §1).
+//! A violation: what describes a value that does not pass a schema, a bound or a rule of what a process may ask for, or a configuration that its kind's own type refuses in a worker (types §2.5, errors §1, worker §2).
 //!
 //! It is the same at every point of entry, and never says which point that was: what carries it says that. So it never carries the value either, and a reply that holds it tells nothing of the value but its kind.
 
@@ -13,9 +13,9 @@ use serde_json::{Map, Value};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Violation {
-    /// A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound.
+    /// A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1).
     pub at: Pointer,
-    /// What the schema, the bound or the rule expected there.
+    /// What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote.
     pub expected: String,
     /// The kind of value that was found there, or `missing` where a required key, or the whole value, is not there.
     pub found: Found,

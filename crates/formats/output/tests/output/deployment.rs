@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use crate::refusals::refusals;
 use crate::schemas::{complaints_at, complaints_of_at};
+use crate::worker_values::written;
 
 /// Where the crate writes the schema of a problem.
 const SCHEMA: &str = "contracts/schemas/problem.v1.json";
@@ -50,11 +51,6 @@ const REASONS: [(&str, &[(&str, &str)]); 3] = [
         ],
     ),
 ];
-
-/// Returns what a value writes as JSON, or null where it cannot be written.
-fn written<T: serde::Serialize>(value: &T) -> Value {
-    serde_json::to_value(value).unwrap_or(Value::Null)
-}
 
 /// Returns the complaints of the published definition of a deployment's refusal about a value.
 fn complaints(value: &Value) -> Vec<String> {

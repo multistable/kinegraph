@@ -1,6 +1,6 @@
 # Rehearsals
 
-What would happen: a scenario runs a graph on the same machine as a run, with stand-ins for the world outside and a clock that it holds, and says how what happened differs from what was expected.
+What would happen: a scenario runs a graph on the same machine as a run, with stand-ins for the work of its nodes, with what arrives at stated times and with a clock that it holds, and says how what happened differs from what was expected.
 
 **What it may use:** runs, whose machine a rehearsal drives; releases and graphs; and access. intake is a stranger to it.
 
@@ -22,7 +22,7 @@ Owns, defined here:
 | Word | Meaning |
 |---|---|
 | **scenario** | a graph, its input, what arrives and when, the stand-ins, and what is expected |
-| **stand-in** | the answer that a scenario gives in place of the world: a result of an attempt, a message, a person's answer |
+| **stand-in** | the answer that a scenario gives in place of a node's work: how an attempt ends, or what a process or a called run emits (scenario §2). A message and the answer to an approval or a held firing are arrivals (scenario §3) |
 | **held clock** | the time of a rehearsal, which no clock moves: it goes to the next instant at which something is due |
 | **expectation** | what a scenario says must happen |
 | **difference** | a way in which what happened is not what was expected |

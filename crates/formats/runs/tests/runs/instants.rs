@@ -82,7 +82,7 @@ fn a_text_not_written_as_an_instant_is_refused_for_its_form() {
 
 /// A text in an instant's form that names no instant is refused for the calendar.
 ///
-/// Scenario: each text of `REFUSED_FOR_CALENDAR` in `instant_texts.rs` is read: the 30th of February, the 29th of February of 2026, month 13, hour 24, minute 60, and the leap second `23:59:60`.
+/// Scenario: each text of `REFUSED_FOR_CALENDAR` in `instant_texts.rs` is read: the 30th of February, the 29th of February of 2026, month 13, hour 24, minute 60, second 60 at `09:30`, and the leap second `23:59:60`.
 ///
 /// Expected behavior:
 /// - each is refused with `Calendar`, as text, and refused as JSON.

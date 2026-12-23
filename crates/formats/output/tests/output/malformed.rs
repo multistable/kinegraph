@@ -6,6 +6,7 @@ use kinegraph_output::{MalformedFound, generated};
 use serde_json::{Value, json};
 
 use crate::schemas::complaints_of_at;
+use crate::worker_values::written;
 
 /// Where the crate writes the schema of a problem.
 const SCHEMA: &str = "contracts/schemas/problem.v1.json";
@@ -25,11 +26,6 @@ const KINDS: [Found; 7] = [
 fn cases() -> Vec<MalformedFound> {
     let kinds = KINDS.into_iter().map(MalformedFound::Kind);
     kinds.chain([MalformedFound::NotJson]).collect()
-}
-
-/// Returns what a value writes as JSON, or null where it cannot be written.
-fn written<T: serde::Serialize>(value: &T) -> Value {
-    serde_json::to_value(value).unwrap_or(Value::Null)
 }
 
 /// Returns the schema of a problem that the crate generates, or null where it generates none.
