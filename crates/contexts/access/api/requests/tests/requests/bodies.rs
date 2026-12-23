@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The fifth step: a body's media type, then its length, then that it is one JSON object that nests no deeper than 256 (API §1, §3; bounds §1).
+//! The fifth step: a body's media type, then its length, then that it is one JSON object that nests no deeper than 256, then that no object in it names a key twice (API §1, §3; bounds §1).
 
 use std::collections::{BTreeSet, VecDeque};
 use std::convert::Infallible;
