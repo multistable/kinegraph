@@ -5,11 +5,11 @@ use kinegraph_own_members::own_members_only;
 use schemars::Schema;
 use serde_json::{Value, json};
 
-/// Returns `schema` after [`own_members_only`].
-fn owned(schema: &Value) -> Value {
-    let mut schema = Schema::try_from(schema.clone()).unwrap();
+/// Returns `schema` after [`own_members_only`], or none where it is no schema.
+fn owned(schema: &Value) -> Option<Value> {
+    let mut schema = Schema::try_from(schema.clone()).ok()?;
     own_members_only(&mut schema);
-    schema.to_value()
+    Some(schema.to_value())
 }
 
 /// Each case of a `oneOf` refuses a member that only another case states, and keeps its own.
@@ -29,10 +29,10 @@ fn each_case_refuses_a_member_that_only_another_case_states() {
 
     assert_eq!(
         owned(&schema),
-        json!({"oneOf": [
+        Some(json!({"oneOf": [
             {"type": "object", "properties": {"a": {"type": "string"}, "b": false}, "required": ["a"]},
             {"type": "object", "properties": {"b": {"type": "number"}, "a": false}}
-        ]})
+        ]}))
     );
 }
 
@@ -52,10 +52,10 @@ fn a_member_that_both_cases_state_is_left() {
 
     assert_eq!(
         owned(&schema),
-        json!({"oneOf": [
+        Some(json!({"oneOf": [
             {"properties": {"kind": {"const": "one"}, "a": {}, "b": false}},
             {"properties": {"kind": {"const": "two"}, "b": {}, "a": false}}
-        ]})
+        ]}))
     );
 }
 
@@ -74,7 +74,7 @@ fn a_schema_with_no_list_of_cases_is_left_as_it_is() {
     ];
 
     for schema in schemas {
-        assert_eq!(owned(&schema), schema);
+        assert_eq!(owned(&schema), Some(schema));
     }
 }
 
@@ -96,11 +96,11 @@ fn a_case_with_no_properties_gains_them_and_one_that_is_no_object_is_left() {
 
     assert_eq!(
         owned(&schema),
-        json!({"oneOf": [
+        Some(json!({"oneOf": [
             {"properties": {"a": {"type": "string"}}},
             {"type": "object", "properties": {"a": false}},
             true
-        ]})
+        ]}))
     );
 }
 
@@ -119,5 +119,5 @@ fn applied_twice_it_gives_what_once_gives() {
     ]});
     let once = owned(&schema);
 
-    assert_eq!(owned(&once), once);
+    assert_eq!(once.as_ref().and_then(owned), once);
 }
