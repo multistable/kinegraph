@@ -13,7 +13,7 @@
 
 ## Language
 
-Reads **move** and **version**, of a database, as [`crates/utils/sqlite`](../../../../utils/sqlite/AGENTS.md) reads them, in the sense that the [versions](../../../../../docs/spec/versions.md) page gives them of a store (§3). Owns no word of its own.
+Reads **move** and **version**, of a database, as [`crates/utils/sqlite`](../../../../utils/sqlite/AGENTS.md) reads them. Owns no word of its own.
 
 ## Commands
 
