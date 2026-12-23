@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Each guard judged before a graph is made (document §5, bounds §2, §6, B2): an expression in
 //! `JSONata`, or a predicate built within its bounds, each subject a path and each value of the
-//! form that its operator takes; a guard in CEL is refused, as this build does not check one.
+//! form that its operator takes.
 
 use graphs::{Name, Rule};
 use serde_json::{Value, json};
@@ -63,49 +63,22 @@ fn a_guard_is_judged_where_it_stands_and_given_by_its_form() {
     assert_eq!(case, json!({"predicate": ["steps.amount.output.value"]}));
 }
 
-/// A guard in CEL is refused at its `lang`, as this build does not check one, and so is a
-/// `lang` that names no language; `jsonata` is the language a guard is read in where it names
-/// none.
-///
-/// Scenario: the last transform's guard is an expression with `lang` `cel`, then `python`, then
-/// `jsonata`.
-///
-/// Expected behavior:
-/// - `cel` and `python` are each refused at the `lang`, in a sentence of its own;
-/// - `jsonata` checks.
-#[test]
-fn a_guard_in_cel_is_refused_as_not_checked() {
-    let lang = format!("{WHEN}/lang");
-    let cel = json!({"$expr": "input.a > 1", "lang": "cel"});
-    assert_eq!(
-        checked(&guarded_by(cel)).unwrap_err(),
-        [found(
-            &lang,
-            Rule::NotChecked,
-            "This build does not check a guard in CEL."
-        )]
-    );
-    let python = json!({"$expr": "input.a > 1", "lang": "python"});
-    let none = "\"lang\" is one of jsonata, cel, and this value is none of them.";
-    assert_eq!(
-        checked(&guarded_by(python)).unwrap_err(),
-        [found(&lang, Rule::NotOneOf, none)]
-    );
-    let jsonata = json!({"$expr": "input.a > 1", "lang": "jsonata"});
-    assert!(checked(&guarded_by(jsonata)).is_ok());
-}
-
 /// A guard that is neither an expression nor a predicate is refused at it, and so is an
-/// expression that is not read.
+/// expression that is not read. An expression that names its language with `lang` is no
+/// expression, whatever language it names.
 ///
 /// Scenario: the last transform's guard is in turn `true`; an object of neither `$expr` nor
-/// `op`; an object of `$expr` and a third key; and the expression `input.a >`.
+/// `op`; an object of `$expr` and another key, `with`, then `lang` with `jsonata`, then `lang`
+/// with `cel`; and the expression `input.a >`.
 ///
 /// Expected behavior:
 /// - each is refused with one finding, at the guard, which says what a guard is, or where
 ///   `JSONata` stopped.
 #[test]
 fn a_guard_that_is_neither_or_not_read_is_refused() {
+    /// The finding of a guard's expression that holds a key beside `$expr`.
+    const ONE_KEY: &str = "A guard's expression is an object with the key \"$expr\", whose value \
+                           is text, and this object, which holds \"$expr\", is not one.";
     let refusals = [
         (
             json!(true),
@@ -121,8 +94,17 @@ fn a_guard_that_is_neither_or_not_read_is_refused() {
         (
             json!({"$expr": "true", "with": 1}),
             Rule::WrongForm,
-            "A guard's expression is an object with the key \"$expr\", whose value is text, and \
-             \"lang\" beside it or not, and this object, which holds \"$expr\", is not one.",
+            ONE_KEY,
+        ),
+        (
+            json!({"$expr": "input.a > 1", "lang": "jsonata"}),
+            Rule::WrongForm,
+            ONE_KEY,
+        ),
+        (
+            json!({"$expr": "input.a > 1", "lang": "cel"}),
+            Rule::WrongForm,
+            ONE_KEY,
         ),
         (
             json!({"$expr": "input.a >"}),
