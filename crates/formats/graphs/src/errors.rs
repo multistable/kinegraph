@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The error types that the engine makes (errors §3): one closed set, with what the rule for retries may do after each which of them a failure may name, and which a failure that the engine made of an attempt may name; and of which kinds an attempt at a node's work can fail with an error type ([`FailsAnAttempt`], errors §5).
+//! The error types that the engine makes (errors §3): one closed set, with what the rule for retries may do after each, which of them a failure may name, and which a failure that the engine made of an attempt may name; and of which kinds an attempt at a node's work can fail with an error type ([`FailsAnAttempt`], errors §5).
 //!
 //! One list makes the set, [`EngineErrorType::ALL`] and each case's word, so that none of them holds a case that another lacks. Each case is written as its page writes it, by [`Display`](fmt::Display) and [`EngineErrorType::error_type`], and read back only from that word, by [`EngineErrorType::of`]: neither goes through a serializer, and nothing here reads or writes the set as JSON. A kind's own error type is none of them: it stays an open [`ErrorType`], and `of` tells the two apart.
 
