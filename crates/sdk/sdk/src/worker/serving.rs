@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use graphs::{KindAndVersion, One};
 use output::{Class, Context};
-use runs::{Take, TakeReply, Work};
+use runs::{Take, TakeReply, WaitSeconds, Work};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -28,9 +28,6 @@ pub(super) const FEWEST_JOBS: u8 = 1;
 
 /// The most attempts that a worker holds at once: the most `max_jobs` that `take` asks for.
 pub(super) const MOST_JOBS: u8 = 100;
-
-/// How long a `take` asks the server to hold it, in seconds: the most that `take`'s `wait_seconds` takes (worker §5).
-pub(super) const HOLD_SECONDS: u8 = 60;
 
 /// How often a worker beats for an attempt, and how long it waits before it asks a refused call again: the first wait, which doubles at each refusal, and the last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +86,7 @@ impl Serving {
             build: String::new(),
             kinds: carried.iter().map(|(kind, _)| kind.clone()).collect(),
             max_jobs,
-            wait_seconds: Some(HOLD_SECONDS),
+            wait_seconds: Some(WaitSeconds::MOST),
         };
         Self {
             told: Arc::new(told),
@@ -148,7 +145,11 @@ impl Serving {
                 continue;
             }
             // After `unavailable`, one `take` holds nothing open, and the next holds again once the refusal's wait has passed (worker §5).
-            let hold = if quick { 0 } else { HOLD_SECONDS };
+            let hold = if quick {
+                WaitSeconds::ZERO
+            } else {
+                WaitSeconds::MOST
+            };
             quick = false;
             let body = Take {
                 max_jobs: u8::try_from(free).unwrap_or(self.take.max_jobs),
@@ -156,7 +157,7 @@ impl Serving {
                 ..self.take.clone()
             };
             let body = written(&body);
-            let asked = self.called::<TakeReply>("take", &body, hold, refusals);
+            let asked = self.called::<TakeReply>("take", &body, hold.seconds(), refusals);
             match first(asked, failed(attempts)).await {
                 Either::Right(refused) | Either::Left(Err(Unmended::Refused(refused))) => {
                     return refused;

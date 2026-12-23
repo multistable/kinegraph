@@ -91,11 +91,13 @@ impl Machine {
         let at: Instant = "2026-12-23T09:00:00Z".parse().unwrap();
         let run = RunId(self.run.to_owned());
         let started = judge_start(&graph, run.clone(), space, None, case.event.clone())
+            .map(Occurrence::Started)
             .map_err(|_| Unfinished)?;
         let seen = Seen {
             workflow: graph.name().clone(),
             key: None,
             started_by: None,
+            labels: runs::Labels::default(),
         };
         let mut step = apply(&graph, &digest, None, &started, at).map_err(|_| Unfinished)?;
         let mut record = record_after(None, &graph, &started, at, &step, &seen);

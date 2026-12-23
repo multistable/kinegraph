@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs: what a worker and the engine say to each other, a failure, a violation, an instant, as the engine writes one and as one is given to it ([`GivenInstant`]), a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused.
+//! The published language of runs: what a worker and the engine say to each other, what a client asks of runs to start a run and read its record, and what it is answered, a failure, a violation, an instant, as the engine writes one and as one is given to it ([`GivenInstant`]), a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused.
 //!
 //! The types of the worker's calls are the source of the schema by which a worker's library in another language reads and writes the three calls that `docs/spec/worker.md` states, and of the forms that errors §1 gives a failure and a violation. A violation's place is a pointer and its kind one of seven, and a secret's place is a pointer inside the configuration, never the whole of it. A schema says what each member holds and in what form; whether an attempt that a call names was handed out, and what a result must pass, is the engine's to judge. A call's body is written and never read here; each answer is read as a worker reads it, past a member that it does not know (API §9), and a verdict that the protocol does not have is refused.
+//!
+//! The bodies of `start` and `read`, [`Start`] and [`Read`], with their replies, are the source of the schemas by which a client in another language writes and reads those two calls (API §7.1). Each body is read as a server reads it, so that what the server refuses as `malformed` (API §4) is refused, and each reply is written; a reply's verdict that its type does not have is refused.
 //!
 //! An [`Occurrence`] and a [`Command`] are read back as well as written, since a runner goes on from the occurrences that it recorded (machine §1), and carries out the commands that a step asked for. So is what they hold: an [`Instant`], an [`Error`], the ids and the keys, a [`Settled`], which is a [`Settlement`] that was given or a failure that the engine [`Made`], with its [`Failure`], and a [`SecretRead`]. Neither has a schema yet, since no reader outside Rust reads them. An occurrence and a command, and what they hold, are read past a member that they do not know, as this crate reads versions §2 and §3: under one edition a written form grows only by what it adds, and what a build does not know cannot change what it answers. A kind, a command or a member's value in a shape that it does not know is refused, and so is a [`Settled`] with a second member, since its one member tells it apart. A reader that serde derives here takes an object written as the list of its members in their order too, so `["timer_fired", "k"]` is read as a timer that fired; nothing writes one. Two that an occurrence holds refuse a list: a [`Settled`], which is told apart by its one member and so is read from an object alone, and a [`Failure`], which takes its error's members as its own and so is read from an object alone. Within a [`State`], what it holds is read by the state's exact reader, below; what it holds, read alone, is read as serde derives its reader.
 //!
@@ -11,7 +13,7 @@
 //!
 //! Five other names are each two types, one reached at the root and one in [`record`], which a reader is shown. [`Phase`] at the root is the name alone of where a firing stands, which [`Reached::phase`] gives; [`Reached`] is the state's phase with what it holds, the counterpart of [`record::Phase`], that phase as the record writes it. [`Status`], where a run stands, which a state holds, and [`record::Status`], that status with what its ending holds. [`Firing`], a firing by the two parts of its key, which a state holds, from [`state`], and [`record::Firing`], one part of the record. [`Token`], a token in a state's log, from [`state`], and [`record::Token`], a token as the record holds it. And [`Attempt`], what a step's `run` command holds ([`Command::Run`]), and [`record::Attempt`], an attempt as the record holds it.
 //!
-//! A run's [`record`] is what a reader is shown of the run (record §2), one type for each part that this build writes, each with its schema; a [`StartRefusal`] says which step of a start's judging refused it (starts §2), and a [`StartKey`] is a start's key, a text of at least one character, which a record names. Both are written and never read here: a reader in Rust comes when a store or a client first reads a record. Of record §2, these are not written yet, and each comes with what first writes it: a run's `caller`, `labels`, `stop` and `expires_at`, the status `pending` and those that a runner writes, with `written_by` of `runner`, a firing's `asked`, `turns`, `turn_totals` and `called_run`, messages and receipts (§2.5), what a process asked for (§2.7), the summaries of turns (§2.8), and what is open of a called run, an approval, a held firing and a process.
+//! A run's [`record`] is what a reader is shown of the run (record §2), one type for each part that this build writes, each with its schema; a [`StartRefusal`] says which step of a start's judging refused it (starts §2), and a [`StartKey`] is a start's key, a text of at least one character, which a record names. A record and a refusal are written and never read here: a reader in Rust comes when a store or a client first reads a record. A start's key, and a run's [`Labels`], each by its [`LabelName`] (starts §1), are read as well as written, as a server reads a start's body. Of record §2, these are not written yet, and each comes with what first writes it: a run's `caller`, `stop` and `expires_at`, the statuses that a runner writes, with `written_by` of `runner`, a firing's `asked`, `turns`, `turn_totals` and `called_run`, messages and receipts (§2.5), what a process asked for (§2.7), the summaries of turns (§2.8), and what is open of a called run, an approval, a held firing and a process.
 //!
 //! Of the four error types that a library or a provider makes (errors §4), each of the three for which errors §3.1 states details has them as a type: a [`Violation`] for `config.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema, and [`attempt_error_details`] gives, for each error of an attempt, the schema of the details that errors §3.1 states for its type. The worker's contract states the first of the two, whose failure a worker's library writes, so that a library in another language can write its details from the contract; no library writes the second's failure yet, and it comes into the contract with the first that does.
 //!
@@ -46,8 +48,9 @@ mod status;
 mod violation;
 
 pub use calls::{
-    Beat, BeatReply, BeatVerdict, Job, SecretRead, Settle, SettleReply, Settlement, Take,
-    TakeReply, Work,
+    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, NotALabelName, Read, ReadReply,
+    SecretRead, Settle, SettleReply, Settlement, Start, StartReply, StartVerdict, Take, TakeReply,
+    Unwritten, WaitSeconds, Work,
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
@@ -56,7 +59,7 @@ pub use failure::{Failure, Made, NotMade};
 pub use found::Found;
 pub use instant::{GivenInstant, Instant, NotAnInstant, duration_of};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
-pub use occurrence::{Occurrence, Settled};
+pub use occurrence::{Occurrence, Settled, Started};
 pub use phase::Phase;
 pub use pointer::Pointer;
 pub use refusal::{StartRefusal, StartStep};

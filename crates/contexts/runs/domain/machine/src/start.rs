@@ -3,29 +3,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use access::Space;
 use check::{Graph, Shape};
-use graphs::{Digest, Name};
-use runs::{Edition, Firing, Instant, Reached, RunId, State, Status};
-use serde_json::{Value, json};
+use graphs::Digest;
+use runs::{Edition, Firing, Instant, Reached, Started, State, Status};
+use serde_json::json;
 
 use crate::{NoTrigger, NotApplied, ready, root_tag, triggered};
 
 pub(crate) mod judging;
-
-/// What a `started` carries, borrowed from it.
-pub(crate) struct Started<'o> {
-    /// The run's id.
-    pub(crate) run: &'o RunId,
-    /// The trigger that the run starts from.
-    pub(crate) trigger: &'o Name,
-    /// The event, as it was delivered, which the trigger emits on `main` with the instant at which it took it.
-    pub(crate) event: &'o Value,
-    /// The run's input.
-    pub(crate) input: &'o Value,
-    /// The run's space.
-    pub(crate) space: &'o Space,
-}
 
 /// Returns the first state of the run that `started` starts at `now` over `graph`, of edition 1, pinning `revision`: the digest that names the revision that releases made of `graph` (deployments §1).
 ///
@@ -37,10 +22,10 @@ pub(crate) struct Started<'o> {
 pub(crate) fn start(
     graph: &Graph,
     revision: &Digest,
-    started: &Started<'_>,
+    started: &Started,
     now: Instant,
 ) -> Result<State, NotApplied> {
-    match triggered(graph, Some(started.trigger)) {
+    match triggered(graph, Some(&started.trigger)) {
         Ok(_) => {}
         // `NoneOfSeveral` answers only a start that names no trigger, and a `started` always names one, so only `NotOfTheGraph` comes here.
         Err(NoTrigger::NotOfTheGraph | NoTrigger::NoneOfSeveral) => {
@@ -61,7 +46,7 @@ pub(crate) fn start(
         .iter()
         .map(|node| {
             let reached = match node.shape() {
-                Shape::Trigger(_) if node.id() == started.trigger => succeeded.clone(),
+                Shape::Trigger(_) if *node.id() == started.trigger => succeeded.clone(),
                 Shape::Trigger(_) => Reached::Skipped,
                 Shape::Transform(_) | Shape::Choice(_) | Shape::Wait(_) | Shape::Effect(_) => {
                     Reached::Pending
