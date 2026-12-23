@@ -18,7 +18,7 @@
 //! - the twin `a_worker_finds_its_secrets_under_the_folder_that_its_variable_names` does not move the folder that the program runs in between attempts, which a test in the tests' own process cannot do, where Python's moves it at each call; `the_folder_of_secrets_is_named_from_the_folder_that_the_program_runs_in` holds the join against the folder that the program started in;
 //! - Python's `test_the_manifests_are_written_as_one_lock_file_sorted_as_text` and `test_two_kinds_of_one_kind_and_version_write_no_lock_file` run the program and read what it writes, where their twins, `a_lock_file_lists_its_kinds_by_kind_and_then_by_version` and `a_worker_of_no_lock_file_gives_none_and_says_why` of `tests/sdk/lock_files.rs`, ask [`Worker::lock_file`], which Python has not, and the second refuses a kind of no manifest too, which Python's `effect` refuses as it makes the kind;
 //! - a worker of no kind is refused with the details `{"argument": "carry", "expected": "one kind at least"}`, where Python's name its argument, `handlers`, since each names the argument that its own code takes;
-//! - `take`'s bounds are constants here, which `a_worker_asks_for_jobs_within_what_take_states` holds to `Take`'s schema, where Python reads them from its model as it is imported, so Python's `test_a_field_of_take_with_no_whole_least_and_most_is_refused_where_it_is_read` has no twin;
+//! - `take`'s bounds are its types' here, `MaxJobs` and `WaitSeconds`, which `a_worker_asks_for_jobs_within_what_take_states` holds to `Take`'s schema, where Python reads them from its model as it is imported, so Python's `test_a_field_of_take_with_no_whole_least_and_most_is_refused_where_it_is_read` has no twin;
 //! - a handler's future cannot end cancelled by itself, so Python's crash of work that ends cancelled unasked has no twin;
 //! - work is cancelled by dropping its future, at once, where Python's cancelled work may run on until it ends;
 //! - the library installs no logger, so a program that installs none writes nothing, where Python's last resort writes a warning on standard error;
@@ -42,13 +42,14 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use graphs::{KindAndVersion, LockFile, Manifest, One};
+use runs::MaxJobs;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::secret::NotInForm;
 use crate::{Effect, NotAnEffect, NotStarted, Refused, Server, Unstarted, Withheld};
-use serving::{FEWEST_JOBS, MOST_JOBS, Pace};
+use serving::Pace;
 
 /// The work of one attempt, as a carried kind does it: the body that settles it, withheld, or the job refused as not in form.
 type Attempted<'a> = Pin<Box<dyn Future<Output = Result<Withheld, NotInForm>> + Send + 'a>>;
@@ -102,7 +103,7 @@ impl Default for Worker {
             carried: Vec::new(),
             server: None,
             space: None,
-            max_jobs: FEWEST_JOBS,
+            max_jobs: MaxJobs::FEWEST.jobs(),
             pace: Pace::default(),
         }
     }
@@ -230,14 +231,15 @@ impl Worker {
                 &[("argument", "carry"), ("expected", "one kind at least")],
             )));
         }
-        if !(FEWEST_JOBS..=MOST_JOBS).contains(&self.max_jobs) {
-            let expected = format!("a whole number from {FEWEST_JOBS} to {MOST_JOBS}");
+        let Some(max_jobs) = MaxJobs::new(self.max_jobs) else {
+            let (fewest, most) = (MaxJobs::FEWEST.jobs(), MaxJobs::MOST.jobs());
+            let expected = format!("a whole number from {fewest} to {most}");
             return Err(NotRun::NotStarted(NotStarted::new(
                 format!("`max_jobs` is {}: name {expected}", self.max_jobs),
                 Unstarted::InvalidArgument,
                 &[("argument", "max_jobs"), ("expected", &expected)],
             )));
-        }
+        };
         let told = Server::told(self.server.as_deref(), self.space.as_deref(), variables)
             .map_err(NotRun::NotStarted)?;
         let started_in = std::env::current_dir();
@@ -246,7 +248,7 @@ impl Worker {
         let carried = (stated.into_iter())
             .map(|(stated, carried)| (KindAndVersion::of(&stated.kind, &stated.version), carried))
             .collect();
-        let serving = serving::Serving::new(told, carried, self.max_jobs, secrets, self.pace);
+        let serving = serving::Serving::new(told, carried, max_jobs, secrets, self.pace);
         serving.served(stop).await.map_err(NotRun::NotServed)
     }
 }
