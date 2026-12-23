@@ -2,33 +2,16 @@
 //! What is live, given as the texts that were kept: each revision by its workflow and its digest, its texts read only where a revision stated replaces it, held then to its digest and checked by nothing, and texts that are not its digest's the store's fault (deployments §1, §6).
 
 use check::LockFile;
-use graphs::{Digest, KindAndVersion, Name, WorkflowName};
+use graphs::{KindAndVersion, Name, WorkflowName};
 use kinegraph_deployments::{Kept, Live, Revision, Unmade, make};
 use releases::{Change, Differs};
 use serde_json::{Value, json};
 
-use crate::{document, effect, pay, paying, revision};
+use crate::{document, effect, kept, pay, paying, revision};
 
-/// Returns the revision `revision` of the workflow `workflow` as it is kept: `document` and each of `manifests` written across lines.
-fn kept(workflow: &str, revision: &Digest, document: &Value, manifests: &[Value]) -> Kept {
-    Kept {
-        workflow: WorkflowName::written(workflow).unwrap(),
-        digest: revision.clone(),
-        document: format!("{document:#}\n"),
-        manifests: (manifests.iter())
-            .map(|manifest| format!("{manifest:#}\n"))
-            .collect(),
-    }
-}
-
-/// Returns `revision` as it is kept, its document `document` and its manifests `manifests`.
-fn kept_as(revision: &Revision, document: &Value, manifests: &[Value]) -> Kept {
-    kept(
-        revision.workflow().as_str(),
-        revision.digest(),
-        document,
-        manifests,
-    )
+/// Returns `value` written across lines, as a file is.
+fn across_lines(value: &Value) -> String {
+    format!("{value:#}\n")
 }
 
 /// Returns the changes that `make` makes of `stated` over `live`.
@@ -53,8 +36,8 @@ fn a_revision_read_from_its_texts_is_live_as_the_revision_that_was_kept() {
     let stated = revision(&paying("refunds", &json!(3)), &[pay("Pay an order, once.")]);
 
     let read = Live::read([
-        &kept_as(&kept_orders, &orders, &[]),
-        &kept_as(&kept_refunds, &refunds, std::slice::from_ref(&manifest)),
+        &kept(&orders, &[], across_lines),
+        &kept(&refunds, std::slice::from_ref(&manifest), across_lines),
     ]);
     let made = Live::new([kept_orders, kept_refunds]);
 
@@ -98,7 +81,7 @@ fn a_live_revision_is_read_and_not_checked_again() {
     let parsed_manifest = check::parse(&manifest.to_string(), None).unwrap();
     let stated = revision(&paying("refunds", &json!(2)), &[pay("Pay an order.")]);
 
-    let live = Live::read([&kept("refunds", &named, &document, &[manifest])]);
+    let live = Live::read([&kept(&document, &[manifest], across_lines)]);
 
     assert!(check::check(&parsed, &LockFile::empty()).is_err());
     assert!(check::check_manifest(&parsed_manifest).is_err());
@@ -132,7 +115,6 @@ fn a_live_revision_is_read_and_not_checked_again() {
 #[test]
 fn a_live_text_is_read_only_where_it_is_replaced() {
     let refunds = revision(&paying("refunds", &json!(2)), &[pay("Pay an order.")]);
-    let orders = revision(&document("orders", &json!(1)), &[]);
     let unreadable = Kept {
         workflow: refunds.workflow().clone(),
         digest: refunds.digest().clone(),
@@ -140,7 +122,7 @@ fn a_live_text_is_read_only_where_it_is_replaced() {
         manifests: vec!["{ \"manifest\": 1,\n  not JSON".to_owned()],
     };
     let live = Live::read([
-        &kept_as(&orders, &document("orders", &json!(1)), &[]),
+        &kept(&document("orders", &json!(1)), &[], across_lines),
         &unreadable,
     ]);
     let changed = revision(&document("orders", &json!(2)), &[]);
@@ -195,22 +177,16 @@ fn replaced_live_texts_not_of_their_digest_are_kept_astray() {
         changed.as_object_mut().unwrap().remove(key);
         changed
     };
-    let orders = kept_as(
-        &revision(&document("orders", &json!(1)), &[]),
-        &document("orders", &json!(1)),
-        &[],
-    );
-    let good = kept(
-        "refunds",
-        &digest,
-        &refunds,
-        std::slice::from_ref(&manifest),
-    );
+    let orders = kept(&document("orders", &json!(1)), &[], across_lines);
+    let good = kept(&refunds, std::slice::from_ref(&manifest), across_lines);
     let document_as = |text: &str| Kept {
         document: text.to_owned(),
         ..good.clone()
     };
-    let manifests_as = |manifests: &[Value]| kept("refunds", &digest, &refunds, manifests);
+    let manifests_as = |manifests: &[Value]| Kept {
+        manifests: manifests.iter().map(across_lines).collect(),
+        ..good.clone()
+    };
     let astray = [
         document_as("{ \"kinegraph\": 1,\n  not JSON"),
         document_as("[1]"),

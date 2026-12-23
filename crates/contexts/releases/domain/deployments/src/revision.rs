@@ -5,6 +5,8 @@ use check::{Graph, Parsed, digest};
 use graphs::{Digest, KindAndVersion, WorkflowName};
 use serde_json::{Map, Value};
 
+use crate::kept_revision::{Kinds, kind_key};
+
 /// A revision of a workflow: a checked graph, with its document, of the canonical form that the check read, and the manifests of the kinds that the document names and that are not kinegraph's own, named by its digest (deployments §1, manifest §5).
 ///
 /// Its digest is the digest of an object with two fields: `document`, the document's digest, and `kinds`, which holds, for each kind that the document names and that is not kinegraph's own, a field named by the kind and its version as a node writes them, whose value is the digest of that kind's manifest; empty where the document names none (deployments §1).
@@ -68,6 +70,18 @@ impl Revision {
     #[must_use]
     pub fn document(&self) -> &Map<String, Value> {
         &self.document
+    }
+
+    /// Returns the digest of the manifest of each kind that it names, by its kind, as what differs compares them.
+    pub(crate) fn kinds(&self) -> Kinds {
+        (self.graph.manifests().iter())
+            .map(|manifest| {
+                (
+                    kind_key(manifest.kind(), manifest.version()),
+                    manifest.digest().clone(),
+                )
+            })
+            .collect()
     }
 }
 

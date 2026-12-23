@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What is live in a space: at most one revision of each workflow (deployments §1, law D2), each by its workflow and its digest, and, for one read back from what was kept, its texts, unread.
 //!
-//! What a deployment needs of a live revision is its workflow and its digest, and, of one that a revision stated takes the place of, what differs between the two: its document and, for each kind that it names, the digest of that kind's manifest (deployments §6). The check judges none of it again, since the second stage checks only what a deployment states, and this build does not judge the third, which judges what a deployment would leave and will read more of what is live when the check takes it. So a revision kept is read only where a deployment replaces it, by [`make`](crate::make) through [`Kept::read_back`]: its document is parsed and is an object that names its workflow, each manifest is parsed and gives its kind and its version, each as a node writes them, and its digest; and the document and the manifests must make the digest that it was kept under, worked out as a revision's is (deployments §1), with no check. Texts that cannot be read so, or that make another digest, are not what was kept, so they are [`Unmade::KeptAstray`]: what mends them is the store or the build, never another deployment.
+//! What a deployment needs of a live revision is its workflow and its digest, and, of one that a revision stated takes the place of, what differs between the two: its document and, for each kind that it names, the digest of that kind's manifest (deployments §6). The check judges none of it again, since the second stage checks only what a deployment states, and this build does not judge the third, which judges what a deployment would leave and will read more of what is live when the check takes it. So a revision kept is read only where a deployment replaces it, by [`make`](crate::make) through [`Kept::revision`], the one way in which kept texts are read, with no check. Texts that it does not read are not what was kept, so they are [`Unmade::KeptAstray`]: what mends them is the store or the build, never another deployment.
 
 use std::collections::BTreeMap;
 
 use graphs::{Digest, WorkflowName};
-use serde_json::{Map, Value};
+use releases::Differs;
 
 use crate::deploy::astray;
+use crate::differs::differs;
 use crate::{Kept, Revision, Unmade};
 
 /// What is live in a space: the live revision of each workflow that has one, by the workflow's name. A workflow that has none is not in it. Two are equal where each workflow has the revision of one digest in both, however each was given.
@@ -25,14 +26,6 @@ pub(crate) enum Held {
     Made(Box<Revision>),
     /// A revision as it was kept, whose texts are read only where a deployment replaces it.
     Kept(Kept),
-}
-
-/// A revision as what differs compares it (deployments §6): its document, and the digest of the manifest of each kind that it names, by the kind's name and then its version, each as text.
-pub(crate) struct Compared {
-    /// Its document.
-    pub(crate) document: Map<String, Value>,
-    /// The digest of the manifest of each kind that it names, by the kind's name and then its version.
-    pub(crate) kinds: BTreeMap<(String, String), Digest>,
 }
 
 impl Live {
@@ -105,41 +98,19 @@ impl Held {
         }
     }
 
-    /// Returns it as what differs compares it, its texts read where it was kept.
+    /// Returns what differs between it and `after`, which takes its place (deployments §6), its texts read by [`Kept::revision`] where it was kept.
     ///
     /// # Errors
     ///
-    /// [`Unmade::KeptAstray`] of a revision kept whose texts cannot be read so, or make another digest than the one that it was kept under.
-    pub(crate) fn compared(&self) -> Result<Compared, Unmade> {
+    /// [`Unmade::KeptAstray`] of a revision kept whose texts [`Kept::revision`] does not read.
+    pub(crate) fn differs(&self, after: &Revision) -> Result<Differs, Unmade> {
+        let after = (after.document().iter(), &after.kinds());
         match self {
-            Self::Made(revision) => Ok(Compared::of(revision)),
-            Self::Kept(kept) => Compared::read(kept).ok_or_else(|| astray(kept)),
+            Self::Made(before) => Ok(differs((before.document().iter(), &before.kinds()), after)),
+            Self::Kept(kept) => {
+                let before = kept.revision().ok_or_else(|| astray(kept))?;
+                Ok(differs((before.members(), before.kinds()), after))
+            }
         }
-    }
-}
-
-impl Compared {
-    /// Returns `revision` as what differs compares it.
-    pub(crate) fn of(revision: &Revision) -> Self {
-        Self {
-            document: revision.document().clone(),
-            kinds: (revision.graph().manifests().iter())
-                .map(|manifest| {
-                    (
-                        (manifest.kind().0.clone(), manifest.version().0.clone()),
-                        manifest.digest().clone(),
-                    )
-                })
-                .collect(),
-        }
-    }
-
-    /// Returns the revision that `kept` holds as what differs compares it, read back and held to its workflow and its digest, and not checked, by [`Kept::read_back`]; none where it gives none.
-    fn read(kept: &Kept) -> Option<Self> {
-        let read = kept.read_back()?;
-        Some(Self {
-            document: read.document,
-            kinds: read.kinds,
-        })
     }
 }

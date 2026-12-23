@@ -99,3 +99,34 @@ fn written(text: &str, manifests: &[Value]) -> kinegraph_deployments::Revision {
 fn revision(document: &Value, manifests: &[Value]) -> kinegraph_deployments::Revision {
     written(&document.to_string(), manifests)
 }
+
+/// Returns the digest of deployments §1 of `document` beside `manifests`, worked out apart from the crate: the digest of an object of `document`'s digest and of each manifest's, by the kind and the version that it states, as a node writes them.
+#[cfg(test)]
+fn named(document: &Value, manifests: &[Value]) -> graphs::Digest {
+    let kinds: serde_json::Map<String, Value> = (manifests.iter())
+        .map(|manifest| {
+            let kind = format!(
+                "{}@{}",
+                manifest["kind"].as_str().unwrap(),
+                manifest["version"].as_str().unwrap()
+            );
+            (kind, json!(check::digest(manifest).as_str()))
+        })
+        .collect();
+    check::digest(&json!({"document": check::digest(document).as_str(), "kinds": kinds}))
+}
+
+/// Returns the revision of the workflow that `document` names as it is kept: `document` and `manifests`, each written by `write`, under the digest of deployments §1 that they make, worked out apart from the crate.
+#[cfg(test)]
+fn kept(
+    document: &Value,
+    manifests: &[Value],
+    write: fn(&Value) -> String,
+) -> kinegraph_deployments::Kept {
+    kinegraph_deployments::Kept {
+        workflow: graphs::WorkflowName::written(document["name"].as_str().unwrap()).unwrap(),
+        digest: named(document, manifests),
+        document: write(document),
+        manifests: manifests.iter().map(write).collect(),
+    }
+}

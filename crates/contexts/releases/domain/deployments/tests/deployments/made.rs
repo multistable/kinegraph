@@ -2,11 +2,11 @@
 //! What a deployment makes over what is live: the revisions that it states made live, and its changes (deployments §5, §6).
 
 use graphs::{Name, WorkflowName};
-use kinegraph_deployments::{Kept, Live, Revision, make};
+use kinegraph_deployments::{Live, Revision, make};
 use releases::{Change, Differs};
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::{document, revision};
+use crate::{document, kept, revision};
 
 /// Returns the revision of the workflow `name`, whose transform gives `value`.
 fn of(name: &str, value: i64) -> Revision {
@@ -177,13 +177,8 @@ fn of_two_revisions_of_one_workflow_the_later_stands() {
         }]
     );
     assert_eq!(made.revisions(), std::slice::from_ref(&later));
-    let kept = |revision: &Revision, value: i64| Kept {
-        workflow: revision.workflow().clone(),
-        digest: revision.digest().clone(),
-        document: document("refunds", &json!(value)).to_string(),
-        manifests: Vec::new(),
-    };
-    let read = Live::read([&kept(&first, 1), &kept(&later, 2)]);
+    let as_kept = |value: i64| kept(&document("refunds", &json!(value)), &[], Value::to_string);
+    let read = Live::read([&as_kept(1), &as_kept(2)]);
     assert_ne!(Live::new([first.clone()]), Live::new([later.clone()]));
     assert_eq!(
         Live::new([first, later.clone()]),
