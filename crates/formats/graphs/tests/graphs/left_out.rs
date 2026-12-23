@@ -20,7 +20,7 @@ fn left_out(field: &str) -> Option<String> {
     row.get(3).cloned()
 }
 
-/// Returns the word in backticks that the cell "What it holds" of document §2's table of a node's fields, in the row of `field`, writes after "Left out" and ", it is", or none where the table, the row or the words are not where the page puts them.
+/// Returns the word in backticks that ends the cell "What it holds" of document §2's table of a node's fields, in the row of `field`, after "Left out" and ", it is", or none where the table, the row or the words are not where the page puts them, or where anything follows the word.
 fn node_left_out(field: &str) -> Option<String> {
     let nodes = PAGE.get(PAGE.find("## 2. Nodes")?..)?;
     let rows = table(nodes, "| Field | What it holds | |")?;
@@ -29,8 +29,8 @@ fn node_left_out(field: &str) -> Option<String> {
     let holds = row.get(2)?;
     let left_out = holds.get(holds.find("Left out")?..)?;
     let said = left_out.get(left_out.find(", it is ")? + ", it is ".len()..)?;
-    let word = said.strip_prefix('`')?.split('`').next()?;
-    Some(word.to_owned())
+    let word = said.strip_prefix('`')?.strip_suffix('`')?;
+    (!word.contains('`')).then(|| word.to_owned())
 }
 
 /// Returns what the page's line on `timeout_seconds` says it is where the node and its manifest both leave it out, or none where the line does not say it.
