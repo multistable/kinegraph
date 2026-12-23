@@ -9,7 +9,7 @@
 Run with `uv run --no-project packaging/package.py <command>`:
 
 - `platform --target T --binary B --notices N --out D` writes, from the binary
-  B built for T and the notices N, the archive and the wheel into D. hatchling
+  B built for T and the notices N, the archive, the wheel and the npm package into D. hatchling
   writes the wheel, so this command runs with the interpreter of an environment
   installed from `wheel/build.txt`.
 - `check-wheel FILE...` checks each file PyPI receives against the one list
@@ -18,8 +18,8 @@ Run with `uv run --no-project packaging/package.py <command>`:
   where it is run.
 - `version` prints, as JSON, the workspace's version, PyPI's spelling of it, the
   project on PyPI and the repository.
-- `runtime python` prints the exact Python that `release.toml` pins to build the
-  wheel with.
+- `runtime python|client-python` prints the exact Python that `release.toml` pins to
+  build the wheel with, or the lowest that the Python client states, which its proof installs.
 - `image-fetch` fetches what the image's build asks a registry for, and
   nothing else: the builder, `kinegraph-image`, made again from the pinned
   BuildKit, and the pinned base. Safe to run again after a failure; CI runs it
@@ -51,14 +51,33 @@ Run with `uv run --no-project packaging/package.py <command>`:
 - `pin TOOL` prints the version of cargo-about, which writes the notices, or of
   cargo-cyclonedx, which writes the bills of materials.
 - `boms --out D` writes into D the bill of materials of the program on each platform.
-- `notices-cover --notices F --boms D` refuses notices that do not name exactly the
-  crates the program links, and bills that do not name exactly what each platform's
+- `notices --page P --out F` writes into F the notices of every crate that the
+  program links, by cargo-about, refuses them unless they name exactly the crates
+  that it links on every platform, and only then adds the page's notices, P.
+- `boms-cover --boms D` refuses bills that do not name exactly what each platform's
   binary links.
 - `untagged STATUS` prints `untagged=true` or `untagged=false` from the status of
   `git ls-remote --exit-code` for the version's tag, and refuses any other status.
 - `stable` prints `stable=true` when the version has no pre-release part, which a push
   to `main` publishes, and `stable=false` otherwise.
 - `npm-files` prints every file that npm takes, in the order of its upload.
+- `client --out D` writes into D the Python client's source distribution, and its
+  wheel built from it.
+- `typescript-client --emitted E --out D` writes into D the TypeScript client's
+  package, from what the compiler emitted into E.
+- `client-file wheel|sdist|typescript` prints the name of one of the clients' files.
+- `pypi-files` prints every file that PyPI takes, in the order of its upload.
+- `pypi-action image|digest` prints the image of the action that uploads to PyPI, by
+  its tag, or the digest that tag must give.
+- `pypi-action check` refuses unless what standard input holds, the image's manifest
+  as `skopeo inspect --raw` gives it, has the digest that `release.toml` holds, and
+  refuses empty input as an image not read.
+- `chooser --notices N --out D` writes into D the npm package that chooses among the
+  platforms' packages.
+- `npm-tag` prints the dist-tag that npm takes the version under.
+- `npm-name PACKAGE` and `npm-file PACKAGE` print the name on npm, or the file, of a
+  platform's package, or of the one that chooses.
+- `dev-tag COMMIT` prints the tag of the development build of a full commit id.
 - `check` runs the producer's own cases, and those of the gate, `gate.py`.
 
 Every artefact takes the version of the workspace, `version` of
