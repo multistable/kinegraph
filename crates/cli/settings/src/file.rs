@@ -4,65 +4,61 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::ErrorKind;
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
+use output::{FileRefused, FileUnreadable, NoFile};
 use toml::Value;
 
 use crate::table::SETTINGS;
-use crate::{Layer, Refusal};
+use crate::{Layer, SettingRefusal};
 
-/// Why the file that `--config` names is not read (command line §5).
+/// Why the file that `--config` names is not read (command line §5): the details of the line's reason, so that the page's words of `why` stand once.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unread {
-    /// It is not there, or the path to it is no folder's, or a relative path is read from a folder that is gone: `no_file`.
-    NoFile {
-        /// Its path, as the system resolves it, or as it was written where the folder that it is read from is gone.
-        path: PathBuf,
-    },
+    /// It is not there, or the path to it is no folder's, or a relative path is read from a folder that is gone: `no_file`, its path as it was written where the folder is gone.
+    NoFile(NoFile),
     /// The system refuses to read it: `read_refused`.
-    ReadRefused {
-        /// Its path, as the system resolves it.
-        path: PathBuf,
-        /// What the system says.
-        why: String,
-    },
+    ReadRefused(FileRefused),
     /// It is not text, since it is a folder or is not UTF-8, or it is no TOML: `file_unreadable`.
     Unreadable {
-        /// Its path, as the system resolves it.
-        path: PathBuf,
-        /// Which of these, and for TOML, where.
-        why: String,
-        /// Where it stops being TOML, for a file that is no TOML.
-        place: Option<Place>,
+        /// Which of these, with the place where it stops being TOML.
+        details: FileUnreadable,
+        /// What the reader of TOML says at that place, for a file that is no TOML.
+        said: Option<String>,
     },
-}
-
-/// A place in a file: its line and its column, each counted from 1, the column in code points (types §3).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Place {
-    /// The line.
-    pub line: usize,
-    /// The column.
-    pub column: usize,
 }
 
 impl fmt::Display for Unread {
     /// Writes why the file is not read, with its path, on one line.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoFile { path } => write!(formatter, "no file is at `{}`", path.display()),
-            Self::ReadRefused { path, why } => {
-                write!(formatter, "`{}` is not read: {why}", path.display())
+            Self::NoFile(NoFile { path }) => write!(formatter, "no file is at `{path}`"),
+            Self::ReadRefused(FileRefused { path, why }) => {
+                write!(formatter, "`{path}` is not read: {why}")
             }
-            Self::Unreadable {
-                path,
-                why,
-                place: _,
-            } => {
-                write!(formatter, "`{}` is unreadable: {why}", path.display())
+            Self::Unreadable { details, said } => {
+                let said = said.as_deref().map_or_default(|said| format!(": {said}"));
+                match details {
+                    FileUnreadable::Folder { path } => {
+                        write!(formatter, "`{path}` is unreadable: it is a folder")
+                    }
+                    FileUnreadable::NotUtf8 { path } => {
+                        write!(formatter, "`{path}` is unreadable: it is not UTF-8")
+                    }
+                    FileUnreadable::NotToml { path, line, column } => write!(
+                        formatter,
+                        "`{path}` is unreadable: it is no TOML at line {line}, column {column}{said}"
+                    ),
+                }
             }
         }
     }
+}
+
+/// Returns a path as the line writes it.
+fn written_as(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
 }
 
 /// The value that the file writes for each setting, by its name.
@@ -84,61 +80,55 @@ impl Written {
 pub(crate) fn written(
     named: &Path,
     folder: &dyn Fn() -> Option<PathBuf>,
-    refusals: &mut Vec<Refusal>,
+    refusals: &mut Vec<SettingRefusal>,
 ) -> Result<Written, Unread> {
     let path = if named.is_absolute() {
         named.to_owned()
     } else {
         let Some(folder) = folder() else {
-            let path = named.to_owned();
-            return Err(Unread::NoFile { path });
+            let path = written_as(named);
+            return Err(Unread::NoFile(NoFile { path }));
         };
         folder.join(named)
     };
     if path.is_dir() {
-        let why = "it is a folder".to_owned();
+        let path = written_as(&path);
+        let details = FileUnreadable::Folder { path };
         return Err(Unread::Unreadable {
-            path,
-            why,
-            place: None,
+            details,
+            said: None,
         });
     }
     let bytes = match std::fs::read(&path) {
         Ok(bytes) => bytes,
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            return Err(Unread::NoFile { path });
+            let path = written_as(&path);
+            return Err(Unread::NoFile(NoFile { path }));
         }
         Err(error) => {
-            let why = error.to_string();
-            return Err(Unread::ReadRefused { path, why });
+            let (path, why) = (written_as(&path), error.to_string());
+            return Err(Unread::ReadRefused(FileRefused { path, why }));
         }
     };
     let Ok(text) = String::from_utf8(bytes) else {
-        let why = "it is not UTF-8".to_owned();
+        let path = written_as(&path);
+        let details = FileUnreadable::NotUtf8 { path };
         return Err(Unread::Unreadable {
-            path,
-            why,
-            place: None,
+            details,
+            said: None,
         });
     };
     let table = match toml::from_str::<toml::Table>(&text) {
         Ok(table) => table,
-        Err(error) => {
-            let (place, why) = not_toml(&text, &error);
-            return Err(Unread::Unreadable {
-                path,
-                why,
-                place: Some(place),
-            });
-        }
+        Err(error) => return Err(not_toml(written_as(&path), &text, &error)),
     };
     let mut written = Written::default();
     walk(table, "", &mut written, refusals);
     Ok(written)
 }
 
-/// Returns where `text` stops being TOML, as `error` says, and why, with that place.
-fn not_toml(text: &str, error: &toml::de::Error) -> (Place, String) {
+/// Returns why the file at `path`, whose text is `text`, is no TOML: where it stops being TOML, as `error` says, and what `error` says there.
+fn not_toml(path: String, text: &str, error: &toml::de::Error) -> Unread {
     let offset = error.span().map_or(0, |span| span.start);
     let before = text.get(..offset).unwrap_or_default();
     let line = before.matches('\n').count() + 1;
@@ -149,13 +139,29 @@ fn not_toml(text: &str, error: &toml::de::Error) -> (Place, String) {
         .chars()
         .count()
         + 1;
-    let message = error.message().trim_end();
-    let why = format!("it is no TOML at line {line}, column {column}: {message}");
-    (Place { line, column }, why)
+    let details = FileUnreadable::NotToml {
+        path,
+        line: counted(line),
+        column: counted(column),
+    };
+    let said = Some(error.message().trim_end().to_owned());
+    Unread::Unreadable { details, said }
+}
+
+/// Returns a count from 1 as the line writes it, the greatest that it writes where the count is past it.
+fn counted(count: usize) -> NonZeroU32 {
+    (u32::try_from(count).ok())
+        .and_then(NonZeroU32::new)
+        .unwrap_or(NonZeroU32::MAX)
 }
 
 /// Puts the value of each key of `table` that names a setting, its tables' keys before it in `within`, into `written`, walks each table that holds settings, and refuses each other key, named as the file writes it.
-fn walk(table: toml::Table, within: &str, written: &mut Written, refusals: &mut Vec<Refusal>) {
+fn walk(
+    table: toml::Table,
+    within: &str,
+    written: &mut Written,
+    refusals: &mut Vec<SettingRefusal>,
+) {
     for (key, value) in table {
         let name = if within.is_empty() {
             key.clone()
@@ -189,7 +195,11 @@ fn walk(table: toml::Table, within: &str, written: &mut Written, refusals: &mut 
                 format!("Remove `{written}`: this server reads no setting by that name.")
             }
         };
-        refusals.push(Refusal::new(&as_written(within, &key), Layer::File, change));
+        refusals.push(SettingRefusal::new(
+            &as_written(within, &key),
+            Layer::File,
+            change,
+        ));
     }
 }
 
