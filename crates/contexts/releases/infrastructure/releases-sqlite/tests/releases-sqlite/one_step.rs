@@ -3,7 +3,7 @@
 
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 
 use access::Space;
@@ -30,18 +30,28 @@ struct LetGo {
 impl LetGo {
     /// Counts one more that has let go, and tells each keeper that waits.
     fn one_more(&self) {
-        *self.count.lock().unwrap() += 1;
+        *self.count.lock().unwrap_or_else(PoisonError::into_inner) += 1;
         self.told.notify_all();
     }
 
     /// Waits, for a keeper that has seen `seen` let go at its last try, until one more has, and returns how many have; or returns `None` where both others had let go already.
     fn next(&self, seen: usize) -> Option<usize> {
-        let count = self.count.lock().unwrap();
+        let count = self.count.lock().unwrap_or_else(PoisonError::into_inner);
         if *count == seen && seen >= OTHERS {
             return None;
         }
-        let count = self.told.wait_while(count, |count| *count == seen).unwrap();
+        let count = (self.told.wait_while(count, |count| *count == seen))
+            .unwrap_or_else(PoisonError::into_inner);
         Some(*count)
+    }
+}
+
+/// Counts one more that has let go as it is dropped: as its keeper's keep returns, or as the keeper unwinds from a panic, so that the other keeper never waits on one that is gone.
+struct Counted(Arc<LetGo>);
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        self.0.one_more();
     }
 }
 
@@ -77,9 +87,8 @@ fn of_two_kept_at_once_over_one_number_one_is_kept_and_the_other_has_moved() {
             let made = revision("orders", byte, "{}", &[]);
             let done = Arc::clone(&let_go);
             let keeper = thread::spawn(move || {
-                let answer = at_once(tables.keep(&space, &over(0, &[&made])));
-                done.one_more();
-                answer
+                let _counted = Counted(done);
+                at_once(tables.keep(&space, &over(0, &[&made])))
             });
             (keeper, waits)
         })
