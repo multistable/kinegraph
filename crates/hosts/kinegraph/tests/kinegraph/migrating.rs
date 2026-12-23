@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `migrate` moves the store that the settings name forward by the program's moves, making it where it is missing, and prints the versions that it left and found; or says the store's refusal, and exits with its class (versions §3, command line §5).
 //!
-//! The program has one move today, the one that makes releases' tables, so a store that is older is one at version 0. A row that references no row is met only by a move after another, so `not_moved` with `table` is held in `kinegraph-store`'s own tests, with a list of two moves.
+//! The program has one move today, the one that makes releases' tables, so a store that is older is one at version 0. `not_moved` with `table` is held in `kinegraph-store`'s own tests: a file at version 0 that holds a row that references no row reaches it through the program too, but planting that row takes SQLite's library, which these tests do not name.
 
 use std::fs;
 use std::path::{Path, PathBuf};
