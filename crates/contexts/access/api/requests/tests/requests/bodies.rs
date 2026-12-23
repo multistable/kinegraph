@@ -167,6 +167,82 @@ fn a_body_is_one_json_object() {
     }
 }
 
+/// A body in which an object names a key twice is `malformed` at the first key whose second naming comes first in the text, found as the value of that naming; keys are compared as they read unescaped.
+///
+/// Scenario: a planted call is sent bodies that name a key twice, most with more after it: at the top, as a text; inside a nested object, as null; inside an object of a list, as a list; as `a` and as `\u0061`, the second an object; as a key that holds `/` and `~`, as a number; as `a` at the top whose second naming holds an object that names `b` twice; and as `r` at the top, around an object that names `q` twice.
+///
+/// Expected behavior:
+/// - each is `malformed`, expected a key that its object names once;
+/// - at `/a` found a string, `/o/b` null, `/l/1/c` an array, `/a` an object, `/x~1y~0z` a number, `/a` an object, and `/p/q` a number.
+#[test]
+fn a_body_that_names_a_key_twice_in_one_object_is_malformed() {
+    for (body, at, found) in [
+        (r#"{"a": 1, "a": "x", "z": 0}"#, "/a", "string"),
+        (r#"{"o": {"b": true, "b": null}, "z": 0}"#, "/o/b", "null"),
+        (r#"{"l": [{}, {"c": 1, "c": [1]}, 2]}"#, "/l/1/c", "array"),
+        (r#"{"a": 1, "\u0061": {}}"#, "/a", "object"),
+        (r#"{"x/y~z": 1, "x/y~z": 2}"#, "/x~1y~0z", "number"),
+        (r#"{"a": 1, "a": {"b": 1, "b": 2}}"#, "/a", "object"),
+        (
+            r#"{"r": 1, "p": {"q": 1, "q": 2}, "r": 2}"#,
+            "/p/q",
+            "number",
+        ),
+    ] {
+        assert_eq!(
+            malformed(&read(body).unwrap()),
+            Some((
+                at.to_owned(),
+                "a key that its object names once".to_owned(),
+                found.to_owned()
+            )),
+            "{body}"
+        );
+    }
+}
+
+/// A key is named once in each object that names it, so the same key in two objects is read.
+///
+/// Scenario: a planted call is sent an object whose members `a` and `b` each name `k`, and whose member `k` is a list of two objects that each name `k`.
+///
+/// Expected behavior:
+/// - it passes, with three members.
+#[test]
+fn the_same_key_in_two_objects_is_read() {
+    let body = r#"{"a": {"k": 1}, "b": {"k": 2}, "k": [{"k": 1}, {"k": 2}]}"#;
+
+    assert_eq!(read(body).unwrap().json().unwrap()["members"], json!(3));
+}
+
+/// A body that is not JSON, or nests deeper than its bound, is said so before any key named twice in it.
+///
+/// Scenario: a planted call is sent a body that names `a` twice and is cut short, and an object that names `a` twice and nests 257 deep.
+///
+/// Expected behavior:
+/// - the first is `malformed` at the whole body, expected a JSON object, found `not JSON`;
+/// - the second is `malformed` at the whole body, expected to nest no deeper than 256, found an object.
+#[test]
+fn a_body_not_taken_as_a_whole_is_said_so_before_a_key_named_twice() {
+    let deep = nested(257).replacen('{', r#"{"a": 1, "a": 2, "#, 1);
+
+    assert_eq!(
+        malformed(&read(r#"{"a": 1, "a": 2"#).unwrap()),
+        Some((
+            String::new(),
+            "a JSON object".to_owned(),
+            "not JSON".to_owned()
+        ))
+    );
+    assert_eq!(
+        malformed(&read(deep).unwrap()),
+        Some((
+            String::new(),
+            "a JSON object that nests no deeper than 256".to_owned(),
+            "object".to_owned()
+        ))
+    );
+}
+
 /// A body that comes in frames, and records whether it was read to its end.
 struct Recording {
     /// The frames still to come.
