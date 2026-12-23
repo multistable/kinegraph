@@ -36,6 +36,8 @@ A refusal, of `kinegraph chek`:
 | `result_cut` | boolean | where a result is given in part | `true`: the result is a part of the whole, and the next actions ask for the rest (§10) |
 | `error` | object | where `ok` is `false` | the refusal: `code`, `reason`, `message` and `details`, below |
 | `fix` | text | where `ok` is `false` | what to do next, as an instruction. It is the same each time for a reason |
+| `server` | object | in a line of a leaf that asks a server | the server that the leaf asked: `value`, its address as the program parsed it, and `source`, the place of §6's table that gave it: `option`, `variable` or `default` |
+| `space` | object | in a line of a leaf that asks a server about a space | the space that the leaf asked about: `value`, its name, and `source`, the place of §6's table that gave it: `option` or `variable` |
 | `next_actions` | list | always | invocations that may follow, the most useful first. After a result that names something further, such as a run, a deployment or a file, the list holds at least the invocation that reads it. A refusal's list holds at least `kinegraph describe <path>` of the leaf that refused, or `kinegraph describe` where no leaf answered |
 
 The parts of `error`:
