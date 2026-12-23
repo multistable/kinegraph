@@ -9,7 +9,7 @@ use kinegraph_output::{
 };
 use serde_json::{Map, Value, json};
 
-use crate::doctor::checks::every_check;
+use crate::doctor::checks::not_ready;
 use crate::problems::written;
 use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
 use crate::tables::{quoted, table};
@@ -430,7 +430,7 @@ fn the_store_refused_schema_is_section_5s_table() {
 /// - each line passes.
 #[test]
 fn a_later_check_of_not_ready_passes_the_schema() {
-    let line = refusal(&ProgramRefusal::NotReady(every_check()));
+    let line = refusal(&ProgramRefusal::NotReady(not_ready()));
     let checks = "/error/details/checks";
     let network = json!({"id": "network", "outcome": "passed", "found": {"latency_ms": 3}});
     let failed = json!({"id": "network", "outcome": "failed", "found": {"latency_ms": 3}, "fix": "Mend the network."});

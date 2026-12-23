@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the program says of itself, and the schemas by which other languages read the published language.
 //!
-//! [`Described`] is what `kinegraph describe` gives: the [`Program`], which a server answers too, or one [`LeafDescription`]. [`Checks`] are what `doctor` gives, and an [`Event`] is what a leaf that stays writes. [`Problem`] is the body of every reply that refuses, made from a [`Refusal`]; [`ProblemRead`] is that body as a client reads it, which may name a reason that this build does not know; and [`Reasons`] is what the server answers of the reasons that a refusal names. [`Line`] is what the program prints for an invocation, with what it says, a [`Said`]; [`ProgramRefusal`] is a refusal of the program's own, where no server gave a problem, with its [`ProgramReason`] and the [`Code`] that sets the exit class. These types, and those of each context's crate in `crates/formats`, are the source: the files that [`generated`] lists are written from them, and every other language's types are written from those files.
+//! [`Described`] is what `kinegraph describe` gives: the [`Program`], which a server answers too, or one [`LeafDescription`]. [`Checks`] are what `doctor` gives, which [`Checks::split`] says are its result, [`NoneFailed`], or the details of `not_ready`, [`NotReady`]; and an [`Event`] is what a leaf that stays writes. [`Problem`] is the body of every reply that refuses, made from a [`Refusal`]; [`ProblemRead`] is that body as a client reads it, which may name a reason that this build does not know; and [`Reasons`] is what the server answers of the reasons that a refusal names. [`Line`] is what the program prints for an invocation, with what it says, a [`Said`]; [`ProgramRefusal`] is a refusal of the program's own, where no server gave a problem, with its [`ProgramReason`] and the [`Code`] that sets the exit class. These types, and those of each context's crate in `crates/formats`, are the source: the files that [`generated`] lists are written from them, and every other language's types are written from those files.
 
 mod answers;
 mod class;
@@ -24,7 +24,9 @@ pub use described::{
     Asks, Described, Effect, Lasting, Leaf, LeafDescription, LeafError, NotALeaf, Program,
     ResultSchema,
 };
-pub use doctor::{Check, CheckId, CheckOutcome, Checks, Found, NotAsChecked, NotRun};
+pub use doctor::{
+    Check, CheckId, CheckOutcome, Checks, Found, NoneFailed, NotAsChecked, NotReady, NotRun,
+};
 pub use generated::{Generated, generated, scenario_schema};
 pub use line::{
     Code, CredentialSource, CredentialUnusable, CredentialWhy, DocumentRefused, End, Ended, Event,

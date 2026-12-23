@@ -13,7 +13,7 @@ use kinegraph_output::{
 };
 use serde_json::{Value, json};
 
-use crate::doctor::checks::every_check;
+use crate::doctor::checks::not_ready;
 use crate::tables::quoted;
 
 /// The page that states the program's reasons, as the repository holds it.
@@ -145,7 +145,7 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
         ProgramRefusal::ServerUnverified(_) => ProgramRefusal::LeafTimedOut(LeafTimedOut {
             timeout_seconds: 30,
         }),
-        ProgramRefusal::LeafTimedOut(_) => ProgramRefusal::NotReady(every_check()),
+        ProgramRefusal::LeafTimedOut(_) => ProgramRefusal::NotReady(not_ready()),
         ProgramRefusal::NotReady(_) => ProgramRefusal::UnchangedRetry(
             UnchangedRetry::of(ProgramReason::InvalidArgument).unwrap(),
         ),

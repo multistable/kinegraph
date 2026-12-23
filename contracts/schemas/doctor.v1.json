@@ -9,7 +9,17 @@
     "checks": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/DoctorCheck"
+        "$ref": "#/$defs/DoctorCheck",
+        "not": {
+          "properties": {
+            "outcome": {
+              "const": "failed"
+            }
+          },
+          "required": [
+            "outcome"
+          ]
+        }
       },
       "description": "The checks, in the order of the table."
     }
@@ -18,8 +28,8 @@
     "count",
     "checks"
   ],
-  "description": "`doctor`'s result, and the details of `not_ready`, as this build gives them: every check of the table, in its order, with how many there are. A `not_ready` line of any build of version 1 is read by the line's schema, which takes the check, the outcome and the member that a later build adds (command line §3).",
-  "title": "Checks",
+  "description": "The checks of a `doctor` in which none failed: its result (command line §8).",
+  "title": "NoneFailed",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
     "DoctorCheck": {

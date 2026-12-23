@@ -17,7 +17,7 @@ use crate::line::details::{
 };
 use crate::line::open::open_tag;
 use crate::problem::{REASON_PATTERN, details as problem_details};
-use crate::{Answers, Checks, Code, Event, Line, ProgramReason, Reason, StoreUnreachable};
+use crate::{Answers, Code, Event, Line, NotReady, ProgramReason, Reason, StoreUnreachable};
 
 impl JsonSchema for Line {
     fn schema_name() -> Cow<'static, str> {
@@ -154,7 +154,7 @@ fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Sc
         ProgramReason::DocumentRefused => generator.subschema_for::<DocumentRefused>(),
         ProgramReason::ScenarioRefused => generator.subschema_for::<ScenarioRefused>(),
         ProgramReason::NotPassed => generator.subschema_for::<NotPassed>(),
-        ProgramReason::NotReady => generator.subschema_for::<Checks>(),
+        ProgramReason::NotReady => generator.subschema_for::<NotReady>(),
     }
 }
 

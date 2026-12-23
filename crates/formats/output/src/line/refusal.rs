@@ -12,7 +12,7 @@ use crate::line::details::{
     ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption,
 };
-use crate::{Checks, ProgramReason, StoreRefused, StoreUnreachable};
+use crate::{NotReady, ProgramReason, StoreRefused, StoreUnreachable};
 
 /// Why the program refused an invocation where no server gave a problem, with what this refusal says beyond its reason.
 ///
@@ -81,7 +81,7 @@ pub enum ProgramRefusal {
     /// `not_passed`.
     NotPassed(NotPassed),
     /// `not_ready`, whose details are the checks of `doctor` (command line §8).
-    NotReady(Checks),
+    NotReady(NotReady),
     /// `write_refused`.
     WriteRefused(FileRefused),
 }

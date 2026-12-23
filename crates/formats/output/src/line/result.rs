@@ -7,7 +7,7 @@ use access::Whoami;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::{Checks, Described};
+use crate::{Described, NoneFailed};
 
 /// A type that a leaf gives as its `result`.
 pub trait LeafResult: Serialize + JsonSchema {
@@ -26,7 +26,7 @@ impl LeafResult for Described {
 }
 
 /// What `doctor` gives where no check failed: every check (command line §8).
-impl LeafResult for Checks {
+impl LeafResult for NoneFailed {
     const SCHEMA: &'static str = "doctor.v1.json";
 }
 

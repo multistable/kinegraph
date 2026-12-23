@@ -2,7 +2,8 @@
 //! `doctor`'s checks against the table and the words of command line §8, and against the schema that the crate writes for them.
 
 use kinegraph_output::{
-    Check, CheckId, CheckOutcome, Checks, Found, LineReason, NotAsChecked, NotRun, ProgramReason,
+    Check, CheckId, CheckOutcome, Checks, Found, LineReason, NoneFailed, NotAsChecked, NotReady,
+    NotRun, ProgramReason,
 };
 use serde_json::{Value, json};
 
@@ -21,7 +22,7 @@ fn check(id: CheckId, outcome: CheckOutcome) -> Check {
 }
 
 /// Returns every check of the table, in its order, one of each outcome among them and each `found` that a row gives.
-pub(crate) fn every_check() -> Checks {
+fn every_check() -> Checks {
     let passed = |found| CheckOutcome::Passed { found };
     Checks::new(vec![
         check(
@@ -61,6 +62,40 @@ pub(crate) fn every_check() -> Checks {
         ),
     ])
     .unwrap()
+}
+
+/// Returns every check of the table, of which none failed: `settings` and `space` not run, as nothing named them, and the others passed, with what each found.
+fn none_failed_checks() -> Checks {
+    let not_given = || CheckOutcome::NotRun {
+        why: NotRun::NotGiven,
+    };
+    let passed = |found| CheckOutcome::Passed { found };
+    let versions = Found::Build {
+        program: "0.1.0".to_owned(),
+        server: "0.1.0".to_owned(),
+    };
+    let principal = Found::Credential {
+        principal: "listed:watch".to_owned(),
+    };
+    Checks::new(vec![
+        check(CheckId::Settings, not_given()),
+        check(CheckId::Server, passed(None)),
+        check(CheckId::Store, passed(None)),
+        check(CheckId::Build, passed(Some(versions))),
+        check(CheckId::Credential, passed(Some(principal))),
+        check(CheckId::Space, not_given()),
+    ])
+    .unwrap()
+}
+
+/// Returns `doctor`'s result: every check of the table, of which none failed.
+pub(crate) fn none_failed() -> NoneFailed {
+    none_failed_checks().split().unwrap()
+}
+
+/// Returns the details of `not_ready`: every check of the table, two of which failed.
+pub(crate) fn not_ready() -> NotReady {
+    every_check().split().unwrap_err()
 }
 
 /// Returns, for each row of §8's table, its `id` and the keys of its `found` column: the words in backticks before the cell's first comma, which says what they are.
@@ -228,18 +263,45 @@ fn a_check_writes_section_8s_members() {
     );
 }
 
-/// The checks pass the schema that the crate writes for them, and the schema refuses a check that holds another outcome's member.
+/// `split` says which the checks are: `doctor`'s result where none failed, and the details of `not_ready` where one did (command line §8).
 ///
-/// Scenario: the checks of the test are validated; then a check not run is given `fix`, a check that failed is given `why`, and one that passed loses its `id`.
+/// Scenario: checks of which two were not run and none failed are split; then checks of which two failed are.
 ///
 /// Expected behavior:
-/// - the checks pass;
-/// - each fault is refused.
+/// - the first are a result, `NoneFailed`, with the same checks;
+/// - the second are the details of `not_ready`, `NotReady`, with the same checks.
+#[test]
+fn the_checks_are_a_result_where_none_failed_and_not_ready_where_one_did() {
+    let none = none_failed_checks();
+    let some = every_check();
+
+    let result = none.clone().split();
+    let refused = some.clone().split();
+
+    assert_eq!(
+        result.map(|result| result.checks().to_vec()),
+        Ok(none.checks().to_vec())
+    );
+    assert_eq!(
+        refused.map_err(|refused| refused.checks().to_vec()),
+        Err(some.checks().to_vec())
+    );
+}
+
+/// `doctor`'s result passes the schema that the crate writes for it, and the schema refuses a result that holds a failed check, and a check that holds another outcome's member.
+///
+/// Scenario: the result of the test, of which no check failed, is validated; then the checks of the test of which two failed; then the result with a check not run given `fix`, a check that passed given `why`, and one that passed without its `id`.
+///
+/// Expected behavior:
+/// - the result passes;
+/// - the checks of which two failed are refused, and so is each fault.
 #[test]
 fn the_checks_pass_their_schema() {
-    let written = serde_json::to_value(every_check()).unwrap();
+    let written = serde_json::to_value(none_failed()).unwrap();
+    let failed = serde_json::to_value(every_check()).unwrap();
 
     assert_eq!(complaints_at(SCHEMA, &written), Ok(Vec::new()));
+    assert_ne!(complaints_at(SCHEMA, &failed), Ok(Vec::new()));
     for (parent, member, to) in [
         ("/checks/0", "fix", Some(json!("Give `--config`."))),
         ("/checks/3", "why", Some(json!("not_given"))),

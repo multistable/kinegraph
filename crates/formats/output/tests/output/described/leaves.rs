@@ -6,13 +6,13 @@ use std::num::NonZeroU32;
 
 use access::Whoami;
 use kinegraph_output::{
-    Asks, Checks, Described, Effect, EventName, Lasting, Leaf, LeafDescription, LeafError,
-    LeafResult, NotALeaf, Program, ProgramReason, Reason, ResultSchema, Version, generated,
+    Asks, Described, Effect, EventName, Lasting, Leaf, LeafDescription, LeafError, LeafResult,
+    NoneFailed, NotALeaf, Program, ProgramReason, Reason, ResultSchema, Version, generated,
 };
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::doctor::checks::every_check;
+use crate::doctor::checks::none_failed;
 use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
 use crate::tables::{quoted, table};
 
@@ -310,7 +310,7 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks and the program's version name are looked up among the files that the crate generates, and a value of each is validated against its own.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed and the program's version name are looked up among the files that the crate generates, and a value of each is validated against its own.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
@@ -324,7 +324,7 @@ fn each_leaf_result_names_a_published_schema() {
     let results = [
         named(&reply),
         named(&Described::Program(Program::of("1.2.3", "Apache-2.0"))),
-        named(&every_check()),
+        named(&none_failed()),
         named(&Version {
             version: "0.1.0".to_owned(),
         }),
@@ -334,5 +334,8 @@ fn each_leaf_result_names_a_published_schema() {
         assert_eq!(complaints_of_named(name, value), Ok(Vec::new()), "{name}");
     }
     let reply = serde_json::to_value(&reply).unwrap();
-    assert_ne!(complaints_of_named(Checks::SCHEMA, &reply), Ok(Vec::new()));
+    assert_ne!(
+        complaints_of_named(NoneFailed::SCHEMA, &reply),
+        Ok(Vec::new())
+    );
 }
