@@ -4,7 +4,7 @@ What a kind states of itself, as a file that the check reads without the kind's 
 
 ## 1. The manifest
 
-A kind has one *manifest* for each of its versions, but for the fourteen of kinegraph's own that have none (below). A manifest is a JSON object with these fields:
+A kind has one *manifest* for each of its versions, but for the thirteen of kinegraph's own that have none (below). A manifest is a JSON object with these fields:
 
 | Field | What it holds | |
 |---|---|---|
@@ -61,7 +61,7 @@ A kind has one *manifest* for each of its versions, but for the fourteen of kine
 
 **A process's work is done in turns, or it is *mounted*.** A manifest that names a `runner` says that the kind's work is a program of that runner's own, such as one that was written for it before the kind was. The runner starts one for each firing, and it runs for as long as the firing is open. It takes no turn. It emits as it goes, each emission with an id that it gives, and it is handed each message of its own when the message is admitted ([machine](machine.md) §5.4, §5.8). It keeps what it must remember itself, so its manifest holds no `state`. Its work is one job that is tried once, so neither its manifest nor a node of it states `retry`. A job has a deadline, and work that may take days must not take the 60 seconds that a node has where nothing is said (document §2), so the manifest states `timeout_seconds`. A node of the kind may state `timeout_seconds` too, which holds for it in place of its manifest's. The deadline stays even so: it is how the runner learns of a program that was ended by force and says nothing ([Temporal runner](temporal.md) §6). One runner mounts work, `temporal` ([Temporal runner](temporal.md) §6). Under another, an attempt at the work fails at once ([worker](worker.md) §4). A rehearsal answers for a mounted process as for any process, from its examples or from what its scenario says (§4).
 
-**A kind that is not kinegraph's own has a namespace** (document §2). Of kinegraph's own kinds, the [pack](pack.md)'s three and `agent` have manifests too, which the check carries with it. The thirteen that the [kinds](kinds.md) page states, and `on_webhook`, have none: the check and the machine carry each as its page states it (kinds §1, [starts](starts.md) §4). What another page says of a kind's manifest, it says of that page for such a kind.
+**A kind that is not kinegraph's own has a namespace** (document §2). Of kinegraph's own kinds, the [pack](pack.md)'s three and `agent` have manifests too, which the check carries with it. The twelve that the [kinds](kinds.md) page states, and `on_webhook`, have none: the check and the machine carry each as its page states it (kinds §1, [starts](starts.md) §4). What another page says of a kind's manifest, it says of that page for such a kind.
 
 **Every field is one that something reads,** as in a document: the check refuses a field that this page does not name. `contracts/schemas/manifest.v1.json` states this page's fields and the form of each, as JSON Schema ([document](document.md) §1).
 
