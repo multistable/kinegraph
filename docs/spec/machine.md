@@ -65,7 +65,7 @@ A command asks the runner for one thing, and carries a key (§4), so that carryi
 
 What an attempt at an effect's work is given is the node's configuration with its reads resolved, and what an attempt at a job that a process asked for is given is the configuration that §5.11 makes. A read of a secret is not resolved: its position is left empty, and the command names the secret and the position ([worker](worker.md) §2), save that a turn's command names no secret that worker §2 keeps from a turn. What a turn is given is the node's configuration too, the same at every turn, with the state that the process keeps and one event (§5.4). Where the process's manifest holds `node_kinds`, a turn is given too, for each kind that the node names in that field, the kind's `description` and its `config` (manifest §3). The work of a mounted process is given what an effect's is, with each secret as a name and a position: no runner hands a program a secret's value ([worker](worker.md) §5).
 
-**The record is no command.** A runner writes a run's record from the state after each step. What a record holds, [its own page](record.md) says.
+**The record is no command.** A runner writes a run's record from the state after each step, and the local runner writes it also as it hands an attempt out, which is no step ([record](record.md) §1). What a record holds, [its own page](record.md) says.
 
 ## 4. Keys
 
