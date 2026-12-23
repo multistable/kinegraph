@@ -135,10 +135,22 @@ fn rehearsed(more: &Value) -> Rehearsed {
 #[cfg(test)]
 fn record_of(rehearsed: &Rehearsed) -> Value {
     match rehearsed {
-        Rehearsed::Ended { record, .. } | Rehearsed::Unanswered { record, .. } => {
-            serde_json::to_value(record).unwrap()
+        Rehearsed::Ended {
+            scenario: _,
+            record,
+            differences: _,
         }
-        Rehearsed::Refused { .. } => panic!("a refused start has no record"),
+        | Rehearsed::Unanswered {
+            scenario: _,
+            node: _,
+            record,
+            differences: _,
+        } => serde_json::to_value(record).unwrap(),
+        Rehearsed::Refused {
+            scenario: _,
+            refusal: _,
+            differences: _,
+        } => panic!("a refused start has no record"),
     }
 }
 
@@ -185,7 +197,12 @@ fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
         }
         let fitted = fitted_to(&thin(), Example::None, &scenario(&more));
         let rehearsed = rehearse(&fitted).unwrap();
-        let Rehearsed::Ended { differences, .. } = &rehearsed else {
+        let Rehearsed::Ended {
+            scenario: _,
+            record: _,
+            differences,
+        } = &rehearsed
+        else {
             panic!("{rehearsed:?}");
         };
         assert_eq!(differences.as_slice(), []);
@@ -234,14 +251,15 @@ fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
 ///
 /// Scenario: `thin`, whose `input_schema` requires `cents`, is rehearsed with an empty event, and an expectation of `completed`.
 ///
-/// Expected behavior: the rehearsal stops as `refused` at `input`, with no difference.
+/// Expected behavior:
+/// - the rehearsal stops as `refused` at `input`, with no difference.
 #[test]
 fn a_start_that_is_refused_is_rehearsed_as_refused() {
     let rehearsed = rehearsed(&json!({"expect": {"status": "completed"}}));
     let Rehearsed::Refused {
+        scenario: _,
         refusal,
         differences,
-        ..
     } = rehearsed
     else {
         panic!("{rehearsed:?}");
@@ -301,7 +319,8 @@ fn an_attempt_is_answered_by_its_number_and_past_the_list_by_its_last() {
 ///
 /// Scenario: `thin` is rehearsed with 500 cents and `refund`'s stand-in `failure.violated`, whose details are a violation, saying that no other attempt could help. A worker's `failure.violated` names a type that the kind does not state, so the machine would fail its attempt with a `failure.violated` of its own that describes it.
 ///
-/// Expected behavior: the run fails after one attempt, whose failure is the stand-in's, as it stands.
+/// Expected behavior:
+/// - the run fails after one attempt, whose failure is the stand-in's, as it stands.
 #[test]
 fn an_error_that_the_engine_makes_is_taken_as_it_stands() {
     let error = json!({
@@ -336,7 +355,12 @@ fn a_node_is_answered_from_its_example_or_the_rehearsal_stops_unanswered() {
         .find(|token| token["node"] == "refund")
         .map(|token| token["payload"].clone());
     assert_eq!(refunded, Some(json!({"refund_id": "r0"})));
-    let Rehearsed::Ended { differences, .. } = with_example else {
+    let Rehearsed::Ended {
+        scenario: _,
+        record: _,
+        differences,
+    } = with_example
+    else {
         panic!("{with_example:?}");
     };
     assert_eq!(differences.len(), 1);
@@ -344,7 +368,10 @@ fn a_node_is_answered_from_its_example_or_the_rehearsal_stops_unanswered() {
     let without = rehearse(&fitted_to(&thin(), Example::None, &more)).unwrap();
     let record = record_of(&without);
     let Rehearsed::Unanswered {
-        node, differences, ..
+        scenario: _,
+        node,
+        record: _,
+        differences,
     } = without
     else {
         panic!("{without:?}");
@@ -367,7 +394,8 @@ fn a_node_is_answered_from_its_example_or_the_rehearsal_stops_unanswered() {
 ///
 /// Scenario: a start and two waits after it, `a` and `b`, in that order, are rehearsed: with `a` of 60 seconds and `b` of 30, and with both of 60.
 ///
-/// Expected behavior: the waits emit in the order `b`, `a` where `b` is sooner, and `a`, `b` where both are due at one instant.
+/// Expected behavior:
+/// - the waits emit in the order `b`, `a` where `b` is sooner, and `a`, `b` where both are due at one instant.
 #[test]
 fn what_is_due_soonest_goes_first_and_at_one_instant_what_was_owed_first() {
     for (a_seconds, b_seconds, first) in [(60, 30, "b"), (60, 60, "a")] {
@@ -390,7 +418,8 @@ fn what_is_due_soonest_goes_first_and_at_one_instant_what_was_owed_first() {
 ///
 /// Scenario: `thin` is rehearsed with 5 cents, so the run completes, expecting `failed`, and then expecting `completed`.
 ///
-/// Expected behavior: the first finds one difference, at `/expect/status`, expecting `failed` and finding `completed`; the second finds none.
+/// Expected behavior:
+/// - the first finds one difference, at `/expect/status`, expecting `failed` and finding `completed`; the second finds none.
 #[test]
 fn a_status_that_is_not_the_one_expected_is_a_difference() {
     for (expected, differences) in [
@@ -406,7 +435,9 @@ fn a_status_that_is_not_the_one_expected_is_a_difference() {
     ] {
         let rehearsed = rehearsed(&json!({"event": {"cents": 5}, "expect": {"status": expected}}));
         let Rehearsed::Ended {
-            differences: found, ..
+            scenario: _,
+            record: _,
+            differences: found,
         } = rehearsed
         else {
             panic!("{rehearsed:?}");
@@ -419,7 +450,8 @@ fn a_status_that_is_not_the_one_expected_is_a_difference() {
 ///
 /// Scenario: a start and two waits after it are rehearsed, the edge to the second holding a guard, and two arrivals, a request to stop and another after 5 seconds.
 ///
-/// Expected behavior: the rehearsal is not carried out, for the edge's guard, then the arrival at `/arrivals/0` and the one at `/arrivals/1`.
+/// Expected behavior:
+/// - the rehearsal is not carried out, for the edge's guard, then the arrival at `/arrivals/0` and the one at `/arrivals/1`.
 #[test]
 fn what_this_build_does_not_carry_out_is_answered_whole() {
     let fitted = fitted_to(
@@ -433,7 +465,11 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
     let arrival = |at: &str| Uncarried::Arrival { at: pointer(at) };
     assert!(matches!(
         things.first(),
-        Some(Uncarried::Graph(NotCarriedOut::EdgeGuard { .. }))
+        Some(Uncarried::Graph(NotCarriedOut::EdgeGuard {
+            from: _,
+            port: _,
+            to: _,
+        }))
     ));
     assert_eq!(
         things.get(1..),
@@ -445,7 +481,8 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
 ///
 /// Scenario: the scenarios of the tests above, each read, fitted and rehearsed twice.
 ///
-/// Expected behavior: each pair of results is the same, byte for byte.
+/// Expected behavior:
+/// - each pair of results is the same, byte for byte.
 #[test]
 fn the_same_scenario_gives_the_same_result() {
     let busy = json!({"error": {"type": "shop.busy", "message": "m", "retryable": true}});

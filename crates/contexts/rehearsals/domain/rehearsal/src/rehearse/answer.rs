@@ -27,7 +27,7 @@ pub(super) fn answered(fitted: &Fitted, attempt: &Attempt) -> Result<Option<Sett
                     node: attempt.node.clone(),
                 })?
         }
-        Some(StandIn::Emits { .. }) => {
+        Some(StandIn::Emits { emits: _ }) => {
             return Err(Fault::NoAnswer {
                 node: attempt.node.clone(),
             });

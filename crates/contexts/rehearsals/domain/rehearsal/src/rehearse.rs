@@ -158,7 +158,7 @@ fn owe(
     if step
         .commands
         .iter()
-        .any(|command| matches!(command, Command::Finish { .. }))
+        .any(|command| matches!(command, Command::Finish { key: _, ended: _ }))
     {
         let differences = differences(fitted.scenario.expect.as_ref(), &step.state);
         return Ok(Some(Rehearsed::Ended {
@@ -191,7 +191,7 @@ fn owe(
             Command::SetTimer { key, at } => {
                 due.owe(*at, Occurrence::TimerFired { key: key.clone() });
             }
-            Command::Finish { .. } => {}
+            Command::Finish { key: _, ended: _ } => {}
         }
     }
     Ok(None)
