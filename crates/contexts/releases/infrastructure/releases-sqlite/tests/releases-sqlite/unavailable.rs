@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a keep then keeps nothing: each call, where SQLite interrupts it; a keep, where another connection holds the write lock past the busy time, or where SQLite refuses one of its writes after others. A keep answers so too where the adapter refuses it itself: where a workflow's name is not of its form, or where the space's last number is the largest, after which there is none.
+//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a keep then keeps nothing: each call, where SQLite interrupts it; a keep, where another connection holds the write lock past the busy time, or where SQLite refuses one of its writes after others. A keep answers so too where the adapter refuses it itself: where the space's last number is the largest, after which there is none.
 
 use std::collections::BTreeSet;
 use std::num::{NonZeroU8, NonZeroU32};
