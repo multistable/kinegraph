@@ -345,3 +345,31 @@ fn no_case_of_a_generated_schema_takes_another_case_s_member() {
     let case = definition("DeploymentGivenReason").key("oneOf").index(0);
     assert_eq!(taking, [(case, "finding".to_owned())]);
 }
+
+/// Returns the names of the definitions of `schema` that end in a digit.
+fn numbered(schema: &serde_json::Value) -> Vec<String> {
+    let definitions = schema.get("$defs").and_then(serde_json::Value::as_object);
+    definitions.map_or_default(|definitions| {
+        (definitions.keys())
+            .filter(|name| name.ends_with(|letter: char| letter.is_ascii_digit()))
+            .cloned()
+            .collect()
+    })
+}
+
+/// No definition of a published schema carries a number: the generator numbers a type whose name another type already took in the same file, so a number is a name that no page gives, and a definition that a reader takes by its name means something else.
+///
+/// Scenario: the definitions of every file that the crate generates are read; then a schema with the definitions `Check` and `Check2` is read.
+///
+/// Expected behavior:
+/// - no definition's name ends in a digit;
+/// - of the planted schema, `Check2` is named.
+#[test]
+fn no_published_definition_carries_a_number() {
+    for file in generated() {
+        let schema: serde_json::Value = serde_json::from_str(&file.text).unwrap();
+        assert_eq!(numbered(&schema), Vec::<String>::new(), "{}", file.path);
+    }
+    let planted = serde_json::json!({"$defs": {"Check": {}, "Check2": {}}});
+    assert_eq!(numbered(&planted), ["Check2"]);
+}

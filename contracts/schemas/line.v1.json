@@ -2367,7 +2367,7 @@
         "checks": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Check"
+            "$ref": "#/$defs/DoctorCheck"
           },
           "description": "The checks, in the order of the table."
         }
@@ -2378,7 +2378,7 @@
       ],
       "description": "`doctor`'s result, and the details of `not_ready`: every check of the table, in its order, with how many there are."
     },
-    "Check": {
+    "DoctorCheck": {
       "type": "object",
       "properties": {
         "id": {
@@ -2399,7 +2399,7 @@
         "id",
         "outcome"
       ],
-      "description": "One thing that `doctor` looks at, and how it came out.",
+      "description": "One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential.",
       "allOf": [
         {
           "if": {
@@ -2417,7 +2417,7 @@
             "properties": {
               "found": {
                 "description": "What it read, where its row names keys for it and it read them.",
-                "$ref": "#/$defs/Found"
+                "$ref": "#/$defs/DoctorFound"
               }
             },
             "required": [
@@ -2441,7 +2441,7 @@
             "properties": {
               "found": {
                 "description": "What it read, where its row names keys for it and it read them.",
-                "$ref": "#/$defs/Found"
+                "$ref": "#/$defs/DoctorFound"
               },
               "fix": {
                 "type": "string",
@@ -2501,7 +2501,7 @@
         "space"
       ]
     },
-    "Found": {
+    "DoctorFound": {
       "anyOf": [
         {
           "type": "object",
@@ -2548,7 +2548,7 @@
           "description": "Of `space`: the principal's role in the space."
         }
       ],
-      "description": "What a check that was run read, under the keys that its row gives."
+      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds."
     },
     "RoleOrDev": {
       "anyOf": [
@@ -3139,7 +3139,7 @@
           "description": "What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."
         },
         "found": {
-          "$ref": "#/$defs/Found2",
+          "$ref": "#/$defs/Found",
           "description": "The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."
         }
       },
@@ -3149,7 +3149,7 @@
         "found"
       ]
     },
-    "Found2": {
+    "Found": {
       "oneOf": [
         {
           "type": "string",
@@ -4228,7 +4228,7 @@
       "type": "object",
       "properties": {
         "check": {
-          "$ref": "#/$defs/Check2",
+          "$ref": "#/$defs/Check",
           "description": "The check that the credential fails. Nothing is said of what was expected, nor of what the credential holds."
         }
       },
@@ -4237,7 +4237,7 @@
       ],
       "description": "The details of `credential_refused`."
     },
-    "Check2": {
+    "Check": {
       "oneOf": [
         {
           "type": "string",
@@ -4427,7 +4427,7 @@
       "anyOf": [
         {
           "description": "The kind of value that is there: one of JSON's six, or `missing` where a member that the route needs, or the whole body, is not there.",
-          "$ref": "#/$defs/Found2"
+          "$ref": "#/$defs/Found"
         },
         {
           "description": "The body is not JSON.",

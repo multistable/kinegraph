@@ -84,9 +84,10 @@ impl CheckId {
     }
 }
 
-/// What a check that was run read, under the keys that its row gives.
+/// What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
+#[schemars(rename = "DoctorFound")]
 pub enum Found {
     /// Of `build`: the two versions.
     Build {
@@ -166,8 +167,9 @@ pub enum NotRun {
     NotReached,
 }
 
-/// One thing that `doctor` looks at, and how it came out.
+/// One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(rename = "DoctorCheck")]
 pub struct Check {
     /// Which check.
     id: CheckId,

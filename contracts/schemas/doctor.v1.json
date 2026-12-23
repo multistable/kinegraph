@@ -9,7 +9,7 @@
     "checks": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/Check"
+        "$ref": "#/$defs/DoctorCheck"
       },
       "description": "The checks, in the order of the table."
     }
@@ -22,7 +22,7 @@
   "title": "Checks",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "Check": {
+    "DoctorCheck": {
       "type": "object",
       "properties": {
         "id": {
@@ -43,7 +43,7 @@
             },
             "found": {
               "description": "What it read, where its row names keys for it and it read them.",
-              "$ref": "#/$defs/Found"
+              "$ref": "#/$defs/DoctorFound"
             },
             "fix": false,
             "reason": false,
@@ -64,7 +64,7 @@
             },
             "found": {
               "description": "What it read, where its row names keys for it and it read them.",
-              "$ref": "#/$defs/Found"
+              "$ref": "#/$defs/DoctorFound"
             },
             "fix": {
               "type": "string",
@@ -109,7 +109,7 @@
           "description": "It was not run."
         }
       ],
-      "description": "One thing that `doctor` looks at, and how it came out."
+      "description": "One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential."
     },
     "CheckId": {
       "oneOf": [
@@ -146,7 +146,7 @@
       ],
       "description": "Which check, by its `id` in §8's table."
     },
-    "Found": {
+    "DoctorFound": {
       "anyOf": [
         {
           "type": "object",
@@ -193,7 +193,7 @@
           "description": "Of `space`: the principal's role in the space."
         }
       ],
-      "description": "What a check that was run read, under the keys that its row gives."
+      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds."
     },
     "RoleOrDev": {
       "anyOf": [
