@@ -11,7 +11,7 @@ Before review, walk the leaf through each of these by hand, as a reader holds th
 5. **Told apart:** its `description` is one sentence that no other leaf shares.
 6. **Permissions:** a leaf that asks a server declares the permissions of its calls, each one that principals §3 names.
 7. **Closed input:** with standard input closed and no terminal, it does not wait.
-8. **Budgets:** the tree keeps within the first words and leaves that §8 allows; its `description` keeps within 200 characters; each line keeps its bound.
+8. **Budgets:** the tree keeps within the first words and leaves that §8 allows; its `description` keeps within the length that §14 states; each line keeps its bound.
 9. **Confirming is deliberate:** no next action holds `--yes` (§2), and no example of a `destructive` leaf does: it is answered as `unconfirmed`, which says what the leaf would do (§7).
 10. **Effects are declared:** an option that writes, on a leaf whose effect is `read`, declares its own effect.
 11. **Reading contract:** a leaf that counts answers as §11 says, and a leaf of §11's list states `untrusted`, which each of its lines and events holds.
