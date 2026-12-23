@@ -2,11 +2,12 @@
 //! Where each value of a graph stands in its document, as a JSON Pointer (types §3): a node by
 //! its place in the document's `nodes`, which is its place in [`Graph::nodes`](super::Graph::nodes);
 //! a field of its configuration, a transform's value and a case's guard within it; and the
-//! document's output. An expression that the graph gives carries no place, so the check's
-//! reads and the machine each build a position here, and a finding of a read and a failure at
-//! one value point at one place. A node's own guard is the node's position with `when`: only
-//! the reads point at it, since the machine names the node. A field's name is written as RFC 6901 writes a token; a position inside
-//! a value is built from the value's by its form.
+//! document's output. An expression that the graph gives carries no place, so the check's reads
+//! of a node's values and of the output, and the machine, each build a position here, and a
+//! finding of a read and a failure at one value point at one place. A node's own guard is the
+//! node's position with `when`. Of those that build a position here, only the reads point at it,
+//! since the machine names the node. A field's name is written as RFC 6901 writes a token; a
+//! position inside a value is built from the value's by its form.
 
 use pointer::Pointer;
 

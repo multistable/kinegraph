@@ -99,9 +99,10 @@
 //! deployment's, `graphs::Finding`, with no file, line or column (types §3).
 //! [`NODE_FIELDS`] and [`RUN_FIELDS`] state once the fields at which a node is read and the keys
 //! of the run, in document §4's order, by which the check judges a read and the machine builds
-//! what a run's expressions read, and [`positions`] where each value of a graph stands in its
-//! document, by which the check's findings of reads and the machine's failures point at it; the
-//! check's other findings point where it read each value.
+//! what a run's expressions read, and [`positions`] where each value of a node and the output
+//! stands in its document, by which the check's reads of those values and the machine's failures
+//! point at it; the check's other findings, and its reads of an edge's guard, point where it read
+//! each value.
 
 mod attempts;
 mod check;
