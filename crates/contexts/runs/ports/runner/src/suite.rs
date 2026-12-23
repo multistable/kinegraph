@@ -76,7 +76,7 @@ pub struct Ran {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unfinished;
 
-/// Runs each of [`cases`] through `driver`, then holds the runs to [`Clause::Observations`] and then to [`Clause::Order`], each case in turn, and returns why it does not pass at the first case where it does not.
+/// Runs each of [`cases`] through `driver`, then holds the runs to [`Clause::Observations`] and then to [`Clause::Order`], the cases in their order, and returns why it does not pass at the first case where it does not.
 ///
 /// # Errors
 ///
