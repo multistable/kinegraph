@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The version of a format, which a value of that format states in a field of its own (versions §1).
+//! The version of a format or of a protocol, which a value of it states in a field of its own (versions §1).
 //!
 //! A reader refuses a version that it does not know, so the version is one fixed value and not any number: version 1.
 
@@ -8,7 +8,7 @@ use std::borrow::Cow;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Serialize, Serializer};
 
-/// The version `1` of a format, which is written as the number `1`.
+/// The version `1` of a format or of a protocol, which is written as the number `1`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct One;
 
