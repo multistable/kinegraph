@@ -188,8 +188,9 @@ A leaf, under `leaf`:
 | `template` | the form of an invocation of the leaf, with each argument written `<name>` and each part that may be left out in square brackets |
 | `parameters` | the JSON Schema of the leaf's `args`: each positional argument and each option, by its name. An option whose schema is a boolean is a switch (§5) |
 | `result` | the JSON Schema of the leaf's `result`. A part given with `result_cut` passes it too, and so does the file that `--out` writes (§10) |
-| `examples` | invocations that run as they are written |
+| `examples` | invocations that run as they are written, at most three |
 | `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed |
+| `permissions` | the permissions ([principals](principals.md) §3) that the leaf's calls need, and none for a leaf that asks no server |
 | `server` | whether the leaf asks a server (§6) |
 | `stays` | whether the leaf stays (§1) |
 | `errors` | the reasons that an invocation of this leaf can meet, each with its `reason`, its `code`, its exit class and its `fix`. Of a leaf that asks a server, the reasons of its calls are among them |
