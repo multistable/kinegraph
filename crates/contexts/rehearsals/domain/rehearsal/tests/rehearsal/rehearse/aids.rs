@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the thin workflow, a document of two waits or one of three, beside the manifest of `shop.refund` with two examples, after another kind's, or with none; and readers of what a rehearsal gives.
+//! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the thin workflow, alone or with a node of another kind that it never reaches, a document of two waits or one of three, or one of a transform that reads the run's space, beside the manifest of `shop.refund` with two examples, after another kind's, or with none; and readers of what a rehearsal gives.
 
 use kinegraph_rehearsal::{NotRead, NotRehearsed, rehearse};
 use kinegraph_rehearsals::Rehearsed;
