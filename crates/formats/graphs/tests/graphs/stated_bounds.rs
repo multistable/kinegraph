@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Each bound that the published language states, against the page that states it, read from the page: the most characters of a node's label and the bounds of a wait's `duration_seconds`, against the row `label` of document §2's table of a node's fields and the row `duration_seconds` of kinds §4's table of `wait`; the bounds of a held firing's window, against the row `hold_seconds` of document §2's table of `retry`; and the bounds of an expression, a predicate and a pattern, against the sentences of bounds §2.
+//! Each bound that `bounds` names, against the page that states it, read from the page: the most characters of a node's label and the bounds of a wait's `duration_seconds`, against the row `label` of document §2's table of a node's fields and the row `duration_seconds` of kinds §4's table of `wait`; the bounds of a held firing's window, against the row `hold_seconds` of document §2's table of `retry`; and the bounds of an expression, a predicate and a pattern, against the sentences of bounds §2.
 
 use kinegraph_graphs::bounds::{
     LEAST_HOLD_SECONDS, LEAST_WAIT_SECONDS, MOST_EXPRESSION_CHARACTERS, MOST_EXPRESSION_DEPTH,
