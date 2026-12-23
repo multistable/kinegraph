@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Where the database does not answer, each call answers that it is unavailable, and nothing is kept: a keep, where another connection holds the write lock past the busy time; every call, where SQLite fails it.
+//! Where the database does not answer, each call answers that it is unavailable, and nothing is kept: a keep, where another connection holds the write lock past the busy time, or where SQLite refuses one of its writes after others; every call, where SQLite fails it.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU8;
@@ -80,5 +80,36 @@ fn each_call_that_sqlite_fails_is_unavailable() {
             Some(Err(deployed_spaces::Unavailable)),
             Some(Err(NotKept::Unavailable)),
         )
+    );
+}
+
+/// A keep that SQLite refuses part of the way through keeps nothing of it.
+///
+/// Scenario: on a new database, another connection makes a trigger that refuses every write of a live revision; the adapter is asked to keep a deployment over none in one space, which writes the deployment and its revision before the live revision; then it is asked what is live.
+///
+/// Expected behavior:
+/// - the keep answers that it is unavailable;
+/// - what is live has no last deployment and no revision: the deployment written before the refusal was not kept.
+#[test]
+fn a_keep_whose_live_revision_sqlite_refuses_keeps_nothing() {
+    let path = database("refused-part-way");
+    let tables = Tables::new(connection(&path, PATIENT));
+    connection(&path, PATIENT)
+        .execute_batch(
+            "CREATE TRIGGER refused BEFORE INSERT ON releases_live \
+             BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+        )
+        .unwrap();
+    let space: Space = "shop".parse().unwrap();
+
+    let kept = at_once(tables.keep(&space, &over(0, &[&revision("orders", 1, "{}", &[])])));
+
+    assert_eq!(kept, Some(Err(NotKept::Unavailable)));
+    assert_eq!(
+        at_once(tables.live(&space)),
+        Some(Ok(LiveKept {
+            last: None,
+            revisions: Vec::new(),
+        }))
     );
 }
