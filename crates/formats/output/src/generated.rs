@@ -101,7 +101,7 @@ pub fn generated() -> Vec<Generated> {
 /// Returns the rules of the check's findings (types §3), under `items`, each in the order of [`Rule::ALL`] with its name, `rule`, its `title`, its `fix` and its `example`, as the format holds them. An example that is not JSON is null, which the format's tests refuse.
 fn rules() -> Value {
     let items: Vec<Value> = Rule::ALL
-        .into_iter()
+        .iter()
         .map(|rule| {
             json!({
                 "rule": rule,

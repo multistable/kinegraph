@@ -132,6 +132,8 @@ rustls-native-certs = { version = "0.8.5", default-features = false }
 rusqlite = { version = "0.43.0", default-features = false, features = ["bundled", "hooks"] }
 # The worker's lines, said through the facade that the program's own logger writes, or nothing.
 log = { version = "0.4.35", default-features = false }
+# The list of every case of a closed set, which the compiler writes, so that no case is left out of it.
+strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 
 # The lints, set once. A crate takes them with `[lints] workspace = true`. Each
 # is denied, so that `cargo clippy` alone refuses what CI refuses, but for the

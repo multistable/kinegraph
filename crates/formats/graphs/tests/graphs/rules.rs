@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The rules of the check's findings: each written by its own name, and each with an example of the form that the list generated for every client holds.
+//! The rules of the check's findings: each written by its own name, each with an example of the form that the list generated for every client holds, and the examples' files named by the rules alone.
 
 use kinegraph_graphs::Rule;
 use serde_json::{Map, Value};
@@ -71,13 +71,13 @@ fn formed(finding: Option<&Map<String, Value>>, given: Option<&Map<String, Value
 /// - each name reads back as its rule, and a name that no rule has reads as none.
 #[test]
 fn every_rule_is_written_by_its_own_name() {
-    let names: Vec<_> = Rule::ALL.into_iter().map(Rule::name).collect();
+    let names: Vec<_> = Rule::ALL.iter().copied().map(Rule::name).collect();
     let mut distinct = names.clone();
     distinct.sort_unstable();
     distinct.dedup();
 
     assert_eq!((names.len(), distinct.len()), (33, 33));
-    for rule in Rule::ALL {
+    for &rule in Rule::ALL {
         let written = serde_json::to_value(rule).ok();
         assert_eq!(written, Some(Value::from(rule.name())));
         assert!(
@@ -102,7 +102,7 @@ fn every_rule_is_written_by_its_own_name() {
 /// - the rule's own name is among what is found.
 #[test]
 fn every_rule_has_an_example_of_its_form() {
-    let wrong: Vec<_> = (Rule::ALL.into_iter())
+    let wrong: Vec<_> = (Rule::ALL.iter().copied())
         .filter_map(|rule| wrong(rule, rule.example()).map(|why| (rule.name(), why)))
         .collect();
 
@@ -118,16 +118,39 @@ fn every_rule_has_an_example_of_its_form() {
 /// - no two rules share a title, and no fix is its rule's title.
 #[test]
 fn every_rule_has_a_title_and_a_fix_of_its_own() {
-    let mut titles: Vec<_> = Rule::ALL.into_iter().map(Rule::title).collect();
+    let mut titles: Vec<_> = Rule::ALL.iter().copied().map(Rule::title).collect();
     titles.sort_unstable();
     titles.dedup();
 
     assert_eq!(titles.len(), Rule::ALL.len());
-    for rule in Rule::ALL {
+    for &rule in Rule::ALL {
         for sentence in [rule.title(), rule.fix()] {
             let capital = sentence.chars().next().is_some_and(char::is_uppercase);
             assert!(capital && sentence.ends_with('.'), "{sentence}");
         }
         assert_ne!(rule.title(), rule.fix());
     }
+}
+
+/// The examples' files are exactly the rules': one for each rule, named by it, and none of a name that no rule has.
+///
+/// Scenario: the names of the files of `rules/` in this crate are read beside the names of the rules of `Rule::ALL`, each with `.json` after it.
+///
+/// Expected behavior:
+/// - the two lists, each in its order as text, are the same.
+#[test]
+fn the_examples_files_are_named_by_the_rules_and_by_nothing_else() {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/rules");
+    let mut files: Vec<String> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    files.sort_unstable();
+    let mut names: Vec<String> = Rule::ALL
+        .iter()
+        .map(|rule| format!("{}.json", rule.name()))
+        .collect();
+    names.sort_unstable();
+
+    assert_eq!(files, names);
 }

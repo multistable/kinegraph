@@ -75,7 +75,7 @@ fn said(example: &Value) -> Vec<Written> {
 /// - the rule's own name is among them.
 #[test]
 fn every_rule_s_example_is_what_the_check_finds() {
-    let differing: Vec<_> = (Rule::ALL.into_iter())
+    let differing: Vec<_> = (Rule::ALL.iter().copied())
         .filter_map(|rule| {
             let example: Value = serde_json::from_str(rule.example()).unwrap();
             let found = found(&example["given"]);

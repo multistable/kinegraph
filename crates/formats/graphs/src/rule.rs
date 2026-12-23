@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The rules: the name of what the check found, one of a fixed list, which a finding writes as its `rule` (types §3).
 //!
-//! Each rule has a title, which says what was found, and a fix, which says how it is mended, each the same every time, and stands in `rule/texts.rs`; and an example, `rules/<rule>.json` in this crate: what the check is given, as the texts of its files, and every finding that the check makes of it, in the check's order. A rule is added by a member of [`Rule`], its place in [`Rule::ALL`], an arm in each `match` here and in `rule/texts.rs`, which the compiler asks for, and its example.
+//! Each rule has a title, which says what was found, and a fix, which says how it is mended, each the same every time, and stands in `rule/texts.rs`; and an example, `rules/<rule>.json` in this crate: what the check is given, as the texts of its files, and every finding that the check makes of it, in the check's order. A rule is added by a member of [`Rule`] and an arm in each `match` here and in `rule/texts.rs`, which the compiler asks for, and its example, which a test of the examples' file names asks for. [`Rule::ALL`] is the compiler's list of the members, so a member cannot be left out of it.
 
 mod texts;
 
 use serde::Serialize;
+use strum::VariantArray;
 
 /// A rule's name, as a finding's schema states its form: lower-case words joined by `_`.
 pub(crate) const RULE_PATTERN: &str = "^[a-z]+(_[a-z]+)*$";
 
 /// The name of what the check found, one of a fixed list. Each is described by its title.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, VariantArray)]
 #[serde(rename_all = "snake_case")]
 pub enum Rule {
     /// The file is not JSON, or holds no value.
@@ -83,42 +84,9 @@ pub enum Rule {
 }
 
 impl Rule {
-    /// Every rule, in the order of the list that is generated for every client.
-    pub const ALL: [Self; 33] = [
-        Self::NotJson,
-        Self::NotUnicode,
-        Self::OutOfBounds,
-        Self::WrongFormatVersion,
-        Self::StatedTwice,
-        Self::FieldNotTaken,
-        Self::FieldNotStated,
-        Self::BothStated,
-        Self::WrongForm,
-        Self::NotOneOf,
-        Self::NotAName,
-        Self::NotParsed,
-        Self::ExpressionNotAllowed,
-        Self::ExpressionNotTaken,
-        Self::PathAsText,
-        Self::NoSource,
-        Self::ReadNotAllowed,
-        Self::NotAnAncestor,
-        Self::UnknownReference,
-        Self::NoManifest,
-        Self::OwnKindManifest,
-        Self::Cycle,
-        Self::NoTrigger,
-        Self::InEdgeNotTaken,
-        Self::NoInEdge,
-        Self::NoOutEdge,
-        Self::ErrorEdgeWithoutContinue,
-        Self::PortReserved,
-        Self::ErrorTypeNotOwn,
-        Self::SchemaUnread,
-        Self::SchemaNotTaken,
-        Self::DoesNotPass,
-        Self::NotChecked,
-    ];
+    /// Every rule, in the order of the list that is generated for every client: the order of the
+    /// members of [`Rule`], which the compiler lists, so that no rule is left out.
+    pub const ALL: &'static [Self] = <Self as VariantArray>::VARIANTS;
 
     /// Returns the rule's name, as a finding writes it.
     ///
@@ -172,6 +140,6 @@ impl Rule {
     /// Returns the rule that has the name, or none where no rule has it.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|rule| rule.name() == name)
+        Self::ALL.iter().copied().find(|rule| rule.name() == name)
     }
 }
