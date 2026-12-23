@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: Apache-2.0
+//! `read`: a caller asks for a run's record, or for what changed in it after a number, and may ask the server to hold the request until there is something (API §6, §7.1).
+//!
+//! The body is read as a server reads it, as `start`'s is: a member that the call does not take is refused, and so is one in another form, null among them. A wait with no `after` is refused too, since the page makes it `malformed` (API §7.1), and the schema states the same by `dependentRequired`.
+//!
+//! The reply holds the record's number, the run's own fields where they are in it, and the seven lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings and tokens (record §2.2, §2.4); messages, receipts, what a process asked for and the summaries of turns are each read past by a client as a part of a form that a later edition states (API §9), and this build's reply holds none of them: each of their five lists, `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, is an [`Unwritten`], which its type writes `[]`; its schema states a list and no more, so that a client takes the parts that a later build writes there.
+
+use std::borrow::Cow;
+use std::num::NonZeroU64;
+
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::de::Error as _;
+use serde::ser::SerializeSeq as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::record::{Firing, Run, Token};
+use crate::{RunId, WaitSeconds};
+
+/// The body of `read`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+#[schemars(extend("dependentRequired" = {"wait_seconds": ["after"]}))]
+pub struct Read {
+    /// The id of the run whose record is read.
+    pub run: RunId,
+    /// A record's number. Given, the reply is the update after it: what changed after that number alone (record §7). Left out, the reply is the whole record.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after: Option<NonZeroU64>,
+    /// How long the server holds the request until the record's number is greater than `after`, in seconds (API §6). It is given only with `after`. Left out, the server holds it for none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wait_seconds: Option<WaitSeconds>,
+}
+
+/// The body of `read`, as it is written, before a wait with no `after` is refused.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    /// The run's id.
+    run: RunId,
+    /// The record's number after which the reply holds what changed.
+    #[serde(default, deserialize_with = "super::present")]
+    after: Option<NonZeroU64>,
+    /// How long the server is to hold the request.
+    #[serde(default, deserialize_with = "super::present")]
+    wait_seconds: Option<WaitSeconds>,
+}
+
+impl<'de> Deserialize<'de> for Read {
+    /// Reads a body that gives `after` wherever it gives `wait_seconds`, and refuses one that does not.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let Written {
+            run,
+            after,
+            wait_seconds,
+        } = Written::deserialize(deserializer)?;
+        if after.is_none() && wait_seconds.is_some() {
+            return Err(D::Error::custom("`wait_seconds` with no `after`"));
+        }
+        Ok(Self {
+            run,
+            after,
+            wait_seconds,
+        })
+    }
+}
+
+/// What `read` answers: the record, or the update after a number (API §7.1). The two are written alike.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct ReadReply {
+    /// The record's number.
+    pub number: NonZeroU64,
+    /// The run's own fields, with their `changed` (record §2.1). Left out of an update where they did not change after its `after`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub run: Option<Run>,
+    /// The firings that the reply holds (record §2.2).
+    pub firings: Vec<Firing>,
+    /// The tokens that the reply holds (record §2.4).
+    pub tokens: Vec<Token>,
+    /// The messages that the reply holds (record §2.5). This build writes none.
+    pub messages: Unwritten,
+    /// The receipts that the reply holds (record §2.5). This build writes none.
+    pub receipts: Unwritten,
+    /// The jobs that a process asked for, which the reply holds (record §2.7). This build writes none.
+    pub asked_jobs: Unwritten,
+    /// The approvals that a process asked for, which the reply holds (record §2.7). This build writes none.
+    pub asked_approvals: Unwritten,
+    /// The summaries of turns that the reply holds (record §2.8). This build writes none.
+    pub turn_summaries: Unwritten,
+}
+
+/// A list of a record's parts that this build does not write: it is written `[]`, and holds nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Unwritten;
+
+impl Serialize for Unwritten {
+    /// Writes the empty list.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_seq(Some(0))?.end()
+    }
+}
+
+impl JsonSchema for Unwritten {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        "Unwritten".into()
+    }
+
+    /// States a list and no more, in place: a later build writes parts there, which a client reads past (API §9). The member that holds one says which parts it is the list of.
+    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({"type": "array"})
+    }
+}

@@ -17,7 +17,7 @@ use crate::{Step, attempt_key, job_key};
 ///
 /// Each firing's phase is the state's, with the instants that the record keeps: a firing that starts in a step started at its `now`, and one that settles in a step settled at its `now`, which the firing keeps after. A firing that both started and settled in one step started and settled at the same instant.
 ///
-/// A firing's work is written once its job opens, from the configuration and the secrets that the `run` of its first attempt carries, and kept after the job closes. Each `run` that the step asks for adds its attempt. An `attempt_settled` that the step took, as the state's taken ids say, ends the newest attempt at `now` where it is that attempt's and the attempt has not ended, with the failure that the step made of its settlement: none for a result that passes, the worker's failure where it passes what the kind states, the engine's where what the worker gave does not pass, and the failure that the engine made where it made one. One that the step did not take ends nothing: a settlement that arrives after its firing was cancelled changes no state, so it changes no record either. A firing that fails before its first attempt, as one whose configuration fails does, has no work: no job was opened for it.
+/// A firing's work is written once its job opens, from the configuration and the secrets that the `run` of its first attempt carries, and kept after the job closes. Each `run` that the step asks for adds its attempt, ready from the instant before which the `run` says it must not start, and not handed out. An attempt keeps the worker that took it and the instant at which it was handed out from the record before, since no step writes them (record §1). An `attempt_settled` that the step took, as the state's taken ids say, ends the newest attempt at `now` where it is that attempt's and the attempt has not ended, with the failure that the step made of its settlement: none for a result that passes, the worker's failure where it passes what the kind states, the engine's where what the worker gave does not pass, and the failure that the engine made where it made one. One that the step did not take ends nothing: a settlement that arrives after its firing was cancelled changes no state, so it changes no record either. A firing that fails before its first attempt, as one whose configuration fails does, has no work: no job was opened for it.
 pub(super) fn written(
     before: &[Firing],
     graph: &Graph,
@@ -98,6 +98,9 @@ fn work(
         .attempts
         .push(Attempt {
             attempt: asked.attempt,
+            worker: None,
+            ready_at: asked.not_before,
+            handed_out_at: None,
             ended_at: None,
             failure: None,
         });

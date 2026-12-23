@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's record against `docs/spec/record.md` §1 and §2, worked out after each step from the record before it: here, the number of the write that last changed each part; in [`run`], the run's own fields and what it waits for; in [`firings`], each firing with its instants, its work and its attempts; in [`tokens`], each token; and, in [`laws`], what every record of a generated run holds.
+//! A run's record against `docs/spec/record.md` §1 and §2, worked out after each step from the record before it: here, the number of the write that last changed each part; in [`run`], the run's own fields and what it waits for; in [`firings`], each firing with its instants, its work and its attempts; in [`hand_out`], the record after an attempt is handed out; in [`tokens`], each token; and, in [`laws`], what every record of a generated run holds.
 
 #[cfg(test)]
 mod firings;
+#[cfg(test)]
+mod hand_out;
 #[cfg(test)]
 mod laws;
 #[cfg(test)]
@@ -18,7 +20,7 @@ use check::Graph;
 use graphs::{Name, WorkflowName};
 use kinegraph_machine::{Seen, Step, job_key, record_after, root_tag};
 use runs::record::{Attempt, Firing, Record};
-use runs::{Instant, JobKey, Occurrence, RunId, Settlement, StartKey};
+use runs::{Instant, JobKey, Labels, Occurrence, RunId, Settlement, StartKey};
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
 
@@ -35,13 +37,13 @@ pub(super) fn number(number: u64) -> NonZeroU64 {
     NonZeroU64::new(number).unwrap()
 }
 
-/// Returns what the runner saw of the run `r1` of the workflow `refunds`: started by `ana` with the key `order-42`, with an attempt handed out at each job of `handed_out`.
-pub(super) fn seen(handed_out: &[JobKey]) -> Seen {
+/// Returns what the runner saw of the run `r1` of the workflow `refunds`: started by `ana` with the key `order-42` and no label.
+pub(super) fn seen() -> Seen {
     Seen {
         workflow: WorkflowName::written("refunds").unwrap(),
         key: StartKey::new("order-42".to_owned()),
         started_by: Some("ana".to_owned()),
-        handed_out: handed_out.iter().cloned().collect(),
+        labels: Labels::default(),
     }
 }
 
@@ -94,14 +96,18 @@ pub(super) fn configuration() -> Map<String, Value> {
     json!({"order_id": "o1"}).as_object().cloned().unwrap()
 }
 
-/// Returns the attempt numbered `number`, ended at `ended_at` where it has, with `failure` where it failed.
+/// Returns the attempt numbered `number`, ready at `ready_at` and not handed out, ended at `ended_at` where it has, with `failure` where it failed.
 pub(super) fn attempt(
     number: u32,
+    ready_at: Instant,
     ended_at: Option<Instant>,
     failure: Option<runs::Failure>,
 ) -> Attempt {
     Attempt {
         attempt: NonZeroU32::new(number).unwrap(),
+        worker: None,
+        ready_at,
+        handed_out_at: None,
         ended_at,
         failure,
     }
@@ -174,7 +180,7 @@ fn a_part_that_a_step_changed_has_the_record_s_next_number() {
             started("start", json!({})),
             settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
         ],
-        &seen(&[]),
+        &seen(),
     );
     let changed = |record: &Record| -> BTreeMap<String, u64> {
         let mut changed: BTreeMap<String, u64> = (record.firings.iter())

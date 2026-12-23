@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use super::desk::{Desk, answered};
 use super::given::{Folder, ran, told};
 use super::{Slip, by_call, calls, ending, job, jobs, order, plain, served, take};
-use crate::worker::serving::{FEWEST_JOBS, HOLD_SECONDS, MOST_JOBS};
+use crate::worker::serving::{FEWEST_JOBS, MOST_JOBS};
 use crate::worker::{NotRun, Pace, manifests_asked, secrets_folder};
 use crate::{Failed, Job, NotStarted, Unstarted, Worker, effect};
 
@@ -114,7 +114,7 @@ fn a_worker_asks_for_jobs_within_what_take_states() {
         (
             Some(u64::from(FEWEST_JOBS)),
             Some(u64::from(MOST_JOBS)),
-            Some(u64::from(HOLD_SECONDS))
+            Some(u64::from(runs::WaitSeconds::MOST.seconds()))
         )
     );
 }

@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Parts of a run's record of every case that its types hold, built once for the test programs that mount them: the runs crate's asserts their JSON, the output crate's the schema's verdict on it, the rehearsals crate's puts a record in what a rehearsal gives, and the rehearsal reader's mounts them too; that program's crate has no `serde`, so nothing here may need it.
 
+use std::collections::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
 
 use graphs::{ErrorType, KindAndVersion, Name, WorkflowName};
 use kinegraph_runs::record::{
-    Attempt, Firing, Open, OutsideWork, Phase, Record, Run, Status, Token, TokenId, WrittenBy,
+    Attempt, Firing, Open, OutsideWork, Phase, Record, Run, Status, Token, TokenId, Worker,
+    WrittenBy,
 };
 use kinegraph_runs::{
-    Edition, Error, Failure, Instant, JobKey, RunId, SecretRead, StartKey, Tag, TimerKey, TimerName,
+    Edition, Error, Failure, Instant, JobKey, Labels, RunId, SecretRead, StartKey, Tag, TimerKey,
+    TimerName,
 };
 use pointer::Pointer;
 use serde_json::{Map, Value, json};
@@ -41,18 +44,36 @@ fn error(error_type: &str, message: &str) -> Error {
     }
 }
 
-/// Returns the run's own fields of the run `rehearsal` of `refunds`, as `status` and `open` leave them, started by `rehearsal` with the key `order-42`, last changed at the record's number 3.
+/// Returns the run's own fields of the run `rehearsal` of `refunds`, as `status` and `open` leave them, started by `rehearsal` with the key `order-42` and the label `team` of `billing`, last changed at the record's number 3: of edition 1, or of none where it is `pending`, as the schema holds it.
 pub(crate) fn run(status: Status, open: Vec<Open>) -> Run {
+    let edition = match status {
+        Status::Pending => None,
+        Status::Running
+        | Status::Completed {
+            output: _,
+            ended_at: _,
+        }
+        | Status::Failed {
+            error: _,
+            ended_at: _,
+        }
+        | Status::Cancelled { ended_at: _ } => Some(Edition::One),
+    };
     Run {
         run: RunId("rehearsal".to_owned()),
         workflow: WorkflowName::written("refunds").unwrap(),
         revision: format!("sha256:{}", "a".repeat(64)).parse().unwrap(),
-        edition: Edition::One,
+        edition,
         status,
         written_by: WrittenBy::Machine,
         trigger: name("start"),
         started_by: Some("rehearsal".to_owned()),
         key: StartKey::new("order-42".to_owned()),
+        labels: Labels::new(BTreeMap::from([(
+            "team".parse().unwrap(),
+            "billing".to_owned(),
+        )]))
+        .unwrap(),
         input: json!({"cents": 150}),
         started_at: instant("2026-12-22T09:30:00Z"),
         open,
@@ -95,6 +116,7 @@ pub(crate) fn ended_runs() -> [Run; 4] {
     );
     bare.key = None;
     bare.started_by = None;
+    bare.labels = Labels::default();
     [
         run(
             Status::Completed {
@@ -139,18 +161,29 @@ pub(crate) fn firing(node: &str, phase: Phase, work: Option<OutsideWork>) -> Fir
     }
 }
 
-/// Returns a firing of each phase: pending; `refund` running with its first attempt open; `refund` succeeded on `main` after an attempt that failed with a wait and one that ended; a transform failed; skipped; failed because of what came before it; cancelled after it had started; and cancelled before it had.
-pub(crate) fn firings() -> [Firing; 8] {
+/// Returns the attempts of `refund`'s firings: its first, open, ready at 09:30 and not handed out; its first, which `w1` of `b1` took at 09:30:00.25 and which failed at 09:30:01 with a wait of 2 seconds; and its second, ready at 09:30:03, which `w2` of `b1` took at 09:30:04 and which ended at 09:30:05.5.
+fn attempts() -> [Attempt; 3] {
     let started_at = instant("2026-12-22T09:30:00Z");
-    let ended_at = instant("2026-12-22T09:30:05.5Z");
     let first = NonZeroU32::MIN;
     let open = Attempt {
         attempt: first,
+        worker: None,
+        ready_at: started_at,
+        handed_out_at: None,
         ended_at: None,
         failure: None,
     };
+    let worker = |name: &str| {
+        Some(Worker {
+            name: name.to_owned(),
+            build: "b1".to_owned(),
+        })
+    };
     let failed = Attempt {
         attempt: first,
+        worker: worker("w1"),
+        ready_at: started_at,
+        handed_out_at: Some(instant("2026-12-22T09:30:00.25Z")),
         ended_at: Some(instant("2026-12-22T09:30:01Z")),
         failure: Some(Failure {
             error: error("shop.busy", "the shop is busy"),
@@ -160,9 +193,20 @@ pub(crate) fn firings() -> [Firing; 8] {
     };
     let second = Attempt {
         attempt: first.saturating_add(1),
-        ended_at: Some(ended_at),
+        worker: worker("w2"),
+        ready_at: instant("2026-12-22T09:30:03Z"),
+        handed_out_at: Some(instant("2026-12-22T09:30:04Z")),
+        ended_at: Some(instant("2026-12-22T09:30:05.5Z")),
         failure: None,
     };
+    [open, failed, second]
+}
+
+/// Returns a firing of each phase: pending; `refund` running with its first attempt open, ready and not handed out; `refund` succeeded on `main` after an attempt that `w1` took and that failed with a wait, and one that `w2` took and that ended; a transform failed; skipped; failed because of what came before it; cancelled after it had started; and cancelled before it had.
+pub(crate) fn firings() -> [Firing; 8] {
+    let started_at = instant("2026-12-22T09:30:00Z");
+    let ended_at = instant("2026-12-22T09:30:05.5Z");
+    let [open, failed, second] = attempts();
     [
         firing("pause", Phase::Pending, None),
         firing(

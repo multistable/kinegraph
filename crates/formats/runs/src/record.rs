@@ -1,26 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as `read` writes one (API §7.1).
+//! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, each naming the [`Worker`] that took it where one did, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as the machine works it out (record §1). [`Record::parts`] writes each part as the text that a store keeps of it, a [`PartText`], and a [`RecordWrite`] is what a runner sends of its record at one write (record §7).
 //!
 //! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. The schema of each case refuses a member that another case states and it does not, by `own_members_only`, so that a run's `"status": "running"` with an `ended_at` does not pass. A member that no case holds is still read past (API §1).
 //!
-//! A run's [`Status`] and a firing's [`Phase`] hold every case that a state's hold (machine §7), so that a record can be written of whatever a state holds; [`WrittenBy`] and [`Open`] hold the cases that this build writes. Each other case is added with what first writes it: of a run's status, `pending`, which a start writes before the run has a state (machine §1), and the endings that a runner writes (record §3), and so `runner` of who wrote it; and of what is open, a called run, an approval, a held firing and a process.
+//! A run's [`Status`] and a firing's [`Phase`] hold every case that a state's hold (machine §7), so that a record can be written of whatever a state holds, and a run's status `pending` too, which a start writes before the run has a state (record §1, machine §1); so a `pending` run has no edition yet, which it takes at its first step (versions §2). [`WrittenBy`] and [`Open`] hold the cases that this build writes. Each other case is added with what first writes it: of a run's status, the endings that a runner writes (record §3), and so `runner` of who wrote it; and of what is open, a called run, an approval, a held firing and a process.
 
 mod firing;
+mod parts;
 
 use std::num::NonZeroU64;
 
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema};
 use serde::Serialize;
 use serde_json::Value;
 
 use graphs::{Digest, KindAndVersion, Name, WorkflowName};
 use own_members::own_members_only;
 
-use crate::{Edition, Error, Instant, JobKey, RunId, StartKey, Tag, TimerKey, TimerName};
+use crate::{Edition, Error, Instant, JobKey, Labels, RunId, StartKey, Tag, TimerKey, TimerName};
 
-pub use firing::{Attempt, Firing, OutsideWork, Phase};
+pub use firing::{Attempt, Firing, OutsideWork, Phase, Worker};
+pub use parts::{PartKind, PartText, RecordWrite};
 
-/// A run's whole record, as `read` writes one (API §7.1): its number (record §1), and each of its parts as it stands (record §7). Of the lists that `read` names, this build writes `firings` and `tokens`; each other comes with what first writes its parts.
+/// A run's whole record, as the machine works it out (record §1, §2): its number, and each of its parts as it stands. What `read` answers is a `ReadReply`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Record {
     /// The record's number: that of the last write that changed it (record §1).
@@ -35,6 +37,7 @@ pub struct Record {
 
 /// The run's own fields (record §2.1): one part of its record.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(transform = edition_from_the_first_step)]
 pub struct Run {
     /// The run's id.
     pub run: RunId,
@@ -42,8 +45,9 @@ pub struct Run {
     pub workflow: WorkflowName,
     /// The digest of the revision that the run started from (deployments §1).
     pub revision: Digest,
-    /// The edition that the run keeps, from its first step on (versions §2).
-    pub edition: Edition,
+    /// The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edition: Option<Edition>,
     /// Where the run stands, with what its ending holds.
     #[serde(flatten)]
     pub status: Status,
@@ -57,6 +61,9 @@ pub struct Run {
     /// The start's key (starts §3), left out where the start had none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub key: Option<StartKey>,
+    /// The run's labels (starts §1), left out where it has none.
+    #[serde(default, skip_serializing_if = "Labels::is_empty")]
+    pub labels: Labels,
     /// The run's input.
     pub input: Value,
     /// The instant at which the run started.
@@ -67,11 +74,37 @@ pub struct Run {
     pub changed: NonZeroU64,
 }
 
-/// Where a run stands (record §2.1, foundations §2.3): `running`, or how it ended, with what its ending holds. It is written under the member `status`.
+/// Holds a run's edition to its status in the schema (record §2.1): a `pending` run has none, and each other run has one.
+///
+/// The status is flattened into the run's own fields, so the run's schema holds a `oneOf` of its cases, one for each status, told apart by the `const` of `status`. The case of `pending` refuses `edition`, and each other case requires it. A schema with no such `oneOf` is left as it is.
+fn edition_from_the_first_step(schema: &mut Schema) {
+    let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
+        return;
+    };
+    for case in cases {
+        let Value::Object(case) = case else {
+            continue;
+        };
+        let status = (case.get("properties"))
+            .and_then(|properties| properties.get("status"))
+            .and_then(|status| status.get("const"));
+        if status == Some(&Value::from("pending")) {
+            if let Some(Value::Object(properties)) = case.get_mut("properties") {
+                properties.insert("edition".to_owned(), Value::Bool(false));
+            }
+        } else if let Some(Value::Array(required)) = case.get_mut("required") {
+            required.push(Value::from("edition"));
+        }
+    }
+}
+
+/// Where a run stands (record §2.1, foundations §2.3): `pending` before its first step, `running`, or how it ended, with what its ending holds. It is written under the member `status`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]
 pub enum Status {
+    /// The run's start is kept, and its first step is not made yet (record §1).
+    Pending,
     /// The run has started, and has not ended.
     Running,
     /// The run ended with its output worked out.

@@ -30,8 +30,8 @@
           "description": "The digest of the revision that the run started from (deployments §1)."
         },
         "edition": {
-          "$ref": "#/$defs/Edition",
-          "description": "The edition that the run keeps, from its first step on (versions §2)."
+          "description": "The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`.",
+          "$ref": "#/$defs/Edition"
         },
         "written_by": {
           "$ref": "#/$defs/WrittenBy",
@@ -48,6 +48,10 @@
         "key": {
           "description": "The start's key (starts §3), left out where the start had none.",
           "$ref": "#/$defs/StartKey"
+        },
+        "labels": {
+          "$ref": "#/$defs/Labels",
+          "description": "The run's labels (starts §1), left out where it has none."
         },
         "input": {
           "description": "The run's input."
@@ -73,7 +77,6 @@
         "run",
         "workflow",
         "revision",
-        "edition",
         "written_by",
         "trigger",
         "input",
@@ -87,6 +90,23 @@
           "properties": {
             "status": {
               "type": "string",
+              "const": "pending"
+            },
+            "output": false,
+            "ended_at": false,
+            "error": false,
+            "edition": false
+          },
+          "required": [
+            "status"
+          ],
+          "description": "The run's start is kept, and its first step is not made yet (record §1)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
               "const": "running"
             },
             "output": false,
@@ -94,7 +114,8 @@
             "error": false
           },
           "required": [
-            "status"
+            "status",
+            "edition"
           ],
           "description": "The run has started, and has not ended."
         },
@@ -117,7 +138,8 @@
           "required": [
             "status",
             "output",
-            "ended_at"
+            "ended_at",
+            "edition"
           ],
           "description": "The run ended with its output worked out."
         },
@@ -141,7 +163,8 @@
           "required": [
             "status",
             "error",
-            "ended_at"
+            "ended_at",
+            "edition"
           ],
           "description": "The run failed."
         },
@@ -161,7 +184,8 @@
           },
           "required": [
             "status",
-            "ended_at"
+            "ended_at",
+            "edition"
           ],
           "description": "The run was asked to stop, and stopped."
         }
@@ -185,7 +209,7 @@
       "description": "A digest: the SHA-256 of a canonical form, written `sha256:` and then its 64 hexadecimal digits, in lower case (deployments §1). A revision is named by its digest, and a document and a manifest each have one."
     },
     "Edition": {
-      "description": "The edition of the engine's rules that a run keeps from its start (versions §2), written as its number.",
+      "description": "The edition of the engine's rules that a run keeps (versions §2), written as its number.",
       "enum": [
         1
       ]
@@ -242,6 +266,22 @@
       "type": "string",
       "minLength": 1,
       "description": "A start's key: a text of at least one character (starts §3). A caller gives it, or a trigger works it out, and step 4 of a start's judging judges a trigger's (starts §2). In a space, a workflow's name and a key name at most one run for as long as its record is kept."
+    },
+    "Labels": {
+      "type": "object",
+      "description": "A run's labels: each name with its text (starts §1). A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+      "propertyNames": {
+        "$ref": "#/$defs/LabelName"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "LabelName": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a run's label, written as a space's name is (principals §1)."
     },
     "Open": {
       "oneOf": [
@@ -606,6 +646,18 @@
           "description": "The attempt's number, from 1.",
           "minimum": 1
         },
+        "worker": {
+          "description": "The worker that took it, left out where no worker did.",
+          "$ref": "#/$defs/Worker"
+        },
+        "ready_at": {
+          "$ref": "#/$defs/Instant",
+          "description": "The instant from which it could be handed out: for a first attempt, the instant of the step that asked for it; for another, the instant before which it must not start, which its command carried (machine §3, §5.3)."
+        },
+        "handed_out_at": {
+          "description": "The instant at which it was handed out, left out where it was not.",
+          "$ref": "#/$defs/Instant"
+        },
         "ended_at": {
           "description": "The instant at which it ended, left out where it has not.",
           "$ref": "#/$defs/Instant"
@@ -616,9 +668,33 @@
         }
       },
       "required": [
-        "attempt"
+        "attempt",
+        "ready_at"
       ],
-      "description": "An attempt at a firing's work, as a record holds it (record §2.3)."
+      "description": "An attempt at a firing's work, as a record holds it (record §2.3). Its schema says that `worker` comes only with `handed_out_at`; `handed_out_at` may come with no `worker`, as at the server's own work, which no worker takes (local §4).",
+      "dependentRequired": {
+        "worker": [
+          "handed_out_at"
+        ]
+      }
+    },
+    "Worker": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The worker's name."
+        },
+        "build": {
+          "type": "string",
+          "description": "The worker's build."
+        }
+      },
+      "required": [
+        "name",
+        "build"
+      ],
+      "description": "The worker that took an attempt (record §2.3): the name and the build that it gave with its `take` (worker §3), which the engine shows and reads for nothing else."
     },
     "Failure": {
       "type": "object",

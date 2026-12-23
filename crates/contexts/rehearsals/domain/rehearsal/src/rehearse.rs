@@ -9,8 +9,6 @@ mod answer;
 mod due;
 mod expect;
 
-use std::collections::BTreeSet;
-
 use access::Space;
 use machine::{NotApplied, NotCarriedOut, Seen, Step, apply, judge_start, record_after};
 use pointer::Pointer;
@@ -68,7 +66,7 @@ pub fn rehearse(fitted: &Fitted) -> Result<Rehearsed, NotRehearsed> {
     let event = (scenario.event.clone()).unwrap_or_else(|| Value::Object(Map::new()));
     let run = RunId(REHEARSAL.to_owned());
     let started = match judge_start(graph, run, space, Some(&fitted.trigger), event) {
-        Ok(started) => started,
+        Ok(started) => Occurrence::Started(started),
         Err(refusal) => {
             return Ok(Rehearsed::Refused {
                 scenario: scenario.name.clone(),
@@ -81,7 +79,7 @@ pub fn rehearse(fitted: &Fitted) -> Result<Rehearsed, NotRehearsed> {
         workflow: graph.name().clone(),
         key: None,
         started_by: Some(REHEARSAL.to_owned()),
-        handed_out: BTreeSet::new(),
+        labels: runs::Labels::default(),
     };
     let mut step = first_step(fitted, &started, at)?;
     let mut record = record_after(None, graph, &started, at, &step, &seen);

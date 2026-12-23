@@ -3,11 +3,11 @@
 
 use check::Graph;
 use graphs::Digest;
-use runs::{Command, Instant, Occurrence, State};
+use runs::{Command, Instant, Occurrence, Started, State};
 
 use crate::attempts::attempt_settled;
 use crate::not_applied::carried_out;
-use crate::start::{Started, start};
+use crate::start::start;
 use crate::timer::timer_fired;
 use crate::{NotApplied, end, ready};
 
@@ -47,22 +47,9 @@ pub fn apply(
 ) -> Result<Step, NotApplied> {
     let Some(state) = state else {
         return match occurrence {
-            Occurrence::Started {
-                run,
-                trigger,
-                event,
-                input,
-                space,
-            } => {
+            Occurrence::Started(started) => {
                 carried_out(graph)?;
-                let started = Started {
-                    run,
-                    trigger,
-                    event,
-                    input,
-                    space,
-                };
-                let mut state = start(graph, revision, &started, now)?;
+                let mut state = start(graph, revision, started, now)?;
                 let mut commands = ready::fire_ready(graph, &mut state, now);
                 commands.extend(end::end(graph, &mut state));
                 Ok(Step { state, commands })
@@ -82,13 +69,13 @@ pub fn apply(
         Occurrence::AttemptSettled { key, settlement } => {
             attempt_settled(graph, state, key, settlement, now)
         }
-        Occurrence::Started {
+        Occurrence::Started(Started {
             run: _,
             trigger: _,
             event: _,
             input: _,
             space: _,
-        } => None,
+        }) => None,
     };
     Ok(taken.map_or_else(
         || Step {

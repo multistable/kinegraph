@@ -97,6 +97,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | key | intake | **key, of a subscription**: the name of one subscription, made from its space, kind, connection and configuration, so that upkeep that asks for it twice keeps one |
 | key | graphs | a name in a JSON object, which a path reads |
 | key | access | an identity provider's key, which signs a credential |
+| label | graphs | a node's `label`: a short name for people (document §2) |
+| label | runs | **a run's label**, said whole where both stand: a name with a text, which a run carries and by which runs are found (starts §1) |
 | layer | the workspace, in [`crates/AGENTS.md`](../../crates/AGENTS.md) | one of a context's six folders, from `api` down to `domain` |
 | layer | the program, on the [settings](settings.md) page | one of the five places that a setting's value comes from |
 | live | releases | of a revision: the one that a new run of its workflow starts from |
@@ -114,7 +116,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | pass | rehearsals | **pass, of a scenario**: its rehearsal stopped as `ended` or as `waiting`, and found no difference |
 | pass | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | what a check comes to when it judged and found no fault. A failed tool is neither a pass nor a finding |
 | port | graphs | a named output of a node: the engine's word |
-| port | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | a trait that the layers above call and `infrastructure` implements: the code's word. Both senses stay inside a context, since a layer of each context's code is named `ports`. A context's page says which it means where both stand |
+| port | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | a trait that the layers above call, and that something outside implements, an adapter of `infrastructure` or a runner of `processes`: the code's word. Both senses stay inside a context, since a layer of each context's code is named `ports`. A context's page says which it means where both stand |
 | process | graphs | a node that stays open while its work waits for events, such as a message of its own or a timer |
 | process | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | the layer `processes`: long coordination that keeps state across events. Both senses stay inside a context, since a layer of each context's code is named `processes` |
 | program | runs | a program that someone runs: a host or a worker |

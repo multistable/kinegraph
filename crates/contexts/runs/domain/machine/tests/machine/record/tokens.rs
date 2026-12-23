@@ -28,7 +28,7 @@ fn each_token_is_written_with_its_id_and_the_instant_at_which_it_was_taken() {
             settled("refund", 1, result.clone()),
             settled("refund", 1, result),
         ],
-        &seen(&[]),
+        &seen(),
     );
     let tokens = |record: &Record| -> Vec<(String, Instant, u64)> {
         (record.tokens.iter())
