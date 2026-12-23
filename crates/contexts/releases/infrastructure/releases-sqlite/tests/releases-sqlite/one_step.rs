@@ -134,6 +134,14 @@ fn of_two_kept_at_once_over_one_number_one_is_kept_and_the_other_has_moved() {
     );
 }
 
+/// What one count of `a_keep_compares_and_keeps_in_one_transaction` found: the count, the first keep's answer, the other's where it was made, and how many deployments the space then has.
+type Found = (
+    usize,
+    Option<Result<NonZeroU32, NotKept>>,
+    Option<Result<NonZeroU32, NotKept>>,
+    i64,
+);
+
 /// A keep compares and keeps in one transaction, so that a keep made from inside it lands before it or is refused, and never between the two.
 ///
 /// Scenario: for each count of `STEPS`, on a new database, an adapter keeps a deployment over none in one space; once its connection has run that many of SQLite's steps, another adapter, through a connection of its own that waits for no lock, keeps another deployment over none in the same space, from inside the first's keep, and its answer is kept beside the count.
@@ -202,11 +210,3 @@ fn a_keep_compares_and_keeps_in_one_transaction() {
         "STEPS ends before the keep's last step: raise it"
     );
 }
-
-/// What one count of `a_keep_compares_and_keeps_in_one_transaction` found: the count, the first keep's answer, the other's where it was made, and how many deployments the space then has.
-type Found = (
-    usize,
-    Option<Result<NonZeroU32, NotKept>>,
-    Option<Result<NonZeroU32, NotKept>>,
-    i64,
-);
