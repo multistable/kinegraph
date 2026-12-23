@@ -13,6 +13,7 @@
 
 ## Map
 
+- `ports/kept-runs`: the port by which runs keeps the runs of each space, a start with its key and a run's record as the texts of its parts, written in order; the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
 - `domain/machine`: the machine's pure core: how a start is judged before it becomes a `started` (starts §2); `apply`, the step (machine §1, §5.1, §5.2, §5.3, §5.5, §5.10), an effect's attempts among it; the values that a run reads and its output (document §4, §6); what a node's join comes to, the state of an edge, and how a firing's phase moves (foundations §2.2, §2.3); the keys that it makes (machine §4); and a run's record, worked out after each step (record §1, §2). Its rules are [its own hub](domain/machine/AGENTS.md)'s.
 
 ## Language

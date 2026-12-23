@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What keeps the runs of each space: what runs asks of its store, to find the run that a start's key names, to keep a start, to write a run's record, and to answer `read` (starts §2, §3; record §1, §7; API §7.1).
+//!
+//! A start is kept all of it or none of it: its key where it has one, the `started` that it was judged to, the digest of the revision that the run runs, and the record's first write. A key names at most one run of its workflow in its space, for as long as the run's record is kept (starts §3): of starts kept at once with one key for one workflow in a space, one is kept, and each other is answered with the run that the key names, [`Keep::Named`], and nothing of it is kept. A key has no bound but the body's (starts §3), so an adapter keeps a key of any length.
+//!
+//! A run's record is kept as the texts of its parts, each a [`PartText`], and read back as those texts, byte for byte: what keeps them reads no member of a text, and knows no kind of part by its name, so a part of a kind that a later build writes is kept and given back as any other. A write is ordered (record §1, law R1): each part is kept where its `changed` is greater than the one held under its kind and its key, or where none is held, and the record's number becomes the greater of the two. So a write that arrives late, twice, or after one that was lost changes nothing that a later write made. The write that ends the run is its last (law R4): one numbered past it is [`NotKept::Ended`], and one that is not changes nothing and is answered as made.
+//!
+//! Beside the texts, an adapter keeps only what a call of the port reads: the record's number, the key, the revision's digest, and that the run ended. The start's `started` is kept for the runner that goes on from it, and the write that ends the run takes it away, so that nothing that a run goes on from outlives it (local §5, record §4); the start's key stays. No call of this port reads either back, so [`suite`] holds neither.
+//!
+//! Each adapter passes [`suite`], which it is handed empty. Three things an adapter holds in its own tests, since [`suite`] cannot: its [`NotRead::Unavailable`] and [`NotKept::Unavailable`], since only it can make its store stop; its [`NotRead::Unreadable`] and [`NotKept::Unreadable`], since only it can plant in its store what it cannot read; and, against its store with two connections, that of two starts at once with one key, one is kept, since [`suite`] awaits each start before the next. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
+
+mod suite;
+
+use std::future::Future;
+use std::num::NonZeroU64;
+
+use access::Space;
+use graphs::{Digest, WorkflowName};
+use runs::record::{PartText, RecordWrite};
+use runs::{Instant, Occurrence, RunId, StartKey};
+
+pub use suite::{Broken, Clause, suite};
+
+/// What keeps the runs of each space: each start with its key, and each run's record.
+pub trait KeptRuns {
+    /// Returns the run that `key` names among the starts of `workflow` kept in `space`, or none where no start of that workflow was kept there with that key (starts §2, §3). A run that ended is named still.
+    fn named(
+        &self,
+        space: &Space,
+        workflow: &WorkflowName,
+        key: &StartKey,
+    ) -> impl Future<Output = Result<Option<RunId>, NotRead>> + Send;
+
+    /// Keeps `start` in `space`, all of it or none of it, where its key, if it has one, names no run of its workflow in the space, and answers [`Keep::Kept`]. Where the key names one, it keeps nothing of the start and answers that run, [`Keep::Named`].
+    ///
+    /// Finding the run that the key names and keeping are one step: of starts kept at once with one key, one is kept and each other is named. Each adapter holds this in its own tests, as the crate's head says, since [`suite`] cannot.
+    ///
+    /// # Errors
+    ///
+    /// [`NotKept::Unavailable`] where the store did not serve the call, and [`NotKept::Unreadable`] where what it holds, of what the start reads, cannot be read back as it was kept. In each, nothing of the start is kept. A start is never answered [`NotKept::NoRun`] or [`NotKept::Ended`].
+    fn start(
+        &self,
+        space: &Space,
+        start: &KeptStart,
+    ) -> impl Future<Output = Result<Keep, NotKept>> + Send;
+
+    /// Returns the record of `run` in `space`, or none where no run of that id is kept in the space: its number, and each part whose `changed` is greater than `after`, or each part where `after` is none, in the order of their kinds, and then of their places, each compared byte by byte. Where `after` is not below the number, it holds no part.
+    fn parts(
+        &self,
+        space: &Space,
+        run: &RunId,
+        after: Option<NonZeroU64>,
+    ) -> impl Future<Output = Result<Option<KeptParts>, NotRead>> + Send;
+
+    /// Writes `write` of the record of `run` in `space`, all of it or none of it: each part where its `changed` is greater than the one held under its kind and its key, or where none is held, with its place and its text; and the record's number becomes the greater of the two. Where `write` ends the run, the run is ended, and the start's `started` is taken away.
+    ///
+    /// A write numbered no further than one that ended the run changes nothing and is answered as made.
+    ///
+    /// # Errors
+    ///
+    /// [`NotKept::NoRun`] where no run of that id is kept in the space; [`NotKept::Ended`] where a write that ended the run was made and `write` is numbered past it; [`NotKept::Unavailable`] and [`NotKept::Unreadable`] as for [`KeptRuns::start`]. In each, nothing of the write is kept.
+    fn write(
+        &self,
+        space: &Space,
+        run: &RunId,
+        write: &RecordWrite,
+    ) -> impl Future<Output = Result<(), NotKept>> + Send;
+}
+
+/// A start that was judged, as it is to be kept (starts §2).
+#[derive(Clone, Debug, PartialEq)]
+pub struct KeptStart {
+    /// The run's id, which the server made for the start.
+    pub run: RunId,
+    /// The workflow that the run is of.
+    pub workflow: WorkflowName,
+    /// The start's key, where it has one (starts §3).
+    pub key: Option<StartKey>,
+    /// The digest of the revision that the run runs: its workflow's live one, by which the start was judged (deployments §1).
+    pub revision: Digest,
+    /// The `started` that the start was judged to, whole: the run's first occurrence (starts §2, machine §2).
+    pub started: Occurrence,
+    /// The instant at which the start was taken.
+    pub at: Instant,
+    /// The record's first write: numbered 1, of the run's own fields, `pending` (record §1).
+    pub record: RecordWrite,
+}
+
+/// What a start's keeping answers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Keep {
+    /// The start is kept, all of it.
+    Kept,
+    /// The start's key names this run of its workflow in its space, and nothing of the start is kept (starts §3).
+    Named(RunId),
+}
+
+/// A run's record as it is kept, or what changed in it after a number (record §7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeptParts {
+    /// The record's number.
+    pub number: NonZeroU64,
+    /// The parts, in the order of their kinds, and then of their places, each compared byte by byte.
+    pub parts: Vec<PartText>,
+}
+
+/// Why nothing is read of what is kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotRead {
+    /// What keeps the runs did not serve the call, for any cause but the one that [`NotRead::Unreadable`] names: it did not answer, it answered that it cannot for now, or it failed the call. Nothing is known of what it holds.
+    Unavailable,
+    /// What keeps the runs answered, and what it holds cannot be read back as it was kept: a value, a row, or the store's own structure, such as a table that is gone or a damaged page. Nothing that it gave is taken, and asking again is answered the same until what it holds is mended.
+    Unreadable,
+}
+
+/// Why a start or a write is not kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotKept {
+    /// No run of that id is kept in the space: a write's alone.
+    NoRun,
+    /// A write that ended the run was made, and this one is numbered past it: a write's alone (record law R4).
+    Ended,
+    /// What keeps the runs did not serve the call, as [`NotRead::Unavailable`] says of a read.
+    Unavailable,
+    /// What keeps the runs answered, and what it holds, of what the call reads, cannot be read back as it was kept, as [`NotRead::Unreadable`] says of a read.
+    Unreadable,
+}
