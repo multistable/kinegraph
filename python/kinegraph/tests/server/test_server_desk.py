@@ -6,7 +6,9 @@ fault fails as the server stops; these tests serve it by hand and stop it, and r
 it fails with. Two have no twin, as they hold what only this server does: it judges a reply as it
 writes it, so its stop waits for each request to be answered before it reads the faults, for its
 longest hold at most, where Rust's server judges a reply's bytes before it holds them, and its
-stop joins the thread of each connection.
+stop joins the thread of each connection. Nor has the test of `by_call`, the aid of `jobs.py` that
+gives the server its replies by the call's name, which Rust's server holds itself; it stands here
+as it holds what the server says of a call that it has no reply for.
 """
 
 import http.client
@@ -30,6 +32,7 @@ from desk import (
     problem,
     serving,
 )
+from jobs import by_call
 from pydantic import JsonValue
 
 from kinegraph.runs.calls import BeatReply, BeatVerdict
@@ -337,6 +340,41 @@ def test_the_test_server_fails_its_test_when_a_call_is_given_no_reply() -> None:
 
     with pytest.raises(pytest.fail.Exception) as failed:
         next(made, None)
+    assert str(failed.value) == FAILED + "`beat` was asked, and no reply was given"
+
+
+@pytest.mark.parametrize(
+    ("replies", "beats"),
+    [
+        pytest.param({"take": [GO_ON], "beat": [GO_ON]}, 2, id="a-call-whose-replies-ran-out"),
+        pytest.param({"take": [GO_ON]}, 1, id="a-call-given-no-replies"),
+    ],
+)
+def test_the_test_server_fails_its_test_when_by_call_has_no_reply_for_a_call(
+    replies: dict[str, list[Reply]], beats: int
+) -> None:
+    """A call that `by_call` has no reply left for is given none, and fails the test.
+
+    Scenario: the test server answers each call by its name, with a reply to `take` and one to
+    `beat`, and is asked two beats; or with a reply to `take` alone, and is asked one beat, a call
+    that it was given no reply for.
+
+    Expected behavior:
+    - the beats before the last are answered `200`;
+    - the last beat's connection is closed with nothing written;
+    - the test fails as the server stops, saying that the beat was asked and no reply was given.
+    """
+    made = serving(None)
+    desk = next(made)
+    desk.replies += by_call(**replies)
+
+    answered_before = [posted(desk, "beat", BEAT_BODY) for _ in range(beats - 1)]
+    with pytest.raises(http.client.RemoteDisconnected):
+        posted(desk, "beat", BEAT_BODY)
+
+    with pytest.raises(pytest.fail.Exception) as failed:
+        next(made, None)
+    assert answered_before == [HTTPStatus.OK] * (beats - 1)
     assert str(failed.value) == FAILED + "`beat` was asked, and no reply was given"
 
 
