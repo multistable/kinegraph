@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
-from desk import BEAT, PROBLEM, Desk, Reply, answered, called, problem
+from desk import BEAT, PROBLEM, Desk, Reply, answered, called, problem, unanswered
 from pydantic import JsonValue
 
 # When the test server was asked each call that `by_call` answers, in order.
@@ -84,11 +84,15 @@ def jobs(*handed: JsonValue) -> Reply:
 
 
 def by_call(**replies: list[Reply]) -> list[Reply]:
-    """Returns the test server's replies that answer each call with the next reply given for it."""
+    """Returns the test server's replies that answer each call with the next reply given for it.
+
+    A call that has no reply left is given none, as the test server gives none where it has none.
+    """
 
     def reply(clerk: BaseHTTPRequestHandler) -> None:
         ASKED_AT.append(time.monotonic())
-        replies[called(clerk.path)].pop(0)(clerk)
+        given = replies.get(called(clerk.path), [])
+        (given.pop(0) if given else unanswered)(clerk)
 
     return [reply] * sum(len(given) for given in replies.values())
 

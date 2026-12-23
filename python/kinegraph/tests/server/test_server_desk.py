@@ -320,6 +320,26 @@ def test_the_test_server_fails_its_test_when_asked_no_call() -> None:
         next(made, None)
 
 
+def test_the_test_server_fails_its_test_when_a_call_is_given_no_reply() -> None:
+    """A call that its test gave no reply for is dropped, and fails the test.
+
+    Scenario: the test server is given no reply, and is asked a beat.
+
+    Expected behavior:
+    - the connection is closed with nothing written;
+    - the test fails as the server stops, saying that the beat was asked and no reply was given.
+    """
+    made = serving(None)
+    desk = next(made)
+
+    with pytest.raises(http.client.RemoteDisconnected):
+        posted(desk, "beat", BEAT_BODY)
+
+    with pytest.raises(pytest.fail.Exception) as failed:
+        next(made, None)
+    assert str(failed.value) == FAILED + "`beat` was asked, and no reply was given"
+
+
 def test_the_test_server_fails_its_test_when_it_cannot_judge(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
