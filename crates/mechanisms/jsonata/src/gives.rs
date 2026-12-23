@@ -6,12 +6,11 @@ use std::iter;
 use std::sync::Arc;
 
 use jsonata_core::ast::{AstNode, BinaryOp, PathStep, Stage, UnaryOp};
-use jsonata_core::evaluator::Evaluator;
-use jsonata_core::value::JValue;
 use serde_json::Value;
 
 use crate::path::{Step, index, plain};
 use crate::read::{Read, Within};
+use crate::signature::Signature;
 use crate::tree::{bound_by, inside};
 
 /// What an expression gives, by the form of its tree. Each case holds what it is worked
@@ -236,13 +235,11 @@ impl Walk {
         nodes.into_iter().map(|node| self.gives(node, at)).collect()
     }
 
-    /// Returns whether `name` is of one of `JSONata`'s functions, as `jsonata-core`
-    /// evaluates a name that nothing binds, where the expression binds no name of it.
+    /// Returns whether `name` is of one of `JSONata`'s functions that an expression may name,
+    /// as its signature says, where the expression binds no name of it. A function that an
+    /// expression never names is refused before what it gives is worked out.
     fn function(&self, name: &str) -> bool {
-        !self.binds(name)
-            && Evaluator::new()
-                .evaluate(&AstNode::Variable(name.to_owned()), &JValue::Null)
-                .is_ok_and(|value| value.is_builtin())
+        !self.binds(name) && Signature::of(name).is_some()
     }
 
     /// Returns what `lhs` and `rhs`, joined by `op`, give, evaluated at `at`.
