@@ -182,7 +182,7 @@ const STEPS: [(&str, &str, &str, &str); 40] = [
     ("abs", "n", "m", ""),
     ("base64decode", "b64", "b64b", ""),
     ("base64encode", "text", "p", ""),
-    ("boolean", "text", "zero", ""),
+    ("boolean", "zero", "text", ""),
     ("ceil", "n", "m", ""),
     ("clone", "o", "o2", ""),
     ("contains", "text", "p", "\"l\""),
@@ -201,7 +201,7 @@ const STEPS: [(&str, &str, &str, &str); 40] = [
     ("lookup", "o", "o2", "\"x\""),
     ("lowercase", "up", "text", ""),
     ("match", "text", "p", "/[bl]/"),
-    ("not", "text", "zero", ""),
+    ("not", "zero", "text", ""),
     ("number", "digits", "n", ""),
     ("pad", "text", "p", "8"),
     ("parseInteger", "digits", "digits2", "\"#0\""),
@@ -229,11 +229,16 @@ const STEPS: [(&str, &str, &str, &str); 40] = [
 /// Scenario: over an input of texts, numbers and objects, each of `JSONata`'s functions whose
 /// first place is marked `-`, which [`STEPS`] lists, is written as a step after a value, once
 /// with the arguments after the first and once with every argument from the first, the first
-/// written with `$$`; and each is written again as a call of what it should work on.
-/// `$toMillis` is written with one argument alone, so only with every argument.
+/// written with `$$`; and each is written again as a call of what it should work on, and as a
+/// call of the whole. `$toMillis` is written with one argument alone, so only with every
+/// argument.
 ///
 /// Expected behavior:
 /// - [`STEPS`] lists each function whose first place is marked `-`, and no other;
+/// - for each, the call over the whole fails or gives other than the call over the step's
+///   value, and the call over its first argument gives other than the call over the step's
+///   value, so that each pair below tells a call that took the whole, or the step's value in
+///   place of its first argument, from one that did not;
 /// - each step with the arguments after the first gives what the call over the step's value
 ///   gives;
 /// - each step with every argument from the first gives what the call over its first argument
@@ -260,7 +265,7 @@ fn a_call_written_as_a_step_works_on_its_value_or_on_its_first_argument_and_neve
         "zero": 0,
         "csv": "a,b",
         "o": {"x": 1, "y": 0},
-        "o2": {"x": 2, "w": 0}
+        "o2": {"x": 0, "w": 2}
     }});
     let marked = Signature::all()
         .iter()
@@ -269,11 +274,18 @@ fn a_call_written_as_a_step_works_on_its_value_or_on_its_first_argument_and_neve
         STEPS.map(|(function, _, _, _)| function).to_vec(),
         marked.map(Signature::name).collect::<Vec<_>>()
     );
-    let value = |text: &str| {
-        let expression = Expression::parse(text, BOUNDS).unwrap();
-        expression.evaluate(&input).unwrap()
-    };
+    let evaluated = |text: &str| Expression::parse(text, BOUNDS).unwrap().evaluate(&input);
+    let value = |text: &str| evaluated(text).unwrap();
     for (function, at, first, after) in STEPS {
+        let over_value = value(&format!("${function}(input.{at}{})", rest(after)));
+        let over_whole = evaluated(&format!("${function}($${})", rest(after)));
+        let over_first = value(&format!("${function}(input.{first}{})", rest(after)));
+        assert_ne!(
+            over_whole,
+            Ok(over_value.clone()),
+            "{function} over the whole"
+        );
+        assert_ne!(over_first, over_value, "{function} over its first argument");
         let mut pairs = vec![(
             format!("input.{at}.${function}($$.input.{first}{})", rest(after)),
             format!("${function}(input.{first}{})", rest(after)),
