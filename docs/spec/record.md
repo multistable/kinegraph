@@ -54,7 +54,7 @@ A record holds every firing of the run, each by its node and its tag:
 | `error` | where the firing failed: its error ([errors](errors.md) §1) |
 | `attempts` | the attempts at its work (§2.3) |
 | `turns` | for a process that takes turns: how many it has taken |
-| `turn_totals` | for a process that takes turns: `settled`, how many of its turns have settled; and over those turns, `attempts`, how many attempts were made at them, `jobs` and `approvals`, how many of each they asked for, and `input_tokens` and `output_tokens`, each summed over those of them that asked a model (§2.8) |
+| `turn_totals` | for a process that takes turns: `settled`, how many of its turns have settled; and over those turns, `attempts`, how many attempts were made at them, `jobs` and `approvals`, how many of each they asked for, and `input_tokens` and `output_tokens`, each summed over those of them whose result held `model` (§2.8) |
 | `called_run` | for a call: the id of the run that it started |
 | `started_at`, `ended_at` | the instants at which the firing started and settled |
 | `changed` | the record's number at the write that last changed the firing |
@@ -169,7 +169,7 @@ A turn of a process leaves a *summary* when it settles. The runner writes it aft
 | `attempt` | the number of the attempt that settled it |
 | `error_type` | where an attempt at it failed: the error type of the last that did ([errors](errors.md) §1) |
 | `jobs`, `approvals` | how many jobs and how many approvals it asked for (machine §5.11) |
-| `model` | where the turn asked a model, what its result said of that asking (worker §3). `name`: the model's name, as the reply gave it, left out where the reply named none. `input_tokens`, `output_tokens`: the tokens of the reply. `reply`: the word that the turn's kind states for how the reply ended, such as one of `agent@1`'s four ([agent](agent.md) §3) |
+| `model` | where the turn's result held `model`, what it said of the turn's asking of a model (worker §3). `name`: the model's name, as the reply gave it, left out where the reply named none. `input_tokens`, `output_tokens`: the tokens of the reply. `reply`: the word that the turn's kind states for how the reply ended, such as one of `agent@1`'s four ([agent](agent.md) §3) |
 | `changed` | the record's number at the write that added it |
 
 ## 3. Who wrote the status
