@@ -11,7 +11,6 @@ stop joins the thread of each connection.
 
 import http.client
 import json
-import re
 import threading
 import time
 from collections.abc import Callable
@@ -63,6 +62,9 @@ WITHIN = 2.0
 
 # A beat's body, as the worker asks it.
 BEAT_BODY: JsonValue = {"protocol": 1, "key": "k1", "attempt": 1}
+
+# What the test server says before its faults, where it fails a test.
+FAILED = "the test server was asked or answered out of its schemas: "
 
 
 def asked_aside(desk: Desk) -> Callable[[], tuple[int, float]]:
@@ -180,12 +182,9 @@ def test_the_test_server_fails_its_test_with_a_reply_held_past_its_longest_hold(
     asked = desk.asked[0].at
     assert status == HTTPStatus.OK
     assert answered_at >= asked + longest, f"answered {answered_at - asked} s after it was asked"
-    with pytest.raises(pytest.fail.Exception, match=re.escape(said)):
+    with pytest.raises(pytest.fail.Exception) as failed:
         next(made, None)
-
-
-# What the test server says before its faults, where it fails a test.
-FAILED = "the test server was asked or answered out of its schemas: "
+    assert str(failed.value) == FAILED + said
 
 
 def test_the_test_server_judges_a_reply_that_it_held_before_it_reads_its_faults() -> None:

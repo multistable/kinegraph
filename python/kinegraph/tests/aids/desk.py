@@ -62,6 +62,11 @@ CALLS = {
 }
 
 
+def called(path: str) -> str:
+    """Returns the name of the call asked at an address: the last step of the address."""
+    return path.rsplit("/", 1)[1]
+
+
 @dataclass(frozen=True)
 class Asked:
     """A request that the test server was sent: its address, its headers, its body and when."""
@@ -74,8 +79,8 @@ class Asked:
 
     @property
     def name(self) -> str:
-        """Returns the name of the call asked: the last step of its address."""
-        return self.path.rsplit("/", 1)[1]
+        """Returns the name of the call asked."""
+        return called(self.path)
 
 
 class Desk(ThreadingHTTPServer):
@@ -348,7 +353,7 @@ def after(call: str, times: int, reply: Reply) -> Reply:
                 lambda: desk.stopping or desk.asked_of(call) >= times, desk.longest_hold
             )
             if not came:
-                name, seen = clerk.path.rsplit("/", 1)[1], desk.asked_of(call)
+                name, seen = called(clerk.path), desk.asked_of(call)
                 desk.faults.append(
                     f"the reply to `{name}` was held for `{call}` asked {times} times, "
                     f"and it was asked {seen}"
@@ -372,7 +377,7 @@ def held(reply: Reply) -> Reply:
             desk.holds += 1
             desk.changed.notify_all()
             if not desk.changed.wait_for(lambda: desk.stopping, desk.longest_hold):
-                name = clerk.path.rsplit("/", 1)[1]
+                name = called(clerk.path)
                 desk.faults.append(
                     f"the reply to `{name}` was held for the server's stop, which did not come"
                 )
