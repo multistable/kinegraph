@@ -13,7 +13,7 @@ const API: &str = include_str!("../../../../../docs/spec/api.md");
 /// A reason as one side states it: its name, status, class, who answers it and the keys of its details.
 type Stated = (String, u16, String, String, Vec<String>);
 
-/// Returns the rows of the table of reasons that `page` holds, each as the reason it states, or none where a row has another form.
+/// Returns the rows of the table of reasons that `page` holds, each as the reason it states, or none where a row has another form. A key of details that a cell quotes again, as a sentence about it does, is one key, at its first quoting.
 fn tabled(page: &str) -> Option<Vec<Stated>> {
     let rows = table(page, "| Reason | Status | Class |")?;
     rows.iter()
@@ -30,7 +30,12 @@ fn tabled(page: &str) -> Option<Vec<Stated>> {
                 quoted(details)
                     .into_iter()
                     .filter(|quoted| !VALUES.contains(&quoted.as_str()))
-                    .collect(),
+                    .fold(Vec::new(), |mut keys, key| {
+                        if !keys.contains(&key) {
+                            keys.push(key);
+                        }
+                        keys
+                    }),
             ))
         })
         .collect()
