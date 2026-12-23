@@ -84,3 +84,55 @@ fn an_adapter_that_does_not_answer_is_caught() {
         Some(Err(Broken::Unavailable(Clause::Empty)))
     );
 }
+
+/// An adapter that holds what it cannot read breaks the first clause as unreadable.
+///
+/// Scenario: the suite is run over an adapter that answers that what it keeps cannot be read at every call.
+///
+/// Expected behavior:
+/// - it breaks `Empty` as unreadable.
+#[test]
+fn an_adapter_that_cannot_read_what_it_keeps_is_caught() {
+    let (space, other) = spaces();
+
+    assert_eq!(
+        at_once(suite(&Keeping::with(Fault::Unreadable), &space, &other)),
+        Some(Err(Broken::Unreadable(Clause::Empty)))
+    );
+}
+
+/// An adapter whose keeps alone answer that it is unavailable breaks the clause of the numbers as unavailable.
+///
+/// Scenario: the suite is run over an adapter that reads as it should and answers that it is unavailable at every keep.
+///
+/// Expected behavior:
+/// - it breaks `Numbered` as unavailable.
+#[test]
+fn an_adapter_whose_keeps_are_unavailable_is_caught() {
+    let (space, other) = spaces();
+
+    assert_eq!(
+        at_once(suite(
+            &Keeping::with(Fault::KeepUnavailable),
+            &space,
+            &other
+        )),
+        Some(Err(Broken::Unavailable(Clause::Numbered)))
+    );
+}
+
+/// An adapter whose keeps alone answer that what they read cannot be read breaks the clause of the numbers as unreadable.
+///
+/// Scenario: the suite is run over an adapter that reads as it should and answers that what a keep reads cannot be read at every keep.
+///
+/// Expected behavior:
+/// - it breaks `Numbered` as unreadable.
+#[test]
+fn an_adapter_whose_keeps_cannot_read_is_caught() {
+    let (space, other) = spaces();
+
+    assert_eq!(
+        at_once(suite(&Keeping::with(Fault::KeepUnreadable), &space, &other)),
+        Some(Err(Broken::Unreadable(Clause::Numbered)))
+    );
+}

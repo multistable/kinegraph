@@ -4,6 +4,7 @@
 //! A refusal is written with `stage` and `reasons`, by the names that the deployments page gives both. Each reason holds `reason`, its name, and `workflows`, the names of those that it is about, a list that is empty where it is about none, or about a document that states no name that can be read; `kind`, where it is about a manifest; and `finding`, where the check made it (API §7.2). A refusal is one case for each stage, and each case holds that stage's own reasons, a closed sum of its own, as §8 lists them: so no refusal holds a reason of another stage. How many reasons a refusal holds, and how many workflows each reason names, the schema states and the writer keeps. A deployment that is refused is the problem `deployment_refused`, whose `details` are its refusal. Their names in a schema carry the context's word, `Deployment`, since they stand beside the server's own reasons there.
 
 use graphs::{Finding, KindAndVersion, WorkflowName};
+use own_members::own_members_only;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -35,10 +36,10 @@ pub enum Refusal {
     },
 }
 
-/// A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4).
+/// A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4). The schema of each reason refuses a member that only another reason holds, so that a `name_twice` with a `kind` does not pass.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "reason", rename_all = "snake_case")]
-#[schemars(rename = "DeploymentGivenReason")]
+#[schemars(rename = "DeploymentGivenReason", transform = own_members_only)]
 pub enum GivenReason {
     /// `name_twice`, item 1 of deployments §8: "two of the workflows that it states have one name".
     #[schemars(title = "DeploymentNameTwice")]
@@ -77,10 +78,10 @@ pub enum GivenReason {
     },
 }
 
-/// A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6).
+/// A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6). The schema of each reason refuses a member that only another reason holds, so that a `placeholder` with a `finding` does not pass.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "reason", rename_all = "snake_case")]
-#[schemars(rename = "DeploymentAloneReason")]
+#[schemars(rename = "DeploymentAloneReason", transform = own_members_only)]
 pub enum AloneReason {
     /// `document_refused`, item 5 of deployments §8: "a document that the check refuses, with the check's findings as the reasons": one reason for each finding.
     #[schemars(title = "DeploymentDocumentRefused")]

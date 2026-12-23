@@ -35,4 +35,4 @@ whoami.workspace = true
 # by its SHA-256 as the settings will write it.
 [dev-dependencies]
 sha2.workspace = true
-tokio = { version = "1.54.1", default-features = false, features = ["rt", "time"] }
+tokio.workspace = true

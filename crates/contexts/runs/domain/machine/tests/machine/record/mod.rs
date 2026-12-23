@@ -58,16 +58,16 @@ pub(super) fn recorded(
 ) -> Vec<(Step, Record)> {
     let mut state = None;
     let mut record: Option<Record> = None;
-    let mut made = Vec::new();
+    let mut written = Vec::new();
     for (hours, occurrence) in (0..).zip(occurrences) {
         let at = hour(hours);
         let step = step_at(graph, state.as_ref(), occurrence, at).unwrap();
         let after = record_after(record.as_ref(), graph, occurrence, at, &step, seen);
         state = Some(step.state.clone());
         record = Some(after.clone());
-        made.push((step, after));
+        written.push((step, after));
     }
-    made
+    written
 }
 
 /// Returns the records alone of what [`recorded`] gives.
@@ -168,7 +168,7 @@ impl Definitions {
 #[test]
 fn a_part_that_a_step_changed_has_the_record_s_next_number() {
     let graph = refunds(&json!({}));
-    let made = records(
+    let written = records(
         &graph,
         &[
             started("start", json!({})),
@@ -199,8 +199,8 @@ fn a_part_that_a_step_changed_has_the_record_s_next_number() {
         .zip(numbers)
         .collect()
     };
-    assert_eq!(made[0].number.get(), 1);
-    assert_eq!(changed(&made[0]), at([1, 1, 1, 1, 1]));
-    assert_eq!(made[1].number.get(), 2);
-    assert_eq!(changed(&made[1]), at([1, 1, 2, 1, 1]));
+    assert_eq!(written[0].number.get(), 1);
+    assert_eq!(changed(&written[0]), at([1, 1, 1, 1, 1]));
+    assert_eq!(written[1].number.get(), 2);
+    assert_eq!(changed(&written[1]), at([1, 1, 2, 1, 1]));
 }

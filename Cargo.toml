@@ -34,6 +34,7 @@ members = [
     "crates/utils/listen",
     "crates/utils/nesting",
     "crates/utils/number",
+    "crates/utils/own-members",
     "crates/utils/pointer",
     "crates/utils/sqlite",
     "crates/utils/ui-files",
@@ -83,6 +84,7 @@ machine = { package = "kinegraph-machine", path = "crates/contexts/runs/domain/m
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
 number = { package = "kinegraph-number", path = "crates/utils/number" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
+own-members = { package = "kinegraph-own-members", path = "crates/utils/own-members" }
 pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predicate" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
@@ -113,7 +115,8 @@ hyper = { version = "1.13.0", default-features = false, features = ["client", "h
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
 # A whole body to send, and a reply's body read whole.
 http-body-util = { version = "0.1.5", default-features = false }
-# The runtime that the worker's author owns: sockets and time, and a task for each connection.
+# The runtime: sockets and time, and a task for each connection. The worker's
+# author owns it in the SDK, and the program in the server.
 tokio = { version = "1.54.1", default-features = false, features = ["net", "rt", "time"] }
 # TLS over tokio's socket, on rustls.
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }

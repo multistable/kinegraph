@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """A problem: the body of a reply that refuses (API §4).
 
-The model is for reading a problem that a server wrote.
+The model is for reading a problem that a server wrote. A member that a reason's schema refuses
+stands here as a member that may hold any value: no server writes one. A value that holds one is
+read with it and written back with it, though the schema refuses it there.
 
 Written from `contracts/schemas/problem.v1.json`, and never by hand, by:
 
@@ -199,6 +201,7 @@ class DeploymentPlaceholder(Model):
         Field(max_length=1, min_length=1),
     ]
     """The workflow that the document names: the schema states exactly one, and the writer keeps it."""
+    finding: JsonValue | None = None
 
 
 class DeploymentCalleeNotLive(Model):
@@ -341,6 +344,8 @@ class DeploymentNameTwice(Model):
         Field(max_length=1, min_length=1),
     ]
     """The name that two of the workflows have: the schema states exactly one, and the writer keeps it."""
+    kind: JsonValue | None = None
+    finding: JsonValue | None = None
 
 
 class DeploymentDigestUnknown(Model):
@@ -352,6 +357,8 @@ class DeploymentDigestUnknown(Model):
         Field(max_length=1, min_length=1),
     ]
     """The workflow that is stated so: the schema states exactly one, and the writer keeps it."""
+    kind: JsonValue | None = None
+    finding: JsonValue | None = None
 
 
 class DeploymentManifestUnasked(Model):
@@ -370,6 +377,7 @@ class DeploymentManifestUnasked(Model):
         ),
     ]
     """The manifest's kind with its version, as a node writes them."""
+    finding: JsonValue | None = None
 
 
 class DeploymentManifestRefused(Model):

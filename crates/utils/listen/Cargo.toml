@@ -21,9 +21,10 @@ workspace = true
 
 # hyper's HTTP/1.1 server serves a connection over a tokio stream, and
 # `hyper-util` gives it the stream and the timer. Of tokio: `rt` for a task for
-# each connection, `net` for the listener, `sync` for the bound on connections
-# and the phase, `time` for the bounds on time. The program gives the runtime.
+# each connection, `net` for the listener and `time` for the bounds on time, as
+# the workspace gives them, and `sync` beside them, for the bound on connections
+# and the phase. The program gives the runtime.
 [dependencies]
 hyper = { version = "1.12.0", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
-tokio = { version = "1.54.1", default-features = false, features = ["net", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["sync"] }

@@ -21,7 +21,7 @@ use crate::{settled, started};
 fn each_token_is_written_with_its_id_and_the_instant_at_which_it_was_taken() {
     let graph = refunds(&json!({}));
     let result = Settlement::Result(json!({"refund_id": "x1"}));
-    let made = records(
+    let written = records(
         &graph,
         &[
             started("start", json!({})),
@@ -36,15 +36,15 @@ fn each_token_is_written_with_its_id_and_the_instant_at_which_it_was_taken() {
             .collect()
     };
     let first = (r#"[["start",[]],"main"]"#.to_owned(), hour(0), 1);
-    assert_eq!(tokens(&made[0]), std::slice::from_ref(&first));
+    assert_eq!(tokens(&written[0]), std::slice::from_ref(&first));
     assert_eq!(
-        tokens(&made[1]),
+        tokens(&written[1]),
         [
             first,
             (r#"[["refund",[]],"main"]"#.to_owned(), hour(1), 2),
             (r#"[["after",[]],"main"]"#.to_owned(), hour(1), 2),
         ]
     );
-    assert_eq!(made[1].tokens[..1], made[0].tokens[..]);
-    assert_eq!(made[2].tokens, made[1].tokens);
+    assert_eq!(written[1].tokens[..1], written[0].tokens[..]);
+    assert_eq!(written[2].tokens, written[1].tokens);
 }

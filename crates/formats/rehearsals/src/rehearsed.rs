@@ -4,8 +4,9 @@
 //! Of the four ways in which a rehearsal stops, this build writes three: `waiting` comes with the first node that leaves a run live with nothing due, since every timer and every attempt that this build carries out is due at an instant. `arrivals`, what each arrival's call would have been answered, comes with the first arrival that the machine takes. Of the expectations, a difference of `status` and of an entry of `tokens` is written; one of an entry of `receipts` comes with the first message edge. The types are written, never read here.
 
 use graphs::Name;
+use own_members::own_members_only;
 use pointer::Pointer;
-use runs::record::{Record, own_members_only};
+use runs::record::Record;
 use runs::{StartRefusal, Status};
 use schemars::JsonSchema;
 use serde::Serialize;

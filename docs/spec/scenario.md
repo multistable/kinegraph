@@ -75,7 +75,9 @@ An approval node's approval is answered by an arrival (§3). The machine does ev
 
 Attempt 1 takes the list's first answer, attempt 2 its second, and an attempt past the list's end takes its last. An attempt's number never repeats for a job (machine §4), so a held firing that is run again goes on down the list. Each attempt is answered at the instant from which it may start, so a wait before another attempt passes on the held clock, and the work itself takes no time.
 
-A stand-in may give, by its `type`, one of the errors that the engine, the worker's library and a provider make ([errors](errors.md) §3.1). A scenario is refused where a stand-in's `error` names an error type that an attempt of its node cannot fail with, or holds details that do not pass (errors §5). A rehearsal has no worker to lose and no deadline to pass, so it shows such a failure only where the scenario says it.
+A stand-in may give, by its `type`, one of the errors that the engine, the worker's library and a provider make ([errors](errors.md) §3.1). A rehearsal has no worker to lose and no deadline to pass, so it shows such a failure only where the scenario says it. An `error` of a type with which the engine or a runner fails an attempt (machine §2) settles the attempt as a failure that the engine made, which the machine takes as it stands. Any other settles it as a failure that a worker gave, which the machine validates (errors §4).
+
+A scenario is refused where a stand-in's `error` names an error type that an attempt of its node cannot fail with, or holds details that do not pass (errors §5). It is refused also where an `error` that settles as one that the engine made does not say of another attempt what its type's row says (errors §3.1): `retryable` as the row has it, and no `retry_after_seconds`. The row of `failure.violated` alone leaves both to the failure, and a stand-in of that type may say either and name a wait.
 
 **A process's stand-in and a call's** is the field `emits`, a list. Each of its entries is an object:
 
@@ -152,7 +154,7 @@ A scenario with no `expect` has no difference to find. It is rehearsed to see wh
 1. no value can be read from its file, as the check reads one (§1, [bounds](bounds.md) §1), and then the refusal carries the check's findings of the file; or it is not the object that §1 states, or a field holds what this page does not allow there;
 2. its document cannot be read, or the check refuses it, and then the refusal carries the check's findings;
 3. it names no trigger where the document has several, or one that the document does not have;
-4. a stand-in is for a node that the document does not have, or for one that takes none; is an effect's where its node stays open, or the other way round; names a port that the node does not have; or holds a payload that does not pass its port's schema, or an `error` that names an error type that an attempt of its node cannot fail with, or that holds details that do not pass (§2, errors §5);
+4. a stand-in is for a node that the document does not have, or for one that takes none; is an effect's where its node stays open, or the other way round; names a port that the node does not have; or holds a payload that does not pass its port's schema, or an `error` that names an error type that an attempt of its node cannot fail with, that holds details that do not pass, or that says of another attempt what the row of its error type does not (§2, errors §5);
 5. an expectation names a node, a port or a message edge that the document does not have.
 
 An arrival is held to nothing but its form, since the run judges it (§3).
