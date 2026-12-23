@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
-from desk import BEAT, PROBLEM, Desk, Reply, answered, problem
+from desk import BEAT, PROBLEM, Desk, Reply, answered, called, problem
 from pydantic import JsonValue
 
 # When the test server was asked each call that `by_call` answers, in order.
@@ -88,14 +88,14 @@ def by_call(**replies: list[Reply]) -> list[Reply]:
 
     def reply(clerk: BaseHTTPRequestHandler) -> None:
         ASKED_AT.append(time.monotonic())
-        replies[clerk.path.rsplit("/", 1)[1]].pop(0)(clerk)
+        replies[called(clerk.path)].pop(0)(clerk)
 
     return [reply] * sum(len(given) for given in replies.values())
 
 
 def calls(desk: Desk) -> list[tuple[str, JsonValue]]:
     """Returns each call that the test server was asked, by its name and its body."""
-    return [(asked.path.rsplit("/", 1)[1], asked.body) for asked in desk.asked]
+    return [(asked.name, asked.body) for asked in desk.asked]
 
 
 def take(max_jobs: int = 1, wait_seconds: int = 60, *kinds: str) -> tuple[str, JsonValue]:
