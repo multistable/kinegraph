@@ -41,6 +41,7 @@ CREATE TABLE releases_revisions (
     workflow TEXT NOT NULL,
     digest TEXT NOT NULL CHECK (
         length(digest) = 71
+        AND length(CAST(digest AS BLOB)) = 71
         AND substr(digest, 1, 7) = 'sha256:'
         AND substr(digest, 8) NOT GLOB '*[^0-9a-f]*'
     ),

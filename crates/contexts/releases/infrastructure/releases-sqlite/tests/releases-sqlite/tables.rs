@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! releases' tables: each is named for releases, and each refuses a row that no deployment makes.
+//! releases' tables: each is named for releases, and each refuses what its types, checks and keys do not admit.
 
 use sqlite::{Connection, ErrorCode, memory};
 
@@ -37,14 +37,14 @@ fn every_name_that_releases_move_makes_is_releases_own() {
     assert_eq!((foreign, tables), (Vec::new(), 4));
 }
 
-/// Each table refuses a row that no deployment makes.
+/// Each table refuses a value of another type than its column's, a number out of its range, a digest not of its form, a place below 0, and a manifest or a live revision of no revision kept.
 ///
-/// Scenario: in a database with releases' tables and one revision kept, a row is written for each value that a deployment never gives: a deployment numbered 0, and one past 2³² − 1; a number written as text; a revision whose digest is not written as deployments §1 writes one, by its hash's name, its length and its digits; a document that is no text; a manifest at a place below 0, and one of a revision not kept; a live revision not kept.
+/// Scenario: in a database with releases' tables and one revision kept, a row is written for each: a deployment numbered 0, and one past 2³² − 1; a number written as a text that is no whole number; a revision whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; a manifest at a place below 0, and one of a revision not kept; a live revision not kept; and, in each table, a blob in a text column that no check covers: a document, a space's name, a manifest, and, with foreign keys off so that only its type refuses it, a live digest. The last is written last.
 ///
 /// Expected behavior:
 /// - each is refused as a broken constraint.
 #[test]
-fn each_table_refuses_a_row_that_no_deployment_makes() {
+fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
     let connection = made();
     let digest = format!("sha256:{}", "0".repeat(64));
     connection
@@ -74,10 +74,18 @@ fn each_table_refuses_a_row_that_no_deployment_makes() {
         format!("INSERT INTO releases_manifests VALUES ('shop', 'orders', '{digest}', -1, '{{}}')"),
         format!("INSERT INTO releases_manifests VALUES ('shop', 'orders', '{other}', 0, '{{}}')"),
         format!("INSERT INTO releases_live VALUES ('shop', 'refunds', '{digest}')"),
+        format!(
+            "INSERT INTO releases_revisions VALUES ('shop', 'orders', 'sha256:{}' || char(0) || 'zz', '{{}}')",
+            "0".repeat(64)
+        ),
+        "INSERT INTO releases_deployments VALUES (x'73686f70', 1)".to_owned(),
+        format!("INSERT INTO releases_manifests VALUES ('shop', 'orders', '{digest}', 0, x'7b7d')"),
+        "PRAGMA foreign_keys = OFF; INSERT INTO releases_live VALUES ('shop', 'orders', x'00')"
+            .to_owned(),
     ];
 
     for row in rows {
-        let refused = connection.execute(&row, []).err();
+        let refused = connection.execute_batch(&row).err();
         assert_eq!(
             refused.as_ref().and_then(sqlite::Error::sqlite_error_code),
             Some(ErrorCode::ConstraintViolation),
