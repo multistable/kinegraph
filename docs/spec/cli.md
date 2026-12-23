@@ -47,7 +47,7 @@ The parts of `error`:
 |---|---|---|
 | `code` | text | the refusal's code, one of the seven of §4. It sets the exit class. A program branches on it |
 | `reason` | text | the fixed name of why, in lower case with underscores (§5). A program branches on it |
-| `answers` | text | who can clear the refusal. `caller`: the one that gave the invocation can clear it, by changing it or by giving it again later. `server`: nothing that the caller changes will clear it, and whoever runs the server must change a role, a setting, the store or a build. It is fixed for each reason, and absent where the reason is a server's that the program does not know (§3) |
+| `answers` | text | who can clear the refusal, `caller` or `server`; the set is closed. `caller`: the one that gave the invocation can clear it, by changing it or by giving it again later. `server`: nothing that the caller changes will clear it, and whoever runs the server must change a role, a setting, the store or a build. It is fixed for each reason, and absent where the reason is a server's that the program does not know (§3) |
 | `message` | text | the reason's sentence, which is the same each time. A program never reads it for a value |
 | `details` | object | what this refusal says beyond its reason, under the keys that the reason states |
 | `details_cut` | boolean | present, and `true`, where a server's details were cut to the bound of a line (§10) |
@@ -66,7 +66,7 @@ A line whose `ok` is `true` holds `result`, and neither `error` nor `fix`. A lin
 1. Every line holds `format_version`, a whole number in its plain spelling, with no sign, fraction or exponent. It is `1`.
 2. **A reader ignores a field that it does not know.** A release may add a field to the line, to an event, to `error`, to a next action, to a result or to a description, and adding one never raises the number.
 3. **A reader refuses a line whose `format_version` it does not know,** and reads no other field of it. The number is raised only for a change that a reader of the older one would misread: a field removed or renamed, a field given another type, or a value taken from a set that this page calls closed. A leaf that stays says its version once, in its `ready` event, and a reader that does not know it reads none of the leaf's events.
-4. The reasons may grow. A reader that meets a reason that it does not know still has the `code`, the `fix` and the exit class. The seven codes and the eight exit classes are closed.
+4. The reasons may grow. A reader that meets a reason that it does not know still has the `code`, the `fix` and the exit class. The seven codes, the eight exit classes and the two values of `answers` are closed.
 
 So the line changes as a protocol does, by adding alone ([versions](versions.md) §2), and the versions page lists it with what else carries a version (§1).
 
@@ -125,7 +125,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `not_passed` | `generic` | `caller` | a scenario that was rehearsed does not pass (scenario §6) | `passed` and `not_passed`, two counts, and `scenarios`, as many of those that did not pass as fit, each with its name, how its rehearsal stopped, and its differences |
 | `write_refused` | `refused` | `caller` | the system refuses a write that the leaf was asked to make, such as that of `--out` (§10) | `path`, as the system resolves it, and `why` |
 
-**Three reasons say `why` by a word of a closed set,** each word one of the causes that the reason's row gives. `credential_unusable`'s is `unreadable`, where the file cannot be read, or `empty`, `too_long`, `white_space` or `control_character`, by what the credential holds. `file_unreadable`'s is `folder`, `not_utf8` or `not_toml`. `server_unreachable`'s is `no_reply`, where none came within the time of §6, `connection_failed`, `in_front`, where something in front of the server answered with no problem, or `silent`, where two streams in a row sent nothing. `read_refused`, `write_refused` and `store_unreachable` give as `why` what the system says, in its words.
+**Three reasons say `why` by one word for each cause that the reason's row gives.** `credential_unusable`'s is `unreadable`, where the file cannot be read, or `empty`, `too_long`, `white_space` or `control_character`, by what the credential holds. `file_unreadable`'s is `folder`, `not_utf8` or `not_toml`. `server_unreachable`'s is `no_reply`, where none came within the time of §6, `connection_failed`, `in_front`, where something in front of the server answered with no problem, or `silent`, where two streams in a row sent nothing. `read_refused`, `write_refused` and `store_unreachable` give as `why` what the system says, in its words.
 
 Where a leaf is named, the next actions of `unknown_option` and of `invalid_argument` open with the leaf's first example (§7).
 
