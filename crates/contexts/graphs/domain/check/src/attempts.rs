@@ -8,12 +8,13 @@ use std::num::NonZeroU32;
 use graphs::Exhausted;
 use graphs::bounds::{
     ATTEMPTS_LEFT_OUT, FACTOR_LEFT_OUT, FIRST_SECONDS_LEFT_OUT, HOLD_SECONDS_LEFT_OUT,
-    TIMEOUT_SECONDS_LEFT_OUT,
+    LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, TIMEOUT_SECONDS_LEFT_OUT,
 };
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use crate::findings::{Findings, Object};
+use crate::forms::grouped;
 use crate::graph::Retry;
 
 /// The fields that `retry` takes (document §2).
@@ -30,9 +31,6 @@ const RETRY: [&str; 6] = [
 /// 32 bits holds.
 const MOST_COUNT: f64 = 4_294_967_295.0;
 
-/// The longest that a held firing waits for a person, in seconds (document §2).
-const LONGEST_HOLD: f64 = 2_592_000.0;
-
 /// Returns whether a value is of a field's form.
 type Fits = fn(&Value) -> bool;
 
@@ -45,6 +43,11 @@ pub(crate) fn retry<'v>(
     retry: &'v Value,
 ) -> Option<&'v Map<String, Value>> {
     let retry = findings.object(at, retry, Object::Retry, &RETRY).ok()?;
+    let hold = format!(
+        "a whole number of seconds from {} to {}",
+        grouped(LEAST_HOLD_SECONDS),
+        grouped(MOST_HOLD_SECONDS)
+    );
     let forms: [(&str, Fits, &str); 4] = [
         (
             "attempts",
@@ -63,8 +66,14 @@ pub(crate) fn retry<'v>(
         ),
         (
             "hold_seconds",
-            |value| whole(value, 60.0, LONGEST_HOLD),
-            "a whole number of seconds from 60 to 2,592,000",
+            |value| {
+                whole(
+                    value,
+                    f64::from(LEAST_HOLD_SECONDS),
+                    f64::from(MOST_HOLD_SECONDS),
+                )
+            },
+            hold.as_str(),
         ),
     ];
     for (field, fits, form) in forms {
