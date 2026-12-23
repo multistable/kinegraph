@@ -139,12 +139,12 @@ fn an_end_that_ended_badly_holds_a_next_action() {
     assert_eq!(well.exit_class(), 0);
 }
 
-/// Each event passes the definition `Event` of the line's schema, and so does an event that a later build of version 1 may write: one of a name that this build does not know, and one with a member more (command line §3). What no build of version 1 writes is refused: a `ready` with no `command` or of another version, and an `end` that ended well with an `error`.
+/// Each event passes the definition `Event` of the line's schema, and so does the `ready` of every leaf that stays, which holds what its own leaf states, and an event that a later build of version 1 may write: one of a name that this build does not know, and one with a member more (command line §3). What no build of version 1 writes is refused: a `ready` with no `command` or of another version, and an `end` that ended well with an `error`.
 ///
-/// Scenario: each event of the test is validated against `Event`; then an event `progress` with a member `done`, a `heartbeat` with a member `seq`, and an `end` with a member `took_ms`; then each fault is planted in turn.
+/// Scenario: each event of the test is validated against `Event`, `serve`'s `ready` among them; then the `ready` of `runs follow`, with a server, a space and `untrusted` and no `url`, the `ready` of `worker` with no member of its own, and the same with a member `worker`; then an event `progress` with a member `done`, a `heartbeat` with a member `seq`, and an `end` with a member `took_ms`; then each fault is planted in turn.
 ///
 /// Expected behavior:
-/// - each event passes, and each of a later build;
+/// - each event passes, each `ready` of another leaf, and each of a later build;
 /// - each fault is refused.
 #[test]
 fn each_event_passes_the_lines_schema() {
@@ -152,7 +152,12 @@ fn each_event_passes_the_lines_schema() {
         .iter()
         .map(|event| serde_json::to_value(event).unwrap())
         .collect();
+    let follow = with(&written[0], "", "url", None);
+    let worker = json!({"event": "ready", "format_version": 1, "command": "kinegraph worker"});
     let later = [
+        with(&follow, "", "command", Some(json!("kinegraph runs follow"))),
+        worker.clone(),
+        with(&worker, "", "worker", Some(json!("w1"))),
         json!({"event": "progress", "done": 3}),
         with(&written[1], "", "seq", Some(json!(7))),
         with(&written[2], "", "took_ms", Some(json!(12))),

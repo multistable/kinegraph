@@ -156,9 +156,9 @@
           "then": {
             "description": "`ready`: the line's version and command, the server and the space that the leaf asked, and what a caller needs to go on, which the leaf's description states.",
             "properties": {
-              "untrusted": {
-                "const": true,
-                "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+              "url": {
+                "type": "string",
+                "description": "Of `serve`: the address at which it listens."
               },
               "format_version": {
                 "const": 1,
@@ -173,17 +173,16 @@
               },
               "space": {
                 "$ref": "#/$defs/SpaceAsked"
+              },
+              "untrusted": {
+                "const": true,
+                "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
               }
             },
             "required": [
               "event",
               "format_version",
               "command"
-            ],
-            "allOf": [
-              {
-                "$ref": "#/$defs/Readied"
-              }
             ]
           }
         },
@@ -357,28 +356,6 @@
         "option",
         "variable"
       ]
-    },
-    "Readied": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/ServeReady",
-          "description": "`serve`'s."
-        }
-      ],
-      "description": "What a caller needs to go on from a leaf's `ready`, by the leaf: a closed sum, which a leaf that stays joins with its own."
-    },
-    "ServeReady": {
-      "type": "object",
-      "properties": {
-        "url": {
-          "type": "string",
-          "description": "The address at which the server listens."
-        }
-      },
-      "required": [
-        "url"
-      ],
-      "description": "What `serve`'s `ready` holds beside the line's members."
     },
     "LineError": {
       "type": "object",
