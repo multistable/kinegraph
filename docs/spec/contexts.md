@@ -114,7 +114,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | pass | rehearsals | **pass, of a scenario**: its rehearsal stopped as `ended` or as `waiting`, and found no difference |
 | pass | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | what a check comes to when it judged and found no fault. A failed tool is neither a pass nor a finding |
 | port | graphs | a named output of a node: the engine's word |
-| port | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | a trait that the layers above call and `infrastructure` implements: the code's word. Both senses stay inside a context, since a layer of each context's code is named `ports`. A context's page says which it means where both stand |
+| port | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | a trait that the layers above call, and that something outside implements, an adapter of `infrastructure` or a runner of `processes`: the code's word. Both senses stay inside a context, since a layer of each context's code is named `ports`. A context's page says which it means where both stand |
 | process | graphs | a node that stays open while its work waits for events, such as a message of its own or a timer |
 | process | the code's layers, in the [architecture](../../.agents/skills/architecture/SKILL.md) skill | the layer `processes`: long coordination that keeps state across events. Both senses stay inside a context, since a layer of each context's code is named `processes` |
 | program | runs | a program that someone runs: a host or a worker |
@@ -147,6 +147,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | step | runs | **step**, of the machine: one call of the machine, with one occurrence taken in and everything that it makes ready fired |
 | step | runs | a step of a start's judging: one of the five by whose order a start is settled (starts §2), named in a refusal's `step`. Both senses stay inside runs, since the API's `start_refused` names the member so. A page of runs says which it means where both stand |
 | token | runs | what the machine took in on a port |
+| token | runs | of a model: what a model's service counts of what the model was given and of what it gave back, in a turn's `model` and a firing's `turn_totals` (worker §3, record §2.2). Both senses stay inside runs, since a result and the record name the members `input_tokens` and `output_tokens`. A page of runs says which it means where both stand |
 | token | access | not said of what a caller presents: a **credential** |
 | tool | the program, on the [agent](agent.md) page | a kind that an agent's node names, so that its model may ask for work of that kind |
 | tool | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a program that judges the repository: the tool behind `cargo xtask`, and each pinned tool |

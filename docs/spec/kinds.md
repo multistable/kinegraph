@@ -1,13 +1,13 @@
 # The kinds that kinegraph carries
 
-The kinds that shape a graph and that start a run. An author's own kinds are effects and processes, each stated by its manifest. These thirteen are kinegraph's own, with a fourteenth, `on_webhook`, that the [starts](starts.md) page states: the check and the machine carry them, a document names them with no namespace, and each is at version `1`. Three kinds more have no namespace, effects whose work a worker does, and the [pack](pack.md) page states them. A fourth, `agent`, is a process whose turns a worker takes, and the [agent](agent.md) page states it. This page builds on the [foundations](foundations.md), on [types](types.md), on [the document](document.md) and on [the manifest](manifest.md), and uses their words. It says, for each kind, what `with` takes, which ports the node has and what each emits, and what the node does.
+The kinds that shape a graph and that start a run. An author's own kinds are effects and processes, each stated by its manifest. These twelve are kinegraph's own, with a thirteenth, `on_webhook`, that the [starts](starts.md) page states: the check and the machine carry them, a document names them with no namespace, and each is at version `1`. Three kinds more have no namespace, effects whose work a worker does, and the [pack](pack.md) page states them. A fourth, `agent`, is a process whose turns a worker takes, and the [agent](agent.md) page states it. This page builds on the [foundations](foundations.md), on [types](types.md), on [the document](document.md) and on [the manifest](manifest.md), and uses their words. It says, for each kind, what `with` takes, which ports the node has and what each emits, and what the node does.
 
-## 1. The thirteen
+## 1. The twelve
 
 | Kind | What a node of it is | Its work |
 |---|---|---|
 | `transform` | a value worked out from what came before | settles once |
-| `switch`, `if_else` | a choice | settles once |
+| `switch` | a choice | settles once |
 | `map` | a map | settles once |
 | `collect` | a collect | settles once |
 | `wait` | a timer | settles once |
@@ -46,14 +46,6 @@ A switch has a port for each case and one for `default_port`. Under `first_match
 Each active port emits an exact object with one key, `active_ports`, which is always there: a list of text, the names of the ports made active in that firing.
 
 No two cases name one port, though `default_port` may name a case's port. Neither a case nor `default_port` names the port `error`, which a node that settles once has (foundations §2.3). Every port that a case or `default_port` names has an edge that leaves it: the check refuses a switch with such a port that leads nowhere. A guard that cannot be evaluated fails the switch (foundations §2.2).
-
-### if_else
-
-| Field | What it holds | Takes | |
-|---|---|---|---|
-| `when` | a guard | a guard | required |
-
-An `if_else` has two ports, `true` and `false`, and makes one of them active by its guard. The node's own `when`, where it has one, is read first, as on any node (foundations §2.2); `with.when` then chooses the port. The active port emits an exact object with two keys, each always there: `active_ports`, as a switch's, and `result`, a boolean, the guard's answer. A port of an `if_else` may be left with no edge.
 
 ## 3. A map and its collect
 
@@ -249,7 +241,7 @@ Never said, with what is said instead:
 
 ## Why
 
-**Why a switch's ports each need an edge, and an if's do not.** A case that leads nowhere is a branch that someone wrote and nothing follows, which is a mistake far more often than a wish. An `if_else` with one arm is the plain "do this where that holds", and asking for an empty second arm would add a node that does nothing.
+**Why a switch's ports each need an edge.** A case that leads nowhere is a branch that someone wrote and nothing follows, which is a mistake far more often than a wish.
 
 **Why a collect tolerates every failure unless it says otherwise.** A list is most often gathered for what could be had from it: the answers of the vendors that did answer. A collect that failed at the first failed item would have every author write the tolerance. One that states a count or a fraction fails early, since nothing that the other items do can bring it back under.
 

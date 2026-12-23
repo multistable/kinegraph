@@ -17,7 +17,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-use output::Class;
+use output::{Code, ProgramReason};
 use settings::{Given, NotRead, Settings, Unread};
 
 use crate::asked::Asked;
@@ -58,25 +58,10 @@ fn main() -> std::io::Result<ExitCode> {
         },
         Err(refused) => {
             writeln!(stderr, "{refused}")?;
-            return Ok(ExitCode::from(USAGE));
+            return Ok(ExitCode::from(Code::Usage.exit_class()));
         }
     }
     Ok(ExitCode::SUCCESS)
-}
-
-/// The exit status of an invocation that the program cannot read, which is no class of a refusal (command line §4).
-const USAGE: u8 = 2;
-
-/// Returns the exit status of `class` (command line §4).
-const fn exit(class: Class) -> u8 {
-    match class {
-        Class::Generic => 1,
-        Class::NotFound => 3,
-        Class::Refused => 4,
-        Class::Unauthenticated => 5,
-        Class::InvalidInput => 6,
-        Class::Transient => 7,
-    }
 }
 
 /// Says on `stderr` why the settings were not read, and returns the exit class of it: the file's, or that of settings that do not pass, each refusal on a line of its own.
@@ -84,28 +69,28 @@ fn unread(stderr: &mut impl Write, not_read: NotRead) -> std::io::Result<ExitCod
     match not_read {
         NotRead::File(unread) => {
             writeln!(stderr, "kinegraph: {unread}")?;
-            Ok(ExitCode::from(exit(class(&unread))))
+            Ok(ExitCode::from(class(&unread)))
         }
         NotRead::Refused(refusals) => {
             for refusal in refusals {
                 writeln!(stderr, "kinegraph: {refusal}")?;
             }
-            Ok(ExitCode::from(exit(Class::InvalidInput)))
+            Ok(ExitCode::from(Code::InvalidInput.exit_class()))
         }
     }
 }
 
-/// Returns the class of a settings file that is not read: not found where it is not there, refused where the system refuses to read it, and invalid input where it is not what a start takes.
-const fn class(unread: &Unread) -> Class {
-    match unread {
-        Unread::NoFile { path: _ } => Class::NotFound,
-        Unread::ReadRefused { path: _, why: _ } => Class::Refused,
+/// Returns the exit class of a settings file that is not read: that of its reason's code (command line §4, §5).
+const fn class(unread: &Unread) -> u8 {
+    let reason = match unread {
+        Unread::NoFile(_) => ProgramReason::NoFile,
+        Unread::ReadRefused(_) => ProgramReason::ReadRefused,
         Unread::Unreadable {
-            path: _,
-            why: _,
-            place: _,
-        } => Class::InvalidInput,
-    }
+            details: _,
+            said: _,
+        } => ProgramReason::FileUnreadable,
+    };
+    reason.code().exit_class()
 }
 
 /// Returns the server's settings that `options` give, with the process's variables, a relative path read from the folder that the program was started in, which is asked for only then.
@@ -122,45 +107,4 @@ fn read(options: &[(&'static str, String)]) -> Result<Settings, NotRead> {
         folder: &|| std::env::current_dir().ok(),
     };
     settings::read(&given)
-}
-
-#[cfg(test)]
-mod tests {
-    use output::Class;
-
-    use super::{USAGE, exit};
-    use crate::tables::{quoted, table};
-
-    /// The page that states the command line, as the repository holds it.
-    const CLI: &str = include_str!("../../../../docs/spec/cli.md");
-
-    /// Each exit status that the program gives is the one that command line §4 gives its class, and the page's table has no other row.
-    ///
-    /// Scenario: the table of exit statuses of command line §4 is read, each row as its status and its code.
-    ///
-    /// Expected behavior:
-    /// - for each of the six classes, the row whose code is the class's name gives the status that `exit` returns for it;
-    /// - the row of `usage` gives `USAGE`;
-    /// - the table holds no row beside those seven and the row of 0.
-    #[test]
-    fn each_exit_status_is_the_one_that_the_page_gives_its_class() {
-        let rows = table(CLI, "| Exit | Code | Meaning |").unwrap_or_default();
-        let statuses: Vec<(u8, String)> = (rows.iter().skip(1))
-            .map(|cells| {
-                let status = quoted(&cells[1])
-                    .first()
-                    .and_then(|status| status.parse().ok());
-                let code = quoted(&cells[2]).first().cloned().unwrap_or_default();
-                (status.unwrap_or(u8::MAX), code)
-            })
-            .collect();
-        let mut given: Vec<(u8, String)> = (Class::ALL.into_iter())
-            .map(|class| (exit(class), class.name().to_owned()))
-            .collect();
-        given.push((USAGE, "usage".to_owned()));
-        given.push((0, "ok".to_owned()));
-        given.sort();
-
-        assert_eq!(statuses, given);
-    }
 }

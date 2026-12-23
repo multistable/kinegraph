@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-runner"
+description = "The port by which runs asks a runner to carry out a run that a start wrote, and the suite of cases that each runner's tests run."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `access` gives a space's name; `runs` a run's id, what a runner is asked and what it
+# writes; `graphs` a node's name and an error's type. The suite's cases hold their
+# events, their results and the payloads that they expect as `serde_json`'s values.
+[dependencies]
+access.workspace = true
+graphs.workspace = true
+runs.workspace = true
+serde_json.workspace = true
+
+# `at-once` runs the suite in the port's tests, with no runtime, over a driver that
+# `check` and `machine` make: the machine's own steps, with no runner around them.
+[dev-dependencies]
+at-once.workspace = true
+check.workspace = true
+machine.workspace = true

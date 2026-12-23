@@ -15,10 +15,16 @@ mod files;
 #[path = "../../../runs/tests/runs/instant_texts.rs"]
 mod instant_texts;
 mod malformed;
-/// The program's own reasons, of which its line's refusals are made (command line §5).
+/// The line, the codes of its refusals and the program's own reasons (command line §2, §4, §5).
 #[cfg(test)]
 mod line {
+    mod codes;
+    mod lines;
+    mod readers;
+    mod reasons;
+    mod refusals;
     mod stores;
+    mod texts;
 }
 #[path = "../../../graphs/tests/graphs/name_texts.rs"]
 mod name_texts;
@@ -28,6 +34,7 @@ mod names {
 }
 mod pages;
 mod problem_reads;
+#[cfg(test)]
 mod problems;
 mod reasons;
 /// A run's record against the schema of its parts.
@@ -37,6 +44,7 @@ mod record {
 #[cfg(test)]
 #[path = "../../../runs/tests/runs/shown/record_values.rs"]
 mod record_values;
+#[cfg(test)]
 #[path = "../../../releases/tests/releases/refusals.rs"]
 mod refusals;
 mod refused;
@@ -52,6 +60,7 @@ mod schemas;
 mod space_texts;
 #[path = "../../../access/tests/access/tables.rs"]
 mod tables;
+#[cfg(test)]
 #[path = "../../../graphs/tests/graphs/values.rs"]
 mod values;
 mod whoami;

@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The two sentences of each of the program's own reasons: its message, which says what happened, and its fix, which says what to do next, as an instruction.
+//!
+//! Both are the same each time that a reason is given (command line §2), so a reader never reads them to learn what happened: what differs is in the details. A fix never repeats its message.
+
+use crate::ProgramReason;
+
+impl ProgramReason {
+    /// Returns the reason's message: one sentence that says what happened.
+    #[must_use]
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::InvalidWord => "A word of the invocation is not text: its bytes are not UTF-8.",
+            Self::UnknownLeaf => "The invocation names no leaf of the tree.",
+            Self::UnknownOption => {
+                "A word that opens with `--` is no option that the invocation takes where it stands."
+            }
+            Self::InvalidVariable => {
+                "A variable that the program reads holds a value that the program does not understand."
+            }
+            Self::InvalidArgument => {
+                "An argument or an option's value is not of the form that the leaf takes, or one that the leaf needs is missing."
+            }
+            Self::Unconfirmed => "The leaf is destructive, and was not given `--yes`.",
+            Self::NoSpace => "The leaf asks a server about a space, and was given none.",
+            Self::CredentialUnusable => {
+                "What is to hold the credential holds none that can be sent."
+            }
+            Self::NoFile => "A file that the invocation names is not there.",
+            Self::ReadRefused => "The system refuses to read a file that the invocation names.",
+            Self::FileUnreadable => {
+                "A file that the invocation names is not text, or not of the form that is read there."
+            }
+            Self::SettingsRefused => "The settings that the leaf reads do not pass.",
+            Self::StoreRefused => {
+                "The store that the settings name is refused, for the reason that `why` names."
+            }
+            Self::StoreUnreachable => "The store that the settings name does not answer.",
+            Self::ListenRefused => "The server cannot listen where its `listen` setting says.",
+            Self::ServerUnreachable => "The server did not answer the leaf.",
+            Self::ServerUnverified => "The server's certificate is not verified.",
+            Self::LeafTimedOut => {
+                "The leaf did not finish within the time that its description states."
+            }
+            Self::NotReady => "A check of `doctor` failed.",
+            Self::UnchangedRetry => {
+                "The session gave the same invocation, refused the same way, twice before."
+            }
+            Self::ReplyUnread => {
+                "The server's reply is neither what the call answers nor a problem."
+            }
+            Self::DocumentRefused => "The check refuses the document.",
+            Self::ScenarioRefused => "A scenario does not fit its document, so none is rehearsed.",
+            Self::NotPassed => "A scenario that was rehearsed does not pass.",
+            Self::WriteRefused => "The system refuses a write that the leaf was asked to make.",
+        }
+    }
+
+    /// Returns the reason's fix: what to do next, as an instruction.
+    #[must_use]
+    pub const fn fix(self) -> &'static str {
+        match self {
+            Self::InvalidWord => {
+                "Give each word as UTF-8 text: `index` counts the word that is not, from 1 after the program's name."
+            }
+            Self::UnknownLeaf => {
+                "Name a leaf of the tree: the next actions describe the nearest leaf and list every leaf."
+            }
+            Self::UnknownOption => {
+                "Give only the options that the leaf's description lists, after its path: `closest` names those nearest to what was given."
+            }
+            Self::InvalidVariable => {
+                "Set the variable that `variable` names to a value of the form that `expected` says, or unset it."
+            }
+            Self::InvalidArgument => {
+                "Give the argument that `argument` names in the form that `expected` says, and one of `valid` where it lists them: the next actions open with the leaf's first example."
+            }
+            Self::Unconfirmed => {
+                "Read what `would` says that the leaf would do, and give the same invocation with `--yes` to confirm it."
+            }
+            Self::NoSpace => {
+                "Name the space with `--space`, or with the variable `KINEGRAPH_SPACE`."
+            }
+            Self::CredentialUnusable => {
+                "Mend what `source` names as `why` says: the variable `KINEGRAPH_CREDENTIAL`, or the file that `KINEGRAPH_CREDENTIAL_FILE` names, holds the credential alone, readable, with no white space inside and no control character, in at most 8 KiB."
+            }
+            Self::NoFile => "Name a file that is there: `path` is where the system looked.",
+            Self::ReadRefused => {
+                "Let the program read the file at `path`, or name another: `why` is what the system said."
+            }
+            Self::FileUnreadable => {
+                "Name a file of UTF-8 text, and for `--config` one of TOML, mending it where `line` and `column` point."
+            }
+            Self::SettingsRefused => {
+                "Make each change that `settings` lists, in the layer that it names, and give the same invocation again."
+            }
+            Self::StoreRefused => {
+                "Mend what `why` names: for `version`, run `kinegraph migrate` on a store that is older or missing, or start a build that serves the store's version; for `not_moved`, mend in the store what `said` or `table` names, then run `kinegraph migrate` again; for `memory`, run no `migrate`, since a store in memory is made anew at each start; for `in_use`, stop what holds the store; for `not_a_store`, restore the file from a copy, or give `store.data` another file, knowing that a development server, or `migrate`, makes a new and empty store there; for `not_admitted` and `not_made`, let the server make and write the file that `store.data` names, and where `setting` is given, keep that file where the system keeps that setting, as a disk of the machine's own does."
+            }
+            Self::StoreUnreachable => {
+                "Give the same invocation again once the store that the settings name answers."
+            }
+            Self::ListenRefused => {
+                "Stop what listens there, or give `listen` an address that this machine has and the system permits, as `why` says."
+            }
+            Self::ServerUnreachable => {
+                "Give the same invocation again once the server that `server` names answers, or name another server."
+            }
+            Self::ServerUnverified => {
+                "Have whoever runs the server that `server` names give it a certificate for its name that the system's own certificates verify."
+            }
+            Self::LeafTimedOut => {
+                "Give the same invocation again later, or ask the leaf for less, such as a smaller `--limit`."
+            }
+            Self::NotReady => {
+                "Mend each check that failed as its own fix says, and run `kinegraph doctor` again."
+            }
+            Self::UnchangedRetry => {
+                "Change the invocation as the repeated refusal's `fix` says before giving it again."
+            }
+            Self::ReplyUnread => {
+                "Have whoever runs the server check that it is a kinegraph server whose replies this build reads: `status` is the reply's."
+            }
+            Self::DocumentRefused => {
+                "Mend each finding as its own fix says, and check the document again."
+            }
+            Self::ScenarioRefused => {
+                "Mend each scenario that `scenarios` lists where its pointers say, and test again."
+            }
+            Self::NotPassed => {
+                "Read each scenario's differences, and mend the document or the scenario that is wrong."
+            }
+            Self::WriteRefused => {
+                "Let the program write at `path`, or name another path: `why` is what the system said."
+            }
+        }
+    }
+}

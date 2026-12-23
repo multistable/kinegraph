@@ -2,7 +2,7 @@
 
 What the program `kinegraph` prints each time it is invoked, and what a program that reads it may rely on: the one line and its fields, the exit classes, the reasons, how an invocation's words are read, how a refusal of a server's becomes a refusal of the program's, how a leaf finds its server and its credential, what `describe` returns, and what is not promised. This page states version 1 of the line. It builds on the [API](api.md), whose problems the line carries, and on [principals](principals.md), which say what a credential is. Its reader is an agent or a script that runs `kinegraph`, and whoever writes a leaf.
 
-*The command line* is the program `kinegraph`. A *command* is what the machine asks of a runner (machine §3), and a run has an *output* (document §6), so this page says *leaf* of one thing that the program does, *invocation* of one running of the program with the words that it is given, and *line* of what it prints.
+*The command line* is the program `kinegraph`. A *command* is what the machine asks of a runner (machine §3), and a run has an *output* (document §6), so this page says *leaf* of one thing that the program does, *invocation* of one running of the program with the words that it is given, *line* of the one object that it prints for an invocation, and *event* of each object that a leaf that stays writes (§1).
 
 ## 1. The one line
 
@@ -10,7 +10,7 @@ What the program `kinegraph` prints each time it is invoked, and what a program 
 2. **An invocation that is not answered with what was asked gets a *refusal*,** and where it asks for the line, the refusal is its line. An unknown leaf, an unknown option, a variable that is not understood, a server that does not start and a server's problem (§5) are each a refusal, never text of another form, and a rendering is made from the refusal as from any line (§9).
 3. The line is written in UTF-8, with no space between tokens. A reader reads each field by its name.
 4. Nothing else is written to standard output. Standard error holds what a person may watch: a note of progress, and the log of a leaf that stays ([security](security.md) §4). A program never reads standard error for a value.
-5. **A leaf that stays,** which is one that goes on until it is told to end or what it follows ends, writes *events* on standard output: each a JSON object on a line of its own, ended by one line feed. Each holds `event`, one of the names that the leaf's description lists in `events` (§7), and that event's own members. Its first event is `ready`, with what a caller needs to go on, which the leaf's description states: `serve`'s holds `url`, the address at which it listens. `ready` holds `format_version` and `command` as the line does, with `server` and `space` where the leaf asked a server (§2), and no later event holds any of them. An event `heartbeat` follows each 15 seconds in which nothing else was written. Its last event is `end`, which holds `ok`, and `error` and `fix` where it ended badly. One that cannot begin writes a refusal, which is a line, and nothing else. Each event is bounded as a result's line is (§10): one that would be longer is cut as every result is, with its count, and names the leaf that reads it whole. A leaf that follows a server's stream (API §6) asks again, with the number that it holds, where the stream closes without its end or sends nothing for 45 seconds. Where asking again is answered with a problem, the leaf ends with that refusal (§5). It ends as `server_unreachable` where asking again gets no reply, and where the stream that it asked again for sends nothing for 45 seconds in its turn, so that two in a row were silent. Its exit says how it ended (§4), and the exit is the authority.
+5. **A leaf that stays,** which is one that goes on until it is told to end or what it follows ends, writes *events* on standard output: each a JSON object on a line of its own, ended by one line feed. Each holds `event`, one of the names that the leaf's description lists in `events` (§7), and that event's own members. Its first event is `ready`, with what a caller needs to go on, which the leaf's description states: `serve`'s holds `url`, the address at which it listens. `ready` holds `format_version` and `command` as the line does, with `server` and `space` where the leaf asked a server (§2), and no later event holds any of them. An event `heartbeat` follows each 15 seconds in which nothing else was written. Its last event is `end`, which holds `ok`, `error` and `fix` where it ended badly, and `next_actions` as the line does (§2). One that cannot begin writes a refusal, which is a line, and nothing else. Each event is bounded as a result's line is (§10): one that would be longer is cut as every result is, with its count, and names the leaf that reads it whole. A leaf that follows a server's stream (API §6) asks again, with the number that it holds, where the stream closes without its end or sends nothing for 45 seconds. Where asking again is answered with a problem, the leaf ends with that refusal (§5). It ends as `server_unreachable` where asking again gets no reply, and where the stream that it asked again for sends nothing for 45 seconds in its turn, so that two in a row were silent. Its exit says how it ended (§4), and the exit is the authority.
 
 A result, of `kinegraph --version`:
 
@@ -21,7 +21,7 @@ A result, of `kinegraph --version`:
 A refusal, of `kinegraph chek`:
 
 ```json
-{"format_version":1,"ok":false,"command":"kinegraph chek","error":{"code":"usage","reason":"unknown_leaf","message":"The invocation names no leaf of the tree.","details":{"words":"chek"}},"fix":"Name a leaf of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"kinegraph describe check","description":"Describe `check`, the leaf nearest to what was asked."},{"command":"kinegraph describe","description":"Describe the program: its version, and every leaf of its tree."}]}
+{"format_version":1,"ok":false,"command":"kinegraph chek","error":{"code":"usage","reason":"unknown_leaf","answers":"caller","message":"The invocation names no leaf of the tree.","details":{"words":"chek"}},"fix":"Name a leaf of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"kinegraph describe check","description":"Describe `check`, the leaf nearest to what was asked."},{"command":"kinegraph describe","description":"Describe the program: its version, and every leaf of its tree."}]}
 ```
 
 ## 2. The fields
@@ -47,10 +47,13 @@ The parts of `error`:
 |---|---|---|
 | `code` | text | the refusal's code, one of the seven of §4. It sets the exit class. A program branches on it |
 | `reason` | text | the fixed name of why, in lower case with underscores (§5). A program branches on it |
+| `answers` | text | who can clear the refusal, `caller` or `server`; the set is closed. `caller`: the one that gave the invocation can clear it, by changing it or by giving it again later. `server`: nothing that the caller changes will clear it, and whoever runs the server must change a role, a setting, the store or a build. It is fixed for each reason, and absent where the reason is a server's that the program does not know (§3) |
 | `message` | text | the reason's sentence, which is the same each time. A program never reads it for a value |
 | `details` | object | what this refusal says beyond its reason, under the keys that the reason states |
 | `details_cut` | boolean | present, and `true`, where a server's details were cut to the bound of a line (§10) |
 | `attempts` | whole number | present where the session has met this reason for the same invocation before: how many times, this one among them (§12) |
+
+A reason answers `server` only where nothing on the caller's side clears it. Every reason of a leaf that asks no server answers `caller`: whoever gave the invocation runs what it works on.
 
 Each of `next_actions` is a *next action*, an object with `command`, an invocation that runs as it is written, and `description`, what it does, in one sentence. A next action holds no placeholder. A value that the program or a server found stands in a next action as one shell word: in single quotes wherever `sh`, `bash` or `zsh` would otherwise read it as more than one. It is made from the tree and from what the program or a server found, and never from a word as the caller wrote it (§10). No next action holds `--yes`.
 
@@ -61,9 +64,9 @@ A line whose `ok` is `true` holds `result`, and neither `error` nor `fix`. A lin
 ## 3. The line's version, and a reader's two duties
 
 1. Every line holds `format_version`, a whole number in its plain spelling, with no sign, fraction or exponent. It is `1`.
-2. **A reader ignores a field that it does not know.** A release may add a field to the line, to `error`, to a next action, to a result or to a description, and adding one never raises the number.
-3. **A reader refuses a line whose `format_version` it does not know,** and reads no other field of it. The number is raised only for a change that a reader of the older one would misread: a field removed or renamed, a field given another type, or a value taken from a set that this page calls closed.
-4. The reasons may grow. A reader that meets a reason that it does not know still has the `code`, the `fix` and the exit class. The seven codes and the eight exit classes are closed.
+2. **A reader ignores a field that it does not know.** A release may add a field to the line, to an event, to `error`, to a next action, to a result or to a description, and adding one never raises the number.
+3. **A reader refuses a line whose `format_version` it does not know,** and reads no other field of it. The number is raised only for a change that a reader of the older one would misread: a field removed or renamed, a field given another type, or a value taken from a set that this page calls closed. A leaf that stays says its version once, in its `ready` event, and a reader that does not know it reads none of the leaf's events.
+4. The reasons may grow. A reader that meets a reason that it does not know still has the `code`, the `fix` and the exit class. The seven codes, the eight exit classes and the two values of `answers` are closed.
 
 So the line changes as a protocol does, by adding alone ([versions](versions.md) §2), and the versions page lists it with what else carries a version (§1).
 
@@ -90,37 +93,39 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 
 ## 5. The reasons
 
-**A server's problem is carried whole.** Where a leaf asks a server and is answered with a problem (API §4), the line is a refusal whose `code` is the problem's `code`, whose `reason` is its `reason`, whose `message` is its `title`, whose `details` are its `details`, and whose `fix` is its `fix`. So what an agent learns of a reason from the API holds of the command line, and `GET /v1/reasons` lists them (API §4). Details that would be past the bound of a line are cut (§10).
+**A server's problem is carried whole.** Where a leaf asks a server and is answered with a problem (API §4), the line is a refusal whose `code` is the problem's `code`, whose `reason` is its `reason`, whose `message` is its `title`, whose `details` are its `details`, whose `fix` is its `fix`, and whose `answers` is the one that the list of reasons gives the reason (API §4). So what an agent learns of a reason from the API holds of the command line, and `GET /v1/reasons` lists them (API §4). Details that would be past the bound of a line are cut (§10).
 
 **The program's own reasons** are those that no server gives as a problem's:
 
-| Reason | Code | Given where | Keys of `details` |
-|---|---|---|---|
-| `invalid_word` | `usage` | a word of the invocation is not text: its bytes are not UTF-8 | `index`, the word's number, counted from 1 after the program's name |
-| `unknown_leaf` | `usage` | the first positional words spell no path of the tree; or the path that `describe` is given names no leaf (§7) | `words` |
-| `unknown_option` | `usage` | a word that opens with `--` is no option of the leaf; or stands before the leaf's path and is none of `--human`, `--help` and `--version`; or is `--version` where a leaf is named | `option`; and `closest`, where a leaf is named: at most three options of the leaf, those nearest to `option` by edit distance |
-| `invalid_variable` | `usage` | a variable that the program reads (§6, §9, §12) holds a value that is not understood, or both of the credential's variables are given. What a credential's variable holds is judged as `credential_unusable` says | `variable`, `expected` |
-| `invalid_argument` | `usage` | an argument or an option's value is not of the form that the leaf's description states, one that the leaf needs is missing, or a word is given that the leaf takes no argument for | `argument`, `expected`; and `valid`, where the argument takes one of a closed set: the members of the set |
-| `unconfirmed` | `usage` | a leaf whose effect is `destructive` (§7) was not given `--yes`. Its fix says how to confirm, and no next action holds `--yes` | `would`, what it would do |
-| `no_space` | `usage` | a leaf that asks a server about a space was given none (§6) | |
-| `credential_unusable` | `usage` | the file that is to hold the credential cannot be read, or what it or the variable holds is no credential: it is empty, longer than 8 KiB, or holds white space inside or a control character | `source`, which is `variable` or `file`, and `why`. Neither holds the credential |
-| `no_file` | `not_found` | a file that the invocation names is not there | `path`, as the system resolves it |
-| `read_refused` | `refused` | the system refuses to read a file that the invocation names | `path`, as the system resolves it, and `why` |
-| `file_unreadable` | `invalid_input` | a file that the invocation names is not text: it is a folder, or it is not UTF-8; or it is the file that `--config` names, and is not TOML | `path`, and `why`. For a file that is not TOML, also `line` and `column`, each counted from 1, a column in code points (types §3), where it stops being TOML |
-| `settings_refused` | `invalid_input` | a leaf that reads a server's settings is given settings that do not pass ([settings](settings.md) §4) | `count`, how many settings do not pass, and `settings`, as many as fit (§10), each with the setting's name, the layer that its value came from and the change that it needs, as settings §4 says that a refusal names them |
-| `store_refused` | `refused` | a server does not start on its store, or `migrate` does not move it, for the reason that `why` names (below) | `why`, and the keys that the table below gives beside it |
-| `store_unreachable` | `transient` | the store that the settings name does not answer, or a `postgres` database answers that it cannot serve the server for now, since it is starting or stopping (`sqlstate` `57P03`) or has as many connections as it takes (`53300`) | `why`, and `sqlstate` where the database gave one |
-| `listen_refused` | `refused` | a server cannot listen where its `listen` setting says ([settings](settings.md) §2): another program listens there, the system does not permit it, or no interface of this machine has the address | `listen`, as the settings give it, and `why`, which is `in_use`, `not_permitted` or `not_assigned` |
-| `server_unreachable` | `transient` | no reply came within the time of §6, the connection failed, something in front of the server answered `429`, `502`, `503` or `504` with no problem, or two streams in a row that a leaf follows sent nothing (§1) | `server`, and `why` |
-| `server_unverified` | `refused` | the server's certificate is not verified (§6) | `server` |
-| `leaf_timed_out` | `transient` | the leaf did not finish within the time that its description states (`timeout_seconds`, §7) | `timeout_seconds` |
-| `not_ready` | `generic` | a check of `doctor` failed (§8) | `count`, how many checks there are, and `checks`, each as §8 says |
-| `unchanged_retry` | `refused` | the program refuses the same invocation of a session as `usage` a third time, with the same refusal (§12) | `reason` and `fix`, those of the refusal that repeated |
-| `reply_unread` | `generic` | the server's reply is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
-| `document_refused` | `invalid_input` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
-| `scenario_refused` | `invalid_input` | a scenario does not fit its document, so none is rehearsed ([scenario](scenario.md) §6), among them one whose document cannot be read or is refused by the check | `count`, how many scenarios do not fit, and `scenarios`, as many as fit, each with its name and each thing that does not fit, with its JSON Pointer into the scenario, and the check's findings where they are what does not fit |
-| `not_passed` | `generic` | a scenario that was rehearsed does not pass (scenario §6) | `passed` and `not_passed`, two counts, and `scenarios`, as many of those that did not pass as fit, each with its name, how its rehearsal stopped, and its differences |
-| `write_refused` | `refused` | the system refuses a write that the leaf was asked to make, such as that of `--out` (§10) | `path`, as the system resolves it, and `why` |
+| Reason | Code | Answers | Given where | Keys of `details` |
+|---|---|---|---|---|
+| `invalid_word` | `usage` | `caller` | a word of the invocation is not text: its bytes are not UTF-8 | `index`, the word's number, counted from 1 after the program's name |
+| `unknown_leaf` | `usage` | `caller` | the first positional words spell no path of the tree; or the path that `describe` is given names no leaf (§7) | `words` |
+| `unknown_option` | `usage` | `caller` | a word that opens with `--` is no option of the leaf; or stands before the leaf's path and is none of `--human`, `--help` and `--version`; or is `--version` where a leaf is named | `option`; and `closest`, where a leaf is named: at most three options of the leaf, those nearest to `option` by edit distance |
+| `invalid_variable` | `usage` | `caller` | a variable that the program reads (§6, §9, §12) holds a value that is not understood, or both of the credential's variables are given. What a credential's variable holds is judged as `credential_unusable` says | `variable`, `expected` |
+| `invalid_argument` | `usage` | `caller` | an argument or an option's value is not of the form that the leaf's description states, one that the leaf needs is missing, or a word is given that the leaf takes no argument for | `argument`, `expected`; and `valid`, where the argument takes one of a closed set: the members of the set |
+| `unconfirmed` | `usage` | `caller` | a leaf whose effect is `destructive` (§7) was not given `--yes`. Its fix says how to confirm, and no next action holds `--yes` | `would`, what it would do |
+| `no_space` | `usage` | `caller` | a leaf that asks a server about a space was given none (§6) | |
+| `credential_unusable` | `usage` | `caller` | the file that is to hold the credential cannot be read, or what it or the variable holds is no credential: it is empty, longer than 8 KiB, or holds white space inside or a control character | `source`, which is `variable` or `file`, and `why`. Neither holds the credential |
+| `no_file` | `not_found` | `caller` | a file that the invocation names is not there | `path`, as the system resolves it |
+| `read_refused` | `refused` | `caller` | the system refuses to read a file that the invocation names | `path`, as the system resolves it, and `why` |
+| `file_unreadable` | `invalid_input` | `caller` | a file that the invocation names is not text: it is a folder, or it is not UTF-8; or it is the file that `--config` names, and is not TOML | `path`, and `why`. For a file that is not TOML, also `line` and `column`, each counted from 1, a column in code points (types §3), where it stops being TOML |
+| `settings_refused` | `invalid_input` | `caller` | a leaf that reads a server's settings is given settings that do not pass ([settings](settings.md) §4) | `count`, how many settings do not pass, and `settings`, as many as fit (§10), each with the setting's name, the layer that its value came from and the change that it needs, as settings §4 says that a refusal names them |
+| `store_refused` | `refused` | `caller` | a server does not start on its store, or `migrate` does not move it, for the reason that `why` names (below) | `why`, and the keys that the table below gives beside it |
+| `store_unreachable` | `transient` | `caller` | the store that the settings name does not answer, or a `postgres` database answers that it cannot serve the server for now, since it is starting or stopping (`sqlstate` `57P03`) or has as many connections as it takes (`53300`) | `why`, and `sqlstate` where the database gave one |
+| `listen_refused` | `refused` | `caller` | a server cannot listen where its `listen` setting says ([settings](settings.md) §2): another program listens there, the system does not permit it, or no interface of this machine has the address | `listen`, as the settings give it, and `why`, which is `in_use`, `not_permitted` or `not_assigned` |
+| `server_unreachable` | `transient` | `caller` | no reply came within the time of §6, the connection failed, something in front of the server answered `429`, `502`, `503` or `504` with no problem, or two streams in a row that a leaf follows sent nothing (§1) | `server`, and `why` |
+| `server_unverified` | `refused` | `server` | the server's certificate is not verified (§6) | `server` |
+| `leaf_timed_out` | `transient` | `caller` | the leaf did not finish within the time that its description states (`timeout_seconds`, §7) | `timeout_seconds` |
+| `not_ready` | `generic` | `caller` | a check of `doctor` failed (§8) | `count`, how many checks there are, and `checks`, each as §8 says |
+| `unchanged_retry` | `refused` | `caller` | the program refuses the same invocation of a session as `usage` a third time, with the same refusal (§12) | `reason` and `fix`, those of the refusal that repeated |
+| `reply_unread` | `generic` | `server` | the server's reply is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
+| `document_refused` | `invalid_input` | `caller` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
+| `scenario_refused` | `invalid_input` | `caller` | a scenario does not fit its document, so none is rehearsed ([scenario](scenario.md) §6), among them one whose document cannot be read or is refused by the check | `count`, how many scenarios do not fit, and `scenarios`, as many as fit, each with its name and each thing that does not fit, with its JSON Pointer into the scenario, and the check's findings where they are what does not fit |
+| `not_passed` | `generic` | `caller` | a scenario that was rehearsed does not pass (scenario §6) | `passed` and `not_passed`, two counts, and `scenarios`, as many of those that did not pass as fit, each with its name, how its rehearsal stopped, and its differences |
+| `write_refused` | `refused` | `caller` | the system refuses a write that the leaf was asked to make, such as that of `--out` (§10) | `path`, as the system resolves it, and `why` |
+
+**A reason that says `why` by a word says one word for each cause that its row gives.** `listen_refused`'s words stand in its row, and `store_refused`'s in the table below. `credential_unusable`'s is `unreadable`, where the file cannot be read, or `empty`, `too_long`, `white_space` or `control_character`, by what the credential holds. `file_unreadable`'s is `folder`, `not_utf8` or `not_toml`. `server_unreachable`'s is `no_reply`, where none came within the time of §6, `connection_failed`, `in_front`, where something in front of the server answered with no problem, or `silent`, where two streams in a row sent nothing. `read_refused`, `write_refused` and `store_unreachable` give as `why` what the system says, in its words.
 
 Where a leaf is named, the next actions of `unknown_option` and of `invalid_argument` open with the leaf's first example (§7).
 
@@ -360,7 +365,7 @@ Writing a row changes nothing that a leaf does. Where the file cannot be opened 
 
 - The rendering for a person (§9).
 - The wording of any `message`, `fix` or `description`. A program branches on `code`, on `reason` and on the keys of `details`.
-- The order of the fields in the line, and of the keys in any object.
+- The order of the fields in the line and in an event, and of the keys in any object.
 - That an object holds only the fields that this page lists: fields are added (§3).
 - How many next actions a line holds, beyond the least that §2 says.
 - What standard error holds.

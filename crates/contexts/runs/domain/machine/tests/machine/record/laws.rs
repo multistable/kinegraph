@@ -27,7 +27,7 @@ fn seen(case: &Case) -> Seen {
         .flat_map(|(_, step)| step.state.jobs.into_keys())
         .collect();
     Seen {
-        workflow: WorkflowName("graph".to_owned()),
+        workflow: WorkflowName::written("graph").unwrap(),
         key: None,
         started_by: None,
         handed_out,

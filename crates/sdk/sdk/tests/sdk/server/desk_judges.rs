@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How the test server of `desk.rs` judges what it is asked and what it answers, and when it writes a reply that it holds; the judging is the twin of the last tests of the Python package's `test_server.py`.
+//! How the test server of `desk.rs` judges what it is asked and what it answers, and when it writes a reply that it holds; the twin of the Python package's `test_server_desk.py`.
 //!
 //! A test whose server found a fault fails as the server is dropped; these tests stop it by hand and read the faults that it would fail with.
 
@@ -12,7 +12,7 @@ use kinegraph_sdk::Server;
 use serde_json::{Value, json};
 
 use super::beat;
-use crate::aids::desk::{Desk, answered, go_on, problem};
+use crate::aids::desk::{Desk, LONGEST_HOLD, answered, go_on, problem};
 use crate::aids::given::{beat_body, told};
 
 /// Returns the status line with which the test server answers a body posted at a run call's name.
@@ -36,7 +36,7 @@ fn posted_at(address: &str, name: &str, body: &Value) -> String {
     reply.lines().next().unwrap_or("").to_owned()
 }
 
-/// The longest that a test here waits for the test server to be asked, or to stop: far longer than either takes, and less than the server's longest hold of ten seconds.
+/// The longest that a test here waits for the test server to be asked, or to stop: far longer than either takes, and less than the server's longest hold.
 const WITHIN: Duration = Duration::from_secs(5);
 
 /// Returns the instant now.
@@ -145,7 +145,7 @@ fn the_test_server_writes_the_replies_that_it_holds_as_it_stops() {
         (answered.iter()).all(|(status, at)| status == "HTTP/1.1 200 OK" && *at >= began),
         "{answered:?}"
     );
-    assert!(took < WITHIN, "the stop took {took:?}");
+    assert!(took < LONGEST_HOLD / 2, "the stop took {took:?}");
     assert_eq!(faults, Vec::<String>::new());
 }
 
@@ -267,6 +267,24 @@ fn the_test_server_fails_its_test_when_asked_no_call() {
         among(&faults, "`nothing` is no call of `worker.v1.json`"),
         "{faults:?}"
     );
+}
+
+/// A call that its test gave no reply for is dropped, and fails the test.
+///
+/// Scenario: the test server is given no reply, and is asked a beat.
+///
+/// Expected behavior:
+/// - the connection is closed with nothing written;
+/// - the test server fails its test, saying that the beat was asked and no reply was given.
+#[test]
+fn the_test_server_fails_its_test_when_a_call_is_given_no_reply() {
+    let desk = Desk::serving(None);
+
+    let status = posted(&desk, "beat", &beat_body());
+
+    let faults = desk.stopped();
+    assert_eq!(status, "");
+    assert_eq!(faults, ["`beat` was asked, and no reply was given"]);
 }
 
 /// A call whose definitions the schema does not hold fails the test, as nothing is judged.

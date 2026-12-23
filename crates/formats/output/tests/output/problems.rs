@@ -60,7 +60,7 @@ fn refusal(reason: Reason) -> Option<Refusal> {
         Reason::InternalError => Refusal::InternalError,
         Reason::DeploymentRefused => Refusal::DeploymentRefused(releases::Refusal::Given {
             reasons: vec![GivenReason::NameTwice {
-                workflows: vec![WorkflowName("refund".to_owned())],
+                workflows: vec![WorkflowName::written("refund").unwrap()],
             }],
         }),
         Reason::StartRefused => Refusal::StartRefused(StartRefusal {

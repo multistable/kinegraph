@@ -7,16 +7,12 @@ in `desk.py`.
 
 import hashlib
 import socket
-import time
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
-from desk import BEAT, PROBLEM, Desk, Reply, answered, problem
+from desk import BEAT, PROBLEM, Desk, Reply, answered, called, problem, unanswered
 from pydantic import JsonValue
-
-# When the test server was asked each call that `by_call` answers, in order.
-ASKED_AT: list[float] = []
 
 # How the worker names the attempt at each job here in what it says: its run, its node and the
 # SHA-256 of its tag.
@@ -84,18 +80,26 @@ def jobs(*handed: JsonValue) -> Reply:
 
 
 def by_call(**replies: list[Reply]) -> list[Reply]:
-    """Returns the test server's replies that answer each call with the next reply given for it."""
+    """Returns the test server's replies that answer each call with the next reply given for it.
+
+    A call that has no reply left is given none, as the test server gives none where it has none.
+    """
 
     def reply(clerk: BaseHTTPRequestHandler) -> None:
-        ASKED_AT.append(time.monotonic())
-        replies[clerk.path.rsplit("/", 1)[1]].pop(0)(clerk)
+        # Taken in one step, as the test server takes its reply: two calls of one name are
+        # answered on threads of their own, and could both find the last.
+        try:
+            chosen = replies.get(called(clerk.path), []).pop(0)
+        except IndexError:
+            chosen = unanswered
+        chosen(clerk)
 
     return [reply] * sum(len(given) for given in replies.values())
 
 
 def calls(desk: Desk) -> list[tuple[str, JsonValue]]:
     """Returns each call that the test server was asked, by its name and its body."""
-    return [(asked.path.rsplit("/", 1)[1], asked.body) for asked in desk.asked]
+    return [(asked.name, asked.body) for asked in desk.asked]
 
 
 def take(max_jobs: int = 1, wait_seconds: int = 60, *kinds: str) -> tuple[str, JsonValue]:

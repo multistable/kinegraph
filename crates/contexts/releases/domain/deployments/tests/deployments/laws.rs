@@ -69,13 +69,14 @@ fn a_digest_is_one_revision() {
                 prop_assert_eq!(first.digest(), second.digest());
                 prop_assert!(
                     make(&Live::new([first.clone()]), [second])
+                        .unwrap()
                         .changes()
                         .is_empty()
                 );
                 if described != again {
                     let changed = revision(&paying("refunds", &other), &[pay(&again)]);
                     prop_assert_ne!(first.digest(), changed.digest());
-                    let made = make(&Live::new([first]), [changed]);
+                    let made = make(&Live::new([first]), [changed]).unwrap();
                     let kinds = match made.changes() {
                         [
                             Change::Changed {
@@ -136,25 +137,24 @@ fn twice_is_once() {
                         stated.push(space[index.index(space.len())].clone());
                     }
                 }
-                let made = make(&Live::new(built(&space)), built(&stated));
-                let twice = make(made.live(), built(&stated));
+                let made = make(&Live::new(built(&space)), built(&stated)).unwrap();
+                let twice = make(made.live(), built(&stated)).unwrap();
                 prop_assert!(twice.changes().is_empty());
                 prop_assert!(twice.revisions().is_empty());
                 let digests = |live: &Live| -> Vec<(String, String)> {
                     (live.revisions())
-                        .map(|revision| {
-                            (revision.workflow().0.clone(), revision.digest().to_string())
+                        .map(|(workflow, digest)| {
+                            (workflow.as_str().to_owned(), digest.to_string())
                         })
                         .collect()
                 };
                 prop_assert_eq!(digests(twice.live()), digests(made.live()));
                 let last: BTreeMap<String, Revision> = (built(&stated).into_iter())
-                    .map(|revision| (revision.workflow().0.clone(), revision))
+                    .map(|revision| (revision.workflow().as_str().to_owned(), revision))
                     .collect();
                 for (name, revision) in last {
-                    let live = made.live().revision(revision.workflow());
                     prop_assert_eq!(
-                        live.map(Revision::digest),
+                        made.live().digest(revision.workflow()),
                         Some(revision.digest()),
                         "{}",
                         name

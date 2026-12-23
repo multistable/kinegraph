@@ -32,8 +32,8 @@ pub(crate) const CALLS: [(&str, &str, &str); 3] = [
     ("settle", "Settle", "SettleReply"),
 ];
 
-/// The longest that the test server holds a reply for what its test waits on, unless its test shortens it, after which it writes it and fails the test, so that no test waits for ever on a worker that never asks what it waits on.
-const LONGEST_HOLD: Duration = Duration::from_secs(10);
+/// The longest that the test server holds a reply for what its test waits on, unless its test gives another through `Desk::holding_at_most`, after which it writes it and fails the test, so that no test waits for ever on a worker that never asks what it waits on.
+pub(crate) const LONGEST_HOLD: Duration = Duration::from_secs(10);
 
 /// Returns a server's refusal of a call as `unavailable`: the body of its 503.
 pub(crate) fn unavailable() -> Value {
@@ -99,7 +99,7 @@ struct Held {
     asked: Vec<Asked>,
     /// The faults of what it was asked and answered.
     faults: Vec<String>,
-    /// The longest that it holds a reply, where its test shortened it.
+    /// The longest that it holds a reply, where its test gave another through `Desk::holding_at_most`.
     longest_hold: Option<Duration>,
     /// How many replies it has begun to hold for a call or for its stop.
     holds: usize,
@@ -112,7 +112,7 @@ struct Stop {
     stopped: Mutex<bool>,
     /// Rung where the server stops.
     rung: Condvar,
-    /// Rung where the server is asked a call, and where it begins to hold a reply.
+    /// Rung where the server is asked a call, where it begins to hold a reply, and where it stops, so that a reply held for a call wakes to the stop.
     asked: Condvar,
 }
 
@@ -143,10 +143,6 @@ impl Stop {
 fn waited(written: &Written, held: &Mutex<Held>, stop: &Stop, name: &str) -> Option<String> {
     let mut guard = held.lock().unwrap_or_else(PoisonError::into_inner);
     let longest = guard.longest_hold.unwrap_or(LONGEST_HOLD);
-    if !matches!(written, Written::Late(_)) {
-        guard.holds += 1;
-        stop.asked.notify_all();
-    }
     match written {
         Written::Late(wait) => {
             drop(guard);
@@ -154,12 +150,16 @@ fn waited(written: &Written, held: &Mutex<Held>, stop: &Stop, name: &str) -> Opt
             None
         }
         Written::AtStop => {
+            guard.holds += 1;
+            stop.asked.notify_all();
             drop(guard);
             (!stop.wait(longest)).then(|| {
                 format!("the reply to `{name}` was held for the server's stop, which did not come")
             })
         }
         Written::After(call, times) => {
+            guard.holds += 1;
+            stop.asked.notify_all();
             let (guard, _) = (stop.asked)
                 .wait_timeout_while(guard, longest, |held| {
                     !stop.is_stopped() && asked_of(held, call) < *times
@@ -248,7 +248,7 @@ impl Desk {
         (self.held().by_call.entry(call.to_owned()).or_default()).push_back(reply);
     }
 
-    /// Has the test server hold a reply for what its test waits on for the time given at most, in place of ten seconds: for a test of a hold that outlasts its longest, which would otherwise wait those ten seconds.
+    /// Has the test server hold a reply for what its test waits on for the time given at most, in place of `LONGEST_HOLD`: for a test of a hold that outlasts its longest, which would otherwise wait it out.
     pub(crate) fn holding_at_most(&self, longest: Duration) {
         self.held().longest_hold = Some(longest);
     }

@@ -12,8 +12,21 @@ import time
 from http.server import BaseHTTPRequestHandler
 
 import pytest
-from desk import ACCEPTED, GO_ON, PROBLEM, UNAVAILABLE, Desk, Reply, answered, late, problem, raw
-from jobs import ASKED_AT, ENDING, NAMED, beat, by_call, calls, instant, job, jobs, take
+from desk import (
+    ACCEPTED,
+    GO_ON,
+    PROBLEM,
+    UNAVAILABLE,
+    Desk,
+    Reply,
+    after,
+    answered,
+    held,
+    late,
+    problem,
+    raw,
+)
+from jobs import ENDING, NAMED, beat, by_call, calls, instant, job, jobs, take
 from pydantic import JsonValue
 from shop import EXAMPLES, ORDER, Order, Slip
 
@@ -77,7 +90,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(serving, "_FIRST_WAIT", FIRST_WAIT)
     monkeypatch.setattr(serving, "_LAST_WAIT", 0.02)
     monkeypatch.setattr("sys.argv", ["worker"])
-    for listed in (STARTED, CANCELLED, ENDED, TOGETHER, ASKED_AT):
+    for listed in (STARTED, CANCELLED, ENDED, TOGETHER):
         listed.clear()
 
 
@@ -170,7 +183,7 @@ def test_an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its
     assert [record.getMessage() for record in caplog.records] == [
         f"the work of the attempt at {NAMED} is cancelled: its beat was answered `{verdict}`"
     ]
-    assert ASKED_AT[-1] >= ENDED[0]
+    assert desk.asked[-1].at >= ENDED[0]
 
 
 def test_an_attempt_past_its_deadline_is_cancelled(
@@ -205,7 +218,7 @@ def test_a_worker_of_two_slots_takes_two_jobs_and_does_them_at_once(desk: Desk) 
     """A worker asks for as many jobs as it has free slots, and does their attempts side by side.
 
     Scenario: a worker of two slots is handed two jobs at once, whose work each ends once two
-    have started, and its next `take` is refused for good a little later.
+    have started, and its next `take` is refused for good once both are settled.
 
     Expected behavior:
     - its first `take` asks for two jobs;
@@ -213,7 +226,7 @@ def test_a_worker_of_two_slots_takes_two_jobs_and_does_them_at_once(desk: Desk) 
     """
     settled = [ACCEPTED] * 2
     handed = jobs(job("k1", "shop.pair@1"), job("k2", "shop.pair@1"))
-    desk.replies += by_call(take=[handed, late(0.3, ENDING)], settle=settled)
+    desk.replies += by_call(take=[handed, after("settle", 2, ENDING)], settle=settled)
 
     served(desk, pairs, max_jobs=2)
 
@@ -241,8 +254,9 @@ def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
     served(desk)
 
     assert calls(desk) == [take(), take(1, 0), take()]
-    assert ASKED_AT[1] - ASKED_AT[0] < AT_ONCE
-    assert ASKED_AT[2] - ASKED_AT[0] >= 1
+    at = [asked.at for asked in desk.asked]
+    assert at[1] - at[0] < AT_ONCE
+    assert at[2] - at[0] >= 1
 
 
 def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_refusal(
@@ -264,8 +278,9 @@ def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_re
     served(desk)
 
     assert calls(desk) == [take(), take(1, 0), take(1, 0), take()]
-    assert ASKED_AT[1] - ASKED_AT[0] < AT_ONCE
-    assert ASKED_AT[2] - ASKED_AT[1] >= FIRST_WAIT
+    at = [asked.at for asked in desk.asked]
+    assert at[1] - at[0] < AT_ONCE
+    assert at[2] - at[1] >= FIRST_WAIT
     assert [record.getMessage() for record in caplog.records] == [
         (
             "`take` is refused as `unavailable`: asking again after 0.01 seconds, and again until "
@@ -339,7 +354,7 @@ def test_a_refusal_that_asking_again_may_mend_is_asked_again_after_a_wait(
     served(desk)
 
     assert calls(desk) == [take()] * 5
-    gaps = [later - earlier for earlier, later in itertools.pairwise(ASKED_AT[:4])]
+    gaps = [later.at - earlier.at for earlier, later in itertools.pairwise(desk.asked[:4])]
     assert [gap >= wait for gap, wait in zip(gaps, [0.01, 0.02, 0.02], strict=True)] == [True] * 3
     assert [record.getMessage() for record in caplog.records] == [
         (
@@ -379,16 +394,17 @@ def test_a_refusal_that_asking_again_does_not_mend_ends_the_worker(
 def test_a_settlement_refused_for_good_ends_the_worker(desk: Desk) -> None:
     """A refusal for good of an attempt's call ends the worker as one of a `take` does.
 
-    Scenario: a worker of two slots is handed a job, whose settlement is refused as `forbidden`,
-    while its next `take` is held.
+    Scenario: a worker of two slots is handed a job, whose settlement is refused as `forbidden`
+    once the worker has asked its next `take`, which the test server holds unanswered; so the
+    order of the two is the test's, whatever the scheduler does.
 
     Expected behavior:
     - the second `take` asks for the one slot that is free;
     - `run()` raises `NotServed` with the settlement's refusal.
     """
     forbidden = answered(403, problem(403, "refused", "forbidden", permission="work"), PROBLEM)
-    held = late(1, jobs())
-    desk.replies += by_call(take=[jobs(job("k1")), held], settle=[forbidden])
+    settled = [after("take", 2, forbidden)]
+    desk.replies += by_call(take=[jobs(job("k1")), held(jobs())], settle=settled)
 
     ended = served(desk, max_jobs=2)
 
@@ -408,9 +424,7 @@ def test_a_beat_refused_for_good_cancels_the_work_and_ends_the_worker(
     - the work is cancelled once, and the worker says that its beat was refused for good.
     """
     forbidden = answered(403, problem(403, "refused", "forbidden", permission="work"), PROBLEM)
-    desk.replies += by_call(
-        take=[jobs(job("k1", "shop.wait@1")), late(1, jobs())], beat=[forbidden]
-    )
+    desk.replies += by_call(take=[jobs(job("k1", "shop.wait@1"))], beat=[forbidden])
 
     ended = served(desk, waits)
 

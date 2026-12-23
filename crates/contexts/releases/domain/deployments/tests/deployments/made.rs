@@ -2,7 +2,7 @@
 //! What a deployment makes over what is live: the revisions that it states made live, and its changes (deployments §5, §6).
 
 use graphs::{Name, WorkflowName};
-use kinegraph_deployments::{Live, Revision, make};
+use kinegraph_deployments::{Kept, Live, Revision, make};
 use releases::{Change, Differs};
 use serde_json::json;
 
@@ -16,7 +16,7 @@ fn of(name: &str, value: i64) -> Revision {
 /// Returns the digests of what is live, each with its workflow's name.
 fn live(made: &Live) -> Vec<(String, String)> {
     (made.revisions())
-        .map(|revision| (revision.workflow().0.clone(), revision.digest().to_string()))
+        .map(|(workflow, digest)| (workflow.as_str().to_owned(), digest.to_string()))
         .collect()
 }
 
@@ -31,12 +31,12 @@ fn live(made: &Live) -> Vec<(String, String)> {
 fn a_workflow_with_no_live_revision_is_added() {
     let stated = of("refunds", 1);
 
-    let made = make(&Live::default(), [stated.clone()]);
+    let made = make(&Live::default(), [stated.clone()]).unwrap();
 
     assert_eq!(
         made.changes(),
         [Change::Added {
-            workflow: WorkflowName("refunds".to_owned()),
+            workflow: WorkflowName::written("refunds").unwrap(),
             revision: stated.digest().clone(),
         }]
     );
@@ -55,12 +55,12 @@ fn a_workflow_with_no_live_revision_is_added() {
 fn a_workflow_whose_live_revision_is_another_is_changed() {
     let (before, stated) = (of("refunds", 1), of("refunds", 2));
 
-    let made = make(&Live::new([before]), [stated.clone()]);
+    let made = make(&Live::new([before]), [stated.clone()]).unwrap();
 
     assert_eq!(
         made.changes(),
         [Change::Changed {
-            workflow: WorkflowName("refunds".to_owned()),
+            workflow: WorkflowName::written("refunds").unwrap(),
             revision: stated.digest().clone(),
             differs: Differs {
                 nodes: vec![Name("make".to_owned())],
@@ -90,8 +90,8 @@ fn a_revision_live_already_is_no_change_and_what_is_not_stated_stays() {
         &[],
     );
 
-    let same = make(&space, [again]);
-    let changed = make(&space, [of("refunds", 2)]);
+    let same = make(&space, [again]).unwrap();
+    let changed = make(&space, [of("refunds", 2)]).unwrap();
 
     assert_eq!((same.changes(), same.revisions()), (&[][..], &[][..]));
     assert_eq!(same.live(), &space);
@@ -106,7 +106,7 @@ fn a_revision_live_already_is_no_change_and_what_is_not_stated_stays() {
                     workflow,
                     revision: _,
                     differs: _,
-                } => workflow.0.clone(),
+                } => workflow.as_str().to_owned(),
             })
             .collect::<Vec<_>>(),
         ["refunds"]
@@ -131,25 +131,25 @@ fn a_revision_live_already_is_no_change_and_what_is_not_stated_stays() {
 fn the_changes_stand_in_the_order_of_their_workflows_names() {
     let stated = [of("c", 1), of("b", 2), of("a", 1)];
 
-    let made = make(&Live::new([of("b", 1)]), stated);
+    let made = make(&Live::new([of("b", 1)]), stated).unwrap();
 
     let names: Vec<(&str, &str)> = (made.changes().iter())
         .map(|change| match change {
             Change::Added {
                 workflow,
                 revision: _,
-            } => (workflow.0.as_str(), "added"),
+            } => (workflow.as_str(), "added"),
             Change::Changed {
                 workflow,
                 revision: _,
                 differs: _,
-            } => (workflow.0.as_str(), "changed"),
+            } => (workflow.as_str(), "changed"),
         })
         .collect();
     assert_eq!(names, [("a", "added"), ("b", "changed"), ("c", "added")]);
     assert_eq!(
         (made.revisions().iter())
-            .map(|revision| revision.workflow().0.as_str())
+            .map(|revision| revision.workflow().as_str())
             .collect::<Vec<_>>(),
         ["a", "b", "c"]
     );
@@ -157,24 +157,37 @@ fn the_changes_stand_in_the_order_of_their_workflows_names() {
 
 /// Of two revisions of one workflow given to be made, the later stands, so a workflow has one live revision at most; the judgment before refuses two of one name (deployments §8, `name_twice`).
 ///
-/// Scenario: over an empty space, the revisions of `refunds` that give 1 and then 2 are given to be made; and the two are given as what is live, in the same order.
+/// Scenario: over an empty space, the revisions of `refunds` that give 1 and then 2 are given to be made; and the two are given as what is live, in the same order, as revisions and as the texts that they were kept as.
 ///
 /// Expected behavior:
 /// - one change, `refunds` added with the revision that gives 2, which alone is made live;
-/// - what is live of the two is that revision.
+/// - what is live of the two is that revision, given either way;
+/// - what is live of either alone is not what is live of the other, since the two differ in their digests.
 #[test]
 fn of_two_revisions_of_one_workflow_the_later_stands() {
     let (first, later) = (of("refunds", 1), of("refunds", 2));
 
-    let made = make(&Live::default(), [first.clone(), later.clone()]);
+    let made = make(&Live::default(), [first.clone(), later.clone()]).unwrap();
 
     assert_eq!(
         made.changes(),
         [Change::Added {
-            workflow: WorkflowName("refunds".to_owned()),
+            workflow: WorkflowName::written("refunds").unwrap(),
             revision: later.digest().clone(),
         }]
     );
     assert_eq!(made.revisions(), std::slice::from_ref(&later));
-    assert_eq!(Live::new([first, later.clone()]), Live::new([later]));
+    let kept = |revision: &Revision, value: i64| Kept {
+        workflow: revision.workflow().clone(),
+        digest: revision.digest().clone(),
+        document: document("refunds", &json!(value)).to_string(),
+        manifests: Vec::new(),
+    };
+    let read = Live::read([&kept(&first, 1), &kept(&later, 2)]);
+    assert_ne!(Live::new([first.clone()]), Live::new([later.clone()]));
+    assert_eq!(
+        Live::new([first, later.clone()]),
+        Live::new([later.clone()])
+    );
+    assert_eq!(live(&read), live(&Live::new([later])));
 }

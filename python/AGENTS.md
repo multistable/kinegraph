@@ -8,6 +8,7 @@
 - **Every family of ruff's rules is on,** and each exception stands in the settings with its reason. Held by the check `ruff`.
 - **A model is written from its schema, never by hand,** by the generator that its head names. Held by the checks `models`, `worker-models`, `manifest-models` and `problem-models`, and by each model's test, which runs its check over a copy with a fault planted, through `python/kinegraph/tests/aids/generated.py`.
 - **A model writes a body and reads a reply; its schema judges a body that another wrote,** as a model takes text for a number and reads null as left out. Held by a reader.
+- **What a filled configuration is held to is said once for both libraries,** in [`crates/sdk/AGENTS.md`](../crates/sdk/AGENTS.md), with the tests of each that hold it.
 - **A test file mirrors its module,** under `python/kinegraph/`: `tests/test_<module>.py` for `src/kinegraph/<module>.py`, and `tests/<package>/test_<module>.py` for one inside a package; where a file would pass the size limit, more files `test_<module>_<behaviour>.py` stand beside it while its folder has room, and when it has none, the module's files stand together in a folder named after it, as `tests/worker/`, which holds `serving.py`'s too, the loop that `Worker` runs. Held by a reader.
 - **What more than one test file reads is written once, in a file of its own in `tests/aids/`,** which a test imports by its module's name from any folder of the tests, as the settings `pythonpath` and `extraPaths` name the folder; a fixture that more than one test file takes stands once in `kinegraph/conftest.py`, where pytest finds it for every test file; a test file holds what it alone reads. Held by a reader.
 - **A test ends within 4 seconds, and a warning fails it.** Held by the settings `timeout` and `filterwarnings` in `[tool.pytest.ini_options]`.
@@ -20,7 +21,7 @@
 - `python/pyproject.toml`: the workspace, the lower bound of each tool, and every rule.
 - `python/uv.lock`: the version of each tool and dependency.
 - `python/kinegraph/`: the package, its modules in `src/kinegraph/`, its tests in `tests/`, the fixtures that more than one test file takes in `conftest.py`, and in `tests/aids/` what more than one test file reads: the test server that they serve, with a server's problem and its header, the problem `unavailable` and the two replies that more than one file gives it, in `desk.py`, the generator's check of a copy of a model in `generated.py`, in `jobs.py` the jobs, replies and calls that the worker's test files read, in `programs.py` how a program's text, which each test file holds, is written and run in a process of its own, and its environment, the schemas and their judge, which finds the `pattern` keyword as the engine does, in `schemas.py`, and in `shop.py` the shop whose kinds the tests write.
-- `python/kinegraph/src/kinegraph/manifested.py`: how `kinegraph.handlers` works out a kind's manifest, and the place where a configuration that its model refuses is at. No name of it is the package's own but `NotAnEffect`, which `kinegraph.handlers` gives.
+- `python/kinegraph/src/kinegraph/manifested.py`: how `kinegraph.handlers` works out a kind's manifest, and the violation of a configuration that its model refuses, whose place it cuts to what the configuration holds. No name of it is the package's own but `NotAnEffect`, which `kinegraph.handlers` gives.
 - `python/kinegraph/src/kinegraph/placed.py`: the place that a violation names, read by walking the model's core schema along pydantic's `loc`; what it does not know, or cannot follow, ends the walk above, as its head says.
 - `python/kinegraph/src/kinegraph/serving.py`: the worker's loop, once `Worker.run` has started it, and what the loop needs. No name of it is the package's own but `NotServed`, which `kinegraph.worker` gives.
 - `python/kinegraph/src/kinegraph/runs/secret.py`: how a worker's library finds a secret's value in its file, puts it at its position and withholds it from what an attempt settles (worker §2).
@@ -32,8 +33,11 @@ Reads from the [Rust library's hub](../crates/sdk/AGENTS.md):
 
 - **handler**: here the `async def` that does a kind's work. A `Worker` takes each decorated handler under `handlers`.
 - **not in form**: the library's own judging raises `NotInForm`, which the worker ends as **not served**, a reply not read.
-- **not served**: here `NotServed` of `serving.py`, with which `run()` ends.
 - **not started**: here `NotStarted` of `server.py`, which `Worker.run` raises, but for a folder of secrets that cannot be named, as the Rust worker's head lists.
+
+Reads from the [Rust library's worker hub](../crates/sdk/sdk/src/worker/AGENTS.md):
+
+- **not served**: here `NotServed` of `serving.py`, with which `run()` ends.
 - **slot**: here as there, of the `max_jobs` that `Worker` takes; a slot counts until the attempt's work has ended, which cancelled work may run on to, as the Rust worker's head lists.
 
 ## Commands

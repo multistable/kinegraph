@@ -39,7 +39,7 @@ fn ids<'n>(nodes: impl Iterator<Item = &'n Node>) -> Vec<&'n str> {
 #[test]
 fn a_document_of_the_four_kinds_is_a_graph_of_its_nodes_in_order() {
     let graph = checked(&document()).unwrap();
-    assert_eq!(graph.name().0, "refunds");
+    assert_eq!(graph.name().as_str(), "refunds");
     let input = graph.input_validator().unwrap();
     judges_as(
         input,
@@ -115,7 +115,8 @@ fn a_choice_s_ports_are_its_cases_and_its_default_each_once() {
 /// Expected behavior:
 /// - the transform's join is `any_success`, its guard a predicate of the subject
 ///   `input.cents`, and its failure continues;
-/// - the start's join is `all_success` and its failure fails the run; it has no guard.
+/// - the start's join is `Join::LEFT_OUT` and its failure `OnError::LEFT_OUT`, the format's names
+///   for a node that leaves them out; it has no guard.
 #[test]
 fn a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form() {
     let guard = json!({"op": "is_truthy", "subject": "input.cents"});
@@ -129,7 +130,7 @@ fn a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form() {
     assert_eq!(done.on_error(), OnError::Continue);
     let start = graph.node(&name("start")).unwrap();
     let held = (start.join(), start.when(), start.on_error());
-    assert_eq!(held, (Join::AllSuccess, None, OnError::FailRun));
+    assert_eq!(held, (Join::LEFT_OUT, None, OnError::LEFT_OUT));
 }
 
 /// Each join and each `on_error` that a node states is given as the one of that name: the
@@ -142,21 +143,13 @@ fn a_node_gives_its_join_and_failure_as_they_hold_and_its_guard_by_its_form() {
 /// - for each, the format writes the node's join, or what its failure does, as the name stated.
 #[test]
 fn each_join_and_each_on_error_is_given_as_the_one_of_its_name() {
-    let joins = [
-        "all_success",
-        "none_failed_min_one_success",
-        "all_done",
-        "any_success",
-        "any_failed",
-        "all_failed",
-    ];
-    for written in joins {
+    for written in Join::ALL.map(Join::word) {
         let document = changed(document(), "/nodes/4/join", Some(json!(written)));
         let graph = checked(&document).unwrap();
         let join = graph.node(&name("done")).unwrap().join();
         assert_eq!(serde_json::to_value(join).unwrap(), Value::from(written));
     }
-    for written in ["fail_run", "continue"] {
+    for written in OnError::ALL.map(OnError::word) {
         let document = changed(document(), "/nodes/1/on_error", Some(json!(written)));
         let graph = checked(&document).unwrap();
         let on_error = graph.node(&name("amount")).unwrap().on_error();

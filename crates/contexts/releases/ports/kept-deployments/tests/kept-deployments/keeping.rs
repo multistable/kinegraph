@@ -181,7 +181,7 @@ impl Keeping {
             made.document = normal(&made.document);
             made.manifests = made.manifests.iter().map(|text| normal(text)).collect();
         }
-        let workflow = made.workflow.0.clone();
+        let workflow = made.workflow.as_str().to_owned();
         if self.has(Fault::Dropped) {
             kept.revisions
                 .retain(|other| other.workflow != made.workflow);
@@ -202,7 +202,7 @@ impl Keeping {
         let any = self.has(Fault::AnyWorkflow);
         (kept.revisions.iter())
             .filter(|revision| {
-                revision.digest == *digest && (any || revision.workflow.0 == workflow)
+                revision.digest == *digest && (any || revision.workflow.as_str() == workflow)
             })
             .cloned()
             .collect()
@@ -236,7 +236,7 @@ impl KeptDeployments for Keeping {
     ) -> impl Future<Output = Result<Vec<Kept>, NotRead>> + Send {
         ready(self.reading(space, |kept| {
             (asked.iter())
-                .flat_map(|(workflow, digest)| self.found(kept, &workflow.0, digest))
+                .flat_map(|(workflow, digest)| self.found(kept, workflow.as_str(), digest))
                 .collect()
         }))
     }
@@ -252,7 +252,8 @@ impl KeptDeployments for Keeping {
             let skipped = self.has_any(&skipping);
             let live = self.ordered(kept, &skipping);
             let whole = self.has(Fault::WholeList);
-            let known = after.is_none_or(|after| live.iter().any(|(name, _)| *name == after.0));
+            let known =
+                after.is_none_or(|after| live.iter().any(|(name, _)| *name == after.as_str()));
             let from = if whole || (self.has(Fault::AfterUnknown) && !known) {
                 None
             } else {
@@ -266,14 +267,16 @@ impl KeptDeployments for Keeping {
                 }
             };
             (live.into_iter())
-                .filter(|(workflow, _)| from.is_none_or(|after| key(workflow) > key(&after.0)))
+                .filter(|(workflow, _)| {
+                    from.is_none_or(|after| key(workflow) > key(after.as_str()))
+                })
                 .take(if whole {
                     usize::MAX
                 } else {
                     usize::from(limit.get())
                 })
                 .map(|(workflow, digest)| Workflow {
-                    name: WorkflowName(workflow),
+                    name: WorkflowName::written(&workflow).unwrap(),
                     revision: Some(digest),
                 })
                 .collect()

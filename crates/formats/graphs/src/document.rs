@@ -9,7 +9,7 @@ use serde_json::{Map, Value as Json};
 
 use access::ConnectionName;
 
-use crate::bounds::{LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS};
+use crate::bounds::{LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, MOST_LABEL_CHARACTERS};
 use crate::{ConfigurationValue, Guard, KindAndVersion, Name, Object, One, Value, WorkflowName};
 
 /// A workflow, as one file states it (document §1).
@@ -50,7 +50,7 @@ pub struct Node {
     pub kind: KindAndVersion,
     /// A short name for people.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(length(max = 120))]
+    #[schemars(length(max = MOST_LABEL_CHARACTERS))]
     pub label: Option<String>,
     /// What the node is for.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -108,6 +108,9 @@ impl Join {
         Self::AllFailed,
     ];
 
+    /// The join of a node that leaves `join` out, where it may: `all_success` (document §2). A node may where it has one in-edge or none and is no collect or receive, which take no join.
+    pub const LEFT_OUT: Self = Self::AllSuccess;
+
     /// Returns the join's word, as a node's `join` writes it.
     #[must_use]
     pub const fn word(self) -> &'static str {
@@ -150,6 +153,9 @@ pub enum OnError {
 impl OnError {
     /// Both words of `on_error`, in the order of document §2's row.
     pub const ALL: [Self; 2] = [Self::FailRun, Self::Continue];
+
+    /// What a node's failure does where the node leaves `on_error` out: `fail_run` (document §2).
+    pub const LEFT_OUT: Self = Self::FailRun;
 
     /// Returns the word, as a node's `on_error` writes it.
     #[must_use]

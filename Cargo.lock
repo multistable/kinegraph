@@ -662,6 +662,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-deploying"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-check",
+ "kinegraph-deployments",
+ "kinegraph-graphs",
+ "kinegraph-kept-deployments",
+ "kinegraph-releases",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-deployments"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -773,6 +787,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-found",
  "kinegraph-graphs",
+ "kinegraph-nesting",
  "kinegraph-pointer",
  "kinegraph-rehearsals",
  "kinegraph-releases",
@@ -826,15 +841,20 @@ dependencies = [
 name = "kinegraph-rehearsal"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-access",
+ "kinegraph-canonical",
  "kinegraph-check",
+ "kinegraph-deployments",
  "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-machine",
  "kinegraph-output",
  "kinegraph-pointer",
+ "kinegraph-predicate",
  "kinegraph-rehearsals",
  "kinegraph-runs",
  "kinegraph-validator",
+ "proptest",
  "serde_json",
 ]
 
@@ -900,6 +920,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-runner"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-check",
+ "kinegraph-graphs",
+ "kinegraph-machine",
+ "kinegraph-runs",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-runs"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -947,6 +980,7 @@ name = "kinegraph-settings"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-output",
  "kinegraph-principals",
  "sha2",
  "toml",

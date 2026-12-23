@@ -102,7 +102,7 @@ pub(crate) fn workflows(
              ORDER BY workflow LIMIT ?3",
         )
         .map_err(|error| failed(&error))?;
-    let after = after.map(|after| after.0.as_str());
+    let after = after.map(WorkflowName::as_str);
     let rows = statement
         .query_map(params![space.as_str(), after, limit.get()], |row| {
             Ok((row.get(0)?, row.get(1)?))
@@ -164,7 +164,7 @@ fn revision(
     workflow: WorkflowName,
     digest: Digest,
 ) -> Result<Option<Kept>, NotRead> {
-    let key = params![space.as_str(), workflow.0, digest.as_str()];
+    let key = params![space.as_str(), workflow.as_str(), digest.as_str()];
     let document: Option<String> = connection
         .query_row(
             "SELECT document FROM releases_revisions \

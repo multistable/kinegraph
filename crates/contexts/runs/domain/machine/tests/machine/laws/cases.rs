@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use check::Graph;
 use graphs::Join;
+use graphs::bounds::{LEAST_WAIT_SECONDS, MOST_WAIT_SECONDS};
 use json_strategies::values;
 use kinegraph_machine::Step;
 use proptest::collection::vec;
@@ -221,7 +222,10 @@ fn documents() -> impl Strategy<Value = Document> {
                 Just(triggers),
                 reads,
                 vec(0..Join::ALL.len(), after),
-                vec(proptest::option::of(1_u32..=2_592_000), after),
+                vec(
+                    proptest::option::of(LEAST_WAIT_SECONDS..=MOST_WAIT_SECONDS),
+                    after,
+                ),
                 vec(
                     proptest::option::of((
                         prop_oneof![2 => Just(1), 1 => 2..=MOST_ATTEMPTS],

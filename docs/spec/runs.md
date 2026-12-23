@@ -45,6 +45,7 @@ Owns, each word with the page that defines it:
 | **record** | [record](record.md) |
 | **number**, of a record | [record](record.md) |
 | **part**, of a record | [record](record.md) |
+| **summary**, of a turn | [record](record.md) |
 | **update** | [record](record.md) |
 | **step**, of the machine | [machine](machine.md) |
 | **turn** | [machine](machine.md) |
@@ -81,7 +82,7 @@ Owns, defined here:
 
 Never says what these pages list as never said, and says what they say instead: the [foundations](foundations.md), [machine](machine.md), [worker](worker.md), [record](record.md), [starts](starts.md) and [Temporal runner](temporal.md) pages.
 
-**Translates at:** **wait**: a kind of node, a timer, on the [kinds](kinds.md) page; runs owns no other word "wait". **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port; access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs. **program**: a host and a worker are programs that someone runs; a *program of Temporal's* is what Temporal calls a workflow, and the [Temporal runner](temporal.md) page always says it so, as it always says *Temporal namespace* whole. **live**: here of a run, one that has not ended; releases says it of a revision, the one that a new run of its workflow starts from.
+**Translates at:** **wait**: a kind of node, a timer, on the [kinds](kinds.md) page; runs owns no other word "wait". **result**: here what an attempt gave back; an expression's result on the [types](types.md) page is the plain word. **token**: here what the machine took in on a port, and, of a model, what its service counts of what the model was given and of what it gave back (`input_tokens` and `output_tokens`); access says credential for what a caller presents. **call**: a call node runs another workflow; a worker takes a job, and is never said to be called. **runner** and **host**: a runner carries out commands; a host is a program someone runs. **program**: a host and a worker are programs that someone runs; a *program of Temporal's* is what Temporal calls a workflow, and the [Temporal runner](temporal.md) page always says it so, as it always says *Temporal namespace* whole. **live**: here of a run, one that has not ended; releases says it of a revision, the one that a new run of its workflow starts from. **port**: here a node's named output, graphs' word; the layer `ports` of runs' code, and its traits, are the code's ([contexts](contexts.md) §3).
 
 ## Laws
 

@@ -427,17 +427,20 @@ def test_a_key_that_extras_read_is_a_place() -> None:
     """A model that takes other keys reads each by its extras' schema, at the key.
 
     Scenario: a model that takes lists of counts under keys of their own, beside a field read
-    under an alias alone, is given a text in a list under another key and under the field's name;
-    and one that takes counts beside a field read from a path is given a text in that path.
+    under an alias alone, is given a text in a list under another key, `a/b~c`, and under the
+    field's name; and one that takes counts beside a field read from a path is given a text there.
 
     Expected behavior:
     - the place is the key, and the item where the extras read one, even under a field's name
-      that the model does not read;
+      that the model does not read, and a key that holds `/` and `~` is one step, as written;
     - where a field is read from a path, whose first key no field names, the place is the
       object, since the key may be the path's and not an extra one.
     """
-    assert placed(Spare.__pydantic_core_schema__, {"other": ["x"]}) == "/other/0"
-    assert placed(Spare.__pydantic_core_schema__, {"cents": ["x"]}) == "/cents/0"
+    spare = Spare.__pydantic_core_schema__
+    with pytest.raises(ValidationError) as raised:
+        SchemaValidator(spare).validate_json('{"a/b~c": ["x"]}')
+    assert place_of(spare, raised.value.errors()[0], {"a/b~c": ["x"]}) == ("a/b~c", 0)
+    assert placed(spare, {"cents": ["x"]}) == "/cents/0"
     assert placed(OpenPathed.__pydantic_core_schema__, {"deep": {"in": [1, "x"]}}) == ""
 
 
