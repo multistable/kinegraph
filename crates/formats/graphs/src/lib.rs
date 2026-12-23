@@ -31,5 +31,5 @@ pub use manifest::{
 pub use names::{
     ErrorType, KindAndVersion, KindName, KindVersion, Name, TriggerKindName, WorkflowName,
 };
-pub use rule::Rule;
+pub use rule::{LOWER_WORDS_PATTERN, Rule};
 pub use value::{ConfigurationValue, Expression, Literal, Object, Value};

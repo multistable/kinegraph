@@ -8,8 +8,9 @@ mod texts;
 use serde::Serialize;
 use strum::VariantArray;
 
-/// A rule's name, as a finding's schema states its form: lower-case words joined by `_`.
-pub(crate) const RULE_PATTERN: &str = "^[a-z]+(_[a-z]+)*$";
+/// The form of a name of lower-case words joined by `_`, as a schema's pattern: a finding's rule
+/// is written in it, and so is a problem's reason.
+pub const LOWER_WORDS_PATTERN: &str = "^[a-z]+(_[a-z]+)*$";
 
 /// The name of what the check found, one of a fixed list. Each is described by its title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, VariantArray)]
