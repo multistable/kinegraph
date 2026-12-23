@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use graphs::{ErrorType, KindAndVersion, Name, WorkflowName};
 use kinegraph_runs::record::{
-    Attempt, Firing, Open, OutsideWork, Phase, Record, Run, Status, Token, TokenId, WrittenBy,
+    Attempt, Firing, Open, OutsideWork, Phase, Record, Run, Status, Token, TokenId, Worker,
+    WrittenBy,
 };
 use kinegraph_runs::{
     Edition, Error, Failure, Instant, JobKey, RunId, SecretRead, StartKey, Tag, TimerKey, TimerName,
@@ -139,18 +140,29 @@ pub(crate) fn firing(node: &str, phase: Phase, work: Option<OutsideWork>) -> Fir
     }
 }
 
-/// Returns a firing of each phase: pending; `refund` running with its first attempt open; `refund` succeeded on `main` after an attempt that failed with a wait and one that ended; a transform failed; skipped; failed because of what came before it; cancelled after it had started; and cancelled before it had.
-pub(crate) fn firings() -> [Firing; 8] {
+/// Returns the attempts of `refund`'s firings: its first, open, ready at 09:30 and not handed out; its first, which `w1` of `b1` took at 09:30:00.25 and which failed at 09:30:01 with a wait of 2 seconds; and its second, ready at 09:30:03, which `w2` of `b1` took at 09:30:04 and which ended at 09:30:05.5.
+fn attempts() -> [Attempt; 3] {
     let started_at = instant("2026-12-22T09:30:00Z");
-    let ended_at = instant("2026-12-22T09:30:05.5Z");
     let first = NonZeroU32::MIN;
     let open = Attempt {
         attempt: first,
+        worker: None,
+        ready_at: started_at,
+        handed_out_at: None,
         ended_at: None,
         failure: None,
     };
+    let worker = |name: &str| {
+        Some(Worker {
+            name: name.to_owned(),
+            build: "b1".to_owned(),
+        })
+    };
     let failed = Attempt {
         attempt: first,
+        worker: worker("w1"),
+        ready_at: started_at,
+        handed_out_at: Some(instant("2026-12-22T09:30:00.25Z")),
         ended_at: Some(instant("2026-12-22T09:30:01Z")),
         failure: Some(Failure {
             error: error("shop.busy", "the shop is busy"),
@@ -160,9 +172,20 @@ pub(crate) fn firings() -> [Firing; 8] {
     };
     let second = Attempt {
         attempt: first.saturating_add(1),
-        ended_at: Some(ended_at),
+        worker: worker("w2"),
+        ready_at: instant("2026-12-22T09:30:03Z"),
+        handed_out_at: Some(instant("2026-12-22T09:30:04Z")),
+        ended_at: Some(instant("2026-12-22T09:30:05.5Z")),
         failure: None,
     };
+    [open, failed, second]
+}
+
+/// Returns a firing of each phase: pending; `refund` running with its first attempt open, ready and not handed out; `refund` succeeded on `main` after an attempt that `w1` took and that failed with a wait, and one that `w2` took and that ended; a transform failed; skipped; failed because of what came before it; cancelled after it had started; and cancelled before it had.
+pub(crate) fn firings() -> [Firing; 8] {
+    let started_at = instant("2026-12-22T09:30:00Z");
+    let ended_at = instant("2026-12-22T09:30:05.5Z");
+    let [open, failed, second] = attempts();
     [
         firing("pause", Phase::Pending, None),
         firing(

@@ -11,7 +11,8 @@ use std::cmp::Ordering;
 use serde_json::{Number, Value};
 
 /// Returns whether `one` and `other` are equal.
-pub(crate) fn equal(one: &Value, other: &Value) -> bool {
+#[must_use]
+pub fn equal(one: &Value, other: &Value) -> bool {
     match (one, other) {
         (Value::Null, Value::Null) => true,
         (Value::Bool(one), Value::Bool(other)) => one == other,

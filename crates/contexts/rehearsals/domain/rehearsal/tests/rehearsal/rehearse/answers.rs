@@ -6,14 +6,15 @@ use serde_json::{Value, json};
 
 use super::aids::{START, attempts, made, record_of, rehearsed, tokens};
 
-/// Each attempt is answered from the node's stand-in by its number, an attempt past the list's end by its last, and every attempt by a stand-in that is one answer, at the instant from which it may start, so a wait before another attempt passes on the held clock; and the record hands out no job: an attempt ends at the instant from which it may start (scenario §2, §4, §6).
+/// Each attempt is answered from the node's stand-in by its number, an attempt past the list's end by its last, and every attempt by a stand-in that is one answer, at the instant from which it may start, so a wait before another attempt passes on the held clock; and the record hands out no job: an attempt names no worker, has no `handed_out_at`, and ends at its `ready_at` (scenario §2, §4, §6).
 ///
 /// Scenario: `thin` is rehearsed with 500 cents, so `refund` is asked for, whose retry makes 3 attempts with a first wait of 1.5 seconds that doubles: once with the stand-in `shop.busy`, that another attempt could help, then an output; once with `shop.refused`, saying the same, then `shop.busy`; and once with the stand-in `shop.busy` as one answer, and not a list.
 ///
 /// Expected behavior:
 /// - the first run completes after two attempts, which ended at its start and 1.5 seconds later, the first `shop.busy` and the second with no failure;
 /// - the second run fails after three attempts, `shop.refused`, `shop.busy` and `shop.busy`, which ended at its start, 1.5 seconds later and 4.5 seconds later;
-/// - the third run fails after three attempts, each `shop.busy`, which ended at the same instants.
+/// - the third run fails after three attempts, each `shop.busy`, which ended at the same instants;
+/// - in each, every attempt is ready at the instant at which it ended, and names no worker and no `handed_out_at`.
 #[test]
 fn an_attempt_is_answered_by_its_number_and_past_the_list_by_its_last() {
     for (name, status, ended, failed) in [
@@ -58,6 +59,14 @@ fn an_attempt_is_answered_by_its_number_and_past_the_list_by_its_last() {
             ended.into_iter().map(Value::from).collect::<Vec<_>>()
         );
         assert_eq!(read("failure", Some("type")), failed, "{name}");
+        assert_eq!(read("ready_at", None), read("ended_at", None), "{name}");
+        for absent in ["worker", "handed_out_at"] {
+            assert_eq!(
+                read(absent, None),
+                vec![Value::Null; attempts.len()],
+                "{name}"
+            );
+        }
     }
 }
 

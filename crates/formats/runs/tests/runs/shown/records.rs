@@ -81,8 +81,9 @@ fn an_ended_run_writes_what_its_ending_holds_and_leaves_out_what_it_has_not() {
 ///
 /// Expected behavior:
 /// - the pending, the skipped and the upstream-failed firings are exactly their node, tag, phase and `changed`;
-/// - the running firing writes `started_at`, its configuration with the secret's position null, the read of the secret, and its attempt with no `ended_at` and no `failure`;
-/// - the succeeded firing is exactly its node, tag, `phase`, `ports`, `started_at`, `ended_at`, its configuration, the read of the secret, the failed attempt with its failure and its wait, the second with its `ended_at`, and `changed`;
+/// - the running firing writes `started_at`, its configuration with the secret's position null, the read of the secret, and its attempt with its `ready_at` and no `worker`, `handed_out_at`, `ended_at` or `failure`;
+/// - the succeeded firing is exactly its node, tag, `phase`, `ports`, `started_at`, `ended_at`, its configuration, the read of the secret, the failed attempt with its worker, its instants, its failure and its wait, the second with its worker and its instants, and `changed`;
+/// - each attempt writes its members in the order `attempt`, `worker`, `ready_at`, `handed_out_at`, `ended_at`, `failure`;
 /// - the failed firing writes its `error`, `started_at` and `ended_at`, and no work;
 /// - the firing that was cancelled after it had started is exactly its node, tag, `phase`, `started_at`, `ended_at` and `changed`, and the one that was cancelled before it had has no member `started_at`.
 #[test]
@@ -121,7 +122,7 @@ fn a_firing_writes_its_phase_with_what_the_phase_holds_and_its_work() {
         running,
         with_work(
             json!({"node": "refund", "tag": "[]", "phase": "running", "started_at": started_at, "changed": 2}),
-            json!([{"attempt": 1}])
+            json!([{"attempt": 1, "ready_at": started_at}])
         )
     );
     assert_eq!(
@@ -129,8 +130,8 @@ fn a_firing_writes_its_phase_with_what_the_phase_holds_and_its_work() {
         with_work(
             json!({"node": "refund", "tag": "[]", "phase": "succeeded", "ports": ["main"], "started_at": started_at, "ended_at": "2026-12-22T09:30:05.5Z", "changed": 2}),
             json!([
-                {"attempt": 1, "ended_at": "2026-12-22T09:30:01Z", "failure": {"type": "shop.busy", "message": "the shop is busy", "retryable": true, "retry_after_seconds": 2.0}},
-                {"attempt": 2, "ended_at": "2026-12-22T09:30:05.5Z"}
+                {"attempt": 1, "worker": {"name": "w1", "build": "b1"}, "ready_at": started_at, "handed_out_at": "2026-12-22T09:30:00.25Z", "ended_at": "2026-12-22T09:30:01Z", "failure": {"type": "shop.busy", "message": "the shop is busy", "retryable": true, "retry_after_seconds": 2.0}},
+                {"attempt": 2, "worker": {"name": "w2", "build": "b1"}, "ready_at": "2026-12-22T09:30:03Z", "handed_out_at": "2026-12-22T09:30:04Z", "ended_at": "2026-12-22T09:30:05.5Z"}
             ])
         )
     );
@@ -145,6 +146,23 @@ fn a_firing_writes_its_phase_with_what_the_phase_holds_and_its_work() {
     assert_eq!(
         never_started,
         json!({"node": "notify", "tag": "[]", "phase": "cancelled", "ended_at": "2026-12-22T09:30:05.5Z", "changed": 2})
+    );
+    let attempts = values::firings().map(|firing| {
+        (firing.work.iter())
+            .flat_map(|work| {
+                work.attempts
+                    .iter()
+                    .map(|attempt| serde_json::to_string(attempt).unwrap())
+            })
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(
+        attempts[1..3].concat(),
+        [
+            r#"{"attempt":1,"ready_at":"2026-12-22T09:30:00Z"}"#,
+            r#"{"attempt":1,"worker":{"name":"w1","build":"b1"},"ready_at":"2026-12-22T09:30:00Z","handed_out_at":"2026-12-22T09:30:00.25Z","ended_at":"2026-12-22T09:30:01Z","failure":{"type":"shop.busy","message":"the shop is busy","retryable":true,"retry_after_seconds":2.0}}"#,
+            r#"{"attempt":2,"worker":{"name":"w2","build":"b1"},"ready_at":"2026-12-22T09:30:03Z","handed_out_at":"2026-12-22T09:30:04Z","ended_at":"2026-12-22T09:30:05.5Z"}"#
+        ]
     );
 }
 

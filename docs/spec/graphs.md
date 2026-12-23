@@ -82,7 +82,7 @@ Owns, defined here:
 
 Never says what these pages list as never said, and says what they say instead: [document](document.md), [manifest](manifest.md), [types](types.md), [errors](errors.md), the [foundations](foundations.md) and [kinds](kinds.md).
 
-**Translates at:** **finding**: the tool's own word, in the root hub, is a report of a fault in the tree; here it is what the check says of a document. **rule**: the tools' own word, in `tools/AGENTS.md`, is a norm that code is held to; here, of a finding, it is the name of what the check found. **port**: here a node's named output; in the code's layers, a trait that an adapter implements. **process**: here a node that stays open while its work waits for events; in the code's layers, the layer `processes`, of long coordination that keeps state across events. **event**: intake delivers an event; graphs says only what type it has.
+**Translates at:** **finding**: the tool's own word, in the root hub, is a report of a fault in the tree; here it is what the check says of a document. **rule**: the tools' own word, in `tools/AGENTS.md`, is a norm that code is held to; here, of a finding, it is the name of what the check found. **port**: here a node's named output; in the code's layers, a trait that an adapter or a runner implements. **process**: here a node that stays open while its work waits for events; in the code's layers, the layer `processes`, of long coordination that keeps state across events. **event**: intake delivers an event; graphs says only what type it has.
 
 ## Laws
 
