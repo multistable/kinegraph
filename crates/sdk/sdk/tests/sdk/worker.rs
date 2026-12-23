@@ -16,7 +16,7 @@ use crate::aids::desk::{Desk, PROBLEM, answered, raw, unavailable};
 use crate::aids::given::{NAMED, job};
 use crate::aids::held::locks;
 
-/// How long a test waits for the program to make its first calls and then to end, both together: less than the time that a test is given.
+/// How long a test waits for each thing that it waits for of the program, its first calls, a line that it says or its end: each wait is given the whole of it, and no time is set for a test as a whole.
 const ALLOWED: Duration = Duration::from_secs(3);
 
 /// Returns the path of the example program, which `cargo test` builds in the folder of the build's profile, among the folders that hold this test's binary.

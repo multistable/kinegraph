@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What runs asks of a runner (foundations §5): to carry out a run whose start was written, and the suite that each runner's tests run, by which two runners give the same run (foundations §3, L13).
+//!
+//! A start is written before it is carried out: with its `started`, in one transaction of the server's store, under either runner (local §2, Temporal runner §2). [`Runner::carry_out`] is what follows the write. The local runner and the Temporal runner each implement it, from `processes`, and the host hands runs' application the one that its settings name.
+//!
+//! A start that is not carried out at once is carried out still. Under the local runner its `started` was recorded with the start, and what is recorded is taken (local §2); under the Temporal runner, the runner's look at its runs carries it out (Temporal runner §2, §8). So the start's caller is answered `started` once the start is written, whatever [`Runner::carry_out`] returns.
+//!
+//! [`suite`] is what each runner's tests run, the rehearsal's among them, which implements no [`Runner`]: the cases of the thin workflow and of two waits, run whole through the runner by a [`Driver`] of the runner's own tests, which give the observations of foundations §3 and the commands in their order. So far this crate's own tests run it, over the machine's steps with no runner around them; a reader holds that each runner's tests do. Each runner holds in its own tests what [`suite`] cannot: the local runner its laws J1 to J3 (local §8), and the Temporal runner E1 to E4 (Temporal runner §11); R2's clause, a write lost at each step (record §8), is held by neither yet, and joins the suite with the first runner that writes a record through a store.
+
+mod suite;
+
+use std::future::Future;
+
+use access::Space;
+use runs::RunId;
+
+pub use suite::{
+    Broken, Case, Clause, CommandSeen, Driver, FiringSeen, Observed, PhaseSeen, Ran, RunSeen,
+    TokenSeen, Unfinished, cases, observed, suite,
+};
+
+/// A runner: what carries out the machine's commands and keeps its occurrences (foundations §5), here the local runner or the Temporal runner.
+pub trait Runner {
+    /// Carries out the run `run` of `space`, whose start was written whole, with its `started`: under the local runner, its `started` is taken; under the Temporal runner, the run's program is started, and Temporal refuses a second with its id (Temporal runner §2). A run that is carried out twice counts once.
+    ///
+    /// # Errors
+    ///
+    /// [`Unavailable`] where the runner did not reach what it carries runs on. The start stays written, and the runner's own way back carries it out (local §2, Temporal runner §8).
+    fn carry_out(
+        &self,
+        space: &Space,
+        run: &RunId,
+    ) -> impl Future<Output = Result<(), Unavailable>> + Send;
+}
+
+/// Why a run was not carried out at once: the runner did not reach what it carries runs on, such as its store or Temporal. The run's start stays written, and nothing of it was lost.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unavailable;
