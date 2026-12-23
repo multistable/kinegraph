@@ -168,11 +168,12 @@ fn a_live_text_is_read_only_where_it_is_replaced() {
 
 /// Texts of a live revision that a revision stated replaces, that cannot be read for what differs or that make another digest than the one that it was kept under, are not what was kept: the store's fault, with nothing of them left out.
 ///
-/// Scenario: what is live is given as a revision of `orders` and a revision of `refunds` kept under the digest of a revision that pays, with one text that is not that revision's, in turn: a document that is not JSON, one that is a list, one that names `orders`, one that names no workflow; a manifest that is not JSON, one that states no kind, one whose kind is not of its form, one that states no version, one whose version is a number, and a manifest given twice; no manifest, a manifest of another kind beside its own, and another manifest of its own kind. Over each, a revision of `refunds` that gives another value is made live; and over the revision's own texts.
+/// Scenario: what is live is given as a revision of `orders` and a revision of `refunds` kept under the digest of a revision that pays, with one text that is not that revision's, in turn: a document that is not JSON, one that is a list, one that names `orders`, one that names no workflow; a manifest that is not JSON, one that states no kind, one whose kind is not of its form, one that states no version, one whose version is a number, and a manifest given twice; no manifest, a manifest of another kind beside its own, and another manifest of its own kind. Then `refunds` is kept as the texts of `orders`' revision under that revision's digest, which they make. Over each, a revision of `refunds` that gives another value is made live; and over the revision's own texts.
 ///
 /// Expected behavior:
 /// - over the revision's own texts, it is made;
-/// - over each other, it is `KeptAstray` of `refunds`, with the digest that it was kept under.
+/// - over each other, it is `KeptAstray` of `refunds`, with the digest that it was kept under;
+/// - over the texts of `orders` kept as `refunds`', it is `KeptAstray` of `refunds` with the digest of `orders`' revision, since its document names `orders`, though its texts make that digest.
 #[test]
 fn replaced_live_texts_not_of_their_digest_are_kept_astray() {
     let refunds = paying("refunds", &json!(2));
@@ -240,4 +241,15 @@ fn replaced_live_texts_not_of_their_digest_are_kept_astray() {
             "{kept:?}"
         );
     }
+    let elsewhere = Kept {
+        workflow: WorkflowName::written("refunds").unwrap(),
+        ..orders.clone()
+    };
+    assert_eq!(
+        make(&Live::read([&elsewhere]), [stated]),
+        Err(Unmade::KeptAstray {
+            workflow: WorkflowName::written("refunds").unwrap(),
+            revision: orders.digest,
+        })
+    );
 }
