@@ -60,12 +60,12 @@ fn result() -> Value {
 
 /// A line of `store_refused` passes the schema for each `why` that §5's table names, with the keys beside it, those that this build does not write among them.
 ///
-/// Scenario: the `why` column of §5's table of a refused store is read; a line of `store_refused` is given the details of each word, each of `not_admitted`, `not_made` and `not_moved` once with each of its two keys, and `not_admitted` once more with `setting`; then `not_verified` without `host`, `not_admitted` with neither key, and `not_moved` with neither.
+/// Scenario: the `why` column of §5's table of a refused store is read; a line of `store_refused` is given the details of each word, each of `not_admitted`, `not_made` and `not_moved` once with each of its two keys, and `not_admitted` once more with `setting`; then `not_verified` without `host`, `not_admitted` with neither key, `not_moved` with neither `said` nor `table`, and `not_moved` without `server_version`, and without `store_version`.
 ///
 /// Expected behavior:
 /// - the words of the details are the table's, in its order;
 /// - each line passes;
-/// - each of the last three fails.
+/// - each of the last five fails.
 #[test]
 fn each_why_of_the_stores_table_passes_the_schema() {
     let rows = table(CLI, "| Stage | `why` |").unwrap();
@@ -106,6 +106,8 @@ fn each_why_of_the_stores_table_passes_the_schema() {
         json!({"why": "not_verified"}),
         json!({"why": "not_admitted"}),
         json!({"why": "not_moved", "server_version": 2, "store_version": 1}),
+        json!({"why": "not_moved", "store_version": 1, "said": "a"}),
+        json!({"why": "not_moved", "server_version": 2, "said": "a"}),
     ] {
         let planted = with(&line, "/error", "details", Some(one));
         assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
@@ -332,7 +334,7 @@ fn always(cell: &str, key: &str) -> bool {
     !cell.contains(" or `") && !said.contains("where")
 }
 
-/// The schema of `store_refused`'s details is §5's table of a refused store: its words are the table's `why` column in its order, each word's case states the keys that its row names beside it, and a key that a row always gives is required.
+/// The schema of `store_refused`'s details is §5's table of a refused store: its words are the table's `why` column in its order, each word's case states the keys that its row names beside it, and a key that a row always gives, in a cell that offers no choice of keys, is required. The keys of a row whose cell offers a choice, as `not_moved`'s does, are held by `each_why_of_the_stores_table_passes_the_schema`.
 ///
 /// Scenario: the line's schema is read for the words of `store_refused`'s `why` and the case of each, and §5's table for its `why` column and the keys of its last column; then, of each row whose first key is always given, a line is given the row's details without that key.
 ///
