@@ -45,6 +45,7 @@ Owns, each word with the page that defines it:
 | **record** | [record](record.md) |
 | **number**, of a record | [record](record.md) |
 | **part**, of a record | [record](record.md) |
+| **summary**, of a turn | [record](record.md) |
 | **update** | [record](record.md) |
 | **step**, of the machine | [machine](machine.md) |
 | **turn** | [machine](machine.md) |

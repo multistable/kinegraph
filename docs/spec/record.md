@@ -53,7 +53,7 @@ A record holds every firing of the run, each by its node and its tag:
 | `asked` | for an approval node: its title and its context as they were resolved (kinds §6) |
 | `error` | where the firing failed: its error ([errors](errors.md) §1) |
 | `attempts` | the attempts at its work (§2.3) |
-| `turns` | for a process that takes turns: how many it has taken |
+| `turns` | for a process that takes turns: `settled`, how many of its turns have settled; and over those turns, `attempts`, how many attempts were made at them, `jobs` and `approvals`, how many of each they asked for, and `input_tokens` and `output_tokens`, each summed over those of them that asked a model (§2.8) |
 | `called_run` | for a call: the id of the run that it started |
 | `started_at`, `ended_at` | the instants at which the firing started and settled |
 | `changed` | the record's number at the write that last changed the firing |
@@ -62,7 +62,7 @@ A firing that was skipped, or that failed because of what came before it, is the
 
 ### 2.3 Of an attempt
 
-A firing's `attempts` are those at its job, and for a process that takes turns those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does. A job that a process asked for keeps all of its own (§2.7).
+A firing's `attempts` are those at its job, and for a process that takes turns those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does. A job that a process asked for keeps all of its own (§2.7), and what each turn that settled did, its summary says (§2.8).
 
 | Field | What it is |
 |---|---|
@@ -152,6 +152,25 @@ An asked approval:
 | `asked_at`, `ended_at` | the instants at which it was asked for and at which it ended |
 | `changed` | the record's number at the write that last changed it |
 
+### 2.8 Of a turn
+
+A turn of a process leaves a *summary* when it settles. The runner writes it after the step that takes the turn's result (machine §5.4), and it never changes. A turn that is at work has none: its firing's `attempts`, which are those of its newest turn (§2.3), show it. A turn that never settles leaves none either, as where its attempts run out and its firing fails, or where its firing closes while it is at work: its attempts stay in its firing's `attempts`, since no later turn takes their place. So no summary is of a turn at work, an ending that a runner writes settles no turn (§3), and a rehearsal's record holds none, since a rehearsal takes no turn of a process ([scenario](scenario.md) §4).
+
+**Each summary is a part of its own** (§7), as a token is. A firing has 500 indexes for its turns' summaries, and a turn's summary stands at the index of its number, counted round from 1 to 500: the summary of turn 501 takes the index of turn 1's. So a record holds the summaries of each firing's newest 500 turns.
+
+| Field | What it is |
+|---|---|
+| `node`, `tag` | the firing whose turn it is |
+| `index` | where it stands among the firing's 500: its turn's number, counted round |
+| `turn` | the turn's number, from 1 (machine §4) |
+| `event` | the kind of event that the turn took, by the one key that its `event` held: `started`, `message`, `timer`, `job` or `approval` (worker §2) |
+| `asked_at`, `ended_at` | the instants of the step that asked for its first attempt and of the step that took its result |
+| `attempt` | the number of the attempt that settled it |
+| `error_type` | where an attempt at it failed: the error type of the last that did ([errors](errors.md) §1) |
+| `jobs`, `approvals` | how many jobs and how many approvals it asked for (machine §5.11) |
+| `model` | where the turn asked a model, what its result said of that asking (worker §3). `name`: the model's name, as the reply gave it. `input_tokens`, `output_tokens`: the tokens of the reply. `reply`: the word that the turn's kind states for how the reply ended, such as one of `agent@1`'s four ([agent](agent.md) §3) |
+| `changed` | the record's number at the write that added it |
+
 ## 3. Who wrote the status
 
 `written_by` is `machine` where the machine worked the status out: `pending`, `running`, `completed`, `failed` and `cancelled` (foundations §2.3).
@@ -192,11 +211,11 @@ So the approvals that wait for an answer in a space are the open `approval`s of 
 
 ## 7. Keeping up with a run
 
-The *parts* of a record are the run's own fields (§2.1), taken together as one part; each firing; each token; each message; each receipt; and each asked job and each asked approval (§2.7). No part is removed while the record is kept, and each says, as `changed`, the record's number at the write that last changed it.
+The *parts* of a record are the run's own fields (§2.1), taken together as one part; each firing; each token; each message; each receipt; each asked job and each asked approval (§2.7); and each turn's summary (§2.8), as the part at its firing and its index. No part is removed while the record is kept, and each says, as `changed`, the record's number at the write that last changed it.
 
 A reader that holds a record as of a number asks for what changed after it. It is answered with an *update*: the record's number, and each part whose `changed` is greater than the number that the reader gave, as that part now stands. A reader that puts each part of an update where the one that it holds was has the record as it stands (R3).
 
-An update says what is true now, and not each change on the way: a firing that started and settled between two asks comes once, settled. Every part carries its own instants, so the order in which things happened is read from the record itself. A token, a message and a receipt come in one update and in no later one, since none of them changes.
+An update says what is true now, and not each change on the way: a firing that started and settled between two asks comes once, settled. Every part carries its own instants, so the order in which things happened is read from the record itself. A token, a message and a receipt come in one update and in no later one, since none of them changes. A turn's summary never changes either, so it comes in one update, and its index comes in a later one only where a later turn's summary takes it.
 
 How a reader waits for a change without asking again and again, the [API](api.md) page says (§6): by a request that the server holds, or by a stream, in which the server sends each update as it is made.
 
@@ -219,7 +238,8 @@ These add to runs' words.
 |---|---|---|
 | **record** | what a reader is shown of a run | runs |
 | **number**, of a record | how many writes have changed it | runs |
-| **part**, of a record | the run's own fields, a firing, a token, a message, a receipt, an asked job or an asked approval | runs |
+| **part**, of a record | the run's own fields, a firing, a token, a message, a receipt, an asked job, an asked approval or a turn's summary | runs |
+| **summary**, of a turn | what a record keeps of a turn of a process once it has settled | runs |
 | **update** | the parts of a record that changed after a number, as they now stand | runs |
 
 Never said, with what is said instead:
@@ -242,6 +262,8 @@ Never said, with what is said instead:
 **Why every payload is whole.** A reader who asks what a firing was given, or what it emitted, is debugging, and a payload that was cut short tells them something else. A rule that reads the names of keys replaces a model's count of its tokens as readily as a credential, and it keeps nothing out that is not kept out already: a secret is a name from the document to where the work is done (law 17).
 
 **Why the attempts of the newest turn alone.** A process may take turns for months. Its tokens are bounded by its ports' caps, and its attempts would be bounded by nothing.
+
+**Why a turn leaves a summary, and as a part of its own.** A firing keeps the attempts of its newest turn alone, so what a turn before it did would go with its attempts: when it was asked for and when it settled, how often it was tried, the error type with which it last failed, what it asked for, and what it used of a model. Its summary keeps that much, and the firing's `turns` sums what of it can be summed over every turn that settled. Each summary is a part of its own, as a token is, so that the write after a turn's step carries the one summary that the step made. Inside the firing, each change to a long process's firing would carry all 500 again, and a step that changed several such firings would be past what the Temporal runner hands over in one piece, though every value in it was small ([bounds](bounds.md) §5). With a fixed number of indexes, no part is removed, a reader that puts each part where the one that it holds was keeps the newest 500, and an update stays small.
 
 **Why a token is a part of its own.** A firing that stays open may emit hundreds of times. Were its tokens inside its entry, each update would carry all of them again.
 
