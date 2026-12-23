@@ -254,10 +254,10 @@ fn a_start_that_passes_becomes_the_started_of_its_run() {
         ))
     );
     assert_eq!(judged(&mapped, None, event.clone()), occurrence);
-    let made = step(&mapped, None, &occurrence.unwrap()).unwrap();
-    assert_eq!(reached(&made.state, "start"), &succeeded(&["main"]));
+    let stepped = step(&mapped, None, &occurrence.unwrap()).unwrap();
+    assert_eq!(reached(&stepped.state, "start"), &succeeded(&["main"]));
     assert_eq!(
-        made.state.tokens.first().map(|token| &token.payload),
+        stepped.state.tokens.first().map(|token| &token.payload),
         Some(&json!({"event": event, "matched_at": now()}))
     );
 }

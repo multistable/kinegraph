@@ -165,7 +165,7 @@ fn under_all_matches_every_case_that_holds_makes_its_port_active() {
 /// - the run completes with the output `{"active_ports": ["b"]}`.
 #[test]
 fn a_read_of_a_switch_takes_a_token_of_a_port_that_leads_to_the_reader() {
-    let made = after_cases(
+    let stepped = after_cases(
         &[
             reader("after_a", "all_done"),
             reader("after_b", "all_success"),
@@ -180,22 +180,22 @@ fn a_read_of_a_switch_takes_a_token_of_a_port_that_leads_to_the_reader() {
     );
     for unread in ["after_a", "with_start"] {
         assert_eq!(
-            reached(&made.state, unread),
+            reached(&stepped.state, unread),
             &succeeded(&["main"]),
             "{unread}"
         );
         assert_eq!(
-            tokens(&made.state, unread)[0].payload,
+            tokens(&stepped.state, unread)[0].payload,
             json!({}),
             "{unread}"
         );
     }
     assert_eq!(
-        tokens(&made.state, "after_b")[0].payload,
+        tokens(&stepped.state, "after_b")[0].payload,
         json!({"value": {"active_ports": ["b"]}})
     );
     assert_eq!(
-        ended(&made),
+        ended(&stepped),
         Some(&Ended::Completed {
             output: json!({"active_ports": ["b"]})
         })
@@ -210,7 +210,7 @@ fn a_read_of_a_switch_takes_a_token_of_a_port_that_leads_to_the_reader() {
 /// - `both` and `beyond` each emit `{"value": {"active_ports": ["b"]}}`.
 #[test]
 fn a_node_that_an_active_and_an_inactive_port_lead_to_reads_the_active_one() {
-    let made = after_cases(
+    let stepped = after_cases(
         &[
             reader("both", "any_success"),
             reader("after_b", "all_success"),
@@ -226,7 +226,7 @@ fn a_node_that_an_active_and_an_inactive_port_lead_to_reads_the_active_one() {
     );
     for read in ["both", "beyond"] {
         assert_eq!(
-            tokens(&made.state, read)[0].payload,
+            tokens(&stepped.state, read)[0].payload,
             json!({"value": {"active_ports": ["b"]}}),
             "{read}"
         );
@@ -348,8 +348,8 @@ fn a_guard_that_cannot_be_evaluated_or_gives_no_boolean_fails_the_switch() {
                 ],
                 "mode": mode
             });
-            let made = switch_step(&with, &["a", "b"], json!({"n": 2}));
-            let state = &made.state;
+            let stepped = switch_step(&with, &["a", "b"], json!({"n": 2}));
+            let state = &stepped.state;
             let said = format!("{guard}, {first}, {mode}");
             if !fails {
                 assert_eq!(reached(state, "c"), &succeeded(&["a"]), "{said}");
@@ -372,7 +372,7 @@ fn a_guard_that_cannot_be_evaluated_or_gives_no_boolean_fails_the_switch() {
                 assert_eq!(reached(state, after), &Reached::UpstreamFailed, "{said}");
             }
             assert_eq!(state.status, Status::Failed, "{said}");
-            let Some(Ended::Failed { error }) = ended(&made) else {
+            let Some(Ended::Failed { error }) = ended(&stepped) else {
                 panic!("{said}: the run fails");
             };
             assert_eq!(

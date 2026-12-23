@@ -150,7 +150,7 @@
           "properties": {
             "error": {
               "$ref": "#/$defs/Failure",
-              "description": "The failure that the attempt ends in, written as a worker writes one (worker §3). Its error type must be one that an attempt of its node can fail with, with details that pass (errors §5)."
+              "description": "The failure that the attempt ends in, written as a worker writes one (worker §3). Its error type must be one that an attempt of its node can fail with, with details that pass (errors §5). Where its type is one with which the engine or a runner fails an attempt, it must also say of another attempt what the type's row says (errors §3.1): `retryable` as the row has it and no `retry_after_seconds`, except for `failure.violated`, whose row leaves both to the failure (scenario §2)."
             }
           },
           "required": [

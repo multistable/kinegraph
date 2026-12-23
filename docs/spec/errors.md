@@ -116,7 +116,7 @@ A *stated failure* is what a kind's manifest states in `failures` of one error t
 
 **`non_retryable_error_types` names error types that an attempt of the node can fail with** (document §2): one that the node's kind states, or one of §3.1 whose last column is not empty. Of those, `attempt.no_runner` and `closing.missing` are never among them, since they are made for a mounted process alone, which takes no `retry`; and `connection.not_found` is among them only where the kind takes a connection (providers §3). The check refuses any other entry, in a node's `retry` and in the `retry` of a manifest alike (manifest §7).
 
-**A stand-in's `error` is held to the same** ([scenario](scenario.md) §2): a scenario is refused where the `error` of a stand-in names an error type that an attempt of its node cannot fail with, or holds details that do not pass.
+**A stand-in's `error` is held to the same** ([scenario](scenario.md) §2): a scenario is refused where the `error` of a stand-in names an error type that an attempt of its node cannot fail with, or holds details that do not pass. One of a type with which the engine or a runner fails an attempt is held also to what its row says of another attempt (§3.1), as scenario §2 says.
 
 ## 6. Laws
 
