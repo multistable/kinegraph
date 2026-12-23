@@ -30,7 +30,7 @@ There are ten kinds:
 | Occurrence | What happened | Its id | What it carries |
 |---|---|---|---|
 | `started` | the run started | the run's id | the trigger's id, the event, the input, the run's space, and the run's caller where it was called: the caller's run, node, tag and depth, and the names of the emits that the caller has a port for |
-| `attempt_settled` | an attempt at a firing's work, at one turn of a process, or at a job that a process asked for, ended | the attempt's key | its result or its failure |
+| `attempt_settled` | an attempt at a firing's work, at one turn of a process, or at a job that a process asked for, ended | the attempt's key | its result or its failure, and of a failure whether the engine made it |
 | `timer_fired` | a timer's time came | the timer's key | |
 | `emitted` | a firing that stays open emitted, outside a turn | the emission's id, which its emitter gave | the firing, the port and the payload |
 | `called_run_ended` | the run that a call started ended, or could not be started | the called run's key | how it ended, and the output or the error |
@@ -42,7 +42,7 @@ There are ten kinds:
 
 **A start is judged before the run exists.** The same pure code that the machine is made of judges it: the event against the trigger's schema, the trigger's `key` where it has one, the trigger's mapping, and the input against the workflow's input schema (types §2.5). A start that does not pass is refused, and no run exists. One that passes becomes the run's first occurrence, unless its key names a run already. The [starts](starts.md) page says in which order a start is judged, and what a key does.
 
-**A result** of an attempt at an effect's work is the payload for `main`. A result of a turn is five things: the state that the process keeps, the emissions that the turn made, in order, the timers that it set and cancelled, and the jobs and the approvals that it asked for (§5.11). An attempt at the work of a mounted process (manifest §1) gives no result: it settles with nothing, or with a failure. **A failure** is an error, with whether another attempt may be made and how long to wait first, where the worker says so.
+**A result** of an attempt at an effect's work is the payload for `main`. A result of a turn is five things: the state that the process keeps, the emissions that the turn made, in order, the timers that it set and cancelled, and the jobs and the approvals that it asked for (§5.11). An attempt at the work of a mounted process (manifest §1) gives no result: it settles with nothing, or with a failure. **A failure** is an error, with whether another attempt may be made and how long to wait first, where the worker says so. A failure that a worker gave, or the program of a mounted process, is validated (§5.3). One that the engine made, where it settled the attempt as failed (worker §4), is one of the errors of errors §3.1 that no library or provider makes, with what its row says of another attempt, and is taken as it stands.
 
 **An `emitted`** comes from a called run, for each of its emits that the call has a port for, and from a process whose work runs outside the engine's own turns. The work of a mounted process emits in no other way.
 
@@ -118,7 +118,7 @@ A node's configuration is resolved as its firing starts. One that cannot be reso
 
 ### 5.3 An attempt that settles
 
-A result is validated against the schema of its port (types §2.5), and a result that does not pass is a failed attempt like any other, with `result.violated` as its error ([errors](errors.md) §3.1). A failure is validated too, against what its kind states (errors §4). On a result that passes, an effect's firing succeeds and emits on `main`.
+A result is validated against the schema of its port (types §2.5), and a result that does not pass is a failed attempt like any other, with `result.violated` as its error ([errors](errors.md) §3.1). A failure that a worker or a mounted program gave is validated too, against what its kind states (errors §4); one that the engine made is not (§2). On a result that passes, an effect's firing succeeds and emits on `main`.
 
 On a failed attempt the node's `retry` decides (document §2). Another attempt is made where the failure allows one, its error type is not among `non_retryable_error_types`, and fewer than `attempts` attempts at the job have been made, counted from its first, or from the one with which a person last ran it again (below). Each turn of a process is a job of its own (§4), and has its own count. The step then asks `run` again, with the next number and with the instant before which it must not start: `now` and the wait, which is `first_seconds` before the second attempt that the job counts, and `factor` times longer before each one after. A longer wait that the failure itself names is taken instead.
 
