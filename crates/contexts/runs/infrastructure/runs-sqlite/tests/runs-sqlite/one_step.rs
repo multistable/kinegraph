@@ -179,8 +179,8 @@ fn of_two_started_at_once_with_two_keys_both_are_kept() {
 /// Scenario: the run `a` is kept; then, while a third connection holds the write lock, two adapters each write it on two threads: the write numbered 2, which changes the run's own fields and the token `t` at 2, and the write numbered 3, which changes the run's own fields and the firing `pay []` at 3.
 ///
 /// Expected behavior:
-/// - both are made;
-/// - the record is numbered 3, with the firing and the run's own fields of the write numbered 3, and the token of the write numbered 2.
+/// - both are answered as made;
+/// - the record is numbered 3, with the firing and the run's own fields of the write numbered 3; and with the token of the write numbered 2 where that one was made first, or without it where it came after the write numbered 3, which leaves it changing nothing.
 #[test]
 fn two_writes_of_one_run_at_once_end_as_the_ordered_rule_says() {
     let path = database("two-writes");
@@ -208,17 +208,27 @@ fn two_writes_of_one_run_at_once_end_as_the_ordered_rule_says() {
         &RunId("a".to_owned()),
         None,
     ));
-    assert_eq!(answers, (Some(Ok(())), Some(Ok(()))));
-    assert_eq!(
-        record,
+    let numbered_3 = |token: Vec<runs::record::PartText>| {
         Some(Ok(Some(KeptParts {
             number: crate::made::numbered(3),
-            parts: vec![
-                part("firings", "pay []", "pay []", 3),
-                part("run", "", "", 3),
-                part("tokens", "t", "0", 2),
-            ],
+            parts: [
+                vec![
+                    part("firings", "pay []", "pay []", 3),
+                    part("run", "", "", 3),
+                ],
+                token,
+            ]
+            .concat(),
         })))
+    };
+    assert_eq!(answers, (Some(Ok(())), Some(Ok(()))));
+    assert!(
+        [
+            numbered_3(vec![part("tokens", "t", "0", 2)]),
+            numbered_3(Vec::new())
+        ]
+        .contains(&record),
+        "{record:?}"
     );
 }
 

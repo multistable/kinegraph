@@ -69,7 +69,7 @@ pub(crate) const fn not_kept(not_read: NotRead) -> NotKept {
     }
 }
 
-/// Writes `parts` of the record of `run` in `space`, each where its `changed` is greater than the one held under its kind and its key, or where none is held, and makes the record's number `number`, where the store holds `from` as the record's number; and returns whether it held it. Where it holds another, nothing is written.
+/// Writes `parts` of the record of `run` in `space`, each where its `changed` is greater than the one held under its kind and its name, or where none is held, and makes the record's number `number`, where the store holds `from` as the record's number; and returns whether it held it. Where it holds another, nothing is written.
 ///
 /// It reads no `ends`: the run's end is [`run_ended`]'s alone. Under the local runner's own port, each write is `from` with no part, or `from + 1` with each part changed at it, so the ordered rule and that port's law keep the same parts.
 ///

@@ -30,7 +30,7 @@ pub(crate) fn named(
     Ok(run.map(RunId))
 }
 
-/// Returns the record of `run` in `space`, or none where no run of that id is kept there: its number, and each part changed after `after`, in the order of their kinds, then of their places, then of their keys, each compared byte by byte; read in one transaction, so as of one state of the database.
+/// Returns the record of `run` in `space`, or none where no run of that id is kept there: its number, and each part changed after `after`, in the order of their kinds, then of their places, then of their names, each compared byte by byte; read in one transaction, so as of one state of the database.
 ///
 /// A part whose `changed` is below 1, which no write makes, is read whatever `after` is, so that it is answered as [`NotRead::Unreadable`] and not left out.
 pub(crate) fn parts(
@@ -60,9 +60,9 @@ pub(crate) fn parts(
     }
     let mut statement = reading
         .prepare(
-            "SELECT kind, key, place, changed, text FROM runs_parts \
+            "SELECT kind, name, place, changed, text FROM runs_parts \
              WHERE space = ?1 AND run = ?2 AND (changed > ?3 OR changed < 1) \
-             ORDER BY kind, place, key",
+             ORDER BY kind, place, name",
         )
         .map_err(|error| failed(&error))?;
     let rows = statement
@@ -86,10 +86,10 @@ pub(crate) fn parts(
         .collect::<Result<Vec<(String, String, String, i64, String)>, Error>>()
         .map_err(|error| failed(&error))?;
     let parts = (rows.into_iter())
-        .map(|(kind, key, place, changed, text)| {
+        .map(|(kind, name, place, changed, text)| {
             Ok(PartText {
                 kind: PartKind::new(kind),
-                key,
+                name,
                 place,
                 changed: counted(changed)?,
                 text,

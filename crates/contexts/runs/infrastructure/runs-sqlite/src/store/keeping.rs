@@ -5,8 +5,8 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use kept_runs::{Keep, KeptStart, NotKept, NotRead};
-use runs::RunId;
 use runs::record::{PartText, RecordWrite};
+use runs::{Occurrence, RunId};
 use sqlite::{Connection, Transaction, params};
 
 use super::reading::held;
@@ -48,7 +48,7 @@ fn kept(connection: &mut Connection, space: &Space, start: &KeptStart) -> Result
                     space.as_str(),
                     start.workflow.as_str(),
                     key.as_str(),
-                    start.run.0
+                    start.started.run.0
                 ],
             )
             .map_err(|error| failed(&error))?;
@@ -69,28 +69,34 @@ fn kept(connection: &mut Connection, space: &Space, start: &KeptStart) -> Result
              VALUES (?1, ?2, ?3, ?4, 0)",
             params![
                 space.as_str(),
-                start.run.0,
+                start.started.run.0,
                 start.revision.as_str(),
                 whole(start.record.number)?
             ],
         )
         .map_err(|error| failed(&error))?;
-    let started = serde_json::to_string(&start.started).map_err(|_| NotRead::Unavailable)?;
+    let started = serde_json::to_string(&Occurrence::Started(start.started.clone()))
+        .map_err(|_| NotRead::Unavailable)?;
     writing
         .execute(
             "INSERT INTO runs_started (space, run, started, at) VALUES (?1, ?2, ?3, ?4)",
-            params![space.as_str(), start.run.0, started, start.at.to_string()],
+            params![
+                space.as_str(),
+                start.started.run.0,
+                started,
+                start.at.to_string()
+            ],
         )
         .map_err(|error| failed(&error))?;
-    parts_kept(&writing, space, &start.run, &start.record.parts)?;
+    parts_kept(&writing, space, &start.started.run, &start.record.parts)?;
     if start.record.ends {
-        run_ended(&writing, space, &start.run)?;
+        run_ended(&writing, space, &start.started.run)?;
     }
     writing.commit().map_err(|error| failed(&error))?;
     Ok(Keep::Kept)
 }
 
-/// Writes `write` of `run` in `space`, or returns [`NotKept::NoRun`] or [`NotKept::Ended`], or [`NotRead`] where what the write reads cannot be read back as it was kept, or SQLite fails the write otherwise; a transaction that is not committed rolls back as it is dropped.
+/// Writes `write` of `run` in `space` where its number is greater than the record's, and else changes nothing, or returns [`NotKept::NoRun`] or [`NotKept::Ended`], or [`NotRead`] where what the write reads cannot be read back as it was kept, or SQLite fails the write otherwise; a transaction that is not committed rolls back as it is dropped.
 ///
 /// The transaction takes the write lock before it reads the record's number and ended mark, so no other connection writes between that read and this one's write.
 fn written(
@@ -103,12 +109,11 @@ fn written(
     let Some((number, ended)) = held(&writing, space, run)? else {
         return Ok(Err(NotKept::NoRun));
     };
+    if write.number <= number {
+        return Ok(Ok(()));
+    }
     if ended {
-        return Ok(if write.number > number {
-            Err(NotKept::Ended)
-        } else {
-            Ok(())
-        });
+        return Ok(Err(NotKept::Ended));
     }
     parts_kept(&writing, space, run, &write.parts)?;
     numbered(&writing, space, run, write.number)?;
@@ -119,7 +124,7 @@ fn written(
     Ok(Ok(()))
 }
 
-/// Keeps each of `parts` of the record of `run` in `space` where its `changed` is greater than the one held under its kind and its key, or where none is held, with its place and its text: one statement, made once and run for each part.
+/// Keeps each of `parts` of the record of `run` in `space` where its `changed` is greater than the one held under its kind and its name, or where none is held, with its place and its text: one statement, made once and run for each part.
 ///
 /// # Errors
 ///
@@ -135,9 +140,9 @@ pub(super) fn parts_kept(
     }
     let mut statement = writing
         .prepare(
-            "INSERT INTO runs_parts (space, run, kind, key, place, changed, text) \
+            "INSERT INTO runs_parts (space, run, kind, name, place, changed, text) \
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
-             ON CONFLICT (space, run, kind, key) DO UPDATE SET \
+             ON CONFLICT (space, run, kind, name) DO UPDATE SET \
              place = excluded.place, changed = excluded.changed, text = excluded.text \
              WHERE excluded.changed > runs_parts.changed",
         )
@@ -148,7 +153,7 @@ pub(super) fn parts_kept(
                 space.as_str(),
                 run.0,
                 part.kind.as_str(),
-                part.key,
+                part.name,
                 part.place,
                 whole(part.changed)?,
                 part.text

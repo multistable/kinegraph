@@ -142,14 +142,14 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
         (
             "blob",
             "DROP TABLE runs_parts;
-             CREATE TABLE runs_parts (space, run, kind, key, place, changed, text, PRIMARY KEY (space, run, kind, key));
+             CREATE TABLE runs_parts (space, run, kind, name, place, changed, text, PRIMARY KEY (space, run, kind, name));
              INSERT INTO runs_parts VALUES ('shop', 'a', 'run', '', '', 1, x'ff00');",
             [Read, Not, Read, Read],
         ),
         (
             "column",
             "DROP TABLE runs_parts;
-             CREATE TABLE runs_parts (space TEXT NOT NULL, run TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, place TEXT NOT NULL, changed INTEGER NOT NULL, PRIMARY KEY (space, run, kind, key)) STRICT;
+             CREATE TABLE runs_parts (space TEXT NOT NULL, run TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, place TEXT NOT NULL, changed INTEGER NOT NULL, PRIMARY KEY (space, run, kind, name)) STRICT;
              INSERT INTO runs_parts VALUES ('shop', 'a', 'run', '', '', 1);",
             [Read, Not, Read, Not],
         ),
@@ -172,7 +172,7 @@ fn a_column_that_is_gone_is_unreadable_each_time_it_is_asked() {
     connection(&path, PATIENT)
         .execute_batch(
             "DROP TABLE runs_parts;
-             CREATE TABLE runs_parts (space TEXT NOT NULL, run TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, place TEXT NOT NULL, changed INTEGER NOT NULL, PRIMARY KEY (space, run, kind, key)) STRICT;
+             CREATE TABLE runs_parts (space TEXT NOT NULL, run TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, place TEXT NOT NULL, changed INTEGER NOT NULL, PRIMARY KEY (space, run, kind, name)) STRICT;
              INSERT INTO runs_parts VALUES ('shop', 'a', 'run', '', '', 1);",
         )
         .unwrap();

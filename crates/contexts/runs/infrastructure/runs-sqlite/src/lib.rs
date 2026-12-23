@@ -6,7 +6,7 @@
 //! - `runs_records` holds each run kept, by its space and its id: the digest of the revision that it runs, its record's number, from 1 to 2⁶³ − 1, and whether a write ended it.
 //! - `runs_keys` holds each start's key, by its space, its workflow and the key, with the run that it names. A start with no key has no row here. Its reference to the run is checked as the transaction commits, so that a start finds the run that its key names before it keeps its own.
 //! - `runs_started` holds the `started` of each run that has not ended, by its space and its id, written as the format writes an occurrence, with the instant at which the start was taken: together, the run's first occurrence. The write that ends the run takes its row away; its key stays.
-//! - `runs_parts` holds each part of a record, by its space, its run, its kind and its key, with its place, the record's number at the write that last changed it, and its text.
+//! - `runs_parts` holds each part of a record, by its space, its run, its kind and its name, with its place, the record's number at the write that last changed it, and its text.
 //!
 //! **What the tables hold.** Their types, `CHECK`s and keys refuse a value of another type than its column's, a record's number or a part's `changed` outside 1 to 2⁶³ − 1, an ended mark other than 0 or 1, a digest not of deployments §1's form, an empty key, a key, a `started` or a part of no run kept, a NULL in any column, and a second row of one key, and nothing more. A record's number not below its parts' `changed`, and a `started` only for a run that has not ended, are made by the adapter's writes alone.
 //!
@@ -14,10 +14,10 @@
 //!
 //! - [`KeptRuns::named`]: one statement, the key's row.
 //! - [`KeptRuns::start`]: one transaction that takes the write lock at its start, so that finding the run that the key names and keeping the start are one step. Where the start has a key, it is kept first, `ON CONFLICT DO NOTHING`; where it was not kept, the run that the key names is read and the transaction rolled back, four statements in all. Otherwise the run, its `started` and its `n` parts are kept: `n + 5` statements with a key, `n + 4` with none, each counting its begin and its commit.
-//! - [`KeptRuns::write`]: one transaction that takes the write lock at its start: the run's number and ended mark; then, where the run has not ended, each part where its `changed` is greater than the one held, the number, and, where the write ends the run, the removal of its `started`. `n + 4` statements, `n + 6` for the one that ends the run, which marks it ended too, and three where the run is not kept or has ended.
+//! - [`KeptRuns::write`]: one transaction that takes the write lock at its start: the run's number and ended mark; then, where the write's number is greater than the record's and the run has not ended, each part where its `changed` is greater than the one held, the number, and, where the write ends the run, the removal of its `started`. `n + 4` statements, `n + 6` for the one that ends the run, which marks it ended too, and three where the run is not kept, where the write's number is not greater than the record's, which changes nothing, or where the run has ended.
 //! - [`KeptRuns::parts`]: one transaction that reads one state of the database: the record's number, and, where `after` is below it, its parts. Four statements, three where `after` is not below the number or no run is kept.
 //!
-//! Parts are given in the order of their kinds, then of their places, then of their keys, each compared as SQLite's `BINARY` collation compares texts, byte by byte; the database's texts are UTF-8, as `kinegraph-sqlite` makes it. A start whose key names a run keeps nothing; one whose run's id is kept already in the space is refused by `runs_records`' key, and answered [`NotKept::Unavailable`], with nothing kept. A record's number or a part's `changed` past 2⁶³ − 1, which SQLite's whole numbers do not reach, is answered as unavailable too, with nothing kept; an `after` past it holds no part.
+//! Parts are given in the order of their kinds, then of their places, then of their names, each compared as SQLite's `BINARY` collation compares texts, byte by byte; the database's texts are UTF-8, as `kinegraph-sqlite` makes it. A start whose key names a run keeps nothing; one whose run's id is kept already in the space is refused by `runs_records`' key, and answered [`NotKept::Unavailable`], with nothing kept. A record's number or a part's `changed` past 2⁶³ − 1, which SQLite's whole numbers do not reach, is answered as unavailable too, with nothing kept; an `after` past it holds no part.
 //!
 //! A call answers [`NotRead::Unreadable`], or [`NotKept::Unreadable`] where a start or a write reads it, where what the database holds cannot be read back as it was kept, and nothing that the call read is given: a row, such as a text that is not UTF-8, a value of another type than its column's, a number or a `changed` below 1, or an ended mark other than 0 or 1; a table or a column that is gone, from the first call that meets it and each after; or a damaged page or a file that is no database. Where SQLite fails it otherwise, as where another connection holds the database past the connection's busy time, it answers [`NotRead::Unavailable`], or [`NotKept::Unavailable`], and nothing of it is kept. The adapter never panics on a row, and writes none that it cannot read. What another tool writes is outside what the port promises.
 //!
@@ -74,15 +74,15 @@ CREATE TABLE runs_parts (
     space TEXT NOT NULL,
     run TEXT NOT NULL,
     kind TEXT NOT NULL,
-    key TEXT NOT NULL,
+    name TEXT NOT NULL,
     place TEXT NOT NULL,
     changed INTEGER NOT NULL CHECK (changed >= 1),
     text TEXT NOT NULL,
-    PRIMARY KEY (space, run, kind, key),
+    PRIMARY KEY (space, run, kind, name),
     FOREIGN KEY (space, run) REFERENCES runs_records (space, run)
 ) STRICT;
 
-CREATE INDEX runs_parts_in_order ON runs_parts (space, run, kind, place, key);
+CREATE INDEX runs_parts_in_order ON runs_parts (space, run, kind, place, name);
 ";
 
 /// runs' tables in one SQLite database, through one connection that the calls take in turn: the adapter of [`KeptRuns`].

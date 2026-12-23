@@ -7,7 +7,7 @@ use access::Space;
 use graphs::{Digest, Name, WorkflowName};
 use kept_runs::KeptStart;
 use runs::record::{PartKind, PartText, RecordWrite};
-use runs::{Occurrence, RunId, StartKey};
+use runs::{RunId, StartKey, Started};
 use serde_json::json;
 
 /// Returns the space `shop`, in which the tests keep their starts.
@@ -33,11 +33,10 @@ pub(crate) fn revision() -> Digest {
 /// Returns the start in `shop` of the run `run` of `orders`, with the key that `key` writes where it has one, taken at noon on 23 December 2026, whose first write holds the run's own fields, pending.
 pub(crate) fn start(run: &str, key: Option<&str>) -> KeptStart {
     KeptStart {
-        run: RunId(run.to_owned()),
         workflow: orders(),
         key: key.map(self::key),
         revision: revision(),
-        started: Occurrence::Started {
+        started: Started {
             run: RunId(run.to_owned()),
             trigger: Name::written("by_hand").unwrap(),
             event: json!({"order": run}),
@@ -58,14 +57,14 @@ pub(crate) fn write(number: u64, parts: Vec<PartText>) -> RecordWrite {
     }
 }
 
-/// Returns a part of `kind`, named `key`, standing at `place`, changed at `changed`, written as an object that names all four.
-pub(crate) fn part(kind: &str, key: &str, place: &str, changed: u64) -> PartText {
+/// Returns a part of `kind`, named `name`, standing at `place`, changed at `changed`, written as an object that names all four.
+pub(crate) fn part(kind: &str, name: &str, place: &str, changed: u64) -> PartText {
     PartText {
         kind: PartKind::new(kind.to_owned()),
-        key: key.to_owned(),
+        name: name.to_owned(),
         place: place.to_owned(),
         changed: numbered(changed),
-        text: json!({"kind": kind, "key": key, "place": place, "changed": changed}).to_string(),
+        text: json!({"kind": kind, "name": name, "place": place, "changed": changed}).to_string(),
     }
 }
 

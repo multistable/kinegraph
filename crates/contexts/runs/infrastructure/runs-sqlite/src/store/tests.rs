@@ -7,7 +7,7 @@ mod made;
 use std::num::NonZeroU64;
 
 use kept_runs::{Keep, KeptParts, NotRead};
-use runs::RunId;
+use runs::{Occurrence, RunId};
 use sqlite::{Connection, forward, memory, read, write};
 
 use super::{first_occurrence, named, parts, record_written, run_ended, run_of, start};
@@ -116,7 +116,7 @@ fn a_number_past_what_sqlite_keeps_is_unavailable_in_the_record_s_write() {
     );
 }
 
-/// A run's first occurrence and its digest are read while it is live; its end marks it and takes its first occurrence away, and its key stays.
+/// A run's first occurrence and its digest are read while it is live; its end marks it and takes its first occurrence away, and its digest and its key stay.
 ///
 /// Scenario: the run `a`, started with a key, is read for its first occurrence and for its digest and ended mark; the run's end is made and committed; and both are read again, with the run that the key names.
 ///
@@ -145,7 +145,7 @@ fn the_run_s_end_marks_it_and_takes_its_first_occurrence_away() {
     assert_eq!(
         before,
         (
-            Ok(Some((start.started, start.at))),
+            Ok(Some((Occurrence::Started(start.started), start.at))),
             Ok(Some((revision(), false)))
         )
     );
