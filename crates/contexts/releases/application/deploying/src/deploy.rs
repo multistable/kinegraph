@@ -49,7 +49,10 @@ pub async fn deploy(
         let made = deployments::deploy(&given, &Live::read(&live.revisions), &found).map_err(
             |unmade| match unmade {
                 Unmade::Refused(refusal) => NotDeployed::Refused(refusal),
-                Unmade::KeptAstray { .. } => NotDeployed::Unreadable,
+                Unmade::KeptAstray {
+                    workflow: _,
+                    revision: _,
+                } => NotDeployed::Unreadable,
             },
         )?;
         let deployment = Deployment {

@@ -83,7 +83,9 @@ fn made(changes: &[Change]) -> Vec<(String, Digest, bool)> {
                 (workflow.as_str().to_owned(), revision.clone(), true)
             }
             Change::Changed {
-                workflow, revision, ..
+                workflow,
+                revision,
+                differs: _,
             } => (workflow.as_str().to_owned(), revision.clone(), false),
         })
         .collect()
