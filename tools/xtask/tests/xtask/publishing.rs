@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The publishing jobs of `release.yml`: when they run, what they wait on, the action that uploads to PyPI against the image that each dry run checks, and the exact text of what runs while the release is dry; and where each program is built and run.
+//! The publishing jobs of `release.yml`: when they run, what they wait on, the action that uploads to `PyPI` against the image that each dry run checks, and the exact text of what runs while the release is dry; and where each program is built and run.
 
 use crate::workflow::{held, steps};
 
@@ -69,9 +69,9 @@ const TAGGED: &str = r#"id: tagged
           python3 -I packaging/package.py untagged "$found" >> "$GITHUB_OUTPUT"
           python3 -I packaging/package.py stable >> "$GITHUB_OUTPUT""#;
 
-/// The step that uploads to PyPI runs the action at the commit whose image every dry run checks by its digest.
+/// The step that uploads to `PyPI` runs the action at the commit whose image every dry run checks by its digest.
 ///
-/// Scenario: the lines of `release.yml` that use the PyPI upload action are read, and the image of `pypi-action` in `packaging/release.toml`.
+/// Scenario: the lines of `release.yml` that use the `PyPI` upload action are read, and the image of `pypi-action` in `packaging/release.toml`.
 ///
 /// Expected behavior:
 /// - one line uses the action, and its commit, after `pypa/gh-action-pypi-publish@`, is the tag of that image: a bump of either alone is red.
