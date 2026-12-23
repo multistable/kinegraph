@@ -45,9 +45,9 @@ struct Map {
     strangers: Vec<[String; 2]>,
     /// Each row that imports the rows listed alone.
     imports_alone: BTreeMap<String, Vec<String>>,
-    /// Each crate, by its folder under `crates/`, that also imports the contexts listed, beside what its row's line allows.
+    /// Each crate, by its folder under `crates/`, that also imports the contexts listed, beside what its row's line allows, with where in the map's text the list stands.
     #[serde(default)]
-    imports_also: BTreeMap<String, Vec<String>>,
+    imports_also: BTreeMap<String, toml::Spanned<Vec<String>>>,
     /// Each layer that only the rows listed import.
     imported_only_by: BTreeMap<String, Vec<String>>,
 }

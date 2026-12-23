@@ -67,7 +67,7 @@ impl Map {
         let also = context.filter(|context| {
             self.imports_also
                 .get(named)
-                .is_some_and(|contexts| contexts.iter().any(|listed| listed == context))
+                .is_some_and(|contexts| contexts.get_ref().iter().any(|listed| listed == context))
         });
         if let Some(alone) = self
             .imports_alone
@@ -105,17 +105,13 @@ impl Map {
         }
     }
 
-    /// Returns the faults of `imports-also`, each at its line of the map's `text`: a line for a crate of a row other than `cli`; one that names no crate of `held`, each by its folder under `crates/` with the contexts that it imports; and a name that is no context of the map, or a context of which the crate imports no crate.
+    /// Returns the faults of `imports-also`, each at the line of the map's `text` where TOML read its list: a line for a crate of a row other than `cli`; one that names no crate of `held`, each by its folder under `crates/` with the contexts that it imports; and a name that is no context of the map, or a context of which the crate imports no crate.
     fn also(&self, held: &BTreeMap<String, BTreeSet<String>>, text: &str) -> Vec<String> {
         let mut faults = Vec::new();
         for (named, contexts) in &self.imports_also {
-            let at = text
-                .lines()
-                .position(|line| line.trim_start().starts_with(&format!("\"{named}\"")))
-                .map_or_else(
-                    || FILE.to_owned(),
-                    |number| format!("{FILE}:{}", number + 1),
-                );
+            let before = text.get(..contexts.span().start).unwrap_or_default();
+            let at = format!("{FILE}:{}", before.matches('\n').count() + 1);
+            let contexts = contexts.get_ref();
             if named.split('/').next() != Some(CLI) {
                 faults.push(format!("{at}: `imports-also` names `{named}`, and only a crate of `{CLI}` takes a line of it; remove the line"));
                 continue;
