@@ -465,3 +465,18 @@ fn a_later_check_of_not_ready_passes_the_schema() {
         assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
 }
+
+/// The line's schema keeps, of a sum that it opens under a tag, what the sum states beside its cases: a check of `not_ready` holds its `id`, whatever its outcome (command line §8).
+///
+/// Scenario: a line of `not_ready` whose second check has no `id` is validated against the line's schema.
+///
+/// Expected behavior:
+/// - it is refused.
+#[test]
+fn a_check_of_not_ready_holds_its_id() {
+    let line = refusal(&ProgramRefusal::NotReady(not_ready()));
+
+    let planted = with(&line, "/error/details/checks/1", "id", None);
+
+    assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()));
+}
