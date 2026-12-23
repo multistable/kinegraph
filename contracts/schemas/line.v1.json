@@ -4,7 +4,7 @@
   "properties": {
     "format_version": {
       "const": 1,
-      "description": "The line's version."
+      "description": "The line's version, which a reader holds to the plain spelling `1` before it reads any other field (command line §3 item 1): `1.0` passes this schema, since a schema compares numbers by their value."
     },
     "ok": {
       "type": "boolean",
@@ -520,7 +520,252 @@
                 "const": "caller"
               },
               "details": {
-                "$ref": "#/$defs/StoreRefused"
+                "type": "object",
+                "description": "The details of `store_refused`: why the store is refused, with the keys beside it (command line §5).",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "description": "The words that this build writes, of a set that a later build may add to: `memory`: Reaching it: `migrate` is asked to move a `memory` store. `not_verified`: Reaching it: the server does not verify a `postgres` database's certificate or its name. `not_a_store`: At any stage: the file that `store.data` names is there, and is not a SQLite database or is found damaged. `not_admitted`: At any stage: the store answers and refuses the server for a cause that no other word names. It holds `sqlstate` for a `postgres` store, or `path` for a `sqlite` one. `in_use`: Holding it, or at any stage: another server, or another program, holds the store. `other_runner`: Holding it: the server finds that the other runner has served the store. `not_made`: Reading it: the store is missing, and the system or the database refuses to make it. It holds `path` for a `sqlite` store, or `schema` for a `postgres` one. `version`: Reading it: the store is at a version that the build does not serve, or a server in production finds none.",
+                    "examples": [
+                      "memory",
+                      "not_verified",
+                      "not_a_store",
+                      "not_admitted",
+                      "in_use",
+                      "other_runner",
+                      "not_made",
+                      "version"
+                    ]
+                  }
+                },
+                "required": [
+                  "why"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "why": {
+                          "const": "memory"
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "why"
+                      ],
+                      "description": "Reaching it: `migrate` is asked to move a `memory` store.",
+                      "properties": {}
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "why": {
+                          "const": "not_verified"
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "why",
+                        "host"
+                      ],
+                      "description": "Reaching it: the server does not verify a `postgres` database's certificate or its name.",
+                      "properties": {
+                        "host": {
+                          "type": "string",
+                          "description": "The host, as `store.url` names it."
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "why": {
+                          "const": "not_a_store"
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "why",
+                        "path"
+                      ],
+                      "description": "At any stage: the file that `store.data` names is there, and is not a SQLite database or is found damaged.",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "description": "The file, as the system resolves it."
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "why": {
+                          "const": "not_admitted"
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "sqlstate"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "path"
+                          ]
+                        }
+                      ],
+                      "description": "At any stage: the store answers and refuses the server for a cause that no other word names. It holds `sqlstate` for a `postgres` store, or `path` for a `sqlite` one.",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "description": "The file, as the system resolves it."
+                        },
+                        "sqlstate": {
+                          "type": "string",
+                          "description": "The database's own code for its refusal."
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "why": {
+                          "const": "in_use"
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "why"
+                      ],
+                      "description": "Holding it, or at any stage: another server, or another program, holds the store.",
+                      "properties": {
+                        "sqlstate": {
+                          "type": "string",
+                          "description": "The database's own code for its refusal."
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "why": {
+                          "const": "other_runner"
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "why"
+                      ],
+                      "description": "Holding it: the server finds that the other runner has served the store.",
+                      "properties": {}
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "why": {
+                          "const": "not_made"
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "path"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "schema"
+                          ]
+                        }
+                      ],
+                      "description": "Reading it: the store is missing, and the system or the database refuses to make it. It holds `path` for a `sqlite` store, or `schema` for a `postgres` one.",
+                      "properties": {
+                        "schema": {
+                          "type": "string",
+                          "description": "The schema, as the settings name it."
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "The file, as the system resolves it."
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "why": {
+                          "const": "version"
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "why",
+                        "server_version"
+                      ],
+                      "description": "Reading it: the store is at a version that the build does not serve, or a server in production finds none.",
+                      "properties": {
+                        "store_version": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "The store's version, where there is a store."
+                        },
+                        "server_version": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "The version of the store that the build is at."
+                        }
+                      }
+                    }
+                  }
+                ]
               }
             },
             "required": [
@@ -1548,49 +1793,23 @@
       "description": "The details of `credential_unusable`. Neither holds the credential."
     },
     "CredentialSource": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "variable",
-          "description": "The variable `KINEGRAPH_CREDENTIAL`."
-        },
-        {
-          "type": "string",
-          "const": "file",
-          "description": "The file that `KINEGRAPH_CREDENTIAL_FILE` names."
-        }
-      ],
-      "description": "What was to hold the credential (command line §6)."
+      "type": "string",
+      "description": "What was to hold the credential (command line §6). The words that this build writes, of a set that a later build may add to: `variable`: The variable `KINEGRAPH_CREDENTIAL`. `file`: The file that `KINEGRAPH_CREDENTIAL_FILE` names.",
+      "examples": [
+        "variable",
+        "file"
+      ]
     },
     "CredentialWhy": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "unreadable",
-          "description": "The file cannot be read."
-        },
-        {
-          "type": "string",
-          "const": "empty",
-          "description": "It holds nothing, once the white space around it is left out."
-        },
-        {
-          "type": "string",
-          "const": "too_long",
-          "description": "It is longer than 8 KiB."
-        },
-        {
-          "type": "string",
-          "const": "white_space",
-          "description": "It holds white space inside."
-        },
-        {
-          "type": "string",
-          "const": "control_character",
-          "description": "It holds a control character."
-        }
-      ],
-      "description": "Why what is to hold the credential holds none that can be sent: one of the causes that `credential_unusable`'s row gives."
+      "type": "string",
+      "description": "Why what is to hold the credential holds none that can be sent: one of the causes that `credential_unusable`'s row gives. The words that this build writes, of a set that a later build may add to: `unreadable`: The file cannot be read. `empty`: It holds nothing, once the white space around it is left out. `too_long`: It is longer than 8 KiB. `white_space`: It holds white space inside. `control_character`: It holds a control character.",
+      "examples": [
+        "unreadable",
+        "empty",
+        "too_long",
+        "white_space",
+        "control_character"
+      ]
     },
     "NoFile": {
       "type": "object",
@@ -1624,79 +1843,111 @@
       "description": "The details of `read_refused` and of `write_refused`: a file that the system refuses to read or to write."
     },
     "FileUnreadable": {
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "why": {
-              "type": "string",
-              "const": "folder"
-            },
-            "path": {
-              "type": "string",
-              "description": "The file, as the system resolves it."
-            },
-            "line": false,
-            "column": false
-          },
-          "required": [
-            "why",
-            "path"
-          ],
-          "description": "It is a folder."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "why": {
-              "type": "string",
-              "const": "not_utf8"
-            },
-            "path": {
-              "type": "string",
-              "description": "The file, as the system resolves it."
-            },
-            "line": false,
-            "column": false
-          },
-          "required": [
-            "why",
-            "path"
-          ],
-          "description": "It is not UTF-8."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "why": {
-              "type": "string",
-              "const": "not_toml"
-            },
-            "path": {
-              "type": "string",
-              "description": "The file, as the system resolves it."
-            },
-            "line": {
-              "type": "integer",
-              "description": "The line where it stops being TOML, counted from 1.",
-              "minimum": 1
-            },
-            "column": {
-              "type": "integer",
-              "description": "The column where it stops being TOML, counted from 1, in code points.",
-              "minimum": 1
-            }
-          },
-          "required": [
-            "why",
-            "path",
-            "line",
-            "column"
-          ],
-          "description": "It is the file that `--config` names, and is not TOML."
+      "type": "object",
+      "description": "The details of `file_unreadable`: why the file is not read, with the keys beside it.",
+      "properties": {
+        "why": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `folder`: It is a folder. `not_utf8`: It is not UTF-8. `not_toml`: It is the file that `--config` names, and is not TOML.",
+          "examples": [
+            "folder",
+            "not_utf8",
+            "not_toml"
+          ]
         }
+      },
+      "required": [
+        "why"
       ],
-      "description": "The details of `file_unreadable`: why the file is not read, with the keys beside it."
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "why": {
+                "const": "folder"
+              }
+            },
+            "required": [
+              "why"
+            ]
+          },
+          "then": {
+            "description": "It is a folder.",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "The file, as the system resolves it."
+              }
+            },
+            "required": [
+              "why",
+              "path"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "why": {
+                "const": "not_utf8"
+              }
+            },
+            "required": [
+              "why"
+            ]
+          },
+          "then": {
+            "description": "It is not UTF-8.",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "The file, as the system resolves it."
+              }
+            },
+            "required": [
+              "why",
+              "path"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "why": {
+                "const": "not_toml"
+              }
+            },
+            "required": [
+              "why"
+            ]
+          },
+          "then": {
+            "description": "It is the file that `--config` names, and is not TOML.",
+            "properties": {
+              "column": {
+                "type": "integer",
+                "description": "The column where it stops being TOML, counted from 1, in code points.",
+                "minimum": 1
+              },
+              "path": {
+                "type": "string",
+                "description": "The file, as the system resolves it."
+              },
+              "line": {
+                "type": "integer",
+                "description": "The line where it stops being TOML, counted from 1.",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "why",
+              "path",
+              "line",
+              "column"
+            ]
+          }
+        }
+      ]
     },
     "SettingsRefused": {
       "type": "object",
@@ -1744,156 +1995,15 @@
       "description": "One setting that does not pass: the setting, the layer that its value came from, and the change that it needs."
     },
     "Layer": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "default",
-          "description": "Its default."
-        },
-        {
-          "type": "string",
-          "const": "mode",
-          "description": "Its mode's own default, where production's differs."
-        },
-        {
-          "type": "string",
-          "const": "file",
-          "description": "The file that `--config` names."
-        },
-        {
-          "type": "string",
-          "const": "variable",
-          "description": "Its variable."
-        },
-        {
-          "type": "string",
-          "const": "option",
-          "description": "Its option, in the invocation."
-        }
-      ],
-      "description": "The layer that a setting's value came from: one of the five, each read over the one before (settings §1)."
-    },
-    "StoreRefused": {
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "why": {
-              "type": "string",
-              "const": "memory"
-            },
-            "path": false,
-            "server_version": false,
-            "store_version": false
-          },
-          "required": [
-            "why"
-          ],
-          "description": "Reaching it: `migrate` is asked to move a `memory` store, which it refuses (versions §3)."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "why": {
-              "type": "string",
-              "const": "not_a_store"
-            },
-            "path": {
-              "type": "string",
-              "description": "The file, as the system resolves it."
-            },
-            "server_version": false,
-            "store_version": false
-          },
-          "required": [
-            "why",
-            "path"
-          ],
-          "description": "At any stage: the file that `store.data` names is there, and is not a SQLite database or is found damaged."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "why": {
-              "type": "string",
-              "const": "not_admitted"
-            },
-            "path": {
-              "type": "string",
-              "description": "The file, as the system resolves it."
-            },
-            "server_version": false,
-            "store_version": false
-          },
-          "required": [
-            "why",
-            "path"
-          ],
-          "description": "At any stage: the store answers and refuses the server for a cause that no other case and no reason for now names: the system refuses it the writing of a `sqlite` store's file that is there."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "why": {
-              "type": "string",
-              "const": "in_use"
-            },
-            "path": false,
-            "server_version": false,
-            "store_version": false
-          },
-          "required": [
-            "why"
-          ],
-          "description": "Holding it, or at any stage: another server, or another program, holds the store: it does not give a server whose runner is local sole use (local runner §1), or, at any stage, it holds the store locked against whoever meets it: a `sqlite` store's file."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "why": {
-              "type": "string",
-              "const": "not_made"
-            },
-            "path": {
-              "type": "string",
-              "description": "The file, as the system resolves it."
-            },
-            "server_version": false,
-            "store_version": false
-          },
-          "required": [
-            "why",
-            "path"
-          ],
-          "description": "Reading it: the store is missing, and the system refuses to make it: the file of a `sqlite` store."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "why": {
-              "type": "string",
-              "const": "version"
-            },
-            "server_version": {
-              "type": "integer",
-              "description": "The version of the store that the build is at.",
-              "minimum": 0
-            },
-            "store_version": {
-              "type": "integer",
-              "description": "The store's version, where there is a store.",
-              "minimum": 0
-            },
-            "path": false
-          },
-          "required": [
-            "why",
-            "server_version"
-          ],
-          "description": "Reading it: the store is at a version that the build does not serve, or a server in production finds none (versions §3)."
-        }
-      ],
-      "description": "The details of `store_refused`: why the store is refused, by the first of its three stages that does not pass, reaching, holding and reading it, with the keys beside it (command line §5)."
+      "type": "string",
+      "description": "The layer that a setting's value came from: one of the five, each read over the one before (settings §1). The words that this build writes, of a set that a later build may add to: `default`: Its default. `mode`: Its mode's own default, where production's differs. `file`: The file that `--config` names. `variable`: Its variable. `option`: Its option, in the invocation.",
+      "examples": [
+        "default",
+        "mode",
+        "file",
+        "variable",
+        "option"
+      ]
     },
     "StoreUnreachable": {
       "type": "object",
@@ -1927,24 +2037,13 @@
       "description": "The details of `listen_refused`."
     },
     "ListenWhy": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "in_use",
-          "description": "Another program listens there."
-        },
-        {
-          "type": "string",
-          "const": "not_permitted",
-          "description": "The system does not permit it."
-        },
-        {
-          "type": "string",
-          "const": "not_assigned",
-          "description": "No interface of this machine has the address."
-        }
-      ],
-      "description": "Why a server cannot listen where its `listen` setting says."
+      "type": "string",
+      "description": "Why a server cannot listen where its `listen` setting says. The words that this build writes, of a set that a later build may add to: `in_use`: Another program listens there. `not_permitted`: The system does not permit it. `not_assigned`: No interface of this machine has the address.",
+      "examples": [
+        "in_use",
+        "not_permitted",
+        "not_assigned"
+      ]
     },
     "ServerUnreachable": {
       "type": "object",
@@ -1965,29 +2064,14 @@
       "description": "The details of `server_unreachable`."
     },
     "UnreachableWhy": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "no_reply",
-          "description": "No reply came within the time of command line §6."
-        },
-        {
-          "type": "string",
-          "const": "connection_failed",
-          "description": "The connection failed."
-        },
-        {
-          "type": "string",
-          "const": "in_front",
-          "description": "Something in front of the server answered `429`, `502`, `503` or `504` with no problem."
-        },
-        {
-          "type": "string",
-          "const": "silent",
-          "description": "Two streams in a row that a leaf follows sent nothing."
-        }
-      ],
-      "description": "Why no reply of the server's own came: one of the causes that `server_unreachable`'s row gives."
+      "type": "string",
+      "description": "Why no reply of the server's own came: one of the causes that `server_unreachable`'s row gives. The words that this build writes, of a set that a later build may add to: `no_reply`: No reply came within the time of command line §6. `connection_failed`: The connection failed. `in_front`: Something in front of the server answered `429`, `502`, `503` or `504` with no problem. `silent`: Two streams in a row that a leaf follows sent nothing.",
+      "examples": [
+        "no_reply",
+        "connection_failed",
+        "in_front",
+        "silent"
+      ]
     },
     "ServerUnverified": {
       "type": "object",
@@ -2130,7 +2214,8 @@
       "description": "The refusal of a scenario (scenario §6): what the first of the page's items that the scenario does not meet finds, as the page holds a scenario to them in their order. So a refusal holds the reasons of one item, or those of items 3 to 5, which are read together. Of item 1 it holds one: `file_refused`, with the check's findings of the file, or `malformed`, with the one violation that describes the scenario as a value. Of item 2 it holds one: `document_unreadable` or `document_refused`. Of items 3 to 5 it holds each thing, in the order of the scenario's fields (§1): within an object that the page states, in the order of its fields; a list's entries in the list's order; and stand-ins in the order of their nodes' ids, compared byte by byte. `no_trigger` stands where `trigger` would."
     },
     "Unfit": {
-      "oneOf": [
+      "description": "One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`. The schema of each reason refuses a member that only another reason holds, so that a `file_refused` with an `at` does not pass.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -2145,9 +2230,7 @@
               },
               "description": "The check's findings of the file, as it parses one, at least one (types §3).",
               "minItems": 1
-            },
-            "violation": false,
-            "at": false
+            }
           },
           "required": [
             "reason",
@@ -2165,9 +2248,7 @@
             "violation": {
               "$ref": "#/$defs/Violation",
               "description": "What does not pass, and where in the scenario."
-            },
-            "findings": false,
-            "at": false
+            }
           },
           "required": [
             "reason",
@@ -2186,9 +2267,7 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "`/document`."
-            },
-            "findings": false,
-            "violation": false
+            }
           },
           "required": [
             "reason",
@@ -2215,8 +2294,7 @@
               },
               "description": "The check's findings, at least one, each with a pointer into the document, the lock file or a manifest that it is of (types §3).",
               "minItems": 1
-            },
-            "violation": false
+            }
           },
           "required": [
             "reason",
@@ -2236,9 +2314,7 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The scenario's root, where `trigger` is missing."
-            },
-            "findings": false,
-            "violation": false
+            }
           },
           "required": [
             "reason",
@@ -2257,9 +2333,7 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "`/trigger`."
-            },
-            "findings": false,
-            "violation": false
+            }
           },
           "required": [
             "reason",
@@ -2278,9 +2352,7 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The stand-in, under `/stand_ins`, or the expectation's `node`."
-            },
-            "findings": false,
-            "violation": false
+            }
           },
           "required": [
             "reason",
@@ -2299,9 +2371,7 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The stand-in, under `/stand_ins`."
-            },
-            "findings": false,
-            "violation": false
+            }
           },
           "required": [
             "reason",
@@ -2320,9 +2390,7 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The stand-in, under `/stand_ins`."
-            },
-            "findings": false,
-            "violation": false
+            }
           },
           "required": [
             "reason",
@@ -2341,9 +2409,7 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The emission's or the expectation's `port`."
-            },
-            "findings": false,
-            "violation": false
+            }
           },
           "required": [
             "reason",
@@ -2362,9 +2428,7 @@
               "type": "string",
               "pattern": "^(/([^~/]|~[01])*)*$",
               "description": "The expectation's `edge`."
-            },
-            "findings": false,
-            "violation": false
+            }
           },
           "required": [
             "reason",
@@ -2387,8 +2451,7 @@
             "violation": {
               "$ref": "#/$defs/Violation",
               "description": "What does not pass, and where in the payload."
-            },
-            "findings": false
+            }
           },
           "required": [
             "reason",
@@ -2412,8 +2475,7 @@
             "violation": {
               "description": "The violation, with its place in the error, where the details do not pass or the error does not say of another attempt what its row says; none where the error type is not one that the node can fail with.",
               "$ref": "#/$defs/Violation"
-            },
-            "findings": false
+            }
           },
           "required": [
             "reason",
@@ -2421,8 +2483,7 @@
           ],
           "description": "Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, holds details that do not pass, or says of another attempt what the row of its error type does not (scenario §2, errors §5)."
         }
-      ],
-      "description": "One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`. The schema of each reason refuses a member that only another reason holds, so that a `file_refused` with an `at` does not pass."
+      ]
     },
     "Violation": {
       "type": "object",
@@ -2517,7 +2578,8 @@
       "description": "The details of `not_passed`."
     },
     "Rehearsed": {
-      "oneOf": [
+      "description": "What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found. The schema of each way refuses a member that only another way holds, so that a `refused` result with a `record` does not pass.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -2539,9 +2601,7 @@
                 "$ref": "#/$defs/Difference"
               },
               "description": "Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none."
-            },
-            "node": false,
-            "refusal": false
+            }
           },
           "required": [
             "stopped",
@@ -2574,8 +2634,7 @@
               "type": "array",
               "maxItems": 0,
               "description": "None, since the rehearsal compared nothing."
-            },
-            "refusal": false
+            }
           },
           "required": [
             "stopped",
@@ -2605,9 +2664,7 @@
               "type": "array",
               "maxItems": 0,
               "description": "None, since the rehearsal compared nothing."
-            },
-            "record": false,
-            "node": false
+            }
           },
           "required": [
             "stopped",
@@ -2617,8 +2674,7 @@
           ],
           "description": "The start was refused (starts §2), so there is no run and no record. The rehearsal compared nothing."
         }
-      ],
-      "description": "What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found. The schema of each way refuses a member that only another way holds, so that a `refused` result with a `record` does not pass."
+      ]
     },
     "ScenarioName": {
       "type": "string",
@@ -2726,17 +2782,15 @@
         "open",
         "changed"
       ],
-      "oneOf": [
+      "description": "The run's own fields (record §2.1): one part of its record.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
             "status": {
               "type": "string",
               "const": "running"
-            },
-            "output": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "status"
@@ -2756,8 +2810,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            },
-            "error": false
+            }
           },
           "required": [
             "status",
@@ -2780,8 +2833,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            },
-            "output": false
+            }
           },
           "required": [
             "status",
@@ -2800,9 +2852,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            },
-            "output": false,
-            "error": false
+            }
           },
           "required": [
             "status",
@@ -2810,8 +2860,7 @@
           ],
           "description": "The run was asked to stop, and stopped."
         }
-      ],
-      "description": "The run's own fields (record §2.1): one part of its record."
+      ]
     },
     "RunId": {
       "type": "string",
@@ -2889,7 +2938,8 @@
       "description": "A start's key: a text of at least one character (starts §3). A caller gives it, or a trigger works it out, and step 4 of a start's judging judges a trigger's (starts §2). In a space, a workflow's name and a key name at most one run for as long as its record is kept."
     },
     "Open": {
-      "oneOf": [
+      "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4).",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -2916,9 +2966,7 @@
             "handed_out": {
               "type": "boolean",
               "description": "Whether an attempt at the job is handed out (worker §4)."
-            },
-            "name": false,
-            "at": false
+            }
           },
           "required": [
             "open",
@@ -2956,9 +3004,7 @@
             "at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the timer is due."
-            },
-            "kind": false,
-            "handed_out": false
+            }
           },
           "required": [
             "open",
@@ -2970,8 +3016,7 @@
           ],
           "description": "A timer that a firing set."
         }
-      ],
-      "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4)."
+      ]
     },
     "Tag": {
       "type": "string",
@@ -3041,18 +3086,29 @@
         "tag",
         "changed"
       ],
-      "oneOf": [
+      "dependentRequired": {
+        "config": [
+          "secrets",
+          "attempts"
+        ],
+        "secrets": [
+          "config",
+          "attempts"
+        ],
+        "attempts": [
+          "config",
+          "secrets"
+        ]
+      },
+      "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
             "phase": {
               "type": "string",
               "const": "pending"
-            },
-            "started_at": false,
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase"
@@ -3069,10 +3125,7 @@
             "started_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the firing started."
-            },
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase",
@@ -3102,8 +3155,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            },
-            "error": false
+            }
           },
           "required": [
             "phase",
@@ -3131,8 +3183,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            },
-            "ports": false
+            }
           },
           "required": [
             "phase",
@@ -3148,11 +3199,7 @@
             "phase": {
               "type": "string",
               "const": "skipped"
-            },
-            "started_at": false,
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase"
@@ -3165,11 +3212,7 @@
             "phase": {
               "type": "string",
               "const": "upstream_failed"
-            },
-            "started_at": false,
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase"
@@ -3190,9 +3233,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            },
-            "ports": false,
-            "error": false
+            }
           },
           "required": [
             "phase",
@@ -3200,22 +3241,7 @@
           ],
           "description": "It was cancelled, whether it had started or not (foundations §2.4)."
         }
-      ],
-      "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.",
-      "dependentRequired": {
-        "config": [
-          "secrets",
-          "attempts"
-        ],
-        "secrets": [
-          "config",
-          "attempts"
-        ],
-        "attempts": [
-          "config",
-          "secrets"
-        ]
-      }
+      ]
     },
     "SecretRead": {
       "type": "object",
@@ -3835,7 +3861,8 @@
       "description": "A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, and the writer keeps it."
     },
     "DeploymentGivenReason": {
-      "oneOf": [
+      "description": "A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4). The schema of each reason refuses a member that only another reason holds, so that a `name_twice` with a `kind` does not pass.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -3851,9 +3878,7 @@
               "description": "The name that two of the workflows have: the schema states exactly one, and the writer keeps it.",
               "minItems": 1,
               "maxItems": 1
-            },
-            "kind": false,
-            "finding": false
+            }
           },
           "required": [
             "reason",
@@ -3877,9 +3902,7 @@
               "description": "The workflow that is stated so: the schema states exactly one, and the writer keeps it.",
               "minItems": 1,
               "maxItems": 1
-            },
-            "kind": false,
-            "finding": false
+            }
           },
           "required": [
             "reason",
@@ -3906,8 +3929,7 @@
             "kind": {
               "$ref": "#/$defs/KindAndVersion",
               "description": "The manifest's kind with its version, as a node writes them."
-            },
-            "finding": false
+            }
           },
           "required": [
             "reason",
@@ -3949,11 +3971,11 @@
           "title": "DeploymentManifestRefused",
           "description": "`manifest_refused`, item 4 of deployments §8: \"a manifest that the check refuses\", with one of the check's findings."
         }
-      ],
-      "description": "A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4). The schema of each reason refuses a member that only another reason holds, so that a `name_twice` with a `kind` does not pass."
+      ]
     },
     "DeploymentAloneReason": {
-      "oneOf": [
+      "description": "A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6). The schema of each reason refuses a member that only another reason holds, so that a `placeholder` with a `finding` does not pass.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -3997,8 +4019,7 @@
               "description": "The workflow that the document names: the schema states exactly one, and the writer keeps it.",
               "minItems": 1,
               "maxItems": 1
-            },
-            "finding": false
+            }
           },
           "required": [
             "reason",
@@ -4007,8 +4028,7 @@
           "title": "DeploymentPlaceholder",
           "description": "`placeholder`, item 6 of deployments §8: \"a document that holds a placeholder\"."
         }
-      ],
-      "description": "A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6). The schema of each reason refuses a member that only another reason holds, so that a `placeholder` with a `finding` does not pass."
+      ]
     },
     "DeploymentTogetherReason": {
       "oneOf": [
@@ -4216,24 +4236,13 @@
       "description": "The server that a leaf asked, or tried to."
     },
     "Source": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "option",
-          "description": "`--server`."
-        },
-        {
-          "type": "string",
-          "const": "variable",
-          "description": "`KINEGRAPH_SERVER`."
-        },
-        {
-          "type": "string",
-          "const": "default",
-          "description": "Neither: the address where a server in development listens."
-        }
-      ],
-      "description": "The place of command line §6's table that gave a server."
+      "type": "string",
+      "description": "The place of command line §6's table that gave a server. The words that this build writes, of a set that a later build may add to: `option`: `--server`. `variable`: `KINEGRAPH_SERVER`. `default`: Neither: the address where a server in development listens.",
+      "examples": [
+        "option",
+        "variable",
+        "default"
+      ]
     },
     "SpaceAsked": {
       "type": "object",
@@ -4260,19 +4269,12 @@
       "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
     },
     "Named": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "option",
-          "description": "`--space`."
-        },
-        {
-          "type": "string",
-          "const": "variable",
-          "description": "`KINEGRAPH_SPACE`."
-        }
-      ],
-      "description": "The place of command line §6's table that named a space: there is no default."
+      "type": "string",
+      "description": "The place of command line §6's table that named a space: there is no default. The words that this build writes, of a set that a later build may add to: `option`: `--space`. `variable`: `KINEGRAPH_SPACE`.",
+      "examples": [
+        "option",
+        "variable"
+      ]
     },
     "NextAction": {
       "type": "object",

@@ -15,8 +15,9 @@ use crate::line::details::{
     ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption,
 };
+use crate::line::open::open_tag;
 use crate::problem::{REASON_PATTERN, details as problem_details};
-use crate::{Answers, Code, Line, ProgramReason, Reason, StoreRefused, StoreUnreachable};
+use crate::{Answers, Code, Line, ProgramReason, Reason, StoreUnreachable};
 
 impl JsonSchema for Line {
     fn schema_name() -> Cow<'static, str> {
@@ -28,7 +29,7 @@ impl JsonSchema for Line {
             "type": "object",
             "description": "The one JSON object that the program prints for an invocation (command line §2): a result, where `ok` is `true`, or a refusal, where it is `false`.",
             "properties": {
-                "format_version": {"const": Line::FORMAT_VERSION, "description": "The line's version."},
+                "format_version": {"const": Line::FORMAT_VERSION, "description": "The line's version, which a reader holds to the plain spelling `1` before it reads any other field (command line §3 item 1): `1.0` passes this schema, since a schema compares numbers by their value."},
                 "ok": {"type": "boolean", "description": "Whether the leaf did what it was asked and, where it judges something, found it right."},
                 "command": {"type": "string", "description": "The program's name and the path of the leaf that answered, or the words that were read as a path."},
                 "args": {"type": "object", "description": "What the leaf ran with, by name."},
@@ -141,7 +142,7 @@ fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Op
         }
         ProgramReason::FileUnreadable => Some(generator.subschema_for::<FileUnreadable>()),
         ProgramReason::SettingsRefused => Some(generator.subschema_for::<SettingsRefused>()),
-        ProgramReason::StoreRefused => Some(generator.subschema_for::<StoreRefused>()),
+        ProgramReason::StoreRefused => Some(store_refused()),
         ProgramReason::StoreUnreachable => Some(generator.subschema_for::<StoreUnreachable>()),
         ProgramReason::ListenRefused => Some(generator.subschema_for::<ListenRefused>()),
         ProgramReason::ServerUnreachable => Some(generator.subschema_for::<ServerUnreachable>()),
@@ -154,4 +155,48 @@ fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Op
         ProgramReason::NotPassed => Some(generator.subschema_for::<NotPassed>()),
         ProgramReason::NotReady => None,
     }
+}
+
+/// Returns the schema of `store_refused`'s details from §5's table of `why`: each word that the table names, with the keys beside it, whether or not this build writes it, and any other word with any keys, since the page does not call the set closed.
+fn store_refused() -> Schema {
+    let text = |description: &str| json!({"type": "string", "description": description});
+    let version =
+        |description: &str| json!({"type": "integer", "minimum": 0, "description": description});
+    let path = text("The file, as the system resolves it.");
+    let sqlstate = text("The database's own code for its refusal.");
+    let case = |why: &str, description: &str, keys: Value, required: &[&str]| {
+        let mut properties = json!({"why": {"type": "string", "const": why}});
+        if let (Value::Object(properties), Value::Object(keys)) = (&mut properties, keys) {
+            properties.extend(keys);
+        }
+        let mut required = required.to_vec();
+        required.insert(0, "why");
+        json!({"type": "object", "description": description, "properties": properties, "required": required})
+    };
+    let either = |mut case: Value, one: &str, other: &str| {
+        if let Value::Object(object) = &mut case {
+            object.insert(
+                "anyOf".to_owned(),
+                json!([{"required": [one]}, {"required": [other]}]),
+            );
+        }
+        case
+    };
+    let cases = json!({
+        "description": "The details of `store_refused`: why the store is refused, with the keys beside it (command line §5).",
+        "oneOf": [
+            case("memory", "Reaching it: `migrate` is asked to move a `memory` store.", json!({}), &[]),
+            case("not_verified", "Reaching it: the server does not verify a `postgres` database's certificate or its name.", json!({"host": text("The host, as `store.url` names it.")}), &["host"]),
+            case("not_a_store", "At any stage: the file that `store.data` names is there, and is not a SQLite database or is found damaged.", json!({"path": path}), &["path"]),
+            either(case("not_admitted", "At any stage: the store answers and refuses the server for a cause that no other word names. It holds `sqlstate` for a `postgres` store, or `path` for a `sqlite` one.", json!({"sqlstate": sqlstate, "path": path}), &[]), "sqlstate", "path"),
+            case("in_use", "Holding it, or at any stage: another server, or another program, holds the store.", json!({"sqlstate": sqlstate}), &[]),
+            case("other_runner", "Holding it: the server finds that the other runner has served the store.", json!({}), &[]),
+            either(case("not_made", "Reading it: the store is missing, and the system or the database refuses to make it. It holds `path` for a `sqlite` store, or `schema` for a `postgres` one.", json!({"path": path, "schema": text("The schema, as the settings name it.")}), &[]), "path", "schema"),
+            case("version", "Reading it: the store is at a version that the build does not serve, or a server in production finds none.", json!({"server_version": version("The version of the store that the build is at."), "store_version": version("The store's version, where there is a store.")}), &["server_version"]),
+        ],
+    });
+    let Ok(schema) = Schema::try_from(open_tag(&cases, "why")) else {
+        return json_schema!({"type": "object"});
+    };
+    schema
 }

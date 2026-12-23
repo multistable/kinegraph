@@ -4,6 +4,7 @@
 mod asked;
 mod code;
 mod details;
+mod open;
 mod outcome;
 mod printed;
 mod program_reason;
@@ -23,6 +24,7 @@ pub use details::{
     ServerUnverified, SettingsRefused, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
     UnreachableWhy,
 };
+pub(crate) use open::opened;
 pub use outcome::{Given, LineError, LineReason, Out, Outcome, Refused};
 pub use printed::{Line, Unmade};
 pub use program_reason::ProgramReason;

@@ -20,6 +20,7 @@ mod malformed;
 mod line {
     mod codes;
     mod lines;
+    mod readers;
     mod reasons;
     mod refusals;
     mod stores;

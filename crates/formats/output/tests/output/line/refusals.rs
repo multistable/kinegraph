@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's own refusals: each writes its reason's keys alone, and the closed sets of `why` are the page's.
+//! The program's own refusals: each writes its reason's keys alone, and the words of `why` that this build writes are the page's.
 
 use std::num::NonZeroU32;
 
@@ -273,7 +273,7 @@ fn sentence(page: &str, opening: &str) -> Option<Vec<String>> {
     Some(words.into_iter().skip(1).collect())
 }
 
-/// Returns each closed set of `why` as the types state it: the opening of its sentence, and the names of its cases in order.
+/// Returns the words of `why` that this build writes, as the types state them: the opening of its sentence, and the names of its cases in order.
 fn typed_whys() -> [(&'static str, Vec<String>); 3] {
     let named = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
     [
@@ -289,7 +289,7 @@ fn typed_whys() -> [(&'static str, Vec<String>); 3] {
     ]
 }
 
-/// Each closed set of `why` is the one that its sentence of §5 names, in its order, and a case that the type writes is the one that it names.
+/// The words of `why` that this build writes are those that their sentence of §5 names, in its order, and a case that the type writes is the one that it names.
 ///
 /// Scenario: the sentences of `docs/spec/cli.md` §5 that name the cases of `why` of `credential_unusable`, `file_unreadable` and `server_unreachable` are read, compared with the types, and planted with a case more; then a case of each type is written.
 ///
@@ -298,7 +298,7 @@ fn typed_whys() -> [(&'static str, Vec<String>); 3] {
 /// - each planted sentence differs;
 /// - a case writes its name as `why`, and each case of a file that is not read writes the name that the type lists for it.
 #[test]
-fn each_closed_why_is_its_sentence_in_section_5() {
+fn the_words_of_why_that_this_build_writes_are_section_5s() {
     for (opening, names) in typed_whys() {
         assert_eq!(sentence(CLI, opening), Some(names.clone()), "{opening}");
         let planted = CLI.replacen(opening, &format!("{opening} `gone`, or"), 1);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's own reasons: every fixed name of why the program refuses an invocation where no server gave a problem, in one closed list (command line §5).
+//! The program's own reasons: every fixed name of why the program refuses an invocation where no server gave a problem, in one closed sum of the reasons that this build knows (command line §5).
 //!
 //! Each reason has one [`Code`], one [`Answers`], a message, a fix, and the keys of its details. The message and the fix are the same each time, and stand in `program_reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`ProgramReason`], its place in [`ProgramReason::ALL`], and an arm in each `match` here and in `program_reason/texts.rs`, which the compiler asks for. The test `the_programs_reasons_are_section_5s_table` holds the list to the table of `docs/spec/cli.md` §5, and `no_name_is_both_the_programs_and_the_apis` holds the two lists apart, so that a reason's name says whose it is.
 

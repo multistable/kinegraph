@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The line's schema as a reader of version 1 takes it: a line that a build of version 1 may write passes, the words and keys of a later build among them (command line §3). What no build of version 1 writes still fails: `a_line_that_breaks_its_form_fails_its_schema` holds it.
+
+use kinegraph_output::{
+    CredentialSource, CredentialUnusable, CredentialWhy, FileUnreadable, Given, Layer, Line,
+    ListenRefused, ListenWhy, Named, NextAction, Outcome, ProgramRefusal, Refused, ServerAsked,
+    ServerUnreachable, SettingRefusal, SettingsRefused, Source, SpaceAsked, StoreRefused,
+    UnreachableWhy,
+};
+use serde_json::{Map, Value, json};
+
+use crate::schemas::{complaints_at, with};
+use crate::tables::{quoted, table};
+
+/// The page that states the line, as the repository holds it.
+const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
+
+/// Where the crate writes the schema of the line.
+const SCHEMA: &str = "contracts/schemas/line.v1.json";
+
+/// Returns the line of `refusal`, as JSON.
+fn refusal(refusal: &ProgramRefusal) -> Value {
+    let describe = NextAction {
+        command: "kinegraph describe".to_owned(),
+        description: "Describe the program: its version, and every leaf of its tree.".to_owned(),
+    };
+    let line = Line::new(
+        "kinegraph serve".to_owned(),
+        Outcome::Refusal(Refused::from(refusal)),
+        vec![describe],
+    )
+    .unwrap();
+    serde_json::to_value(line).unwrap()
+}
+
+/// Returns a result's line with a server and a space, as JSON.
+fn result() -> Value {
+    let given = Given {
+        args: Map::new(),
+        result: json!({}),
+        result_cut: false,
+        untrusted: false,
+    };
+    let line = Line::new(
+        "kinegraph runs find".to_owned(),
+        Outcome::Result(given),
+        Vec::new(),
+    )
+    .unwrap()
+    .with_server(ServerAsked {
+        value: "http://127.0.0.1:5463".to_owned(),
+        source: Source::Option,
+    })
+    .with_space(SpaceAsked {
+        value: "team-a".parse().unwrap(),
+        source: Named::Variable,
+    });
+    serde_json::to_value(line).unwrap()
+}
+
+/// A line of `store_refused` passes the schema for each `why` that §5's table names, with the keys beside it, those that this build does not write among them.
+///
+/// Scenario: the `why` column of §5's table of a refused store is read; a line of `store_refused` is given the details of each word, each of `not_admitted` and `not_made` once with each of its two keys; then `not_verified` without `host` and `not_admitted` with neither key.
+///
+/// Expected behavior:
+/// - the words of the details are the table's, in its order;
+/// - each line passes;
+/// - each of the last two fails.
+#[test]
+fn each_why_of_the_stores_table_passes_the_schema() {
+    let rows = table(CLI, "| Stage | `why` |").unwrap();
+    let tabled: Vec<String> = rows
+        .iter()
+        .skip(1)
+        .map(|cells| quoted(&cells[2]).remove(0))
+        .collect();
+    let details = [
+        json!({"why": "memory"}),
+        json!({"why": "not_verified", "host": "db.example"}),
+        json!({"why": "not_a_store", "path": "/srv/kinegraph.db"}),
+        json!({"why": "not_admitted", "sqlstate": "28000"}),
+        json!({"why": "not_admitted", "path": "/srv/kinegraph.db"}),
+        json!({"why": "in_use", "sqlstate": "55P03"}),
+        json!({"why": "in_use"}),
+        json!({"why": "other_runner"}),
+        json!({"why": "not_made", "path": "/srv/kinegraph.db"}),
+        json!({"why": "not_made", "schema": "kinegraph"}),
+        json!({"why": "version", "server_version": 2, "store_version": 3}),
+    ];
+    let line = refusal(&ProgramRefusal::StoreRefused(StoreRefused::InUse));
+
+    let mut words: Vec<String> = details
+        .iter()
+        .map(|one| one["why"].as_str().unwrap().to_owned())
+        .collect();
+    words.dedup();
+    assert_eq!(words, tabled);
+    for one in details {
+        let planted = with(&line, "/error", "details", Some(one));
+        assert_eq!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
+    }
+    for one in [
+        json!({"why": "not_verified"}),
+        json!({"why": "not_admitted"}),
+    ] {
+        let planted = with(&line, "/error", "details", Some(one));
+        assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
+    }
+}
+
+/// A line of version 1 that a later build writes passes the schema: a word more in each set that the page does not call closed, and a key more in a case.
+///
+/// Scenario: lines of the reasons that say `why` by a word, of `credential_unusable`'s `source`, of a setting's `layer`, and a result's line with a server and a space are each given a word that this build does not write; a case of `file_unreadable` and one of `store_refused` are each given a key more.
+///
+/// Expected behavior:
+/// - each line passes.
+#[test]
+fn a_later_line_of_version_1_passes_the_schema() {
+    let path = "/srv/kinegraph.toml".to_owned();
+    let credential = refusal(&ProgramRefusal::CredentialUnusable(CredentialUnusable {
+        source: CredentialSource::File,
+        why: CredentialWhy::Empty,
+    }));
+    let unreadable = refusal(&ProgramRefusal::FileUnreadable(FileUnreadable::Folder {
+        path,
+    }));
+    let unreachable = refusal(&ProgramRefusal::ServerUnreachable(ServerUnreachable {
+        server: "http://127.0.0.1:5463".to_owned(),
+        why: UnreachableWhy::Silent,
+    }));
+    let listen = refusal(&ProgramRefusal::ListenRefused(ListenRefused {
+        listen: "127.0.0.1:5463".to_owned(),
+        why: ListenWhy::InUse,
+    }));
+    let store = refusal(&ProgramRefusal::StoreRefused(StoreRefused::Memory));
+    let settings = refusal(&ProgramRefusal::SettingsRefused(SettingsRefused {
+        count: 1,
+        settings: vec![SettingRefusal::new(
+            "mode",
+            Layer::File,
+            "Give `development` or `production`.".to_owned(),
+        )],
+    }));
+    let result = result();
+
+    let later = [
+        with(&credential, "/error/details", "why", Some(json!("expired"))),
+        with(
+            &credential,
+            "/error/details",
+            "source",
+            Some(json!("keychain")),
+        ),
+        with(
+            &unreadable,
+            "/error/details",
+            "why",
+            Some(json!("too_large")),
+        ),
+        with(&unreadable, "/error/details", "line", Some(json!(1))),
+        with(&unreachable, "/error/details", "why", Some(json!("reset"))),
+        with(
+            &listen,
+            "/error/details",
+            "why",
+            Some(json!("no_such_family")),
+        ),
+        with(&store, "/error/details", "why", Some(json!("read_only"))),
+        with(&store, "/error/details", "host", Some(json!("db.example"))),
+        with(
+            &settings,
+            "/error/details/settings/0",
+            "layer",
+            Some(json!("secret_file")),
+        ),
+        with(&result, "/server", "source", Some(json!("config"))),
+        with(&result, "/space", "source", Some(json!("file"))),
+    ];
+
+    for line in later {
+        assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
+    }
+}
