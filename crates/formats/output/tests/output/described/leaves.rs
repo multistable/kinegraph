@@ -186,14 +186,14 @@ fn the_programs_fields_are_section_7s() {
 
 /// A leaf's description is made only as §7 says of each field.
 ///
-/// Scenario: a leaf is given, one fault at a time, a path with a capital letter, a path with two spaces, four examples, events without `end` though it stays, an option whose `x-effect` is `read` on a leaf whose effect is `read`, an option whose `x-effect` is no effect, an option `out` that states `write`, and the effect `destructive` with an example that holds `--yes`.
+/// Scenario: a leaf is given, one fault at a time, a path with a capital letter, a path with two spaces, four examples, events without `end` though it stays, an option whose `x-effect` is `read` on a leaf whose effect is `read`, an option whose `x-effect` is no effect, an option `out` that states `write`, the effect `destructive` with an example that holds `--yes`, events without `ready` though it stays, and an option whose `x-effect` is `write` on a leaf whose effect is `destructive`.
 ///
 /// Expected behavior:
 /// - each is refused, for its own fault;
 /// - the effects are §7's three, from the least to the most, and its row names `x-effect` as the keyword of an option's own.
 #[test]
 fn a_leaf_is_made_only_as_section_7_says() {
-    let faults: [(Fault, NotALeaf); 8] = [
+    let faults: [(Fault, NotALeaf); 10] = [
         (
             |leaf| leaf.path = "access Whoami".to_owned(),
             NotALeaf::Path,
@@ -236,6 +236,21 @@ fn a_leaf_is_made_only_as_section_7_says() {
                 leaf.examples = vec!["kinegraph runs delete r1 --yes".to_owned()];
             },
             NotALeaf::ExampleConfirms,
+        ),
+        (
+            |leaf| {
+                leaf.lasting = Lasting::Stays {
+                    events: vec![EventName::Heartbeat, EventName::End],
+                };
+            },
+            NotALeaf::Events,
+        ),
+        (
+            |leaf| {
+                leaf.effect = Effect::Destructive;
+                leaf.parameters = option_of("write");
+            },
+            NotALeaf::OptionEffect("to".to_owned()),
         ),
     ];
 
