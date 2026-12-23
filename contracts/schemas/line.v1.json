@@ -2731,7 +2731,7 @@
               },
               "record": {
                 "$ref": "#/$defs/Record",
-                "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`."
+                "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`."
               },
               "differences": {
                 "type": "array",
@@ -2773,7 +2773,7 @@
               },
               "record": {
                 "$ref": "#/$defs/Record",
-                "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`."
+                "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`."
               },
               "differences": {
                 "type": "array",
@@ -3465,6 +3465,18 @@
           "description": "The attempt's number, from 1.",
           "minimum": 1
         },
+        "worker": {
+          "description": "The worker that took it, left out where no worker did.",
+          "$ref": "#/$defs/Worker"
+        },
+        "ready_at": {
+          "$ref": "#/$defs/Instant",
+          "description": "The instant from which it could be handed out: for a first attempt, the instant of the step that asked for it; for another, the instant before which it must not start, which its command carried (machine §3, §5.3)."
+        },
+        "handed_out_at": {
+          "description": "The instant at which it was handed out, left out where it was not.",
+          "$ref": "#/$defs/Instant"
+        },
         "ended_at": {
           "description": "The instant at which it ended, left out where it has not.",
           "$ref": "#/$defs/Instant"
@@ -3475,9 +3487,33 @@
         }
       },
       "required": [
-        "attempt"
+        "attempt",
+        "ready_at"
       ],
-      "description": "An attempt at a firing's work, as a record holds it (record §2.3)."
+      "description": "An attempt at a firing's work, as a record holds it (record §2.3). Its schema says that `worker` comes only with `handed_out_at`; `handed_out_at` may come with no `worker`, as at the server's own work, which no worker takes (local §4).",
+      "dependentRequired": {
+        "worker": [
+          "handed_out_at"
+        ]
+      }
+    },
+    "Worker": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The worker's name."
+        },
+        "build": {
+          "type": "string",
+          "description": "The worker's build."
+        }
+      },
+      "required": [
+        "name",
+        "build"
+      ],
+      "description": "The worker that took an attempt (record §2.3): the name and the build that it gave with its `take` (worker §3), which the engine shows and reads for nothing else."
     },
     "Failure": {
       "type": "object",

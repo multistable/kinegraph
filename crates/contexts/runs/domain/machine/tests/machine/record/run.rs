@@ -29,7 +29,7 @@ fn a_run_s_own_fields_are_the_state_s_with_what_the_runner_saw() {
             started("start", json!({})),
             settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
         ],
-        &seen(&[]),
+        &seen(),
     );
     let run = Run {
         run: RunId("r1".to_owned()),
@@ -59,13 +59,13 @@ fn a_run_s_own_fields_are_the_state_s_with_what_the_runner_saw() {
     assert_eq!(written[1].run, run);
 }
 
-/// What a run waits for is each job that is open, with whether an attempt at it is handed out, as the runner saw it, and each timer that is open, with its name and the instant at which it is due (record §2.6).
+/// What a run waits for is each job that is open, with whether an attempt at it is handed out, and each timer that is open, with its name and the instant at which it is due (record §2.6).
 ///
-/// Scenario: a run of a wait of a day after a start starts at 09:30; and a run of `refunding` starts, once where the runner saw `refund`'s job handed out, and once where it did not.
+/// Scenario: a run of a wait of a day after a start starts at 09:30; and a run of `refunding` starts at 09:30.
 ///
 /// Expected behavior:
 /// - the wait's run waits for the timer `wait` of `hold`, due a day after 09:30;
-/// - the run of `refunding` waits for `refund`'s job of `shop.refund@1`, handed out where the runner saw it so, and not where it did not.
+/// - the run of `refunding` waits for `refund`'s job of `shop.refund@1`, which is not handed out, since a step hands nothing out.
 #[test]
 fn a_run_waits_for_each_open_job_and_timer() {
     let wait = graph(&json!({
@@ -77,7 +77,7 @@ fn a_run_waits_for_each_open_job_and_timer() {
         ],
         "edges": [{"from": "start", "to": "hold"}]
     }));
-    let written = records(&wait, &[started("start", json!({}))], &seen(&[]));
+    let written = records(&wait, &[started("start", json!({}))], &seen());
     assert_eq!(
         written[0].run.open,
         [Open::Timer {
@@ -112,8 +112,7 @@ fn a_run_waits_for_each_open_job_and_timer() {
         })
         .collect()
     };
-    assert_eq!(handed_out(&seen(&[job("refund")])), [true]);
-    assert_eq!(handed_out(&seen(&[])), [false]);
+    assert_eq!(handed_out(&seen()), [false]);
 }
 
 /// A run that ends holds how it ended, from the step's `finish`, and the instant of that step; after it, the status stays as it was written.
@@ -143,7 +142,7 @@ fn a_run_that_ends_holds_how_it_ended_and_when() {
                 key: wait_timer("hold"),
             },
         ],
-        &seen(&[]),
+        &seen(),
     );
     assert_eq!(
         completed[1].run.status,
@@ -162,7 +161,7 @@ fn a_run_that_ends_holds_how_it_ended_and_when() {
             settled("refund", 1, busy.clone()),
             settled("refund", 1, busy),
         ],
-        &seen(&[]),
+        &seen(),
     );
     let status = match ended(&failed[1].0) {
         Some(Ended::Failed { error }) => Some(Status::Failed {

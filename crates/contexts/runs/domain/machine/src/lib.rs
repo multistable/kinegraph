@@ -7,7 +7,7 @@
 //!
 //! Before a run starts, [`judge_start`] judges its start, from the trigger that [`triggered`] gives, by the steps of starts §2 that this build gives, `workflow`, `event` and `input`, and gives the `started` that it becomes, or the refusal of the first step that refuses it. `apply` takes a `started` whether it was judged so or not, as an occurrence that a runner recorded.
 //!
-//! After each step, [`record_after`] works out the run's record (runs' [`Record`](runs::record::Record)) from the record before it, the step, and what the runner saw ([`Seen`]). Nothing that `apply` calls reads a record, so a record decides nothing that a run does.
+//! After each step, [`record_after`] works out the run's record (runs' [`Record`](runs::record::Record)) from the record before it, the step, and what the runner saw ([`Seen`]); after an attempt is handed out, [`record_handed_out`] works it out from the record before it. Nothing that `apply` calls reads a record, so a record decides nothing that a run does.
 //!
 //! Everything here takes values and gives values: no clock, no random source and no network (law L1).
 
@@ -34,6 +34,6 @@ pub use join::{Judgment, judge};
 pub use keys::{attempt_key, finish_key, job_key, root_tag, timer_key, token_id};
 pub use not_applied::{ExpressionField, NotApplied, NotCarriedOut};
 pub use phase::{NotForward, move_phase};
-pub use record::{Seen, record_after, record_at_start};
+pub use record::{Seen, record_after, record_at_start, record_handed_out};
 pub use start::judging::{NoTrigger, judge_start, triggered};
 pub use values::violation::{violated, violation};

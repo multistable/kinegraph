@@ -9,8 +9,6 @@ mod answer;
 mod due;
 mod expect;
 
-use std::collections::BTreeSet;
-
 use access::Space;
 use machine::{NotApplied, NotCarriedOut, Seen, Step, apply, judge_start, record_after};
 use pointer::Pointer;
@@ -82,7 +80,6 @@ pub fn rehearse(fitted: &Fitted) -> Result<Rehearsed, NotRehearsed> {
         key: None,
         started_by: Some(REHEARSAL.to_owned()),
         labels: runs::Labels::default(),
-        handed_out: BTreeSet::new(),
     };
     let mut step = first_step(fitted, &started, at)?;
     let mut record = record_after(None, graph, &started, at, &step, &seen);

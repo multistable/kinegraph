@@ -17,12 +17,13 @@
 
 - `ports/kept-runs`: the port by which runs keeps the runs of each space, a start with its key and a run's record as the texts of its parts, written in order; the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
 - `domain/machine`: the machine's pure core: how a start is judged before it becomes a `started` (starts §2); `apply`, the step (machine §1, §5.1, §5.2, §5.3, §5.5, §5.10), an effect's attempts among it; the values that a run reads and its output (document §4, §6); what a node's join comes to, the state of an edge, and how a firing's phase moves (foundations §2.2, §2.3); the keys that it makes (machine §4); and a run's record, written as its start is kept and worked out after each step (record §1, §2). Its rules are [its own hub](domain/machine/AGENTS.md)'s.
+- `ports/runner`: what runs asks of a runner, `Runner`, which a runner of `processes` implements; and the suite that each runner's tests run, the rehearsal's among them (foundations §3, L13; a reader holds that they do), over the documents and the manifest of `cases/`.
 
 ## Language
 
 Owns the words that [its page](../../../docs/spec/runs.md) lists, each as the page that it names defines it.
 
-Reads from below, in graphs' sense: **node**, **edge**, **port**, **join** and **guard**.
+Reads from below, in graphs' sense: **node**, **edge**, **port**, **join** and **guard**. The layer `ports` and its traits are the code's sense of port (contexts §3).
 
 What it never says, and what it says at a boundary instead, are its page's.
 
@@ -31,4 +32,5 @@ What it never says, and what it says at a boundary instead, are its page's.
 ```sh
 cargo test --package kinegraph-machine  # the checks of the machine's core and its step
 cargo test --package kinegraph-kept-runs  # the port's suite, against an adapter that keeps to it and each fault
+cargo test --package kinegraph-runner  # the runners' suite, over the machine's own steps
 ```
