@@ -62,6 +62,8 @@ impl Read {
         let mut parts = Vec::new();
         let mut within = &self.within;
         while let Some(read) = &within.read {
+            // No place counts more steps than its read has, as
+            // `each_place_that_a_read_starts_from_is_a_part_of_the_read_that_leads_to_it` holds.
             parts.push(read.steps.get(..within.count).unwrap_or_default());
             within = &read.within;
         }
@@ -166,6 +168,57 @@ mod tests {
         for text in [format!("{keys}{filters}"), each] {
             let expression = Expression::parse(&text, BOUNDS).unwrap();
             assert_eq!(held(&expression.reads()), 200, "{text}");
+        }
+    }
+
+    /// Each place that a read starts from is a part of the read whose steps lead to it: no more of its steps than it has, so that what a read says it starts from is never cut short. The walk of a path counts the steps that it stands after apart from the read of the path, which was built first, and this holds that the two agree at every step and stage that a path may write.
+    ///
+    /// Scenario: paths that write, after keys, each stage and each step of a path: an index, a filter, `[]`, `#` before and after a stage, `@`, `$$` after the first step, `*`, `**`, `%`, a call, a parenthesis, a grouping and an order; each with a read between brackets after them, and paths in brackets within brackets.
+    ///
+    /// Expected behavior:
+    /// - of every read of each, each place that it starts from counts no more steps than the read whose steps lead to it has.
+    #[test]
+    fn each_place_that_a_read_starts_from_is_a_part_of_the_read_that_leads_to_it() {
+        let texts = [
+            "a.b[c].d",
+            "a.b[0][c = 1].d[e]",
+            "a[0]#$i[1].b[c]",
+            "a.b#$i[0][c]",
+            "a.b[0][x = 1]#$i[c]",
+            "a.b[][c].d",
+            "a.b[0][]#$i[c]",
+            "a.b@$n#$i.c[d]",
+            "a.$$#$i.c[d]",
+            "a.$$[0][].c[d]",
+            "a.b.$$.c[d].e",
+            "a.$string()#$i.c[d]",
+            "a.(b)[].c[d]",
+            "a.*#$i[b]",
+            "a.**.b[c]",
+            "a.b.%.c[d]",
+            "(a.b)#$i[c]",
+            "a.b{c: d}.e[f]",
+            "a.b^(c).d[e]",
+            "a.b[c.d[e.f[g]]].h",
+            "a[b][c][d].e[f].g[h]",
+            "$$.a[0].b[c]",
+            "$.a.b[c].d",
+        ];
+
+        for text in texts {
+            let expression = Expression::parse(text, BOUNDS).unwrap();
+            for read in expression.reads() {
+                let mut within = &read.within;
+                while let Some(leading) = &within.read {
+                    assert!(
+                        within.count <= leading.steps.len(),
+                        "{text}: {} of {:?}",
+                        within.count,
+                        leading.steps
+                    );
+                    within = &leading.within;
+                }
+            }
         }
     }
 }
