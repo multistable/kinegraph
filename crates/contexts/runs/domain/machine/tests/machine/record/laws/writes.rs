@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The writes of a generated run's record that the record's laws read: one after each step, worked out from the record before it, and one after each hand-out that follows the step, of each attempt that waits in the record and is ready at the step's instant.
+//! The writes of a generated run's record that the record's laws read: one after each step, worked out from the record before it, and one after each hand-out that follows the step, of each attempt that waits in the record, offered at the step's instant and, where it is not yet ready then, handed out at its own `ready_at`.
 
 use graphs::{Name, WorkflowName};
 use kinegraph_machine::{Seen, Step, attempt_key, record_after, record_handed_out};
 use runs::record::{Attempt, Firing, Open, Record, Worker};
-use runs::{Instant, Occurrence, State, Tag};
+use runs::{AttemptKey, Instant, Occurrence, State, Tag};
 
 use crate::laws::cases::{Case, steps};
 
@@ -52,7 +52,7 @@ pub(super) fn newest<'r>(record: &'r Record, node: &Name, tag: &Tag) -> Option<&
         .last()
 }
 
-/// Returns each write of the record of `case`'s run, after each of its steps, worked out from the record before it; after each, every attempt that waits in the record and is ready at the step's instant is handed out at that instant to the worker `w1` of the build `b1`, one job after another in the order of the run's open jobs, so an attempt that is not yet ready waits for a later step whose instant has reached its `ready_at`; and the next step's record is worked out from the record that the last hand-out gave.
+/// Returns each write of the record of `case`'s run, after each of its steps, worked out from the record before it; after each, every attempt that waits in the record is offered at the step's instant to the worker `w1` of the build `b1`, one job after another in the order of the run's open jobs, and the crate refuses those that are not yet ready; each of those is then handed out at its own `ready_at`, which comes before the next occurrence, so every attempt is handed out before a step settles it; and the next step's record is worked out from the record that the last hand-out gave.
 pub(super) fn writes(case: &Case) -> Vec<Write<'_>> {
     let seen = seen();
     let mut before: Option<Record> = None;
@@ -76,31 +76,43 @@ pub(super) fn writes(case: &Case) -> Vec<Write<'_>> {
     writes
 }
 
-/// Returns the record after each hand-out, at `at`, of an attempt that waits in `record`, newest at its job, neither handed out nor ended, and ready at `at`, one after another in the order of the run's open jobs, each worked out from the one before it.
+/// Returns the record after each hand-out of an attempt that waits in `record`, newest at its job, neither handed out nor ended, each worked out from the one before it: first each such attempt is offered at `at`, one job after another in the order of the run's open jobs, and the crate refuses those that are not yet ready, giving back the record as it stood; then each attempt that still waits is handed out at its own `ready_at`, in the order of those instants, as a runner hands out an attempt once it is ready and before a worker settles it (local §4).
 fn hand_outs(record: &Record, at: Instant) -> Vec<Record> {
     let worker = Worker {
         name: "w1".to_owned(),
         build: "b1".to_owned(),
     };
-    (record.run.open.iter()).fold(Vec::new(), |mut handed: Vec<Record>, open| {
-        let Open::Job {
-            node,
-            tag,
-            key,
-            kind: _,
-            handed_out: _,
-        } = open
-        else {
-            return handed;
-        };
-        let waits = newest(record, node, tag).filter(|newest| {
-            newest.handed_out_at.is_none() && newest.ended_at.is_none() && newest.ready_at <= at
-        });
-        if let Some(newest) = waits {
-            let last = handed.last().unwrap_or(record);
-            let attempt = attempt_key(key, newest.attempt);
-            handed.push(record_handed_out(last, &attempt, Some(&worker), at));
-        }
-        handed
-    })
+    let mut handed: Vec<Record> = Vec::new();
+    for (attempt, _) in waiting(record) {
+        let last = handed.last().unwrap_or(record);
+        handed.push(record_handed_out(last, &attempt, Some(&worker), at));
+    }
+    let mut later = waiting(handed.last().unwrap_or(record));
+    later.sort_by_key(|(_, ready_at)| *ready_at);
+    for (attempt, ready_at) in later {
+        let last = handed.last().unwrap_or(record);
+        handed.push(record_handed_out(last, &attempt, Some(&worker), ready_at));
+    }
+    handed
+}
+
+/// Returns the key and the `ready_at` of each attempt that waits in `record`, newest at its job, neither handed out nor ended, in the order of the run's open jobs.
+fn waiting(record: &Record) -> Vec<(AttemptKey, Instant)> {
+    (record.run.open.iter())
+        .filter_map(|open| {
+            let Open::Job {
+                node,
+                tag,
+                key,
+                kind: _,
+                handed_out: _,
+            } = open
+            else {
+                return None;
+            };
+            newest(record, node, tag)
+                .filter(|newest| newest.handed_out_at.is_none() && newest.ended_at.is_none())
+                .map(|newest| (attempt_key(key, newest.attempt), newest.ready_at))
+        })
+        .collect()
 }
