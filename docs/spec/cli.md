@@ -114,6 +114,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `listen_refused` | `refused` | a server cannot listen where its `listen` setting says ([settings](settings.md) §2): another program listens there, the system does not permit it, or no interface of this machine has the address | `listen`, as the settings give it, and `why`, which is `in_use`, `not_permitted` or `not_assigned` |
 | `server_unreachable` | `transient` | no reply came within the time of §6, the connection failed, or something in front of the server answered `429`, `502`, `503` or `504` with no problem | `server`, and `why` |
 | `server_unverified` | `refused` | the server's certificate is not verified (§6) | `server` |
+| `leaf_timed_out` | `transient` | the leaf did not finish within the time that its description states (`timeout_seconds`, §7) | `timeout_seconds` |
 | `reply_unread` | `generic` | the server's reply is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
 | `document_refused` | `invalid_input` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
 | `scenario_refused` | `invalid_input` | a scenario does not fit its document, so none is rehearsed ([scenario](scenario.md) §6), among them one whose document cannot be read or is refused by the check | `count`, how many scenarios do not fit, and `scenarios`, as many as fit, each with its name and each thing that does not fit, with its JSON Pointer into the scenario, and the check's findings where they are what does not fit |
@@ -195,6 +196,7 @@ A leaf, under `leaf`:
 | `examples` | invocations that run as they are written, at most three |
 | `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed |
 | `permissions` | the permissions ([principals](principals.md) §3) that the leaf's calls need, and none for a leaf that asks no server |
+| `timeout_seconds` | how long the leaf may take in all, in whole seconds, across every call that it makes. A leaf past it is refused as `leaf_timed_out`. A leaf that runs until it is stopped (`serve`, `worker`) states none |
 | `server` | whether the leaf asks a server (§6) |
 | `stays` | whether the leaf stays (§1) |
 | `errors` | the reasons that an invocation of this leaf can meet, each with its `reason`, its `code`, its exit class and its `fix`. Of a leaf that asks a server, the reasons of its calls are among them |
