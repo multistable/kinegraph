@@ -156,7 +156,9 @@ impl DeployedSpaces for Tables {
         ready(
             (self.connection())
                 .and_then(|connection| reading::spaces(&connection))
-                .map_err(|_| deployed_spaces::Unavailable),
+                .map_err(|not_read| match not_read {
+                    NotRead::Unavailable | NotRead::Unreadable => deployed_spaces::Unavailable,
+                }),
         )
     }
 }
