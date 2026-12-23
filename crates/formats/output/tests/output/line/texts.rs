@@ -2,9 +2,12 @@
 //! The line as it is printed and read: its escapes and its bounds against command line §10, and its version against §3.
 
 use kinegraph_output::{
-    Line, NextAction, NotALine, ProgramRefusal, Ran, Refused, Said, UnknownLeaf, Unwritten,
+    Line, NextAction, NotALine, ProblemRead, ProgramRefusal, Ran, Reason, Refused, Said,
+    UnknownLeaf, Unwritten,
 };
 use serde_json::{Map, Value, json};
+
+use crate::problems::{NOT_YET, written as problem};
 
 /// The page that states the line, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
@@ -273,5 +276,40 @@ fn a_known_reason_with_another_code_or_answers_is_refused() {
             Line::read(&planted(&unknown, member, to)).is_ok(),
             "{member}"
         );
+    }
+}
+
+/// Every problem that the problem's reader takes is carried into a line that the line's reader reads back as it was written.
+///
+/// Scenario: a problem of every reason of which one can be made, and one of a reason that no build knows, are read as a client reads them, carried into a refusal's line, written, and read.
+///
+/// Expected behavior:
+/// - each line reads back as the line that was written.
+#[test]
+fn every_carried_problem_reads_back() {
+    let gone = json!({
+        "type": "/v1/reasons/gone",
+        "status": 410,
+        "title": "It is gone.",
+        "code": "not_found",
+        "reason": "gone",
+        "details": {},
+        "fix": "Ask for another.",
+    });
+    let problems: Vec<Value> = (Reason::ALL.into_iter())
+        .filter(|reason| !NOT_YET.contains(reason))
+        .map(|reason| problem(reason).unwrap())
+        .chain([gone])
+        .collect();
+
+    for written in problems {
+        let read: ProblemRead = serde_json::from_value(written.clone()).unwrap();
+        let line = Line::new(
+            "kinegraph runs read".to_owned(),
+            Said::Refusal(Refused::from(&read)),
+            vec![describe()],
+        )
+        .unwrap();
+        assert_eq!(Line::read(&line.text().unwrap()), Ok(line), "{written}");
     }
 }
