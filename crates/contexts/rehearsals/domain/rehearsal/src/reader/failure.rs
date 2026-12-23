@@ -28,7 +28,7 @@ pub(super) fn refused(
     let error_type = &failure.error.error_type;
     let of_its_kind = match error_type.fails_an_attempt() {
         FailsAnAttempt::OfEveryKind => true,
-        FailsAnAttempt::OfAKindThatStatesIt => effect.failures().contains_key(error_type),
+        FailsAnAttempt::OfAKindThatStatesIt => effect.states(error_type),
         // The check refuses a kind that states `connection` in this build, so no checked kind takes one.
         FailsAnAttempt::OfAKindThatTakesAConnection | FailsAnAttempt::OfNoKind => false,
     };
