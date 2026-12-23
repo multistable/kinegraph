@@ -320,13 +320,26 @@ fn serdes_own_words_are_kept() {
     }
 }
 
+/// An adjacently tagged enum whose tag is no identifier, which `serde_derive` reads.
+#[expect(
+    dead_code,
+    reason = "`serde_derive` reads the fields, and the test reads only its refusals"
+)]
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type-name", content = "value", deny_unknown_fields)]
+enum Dashed {
+    /// Of one value.
+    One(u32),
+}
+
 /// A text of serde's shape keeps a name only where it is an identifier, or identifiers joined by `::`, and a count only where it is digits; every other text, a reader's written by hand among them, is said in the library's own words.
 ///
-/// Scenario: what was expected is said of texts of serde's shapes with a type's name, a variant's, a tag's or a count in them, and of texts that a reader written by hand could give: its own words, a name with a space or punctuation, a count in words or with a letter, a shape with nothing where its name stands, a nonzero number that serde does not read as one, and a text that may be a value.
+/// Scenario: what was expected is said of texts of serde's shapes with a type's name, a variant's, a tag's or a count in them, and of texts that a reader written by hand could give: its own words, a name with a space or punctuation, a count in words or with a letter, a shape with nothing where its name stands, a nonzero number that serde does not read as one, and a text that may be a value; then an adjacently tagged enum whose tag, `type-name`, is no identifier is given a key more than its tag and its content.
 ///
 /// Expected behavior:
 /// - the first are kept as they are;
-/// - each of the others is said as a value that the type's own reader takes.
+/// - each of the others is said as a value that the type's own reader takes;
+/// - so is what `serde_derive` expected of the enum's keys, which names the tag that is no identifier.
 #[test]
 fn a_text_of_no_shape_of_serdes_is_said_in_the_librarys_own_words() {
     let kept = [
@@ -363,4 +376,9 @@ fn a_text_of_no_shape_of_serdes_is_said_in_the_librarys_own_words() {
     for text in own {
         assert_eq!(said(&text), OWN_READER, "{text}");
     }
+    let more = json!({"type-name": "One", "value": 1, "other": 1});
+    assert_eq!(
+        expected::<Dashed>(&more),
+        Some(format!("{OWN_READER}{INSIDE}"))
+    );
 }
