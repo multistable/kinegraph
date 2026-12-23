@@ -3,8 +3,9 @@
 
 `kinegraph.handlers` is the package's one surface for a handler, and imports what this module
 works out: the schemas of a configuration and of an output, the examples, a kind's text and its
-connection, the reasons for what no manifest can state, and the place where a configuration
-that its model refuses is at. No name here is the package's own, but `NotAnEffect`, which
+connection, the reasons for what no manifest can state, and the violation of a configuration
+that its model refuses, whose place, which `kinegraph.placed` reads, it cuts to what the
+configuration holds. No name here is the package's own, but `NotAnEffect`, which
 `kinegraph.handlers` gives.
 
 A violation keeps pydantic's message only where all that the message puts in comes from the
