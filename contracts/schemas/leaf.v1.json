@@ -105,6 +105,20 @@
             "stays": {
               "const": true
             },
+            "events": {
+              "allOf": [
+                {
+                  "contains": {
+                    "const": "ready"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "end"
+                  }
+                }
+              ]
+            },
             "result": false,
             "timeout_seconds": false
           },

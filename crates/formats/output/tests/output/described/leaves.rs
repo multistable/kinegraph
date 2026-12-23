@@ -188,8 +188,11 @@ fn the_programs_fields_are_section_7s() {
 ///
 /// Scenario: a leaf is given, one fault at a time, a path with a capital letter, a path with two spaces, four examples, events without `end` though it stays, an option whose `x-effect` is `read` on a leaf whose effect is `read`, an option whose `x-effect` is no effect, an option `out` that states `write`, the effect `destructive` with an example that holds `--yes`, events without `ready` though it stays, and an option whose `x-effect` is `write` on a leaf whose effect is `destructive`.
 ///
+/// Then a leaf whose effect is `write` is given an example that holds `--yes`, which §7 forbids of a destructive leaf alone.
+///
 /// Expected behavior:
 /// - each is refused, for its own fault;
+/// - the leaf whose effect is `write` is made with its example;
 /// - the effects are §7's three, from the least to the most, and its row names `x-effect` as the keyword of an option's own.
 #[test]
 fn a_leaf_is_made_only_as_section_7_says() {
@@ -262,6 +265,11 @@ fn a_leaf_is_made_only_as_section_7_says() {
     let mut writes = whoami();
     writes.parameters = option_of("destructive");
     assert!(LeafDescription::new(writes).is_ok());
+    let mut confirms = whoami();
+    confirms.effect = Effect::Write;
+    confirms.parameters = Map::new();
+    confirms.examples = vec!["kinegraph runs label r1 --yes".to_owned()];
+    assert!(LeafDescription::new(confirms).is_ok());
     let effect = meaning("effect");
     let first = effect.split(". ").next().unwrap();
     let named: Vec<&str> = Effect::ALL.into_iter().map(Effect::name).collect();
@@ -347,7 +355,7 @@ fn a_leaf_error_is_its_reasons() {
 
 /// Each leaf's description passes the schema that the crate writes for it, and what `describe` gives passes its definition; the schema refuses a fourth example, a path that is no path, and what §7 rules out of a leaf that stays, of one that does not, and of one that asks no server.
 ///
-/// Scenario: the two leaves of the test are validated against `leaf.v1.json`, and each, and the program, under the name of what it describes, against `Described`; then a leaf is given a fourth example, and another a path with a capital letter; then the leaf that stays is given a `result` and a `timeout_seconds`, the leaf that does not stay is given `events` and loses its `result`, and the leaf that asks no server is given a permission.
+/// Scenario: the two leaves of the test are validated against `leaf.v1.json`, and each, and the program, under the name of what it describes, against `Described`; then a leaf is given a fourth example, and another a path with a capital letter; then the leaf that stays is given a `result` and a `timeout_seconds`, the leaf that does not stay is given `events` and loses its `result`, and the leaf that asks no server is given a permission; then the leaf that stays loses its `events`, and is given `heartbeat` alone as its events, and the leaf that does not stay loses its `result`, and then its `timeout_seconds`.
 ///
 /// Expected behavior:
 /// - each passes;
@@ -383,6 +391,10 @@ fn each_leaf_description_passes_the_leaf_schema() {
         with(&stays_with_a_result, "", "timeout_seconds", Some(json!(60))),
         with(&finishes_with_events, "", "result", None),
         with(&leaves[1], "", "permissions", Some(json!(["read"]))),
+        with(&leaves[1], "", "events", None),
+        with(&leaves[1], "", "events", Some(json!(["heartbeat"]))),
+        with(&leaves[0], "", "result", None),
+        with(&leaves[0], "", "timeout_seconds", None),
     ] {
         assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
     }

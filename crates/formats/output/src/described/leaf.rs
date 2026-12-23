@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A leaf's description: what `kinegraph describe <path>` gives under `leaf`, and `<path> --help` too (command line §7).
 //!
-//! It is made by [`LeafDescription::new`] alone, from its [`Leaf`], and holds what the page asks of each field. Its path is lower-case words of letters, digits and hyphens, one space apart; it has at most three examples, and none of a leaf whose effect is `destructive` holds `--yes`; an option that states an effect of its own, as `x-effect` in its schema in `parameters`, states one of the three, and more than the leaf's, and `out` states none, since it writes a file of the caller's and changes no effect. Whether the leaf asks a server, and whether it stays, are each a closed sum, [`Asks`] and [`Lasting`], so a leaf that asks no server holds no permission, a leaf that stays holds no time limit, and one that does not stay holds no events; a leaf's events are a set, written in the order in which the page lists them. A leaf that stays gives no result, since it writes events and never a result's line, so `result` is the schema's name of a leaf that does not stay, which [`ResultSchema::of`] takes from a [`LeafResult`] alone. The schema of a description states the two sums too: a leaf that stays states its events and neither a result nor a time limit, one that does not stay states those two and no events, and one that asks no server states no permission. That the fields are §7's is held by `a_leafs_fields_are_section_7s`.
+//! It is made by [`LeafDescription::new`] alone, from its [`Leaf`], and holds what the page asks of each field. Its path is lower-case words of letters, digits and hyphens, one space apart; it has at most three examples, and none of a leaf whose effect is `destructive` holds `--yes`; an option that states an effect of its own, as `x-effect` in its schema in `parameters`, states one of the three, and more than the leaf's, and `out` states none, since it writes a file of the caller's and changes no effect. Whether the leaf asks a server, and whether it stays, are each a closed sum, [`Asks`] and [`Lasting`], so a leaf that asks no server holds no permission, a leaf that stays holds no time limit, and one that does not stay holds no events; a leaf's events are a set, written in the order in which the page lists them. A leaf that stays gives no result, since it writes events and never a result's line, so `result` is the schema's name of a leaf that does not stay, which [`ResultSchema::of`] takes from a [`LeafResult`] alone. The schema of a description states the two sums too: a leaf that stays states its events, `ready` and `end` among them, and neither a result nor a time limit, one that does not stay states those two and no events, and one that asks no server states no permission. That the fields are §7's is held by `a_leafs_fields_are_section_7s`.
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -247,10 +247,14 @@ struct Written<'a> {
     errors: &'a [LeafError],
 }
 
-/// Gives the schema of a leaf's description §7's two rules on what a leaf states: a leaf that stays states `events`, and neither `result` nor `timeout_seconds`, and one that does not stay states those two and no `events`; and a leaf that asks no server states no permission.
+/// Gives the schema of a leaf's description §7's two rules on what a leaf states: a leaf that stays states `events`, `ready` and `end` among them, and neither `result` nor `timeout_seconds`, and one that does not stay states those two and no `events`; and a leaf that asks no server states no permission.
+///
+/// Two of §7's rules are held by [`LeafDescription::new`] alone, since each judges the text of a member and not its presence: no example of a destructive leaf holds `--yes`, and no parameter `out` states `x-effect`.
 fn section_7s_rules(schema: &mut Schema) {
+    let ready_and_end =
+        json!({"allOf": [{"contains": {"const": "ready"}}, {"contains": {"const": "end"}}]});
     let lasting = json!([
-        {"properties": {"stays": {"const": true}, "result": false, "timeout_seconds": false}, "required": ["events"]},
+        {"properties": {"stays": {"const": true}, "events": ready_and_end, "result": false, "timeout_seconds": false}, "required": ["events"]},
         {"properties": {"stays": {"const": false}, "events": false}, "required": ["result", "timeout_seconds"]},
     ]);
     schema.insert("oneOf".to_owned(), lasting);
