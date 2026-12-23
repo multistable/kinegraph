@@ -9,7 +9,7 @@ use found::Found;
 use graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Name, One};
 use kinegraph_runs::{
     Beat, BeatReply, BeatVerdict, Error, Failure, Job, JobKey, RunId, SecretRead, Settle,
-    SettleReply, Settlement, Tag, Take, TakeReply, Violation, Work,
+    SettleReply, Settlement, Tag, Take, TakeReply, Violation, WaitSeconds, Work,
 };
 use pointer::Pointer;
 use serde_json::{Map, json};
@@ -47,7 +47,7 @@ pub(crate) fn take() -> Take {
             KindAndVersion("shop.refund@2".to_owned()),
         ],
         max_jobs: 100,
-        wait_seconds: Some(60),
+        wait_seconds: Some(WaitSeconds::MOST),
         ..bare_take()
     }
 }

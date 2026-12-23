@@ -7,8 +7,10 @@ mod beat;
 mod job;
 mod settle;
 mod take;
+mod wait;
 
 pub use beat::{Beat, BeatReply, BeatVerdict};
 pub use job::{Job, SecretRead, Work};
 pub use settle::{Settle, SettleReply, Settlement};
 pub use take::{Take, TakeReply};
+pub use wait::WaitSeconds;

@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: Apache-2.0
+//! How long a request asks the server to hold it: `wait_seconds`, which `take` and `read` take, from 0 to 60 (API §6).
+//!
+//! One type states the bound for both calls, so that it is stated once. A [`WaitSeconds`] is made only within the bound, and read only within it: a body that asks for more is refused, as the server refuses it (`malformed`, API §4). Its schema is written in place, in each call's own, as the plain integer that the bound makes it.
+
+use std::borrow::Cow;
+
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
+
+/// How long a request asks the server to hold it, in whole seconds, from 0 to 60 (API §6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
+pub struct WaitSeconds(u8);
+
+impl WaitSeconds {
+    /// The longest that a request may ask to be held: 60 seconds (API §6).
+    pub const MOST: Self = Self(60);
+
+    /// Returns the wait of `seconds`, or none where it is longer than [`WaitSeconds::MOST`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::WaitSeconds;
+    ///
+    /// assert_eq!(WaitSeconds::new(60), Some(WaitSeconds::MOST));
+    /// assert_eq!(WaitSeconds::new(0).map(WaitSeconds::seconds), Some(0));
+    /// assert_eq!(WaitSeconds::new(61), None);
+    /// ```
+    #[must_use]
+    pub const fn new(seconds: u8) -> Option<Self> {
+        if seconds <= Self::MOST.0 {
+            Some(Self(seconds))
+        } else {
+            None
+        }
+    }
+
+    /// Returns the wait's seconds.
+    #[must_use]
+    pub const fn seconds(self) -> u8 {
+        self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for WaitSeconds {
+    /// Reads a wait from its seconds, and refuses one that is longer than [`WaitSeconds::MOST`].
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::new(u8::deserialize(deserializer)?)
+            .ok_or_else(|| D::Error::custom("a wait longer than 60 seconds"))
+    }
+}
+
+impl JsonSchema for WaitSeconds {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        "WaitSeconds".into()
+    }
+
+    /// States a wait as the integer of its seconds, from 0 to [`WaitSeconds::MOST`]. A call's member that takes one says what its wait is for in place of this description.
+    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "integer",
+            "description": "How long a request asks the server to hold it, in whole seconds (API §6).",
+            "minimum": 0,
+            "maximum": Self::MOST.0,
+        })
+    }
+}

@@ -26,4 +26,5 @@ mod shown {
 }
 mod states;
 mod statuses;
+mod waits;
 mod written;

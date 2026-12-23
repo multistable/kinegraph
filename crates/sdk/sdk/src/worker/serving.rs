@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use graphs::{KindAndVersion, One};
 use output::{Class, Context};
-use runs::{Take, TakeReply, Work};
+use runs::{Take, TakeReply, WaitSeconds, Work};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -89,7 +89,7 @@ impl Serving {
             build: String::new(),
             kinds: carried.iter().map(|(kind, _)| kind.clone()).collect(),
             max_jobs,
-            wait_seconds: Some(HOLD_SECONDS),
+            wait_seconds: WaitSeconds::new(HOLD_SECONDS),
         };
         Self {
             told: Arc::new(told),
@@ -152,7 +152,7 @@ impl Serving {
             quick = false;
             let body = Take {
                 max_jobs: u8::try_from(free).unwrap_or(self.take.max_jobs),
-                wait_seconds: Some(hold),
+                wait_seconds: WaitSeconds::new(hold),
                 ..self.take.clone()
             };
             let body = written(&body);
