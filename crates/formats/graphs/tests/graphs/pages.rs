@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How the tests of this program read a page of `docs/spec`: a section, the row of a field in a table of it, the text after or between phrases, and the one number that a text writes. It stands once, here, for every file of the program that holds a name to its page.
+//! How the tests of this program read a page of `docs/spec`: a section, the row of a field in a table of it, the text after or between phrases, and the one number that a text writes. It stands once, here, for the two files of the program that read through it: `left_out.rs` and `stated_bounds.rs`.
 
 use crate::tables::table;
 
