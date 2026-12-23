@@ -12,7 +12,8 @@ use deployments::Kept;
 use kept_deployments::KeptDeployments;
 use kinegraph_releases_sqlite::Tables;
 
-use crate::files::{PATIENT, connection, database, over, revision};
+use crate::files::{connection, database, over, revision};
+use crate::shared::PATIENT;
 
 /// The counts of SQLite's steps on a reader's connection after which another connection keeps a deployment: from a read's first step to past its last, as the reads of three revisions run them.
 const STEPS: RangeInclusive<usize> = 1..=100;

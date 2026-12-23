@@ -8,6 +8,9 @@ mod one_state;
 #[cfg(test)]
 mod one_step;
 #[cfg(test)]
+#[path = "../../../../../../utils/sqlite/tests/sqlite/files.rs"]
+mod shared;
+#[cfg(test)]
 mod suites;
 #[cfg(test)]
 mod tables;

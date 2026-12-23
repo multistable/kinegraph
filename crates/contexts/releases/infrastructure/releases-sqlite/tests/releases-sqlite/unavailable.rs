@@ -11,7 +11,8 @@ use graphs::WorkflowName;
 use kept_deployments::{KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
 
-use crate::files::{HASTY, PATIENT, connection, database, over, revision};
+use crate::files::{connection, database, over, revision};
+use crate::shared::{HASTY, PATIENT};
 
 /// A keep that waits past its busy time for the write lock is unavailable, keeps nothing, and the reads answer meanwhile.
 ///

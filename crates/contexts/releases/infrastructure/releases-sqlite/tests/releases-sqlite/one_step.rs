@@ -13,7 +13,8 @@ use at_once::at_once;
 use kept_deployments::{KeptDeployments, NotKept};
 use kinegraph_releases_sqlite::Tables;
 
-use crate::files::{PATIENT, connection, database, over, revision};
+use crate::files::{connection, database, over, revision};
+use crate::shared::PATIENT;
 
 /// The counts of SQLite's steps on a keeper's connection after which another keeps from inside the keep: from its first step to past its last, since the keep of one revision runs about 120 of them.
 const STEPS: RangeInclusive<usize> = 1..=150;

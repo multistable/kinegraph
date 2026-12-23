@@ -9,7 +9,8 @@ use deployed_spaces::DeployedSpaces;
 use kept_deployments::{KeptDeployments, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
 
-use crate::files::{PATIENT, connection, database, over, revision};
+use crate::files::{connection, database, over, revision};
+use crate::shared::PATIENT;
 
 /// What one call answered, written so that the answers of every call compare as one.
 #[derive(Debug, PartialEq, Eq)]
