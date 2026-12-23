@@ -278,7 +278,7 @@ These add to the words of the foundations. The page that owns a word says more a
 | **interface** | what a workflow takes and gives, worked out from its checked graph |
 | **kind** | a named sort of node, with a version |
 | **manifest** | what a kind states of itself: its configuration and its ports, as schemas |
-| **rule** | the name of what the check found in a finding, one of a fixed list |
+| **rule**, of a finding | the name of what the check found, one of a list that is generated for every client, to which a later release may add |
 
 Never said, with what is said instead:
 
