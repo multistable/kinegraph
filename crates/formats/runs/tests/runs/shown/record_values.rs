@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Parts of a run's record of every case that its types hold, built once for the test programs that mount them: the runs crate's asserts their JSON, the output crate's the schema's verdict on it, the rehearsals crate's puts a record in what a rehearsal gives, and the rehearsal reader's mounts them too; that program's crate has no `serde`, so nothing here may need it.
 
+use std::collections::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
 
@@ -9,7 +10,8 @@ use kinegraph_runs::record::{
     Attempt, Firing, Open, OutsideWork, Phase, Record, Run, Status, Token, TokenId, WrittenBy,
 };
 use kinegraph_runs::{
-    Edition, Error, Failure, Instant, JobKey, RunId, SecretRead, StartKey, Tag, TimerKey, TimerName,
+    Edition, Error, Failure, Instant, JobKey, Labels, RunId, SecretRead, StartKey, Tag, TimerKey,
+    TimerName,
 };
 use pointer::Pointer;
 use serde_json::{Map, Value, json};
@@ -41,18 +43,23 @@ fn error(error_type: &str, message: &str) -> Error {
     }
 }
 
-/// Returns the run's own fields of the run `rehearsal` of `refunds`, as `status` and `open` leave them, started by `rehearsal` with the key `order-42`, last changed at the record's number 3.
+/// Returns the run's own fields of the run `rehearsal` of `refunds`, of edition 1, as `status` and `open` leave them, started by `rehearsal` with the key `order-42` and the label `team` of `billing`, last changed at the record's number 3.
 pub(crate) fn run(status: Status, open: Vec<Open>) -> Run {
     Run {
         run: RunId("rehearsal".to_owned()),
         workflow: WorkflowName::written("refunds").unwrap(),
         revision: format!("sha256:{}", "a".repeat(64)).parse().unwrap(),
-        edition: Edition::One,
+        edition: Some(Edition::One),
         status,
         written_by: WrittenBy::Machine,
         trigger: name("start"),
         started_by: Some("rehearsal".to_owned()),
         key: StartKey::new("order-42".to_owned()),
+        labels: Labels::new(BTreeMap::from([(
+            "team".parse().unwrap(),
+            "billing".to_owned(),
+        )]))
+        .unwrap(),
         input: json!({"cents": 150}),
         started_at: instant("2026-12-22T09:30:00Z"),
         open,
@@ -95,6 +102,7 @@ pub(crate) fn ended_runs() -> [Run; 4] {
     );
     bare.key = None;
     bare.started_by = None;
+    bare.labels = Labels::default();
     [
         run(
             Status::Completed {

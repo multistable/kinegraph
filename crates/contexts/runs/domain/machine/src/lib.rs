@@ -34,6 +34,6 @@ pub use join::{Judgment, judge};
 pub use keys::{attempt_key, finish_key, job_key, root_tag, timer_key, token_id};
 pub use not_applied::{ExpressionField, NotApplied, NotCarriedOut};
 pub use phase::{NotForward, move_phase};
-pub use record::{Seen, record_after};
+pub use record::{Seen, record_after, record_at_start};
 pub use start::judging::{NoTrigger, judge_start, triggered};
 pub use values::violation::{violated, violation};

@@ -84,6 +84,7 @@ pub fn rehearse(fitted: &Fitted) -> Result<Rehearsed, NotRehearsed> {
         workflow: graph.name().clone(),
         key: None,
         started_by: Some(REHEARSAL.to_owned()),
+        labels: runs::Labels::default(),
         handed_out: BTreeSet::new(),
     };
     let mut step = first_step(fitted, &started, at)?;

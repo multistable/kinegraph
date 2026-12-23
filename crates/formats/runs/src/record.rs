@@ -3,7 +3,7 @@
 //!
 //! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. The schema of each case refuses a member that another case states and it does not, by `own_members_only`, so that a run's `"status": "running"` with an `ended_at` does not pass. A member that no case holds is still read past (API §1).
 //!
-//! A run's [`Status`] and a firing's [`Phase`] hold every case that a state's hold (machine §7), so that a record can be written of whatever a state holds; [`WrittenBy`] and [`Open`] hold the cases that this build writes. Each other case is added with what first writes it: of a run's status, `pending`, which a start writes before the run has a state (machine §1), and the endings that a runner writes (record §3), and so `runner` of who wrote it; and of what is open, a called run, an approval, a held firing and a process.
+//! A run's [`Status`] and a firing's [`Phase`] hold every case that a state's hold (machine §7), so that a record can be written of whatever a state holds, and a run's status `pending` too, which a start writes before the run has a state (record §1, machine §1); so a `pending` run has no edition yet, which it takes at its first step (versions §2). [`WrittenBy`] and [`Open`] hold the cases that this build writes. Each other case is added with what first writes it: of a run's status, the endings that a runner writes (record §3), and so `runner` of who wrote it; and of what is open, a called run, an approval, a held firing and a process.
 
 mod firing;
 
@@ -16,7 +16,7 @@ use serde_json::Value;
 use graphs::{Digest, KindAndVersion, Name, WorkflowName};
 use own_members::own_members_only;
 
-use crate::{Edition, Error, Instant, JobKey, RunId, StartKey, Tag, TimerKey, TimerName};
+use crate::{Edition, Error, Instant, JobKey, Labels, RunId, StartKey, Tag, TimerKey, TimerName};
 
 pub use firing::{Attempt, Firing, OutsideWork, Phase};
 
@@ -42,8 +42,9 @@ pub struct Run {
     pub workflow: WorkflowName,
     /// The digest of the revision that the run started from (deployments §1).
     pub revision: Digest,
-    /// The edition that the run keeps, from its first step on (versions §2).
-    pub edition: Edition,
+    /// The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edition: Option<Edition>,
     /// Where the run stands, with what its ending holds.
     #[serde(flatten)]
     pub status: Status,
@@ -57,6 +58,9 @@ pub struct Run {
     /// The start's key (starts §3), left out where the start had none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub key: Option<StartKey>,
+    /// The run's labels (starts §1), left out where it has none.
+    #[serde(default, skip_serializing_if = "Labels::is_empty")]
+    pub labels: Labels,
     /// The run's input.
     pub input: Value,
     /// The instant at which the run started.
@@ -67,11 +71,13 @@ pub struct Run {
     pub changed: NonZeroU64,
 }
 
-/// Where a run stands (record §2.1, foundations §2.3): `running`, or how it ended, with what its ending holds. It is written under the member `status`.
+/// Where a run stands (record §2.1, foundations §2.3): `pending` before its first step, `running`, or how it ended, with what its ending holds. It is written under the member `status`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]
 pub enum Status {
+    /// The run's start is kept, and its first step is not made yet (record §1).
+    Pending,
     /// The run has started, and has not ended.
     Running,
     /// The run ended with its output worked out.

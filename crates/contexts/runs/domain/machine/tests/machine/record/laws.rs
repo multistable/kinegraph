@@ -21,7 +21,7 @@ struct Write<'c> {
     after: Record,
 }
 
-/// Returns what the runner saw of every generated run: the workflow `graph`, with no key and no principal, and every job that the run ever opens handed out.
+/// Returns what the runner saw of every generated run: the workflow `graph`, with no key, no principal and no label, and every job that the run ever opens handed out.
 fn seen(case: &Case) -> Seen {
     let handed_out = (steps(&case.graph, &case.occurrences, None).into_iter())
         .flat_map(|(_, step)| step.state.jobs.into_keys())
@@ -30,6 +30,7 @@ fn seen(case: &Case) -> Seen {
         workflow: WorkflowName::written("graph").unwrap(),
         key: None,
         started_by: None,
+        labels: runs::Labels::default(),
         handed_out,
     }
 }
@@ -80,19 +81,20 @@ const fn phase(phase: &Phase) -> runs::Phase {
     }
 }
 
-/// Returns the status that a record holds, without what it holds.
-const fn status(status: &Status) -> runs::Status {
+/// Returns the status that a record holds, without what it holds, as a state holds it; none for `pending`, which no state holds (machine §1).
+const fn status(status: &Status) -> Option<runs::Status> {
     match status {
-        Status::Running => runs::Status::Running,
+        Status::Pending => None,
+        Status::Running => Some(runs::Status::Running),
         Status::Completed {
             output: _,
             ended_at: _,
-        } => runs::Status::Completed,
+        } => Some(runs::Status::Completed),
         Status::Failed {
             error: _,
             ended_at: _,
-        } => runs::Status::Failed,
-        Status::Cancelled { ended_at: _ } => runs::Status::Cancelled,
+        } => Some(runs::Status::Failed),
+        Status::Cancelled { ended_at: _ } => Some(runs::Status::Cancelled),
     }
 }
 
@@ -234,13 +236,13 @@ fn a_record_holds_what_the_state_holds_after_each_step() {
                     (
                         &state.run,
                         &state.revision,
-                        state.edition,
+                        Some(state.edition),
                         &state.trigger,
                         &state.input,
                         state.started_at
                     )
                 );
-                prop_assert_eq!(status(&run.status), state.status);
+                prop_assert_eq!(status(&run.status), Some(state.status));
                 let open: Vec<String> = (run.open.iter())
                     .map(|open| match open {
                         Open::Job {

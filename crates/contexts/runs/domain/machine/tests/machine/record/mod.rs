@@ -18,7 +18,7 @@ use check::Graph;
 use graphs::{Name, WorkflowName};
 use kinegraph_machine::{Seen, Step, job_key, record_after, root_tag};
 use runs::record::{Attempt, Firing, Record};
-use runs::{Instant, JobKey, Occurrence, RunId, Settlement, StartKey};
+use runs::{Instant, JobKey, Labels, Occurrence, RunId, Settlement, StartKey};
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
 
@@ -35,12 +35,13 @@ pub(super) fn number(number: u64) -> NonZeroU64 {
     NonZeroU64::new(number).unwrap()
 }
 
-/// Returns what the runner saw of the run `r1` of the workflow `refunds`: started by `ana` with the key `order-42`, with an attempt handed out at each job of `handed_out`.
+/// Returns what the runner saw of the run `r1` of the workflow `refunds`: started by `ana` with the key `order-42` and no label, with an attempt handed out at each job of `handed_out`.
 pub(super) fn seen(handed_out: &[JobKey]) -> Seen {
     Seen {
         workflow: WorkflowName::written("refunds").unwrap(),
         key: StartKey::new("order-42".to_owned()),
         started_by: Some("ana".to_owned()),
+        labels: Labels::default(),
         handed_out: handed_out.iter().cloned().collect(),
     }
 }

@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The run's own fields as a record holds them (record §2.1), what the run waits for (record §2.6), and how it ended.
 
+use std::collections::BTreeMap;
+
 use graphs::{KindAndVersion, Name, WorkflowName};
-use kinegraph_machine::{Seen, root_tag};
+use kinegraph_machine::{Seen, record_after, record_at_start, root_tag};
 use runs::record::{Open, Run, Status, WrittenBy};
-use runs::{Edition, Ended, Occurrence, RunId, StartKey, TimerName};
+use runs::{Edition, Ended, Labels, Occurrence, RunId, StartKey, TimerName};
 use serde_json::{Value, json};
 
 use super::{hour, job, number, recorded, records, seen};
 use crate::settlements::{Again, failure, refunds};
-use crate::{digest, ended, graph, settled, started, wait_timer};
+use crate::{digest, ended, graph, settled, started, step_at, wait_timer};
 
 /// The run's own fields are the state's, with what the runner saw, and what the run waits for; a step that changes none of them leaves the part as it stood, with its number.
 ///
@@ -33,12 +35,13 @@ fn a_run_s_own_fields_are_the_state_s_with_what_the_runner_saw() {
         run: RunId("r1".to_owned()),
         workflow: WorkflowName::written("refunds").unwrap(),
         revision: digest(),
-        edition: Edition::One,
+        edition: Some(Edition::One),
         status: Status::Running,
         written_by: WrittenBy::Machine,
         trigger: Name("start".to_owned()),
         started_by: Some("ana".to_owned()),
         key: StartKey::new("order-42".to_owned()),
+        labels: Labels::default(),
         input: json!({}),
         started_at: hour(0),
         open: vec![Open::Job {
@@ -170,4 +173,89 @@ fn a_run_that_ends_holds_how_it_ended_and_when() {
     };
     assert_eq!(Some(failed[1].1.run.status.clone()), status);
     assert_eq!(Some(failed[2].1.run.status.clone()), status);
+}
+
+/// A start writes the record numbered 1, of the run's own fields alone, `pending`, with no edition and nothing open; the run's first step writes the record numbered 2 from it, `running`, with the edition that the run takes then.
+///
+/// Scenario: a start of `refunding`, which the runner saw by `ana` with the key `order-42` and the label `team` of `billing`, is kept at 09:30 with the record that it writes; the first step, which takes `started` at 09:30, works its record out from that one. Then a settlement, which is no start, is given in place of `started`.
+///
+/// Expected behavior:
+/// - the start's record is numbered 1, holds no firing and no token, and its run's own fields are those of the run `r1` from the revision's digest, `pending`, written by the machine, with no edition, the label, the input `{}`, started at 09:30, waiting for nothing, changed at 1;
+/// - the first step's record is numbered 2: its run's own fields are `running`, of edition 1, with the label, waiting for `refund`'s job, changed at 2, and its firings are each changed at 2;
+/// - a settlement writes no start's record.
+#[test]
+fn a_start_writes_a_pending_record_and_its_first_step_a_running_one() {
+    let graph = refunds(&json!({}));
+    let labels = Labels::new(BTreeMap::from([(
+        "team".parse().unwrap(),
+        "billing".to_owned(),
+    )]))
+    .unwrap();
+    let seen = Seen {
+        labels: labels.clone(),
+        ..seen(&[])
+    };
+    let start = started("start", json!({}));
+
+    let pending = record_at_start(&digest(), &start, hour(0), &seen).unwrap();
+    let step = step_at(&graph, None, &start, hour(0)).unwrap();
+    let first = record_after(Some(&pending), &graph, &start, hour(0), &step, &seen);
+
+    assert_eq!(
+        (pending.number, &pending.firings, &pending.tokens),
+        (number(1), &Vec::new(), &Vec::new())
+    );
+    assert_eq!(
+        pending.run,
+        Run {
+            run: RunId("r1".to_owned()),
+            workflow: WorkflowName::written("refunds").unwrap(),
+            revision: digest(),
+            edition: None,
+            status: Status::Pending,
+            written_by: WrittenBy::Machine,
+            trigger: Name("start".to_owned()),
+            started_by: Some("ana".to_owned()),
+            key: StartKey::new("order-42".to_owned()),
+            labels: labels.clone(),
+            input: json!({}),
+            started_at: hour(0),
+            open: Vec::new(),
+            changed: number(1),
+        }
+    );
+    assert_eq!(
+        (
+            first.number,
+            &first.run.status,
+            first.run.edition,
+            &first.run.labels,
+            first.run.open.len(),
+            first.run.changed
+        ),
+        (
+            number(2),
+            &Status::Running,
+            Some(Edition::One),
+            &labels,
+            1,
+            number(2)
+        )
+    );
+    assert_ne!(first.firings.len(), 0);
+    assert!(
+        first
+            .firings
+            .iter()
+            .all(|firing| firing.changed == number(2))
+    );
+    assert_eq!(
+        record_at_start(
+            &digest(),
+            &settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
+            hour(0),
+            &seen
+        ),
+        None
+    );
 }
