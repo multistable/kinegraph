@@ -74,8 +74,9 @@ pub(crate) fn inside(tree: &AstNode) -> Vec<&AstNode> {
     }
 }
 
-/// Returns the names that `step` binds, in the order that the text writes them: by `@`, and by
-/// `#` before its stages and after each.
+/// Returns the names that `step` binds: by `@`, then by `#` on the step, then by `#` after each
+/// of its stages, in that order. The tree keeps no record of whether `@` or `#` was written
+/// first on the step, so this is not always the order of the text.
 pub(crate) fn bound_by(step: &PathStep) -> impl Iterator<Item = &String> {
     step.focus
         .iter()
