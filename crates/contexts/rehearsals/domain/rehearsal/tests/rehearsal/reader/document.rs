@@ -117,6 +117,6 @@ fn a_scenario_that_fits_gives_its_checked_graph_and_its_trigger() {
     )
     .unwrap();
     assert_eq!(fitted.scenario, scenario);
-    assert_eq!(fitted.graph, checked);
+    assert_eq!(*fitted.revision.graph(), checked);
     assert_eq!(fitted.trigger, Name("start".to_owned()));
 }

@@ -210,7 +210,11 @@ fn an_effect_s_error_is_refused_with_the_machine_s_violation_of_its_details() {
             None,
         ),
     ];
-    let graph = fitted(&scenario(&json!({}))).unwrap().graph;
+    let graph = fitted(&scenario(&json!({})))
+        .unwrap()
+        .revision
+        .graph()
+        .clone();
     let effect = refund_in(&graph);
     let violations = (answers.iter())
         .map(|answer| details_violated(effect, &failure_of(answer).error))
@@ -326,7 +330,11 @@ fn an_error_that_a_worker_gives_says_either_of_another_attempt() {
 /// - for each, the machine finds no violation of the details exactly where what builds the failure does not refuse them for its details.
 #[test]
 fn the_machine_and_a_made_failure_agree_on_its_details() {
-    let graph = fitted(&scenario(&json!({}))).unwrap().graph;
+    let graph = fitted(&scenario(&json!({})))
+        .unwrap()
+        .revision
+        .graph()
+        .clone();
     let effect = refund_in(&graph);
     let one = |at: &str, found: &str| json!({"at": at, "expected": "text", "found": found});
     let mut beside = one("/a", "string");

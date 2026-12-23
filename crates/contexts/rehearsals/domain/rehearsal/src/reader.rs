@@ -9,8 +9,9 @@ mod file;
 mod named;
 mod stand_ins;
 
-use check::Graph;
+use deployments::Revision;
 use graphs::Name;
+use machine::NotApplied;
 use rehearsals::{Scenario, ScenarioRefusal, Unfit};
 use runs::NotMade;
 use validator::Unread;
@@ -27,7 +28,7 @@ pub enum NotRead {
     Fault(Fault),
 }
 
-/// A fault of the program's own as it reads a scenario: what is said of it is for whoever mends the program.
+/// A fault of the program's own as it reads or rehearses a scenario: what is said of it is for whoever mends the program.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fault {
     /// The validator did not read the scenario's published schema.
@@ -36,6 +37,19 @@ pub enum Fault {
     NotReadByItsType(String),
     /// The reader's judges and the format's disagree on an error that the engine makes: a stand-in's `error`, of a type that a failure that the engine made may name, whose details [`machine::details_violated`] passes, was refused all the same, for its type or its details, by what builds such a failure ([`runs::Made::new`]), which says why. No input is known to reach it. A kind states no type that the engine makes (manifest §7, item 11), so the machine holds such an error's details to the schema that errors §3.1 states of them, and details that pass it, none or a violation, read as a violation and are written back as they stand. `the_machine_and_a_made_failure_agree_on_its_details` holds the two judges to each other.
     NotMade(NotMade),
+    /// The revision did not take the checked graph of the document that the check parsed just now ([`deployments::NotItsDocument`]): the two are one document's, so no input is known to reach it.
+    NotItsRevision,
+    /// The rehearsal's own word for a field that a scenario leaves out, its space or its instant, is not read as one (scenario §1). The words are the page's, so no input is known to reach it.
+    LeftOut,
+    /// The machine did not apply an occurrence that the rehearsal gave it, for another reason than what this build does not carry out (machine §1): the rehearsal gives a start first and once, and every other occurrence to the run of the revision that the start started, so no input is known to reach it.
+    NotApplied(NotApplied),
+    /// A node's stand-in, asked for an attempt at its work, holds no answer for one: it is a list of emissions, or a list of no attempts. The reader refuses either (scenario §2, §6 item 4), so no input is known to reach it.
+    NoAnswer {
+        /// The node whose attempt was asked for.
+        node: Name,
+    },
+    /// The run is live and nothing more is due, which is the rehearsal's way of stopping as `waiting` (scenario §6). No node that this build carries out leaves a run so: every timer and every attempt is due at an instant, and the machine ends a run in the step that leaves it with neither open. So no input is known to reach it, and `waiting` comes with the first node that does.
+    NothingDue,
 }
 
 impl NotRead {
@@ -47,13 +61,13 @@ impl NotRead {
     }
 }
 
-/// A scenario that fits its document: the scenario, the checked graph of its document, and the trigger that its run starts from, the one that it names or its document's one.
+/// A scenario that fits its document: the scenario, the revision that its document and the manifests of the kinds that it names make (deployments §1), and the trigger that its run starts from, the one that it names or its document's one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fitted {
     /// The scenario, as it was read.
     pub scenario: Scenario,
-    /// The checked graph of its document, with the manifests of the kinds that it names.
-    pub graph: Graph,
+    /// The revision of its document: the checked graph, with the manifests of the kinds that it names, and the digest that names the revision, which the rehearsed run starts from (scenario §1).
+    pub revision: Revision,
     /// The trigger that the run starts from.
     pub trigger: Name,
 }
@@ -64,11 +78,13 @@ pub struct Fitted {
 ///
 /// [`NotRead::Refused`], where the scenario does not fit its document; and [`NotRead::Fault`], with [`Fault::NotMade`], where a stand-in's `error` meets the fault that it says, which no input is known to reach.
 pub fn fit(scenario: Scenario, beside: Beside<'_>) -> Result<Fitted, NotRead> {
-    let graph = document::checked(beside).map_err(NotRead::refused)?;
-    match named::held(&scenario, &graph).map_err(NotRead::Fault)? {
+    let revision = document::checked(beside)
+        .map_err(NotRead::refused)?
+        .map_err(|_| NotRead::Fault(Fault::NotItsRevision))?;
+    match named::held(&scenario, revision.graph()).map_err(NotRead::Fault)? {
         Ok(trigger) => Ok(Fitted {
             scenario,
-            graph,
+            revision,
             trigger,
         }),
         Err(reasons) => Err(NotRead::Refused(ScenarioRefusal { reasons })),
