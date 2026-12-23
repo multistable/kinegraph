@@ -78,7 +78,7 @@ pub(crate) struct ReadNode {
     pub(crate) id: Option<Name>,
     /// Whether it states a join, of whatever form.
     pub(crate) states_join: bool,
-    /// What its failure does, where it was read: `fail_run` where it is left out.
+    /// What its failure does, where it was read: [`OnError::LEFT_OUT`] where it is left out.
     pub(crate) on_error: Option<OnError>,
     /// Its kind, where this build checks it, and its ports where its configuration gives them.
     pub(crate) checked: Option<(Checked, Option<Ports>)>,
