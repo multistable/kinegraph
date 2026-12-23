@@ -22,7 +22,7 @@ use crate::{Edition, Error, Instant, JobKey, Labels, RunId, StartKey, Tag, Timer
 pub use firing::{Attempt, Firing, OutsideWork, Phase};
 pub use parts::{PartKind, PartText, RecordWrite};
 
-/// A run's whole record, as the machine works it out (record §1, §2): its number, and each of its parts as it stands. What `read` answers is [`ReadReply`](crate::ReadReply).
+/// A run's whole record, as the machine works it out (record §1, §2): its number, and each of its parts as it stands. What `read` answers is a `ReadReply`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Record {
     /// The record's number: that of the last write that changed it (record §1).
