@@ -50,7 +50,7 @@ A credential is never an argument: it comes from a variable or a file, and is re
 ## Before you finish
 
 - The leaf's entry is in the tree of §8, its effect in the table's column, and its page says what it works on.
-- Each reason that it can meet is in a table of §5 or of the page that states the leaf, with its code, its details and its fix.
+- Each reason that it can meet is in a table of §5 or of the page that states the leaf, with its code, who answers it (`caller` or `server`, §2), its details and its fix.
 - Each next action that it gives runs as it is written.
 - Each page and guide that quotes an invocation of the leaf quotes one that runs.
 - `cargo xtask verify` passes.
