@@ -192,7 +192,7 @@ A leaf, under `leaf`:
 | `description` | what the leaf does, as an order, in one sentence |
 | `template` | the form of an invocation of the leaf, with each argument written `<name>` and each part that may be left out in square brackets |
 | `parameters` | the JSON Schema of the leaf's `args`: each positional argument and each option, by its name. An option whose schema is a boolean is a switch (§5) |
-| `result` | the JSON Schema of the leaf's `result`. A part given with `result_cut` passes it too, and so does the file that `--out` writes (§10) |
+| `result` | the name of the JSON Schema of the leaf's `result`, which `kinegraph describe <path> --result` prints as its own `result`. A part given with `result_cut` passes the schema too, and so does the file that `--out` writes (§10) |
 | `examples` | invocations that run as they are written, at most three |
 | `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed. An option that makes a leaf do more, such as one that writes on a leaf whose effect is `read`, states an effect of its own |
 | `permissions` | the permissions ([principals](principals.md) §3) that the leaf's calls need, and none for a leaf that asks no server |
