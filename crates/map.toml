@@ -30,14 +30,28 @@ strangers = [["intake", "rehearsals"]]
 
 # A row that imports these rows alone. A pack is built as anyone's pack is. A
 # crate of `sdk` imports the published language alone: no context, no mechanism,
-# and of the plumbing only what a format's crate exports again. Python and
-# TypeScript take no such line. The Python package holds no part of the engine:
-# its context modules are the published language's models and the library's own
-# reader of a secret. In TypeScript no kind's work is written.
+# and of the plumbing only what a format's crate exports again. A crate of `cli`
+# imports its own row, `formats` and `utils`: a leaf that asks a server reaches
+# it through the row's client, so it can do nothing that another client could
+# not. Python and TypeScript take no such line. The Python package holds no part
+# of the engine: its context modules are the published language's models and the
+# library's own reader of a secret. In TypeScript no kind's work is written.
 [imports-alone]
 packs = ["sdk", "formats"]
 mechanisms = ["utils"]
 sdk = ["formats"]
+cli = ["cli", "formats", "utils"]
+
+# A crate that also imports contexts, beside what its row's line allows: each by
+# its folder under `crates/`, with the contexts that it imports and no other. A
+# crate that joins a row is held to the row's line until a line here names it. A
+# line that names a crate that the workspace does not hold, or a context that its
+# crate does not import, is refused. What is read is what a crate's own manifest
+# names, so a leaf may use a crate that is named here.
+[imports-also]
+# What a server reads as it starts. It holds no leaf, and it reads the credentials
+# that the settings list as access's `principals` defines them.
+"cli/settings" = ["access"]
 
 # A layer that only these rows import. What needs a supplier, or a fact that a
 # higher context keeps, calls a trait in `ports`, and the host hands it the
