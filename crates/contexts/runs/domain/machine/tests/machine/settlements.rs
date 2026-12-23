@@ -260,6 +260,31 @@ fn a_retry_s_wait_is_rounded_to_the_nearest_nanosecond_and_saturates() {
     }
 }
 
+/// A retry's wait that is no number is no wait: a first wait of 0 seconds stays no wait however far the factor has grown (machine §5.3).
+///
+/// Scenario: `refund` says `attempts` 4, `first_seconds` 0 and `factor` 1e300, so that before attempt 4 the factor has grown past every double, and 0 seconds times it are no number; attempts 1, 2 and 3 each fail with a `shop.busy` that may be tried again.
+///
+/// Expected behavior:
+/// - each of attempts 2, 3 and 4 is asked for not before the step's own instant.
+#[test]
+fn a_retry_s_wait_that_is_no_number_is_no_wait() {
+    let graph = refunds(&json!({"retry": {"attempts": 4, "first_seconds": 0, "factor": 1e300}}));
+    let mut state = begun(&graph);
+    for attempt in 1..=3 {
+        let busy = failure("shop.busy", &Value::Null, Again::May);
+        let made = step(&graph, Some(&state), &settled("refund", attempt, busy)).unwrap();
+        assert_eq!(
+            runs(&made)
+                .iter()
+                .map(|run| run.not_before)
+                .collect::<Vec<_>>(),
+            vec![now()],
+            "after attempt {attempt}"
+        );
+        state = made.state;
+    }
+}
+
 /// A settlement that names no newest attempt of an open job changes nothing and records no taken id: one of an attempt after which another was asked for, one of an attempt that the run never asked for, and one that arrives after its job closed (machine §5.3, §5.9, law L4).
 ///
 /// Scenario: attempt 1 fails and attempt 2 is asked for; then attempt 1 settles again, attempt 7 settles, and, after attempt 2 settles with a result that passes, attempt 2 settles again.

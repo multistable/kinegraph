@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The library's part of one attempt (worker §2, errors §3.1): what the attempt settles with where the code succeeds, gives back a failure of a stated type, panics anywhere, or gives what cannot be written or read back, and where the configuration is not read.
+//! The library's part of one attempt (worker §2, errors §3.1): what the attempt settles with where the code succeeds, gives back a failure of a stated type, panics anywhere, or gives what cannot be written, and where the configuration is not read.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use kinegraph_sdk::{Failed, Job, Retryable, StatedFailure, effect};
+use runs::Failure;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -93,7 +94,7 @@ const LOST: StatedFailure<Tally> = StatedFailure::new("shop.lost", "The payment 
 const NUMBERED: StatedFailure<u32> =
     StatedFailure::new("shop.numbered", "The payment desk gave a number.");
 
-/// Fails as the order's id says: closed, with its details and a wait; closed for ever, with a wait that the format does not read; lost, with details that cannot be written; numbered, with details that are no object; or panics.
+/// Fails as the order's id says: closed, with its details and a wait; closed for ever, with the longest wait that a duration holds; lost, with details that cannot be written; numbered, with details that are no object; or panics.
 async fn fails(_job: Job, config: Refund) -> Result<Receipt, Failed> {
     match config.order_id.as_str() {
         "closed" => Err(CLOSED
@@ -142,10 +143,11 @@ async fn counts(_job: Job, _config: Refund) -> Result<Counted, Failed> {
 
 /// A failure that the handler gives back settles with its own error type, and what keeps the library from writing a body settles as a crash.
 ///
-/// Scenario: a kind's handler fails as `shop.closed` with its details and a wait of 1.5 seconds; then with a wait of `Duration::MAX`, which is written as a number of seconds that the format's reader does not read back; then with details that serde cannot write; then with details that are no object; then panics with a text that it formats; and another kind's handler gives an output that serde cannot write.
+/// Scenario: a kind's handler fails as `shop.closed` with its details and a wait of 1.5 seconds; then with a wait of `Duration::MAX`, the longest that a duration holds; then with details that serde cannot write; then with details that are no object; then panics with a text that it formats; and another kind's handler gives an output that serde cannot write.
 ///
 /// Expected behavior:
 /// - the first settles as `shop.closed`, with its message, its details as written, `retryable` true and the wait in seconds;
+/// - the second settles as `shop.closed` too, its wait written as 2^64 seconds, which the format reads as the longest wait;
 /// - each of the others settles as `attempt.crashed`, which another attempt may mend, with a message that says why.
 #[test]
 fn a_failure_of_a_stated_type_settles_with_its_own_error_type_and_the_rest_as_a_crash() {
@@ -173,16 +175,21 @@ fn a_failure_of_a_stated_type_settles_with_its_own_error_type_and_the_rest_as_a_
         closed,
         json!({"type": "shop.closed", "message": "closed until nine", "details": {"opensAt": "09:00"}, "retryable": true, "retry_after_seconds": 1.5})
     );
+    let forever = failure("forever");
+    assert_eq!(
+        forever,
+        json!({"type": "shop.closed", "message": "closed for ever", "details": {"opensAt": "never"}, "retryable": true, "retry_after_seconds": 18_446_744_073_709_551_616.0})
+    );
+    let read: Failure = serde_json::from_value(forever).unwrap();
+    assert_eq!(read.retry_after_seconds, Some(Duration::MAX));
     assert_eq!(
         [
-            failure("forever"),
             failure("lost"),
             failure("numbered"),
             failure("nowhere"),
             settled(&gives, &json!({"order_id": "o1", "cents": 5}))["failure"].clone()
         ],
         [
-            json!({"type": "attempt.crashed", "message": "the failure `shop.closed` is not one that the format reads: not a wait in seconds", "retryable": true}),
             json!({"type": "attempt.crashed", "message": "the details of `shop.lost` cannot be written as JSON: key must be a string", "retryable": true}),
             json!({"type": "attempt.crashed", "message": "the details of `shop.numbered` are written as JSON that is not an object, and an error's details are an object (errors §1)", "retryable": true}),
             json!({"type": "attempt.crashed", "message": "the kind's code panicked: no desk for nowhere", "retryable": true}),

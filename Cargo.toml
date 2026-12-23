@@ -33,6 +33,7 @@ members = [
     "crates/utils/nesting",
     "crates/utils/number",
     "crates/utils/pointer",
+    "crates/utils/sqlite",
     "crates/utils/ui-files",
     "tools/replay",
     "tools/xtask",
@@ -115,6 +116,12 @@ tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring
 rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
 # The machine's certificates, or those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name.
 rustls-native-certs = { version = "0.8.5", default-features = false }
+# SQLite, compiled in by `bundled`, so that a store needs no library of the system.
+# `deny.toml` lets `kinegraph-sqlite` alone name it. The default features are off:
+# `cache` would bring a crate for a cache of statements that nothing here uses, and
+# `ffi-sqlite-wasm-rs` a binding for WebAssembly. `hooks`, which adds no crate, gives the
+# authorizer that refuses a move's text a statement that begins or ends a transaction.
+rusqlite = { version = "0.43.0", default-features = false, features = ["bundled", "hooks"] }
 # The worker's lines, said through the facade that the program's own logger writes, or nothing.
 log = { version = "0.4.35", default-features = false }
 

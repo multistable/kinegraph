@@ -246,7 +246,7 @@ class Effect(Generic[ConfigT, OutputT]):
         try:
             config: BaseModel = self._reader.validate_json(json.dumps(given))
         except ValidationError as error:
-            violation = violation_of(error, given)
+            violation = violation_of(error, given, self.config.__pydantic_core_schema__)
             message = (
                 f"The configuration is refused by the model of `{self.kind}@{self.version}`: "
                 f"{violation.expected}, at `{violation.at}`."
