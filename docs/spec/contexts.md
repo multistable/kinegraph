@@ -141,6 +141,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | run | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | one running of one command of the tool, such as `cargo xtask verify` |
 | script | the program, on the [agent](agent.md) page | a file of replies that stand where a model's service is, on a server in `development` |
 | script | the [command line](cli.md), [principals](principals.md) and [security](security.md) pages | the plain sense: a program that someone wrote to run other programs, or one that a page runs in a browser |
+| session | access | what a person has after signing in ([principals](principals.md) §2.2) |
+| session | the program, on the [command line](cli.md) page | **session, of a caller**: the invocations that one `KINEGRAPH_SESSION` names |
 | step | runs | **step**, of the machine: one call of the machine, with one occurrence taken in and everything that it makes ready fired |
 | step | runs | a step of a start's judging: one of the five by whose order a start is settled (starts §2), named in a refusal's `step`. Both senses stay inside runs, since the API's `start_refused` names the member so. A page of runs says which it means where both stand |
 | token | runs | what the machine took in on a port |
