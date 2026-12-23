@@ -20,7 +20,7 @@
 
 Owns the words that [its page](../../../docs/spec/runs.md) lists, each as the page that it names defines it.
 
-Reads from below, in graphs' sense: **node**, **edge**, **port**, **join** and **guard**.
+Reads from below, in graphs' sense: **node**, **edge**, **port**, **join** and **guard**. The layer `ports` and its traits are the code's sense of port (contexts §3).
 
 What it never says, and what it says at a boundary instead, are its page's.
 
