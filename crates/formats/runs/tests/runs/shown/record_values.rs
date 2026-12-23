@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Parts of a run's record of every case that its types hold, built once for the two crates whose tests write them: the runs crate asserts their JSON, and the output crate the schema's verdict on it.
+//! Parts of a run's record of every case that its types hold, built once for the three crates whose tests write them: the runs crate asserts their JSON, the output crate the schema's verdict on it, and the rehearsals crate puts a record in what a rehearsal gives.
 
 use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
