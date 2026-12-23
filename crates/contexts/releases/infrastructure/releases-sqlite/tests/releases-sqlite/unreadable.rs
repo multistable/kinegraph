@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A row that this adapter could not have written, as another tool may write one, is answered as unavailable, and never panics the adapter.
+//! A row that this adapter could not have written, as another tool may write one, is answered as unreadable, and never panics the adapter.
 
 use std::num::NonZeroU8;
 
@@ -18,9 +18,11 @@ enum Answer {
     Answered,
     /// It answered that it is unavailable.
     Unavailable,
+    /// It answered that what it keeps cannot be read.
+    Unreadable,
 }
 
-/// Returns how `answer` reads: [`Answer::Answered`] or [`Answer::Unavailable`], whichever port's it is.
+/// Returns how `answer` reads: [`Answer::Answered`], [`Answer::Unavailable`] or [`Answer::Unreadable`], whichever port's it is.
 fn answered<T, E: Into<Answer>>(answer: Option<Result<T, E>>) -> Answer {
     match answer.unwrap() {
         Ok(_) => Answer::Answered,
@@ -31,7 +33,8 @@ fn answered<T, E: Into<Answer>>(answer: Option<Result<T, E>>) -> Answer {
 impl From<NotRead> for Answer {
     fn from(not_read: NotRead) -> Self {
         match not_read {
-            NotRead::Unavailable | NotRead::Unreadable => Self::Unavailable,
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
         }
     }
 }
@@ -45,7 +48,8 @@ impl From<deployed_spaces::Unavailable> for Answer {
 impl From<NotKept> for Answer {
     fn from(not_kept: NotKept) -> Self {
         match not_kept {
-            NotKept::Unavailable | NotKept::Unreadable => Self::Unavailable,
+            NotKept::Unavailable => Self::Unavailable,
+            NotKept::Unreadable => Self::Unreadable,
             NotKept::Moved => Self::Answered,
         }
     }
@@ -69,21 +73,21 @@ fn answers_after(name: &str, written: &str) -> [Answer; 4] {
     ]
 }
 
-/// A row that no deployment writes is answered as unavailable by each call that reads it, and by none other.
+/// A row that no deployment writes is answered as unreadable by each call of the port that reads it, as unavailable by access's port, which tells no such row apart, and by no other call.
 ///
 /// Scenario: on seven databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a digest of a live revision not written as deployments §1 writes one; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the workflows, the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
-/// - the text that is not UTF-8: what is live is unavailable;
-/// - the digest: what is live and the workflows are unavailable;
+/// - the text that is not UTF-8: what is live is unreadable;
+/// - the digest: what is live and the workflows are unreadable;
 /// - the space's name: the spaces are unavailable;
-/// - the number: what is live and the keep are unavailable;
-/// - the workflow's name: what is live and the workflows are unavailable;
-/// - each of the manifests' places: what is live is unavailable;
+/// - the number: what is live and the keep are unreadable;
+/// - the workflow's name: what is live and the workflows are unreadable;
+/// - each of the manifests' places: what is live is unreadable;
 /// - every other call answers, and none panics.
 #[test]
-fn a_row_that_the_adapter_cannot_read_is_answered_as_unavailable() {
-    use Answer::{Answered as Read, Unavailable as Not};
+fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
+    use Answer::{Answered as Read, Unavailable, Unreadable as Not};
     let cases = [
         (
             "not-utf-8",
@@ -99,7 +103,7 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unavailable() {
         (
             "space",
             "INSERT INTO releases_deployments (space, number) VALUES ('Not A Space', 1);",
-            [Read, Read, Not, Read],
+            [Read, Read, Unavailable, Read],
         ),
         (
             "number",

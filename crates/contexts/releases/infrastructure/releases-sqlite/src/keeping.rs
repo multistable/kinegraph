@@ -36,7 +36,7 @@ fn kept(
     space: &Space,
     deployment: &Deployment,
 ) -> Result<Result<NonZeroU32, NotKept>, NotRead> {
-    let writing = write(connection).map_err(failed)?;
+    let writing = write(connection).map_err(|error| failed(&error))?;
     let last = last(&writing, space)?;
     if last != deployment.after {
         return Ok(Err(NotKept::Moved));
@@ -49,11 +49,11 @@ fn kept(
             "INSERT INTO releases_deployments (space, number) VALUES (?1, ?2)",
             params![space.as_str(), number.get()],
         )
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     for made in &deployment.live {
         made_live(&writing, space, made)?;
     }
-    writing.commit().map_err(failed)?;
+    writing.commit().map_err(|error| failed(&error))?;
     Ok(Ok(number))
 }
 
@@ -76,7 +76,7 @@ fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<()
                 made.document
             ],
         )
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     if added == 1 {
         for (place, manifest) in made.manifests.iter().enumerate() {
             let place = i64::try_from(place).map_err(|_| NotRead::Unavailable)?;
@@ -92,7 +92,7 @@ fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<()
                         manifest
                     ],
                 )
-                .map_err(failed)?;
+                .map_err(|error| failed(&error))?;
         }
     }
     writing
@@ -101,6 +101,6 @@ fn made_live(writing: &Transaction<'_>, space: &Space, made: &Kept) -> Result<()
              ON CONFLICT (space, workflow) DO UPDATE SET digest = excluded.digest",
             key,
         )
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     Ok(())
 }

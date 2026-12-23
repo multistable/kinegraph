@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the adapter reads: what is live in a space, its revisions asked for, its workflows, and the spaces in which something was deployed, each row read as the port's type or answered as [`NotRead::Unavailable`].
+//! What the adapter reads: what is live in a space, its revisions asked for, its workflows, and the spaces in which something was deployed, each row read as the port's type, or answered as [`NotRead::Unreadable`] where it cannot be; and [`NotRead::Unavailable`] where the database did not answer.
 
 use std::collections::BTreeSet;
 use std::num::{NonZeroU8, NonZeroU32};
@@ -11,35 +11,46 @@ use kept_deployments::{LiveKept, NotRead};
 use releases::Workflow;
 use sqlite::{Connection, Error, OptionalExtension, params, read};
 
-/// Returns [`NotRead::Unavailable`] for what SQLite answered as an error: the database did not answer, or a row could not be read.
-pub(crate) fn failed(_: Error) -> NotRead {
-    NotRead::Unavailable
+/// Returns how what SQLite answered as an error was not read: [`NotRead::Unreadable`] where a value of a row could not be read as the type asked for, such as a text that is not UTF-8 or a number past the type's bounds, and [`NotRead::Unavailable`] for every other error, where the database did not answer.
+pub(crate) const fn failed(error: &Error) -> NotRead {
+    let unreadable = matches!(
+        error,
+        Error::FromSqlConversionFailure(..)
+            | Error::IntegralValueOutOfRange(..)
+            | Error::Utf8Error(..)
+            | Error::InvalidColumnType(..)
+    );
+    if unreadable {
+        NotRead::Unreadable
+    } else {
+        NotRead::Unavailable
+    }
 }
 
 /// Returns what is live in `space`, read in one transaction.
 pub(crate) fn live(connection: &mut Connection, space: &Space) -> Result<LiveKept, NotRead> {
-    let reading = read(connection).map_err(failed)?;
+    let reading = read(connection).map_err(|error| failed(&error))?;
     let last = last(&reading, space)?;
     let live = {
         let mut statement = reading
             .prepare(
                 "SELECT workflow, digest FROM releases_live WHERE space = ?1 ORDER BY workflow",
             )
-            .map_err(failed)?;
+            .map_err(|error| failed(&error))?;
         let rows = statement
             .query_map(params![space.as_str()], |row| {
                 Ok((row.get(0)?, row.get(1)?))
             })
-            .map_err(failed)?;
+            .map_err(|error| failed(&error))?;
         rows.collect::<Result<Vec<(String, String)>, Error>>()
-            .map_err(failed)?
+            .map_err(|error| failed(&error))?
     };
     let mut revisions = Vec::with_capacity(live.len());
     for (workflow, digest) in live {
         let digest = digest_of(&digest)?;
-        let workflow = WorkflowName::written(&workflow).ok_or(NotRead::Unavailable)?;
+        let workflow = WorkflowName::written(&workflow).ok_or(NotRead::Unreadable)?;
         let kept = revision(&reading, space, workflow, digest)?;
-        revisions.push(kept.ok_or(NotRead::Unavailable)?);
+        revisions.push(kept.ok_or(NotRead::Unreadable)?);
     }
     Ok(LiveKept { last, revisions })
 }
@@ -50,7 +61,7 @@ pub(crate) fn revisions(
     space: &Space,
     asked: &BTreeSet<(WorkflowName, Digest)>,
 ) -> Result<Vec<Kept>, NotRead> {
-    let reading = read(connection).map_err(failed)?;
+    let reading = read(connection).map_err(|error| failed(&error))?;
     let mut found = Vec::with_capacity(asked.len());
     for (workflow, digest) in asked {
         if let Some(kept) = revision(&reading, space, workflow.clone(), digest.clone())? {
@@ -73,20 +84,20 @@ pub(crate) fn workflows(
              WHERE space = ?1 AND (?2 IS NULL OR workflow > ?2) \
              ORDER BY workflow LIMIT ?3",
         )
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     let after = after.map(|after| after.0.as_str());
     let rows = statement
         .query_map(params![space.as_str(), after, limit.get()], |row| {
             Ok((row.get(0)?, row.get(1)?))
         })
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     let rows = rows
         .collect::<Result<Vec<(String, String)>, Error>>()
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     (rows.into_iter())
         .map(|(workflow, digest)| {
             Ok(Workflow {
-                name: WorkflowName::written(&workflow).ok_or(NotRead::Unavailable)?,
+                name: WorkflowName::written(&workflow).ok_or(NotRead::Unreadable)?,
                 revision: Some(digest_of(&digest)?),
             })
         })
@@ -97,13 +108,15 @@ pub(crate) fn workflows(
 pub(crate) fn spaces(connection: &Connection) -> Result<BTreeSet<Space>, NotRead> {
     let mut statement = connection
         .prepare("SELECT DISTINCT space FROM releases_deployments")
-        .map_err(failed)?;
-    let rows = statement.query_map([], |row| row.get(0)).map_err(failed)?;
+        .map_err(|error| failed(&error))?;
+    let rows = statement
+        .query_map([], |row| row.get(0))
+        .map_err(|error| failed(&error))?;
     let rows = rows
         .collect::<Result<Vec<String>, Error>>()
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     (rows.iter())
-        .map(|space| space.parse().map_err(|_| NotRead::Unavailable))
+        .map(|space| space.parse().map_err(|_| NotRead::Unreadable))
         .collect()
 }
 
@@ -115,19 +128,19 @@ pub(crate) fn last(connection: &Connection, space: &Space) -> Result<Option<NonZ
             params![space.as_str()],
             |row| row.get(0),
         )
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     greatest
         .map(|number| {
             (u32::try_from(number).ok())
                 .and_then(NonZeroU32::new)
-                .ok_or(NotRead::Unavailable)
+                .ok_or(NotRead::Unreadable)
         })
         .transpose()
 }
 
 /// Returns the revision kept in `space` of `workflow` under `digest`, with its manifests in their places, or none where it is not kept.
 ///
-/// The manifests are read in the order of their places, and are [`NotRead::Unavailable`] where the places do not run from 0 with no gap, as the adapter writes them: a manifest there that the revision was not kept with, or one gone, would change the texts that it reads back.
+/// The manifests are read in the order of their places, and are [`NotRead::Unreadable`] where the places do not run from 0 with no gap, as the adapter writes them: a manifest there that the revision was not kept with, or one gone, would change the texts that it reads back.
 fn revision(
     connection: &Connection,
     space: &Space,
@@ -143,7 +156,7 @@ fn revision(
             |row| row.get(0),
         )
         .optional()
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     let Some(document) = document else {
         return Ok(None);
     };
@@ -152,17 +165,17 @@ fn revision(
             "SELECT place, manifest FROM releases_manifests \
              WHERE space = ?1 AND workflow = ?2 AND digest = ?3 ORDER BY place",
         )
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     let placed = statement
         .query_map(key, |row| Ok((row.get(0)?, row.get(1)?)))
-        .map_err(failed)?
+        .map_err(|error| failed(&error))?
         .collect::<Result<Vec<(i64, String)>, Error>>()
-        .map_err(failed)?;
+        .map_err(|error| failed(&error))?;
     let manifests = (placed.into_iter().enumerate())
         .map(|(index, (place, manifest))| {
             (i64::try_from(index).ok() == Some(place))
                 .then_some(manifest)
-                .ok_or(NotRead::Unavailable)
+                .ok_or(NotRead::Unreadable)
         })
         .collect::<Result<Vec<String>, NotRead>>()?;
     Ok(Some(Kept {
@@ -173,7 +186,7 @@ fn revision(
     }))
 }
 
-/// Returns the digest that `text` writes, or [`NotRead::Unavailable`] where it is not written as deployments §1 writes one.
+/// Returns the digest that `text` writes, or [`NotRead::Unreadable`] where it is not written as deployments §1 writes one.
 fn digest_of(text: &str) -> Result<Digest, NotRead> {
-    text.parse().map_err(|_| NotRead::Unavailable)
+    text.parse().map_err(|_| NotRead::Unreadable)
 }
