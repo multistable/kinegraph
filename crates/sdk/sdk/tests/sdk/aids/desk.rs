@@ -33,7 +33,7 @@ pub(crate) const CALLS: [(&str, &str, &str); 3] = [
 ];
 
 /// The longest that the test server holds a reply for what its test waits on, unless its test gives another through `Desk::holding_at_most`, after which it writes it and fails the test, so that no test waits for ever on a worker that never asks what it waits on.
-const LONGEST_HOLD: Duration = Duration::from_secs(10);
+pub(crate) const LONGEST_HOLD: Duration = Duration::from_secs(10);
 
 /// Returns a server's refusal of a call as `unavailable`: the body of its 503.
 pub(crate) fn unavailable() -> Value {
@@ -248,7 +248,7 @@ impl Desk {
         (self.held().by_call.entry(call.to_owned()).or_default()).push_back(reply);
     }
 
-    /// Has the test server hold a reply for what its test waits on for the time given at most, in place of ten seconds: for a test of a hold that outlasts its longest, which would otherwise wait those ten seconds.
+    /// Has the test server hold a reply for what its test waits on for the time given at most, in place of `LONGEST_HOLD`: for a test of a hold that outlasts its longest, which would otherwise wait it out.
     pub(crate) fn holding_at_most(&self, longest: Duration) {
         self.held().longest_hold = Some(longest);
     }

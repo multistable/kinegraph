@@ -198,7 +198,7 @@ impl Server {
 
     /// Returns what the server answers to one call: the call's reply, read as `R`, or the refusal.
     ///
-    /// `context` is the context that takes the call (API §1), and `name` the call's name. `body` is the call's body, written as it is: a model's value, or the body of `settle` that an attempt gives, which may no longer be in its model's form once a secret was withheld from it, and which the engine judges. `hold_seconds` is how long the call asks the server to hold it (API §6), beyond which a reply is waited for 60 seconds.
+    /// `context` is the context that takes the call (API §1), and `name` the call's name. `body` is the call's body, written as it is: a model's value, or the body of `settle` that an attempt gives, which may no longer be in its model's form once a secret was withheld from it, and which the engine judges. `wait_seconds` is how long the call asks the server to hold it (API §6), beyond which a reply is waited for 60 seconds.
     ///
     /// # Errors
     ///
@@ -208,7 +208,7 @@ impl Server {
         context: Context,
         name: &str,
         body: &Value,
-        hold_seconds: u32,
+        wait_seconds: u32,
     ) -> Result<Answered<R>, Refused> {
         let asked = Asked {
             address: &self.address,
@@ -220,7 +220,7 @@ impl Server {
             body: body.to_string().into_bytes(),
             credential: self.credential(),
         };
-        let patience = u64::from(hold_seconds) + REPLY_SECONDS;
+        let patience = u64::from(wait_seconds) + REPLY_SECONDS;
         let replied = tokio::time::timeout(
             Duration::from_secs(patience),
             exchanged(asked, self.tls.as_ref()),

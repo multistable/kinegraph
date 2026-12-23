@@ -258,7 +258,7 @@ def test_a_reply_is_waited_for_beyond_the_hold_and_no_longer(
     desk.replies += [late(0.5, GO_ON)] * 2
     told = Server.told(desk.address, "shop", {})
 
-    held = beat(told, hold_seconds=1)
+    held = beat(told, wait_seconds=1)
     unheld = beat(told)
 
     assert held == Answered(BeatReply(verdict=BeatVerdict.go_on))

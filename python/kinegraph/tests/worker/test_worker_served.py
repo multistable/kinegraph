@@ -26,7 +26,7 @@ from desk import (
     problem,
     raw,
 )
-from jobs import ASKED_AT, ENDING, NAMED, beat, by_call, calls, instant, job, jobs, take
+from jobs import ENDING, NAMED, beat, by_call, calls, instant, job, jobs, take
 from pydantic import JsonValue
 from shop import EXAMPLES, ORDER, Order, Slip
 
@@ -90,7 +90,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(serving, "_FIRST_WAIT", FIRST_WAIT)
     monkeypatch.setattr(serving, "_LAST_WAIT", 0.02)
     monkeypatch.setattr("sys.argv", ["worker"])
-    for listed in (STARTED, CANCELLED, ENDED, TOGETHER, ASKED_AT):
+    for listed in (STARTED, CANCELLED, ENDED, TOGETHER):
         listed.clear()
 
 
@@ -183,7 +183,7 @@ def test_an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its
     assert [record.getMessage() for record in caplog.records] == [
         f"the work of the attempt at {NAMED} is cancelled: its beat was answered `{verdict}`"
     ]
-    assert ASKED_AT[-1] >= ENDED[0]
+    assert desk.asked[-1].at >= ENDED[0]
 
 
 def test_an_attempt_past_its_deadline_is_cancelled(
@@ -254,8 +254,9 @@ def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
     served(desk)
 
     assert calls(desk) == [take(), take(1, 0), take()]
-    assert ASKED_AT[1] - ASKED_AT[0] < AT_ONCE
-    assert ASKED_AT[2] - ASKED_AT[0] >= 1
+    at = [asked.at for asked in desk.asked]
+    assert at[1] - at[0] < AT_ONCE
+    assert at[2] - at[0] >= 1
 
 
 def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_refusal(
@@ -277,8 +278,9 @@ def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_re
     served(desk)
 
     assert calls(desk) == [take(), take(1, 0), take(1, 0), take()]
-    assert ASKED_AT[1] - ASKED_AT[0] < AT_ONCE
-    assert ASKED_AT[2] - ASKED_AT[1] >= FIRST_WAIT
+    at = [asked.at for asked in desk.asked]
+    assert at[1] - at[0] < AT_ONCE
+    assert at[2] - at[1] >= FIRST_WAIT
     assert [record.getMessage() for record in caplog.records] == [
         (
             "`take` is refused as `unavailable`: asking again after 0.01 seconds, and again until "
@@ -352,7 +354,7 @@ def test_a_refusal_that_asking_again_may_mend_is_asked_again_after_a_wait(
     served(desk)
 
     assert calls(desk) == [take()] * 5
-    gaps = [later - earlier for earlier, later in itertools.pairwise(ASKED_AT[:4])]
+    gaps = [later.at - earlier.at for earlier, later in itertools.pairwise(desk.asked[:4])]
     assert [gap >= wait for gap, wait in zip(gaps, [0.01, 0.02, 0.02], strict=True)] == [True] * 3
     assert [record.getMessage() for record in caplog.records] == [
         (

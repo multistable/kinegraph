@@ -1,0 +1,15 @@
+`crates/sdk/sdk/src/worker/` is the library's worker, with `src/worker.rs` above it: what carries a program's kinds, gives their lock file and serves them, the parts that it serves with, and its tests. [`crates/sdk/AGENTS.md`](../../../AGENTS.md) and the hubs above it hold for it too.
+
+## Rules
+
+- **A worker serves as the Python package's `worker` serves,** by twin tests of the same names, `crates/sdk/sdk/src/worker/tests/` and `crates/sdk/sdk/tests/sdk/worker.rs` against `python/kinegraph/tests/worker/`. A reply to `take` refused whole, and a job not in form, end the worker as a refusal for good does: it stops taking, drops the work that it holds, settles nothing and gives the refusal. The head of `crates/sdk/sdk/src/worker.rs` says the ways in which the two differ, each for its reason. Held by the twin tests.
+- **Change this file in the change that adds a rule of the worker's, or a word.**
+
+## Language
+
+Owns:
+
+- **not carried**: said of a worker that gives no lock file, since a kind that it carries is not an effect or it carries two of one kind and version; `NotCarried` says which.
+- **not run**: said of a worker that ended otherwise than at its stop; `NotRun` says why.
+- **not served**: said of a worker whose server refused a call in a way that asking again does not mend, or handed it a job not in form; `NotRun::NotServed` carries the refusal as a leaf says it. [`python/AGENTS.md`](../../../../../python/AGENTS.md) reads it.
+- **slot**: room for one attempt that a worker holds at once, which counts as the laws of `crates/sdk/sdk/src/worker.rs` say; `max_jobs` is how many a worker has. Not graphs' slot, a path in a template, nor conformance's, what asks one call's cases. [`python/AGENTS.md`](../../../../../python/AGENTS.md) reads it.

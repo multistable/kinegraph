@@ -7,16 +7,12 @@ in `desk.py`.
 
 import hashlib
 import socket
-import time
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
 from desk import BEAT, PROBLEM, Desk, Reply, answered, called, problem, unanswered
 from pydantic import JsonValue
-
-# When the test server was asked each call that `by_call` answers, in order.
-ASKED_AT: list[float] = []
 
 # How the worker names the attempt at each job here in what it says: its run, its node and the
 # SHA-256 of its tag.
@@ -90,7 +86,6 @@ def by_call(**replies: list[Reply]) -> list[Reply]:
     """
 
     def reply(clerk: BaseHTTPRequestHandler) -> None:
-        ASKED_AT.append(time.monotonic())
         # Taken in one step, as the test server takes its reply: two calls of one name are
         # answered on threads of their own, and could both find the last.
         try:
