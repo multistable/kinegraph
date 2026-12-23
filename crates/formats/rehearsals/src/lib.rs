@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The published language of rehearsals: a [`Scenario`], the file with which a workflow is rehearsed, what a rehearsal gives ([`Rehearsed`]) with each [`Difference`] that it finds, and the refusal of a scenario that does not fit its document ([`ScenarioRefusal`]) (`docs/spec/scenario.md`).
 //!
-//! A scenario is a file that a person writes and a rehearsal reads, like a document: its type states the page's whole file, §1 to §3 and §5, each object exact, so that its schema takes what the page allows and nothing else. A rehearsal reads a scenario with a reader of its own, which says where a scenario does not fit (§6); a scenario that uses what a build does not carry out yet is that build's to answer, and is no refusal. The types are written, never read here.
+//! A scenario is a file that a person writes and a rehearsal reads, like a document: its type states the page's whole file, §1 to §3 and §5, each object exact, so that its schema takes what the page allows and nothing else. A rehearsal reads a scenario with a reader of its own, which holds the scenario's value to its schema and then reads it by these types, and says where a scenario does not fit (§6); a scenario that uses what a build does not carry out yet is that build's to answer, and is no refusal. A scenario's types are read as well as written; what a rehearsal gives and a refusal are written, never read here.
 //!
 //! What a rehearsal gives, and a scenario's refusal, hold what this build writes: each other case is added with what first writes it, and each type says which.
 //!

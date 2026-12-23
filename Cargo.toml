@@ -11,6 +11,7 @@ members = [
     "crates/contexts/access/domain/principals",
     "crates/contexts/access/ports/deployed-spaces",
     "crates/contexts/graphs/domain/check",
+    "crates/contexts/rehearsals/domain/rehearsal",
     "crates/contexts/releases/domain/deployments",
     "crates/contexts/releases/ports/kept-deployments",
     "crates/contexts/runs/domain/machine",
@@ -76,6 +77,7 @@ graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
+machine = { package = "kinegraph-machine", path = "crates/contexts/runs/domain/machine" }
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
 number = { package = "kinegraph-number", path = "crates/utils/number" }
 output = { package = "kinegraph-output", path = "crates/formats/output" }
