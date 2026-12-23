@@ -121,6 +121,14 @@ class Desk(ThreadingHTTPServer):
         """
         self.longest_hold = seconds
 
+    def awaited(self, calls: int, within: float) -> bool:
+        """Waits until the server has been asked as many calls as given, or for the time given.
+
+        Returns whether it was.
+        """
+        with self.changed:
+            return self.changed.wait_for(lambda: len(self.asked) >= calls, within)
+
     def awaited_holds(self, holds: int, within: float) -> bool:
         """Waits until the server has begun to hold as many replies as given, or for the time given.
 
