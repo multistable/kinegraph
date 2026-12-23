@@ -8,7 +8,7 @@ A run's *record* is what a reader is shown of the run. It is a reading of the ru
 
 A record is not what a run goes on from. A run goes on from the occurrences that its runner kept and from its snapshots (foundations, statement 3). No reader is shown those, and nothing that decides what a run does reads a record. So a record may be behind its run for a moment, and it is never ahead of it.
 
-**The runner writes it,** first as the start is written, with the status `pending` ([local runner](local.md) §3, [Temporal runner](temporal.md) §2), and then after each step of the machine. Its writes take effect in the order of their steps: one that arrives after a later one changes nothing. A write that is lost is made good by a later one, and when a run has ended its record holds what its state held (R2).
+**The runner writes it,** first as the start is written, with the status `pending` ([local runner](local.md) §3, [Temporal runner](temporal.md) §2), and then after each step of the machine. The local runner writes it also as it hands an attempt out ([local runner](local.md) §4), which no step does. A runner's writes take effect in the order in which it made them: one that arrives after a later one changes nothing. A write that is lost is made good by a later one, and when a run has ended its record holds what its state held (R2).
 
 **A record has a number.** It starts at 1, and goes up by one at every write that changes the record: a runner's, and a label that is put on the run (starts §1). Each part of a record says the number of the write that last changed it (§7).
 
@@ -68,6 +68,7 @@ A firing's `attempts` are those at its job, and for a process that takes turns t
 |---|---|
 | `attempt` | the attempt's number, from 1 |
 | `worker` | the name and the build of the worker that took it (worker §3), where one did |
+| `ready_at` | the instant from which the attempt could be handed out: for a first attempt, the instant of the step that asked for it; for another, the instant before which it must not start, which its command carried (machine §3, §5.3) |
 | `handed_out_at`, `ended_at` | the instants at which it was handed out and at which it ended |
 | `failure` | where it failed: the failure as the worker, the runner of a mounted process or the engine settled it ([errors](errors.md) §1) |
 
@@ -240,6 +241,8 @@ Never said, with what is said instead:
 **Why an update says what is true now.** A reader that was away for an hour wants the run as it is, and not ten thousand changes to replay. The parts carry their own instants, so nothing about the order is lost.
 
 **Why every payload is whole.** A reader who asks what a firing was given, or what it emitted, is debugging, and a payload that was cut short tells them something else. A rule that reads the names of keys replaces a model's count of its tokens as readily as a credential, and it keeps nothing out that is not kept out already: a secret is a name from the document to where the work is done (law 17).
+
+**Why an attempt says when it was ready.** Handed out minus ready is how long the work waited for a worker, and a bottleneck is read from that wait. The machine works the instant out for every attempt and puts it in the command; without the field the record dropped it.
 
 **Why the attempts of the newest turn alone.** A process may take turns for months. Its tokens are bounded by its ports' caps, and its attempts would be bounded by nothing.
 
