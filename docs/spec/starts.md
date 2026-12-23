@@ -19,7 +19,7 @@ Where more than one trigger of a workflow takes a start by name, the start says 
 
 A start runs the revision of the workflow that is live at the instant at which the start is taken, and the run keeps it (manifest §5).
 
-**Labels.** A *label* is a name with a text for its value. A start may carry labels, and a principal that has the permission to label a run (access) may add one later. runs keeps a run's labels with its record, and runs are found by them. The machine never reads a label, so none changes what a run does.
+**Labels.** A *label* is a name with a text for its value. A start may carry labels, and a principal that has the permission to label a run (access) may add one later. runs keeps a run's labels with its record, and runs are found by them. The machine never reads a label, so none changes what a run does. A label's name is written as a space's name is ([principals](principals.md) §1), and its text is held to a value's bound ([bounds](bounds.md) §1). Nothing else bounds a run's labels (bounds §4).
 
 ## 2. How a start is judged
 
@@ -31,7 +31,9 @@ A start is settled in this order, at the first step that settles it. What steps 
 4. **Its key, where the trigger works one out** (§4.1), `key`. The start is refused where `key` cannot be worked out, or gives anything but a text of at least one character. A start whose key names a run is answered with that run.
 5. **Its input,** `input`. The start is refused where `input_mapping` cannot be worked out, or where the input does not pass the workflow's `input_schema`.
 
-A refusal says which step it is, by the name that the list gives the step, with the violation where there is one (types §2.5). A start that is refused makes no run, and runs keeps nothing of it. One that passes every step becomes the first occurrence of a new run, `started`.
+A refusal says which step it is, by the name that the list gives the step, with the violation where there is one (types §2.5). A start that is refused makes no run, and runs keeps nothing of it. One that passes every step becomes the first occurrence of a new run, `started`. A run's id is made by the server that takes its start: a UUID of version 7 (RFC 9562), written in lower case. It names the run in its space, and a reader reads nothing from it.
+
+**A live revision that the server's build does not take refuses no start.** A newer build deployed it ([versions](versions.md) §5). The server answers `unavailable` (API §4), and a server of that build takes the same start.
 
 ## 3. A key
 

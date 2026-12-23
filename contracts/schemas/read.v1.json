@@ -1,0 +1,866 @@
+{
+  "description": "The call `read` of runs (API §6, §7.1): its body, `Read`, and its reply, `ReadReply`, the record or an update, with the parts of a record as `record.v1.json` states them, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one. A reply's object takes a member that it does not state, which a client reads past (API §9).",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/Read"
+    },
+    {
+      "$ref": "#/$defs/ReadReply"
+    }
+  ],
+  "title": "ReadCall",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Read": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/RunId",
+          "description": "The id of the run whose record is read."
+        },
+        "after": {
+          "type": "integer",
+          "description": "A record's number. Given, the reply is the update after it: what changed after that number alone (record §7). Left out, the reply is the whole record.",
+          "minimum": 1
+        },
+        "wait_seconds": {
+          "type": "integer",
+          "description": "How long the server holds the request until the record's number is greater than `after`, in seconds (API §6). It is given only with `after`. Left out, the server holds it for none.",
+          "minimum": 0,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "description": "The body of `read`.",
+      "dependentRequired": {
+        "wait_seconds": [
+          "after"
+        ]
+      }
+    },
+    "RunId": {
+      "type": "string",
+      "description": "A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). A worker writes it in its logs as it is written, and reads no part out of it."
+    },
+    "ReadReply": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "description": "The record's number.",
+          "minimum": 1
+        },
+        "run": {
+          "description": "The run's own fields, with their `changed` (record §2.1). Left out of an update where they did not change after its `after`.",
+          "$ref": "#/$defs/Run"
+        },
+        "firings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Firing"
+          },
+          "description": "The firings that the reply holds (record §2.2)."
+        },
+        "tokens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Token"
+          },
+          "description": "The tokens that the reply holds (record §2.4)."
+        },
+        "messages": {
+          "type": "array",
+          "description": "The messages that the reply holds (record §2.5). This build writes none."
+        },
+        "receipts": {
+          "type": "array",
+          "description": "The receipts that the reply holds (record §2.5). This build writes none."
+        },
+        "asked_jobs": {
+          "type": "array",
+          "description": "The jobs that a process asked for, which the reply holds (record §2.7). This build writes none."
+        },
+        "asked_approvals": {
+          "type": "array",
+          "description": "The approvals that a process asked for, which the reply holds (record §2.7). This build writes none."
+        },
+        "turn_summaries": {
+          "type": "array",
+          "description": "The summaries of turns that the reply holds (record §2.8). This build writes none."
+        }
+      },
+      "required": [
+        "number",
+        "firings",
+        "tokens",
+        "messages",
+        "receipts",
+        "asked_jobs",
+        "asked_approvals",
+        "turn_summaries"
+      ],
+      "description": "What `read` answers: the record, or the update after a number (API §7.1). The two are written alike."
+    },
+    "Run": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/RunId",
+          "description": "The run's id."
+        },
+        "workflow": {
+          "$ref": "#/$defs/WorkflowName",
+          "description": "The workflow's name."
+        },
+        "revision": {
+          "$ref": "#/$defs/Digest",
+          "description": "The digest of the revision that the run started from (deployments §1)."
+        },
+        "edition": {
+          "description": "The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`.",
+          "$ref": "#/$defs/Edition"
+        },
+        "written_by": {
+          "$ref": "#/$defs/WrittenBy",
+          "description": "Who wrote the status (record §3)."
+        },
+        "trigger": {
+          "$ref": "#/$defs/Name",
+          "description": "The id of the trigger that the run started from."
+        },
+        "started_by": {
+          "type": "string",
+          "description": "The name of the principal that started the run, for a start by name (record §2.1): a principal's name, which is access's word, written as its text. It is left out of a run that a request at the door, a provider's event or a call started."
+        },
+        "key": {
+          "description": "The start's key (starts §3), left out where the start had none.",
+          "$ref": "#/$defs/StartKey"
+        },
+        "labels": {
+          "$ref": "#/$defs/Labels",
+          "description": "The run's labels (starts §1), left out where it has none."
+        },
+        "input": {
+          "description": "The run's input."
+        },
+        "started_at": {
+          "$ref": "#/$defs/Instant",
+          "description": "The instant at which the run started."
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Open"
+          },
+          "description": "What the run waits for (record §2.6). A run that is live and whose `open` is empty is between two steps."
+        },
+        "changed": {
+          "type": "integer",
+          "description": "The record's number at the write that last changed these fields.",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "run",
+        "workflow",
+        "revision",
+        "written_by",
+        "trigger",
+        "input",
+        "started_at",
+        "open",
+        "changed"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "pending"
+            },
+            "output": false,
+            "ended_at": false,
+            "error": false,
+            "edition": false
+          },
+          "required": [
+            "status"
+          ],
+          "description": "The run's start is kept, and its first step is not made yet (record §1)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "running"
+            },
+            "output": false,
+            "ended_at": false,
+            "error": false
+          },
+          "required": [
+            "status",
+            "edition"
+          ],
+          "description": "The run has started, and has not ended."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "completed"
+            },
+            "output": {
+              "description": "The run's output."
+            },
+            "ended_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which the run ended."
+            },
+            "error": false
+          },
+          "required": [
+            "status",
+            "output",
+            "ended_at",
+            "edition"
+          ],
+          "description": "The run ended with its output worked out."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "failed"
+            },
+            "error": {
+              "$ref": "#/$defs/Error",
+              "description": "Its error (errors §3.3)."
+            },
+            "ended_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which the run ended."
+            },
+            "output": false
+          },
+          "required": [
+            "status",
+            "error",
+            "ended_at",
+            "edition"
+          ],
+          "description": "The run failed."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "cancelled"
+            },
+            "ended_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which the run ended."
+            },
+            "output": false,
+            "error": false
+          },
+          "required": [
+            "status",
+            "ended_at",
+            "edition"
+          ],
+          "description": "The run was asked to stop, and stopped."
+        }
+      ],
+      "description": "The run's own fields (record §2.1): one part of its record."
+    },
+    "WorkflowName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
+    },
+    "Digest": {
+      "type": "string",
+      "minLength": 71,
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "A digest: the SHA-256 of a canonical form, written `sha256:` and then its 64 hexadecimal digits, in lower case (deployments §1). A revision is named by its digest, and a document and a manifest each have one."
+    },
+    "Edition": {
+      "description": "The edition of the engine's rules that a run keeps (versions §2), written as its number.",
+      "enum": [
+        1
+      ]
+    },
+    "Instant": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$",
+      "description": "An instant, as the engine writes it: text in the form of RFC 3339, in UTC, written `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of a second of 1 to 9 digits, the last of them not `0`, after the seconds where it has one; its seconds are `00` to `59` (types §2.6). It names an instant to the nanosecond."
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ErrorType",
+          "description": "The error type (errors §2)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Text for a person. Nothing decides by it."
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "An object with the keys that the error type states. An error whose type states none has none."
+        }
+      },
+      "required": [
+        "type",
+        "message"
+      ],
+      "description": "An error: its type, text for a person, and the details that its type states."
+    },
+    "ErrorType": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "description": "An error type: two or more parts joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2)."
+    },
+    "WrittenBy": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "machine",
+          "description": "The machine worked the status out."
+        }
+      ],
+      "description": "Who wrote a run's status (record §3)."
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+    },
+    "StartKey": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A start's key: a text of at least one character (starts §3). A caller gives it, or a trigger works it out, and step 4 of a start's judging judges a trigger's (starts §2). In a space, a workflow's name and a key name at most one run for as long as its record is kept."
+    },
+    "Labels": {
+      "type": "object",
+      "description": "A run's labels: each name with its text (starts §1). A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+      "propertyNames": {
+        "$ref": "#/$defs/LabelName"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "LabelName": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a run's label, written as a space's name is (principals §1)."
+    },
+    "Open": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "open": {
+              "type": "string",
+              "const": "job"
+            },
+            "node": {
+              "$ref": "#/$defs/Name",
+              "description": "The node of the job's firing."
+            },
+            "tag": {
+              "$ref": "#/$defs/Tag",
+              "description": "The tag of the job's firing."
+            },
+            "key": {
+              "$ref": "#/$defs/JobKey",
+              "description": "The job's key."
+            },
+            "kind": {
+              "$ref": "#/$defs/KindAndVersion",
+              "description": "The kind and the version of the node."
+            },
+            "handed_out": {
+              "type": "boolean",
+              "description": "Whether an attempt at the job is handed out (worker §4)."
+            },
+            "name": false,
+            "at": false
+          },
+          "required": [
+            "open",
+            "node",
+            "tag",
+            "key",
+            "kind",
+            "handed_out"
+          ],
+          "description": "A job: the work of a firing, done outside the machine."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "open": {
+              "type": "string",
+              "const": "timer"
+            },
+            "node": {
+              "$ref": "#/$defs/Name",
+              "description": "The node of the firing that set the timer."
+            },
+            "tag": {
+              "$ref": "#/$defs/Tag",
+              "description": "The tag of the firing that set the timer."
+            },
+            "key": {
+              "$ref": "#/$defs/TimerKey",
+              "description": "The timer's key."
+            },
+            "name": {
+              "$ref": "#/$defs/TimerName",
+              "description": "The timer's name, which says what it is for."
+            },
+            "at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which the timer is due."
+            },
+            "kind": false,
+            "handed_out": false
+          },
+          "required": [
+            "open",
+            "node",
+            "tag",
+            "key",
+            "name",
+            "at"
+          ],
+          "description": "A timer that a firing set."
+        }
+      ],
+      "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4)."
+    },
+    "Tag": {
+      "type": "string",
+      "description": "A firing's tag: the text that tells apart the firings of one node in one run (machine §4). It is `[]` for the root tag, and else the JSON list of the node, the port and the id of the token that made it. A worker writes it in its logs as its SHA-256 (worker §2), and reads no part out of it."
+    },
+    "JobKey": {
+      "type": "string",
+      "description": "A job's key: the text that names one job of a run, the same for every attempt at it (machine §4). It is compared, hashed and sent back as it is written, and no part is read out of it. Work that must happen once is made safe to repeat by it."
+    },
+    "KindAndVersion": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$",
+      "description": "A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot."
+    },
+    "TimerKey": {
+      "type": "string",
+      "description": "A timer's key (machine §4): the run's id, the firing, the timer's name and its number. The key of `set_timer`, and the key that `timer_fired` names."
+    },
+    "TimerName": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "wait",
+          "description": "A wait node's timer (machine §5.5)."
+        }
+      ],
+      "description": "A timer's name, which says what it is for (machine §4)."
+    },
+    "Firing": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "$ref": "#/$defs/Name",
+          "description": "The firing's node."
+        },
+        "tag": {
+          "$ref": "#/$defs/Tag",
+          "description": "The firing's tag."
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The firing's configuration, as it was resolved when the firing started. Each position that a secret fills holds null (law 17)."
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SecretRead"
+          },
+          "description": "Each read of a secret in the configuration, written as an item of a job's `secrets` is (worker §2)."
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Attempt"
+          },
+          "description": "The attempts at the firing's job, in the order of their numbers (record §2.3)."
+        },
+        "changed": {
+          "type": "integer",
+          "description": "The record's number at the write that last changed the firing.",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "node",
+        "tag",
+        "changed"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "pending"
+            },
+            "started_at": false,
+            "ports": false,
+            "ended_at": false,
+            "error": false
+          },
+          "required": [
+            "phase"
+          ],
+          "description": "The firing waits for its work to start."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "running"
+            },
+            "started_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which the firing started."
+            },
+            "ports": false,
+            "ended_at": false,
+            "error": false
+          },
+          "required": [
+            "phase",
+            "started_at"
+          ],
+          "description": "Its work has started, and has not settled."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "succeeded"
+            },
+            "ports": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/Name"
+              },
+              "description": "The ports that it made active."
+            },
+            "started_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which the firing started."
+            },
+            "ended_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which it settled."
+            },
+            "error": false
+          },
+          "required": [
+            "phase",
+            "ports",
+            "started_at",
+            "ended_at"
+          ],
+          "description": "Its work succeeded."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "failed"
+            },
+            "error": {
+              "$ref": "#/$defs/Error",
+              "description": "Its error (errors §1)."
+            },
+            "started_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which the firing started."
+            },
+            "ended_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which it settled."
+            },
+            "ports": false
+          },
+          "required": [
+            "phase",
+            "error",
+            "started_at",
+            "ended_at"
+          ],
+          "description": "It failed."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "skipped"
+            },
+            "started_at": false,
+            "ports": false,
+            "ended_at": false,
+            "error": false
+          },
+          "required": [
+            "phase"
+          ],
+          "description": "It did no work, and no in-edge failed."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "upstream_failed"
+            },
+            "started_at": false,
+            "ports": false,
+            "ended_at": false,
+            "error": false
+          },
+          "required": [
+            "phase"
+          ],
+          "description": "It did no work, and an in-edge failed."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "const": "cancelled"
+            },
+            "started_at": {
+              "description": "The instant at which the firing started, left out where it had not.",
+              "$ref": "#/$defs/Instant"
+            },
+            "ended_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which it settled."
+            },
+            "ports": false,
+            "error": false
+          },
+          "required": [
+            "phase",
+            "ended_at"
+          ],
+          "description": "It was cancelled, whether it had started or not (foundations §2.4)."
+        }
+      ],
+      "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.",
+      "dependentRequired": {
+        "config": [
+          "secrets",
+          "attempts"
+        ],
+        "secrets": [
+          "config",
+          "attempts"
+        ],
+        "attempts": [
+          "config",
+          "secrets"
+        ]
+      }
+    },
+    "SecretRead": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/SecretName",
+          "description": "The secret's name."
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$",
+          "description": "A JSON Pointer (RFC 6901) into `config` to the position that the value fills, which is never the whole configuration, and so never empty.",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name",
+        "at"
+      ],
+      "description": "A read of a secret: the secret's name, and the position in the configuration that its value fills, which is never the whole configuration, so a read at the whole is refused."
+    },
+    "SecretName": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a secret: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most, as a space's name is (document §4, principals §1)."
+    },
+    "Attempt": {
+      "type": "object",
+      "properties": {
+        "attempt": {
+          "type": "integer",
+          "description": "The attempt's number, from 1.",
+          "minimum": 1
+        },
+        "worker": {
+          "description": "The worker that took it, left out where no worker did.",
+          "$ref": "#/$defs/Worker"
+        },
+        "ready_at": {
+          "$ref": "#/$defs/Instant",
+          "description": "The instant from which it could be handed out: for a first attempt, the instant of the step that asked for it; for another, the instant before which it must not start, which its command carried (machine §3, §5.3)."
+        },
+        "handed_out_at": {
+          "description": "The instant at which it was handed out, left out where it was not.",
+          "$ref": "#/$defs/Instant"
+        },
+        "ended_at": {
+          "description": "The instant at which it ended, left out where it has not.",
+          "$ref": "#/$defs/Instant"
+        },
+        "failure": {
+          "description": "Where it failed: the failure as it was settled (errors §1).",
+          "$ref": "#/$defs/Failure"
+        }
+      },
+      "required": [
+        "attempt",
+        "ready_at"
+      ],
+      "description": "An attempt at a firing's work, as a record holds it (record §2.3). Its schema says that `worker` comes only with `handed_out_at`; `handed_out_at` may come with no `worker`, as at the server's own work, which no worker takes (local §4).",
+      "dependentRequired": {
+        "worker": [
+          "handed_out_at"
+        ]
+      }
+    },
+    "Worker": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The worker's name."
+        },
+        "build": {
+          "type": "string",
+          "description": "The worker's build."
+        }
+      },
+      "required": [
+        "name",
+        "build"
+      ],
+      "description": "The worker that took an attempt (record §2.3): the name and the build that it gave with its `take` (worker §3), which the engine shows and reads for nothing else."
+    },
+    "Failure": {
+      "type": "object",
+      "description": "An error, with whether another attempt could help.",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ErrorType",
+          "description": "The error type (errors §2)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Text for a person. Nothing decides by it."
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "An object with the keys that the error type states. An error whose type states none has none."
+        },
+        "retryable": {
+          "type": "boolean",
+          "description": "False where another attempt could not help."
+        },
+        "retry_after_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How long to wait before another attempt, in seconds, where what failed said so."
+        }
+      },
+      "required": [
+        "type",
+        "message",
+        "retryable"
+      ]
+    },
+    "Token": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/TokenId",
+          "description": "The token's id."
+        },
+        "node": {
+          "$ref": "#/$defs/Name",
+          "description": "The node of the firing that emitted it."
+        },
+        "tag": {
+          "$ref": "#/$defs/Tag",
+          "description": "The tag of the firing that emitted it."
+        },
+        "port": {
+          "$ref": "#/$defs/Name",
+          "description": "The port that it was emitted on."
+        },
+        "payload": {
+          "description": "Its payload, whole."
+        },
+        "at": {
+          "$ref": "#/$defs/Instant",
+          "description": "The instant at which the machine took it."
+        },
+        "changed": {
+          "type": "integer",
+          "description": "The record's number at the write that added it.",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "node",
+        "tag",
+        "port",
+        "payload",
+        "at",
+        "changed"
+      ],
+      "description": "A token, as a record holds it (record §2.4): one part of the record. A token never changes (law 3), and the record holds every token of the run, in the order in which the machine took them."
+    },
+    "TokenId": {
+      "type": "string",
+      "description": "A token's id, as machine §4 writes it: the canonical form of the JSON list of its parts. A token that a firing emitted has its firing's key and its port. It is compared and sent back as it is written, and no part is read out of it."
+    }
+  }
+}

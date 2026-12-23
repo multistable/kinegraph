@@ -30,6 +30,7 @@ A run's output is a value too. One that does not pass the bound cannot be worked
 |---|---|
 | a node's label, the attempts at its work and the wait between them, and the time of an attempt and of a held firing | document §2 |
 | a space's name | [principals](principals.md) §1 |
+| the name of a run's label | [starts](starts.md) §1 |
 | an identity provider's prefix, how far two clocks may differ, and how many identity providers a server trusts | principals §2.1 |
 | a door's slug, how old a signed request may be, and a request's body at the door | starts §4.1, §4.2, §4.3 |
 | a connection's name | [providers](providers.md) §3 |
@@ -52,6 +53,7 @@ A run's output is a value too. One that does not pass the bound cannot be worked
 - **The nodes and the edges of a document.** The body of a deployment bounds a space's documents and manifests together (API §1).
 - **A run's state, the time that a run lasts, and the events that one open firing takes in** (§1, foundations §2.6).
 - **The runs of a space, and the jobs that are open at one time.** A map's `max_concurrent` bounds the jobs of that one map (kinds §3).
+- **A run's labels:** how many a run has, and the length of each one's text short of a value's bound (§1). The body of a start bounds those that it carries (API §1).
 - **The jobs and the approvals that one process asks for**, in all and at one time (machine §5.11).
 - **What an agent uses of its model in all** (agent §6).
 - **Requests in a span of time.** The engine counts none, and refuses none for how many came before it. What a server holds open at one time is bounded (API §6).

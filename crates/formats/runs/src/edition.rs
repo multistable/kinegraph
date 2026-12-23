@@ -60,7 +60,7 @@ impl JsonSchema for Edition {
     /// States an edition as the number that it is written as: of the editions, those that this build carries.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "The edition of the engine's rules that a run keeps from its start (versions §2), written as its number.",
+            "description": "The edition of the engine's rules that a run keeps (versions §2), written as its number.",
             "enum": [Self::One.number()],
         })
     }
