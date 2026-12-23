@@ -4,13 +4,13 @@
 use serde_json::{Value, json};
 
 use super::documents::document;
+use super::left_out;
 use super::manifests::{effect, process, trigger};
-use super::{left_out, planted};
-use crate::schemas::File;
+use crate::schemas::{File, with};
 
 /// Returns the document with `guard` as its node's guard.
 fn guarded(guard: Value) -> Value {
-    planted(document(), "/nodes/1", "when", guard).unwrap_or(Value::Null)
+    with(&document(), "/nodes/1", "when", Some(guard))
 }
 
 /// A document's schema refuses a document that leaves out a field that the document page requires.
@@ -138,33 +138,30 @@ fn a_manifest_without_a_required_field_is_refused() {
         ("a process's port's schema", "/ports/picked", "schema"),
     ));
     shapes.push((trigger(), head("event")));
-    let example = planted(
-        effect(),
+    let example = with(
+        &effect(),
         "",
         "examples",
-        json!([{"with": {}, "port": "main", "output": {}}]),
-    )
-    .unwrap_or(Value::Null);
+        Some(json!([{"with": {}, "port": "main", "output": {}}])),
+    );
     for key in ["with", "port", "output"] {
         shapes.push((example.clone(), (key, "/examples/0", key)));
     }
-    let stated = planted(
-        process(),
+    let stated = with(
+        &process(),
         "",
         "node_ports",
-        json!({"stated_by": "ports", "schema": {}}),
-    )
-    .unwrap_or(Value::Null);
+        Some(json!({"stated_by": "ports", "schema": {}})),
+    );
     for key in ["stated_by", "schema"] {
         shapes.push((stated.clone(), (key, "/node_ports", key)));
     }
-    let named = planted(
-        process(),
+    let named = with(
+        &process(),
         "",
         "node_kinds",
-        json!({"stated_by": "remedies"}),
-    )
-    .unwrap_or(Value::Null);
+        Some(json!({"stated_by": "remedies"})),
+    );
     shapes.push((named, ("stated_by", "/node_kinds", "stated_by")));
     let lock = json!({"lock": 1, "kinds": [effect()]});
 

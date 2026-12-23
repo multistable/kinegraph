@@ -3,8 +3,8 @@
 
 use serde_json::{Value, json};
 
-use super::{passed, planted};
-use crate::schemas::File;
+use super::passed;
+use crate::schemas::{File, with};
 
 /// A manifest of an effect that passes.
 pub(super) fn effect() -> Value {
@@ -323,7 +323,7 @@ fn a_manifest_whose_failures_have_a_fault_is_refused() {
     ];
 
     for base in [effect(), process()] {
-        let base = planted(base, "", "failures", stated.clone()).unwrap();
+        let base = with(&base, "", "failures", Some(stated.clone()));
         assert_manifest_refuses(&base, &forms);
         assert_manifest_refuses(&base, &cases);
     }

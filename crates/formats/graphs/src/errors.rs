@@ -51,7 +51,7 @@ engine_error_types! {
     SecretNotFound = "secret.not_found",
     /// The provider knows no connection of the name that the node gives (errors §3.1).
     ConnectionNotFound = "connection.not_found",
-    /// The configuration of the node, or of a job that a process asked for, does not pass its kind's schema; or a turn's `with` gives a field or a position that machine §5.11 does not let it give (errors §3.1).
+    /// The configuration of the node, or of a job that a process asked for, does not pass its kind's schema; or a turn's `with` gives a field or a position that machine §5.11 does not let it give; or its kind's own type refuses it with its secrets in, as the library found (errors §3.1, worker §2).
     ConfigViolated = "config.violated",
     /// An expression of the node failed as it ran, or a guard gave no boolean (errors §3.1).
     ExpressionFailed = "expression.failed",

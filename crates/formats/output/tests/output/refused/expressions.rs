@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 
 use super::documents::document;
 use super::manifests::effect;
-use super::{passed, planted, refused};
-use crate::schemas::File;
+use super::{passed, refused};
+use crate::schemas::{File, with};
 
 /// Returns cases that plant each value at `key` of the object at `pointer`, each named for where it stands and what it is.
 fn at<'a>(
@@ -234,8 +234,8 @@ fn an_example_takes_literals_and_refuses_an_expression() {
     ];
 
     assert_eq!(
-        planted(effect(), "", "examples", literals).map(|value| File::Manifest.complaints(&value)),
-        Some(Ok(Vec::new()))
+        File::Manifest.complaints(&with(&effect(), "", "examples", Some(literals))),
+        Ok(Vec::new())
     );
     assert_eq!(passed(File::Manifest, &effect(), &cases), Ok(Vec::new()));
 }

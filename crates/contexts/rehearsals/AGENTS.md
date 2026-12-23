@@ -1,4 +1,4 @@
-`crates/contexts/rehearsals/` is the context rehearsals: what would happen, if a scenario's graph ran on the machine with stand-ins for the world outside and a clock that it holds. Its page is [`docs/spec/rehearsals.md`](../../../docs/spec/rehearsals.md), and its file's is [`docs/spec/scenario.md`](../../../docs/spec/scenario.md). The hubs above it hold for it too.
+`crates/contexts/rehearsals/` is the context rehearsals: what would happen, if a scenario's graph ran on the machine with stand-ins for the work of its nodes, with what arrives at stated times and with a clock that it holds. Its page is [`docs/spec/rehearsals.md`](../../../docs/spec/rehearsals.md), and its file's is [`docs/spec/scenario.md`](../../../docs/spec/scenario.md). The hubs above it hold for it too.
 
 ## Rules
 

@@ -12,20 +12,11 @@ mod operators;
 
 use serde_json::Value;
 
-use crate::schemas::File;
+use crate::schemas::{File, with};
 
-/// Returns `value` with `new` at the key `key` of the object at `pointer`, or none where no object is there.
-fn planted(mut value: Value, pointer: &str, key: &str, new: Value) -> Option<Value> {
-    value
-        .pointer_mut(pointer)?
-        .as_object_mut()?
-        .insert(key.to_owned(), new);
-    Some(value)
-}
-
-/// Returns each case's fault that its schema did not refuse: `base` with that one fault planted, which should not pass.
+/// Returns each case's fault that its schema did not refuse: `base` with that one fault planted at the key `key` of what `pointer` leads to, which should not pass.
 ///
-/// A case whose fault cannot be planted is returned too, since nothing was refused.
+/// A case whose fault cannot be planted fails the test, as [`with`] says.
 fn passed(
     file: File,
     base: &Value,
@@ -33,18 +24,19 @@ fn passed(
 ) -> Result<Vec<String>, String> {
     let mut passed = Vec::new();
     for (fault, pointer, key, new) in cases {
-        match planted(base.clone(), pointer, key, new.clone()) {
-            Some(value) if !file.complaints(&value)?.is_empty() => {}
-            Some(_) => passed.push((*fault).to_owned()),
-            None => passed.push(format!("{fault}, which could not be planted")),
+        if file
+            .complaints(&with(base, pointer, key, Some(new.clone())))?
+            .is_empty()
+        {
+            passed.push((*fault).to_owned());
         }
     }
     Ok(passed)
 }
 
-/// Returns each case's value that its schema refused: `base` with that one right value planted, which should pass.
+/// Returns each case's value that its schema refused: `base` with that one right value planted at the key `key` of what `pointer` leads to, which should pass.
 ///
-/// A case whose value cannot be planted is returned too, since nothing passed.
+/// A case whose value cannot be planted fails the test, as [`with`] says.
 fn refused(
     file: File,
     base: &Value,
@@ -52,10 +44,11 @@ fn refused(
 ) -> Result<Vec<String>, String> {
     let mut refused = Vec::new();
     for (value_named, pointer, key, new) in cases {
-        match planted(base.clone(), pointer, key, new.clone()) {
-            Some(value) if file.complaints(&value)?.is_empty() => {}
-            Some(_) => refused.push((*value_named).to_owned()),
-            None => refused.push(format!("{value_named}, which could not be planted")),
+        if !file
+            .complaints(&with(base, pointer, key, Some(new.clone())))?
+            .is_empty()
+        {
+            refused.push((*value_named).to_owned());
         }
     }
     Ok(refused)

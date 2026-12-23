@@ -115,6 +115,41 @@ pub(crate) fn validator_at(path: &str) -> Result<jsonschema::Validator, String> 
     jsonschema::validator_for(&schema_at(path)?).map_err(|error| error.to_string())
 }
 
+/// Returns `value` with the member `member` of what `parent`, a JSON Pointer, leads to set to `to`, or taken out where `to` is none: a key of an object, or the index of an item of a list, which is set.
+///
+/// # Panics
+///
+/// Where `parent` leads nowhere, or to a value that holds no such member to set or to take out, so that a test whose fault or value cannot be planted fails there, and never judges a value that does not hold it.
+pub(crate) fn with(value: &Value, parent: &str, member: &str, to: Option<Value>) -> Value {
+    let mut value = value.clone();
+    let planted = match (value.pointer_mut(parent), to) {
+        (Some(Value::Object(members)), Some(to)) => {
+            members.insert(member.to_owned(), to);
+            true
+        }
+        (Some(Value::Object(members)), None) => members.remove(member).is_some(),
+        (Some(Value::Array(items)), Some(to)) => {
+            match member
+                .parse()
+                .ok()
+                .and_then(|index: usize| items.get_mut(index))
+            {
+                Some(item) => {
+                    *item = to;
+                    true
+                }
+                None => false,
+            }
+        }
+        (Some(_) | None, _) => false,
+    };
+    assert!(
+        planted,
+        "nothing can be planted at {member:?} under {parent:?}"
+    );
+    value
+}
+
 /// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.
 fn complaints(schema: &Value, value: &Value) -> Result<Vec<String>, String> {
     let validator = jsonschema::validator_for(schema).map_err(|error| error.to_string())?;
