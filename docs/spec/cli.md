@@ -415,8 +415,9 @@ The census refuses a call or a route of the API page that is neither on this lis
 | **tree** | the leaves of a build, in their order |
 | **option** | a word of an invocation that opens with `--`. A **switch** is one that takes no value |
 | **line** | the one JSON object that the program prints for an invocation that asks for it |
-| **event** | one JSON object that a leaf that stays writes, on a line of its own (§1) |
+| **event**, of a leaf that stays | one JSON object that such a leaf writes, on a line of its own (§1). The `event` of a start, of a trigger or of a delivery is graphs' (contexts §3) |
 | **refusal** | a line whose `ok` is `false`: what the program prints where it did not do what was asked, or judged a no. This is the plain sense, as the API says it of a request; a deployment's refusal is releases' |
+| **reason** | the fixed name of why a refusal was given: the program's own (§5), or a server's, which the program carries whole (API §11) |
 | **code** | a refusal's kind: one of seven, which sets the exit class. Six of them are the API's six classes |
 | **exit class** | one of the eight numbers that the program ends with |
 | **next action** | an invocation that may follow, written so that it runs as it is |

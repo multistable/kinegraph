@@ -19,10 +19,7 @@ Reads from the [command line page](../../docs/spec/cli.md):
 - **leaf**: one thing that the program does, named by its path in the tree (§15).
 - **path**, of a leaf: the words that name it in the tree, such as `runs start` (§15).
 - **line**: the one JSON object that the program prints for an invocation that asks for it (§15).
+- **reason**: the fixed name of why a refusal was given: the program's own, or a server's, which the program carries whole (§15).
 - **next action**: an invocation that may follow a line, written so that it runs as it is (§15).
 - **session**, of a caller: the invocations that one `KINEGRAPH_SESSION` names (§15).
 - **census**: the test that runs every leaf and provokes every reason (§15).
-
-Reads from the [API page](../../docs/spec/api.md):
-
-- **reason**: the fixed name of why a request was refused (§11).
