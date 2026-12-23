@@ -10,7 +10,7 @@ What the program `kinegraph` prints each time it is invoked, and what a program 
 2. **An invocation that is not answered with what was asked gets a *refusal*,** and where it asks for the line, the refusal is its line. An unknown leaf, an unknown option, a variable that is not understood, a server that does not start and a server's problem (§5) are each a refusal, never text of another form, and a rendering is made from the refusal as from any line (§9).
 3. The line is written in UTF-8, with no space between tokens. A reader reads each field by its name.
 4. Nothing else is written to standard output. Standard error holds what a person may watch: a note of progress, and the log of a leaf that stays ([security](security.md) §4). A program never reads standard error for a value.
-5. **A leaf that stays,** which is one that goes on until it is told to end or what it follows ends, writes one JSON object per line on standard output. Each holds `event`, one of the names that the leaf's description lists in `events` (§7), and that event's own members. Its first line is `ready`, with what a caller needs to go on, such as an address; it holds `format_version` and `command` as a line does, with `server` and `space` where the leaf asked a server (§2), and no later line holds any of them. A line `heartbeat` follows each 15 seconds in which nothing else was written. Its last line is `end`, which holds `ok`, and `error` and `fix` where it ended badly. One that cannot begin writes a refusal as its only line. Each line is bounded as a result's line is (§10): an event that would be longer is cut as every result is, with its count, and names the leaf that reads it whole. One that passes its time limit (§7) ends as `leaf_timed_out`. Its exit says how it ended (§4), and the exit is the authority.
+5. **A leaf that stays,** which is one that goes on until it is told to end or what it follows ends, writes *events* on standard output: each a JSON object on a line of its own, ended by one line feed. Each holds `event`, one of the names that the leaf's description lists in `events` (§7), and that event's own members. Its first event is `ready`, with what a caller needs to go on, which the leaf's description states: `serve`'s holds `url`, the address at which it listens. `ready` holds `format_version` and `command` as the line does, with `server` and `space` where the leaf asked a server (§2), and no later event holds any of them. An event `heartbeat` follows each 15 seconds in which nothing else was written. Its last event is `end`, which holds `ok`, and `error` and `fix` where it ended badly. One that cannot begin writes a refusal, which is a line, and nothing else. Each event is bounded as a result's line is (§10): one that would be longer is cut as every result is, with its count, and names the leaf that reads it whole. A leaf that follows a server's stream (API §6) asks again, with the number that it holds, where the stream closes without its end or sends nothing for 45 seconds, and ends as `server_unreachable` only where asking again fails. Its exit says how it ended (§4), and the exit is the authority.
 
 A result, of `kinegraph --version`:
 
@@ -81,7 +81,7 @@ The exit status of the program gives the *exit class* of the line, so that a scr
 | `6` | `invalid_input` | a file or a value that the leaf was given is not what the leaf takes: a document that the check refuses, and settings that do not pass, are such |
 | `7` | `transient` | the leaf could not finish, and the same invocation may succeed later |
 
-A refusal exits with the class of its `code`, and a result with `0`. A leaf that stays is the exception: it exits `0` where it was told to end or what it follows ended, and otherwise with the class of what ended it, which its `end` line says.
+A refusal exits with the class of its `code`, and a result with `0`. A leaf that stays is the exception: it exits `0` where it was told to end or what it follows ended, and otherwise with the class of what ended it, which its `end` event says.
 
 Six of the seven codes are the API's six classes by the same names (API §4), and a server's problem keeps its class (§5). `usage` is the command line's own. The command line's `generic` holds two cases that the API's does not: a scenario that does not pass, and a check of `doctor` that fails.
 
@@ -194,10 +194,10 @@ A leaf, under `leaf`:
 | `examples` | invocations that run as they are written, at most three |
 | `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed. An option that makes a leaf do more, such as one that writes on a leaf whose effect is `read`, states an effect of its own |
 | `permissions` | the permissions ([principals](principals.md) §3) that the leaf's calls need, and none for a leaf that asks no server |
-| `timeout_seconds` | how long the leaf may take in all, in whole seconds, across every call that it makes. A leaf past it is refused as `leaf_timed_out`. A leaf that runs until it is stopped (`serve`, `worker`) states none |
+| `timeout_seconds` | how long the leaf may take in all, in whole seconds, across every call that it makes. A leaf past it is refused as `leaf_timed_out`. A leaf that stays states none |
 | `server` | whether the leaf asks a server (§6) |
 | `stays` | whether the leaf stays (§1) |
-| `events` | of a leaf that stays: the names of the events that its lines hold (§1) |
+| `events` | of a leaf that stays: the names of the events that it writes (§1) |
 | `errors` | the reasons that an invocation of this leaf can meet, each with its `reason`, its `code`, its exit class and its `fix`. Of a leaf that asks a server, the reasons of its calls are among them |
 
 1. `<path> --help` is answered as `kinegraph describe <path>` is, with `kinegraph describe` as its `command` and the path in its `args`, and the leaf that it names does not run. `kinegraph --help` and the bare program are answered as `kinegraph describe` is.
@@ -297,7 +297,7 @@ Where a check fails, `doctor` is refused as `not_ready`, whose details hold `cou
 ## 9. The rendering for a person
 
 1. A person asks for a *rendering* instead of the line with the option `--human`, or with the variable `KINEGRAPH_OUTPUT` set to `human`. `KINEGRAPH_OUTPUT=json`, an empty value and no value all ask for the line. The option wins over the variable, which is then not read, as §6 says of every variable, and any other value of the variable is refused as `invalid_variable`.
-2. The rendering is made from the line alone, and shows nothing that the line lacks. A result is rendered on standard output and a refusal on standard error, and the exit is the line's.
+2. The rendering is made from the line alone, and shows nothing that the line lacks. A result is rendered on standard output and a refusal on standard error, and the exit is the line's. A leaf that stays is rendered event by event.
 3. The rendering sends a terminal no control character: each is written as its escape, as in the line (§10).
 4. **The rendering is not promised.** Its layout and its wording may change in any release. A program reads the line.
 
@@ -343,7 +343,7 @@ The rows are kept in a SQLite file, `cli.db`, in the *lake*: the folder `.kinegr
 | `reason` | the reason, where the line is a refusal |
 | `refusal` | the digest of the refusal's `code`, `reason` and `details`, where the line is a refusal |
 | `seconds` | how long the invocation took |
-| `bytes` | the size of the line |
+| `bytes` | the size of the line, or of all the events of a leaf that stays |
 
 Writing a row changes nothing that a leaf does. Where the file cannot be opened or written, the invocation is answered as if no session were named, and one note on standard error says so.
 
@@ -366,7 +366,7 @@ Each law names what holds it.
 
 | # | Law | Held by |
 |---|---|---|
-| F1 | **One line, or one stream.** Every invocation that asks for the line (§9) is answered with exactly one line on standard output, or, from a leaf that stays, with the lines of §1 item 5, of the form of §2 and within the bounds of §10, and exits as §4 says: an invocation of a leaf, one that names no leaf, one with an option or a variable that is not understood, and one whose server does not answer. The one exception is a line that the system refuses to take (§4) | the command line's census, which runs every leaf of the tree and provokes every reason that each leaf lists, and reads standard output and the exit |
+| F1 | **One line, or a leaf's events.** Every invocation that asks for the line (§9) is answered with exactly one line of the form of §2 on standard output, or, from a leaf that stays, with the events of §1 item 5, each within the bounds of §10, and exits as §4 says: an invocation of a leaf, one that names no leaf, one with an option or a variable that is not understood, and one whose server does not answer. The one exception is a line that the system refuses to take (§4) | the command line's census, which runs every leaf of the tree and provokes every reason that each leaf lists, and reads standard output and the exit |
 | F2 | **A problem is carried whole.** A server's problem reaches the line with its class, its reason, its details and its fix as the server gave them, but for details that are cut to the bound (§10) | the census, with a server planted to answer each reason of the API's list |
 | F3 | **A leaf says what it is.** Every leaf's description is of the form of §7, its examples run as they are written, its result passes the schema that it states, as do a part of it and the file that `--out` writes, and the reasons that it lists are those that an invocation of it meets | the census, each of whose checks finds a leaf that was planted wrong |
 | F4 | **No credential among an invocation's words, and none in a line.** No leaf takes a credential as an argument, and no line, no rendering and nothing on standard error holds the credential that the program reads (§6), or what a file holds that a setting of a server names for a secret, such as `store.password_file` and `client_secret_file` ([settings](settings.md) §2, §3) | the census, with a planted credential in the variable and in the file, and a planted secret in each file that a setting names for one, which reads every line, every rendering and standard error for each |
@@ -410,6 +410,7 @@ The census refuses a call or a route of the API page that is neither on this lis
 | **tree** | the leaves of a build, in their order |
 | **option** | a word of an invocation that opens with `--`. A **switch** is one that takes no value |
 | **line** | the one JSON object that the program prints for an invocation that asks for it |
+| **event** | one JSON object that a leaf that stays writes, on a line of its own (§1) |
 | **refusal** | a line whose `ok` is `false`: what the program prints where it did not do what was asked, or judged a no. This is the plain sense, as the API says it of a request; a deployment's refusal is releases' |
 | **code** | a refusal's kind: one of seven, which sets the exit class. Six of them are the API's six classes |
 | **exit class** | one of the eight numbers that the program ends with |

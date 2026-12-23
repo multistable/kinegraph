@@ -20,7 +20,7 @@ A server reads its settings once, as it starts. Each *setting* has a name, and i
 
 **No setting holds a secret.** A password, a client's secret and a key are each named by the file that holds it. The server reads that file each time it needs what the file holds, so a secret that is changed there needs no new start. A listed credential is listed by its SHA-256 (principals §2.3). So a server's settings can be shown whole.
 
-`kinegraph config check` reads and checks the settings as a start does, and starts no server. `kinegraph config show` gives each setting's value and the layer that it came from. Each answers with one line, as every leaf does ([command line](cli.md) §1).
+`kinegraph config check` reads and checks the settings as a start does, and starts no server. `kinegraph config show` gives each setting's value and the layer that it came from. Each answers with one line, as every leaf that does not stay does ([command line](cli.md) §1).
 
 ## 2. The settings
 

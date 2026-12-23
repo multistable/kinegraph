@@ -11,10 +11,10 @@ Each rule is numbered and ends with what holds it. Where that is a reader, the c
 
 ## The principles
 
-1. **One line, or one stream.** Every invocation that asks for the line is answered with exactly one JSON object on standard output, and nothing else is written there; a leaf that stays writes a stream of them instead (§1). Held by a reader. The page's law is F1.
+1. **One line, or a leaf's events.** Every invocation that asks for the line is answered with exactly one JSON object on standard output, and nothing else is written there; a leaf that stays writes events instead (§1). Held by a reader. The page's law is F1.
 2. **One form for a result and for a refusal.** A result carries `result`; a refusal carries `error` and `fix`; both carry `ok`, `command` and `next_actions` (§2). Held by a reader. The page's law is F3.
 3. **The answer names what to do next.** A next action is a literal invocation, made from what the program or a server found, never from a word as the caller wrote it (§2, §10). Held by a reader. The census's checks are *next actions after success* and *next actions run*.
-4. **Standard output is for a program.** A program never reads standard error for a value, and a leaf puts nothing on standard output but its line (§1). Held by a reader.
+4. **Standard output is for a program.** A program never reads standard error for a value, and a leaf puts nothing on standard output but its line, or the events of a leaf that stays (§1). Held by a reader.
 5. **The reader's attention is bounded.** A refusal's line is 4,096 bytes at most and a result's 8,192; what is longer is given in part with a count, or whole in the file that `--out` names (§10). Held by a reader. The census's check is *budgets*.
 6. **A refusal is data.** It has a code, which sets the exit; a reason; details under the keys that the reason states; and a fix (§2, §5). A caller branches on these and on the exit, never on a message. Held by a reader.
 7. **The program describes itself.** `describe` gives the program and each leaf, and `<path> --help` is the same answer (§7). Held by a reader. The page's law is F3.
@@ -44,7 +44,7 @@ A credential is never an argument: it comes from a variable or a file, and is re
 | writing a leaf's entry in the tree | [describing a leaf](references/describing-a-leaf.md) |
 | answering a list, a long result or a count | [bounds and `--out`](references/bounds-and-out.md) |
 | choosing what follows a line | [next actions](references/next-actions.md) |
-| writing a leaf that stays | [streams](references/streams.md) |
+| writing a leaf that stays | [leaves that stay](references/leaves-that-stay.md) |
 | checking a leaf before review | [the census](references/census.md) |
 
 ## Before you finish
