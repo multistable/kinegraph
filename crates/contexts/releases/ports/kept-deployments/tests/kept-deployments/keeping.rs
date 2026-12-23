@@ -19,6 +19,10 @@ pub(crate) enum Fault {
     Unavailable,
     /// It answers that what it keeps cannot be read, at every call.
     Unreadable,
+    /// It answers that it is unavailable at every keep, and reads as it should.
+    KeepUnavailable,
+    /// It answers that what a keep reads cannot be read, at every keep, and reads as it should.
+    KeepUnreadable,
     /// It answers a space in which nothing was kept as one whose last deployment is numbered 1.
     NeverEmpty,
     /// It numbers each deployment two after the last.
@@ -281,6 +285,12 @@ impl KeptDeployments for Keeping {
         space: &Space,
         deployment: &Deployment,
     ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
+        if self.has(Fault::KeepUnavailable) {
+            return ready(Err(NotKept::Unavailable));
+        }
+        if self.has(Fault::KeepUnreadable) {
+            return ready(Err(NotKept::Unreadable));
+        }
         let kept = self.reading(space, |kept| self.kept(kept, deployment));
         ready(kept.unwrap_or_else(|not_read| match not_read {
             NotRead::Unavailable => Err(NotKept::Unavailable),
