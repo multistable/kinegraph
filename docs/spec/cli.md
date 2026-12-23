@@ -50,9 +50,6 @@ The parts of `error`:
 | `details` | object | what this refusal says beyond its reason, under the keys that the reason states |
 | `details_cut` | boolean | present, and `true`, where a server's details were cut to the bound of a line (§10) |
 | `attempts` | whole number | present where the session has met this reason for the same invocation before: how many times, this one among them (§12) |
-| `answers` | text | who can clear the refusal. `caller`: the one that gave the invocation can clear it, by changing it or by giving it again later. `server`: nothing that the caller changes will clear it, and whoever runs the server must change a role, a setting, the store or a build. It is fixed for each reason |
-
-A reason answers `server` only where nothing on the caller's side clears it. Every reason of a leaf that asks no server answers `caller`: whoever gave the invocation runs what it works on.
 
 Each of `next_actions` is a *next action*, an object with `command`, an invocation that runs as it is written, and `description`, what it does, in one sentence. A next action holds no placeholder. A value that the program or a server found stands in a next action as one shell word: in single quotes wherever `sh`, `bash` or `zsh` would otherwise read it as more than one. It is made from the tree and from what the program or a server found, and never from a word as the caller wrote it (§10).
 
@@ -123,8 +120,6 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `scenario_refused` | `invalid_input` | a scenario does not fit its document, so none is rehearsed ([scenario](scenario.md) §6), among them one whose document cannot be read or is refused by the check | `count`, how many scenarios do not fit, and `scenarios`, as many as fit, each with its name and each thing that does not fit, with its JSON Pointer into the scenario, and the check's findings where they are what does not fit |
 | `not_passed` | `generic` | a scenario that was rehearsed does not pass (scenario §6) | `passed` and `not_passed`, two counts, and `scenarios`, as many of those that did not pass as fit, each with its name, how its rehearsal stopped, and its differences |
 | `write_refused` | `refused` | the system refuses a write that the leaf was asked to make, such as that of `--out` (§10) | `path`, as the system resolves it, and `why` |
-
-Of these, `server_unverified` and `reply_unread` answer `server`, and every other answers `caller` (§2).
 
 Where a leaf is named, the next actions of `unknown_option` and of `invalid_argument` open with the leaf's first example (§7).
 
@@ -375,7 +370,6 @@ Each law names what holds it.
 | **permissions** | a leaf whose `permissions` are not those that the API page states for its calls; a permission that the principals page lacks (§7) |
 | **closed input** | a leaf that waits when standard input is closed and no terminal is there (§1) |
 | **budgets** | more first words or leaves than §8 bounds; a leaf's description longer than 200 characters; a line past its bound (§10) |
-| **reasons answer** | a reason with no `answers` or no fix (§2) |
 | **confirming is deliberate** | a refusal for want of `--yes` with a next action that holds `--yes` (§7) |
 | **effects are declared** | an option that writes, on a leaf whose effect is `read`, and that states no effect of its own (§7) |
 | **reading contract** | a leaf that counts or reads a window whose result lacks `as_of`, `n`, the window or where its number came from; a missing value answered as zero; a result that holds a run's content without `untrusted` (§11) |

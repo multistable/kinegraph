@@ -77,7 +77,7 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `transient` | may make the same request again |
 | `generic` | met a fault of the server's own |
 
-**The reasons** are one list. `GET /v1/reasons` answers `items`: each item holds `reason`, the reason's name; `status`; `code`, its class; `title`; `details`, the keys of its details as a list; `fix`; and `answers`, `caller` or `server` ([command line](cli.md) §2). `GET /v1/reasons/{reason}` answers one item. A name that is no reason names no route, and the request is judged as any other that names none (§3). A reason's name is lower-case words joined by underscores.
+**The reasons** are one list. `GET /v1/reasons` answers `items`: each item holds `reason`, the reason's name; `status`; `code`, its class; `title`; `details`, the keys of its details as a list; and `fix`. `GET /v1/reasons/{reason}` answers one item. A name that is no reason names no route, and the request is judged as any other that names none (§3). A reason's name is lower-case words joined by underscores.
 
 | Reason | Status | Class | A request is refused so where | `details` |
 |---|---|---|---|---|
@@ -101,8 +101,6 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `sender_unproven` | 401 | `unauthenticated` | at the door: it does not prove its sender (starts §4.2) | `step`, the number of the step that did not hold, where the proof has steps |
 | `unavailable` | 503 | `transient` | the server could not finish what was asked, or holds as many requests open as it may (§6). It may have been done or not, and §8 says what the same request does when it is made again | |
 | `internal_error` | 500 | `generic` | the server met a fault of its own | |
-
-`forbidden` and `internal_error` answer `server`, and every other reason answers `caller`, as the [command line](cli.md) page says of `answers` (§2).
 
 A 401 that §3 gives carries the header `WWW-Authenticate: Bearer`, and a 405 the header `Allow`, as HTTP asks. A 503 that §6's bound gives carries the header `Retry-After`, as that section says.
 

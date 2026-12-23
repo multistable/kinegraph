@@ -1,6 +1,6 @@
 ---
 name: writing-clis
-description: "How a leaf of the program `kinegraph` is written, and a refusal that a caller reads: the line and its exits, reasons and who clears them, how an invocation's words are read, what a leaf declares, bounds and `--out`, next actions, a leaf that stays, and the census. Use before you add or change a leaf, a call of the API, a reason or a refusal, before a page or a guide quotes an invocation of `kinegraph`, and before you change `docs/spec/cli.md`."
+description: "How a leaf of the program `kinegraph` is written, and a refusal that a caller reads: the line and its exits, reasons, how an invocation's words are read, what a leaf declares, bounds and `--out`, next actions, a leaf that stays, and the census. Use before you add or change a leaf, a call of the API, a reason or a refusal, before a page or a guide quotes an invocation of `kinegraph`, and before you change `docs/spec/cli.md`."
 ---
 
 # Writing a leaf
@@ -16,7 +16,7 @@ Each rule is numbered and ends with what holds it. Where that is a reader, the c
 3. **The answer names what to do next.** A next action is a literal invocation, made from what the program or a server found, never from a word as the caller wrote it (§2, §10). Held by a reader. The census's checks are *next actions after success* and *next actions run*.
 4. **Standard output is for a program.** A program never reads standard error for a value, and a leaf puts nothing on standard output but its line (§1). Held by a reader.
 5. **The reader's attention is bounded.** A refusal's line is 4,096 bytes at most and a result's 8,192; what is longer is given in part with a count, or whole in the file that `--out` names (§10). Held by a reader. The census's check is *budgets*.
-6. **A refusal is data.** It has a code, which sets the exit; a reason; details under the keys that the reason states; a fix; and `answers`, who can clear it (§2, §5). A caller branches on these and on the exit, never on a message. Held by a reader. The census's check is *reasons answer*.
+6. **A refusal is data.** It has a code, which sets the exit; a reason; details under the keys that the reason states; and a fix (§2, §5). A caller branches on these and on the exit, never on a message. Held by a reader.
 7. **The program describes itself.** `describe` gives the program and each leaf, and `<path> --help` is the same answer (§7). Held by a reader. The page's law is F3.
 8. **A repeat is noticed once, below every leaf.** The record of each invocation counts a refusal that repeats, and gives the third unchanged one as `unchanged_retry` (§12); no leaf counts or retries its own repeats. Held by a reader.
 9. **A leaf neither builds a client nor writes.** It returns its outcome; one place reads the words, asks the server, writes the line and sets the exit. Held by a reader.
@@ -50,7 +50,7 @@ A credential is never an argument: it comes from a variable or a file, and is re
 ## Before you finish
 
 - The leaf's entry is in the tree of §8, its effect in the table's column, and its page says what it works on.
-- Each reason that it can meet is in a table of §5 or of the page that states the leaf, with its code, its details and `answers`.
+- Each reason that it can meet is in a table of §5 or of the page that states the leaf, with its code, its details and its fix.
 - Each next action that it gives runs as it is written.
 - Each page and guide that quotes an invocation of the leaf quotes one that runs.
 - `cargo xtask verify` passes.
