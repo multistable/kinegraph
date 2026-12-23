@@ -1,25 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The rehearsal (scenario §1, §2, §4, §6): a scenario that fits its document, run on the machine as a runner runs one, with a clock that it holds and stand-ins in place of a node's work, and what it gives.
 //!
-//! The run's start is judged as any start is; a start that is refused makes no run. The run then takes, one at a time, what is due soonest, each as the occurrence that the machine is given with that instant as `now`, and stops where it ends, or where the machine asks for the work of a node that has neither a stand-in nor an example. After each step the run's record is worked out as a runner works it out, and no job of it is handed out, since a rehearsal has no worker. A rehearsal that stops so reads `status` among its expectations.
+//! The run's start is judged as any start is; a start that is refused makes no run. The run then takes, one at a time, what is due soonest, each as the occurrence that the machine is given with that instant as `now`, and stops where it ends, or where the machine asks for the work of a node that has neither a stand-in nor an example. After each step the run's record is worked out as a runner works it out, and no job of it is handed out, since a rehearsal has no worker. A rehearsal whose run ends reads its expectations against the record: `status`, and `tokens` in order ([`expect`]).
 //!
-//! The start is judged first, and a start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared. Otherwise what this build does not carry out is answered once and whole, before anything after the start is applied: what the graph holds that the machine refuses at the start, every arrival, since the machine takes none yet, and an expectation of `tokens` that holds an entry, since no token is compared yet.
+//! The start is judged first, and a start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared. Otherwise what this build does not carry out is answered once and whole, before anything after the start is applied: what the graph holds that the machine refuses at the start, and every arrival, since the machine takes none yet.
 
 mod answer;
 mod due;
+mod expect;
 
 use access::Space;
 use machine::{NotApplied, NotCarriedOut, Seen, Step, apply, judge_start, record_after};
 use pointer::Pointer;
-use rehearsals::{Difference, Expect, Rehearsed, Scenario};
+use rehearsals::{Rehearsed, Scenario};
 use runs::record::Record;
-use runs::{Command, GivenInstant, Instant, Occurrence, RunId, State, Status};
+use runs::{Command, GivenInstant, Instant, Occurrence, RunId};
 use serde_json::{Map, Value};
 
 use crate::{Fault, Fitted};
 
 use self::answer::answered;
 use self::due::Due;
+use self::expect::differences;
 
 /// The id of the run that is rehearsed, and the name that its record writes for who acted (scenario §1).
 const REHEARSAL: &str = "rehearsal";
@@ -30,7 +32,7 @@ const AT_LEFT_OUT: &str = "2000-01-01T00:00:00Z";
 /// Why a scenario that fits its document is not rehearsed: what this build does not carry out, which the rehearsal answers in place of a result, or a fault of the program's own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotRehearsed {
-    /// The scenario, or its graph, holds what this build does not carry out, and its start is not refused: each such thing, the graph's first, as the machine's start names them, then each arrival in the list's order, then an expectation of `tokens` that holds an entry. It is answered once the start is judged, and nothing after the start is applied. It is this build's limit and the rehearsal's own answer, which nothing published says, and the set of scenarios that it is given for only shrinks.
+    /// The scenario, or its graph, holds what this build does not carry out, and its start is not refused: each such thing, the graph's first, as the machine's start names them, then each arrival in the list's order. It is answered once the start is judged, and nothing after the start is applied. It is this build's limit and the rehearsal's own answer, which nothing published says, and the set of scenarios that it is given for only shrinks.
     NotCarriedOut(Vec<Uncarried>),
     /// The program met a fault of its own, which the scenario's author cannot mend.
     Fault(Fault),
@@ -46,16 +48,11 @@ pub enum Uncarried {
         /// The arrival, under `/arrivals`.
         at: Pointer,
     },
-    /// The expectation of `tokens` (scenario §5), where it holds an entry: the rehearsal compares no token yet, so it would find no difference of one. It comes with the change that reads the list against the record.
-    Tokens {
-        /// The expectation, under `/expect`.
-        at: Pointer,
-    },
 }
 
 /// Rehearses `fitted` (scenario §4, §6): judges its start, runs it on the machine with the clock that the rehearsal holds, answers each attempt from the node's stand-in or its kind's first example, and gives how the rehearsal stopped, with the run's record and the differences that it found.
 ///
-/// The run has the id `rehearsal`, the revision that `fitted` holds, and the scenario's `space`, `at` and `event`, or `rehearsal`, `2000-01-01T00:00:00Z` and an empty object where it leaves each out; its record names `rehearsal` as who started it (scenario §1). A start that is refused gives `refused`, whatever else the scenario holds. A run that ends gives `ended`, and the expectation of `status` is read against it. Where the machine asks for the work of a node that has neither a stand-in nor an example, the rehearsal stops there as `unanswered`, and compares nothing.
+/// The run has the id `rehearsal`, the revision that `fitted` holds, and the scenario's `space`, `at` and `event`, or `rehearsal`, `2000-01-01T00:00:00Z` and an empty object where it leaves each out; its record names `rehearsal` as who started it (scenario §1). A start that is refused gives `refused`, whatever else the scenario holds. A run that ends gives `ended`, and its expectations are read against its record: `status`, and `tokens` in order (scenario §5). Where the machine asks for the work of a node that has neither a stand-in nor an example, the rehearsal stops there as `unanswered`, and compares nothing.
 ///
 /// It reads nothing but its argument: the same scenario, with the same revision, gives the same result (law N1).
 ///
@@ -123,7 +120,7 @@ fn left_out(scenario: &Scenario) -> Result<(Space, Instant), Fault> {
     Ok((space, GivenInstant::instant(at)))
 }
 
-/// Returns the step that the run's start makes, or what this build does not carry out: what the machine refuses of the graph at the start, each arrival, and an expectation of `tokens` that holds an entry, all together.
+/// Returns the step that the run's start makes, or what this build does not carry out: what the machine refuses of the graph at the start, and each arrival, all together.
 fn first_step(fitted: &Fitted, started: &Occurrence, at: Instant) -> Result<Step, NotRehearsed> {
     let step = apply(
         fitted.revision.graph(),
@@ -143,12 +140,6 @@ fn first_step(fitted: &Fitted, started: &Occurrence, at: Instant) -> Result<Step
     uncarried.extend(arrivals.map(|(index, _)| Uncarried::Arrival {
         at: Pointer::root().key("arrivals").index(index),
     }));
-    let tokens = (fitted.scenario.expect.as_ref()).and_then(|expect| expect.tokens.as_ref());
-    if tokens.is_some_and(|tokens| !tokens.is_empty()) {
-        uncarried.push(Uncarried::Tokens {
-            at: Pointer::root().key("expect").key("tokens"),
-        });
-    }
     match step {
         Some(step) if uncarried.is_empty() => Ok(step),
         Some(_) | None => Err(NotRehearsed::NotCarriedOut(uncarried)),
@@ -168,7 +159,8 @@ fn owe(
         .iter()
         .any(|command| matches!(command, Command::Finish { key: _, ended: _ }))
     {
-        let differences = differences(fitted.scenario.expect.as_ref(), &step.state);
+        let expect = fitted.scenario.expect.as_ref();
+        let differences = differences(expect, step.state.status, &record.tokens);
         return Ok(Some(Rehearsed::Ended {
             scenario,
             record: record.clone(),
@@ -203,18 +195,4 @@ fn owe(
         }
     }
     Ok(None)
-}
-
-/// Returns each way in which the run that `state` holds is not what `expect` expects, in the order of the expectations (scenario §5, §6): of `status`, the run's status where it is another.
-fn differences(expect: Option<&Expect>, state: &State) -> Vec<Difference> {
-    let found: Status = state.status;
-    (expect.and_then(|expect| expect.status))
-        .filter(|expected| *expected != found)
-        .map(|expected| Difference::Status {
-            at: Pointer::root().key("expect").key("status"),
-            expected,
-            found,
-        })
-        .into_iter()
-        .collect()
 }
