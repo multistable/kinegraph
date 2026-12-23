@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The reasons: every fixed name of why a request is refused, in one closed list (API §4).
 //!
-//! Each reason has one status, one [`Class`], a title, a fix, the keys of its details, and the challenge that a reply refusing for it carries, where there is one. The title and the fix are the same each time, and stand in `reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`Reason`], its place in [`Reason::ALL`], and an arm in each `match` here and in `reason/texts.rs`, which the compiler asks for. The test `the_reasons_are_the_apis_table` holds the list to the table of `docs/spec/api.md` §4.
+//! Each reason has one status, one [`Class`], one [`Answers`], a title, a fix, the keys of its details, and the challenge that a reply refusing for it carries, where there is one. The title and the fix are the same each time, and stand in `reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`Reason`], its place in [`Reason::ALL`], and an arm in each `match` here and in `reason/texts.rs`, which the compiler asks for. The test `the_reasons_are_the_apis_table` holds the list to the table of `docs/spec/api.md` §4.
 //!
 //! A reason is listed here once the page states it, and a problem can be made of it once its details have a type, and `answer_refused`, whose details are a violation, once its route comes (see [`Refusal`](crate::Refusal)).
 
@@ -9,7 +9,7 @@ mod texts;
 
 use serde::{Serialize, Serializer};
 
-use crate::Class;
+use crate::{Answers, Class};
 
 /// The fixed name of why a request was refused.
 ///
@@ -200,6 +200,32 @@ impl Reason {
             | Self::AnswerRefused => Class::Refused,
             Self::KeysUnavailable | Self::Unavailable => Class::Transient,
             Self::InternalError => Class::Generic,
+        }
+    }
+
+    /// Returns who can clear a refusal for the reason: `server` for `forbidden` and `internal_error`, where nothing that the caller changes clears it, and `caller` for every other.
+    #[must_use]
+    pub const fn answers(self) -> Answers {
+        match self {
+            Self::Forbidden | Self::InternalError => Answers::Server,
+            Self::Unauthenticated
+            | Self::CredentialRefused
+            | Self::KeysUnavailable
+            | Self::ForeignOrigin
+            | Self::UnknownRoute
+            | Self::NotFound
+            | Self::UnsupportedMediaType
+            | Self::TooLarge
+            | Self::Malformed
+            | Self::VersionUnspoken
+            | Self::StartRefused
+            | Self::DeploymentRefused
+            | Self::RunLive
+            | Self::NotOpen
+            | Self::AnswerRefused
+            | Self::MethodNotAllowed
+            | Self::SenderUnproven
+            | Self::Unavailable => Answers::Caller,
         }
     }
 

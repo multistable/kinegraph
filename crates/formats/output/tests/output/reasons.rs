@@ -10,8 +10,8 @@ use crate::tables::{quoted, table};
 /// The page that states the reasons, as the repository holds it.
 const API: &str = include_str!("../../../../../docs/spec/api.md");
 
-/// A reason as one side states it: its name, status, class and the keys of its details.
-type Stated = (String, u16, String, Vec<String>);
+/// A reason as one side states it: its name, status, class, who answers it and the keys of its details.
+type Stated = (String, u16, String, String, Vec<String>);
 
 /// Returns the rows of the table of reasons that `page` holds, each as the reason it states, or none where a row has another form.
 fn tabled(page: &str) -> Option<Vec<Stated>> {
@@ -19,13 +19,14 @@ fn tabled(page: &str) -> Option<Vec<Stated>> {
     rows.iter()
         .skip(1)
         .map(|cells| {
-            let [_, name, status, class, _, details, _] = cells.as_slice() else {
+            let [_, name, status, class, answers, _, details, _] = cells.as_slice() else {
                 return None;
             };
             Some((
                 quoted(name).first()?.clone(),
                 status.parse().ok()?,
                 quoted(class).first()?.clone(),
+                quoted(answers).first()?.clone(),
                 quoted(details)
                     .into_iter()
                     .filter(|quoted| !VALUES.contains(&quoted.as_str()))
@@ -47,19 +48,20 @@ fn typed() -> Vec<Stated> {
                 reason.name().to_owned(),
                 reason.status(),
                 reason.class().name().to_owned(),
+                reason.answers().name().to_owned(),
                 reason.details().iter().map(|&key| key.to_owned()).collect(),
             )
         })
         .collect()
 }
 
-/// The reasons are those of the API's table, in its order, each with its status, its class and the keys of its details.
+/// The reasons are those of the API's table, in its order, each with its status, its class, who answers it and the keys of its details.
 ///
 /// Scenario: the table of reasons of `docs/spec/api.md` §4 is read, and compared with every reason that the type lists.
 ///
 /// Expected behavior:
 /// - there are twenty;
-/// - each has the name, the status, the class and the keys of details that its row gives, in the row's order.
+/// - each has the name, the status, the class, who answers it and the keys of details that its row gives, in the row's order.
 #[test]
 fn the_reasons_are_the_apis_table() {
     let tabled = tabled(API).unwrap();
@@ -68,7 +70,7 @@ fn the_reasons_are_the_apis_table() {
     assert_eq!(typed(), tabled);
 }
 
-/// A row that the type does not state is found: another status, another class, a key of details more, one with a digit among them, and a reason more.
+/// A row that the type does not state is found: another status, another class, `caller` for a reason that answers `server`, a key of details more, one with a digit among them, and a reason more.
 ///
 /// Scenario: the page's table is planted with one change at a time, and compared with the type.
 ///
@@ -82,6 +84,10 @@ fn a_planted_table_of_reasons_differs() {
             "| `run_live` | 409 | `refused` |",
             "| `run_live` | 409 | `transient` |",
         ),
+        (
+            "| `forbidden` | 403 | `refused` | `server` |",
+            "| `forbidden` | 403 | `refused` | `caller` |",
+        ),
         ("`limit_bytes` |", "`limit_bytes` and `kind` |"),
         (
             "`check`, the check's name",
@@ -89,7 +95,7 @@ fn a_planted_table_of_reasons_differs() {
         ),
         (
             "| `internal_error` |",
-            "| `gone` | 410 | `not_found` | it is gone | |\n| `internal_error` |",
+            "| `gone` | 410 | `not_found` | `caller` | it is gone | |\n| `internal_error` |",
         ),
     ];
 
@@ -149,7 +155,7 @@ fn every_reason_has_two_sentences_of_its_own() {
 
 /// An item of the list that breaks the form of its reason's name or of a status fails the list's schema.
 ///
-/// Scenario: the list is written as JSON, and its first item is planted with one fault at a time: a name with a capital, a name with a hyphen, a status of 200 and a status of 600.
+/// Scenario: the list is written as JSON, and its first item is planted with one fault at a time: a name with a capital, a name with a hyphen, a status of 200, a status of 600, and one who answers that is neither `caller` nor `server`.
 ///
 /// Expected behavior:
 /// - the list passes as written;
@@ -165,6 +171,7 @@ fn a_planted_list_of_reasons_fails_its_schema() {
         ("reason", json!("unknown-route")),
         ("status", json!(200)),
         ("status", json!(600)),
+        ("answers", json!("person")),
     ] {
         let mut planted = written.clone();
         planted["items"][0][member] = value;
@@ -202,7 +209,7 @@ fn unauthenticated_and_credential_refused_state_the_bearer_challenge_and_no_othe
 ///
 /// Expected behavior:
 /// - it holds `items` alone, an item for each reason, in the type's order, the one of which no problem can be made among them;
-/// - `forbidden`'s item is its name, 403, `refused`, its title, its two keys and its fix, in that order;
+/// - `forbidden`'s item is its name, 403, `refused`, its title, its two keys, `server` and its fix, in that order;
 /// - the list passes the schema of `contracts/schemas/reasons.v1.json`;
 /// - the file that the crate generates at `contracts/reasons.json` holds the list.
 #[test]
@@ -231,6 +238,7 @@ fn the_list_names_every_reason_with_what_it_says() {
             "code": "refused",
             "title": Reason::Forbidden.title(),
             "details": ["permission", "role"],
+            "answers": "server",
             "fix": Reason::Forbidden.fix(),
         })
     );

@@ -77,30 +77,30 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `transient` | may make the same request again |
 | `generic` | met a fault of the server's own |
 
-**The reasons** are one list. `GET /v1/reasons` answers `items`: each item holds `reason`, the reason's name; `status`; `code`, its class; `title`; `details`, the keys of its details as a list; and `fix`. `GET /v1/reasons/{reason}` answers one item. A name that is no reason names no route, and the request is judged as any other that names none (§3). A reason's name is lower-case words joined by underscores.
+**The reasons** are one list. `GET /v1/reasons` answers `items`: each item holds `reason`, the reason's name; `status`; `code`, its class; `title`; `details`, the keys of its details as a list; `answers`, who can clear it, `caller` or `server` ([command line](cli.md) §2); and `fix`. `GET /v1/reasons/{reason}` answers one item. A name that is no reason names no route, and the request is judged as any other that names none (§3). A reason's name is lower-case words joined by underscores.
 
-| Reason | Status | Class | A request is refused so where | `details` |
-|---|---|---|---|---|
-| `unauthenticated` | 401 | `unauthenticated` | it is to present a credential and presents none (principals §2.5) | |
-| `credential_refused` | 401 | `unauthenticated` | its credential fails a check | `check`, the check's name (principals §2.1, §2.3) |
-| `keys_unavailable` | 503 | `transient` | the server cannot read the identity provider's keys | |
-| `foreign_origin` | 403 | `refused` | the origin rule refuses it (§3) | |
-| `unknown_route` | 404 | `not_found` | its method and its address name no route | |
-| `not_found` | 404 | `not_found` | its principal has no role in the space, or what it names is not in the space; or, at the door, no live trigger of the space has the slug (starts §4.3) | |
-| `forbidden` | 403 | `refused` | its principal's role does not hold the permission that the call needs; or, at the route of the metrics, its credential is not for every space ([security](security.md) §5) | `permission`, and `role`, which a credential for some spaces is not told at the route of the metrics |
-| `unsupported_media_type` | 415 | `invalid_input` | it names a media type that is not JSON | |
-| `too_large` | 413 | `invalid_input` | its body is longer than its route takes (§1; at the door, starts §4.3) | `limit_bytes` |
-| `malformed` | 400 | `invalid_input` | its body is not JSON, or nests deeper than 256 (bounds §1); or, at a `POST` route other than the door, its body is no object, lacks a member that its route needs, or holds one that its route does not take or does not take so | `at`, a JSON Pointer (RFC 6901) to the position in the body; `expected`, what its route takes there; and `found`, the kind of value that is there, or `not JSON` where the body is not JSON. They are said as a violation says them (types §2.5), and never hold the value |
-| `version_unspoken` | 400 | `invalid_input` | its `protocol` is a version that the server does not speak (worker §3) | `speaks`, the versions that it does |
-| `start_refused` | 422 | `refused` | a start is refused (starts §2) | `step`, and `violation` where there is one |
-| `deployment_refused` | 422 | `refused` | a deployment is refused (deployments §8) | `stage` and `reasons` (§7.2) |
-| `run_live` | 409 | `refused` | it asks to delete the record of a run that is live (record §5) | |
-| `not_open` | 409 | `refused` | it names no open approval and no held firing, or gives what it names an answer that is not one of its own (§7.1) | |
-| `answer_refused` | 422 | `refused` | the `value` that it gives a question does not pass the question's `answer_schema` (§7.1) | `violation` |
-| `method_not_allowed` | 405 | `invalid_input` | at the door: its method is not among the trigger's (starts §4.3) | |
-| `sender_unproven` | 401 | `unauthenticated` | at the door: it does not prove its sender (starts §4.2) | `step`, the number of the step that did not hold, where the proof has steps |
-| `unavailable` | 503 | `transient` | the server could not finish what was asked, or holds as many requests open as it may (§6). It may have been done or not, and §8 says what the same request does when it is made again | |
-| `internal_error` | 500 | `generic` | the server met a fault of its own | |
+| Reason | Status | Class | Answers | A request is refused so where | `details` |
+|---|---|---|---|---|---|
+| `unauthenticated` | 401 | `unauthenticated` | `caller` | it is to present a credential and presents none (principals §2.5) | |
+| `credential_refused` | 401 | `unauthenticated` | `caller` | its credential fails a check | `check`, the check's name (principals §2.1, §2.3) |
+| `keys_unavailable` | 503 | `transient` | `caller` | the server cannot read the identity provider's keys | |
+| `foreign_origin` | 403 | `refused` | `caller` | the origin rule refuses it (§3) | |
+| `unknown_route` | 404 | `not_found` | `caller` | its method and its address name no route | |
+| `not_found` | 404 | `not_found` | `caller` | its principal has no role in the space, or what it names is not in the space; or, at the door, no live trigger of the space has the slug (starts §4.3) | |
+| `forbidden` | 403 | `refused` | `server` | its principal's role does not hold the permission that the call needs; or, at the route of the metrics, its credential is not for every space ([security](security.md) §5) | `permission`, and `role`, which a credential for some spaces is not told at the route of the metrics |
+| `unsupported_media_type` | 415 | `invalid_input` | `caller` | it names a media type that is not JSON | |
+| `too_large` | 413 | `invalid_input` | `caller` | its body is longer than its route takes (§1; at the door, starts §4.3) | `limit_bytes` |
+| `malformed` | 400 | `invalid_input` | `caller` | its body is not JSON, or nests deeper than 256 (bounds §1); or, at a `POST` route other than the door, its body is no object, lacks a member that its route needs, or holds one that its route does not take or does not take so | `at`, a JSON Pointer (RFC 6901) to the position in the body; `expected`, what its route takes there; and `found`, the kind of value that is there, or `not JSON` where the body is not JSON. They are said as a violation says them (types §2.5), and never hold the value |
+| `version_unspoken` | 400 | `invalid_input` | `caller` | its `protocol` is a version that the server does not speak (worker §3) | `speaks`, the versions that it does |
+| `start_refused` | 422 | `refused` | `caller` | a start is refused (starts §2) | `step`, and `violation` where there is one |
+| `deployment_refused` | 422 | `refused` | `caller` | a deployment is refused (deployments §8) | `stage` and `reasons` (§7.2) |
+| `run_live` | 409 | `refused` | `caller` | it asks to delete the record of a run that is live (record §5) | |
+| `not_open` | 409 | `refused` | `caller` | it names no open approval and no held firing, or gives what it names an answer that is not one of its own (§7.1) | |
+| `answer_refused` | 422 | `refused` | `caller` | the `value` that it gives a question does not pass the question's `answer_schema` (§7.1) | `violation` |
+| `method_not_allowed` | 405 | `invalid_input` | `caller` | at the door: its method is not among the trigger's (starts §4.3) | |
+| `sender_unproven` | 401 | `unauthenticated` | `caller` | at the door: it does not prove its sender (starts §4.2) | `step`, the number of the step that did not hold, where the proof has steps |
+| `unavailable` | 503 | `transient` | `caller` | the server could not finish what was asked, or holds as many requests open as it may (§6). It may have been done or not, and §8 says what the same request does when it is made again | |
+| `internal_error` | 500 | `generic` | `server` | the server met a fault of its own | |
 
 A 401 that §3 gives carries the header `WWW-Authenticate: Bearer`, and a 405 the header `Allow`, as HTTP asks. A 503 that §6's bound gives carries the header `Retry-After`, as that section says.
 
@@ -177,7 +177,7 @@ Each item holds the run's own fields (record §2.1) without `input` and `output`
 |---|---|
 | `number` | the record's number |
 | `run` | the run's own fields (record §2.1), with their `changed` |
-| `firings`, `tokens`, `messages`, `receipts`, `asked_jobs`, `asked_approvals` | the record's other parts (record §2.2 to §2.5, §2.7), each kind as a list |
+| `firings`, `tokens`, `messages`, `receipts`, `asked_jobs`, `asked_approvals`, `turn_summaries` | the record's other parts (record §2.2 to §2.5, §2.7, §2.8), each kind as a list |
 
 With no `after`, the reply is the whole record. With `after`, it is the update: `number`, and of the rest what changed after that number alone (record §7), so `run` is left out where the run's own fields did not change, and a list may be empty. With `after` and `wait_seconds`, the server holds the request until the record's number is greater than `after` (§6). `wait_seconds` with no `after` is `malformed`.
 
