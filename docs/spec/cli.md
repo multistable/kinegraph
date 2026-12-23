@@ -273,7 +273,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 |---|---|---|---|
 | `describe` | says what the program is, or what one leaf is | this page (§7) | r |
 | `docs [<page> [<section>]]` | prints the pages that the build was made from, with no server asked | these pages | r |
-| `doctor` | says whether the settings and the server that it is given are ready to work with, check by check, with the fix for each fault | this page | r |
+| `doctor` | says whether the settings that it is given and the server of §6 are ready to work with, check by check, with the fix for each fault | this page | r |
 
 **The tree is bounded:** at most 30 first words and 60 leaves, which the census counts (§14).
 
@@ -285,14 +285,14 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 
 | `id` | Run where | What it checks | It fails where | `found` |
 |---|---|---|---|---|
-| `settings` | `--config` names a settings file | what `config check` checks of the file ([settings](settings.md) §1) | `config check` would be refused | |
-| `server` | `--server` or `KINEGRAPH_SERVER` names a server | that the server answers `GET /v1/describe` (API §2) | the program would be refused as `server_unreachable`, `server_unverified` or `reply_unread` | |
+| `settings` | `--config` names a settings file | what `config check --config <file>` checks ([settings](settings.md) §1) | `config check --config <file>` would be refused | |
+| `server` | always: on the server that §6 gives, the default where neither the option nor the variable names one | that the server answers `GET /v1/describe` (API §2) | the program would be refused as `server_unreachable`, `server_unverified` or `reply_unread` | |
 | `store` | `server` passed | that the server reaches its store: `GET /readyz` (API §2) | the server answers `unavailable` | |
 | `build` | `server` passed | that the program is no newer than the server, by the `version` of each ([versions](versions.md) §4, §5) | the program's version is past the server's | `program` and `server`, the two versions |
 | `credential` | `server` passed | that the server takes what the program presents (§6): `whoami` (API §7.4) | the server answers a problem | `principal`, as `whoami` names it |
-| `space` | `credential` passed, and `--space` or `KINEGRAPH_SPACE` names a space | that the principal has a role in the space, by what `whoami` answered (principals §3) | it has none | `role`, the principal's in the space |
+| `space` | `credential` passed, and `--space` or `KINEGRAPH_SPACE` names a space | that the principal has a role in the space, by what `whoami` answered: the role that `spaces` names for the space, or `every_space` where the credential is for every space (API §7.4) | it has neither | `role`, as `whoami` writes it, which is `dev` of the development identity |
 
-A check is an object with its `id` and its `outcome`, which is `passed`, `failed` or `not_run`. One that was run holds `found`, what it read, where its row names keys for it and it read them. One that failed holds also `fix`, what to do; `reason`, where a leaf or a call that it asked refused: that refusal's reason, whose fix is then the check's; and `next`, a next action (§2), where a leaf shows the fault whole. One that was not run holds `why`: `not_given`, where what it runs on was not given, or `not_reached`, where a check that it rests on did not pass. `doctor` asks a server about a space only where one is given, so it is never refused as `no_space`.
+A check is an object with its `id` and its `outcome`, which is `passed`, `failed` or `not_run`. One that was run holds `found`, what it read, where its row names keys for it and it read them. One that failed holds also `fix`, what to do; `reason`, where a leaf or a call that it asked refused: that refusal's reason, whose fix is then the check's; and `next`, a next action (§2), where a leaf shows the fault whole. One that was not run holds `why`: `not_given`, where what it runs on was not given; and otherwise `not_reached`, where a check that it rests on did not pass, whether that check failed or was not run itself. `doctor` asks a server about a space only where one is given, so it is never refused as `no_space`.
 
 Where a check fails, `doctor` is refused as `not_ready`, whose details hold `count`, how many checks there are, and `checks`, the list; where none fails, the same two are its result. A change that gives `doctor` more to check adds its row to this table.
 
