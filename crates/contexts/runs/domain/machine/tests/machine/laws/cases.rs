@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use check::Graph;
+use graphs::Join;
 use json_strategies::values;
 use kinegraph_machine::Step;
 use proptest::collection::vec;
@@ -15,16 +16,6 @@ use runs::{
 use serde_json::{Value, json};
 
 use crate::{lock_file, now, settled_as, started, step_at, wait_timer};
-
-/// The six joins, by name (foundations §2.2).
-const JOINS: [&str; 6] = [
-    "all_success",
-    "none_failed_min_one_success",
-    "all_done",
-    "any_success",
-    "any_failed",
-    "all_failed",
-];
 
 /// A generated case: a checked graph, the occurrences that arrive for its run in their order, each with the instant at which it is recorded, the first a start, and the document's count of nodes.
 #[derive(Clone, Debug)]
@@ -229,7 +220,7 @@ fn documents() -> impl Strategy<Value = Document> {
             (
                 Just(triggers),
                 reads,
-                vec(0..JOINS.len(), after),
+                vec(0..Join::ALL.len(), after),
                 vec(proptest::option::of(1_u32..=2_592_000), after),
                 vec(
                     proptest::option::of((
@@ -313,7 +304,7 @@ fn assembled(drawn: Drawn) -> Document {
         }
         timed.extend(waits_for);
         if from.len() > 1 {
-            node["join"] = json!(JOINS[*join]);
+            node["join"] = json!(Join::ALL[*join].word());
         }
         nodes.push(node);
     }
