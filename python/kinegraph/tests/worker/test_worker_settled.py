@@ -11,7 +11,7 @@ import time
 
 import pytest
 from desk import ACCEPTED, GO_ON, Desk, raw
-from jobs import ASKED_AT, ENDING, by_call, calls, job, jobs, take
+from jobs import ENDING, by_call, calls, job, jobs, take
 from shop import EXAMPLES, ORDER, Closed, Order, Slip, Window, same
 
 from kinegraph import Job, NotServed, Worker, effect, serving
@@ -125,7 +125,6 @@ def test_an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again(
     monkeypatch.setattr(serving, "_BEAT_SECONDS", 0.05)
     monkeypatch.setattr(serving, "_FIRST_WAIT", WAIT)
     ENDED.clear()
-    ASKED_AT.clear()
     handed = jobs(job("k1", "shop.brief@1"))
     desk.replies += by_call(take=[handed, ENDING], beat=[raw(b""), GO_ON], settle=[ACCEPTED])
 
@@ -134,6 +133,6 @@ def test_an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again(
 
     asked = calls(desk)
     assert [name for name, _ in asked] == ["take", "beat", "beat", "settle", "take"]
-    ended = ENDED[0] - ASKED_AT[1]
+    ended = ENDED[0] - desk.asked[1].at
     assert ended < WAIT / 2, f"the work ended {ended} s after the refused beat, not while it waited"
     assert asked[3][1] == {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}
