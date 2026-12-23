@@ -216,11 +216,11 @@ fn a_scenario_is_read_against_the_schema_that_its_file_states() {
     assert_eq!(scenario_schema(), committed);
 }
 
-/// What a closed set's cases take of each other's members: the pointer of each `oneOf` judged, with each case, by its pointer, and each member that the case takes though another case states it.
+/// What a closed set's cases take of each other's members: the pointer of each `oneOf` judged, with each case, by its pointer, and each member that the case takes though only another case holds it.
 type Taken = Vec<(Pointer, Vec<(Pointer, String)>)>;
 
-/// Returns the members that `case` states: those that its `properties` give a schema other than `false`.
-fn stated(case: &serde_json::Value) -> Vec<&str> {
+/// Returns the members that `case` holds: those that its `properties` give a schema other than `false`.
+fn held(case: &serde_json::Value) -> Vec<&str> {
     let properties = case
         .get("properties")
         .and_then(serde_json::Value::as_object);
@@ -239,16 +239,16 @@ fn refuses(case: &serde_json::Value, member: &str) -> bool {
         || case.get("additionalProperties") == Some(&serde_json::Value::Bool(false))
 }
 
-/// Returns, from `at` down, each `oneOf` that lists at least two cases stating members under different names, by the pointer of the schema that holds it, with each of its cases that takes a member that another case states: the case's pointer and the member.
+/// Returns, from `at` down, each `oneOf` that lists at least two cases holding members under different names, by the pointer of the schema that it stands in, with each of its cases that takes a member that only another case holds: the case's pointer and the member.
 fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
     match schema {
         serde_json::Value::Object(object) => {
             let mut found = Vec::new();
             if let Some(serde_json::Value::Array(cases)) = object.get("oneOf") {
-                let every: Vec<Vec<&str>> = cases.iter().map(stated).collect();
-                let mut stating = every.iter().filter(|own| !own.is_empty());
-                let first = stating.next();
-                if first.is_some_and(|first| stating.any(|own| own != first)) {
+                let every: Vec<Vec<&str>> = cases.iter().map(held).collect();
+                let mut holding = every.iter().filter(|own| !own.is_empty());
+                let first = holding.next();
+                if first.is_some_and(|first| holding.any(|own| own != first)) {
                     let mut takes = Vec::new();
                     for (index, (case, own)) in cases.iter().zip(&every).enumerate() {
                         let others = every
@@ -282,11 +282,11 @@ fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
     }
 }
 
-/// No case of a closed set in a generated schema takes a member that another case states: a set written as a `oneOf` of its cases refuses, in each case, every member that only another case states, as `own_members_only` or `deny_unknown_fields` makes it do. A set written as `anyOf` is not walked.
+/// No case of a closed set in a generated schema takes a member that only another case holds: a set written as a `oneOf` of its cases refuses, in each case, every member that only another case holds, as `own_members_only` or `deny_unknown_fields` makes it do. A set written as `anyOf` is not walked.
 ///
-/// In this test a case states a member where its `properties` give the member a schema other than `false`, so that a set whose cases the transform has already closed is still seen as one whose cases differ. A case refuses a member where its `properties` give it `false`, or where it states `additionalProperties: false`. A case that states no `properties` of its own, a `$ref` or an `allOf`, is held like any other. A file is a schema where it states `$schema`.
+/// A case holds a member where its `properties` give the member a schema other than `false`: a member given `false` is one that the case refuses, so a set whose cases are already closed is still seen as one whose cases differ. A case refuses a member where its `properties` give it `false`, or where it states `additionalProperties: false`. A case with no `properties` of its own, a `$ref` or an `allOf`, is held to this like any other. A file is a schema where it states `$schema`.
 ///
-/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases stating members under different names is judged, and the cases of each are read for a member that another case states and they do not refuse. Then `problem.v1.json` is planted with one fault: the first case of `DeploymentGivenReason` loses the `false` of `finding`.
+/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases holding members under different names is judged, and the cases of each are read for a member that only another case holds and they do not refuse. Then `problem.v1.json` is planted with one fault: the first case of `DeploymentGivenReason` loses the `false` of `finding`.
 ///
 /// Expected behavior:
 /// - the walk judges `DeploymentGivenReason` and `DeploymentAloneReason` of `problem.v1.json`, and `Run` of `record.v1.json`;
