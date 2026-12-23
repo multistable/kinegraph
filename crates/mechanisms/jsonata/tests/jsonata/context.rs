@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Where an expression takes a value whole, and the calls that stand at the root, with what each argument gives.
+//! Where an expression takes a value whole, and the calls that stand at the root, with what each argument gives; and that a call written as a step after a value takes no value whole.
 
 use kinegraph_jsonata::{Expression, Failure, Function, Gives, Signature, Whole};
 use serde_json::json;
@@ -173,4 +173,82 @@ fn a_function_that_a_chain_applies_without_parentheses_is_given_null_and_not_the
         evaluate("\"abc\" ~> $substring(1)#$i"),
         Err(Failure::Stopped { code: Some(code), message: _ }) if code == "T0411"
     ));
+}
+
+/// A call of a function whose signature takes its context, written as a step after a value,
+/// never takes the whole: it works on that value, or on its first argument where the arguments
+/// written fit its function's places from the first (types §2.4). Each pair is evaluated
+/// through the library.
+///
+/// Scenario: over an input of a text, a second text, a number of milliseconds, a number, a
+/// list in a text and two objects, each of `$substring`, `$fromMillis`, `$pad`,
+/// `$formatNumber`, `$split`, `$replace`, `$match` and `$sift` is written as a step after a
+/// value, once with the arguments after the first and once with every argument from the first,
+/// the second written with `$$` where it reads a source; and each is written again as a call
+/// of what it should work on.
+///
+/// Expected behavior:
+/// - each step with the arguments after the first gives what the call over the step's value
+///   gives;
+/// - each step with every argument from the first gives what the call over its first argument
+///   gives.
+#[test]
+fn a_call_written_as_a_step_works_on_its_value_or_on_its_first_argument_and_never_the_whole() {
+    let input = json!({"input": {
+        "text": "abcdef",
+        "p": "hello",
+        "ms": 1_700_000_000_000_i64,
+        "n": 1234.5,
+        "csv": "a,b",
+        "o": {"x": 1, "y": 0},
+        "o2": {"z": 2, "w": 0}
+    }});
+    let pairs = [
+        ("input.text.$substring(1)", "$substring(input.text, 1)"),
+        (
+            "input.text.$substring($$.input.p, 1, 2)",
+            "$substring(input.p, 1, 2)",
+        ),
+        ("input.ms.$fromMillis()", "$fromMillis(input.ms)"),
+        (
+            "input.ms.$fromMillis(5, \"[Y]\")",
+            "$fromMillis(5, \"[Y]\")",
+        ),
+        ("input.text.$pad(8)", "$pad(input.text, 8)"),
+        (
+            "input.text.$pad($$.input.p, 8, \"#\")",
+            "$pad(input.p, 8, \"#\")",
+        ),
+        (
+            "input.n.$formatNumber(\"#\")",
+            "$formatNumber(input.n, \"#\")",
+        ),
+        ("input.n.$formatNumber(2, \"#\")", "$formatNumber(2, \"#\")"),
+        ("input.csv.$split(\",\")", "$split(input.csv, \",\")"),
+        ("input.csv.$split(\"x-y\", \"-\")", "$split(\"x-y\", \"-\")"),
+        (
+            "input.text.$replace(\"a\", \"z\")",
+            "$replace(input.text, \"a\", \"z\")",
+        ),
+        (
+            "input.text.$replace($$.input.p, \"l\", \"L\", 1)",
+            "$replace(input.p, \"l\", \"L\", 1)",
+        ),
+        ("input.text.$match(/b/)", "$match(input.text, /b/)"),
+        ("input.text.$match($$.input.p, /l/)", "$match(input.p, /l/)"),
+        ("input.o.$sift($boolean)", "$sift(input.o, $boolean)"),
+        (
+            "input.o.$sift($$.input.o2, $boolean)",
+            "$sift(input.o2, $boolean)",
+        ),
+    ];
+    let value = |text: &str| {
+        let expression = Expression::parse(text, BOUNDS).unwrap();
+        expression.evaluate(&input).unwrap()
+    };
+    for (step, call) in pairs {
+        let given = value(step);
+        assert!(given.is_some(), "{step}");
+        assert_eq!(given, value(call), "{step}");
+    }
 }

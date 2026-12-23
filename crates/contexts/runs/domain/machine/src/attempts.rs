@@ -268,12 +268,12 @@ fn engine_retryable(made: EngineErrorType, said: Option<&Failure>) -> bool {
 /// A failure passes where its error type is one that the kind states, or one of the four that a library or a provider makes, and its `details` pass [`details_violated`].
 fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
     let error_type = &failure.error.error_type;
-    if effect.failures().contains_key(error_type)
+    if effect.states(error_type)
         || EngineErrorType::of(error_type).is_some_and(EngineErrorType::in_a_failure)
     {
         return details_violated(effect, &failure.error);
     }
-    let types = (effect.failures().keys().cloned())
+    let types = (effect.error_types().cloned())
         .chain(
             (EngineErrorType::ALL.into_iter())
                 .filter(|made| made.in_a_failure())
@@ -298,7 +298,7 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
 pub fn details_violated(effect: &Effect, error: &Error) -> Option<Violation> {
     let error_type = &error.error_type;
     let engine;
-    let read = if effect.failures().contains_key(error_type) {
+    let read = if effect.states(error_type) {
         effect.details_validator(error_type).map(Ok)
     } else {
         // An error of an attempt's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_validated_against_its_row`, which passes a failure of each such type, holds; one that it did not read is answered below as details that do not pass.

@@ -136,7 +136,9 @@ fn a_field_s_own_x_takes_holds_over_config_s() {
 ///
 /// Expected behavior:
 /// - both are given, by error type, each with what the manifest states of it; `shop.busy` has no
-///   details.
+///   details;
+/// - the effect states each of the two, and not `shop.gone`, which the manifest does not state,
+///   and gives the two error types in the order of the failures.
 #[test]
 fn an_effect_gives_the_failures_that_its_kind_states() {
     let details = json!({"type": "object", "properties": {"left": {"type": "integer"}}});
@@ -157,6 +159,15 @@ fn an_effect_gives_the_failures_that_its_kind_states() {
         ("shop.full", "The desk is full.", Some(details)),
     ];
     assert_eq!(given, stated);
+    let ping = effect(&graph, "ping");
+    let asked: Vec<bool> = (["shop.busy", "shop.full", "shop.gone"].into_iter())
+        .map(|error_type| ping.states(&ErrorType(error_type.to_owned())))
+        .collect();
+    assert_eq!(asked, [true, true, false]);
+    let types: Vec<&str> = (ping.error_types())
+        .map(|ErrorType(error_type)| error_type.as_str())
+        .collect();
+    assert_eq!(types, ["shop.busy", "shop.full"]);
 }
 
 /// A start and an effect whose `config` declares no field, on a node that writes no `with`,

@@ -4,7 +4,7 @@
 mod formed;
 mod shape;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use graphs::{Digest, Join, KindName, KindVersion, Name, OnError, WorkflowName};
 use validator::Validator;
@@ -152,6 +152,22 @@ impl Graph {
         self.edges.iter().filter(move |edge| edge.to == id)
     }
 
+    /// Returns the nodes that the node of the id `reader` may read, each with its ports that lead
+    /// to the reader: each node from which a path of edges leads to it (types §2.2, rule 1), with
+    /// each of its ports of which an edge enters the reader or another of those nodes (rule 4).
+    /// It holds no node where no edge enters the reader, or no node has its id. It holds the nodes
+    /// that a node reads and nothing else: not those that the output reads, every node by any
+    /// port (document §6), nor a trigger's mapping, which reads none (document §5); and no source
+    /// that is no node, as `input`, `now`, `run`, `space` and a secret are none, so a reader of
+    /// one of those does not look for it here.
+    #[must_use]
+    pub fn readable(&self, reader: &Name) -> BTreeMap<&Name, BTreeSet<&Name>> {
+        let edges: Vec<_> = (self.edges.iter())
+            .map(|edge| (&edge.from, &edge.port, &edge.to))
+            .collect();
+        leading(&edges, reader)
+    }
+
     /// Returns the edges that leave the port of the node of the id, in the document's order.
     /// They borrow the graph alone.
     pub fn out_edges<'g>(
@@ -164,6 +180,32 @@ impl Graph {
             .iter()
             .filter(move |edge| edge.from == id && edge.port == port)
     }
+}
+
+/// Returns, of `edges`, each as its `from`, its port and its `to`, the nodes from which a path of
+/// edges leads to `reader`, each with its ports of which an edge enters `reader` or another of
+/// them: the one statement of what a node's reader may read, by which the check judges a read
+/// and a graph gives it ([`Graph::readable`]).
+pub(crate) fn leading<'e>(
+    edges: &[(&'e Name, &'e Name, &'e Name)],
+    reader: &Name,
+) -> BTreeMap<&'e Name, BTreeSet<&'e Name>> {
+    let mut before = BTreeSet::new();
+    let mut next = vec![reader];
+    while let Some(id) = next.pop() {
+        for (from, _, to) in edges {
+            if *to == id && before.insert(*from) {
+                next.push(*from);
+            }
+        }
+    }
+    let mut nodes: BTreeMap<&Name, BTreeSet<&Name>> = BTreeMap::new();
+    for (from, port, to) in edges {
+        if before.contains(from) && (*to == reader || before.contains(to)) {
+            nodes.entry(*from).or_default().insert(*port);
+        }
+    }
+    nodes
 }
 
 impl Node {

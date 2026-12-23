@@ -255,25 +255,12 @@ fn unread_in(
     nodes: &BTreeSet<Name>,
     things: &mut Vec<NotCarriedOut>,
 ) {
-    match formed {
-        Formed::Literal(_) => {}
-        Formed::Expression(expression) => {
-            things.extend(unread(expression.parsed(), reader, nodes).map(|source| {
-                NotCarriedOut::Source {
-                    position: at.clone(),
-                    source,
-                }
-            }));
-        }
-        Formed::Object(members) => {
-            for (key, member) in members {
-                unread_in(member, &at.key(key), reader, nodes, things);
+    for (at, expression) in formed.expressions(at) {
+        things.extend(unread(expression.parsed(), reader, nodes).map(|source| {
+            NotCarriedOut::Source {
+                position: at.clone(),
+                source,
             }
-        }
-        Formed::List(items) => {
-            for (index, item) in items.iter().enumerate() {
-                unread_in(item, &at.index(index), reader, nodes, things);
-            }
-        }
+        }));
     }
 }
