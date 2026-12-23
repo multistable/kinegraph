@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 
 use super::documents::document;
 use super::manifests::{effect, process, trigger};
-use super::{planted, refused};
-use crate::schemas::File;
+use super::refused;
+use crate::schemas::{File, with};
 
 /// A document's schema takes a guard in each form that the document page gives, each operator and both languages.
 ///
@@ -58,8 +58,8 @@ fn a_guard_in_each_form_passes() {
     let refused: Vec<Value> = guards
         .into_iter()
         .filter(|guard| {
-            planted(document(), "/nodes/1", "when", guard.clone())
-                .is_none_or(|value| File::Document.complaints(&value) != Ok(Vec::new()))
+            File::Document.complaints(&with(&document(), "/nodes/1", "when", Some(guard.clone())))
+                != Ok(Vec::new())
         })
         .collect();
 

@@ -6,35 +6,11 @@ use serde_json::{Value, json};
 
 use crate::instant_texts::{GIVEN, GIVEN_REFUSED_FOR_CALENDAR, GIVEN_REFUSED_FOR_FORM};
 use crate::rehearsal_values as values;
-use crate::schemas::{File, complaints_at, complaints_of_at};
+use crate::schemas::{File, complaints_at, complaints_of_at, with};
 use crate::worker_values::written;
 
 /// Where the crate writes the schema of what a rehearsal gives and of a scenario's refusal.
 const REHEARSAL: &str = "contracts/schemas/rehearsal.v1.json";
-
-/// Returns `value` with the member `member` of what `parent`, a JSON Pointer, leads to set to `to`, or taken out where `to` is none: a key of an object, or an index of a list, whose item is set. Where `parent` leads nowhere, `value` is given back unplanted, so that the test that planted it sees it pass and fails.
-fn with(value: &Value, parent: &str, member: &str, to: Option<Value>) -> Value {
-    let mut value = value.clone();
-    match (value.pointer_mut(parent), to) {
-        (Some(Value::Object(members)), Some(to)) => {
-            members.insert(member.to_owned(), to);
-        }
-        (Some(Value::Object(members)), None) => {
-            members.remove(member);
-        }
-        (Some(Value::Array(items)), Some(to)) => {
-            if let Some(item) = member
-                .parse()
-                .ok()
-                .and_then(|index: usize| items.get_mut(index))
-            {
-                *item = to;
-            }
-        }
-        (Some(_) | None, _) => {}
-    }
-    value
-}
 
 /// What the types write passes its schema: a scenario its file's, and what a rehearsal gives and a refusal their definitions and the schema's root.
 ///
