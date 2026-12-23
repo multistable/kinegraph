@@ -406,6 +406,8 @@ The census refuses a call or a route of the API page that is neither on this lis
 | **next action** | an invocation that may follow, written so that it runs as it is |
 | **description** | what `describe` returns: of the program, or of a leaf |
 | **rendering** | what a person is shown instead of the line |
+| **session**, of a caller | the invocations that one `KINEGRAPH_SESSION` names (§12). Access keeps *session* alone for what a person has after signing in ([access](access.md)) |
+| **census** | the test that runs every leaf of the tree and provokes every reason that each leaf lists (§14) |
 
 `command` is the name of the line's field and of a next action's member, each of which holds an invocation. `effect`, `examples`, `template` and `result` are the names of a description's fields, and `result` of the line's: none of them is a kind's shape, a manifest's example, a template with slots, or what an attempt's work gave back.
 
