@@ -26,7 +26,7 @@
             },
             "record": {
               "$ref": "#/$defs/Record",
-              "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. It is not kept as a run's record is (record §5), so it has no `expires_at`."
+              "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`."
             },
             "differences": {
               "type": "array",
@@ -63,7 +63,7 @@
             },
             "record": {
               "$ref": "#/$defs/Record",
-              "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. It is not kept as a run's record is (record §5), so it has no `expires_at`."
+              "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`."
             },
             "differences": {
               "type": "array",

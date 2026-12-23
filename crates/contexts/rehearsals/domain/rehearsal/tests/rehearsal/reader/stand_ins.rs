@@ -166,11 +166,11 @@ fn an_effect_s_error_is_of_a_type_that_its_attempt_can_fail_with() {
 
 /// An effect's `error`, of a type that its attempt can fail with, is refused with the violation of its details that the machine gives for a run's failure, `details_violated`, and with none where the machine finds none: the reader states no details of its own (errors §1, §4). An `error` of a type that a failure that the engine made may name is judged so too, and before what its row says of another attempt, so details that do not pass are refused and never reach what builds such a failure.
 ///
-/// Scenario: `refund`'s attempts answer, in this order: `shop.refused` with no details, though its kind states them; `shop.busy` with details, though it states none; `shop.refused` whose `reason` is 5; `shop.refused` with a text `reason`; `config.violated` with no details, though errors §3.1 states them for its type; `config.violated` with a violation; `result.violated` with no details, though errors §3.1 states a violation; `attempt.lost` with details, though its row states none; `attempt.timed_out` with details, saying too that no other attempt could help, which its row does not let it say; and `failure.violated` with details that are no violation, whose `expected` is a number.
+/// Scenario: `refund`'s attempts answer, in this order: `shop.refused` with no details, though its kind states them; `shop.busy` with details, though it states none; `shop.refused` whose `reason` is 5; `shop.refused` with a text `reason`; `config.violated` with no details, though errors §3.1 states them for its type; `config.violated` with a violation; `result.violated` with no details, though errors §3.1 states a violation; `attempt.lost` and `attempt.no_worker` each with details, though their rows state none; `attempt.timed_out` with details, saying too that no other attempt could help, which its row does not let it say; and `failure.violated` with details that are no violation, whose `expected` is a number.
 ///
 /// Expected behavior:
 /// - the machine finds a violation of the details of each answer but the fourth and the sixth;
-/// - the scenario is refused at each of those eight answers' `error`, under `/stand_ins/refund/attempts`, in the answers' order, with the machine's violation, and at no other: the `attempt.timed_out` with the violation of its details, not of its word on another attempt; and no answer reaches a fault of the program's own.
+/// - the scenario is refused at each of those nine answers' `error`, under `/stand_ins/refund/attempts`, in the answers' order, with the machine's violation, and at no other: the `attempt.timed_out` with the violation of its details, not of its word on another attempt; and no answer reaches a fault of the program's own.
 #[test]
 fn an_effect_s_error_is_refused_with_the_machine_s_violation_of_its_details() {
     let reason = |reason: Value| Some(json!({"reason": reason}));
@@ -192,6 +192,12 @@ fn an_effect_s_error_is_refused_with_the_machine_s_violation_of_its_details() {
             None,
         ),
         saying(
+            "attempt.no_worker",
+            Some(json!({"why": "busy"})),
+            Again::May,
+            None,
+        ),
+        saying(
             "attempt.timed_out",
             Some(json!({"why": "late"})),
             Again::MayNot,
@@ -204,14 +210,20 @@ fn an_effect_s_error_is_refused_with_the_machine_s_violation_of_its_details() {
             None,
         ),
     ];
-    let graph = fitted(&scenario(&json!({}))).unwrap().graph;
+    let graph = fitted(&scenario(&json!({})))
+        .unwrap()
+        .revision
+        .graph()
+        .clone();
     let effect = refund_in(&graph);
     let violations = (answers.iter())
         .map(|answer| details_violated(effect, &failure_of(answer).error))
         .collect::<Vec<_>>();
     assert_eq!(
         violations.iter().map(Option::is_some).collect::<Vec<_>>(),
-        [true, true, true, false, true, false, true, true, true, true]
+        [
+            true, true, true, false, true, false, true, true, true, true, true
+        ]
     );
     let machine_s = (violations.into_iter().enumerate())
         .filter_map(|(index, violation)| {
@@ -318,7 +330,11 @@ fn an_error_that_a_worker_gives_says_either_of_another_attempt() {
 /// - for each, the machine finds no violation of the details exactly where what builds the failure does not refuse them for its details.
 #[test]
 fn the_machine_and_a_made_failure_agree_on_its_details() {
-    let graph = fitted(&scenario(&json!({}))).unwrap().graph;
+    let graph = fitted(&scenario(&json!({})))
+        .unwrap()
+        .revision
+        .graph()
+        .clone();
     let effect = refund_in(&graph);
     let one = |at: &str, found: &str| json!({"at": at, "expected": "text", "found": found});
     let mut beside = one("/a", "string");

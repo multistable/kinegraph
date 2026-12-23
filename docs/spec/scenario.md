@@ -170,7 +170,7 @@ A scenario is held to these in their order, and the refusal says what the first 
 | `node` | beside `unanswered`, the node's id |
 | `refusal` | beside `refused`, the step at which the start was refused and its violation, as a start's refusal says both (starts §2) |
 | `arrivals` | for each arrival that was made, in the list's order, what its call would have been answered (api §7.1): the reply's fields, or the reason of its refusal |
-| `record` | the run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. It is not kept as a run's record is (record §5), so it has no `expires_at`. A start that was refused has none |
+| `record` | the run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (§2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`. A start that was refused has none |
 | `differences` | each way in which what happened is not what was expected |
 
 **What a rehearsal gives, and a scenario's refusal, change by adding alone.** A later release may add a field to either, and a reader ignores a field that it does not know, as the reader of a line does ([command line](cli.md) §3). A scenario is read exactly: a field that this page does not name is refused (§1).
