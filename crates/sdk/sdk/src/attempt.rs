@@ -97,12 +97,7 @@ where
             violation.found
         );
         let details = Some(violation.details());
-        failure(
-            EngineErrorType::ConfigViolated,
-            message,
-            details,
-            Retryable::No,
-        )
+        failure(EngineErrorType::ConfigViolated, message, details)
     }
 }
 
@@ -152,19 +147,13 @@ fn failure(
     error_type: EngineErrorType,
     message: String,
     details: Option<Map<String, Value>>,
-    retryable: Retryable,
 ) -> Settlement {
-    Settlement::Failure(made(error_type, message, details, retryable))
+    Settlement::Failure(made(error_type, message, details))
 }
 
 /// Returns the failure `attempt.crashed`, with the message given, which another attempt may mend.
 fn crashed(message: String) -> Settlement {
-    failure(
-        EngineErrorType::AttemptCrashed,
-        message,
-        None,
-        Retryable::Yes,
-    )
+    failure(EngineErrorType::AttemptCrashed, message, None)
 }
 
 /// The kind's work, whose panic is caught as it is polled and given back as what it said.

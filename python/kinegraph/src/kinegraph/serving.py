@@ -341,7 +341,7 @@ class Serving:
 
         """
         while True:
-            outcome = await self._told.call(Context.runs, name, body, reply, hold_seconds=hold)
+            outcome = await self._told.call(Context.runs, name, body, reply, wait_seconds=hold)
             if isinstance(outcome, Answered):
                 if refusals:
                     counted = "1 refusal" if refusals == 1 else f"{refusals} refusals"
