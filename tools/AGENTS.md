@@ -7,7 +7,7 @@
 - **A tool that could not judge is never a pass and never a finding:** the run says which tool failed, and exits 2 unless there is a finding too. Held by `a_tool_that_could_not_judge_is_a_failed_tool`.
 - **A run of CI is green only when every job succeeded,** and the job `ci-ok` says so for all of them. A job that was cancelled or skipped judged nothing: the run has no verdict, and runs again. Held by `only_a_run_whose_every_job_succeeded_is_green`. That `ci-ok` waits for every job of `.github/workflows/ci.yml`, and runs however they end: held by `every_job_is_judged_however_it_ends`.
 - **CI keeps nothing that a pull request made:** the tools' cache is written from `main` alone. Held by `the_cache_is_written_from_main_alone`.
-- **What asks a registry is tried three times,** by `.github/thrice.sh`, and what judges a change is run once. Held by `a_pull_is_tried_three_times` and a reader.
+- **What asks a registry is tried three times,** by `.github/thrice.sh`, or by what asks where that tries three times itself, as the runner does for a job's service, and what judges a change is run once. Held by `a_pull_is_tried_three_times` and a reader.
 - **A red job of shell steps says which step failed and what to read.** A step that is added to one has an id, and a line in the job's step `Say what to read`. Held by `a_red_job_says_what_to_read`.
 - **A run past its budget warns, and fails nothing.** The summary of `ci-ok` has each job's time. Held by `a_slow_run_warns_and_fails_nothing`.
 - **`deny.toml` names the licences, the one registry, and each supplier's library with the crates alone that may name it.** Held, that others are refused, by `a_dependency_is_held_to_the_policy`; which a line names, by a reader.
