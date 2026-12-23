@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite that each adapter of the port passes: a key names one run of its workflow in its space, of any length; a record is read back as its parts' texts were written, byte for byte and in their order, whole or after a number; a write is ordered, and the one that ends a run is its last; and what is kept in one space is not in another.
+//! The suite that each adapter of the port passes: a key names one run of its workflow in its space, of any length; a record is read back as its parts' texts were written, byte for byte and in their order, whole or after a number; a write is ordered, and none is kept past the one that ends a run; and what is kept in one space is not in another.
 
 mod made;
 
@@ -29,7 +29,7 @@ pub enum Clause {
     ReadBack,
     /// What changed after a number is each part whose `changed` is greater than it, with the record's number; after the record's number, or past it, no part.
     Update,
-    /// A write that arrives after a later one keeps each part that no later write changed, and no other, and the number never goes down; a write that arrives twice changes nothing.
+    /// A write that arrives after a later one changes nothing, whatever it carries, and the number never goes down; a write that arrives twice changes nothing.
     Ordered,
     /// A write after one that was lost keeps each part that it carries, those that the lost write changed among them.
     Lost,
@@ -232,20 +232,19 @@ async fn read_back(adapter: &impl KeptRuns, space: &Space) -> Result<(), Broken>
     )
 }
 
-/// Returns the parts of `a` after the write numbered 5 and the late one numbered 4, in their order, with the run's own fields and the tokens that `tail` gives.
+/// Returns the parts of `a` after the write numbered 5 and the late one numbered 4, which keeps nothing, in their order, with the run's own fields and the tokens that `tail` gives.
 fn fifth(tail: Vec<PartText>) -> Vec<PartText> {
     let mut parts = vec![
         firing("a", "[0]", 2),
         firing("a", "[]", 3),
         firing("a-b", "[]", 2),
         firing("b", "[]", 5),
-        firing("c", "[]", 4),
     ];
     parts.extend(tail);
     parts
 }
 
-/// Holds the write numbered 5 of `a`, then 4, then 5 again, to [`Clause::Ordered`], and 7 after a 6 that was lost to [`Clause::Lost`].
+/// Holds the write numbered 5 of `a`, then 4, which carries a part that 5 does not, then 5 again, to [`Clause::Ordered`], and 7 after a 6 that was lost to [`Clause::Lost`]. The writes but the late one are those that a runner makes, each with the parts changed after the last write that it knows was made.
 async fn ordered(adapter: &impl KeptRuns, space: &Space) -> Result<(), Broken> {
     let clause = Clause::Ordered;
     let five = write(5, vec![firing("b", "[]", 5), run_part("running", 5)]);
@@ -270,14 +269,7 @@ async fn ordered(adapter: &impl KeptRuns, space: &Space) -> Result<(), Broken> {
     )?;
     same(
         &after,
-        &record(
-            5,
-            vec![
-                firing("b", "[]", 5),
-                firing("c", "[]", 4),
-                run_part("running", 5),
-            ],
-        ),
+        &record(5, vec![firing("b", "[]", 5), run_part("running", 5)]),
         clause,
     )?;
 

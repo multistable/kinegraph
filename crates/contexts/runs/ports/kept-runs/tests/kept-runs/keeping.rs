@@ -41,17 +41,19 @@ pub(crate) enum Fault {
     ByName,
     /// It answers what changed after a number with each part whose `changed` is that number or greater.
     AtLeast,
-    /// It keeps the parts of the write that arrives last, whatever their `changed`.
+    /// It keeps the parts of the write that arrives last, whatever its number and their `changed`.
     LastWins,
     /// It numbers the record as the write that arrives last.
     NumberFollows,
+    /// It keeps a late write's part where none is held, as a write numbered past the record's keeps one.
+    LateKept,
     /// It keeps only the parts whose `changed` is the write's number.
     OnlyAtNumber,
     /// It keeps the parts of the kinds `run`, `firings` and `tokens` alone.
     KnownKinds,
     /// It takes a write numbered past the one that ended the run.
     PastEnd,
-    /// It keeps a late write's parts after the run ended, as any ordered write.
+    /// It keeps a late write's parts after the run ended, each where its `changed` is greater than the one held, or where none is held.
     LateAfterEnd,
     /// It drops the start's key when the run ends.
     KeyDropped,
@@ -195,14 +197,17 @@ impl Keeping {
         let Some(kept) = runs.get_mut(&at) else {
             return Err(NotKept::NoRun);
         };
-        if kept.ended {
-            let past = write.number.get() > kept.number;
-            if past && !self.has(Fault::PastEnd) {
-                return Err(NotKept::Ended);
-            }
-            if !past && !self.has(Fault::LateAfterEnd) {
-                return Ok(());
-            }
+        let late = write.number.get() <= kept.number;
+        if kept.ended && !late && !self.has(Fault::PastEnd) {
+            return Err(NotKept::Ended);
+        }
+        let late_taken = if kept.ended {
+            self.has(Fault::LateAfterEnd)
+        } else {
+            self.has(Fault::LateKept)
+        };
+        if late && !late_taken && !self.has(Fault::LastWins) && !self.has(Fault::NumberFollows) {
+            return Ok(());
         }
         self.written(kept, write);
         if kept.ended
@@ -215,7 +220,7 @@ impl Keeping {
         Ok(())
     }
 
-    /// Keeps `write` in `kept` by the ordered write, or by its fault.
+    /// Keeps the parts of `write` in `kept`, each where its `changed` is greater than the one held or where none is held, or by its fault, and numbers the record. A late write comes here only by a fault.
     fn written(&self, kept: &mut Kept, write: &RecordWrite) {
         let number = write.number.get();
         for part in &write.parts {
