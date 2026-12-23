@@ -1,6 +1,6 @@
 # Rehearsals
 
-What would happen: a scenario runs a graph on the same machine as a run, with stand-ins for the world outside and a clock that it holds, and says how what happened differs from what was expected.
+What would happen: a scenario runs a graph on the same machine as a run, with stand-ins for the work of its nodes, with what arrives at stated times and with a clock that it holds, and says how what happened differs from what was expected.
 
 **What it may use:** runs, whose machine a rehearsal drives; releases and graphs; and access. intake is a stranger to it.
 

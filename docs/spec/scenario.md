@@ -1,6 +1,6 @@
 # A scenario
 
-The file with which a workflow is rehearsed: what a scenario states, what a rehearsal answers in the world's stead, how its clock moves, what a scenario may expect, and what a rehearsal gives back. The words are those of [rehearsals](rehearsals.md). The machine that a rehearsal drives is the [machine](machine.md) page's, unchanged, and what it writes is a [record](record.md).
+The file with which a workflow is rehearsed: what a scenario states, what a rehearsal answers in place of a node's work, how its clock moves, what a scenario may expect, and what a rehearsal gives back. The words are those of [rehearsals](rehearsals.md). The machine that a rehearsal drives is the [machine](machine.md) page's, unchanged, and what it writes is a [record](record.md).
 
 ## 1. The file
 
