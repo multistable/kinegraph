@@ -67,7 +67,7 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
     for (fault, clause) in faults {
         assert_eq!(
             at_once(suite(&Keeping::with(fault), &space, &other)),
-            Some(Err(Broken::Answered(clause))),
+            Some(Err(Broken::Unequal(clause))),
             "{fault:?}"
         );
     }

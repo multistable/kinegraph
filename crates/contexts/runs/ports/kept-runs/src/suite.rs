@@ -54,8 +54,8 @@ pub enum Broken {
     Unavailable(Clause),
     /// It answered that what it keeps cannot be read, though the suite kept only what can be.
     Unreadable(Clause),
-    /// It answered otherwise than the clause says; or a text of the suite's own is not the name, the key, the digest or the instant that it is to be, which the suite finds before it asks the adapter anything.
-    Answered(Clause),
+    /// What it gave is not equal to what the clause says (foundations §3); or a text of the suite's own is not the name, the key, the digest or the instant that it is to be, which the suite finds before it asks the adapter anything.
+    Unequal(Clause),
 }
 
 /// Holds an adapter to each clause of the port, in order, and returns why it does not pass at the first clause where it does not.
@@ -64,10 +64,10 @@ pub enum Broken {
 ///
 /// # Errors
 ///
-/// Returns [`Broken`] at the first clause that the adapter breaks, or [`Broken::Answered`] at [`Clause::Empty`] where the suite cannot make its own names, keys, digest or instant from its texts.
+/// Returns [`Broken`] at the first clause that the adapter breaks, or [`Broken::Unequal`] at [`Clause::Empty`] where the suite cannot make its own names, keys, digest or instant from its texts.
 pub async fn suite(adapter: &impl KeptRuns, space: &Space, other: &Space) -> Result<(), Broken> {
     let Some(made) = Made::new() else {
-        return Err(Broken::Answered(Clause::Empty));
+        return Err(Broken::Unequal(Clause::Empty));
     };
     empty(adapter, space, &made).await?;
     kept(adapter, space, &made).await?;
@@ -390,7 +390,7 @@ async fn again(adapter: &impl KeptRuns, space: &Space, made: &Made) -> Result<()
     match adapter.start(space, &start).await {
         Err(NotKept::Unavailable) => {}
         Err(NotKept::Unreadable) => return Err(Broken::Unreadable(clause)),
-        Ok(_) | Err(NotKept::NoRun | NotKept::Ended) => return Err(Broken::Answered(clause)),
+        Ok(_) | Err(NotKept::NoRun | NotKept::Ended) => return Err(Broken::Unequal(clause)),
     }
     let whole = read(adapter.parts(space, &run("a"), None).await, clause)?;
     same(&whole, &record(9, eighth(run_part("completed", 9))), clause)
@@ -502,6 +502,6 @@ fn same<T: PartialEq>(read: &T, expected: &T, clause: Clause) -> Result<(), Brok
     if read == expected {
         Ok(())
     } else {
-        Err(Broken::Answered(clause))
+        Err(Broken::Unequal(clause))
     }
 }
