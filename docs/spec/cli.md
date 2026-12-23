@@ -247,7 +247,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `runs delete <run>` | `delete` | d |
 | `runs workers` | `workers` | r |
 | `releases plan [<folder>]` | `plan`, with the folder's documents checked and its scenarios rehearsed as `check` and `test` do, as its evidence. `--revision <workflow>@<digest>`, once for each workflow, names a revision of the workflow in place of a document. A plan that holds `changes` is the result. One that holds `refusal` is a refusal, as `releases deploy` of the same would get it: `deployment_refused`, with its `stage` and `reasons` (API §7.2) | r |
-| `releases deploy [<folder>]` | `deploy`, with the evidence that `releases plan` composes. `--evidence @<file>` gives the evidence in place of it, and `--revision <workflow>@<digest>`, as `releases plan` takes it | w |
+| `releases deploy [<folder>]` | `deploy`, with the evidence that `releases plan` composes. `--evidence @<file>` gives the evidence in place of it, and `--revision <workflow>@<digest>` is taken as `releases plan` takes it | w |
 | `releases deployments` | `deployments` | r |
 | `releases deployment <number>` | `deployment` | r |
 | `releases workflows` | `workflows` | r |
