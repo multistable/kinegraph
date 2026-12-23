@@ -32,7 +32,7 @@ pub(crate) const CALLS: [(&str, &str, &str); 3] = [
     ("settle", "Settle", "SettleReply"),
 ];
 
-/// The longest that the test server holds a reply for what its test waits on, unless its test shortens it, after which it writes it and fails the test, so that no test waits for ever on a worker that never asks what it waits on.
+/// The longest that the test server holds a reply for what its test waits on, unless its test gives another through `Desk::holding_at_most`, after which it writes it and fails the test, so that no test waits for ever on a worker that never asks what it waits on.
 const LONGEST_HOLD: Duration = Duration::from_secs(10);
 
 /// Returns a server's refusal of a call as `unavailable`: the body of its 503.
