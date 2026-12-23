@@ -362,11 +362,12 @@ enum Takes {
 
 /// What `serde_json` reads into a type, the library's reader reads the same, and what `serde_json` refuses, it refuses, with one difference, a number of no fraction, which the library reads as the whole number (types §2.6).
 ///
-/// Scenario: 256 generated configurations of the example kind, each field of any JSON value, of its own type, or left out, with a field more at times; generated shelves; boxes whose size of two numbers is given none to three; counts by keys that are numbers, booleans, texts, labels, numbers that may be none and variants, and keys that none of those reads, among them texts that JSON's grammar of a number does not read whole; shapes as serde writes them and as it does not; and objects of any JSON value and of numbers written with a fraction, whole or not; each given to a kind that gives back what it is given, and each read by `serde_json` with its numbers of no fraction written as whole numbers.
+/// Scenario: 256 generated configurations of the example kind, each field of any JSON value, of its own type, or left out, with a field more at times; generated shelves; boxes whose size of two numbers is given none to three; counts by keys that are numbers, booleans, texts, labels, numbers that may be none and variants, and keys that none of those reads, among them texts that JSON's grammar of a number does not read whole; shapes as serde writes them and as it does not; and objects of any JSON value and of numbers written with a fraction, whole or not; each given to a kind that gives back what it is given, and each read by `serde_json` with its numbers of no fraction written as whole numbers. Before them, a list of the numbers past 2^53 written `1e19`, `9007199254740993.0`, `-9.0e18` and `1.8446744073709552e19`, which `serde_json` holds as doubles, the last of them 2^64, past every whole number of 64 bits.
 ///
 /// Expected behavior:
 /// - where `serde_json` reads the configuration so into the type, the attempt's result is what it read;
-/// - where it refuses it, the attempt fails with `config.violated`.
+/// - where it refuses it, the attempt fails with `config.violated`;
+/// - each number past 2^53 is read as the whole number of 64 bits that its double is, and 2^64 as a double.
 #[test]
 fn what_serde_json_reads_the_library_reads_the_same() {
     let refund = echo(order());
@@ -387,6 +388,9 @@ fn what_serde_json_reads_the_library_reads_the_same() {
     });
     let shaped_kind = echo(Shaped { shape: Shape::Flat });
     let json_kind = echo(Map::new());
+    let texts = "[1e19, 9007199254740993.0, -9.0e18, 1.8446744073709552e19]";
+    let past = json!({"numbers": serde_json::from_str::<Value>(texts).unwrap()});
+    assert_eq!(settled(&json_kind, &past)["result"], canonical(&past));
     let fractions = prop_oneof![
         any::<i32>().prop_map(|whole| Value::from(f64::from(whole))),
         any::<i32>().prop_map(|whole| Value::from(f64::from(whole) + 0.5)),
