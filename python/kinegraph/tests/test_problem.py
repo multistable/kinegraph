@@ -285,8 +285,8 @@ def test_a_member_that_a_reason_s_schema_refuses_is_kept_and_written_back() -> N
     The generator writes such a member as one that may hold any value, so the model keeps what
     a value holds there, though no server writes it.
 
-    Scenario: a `name_twice` that holds a `kind`, which only another reason of its stage holds,
-    is read through `DeploymentRefusal` and written back.
+    Scenario: a `name_twice` that holds a `kind`, which `manifest_unasked` and `manifest_refused`
+    state and it does not, is read through `DeploymentRefusal` and written back.
 
     Expected behavior:
     - it is read, and its reason holds the `kind`;

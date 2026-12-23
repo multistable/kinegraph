@@ -216,7 +216,7 @@ fn a_scenario_is_read_against_the_schema_that_its_file_states() {
     assert_eq!(scenario_schema(), committed);
 }
 
-/// What a closed set's cases take of each other's members: the pointer of each `oneOf` judged, with each case, by its pointer, and each member that the case takes though only another case holds it.
+/// What a closed set's cases take of each other's members: the pointer of each `oneOf` judged, with each case, by its pointer, and each member that the case takes though another case holds it and the case does not.
 type Taken = Vec<(Pointer, Vec<(Pointer, String)>)>;
 
 /// Returns the members that `case` holds: those that its `properties` give a schema other than `false`.
@@ -239,7 +239,7 @@ fn refuses(case: &serde_json::Value, member: &str) -> bool {
         || case.get("additionalProperties") == Some(&serde_json::Value::Bool(false))
 }
 
-/// Returns, from `at` down, each `oneOf` that lists at least two cases holding members under different names, by the pointer of the schema that it stands in, with each of its cases that takes a member that only another case holds: the case's pointer and the member.
+/// Returns, from `at` down, each `oneOf` that lists at least two cases holding members under different names, by the pointer of the schema that it stands in, with each of its cases that takes a member that another case holds and it does not: the case's pointer and the member.
 fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
     match schema {
         serde_json::Value::Object(object) => {
@@ -282,11 +282,11 @@ fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
     }
 }
 
-/// No case of a closed set in a generated schema takes a member that only another case holds: a set written as a `oneOf` of its cases refuses, in each case, every member that only another case holds, as `own_members_only` or `deny_unknown_fields` makes it do. A set written as `anyOf` is not walked.
+/// No case of a closed set in a generated schema takes a member that another case holds and it does not: a set written as a `oneOf` of its cases refuses, in each case, every member that another case holds and it does not, as `own_members_only` or `deny_unknown_fields` makes it do. A set written as `anyOf` is not walked.
 ///
 /// A case holds a member where its `properties` give the member a schema other than `false`: a member given `false` is one that the case refuses, so a set whose cases are already closed is still seen as one whose cases differ. A case refuses a member where its `properties` give it `false`, or where it states `additionalProperties: false`. A case with no `properties` of its own, a `$ref` or an `allOf`, is held to this like any other. A file is a schema where it states `$schema`.
 ///
-/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases holding members under different names is judged, and the cases of each are read for a member that only another case holds and they do not refuse. Then `problem.v1.json` is planted with one fault: the first case of `DeploymentGivenReason` loses the `false` of `finding`.
+/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases holding members under different names is judged, and the cases of each are read for a member that another case holds and they neither hold nor refuse. Then `problem.v1.json` is planted with one fault: the first case of `DeploymentGivenReason` loses the `false` of `finding`.
 ///
 /// Expected behavior:
 /// - the walk judges `DeploymentGivenReason` and `DeploymentAloneReason` of `problem.v1.json`, and `Run` of `record.v1.json`;
