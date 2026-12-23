@@ -4,35 +4,12 @@
 use at_once::at_once;
 use kinegraph_deploying::{NotAnswered, revision};
 use releases::{RevisionBody, RevisionReply};
-use serde_json::{Map, Value, json};
+use serde_json::json;
 
 use access::Space;
 
 use crate::keeping::{Fault, Keeping};
-use crate::{deploy, document, kept, shop};
-
-/// Returns the JSON object `value`.
-fn object(value: Value) -> Map<String, Value> {
-    serde_json::from_value(value).unwrap()
-}
-
-/// Returns the manifest of the effect `shop.pay@1`.
-fn pay() -> Value {
-    effect("shop.pay", "1")
-}
-
-/// Returns the manifest of the effect `kind` at `version`.
-fn effect(kind: &str, version: &str) -> Value {
-    json!({
-        "manifest": 1,
-        "kind": kind,
-        "version": version,
-        "shape": "effect",
-        "description": "Pay an order.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"main": {"schema": {"type": "object"}}}
-    })
-}
+use crate::{deploy, document, effect, kept, object, pay, shop};
 
 /// A revision is answered as it was kept: its document, and its manifests in the order kept, each read from its text as it was written, across lines and with characters past ASCII.
 ///

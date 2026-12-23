@@ -8,6 +8,8 @@ extern crate kept_deployments as kinegraph_kept_deployments;
 extern crate releases as kinegraph_releases;
 
 #[cfg(test)]
+mod deploy;
+#[cfg(test)]
 #[path = "../../../../ports/kept-deployments/tests/kept-deployments/keeping.rs"]
 mod keeping;
 #[cfg(test)]
@@ -32,6 +34,32 @@ use serde_json::{Map, Value, json};
 #[cfg(test)]
 fn shop() -> Space {
     "shop".parse().unwrap()
+}
+
+/// Returns the JSON object `value`.
+#[cfg(test)]
+fn object(value: Value) -> Map<String, Value> {
+    serde_json::from_value(value).unwrap()
+}
+
+/// Returns the manifest of the effect `shop.pay@1`.
+#[cfg(test)]
+fn pay() -> Value {
+    effect("shop.pay", "1")
+}
+
+/// Returns the manifest of the effect `kind` at `version`.
+#[cfg(test)]
+fn effect(kind: &str, version: &str) -> Value {
+    json!({
+        "manifest": 1,
+        "kind": kind,
+        "version": version,
+        "shape": "effect",
+        "description": "Pay an order.",
+        "config": {"type": "object", "additionalProperties": false},
+        "ports": {"main": {"schema": {"type": "object"}}}
+    })
 }
 
 /// Returns the document of the workflow `name` whose transform gives `value`.
