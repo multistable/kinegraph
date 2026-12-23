@@ -65,7 +65,7 @@ impl File {
 }
 
 /// Returns the schema that the crate generates at `path`, or why it cannot be read.
-fn schema_at(path: &str) -> Result<Value, String> {
+pub(crate) fn schema_at(path: &str) -> Result<Value, String> {
     let text = generated()
         .into_iter()
         .find(|file| file.path == path)
