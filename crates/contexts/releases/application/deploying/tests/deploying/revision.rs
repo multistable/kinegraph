@@ -79,6 +79,34 @@ fn a_revision_is_answered_with_its_document_and_its_manifests_as_kept() {
     );
 }
 
+/// A revision kept is answered after another revision of its workflow has taken its place, since a revision kept is never dropped.
+///
+/// Scenario: a revision of `refunds` that gives 1 is deployed in `shop`, then one that gives 2; `revision` is asked for the first.
+///
+/// Expected behavior:
+/// - it answers the first revision's document, with no manifest.
+#[test]
+fn a_revision_no_longer_live_is_answered_as_it_was_kept() {
+    let adapter = Keeping::default();
+    let first = document("refunds", &json!(1));
+    let kept_first = kept("refunds", &first.to_string(), &[]);
+    let later = kept("refunds", &document("refunds", &json!(2)).to_string(), &[]);
+    deploy(&adapter, &shop(), std::slice::from_ref(&kept_first));
+    deploy(&adapter, &shop(), &[later]);
+    let body = RevisionBody {
+        workflow: kept_first.workflow.clone(),
+        revision: kept_first.digest.clone(),
+    };
+
+    assert_eq!(
+        at_once(revision(&adapter, &shop(), &body)).unwrap(),
+        Ok(RevisionReply {
+            document: object(first),
+            manifests: Vec::new(),
+        })
+    );
+}
+
 /// A revision that is not kept for the workflow asked, under the digest asked, is not found.
 ///
 /// Scenario: a revision of `orders` and one of `refunds` are kept in `shop`; `revision` is asked for `refunds` under a digest that names nothing kept, for `refunds` under the digest of `orders`' revision, and for `orders` in another space.
