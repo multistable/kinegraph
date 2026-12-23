@@ -75,7 +75,7 @@ rules! {
     },
     NotUnicode = "not_unicode" {
         title: "A `\\u` escape in the file writes half of a surrogate pair alone, which no Unicode text can hold.",
-        fix: "Write both halves of the pair, one after the other, or the character itself.",
+        fix: "Write the high half, `\\uD800` to `\\uDBFF`, and at once after it the low half, `\\uDC00` to `\\uDFFF`, or write the character itself.",
     },
     OutOfBounds = "out_of_bounds" {
         title: "A number, a length, a depth or a count is outside the bounds that its page states.",
