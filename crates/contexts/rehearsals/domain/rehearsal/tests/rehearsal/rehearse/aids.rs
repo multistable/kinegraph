@@ -112,6 +112,7 @@ fn answering() -> Vec<Rehearsal> {
             "refused, then busy",
             json!({"attempts": [refused(), busy()]}),
         ),
+        refund("busy, one answer", busy()),
         refund("an error that the engine makes", json!({"error": made()})),
         rehearsal(
             "big, with an example, expecting failed",

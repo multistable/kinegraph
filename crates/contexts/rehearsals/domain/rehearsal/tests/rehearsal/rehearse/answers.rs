@@ -6,13 +6,14 @@ use serde_json::{Value, json};
 
 use super::aids::{START, attempts, made, record_of, rehearsed, tokens};
 
-/// Each attempt is answered from the node's stand-in by its number, an attempt past the list's end by its last, at the instant from which it may start, so a wait before another attempt passes on the held clock; and the record hands out no job: an attempt ends at the instant from which it may start (scenario §2, §4, §6).
+/// Each attempt is answered from the node's stand-in by its number, an attempt past the list's end by its last, and every attempt by a stand-in that is one answer, at the instant from which it may start, so a wait before another attempt passes on the held clock; and the record hands out no job: an attempt ends at the instant from which it may start (scenario §2, §4, §6).
 ///
-/// Scenario: `thin` is rehearsed with 500 cents, so `refund` is asked for, whose retry makes 3 attempts with a first wait of 1.5 seconds that doubles: once with the stand-in `shop.busy`, that another attempt could help, then an output; once with `shop.refused`, saying the same, then `shop.busy`.
+/// Scenario: `thin` is rehearsed with 500 cents, so `refund` is asked for, whose retry makes 3 attempts with a first wait of 1.5 seconds that doubles: once with the stand-in `shop.busy`, that another attempt could help, then an output; once with `shop.refused`, saying the same, then `shop.busy`; and once with the stand-in `shop.busy` as one answer, and not a list.
 ///
 /// Expected behavior:
 /// - the first run completes after two attempts, which ended at its start and 1.5 seconds later, the first `shop.busy` and the second with no failure;
-/// - the second run fails after three attempts, `shop.refused`, `shop.busy` and `shop.busy`, which ended at its start, 1.5 seconds later and 4.5 seconds later.
+/// - the second run fails after three attempts, `shop.refused`, `shop.busy` and `shop.busy`, which ended at its start, 1.5 seconds later and 4.5 seconds later;
+/// - the third run fails after three attempts, each `shop.busy`, which ended at the same instants.
 #[test]
 fn an_attempt_is_answered_by_its_number_and_past_the_list_by_its_last() {
     for (name, status, ended, failed) in [
@@ -31,6 +32,12 @@ fn an_attempt_is_answered_by_its_number_and_past_the_list_by_its_last() {
                 json!("shop.busy"),
                 json!("shop.busy"),
             ],
+        ),
+        (
+            "busy, one answer",
+            "failed",
+            vec![START, "2000-01-01T00:00:01.5Z", "2000-01-01T00:00:04.5Z"],
+            vec![json!("shop.busy"); 3],
         ),
     ] {
         let record = record_of(&rehearsed(name).unwrap());
