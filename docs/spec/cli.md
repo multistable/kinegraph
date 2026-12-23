@@ -197,16 +197,16 @@ A leaf, under `leaf`:
 | `description` | what the leaf does, as an order, in one sentence |
 | `template` | the form of an invocation of the leaf, with each argument written `<name>` and each part that may be left out in square brackets |
 | `parameters` | the JSON Schema of the leaf's `args`: each positional argument and each option, by its name. An option whose schema is a boolean is a switch (§5) |
-| `result` | the name of the JSON Schema of the leaf's `result`, which `kinegraph describe <path> --result` prints as its own `result`. A part given with `result_cut` passes the schema too, and so does the file that `--out` writes (§10) |
+| `result` | the name of the JSON Schema of the leaf's `result`, written as a schema's `$ref` writes one: the file among the published schemas, such as `whoami.v1.json`, and after it `#/$defs/<Name>` where the result is a definition in that file. `kinegraph describe <path> --result` prints that schema as its own `result`. The schema states what this build writes: a later build of version 1 may add a field to it, or a word to a set that this page does not call closed (§3). A part given with `result_cut` passes the schema too, and so does the file that `--out` writes (§10). A leaf that stays gives no result, and states none |
 | `examples` | invocations that the leaf takes as they are written, at most three. An example of a leaf whose effect is `destructive` holds no `--yes`, so it is answered as `unconfirmed`, which says what the leaf would do |
-| `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed. An option that makes a leaf do more, such as one that writes on a leaf whose effect is `read`, states an effect of its own. `--out` writes a file of the caller's and changes no effect |
+| `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed. An option that makes a leaf do more, such as one that writes on a leaf whose effect is `read`, states an effect of its own, as `x-effect` in that option's schema in `parameters`. `--out` writes a file of the caller's and changes no effect |
 | `untrusted` | `true` where the leaf's result, or its events, hold content that a run, a delivery or an upkeep carried (§11), and absent otherwise |
 | `permissions` | the permissions ([principals](principals.md) §3) that the leaf's calls need, and none for a leaf that asks no server |
 | `timeout_seconds` | how long the leaf may take in all, in whole seconds, across every call that it makes. A leaf past it is refused as `leaf_timed_out`. A leaf that stays states none |
 | `server` | whether the leaf asks a server (§6) |
 | `stays` | whether the leaf stays (§1) |
 | `events` | of a leaf that stays: the names of the events that it writes (§1) |
-| `errors` | the reasons that an invocation of this leaf can meet, each with its `reason`, its `code`, its exit class and its `fix`. Of a leaf that asks a server, the reasons of its calls are among them |
+| `errors` | the reasons that an invocation of this leaf can meet, each with its `reason`, its `code`, its `answers`, its exit class as `exit`, and its `fix`. Of a leaf that asks a server, the reasons of its calls are among them |
 
 1. `<path> --help` is answered as `kinegraph describe <path>` is, with `kinegraph describe` as its `command` and the path in its `args`, and the leaf that it names does not run. `kinegraph --help` and the bare program are answered as `kinegraph describe` is.
 2. **A leaf whose effect is `destructive` does nothing without `--yes`.** Without it the leaf is refused as `unconfirmed`, and the refusal says what the leaf would do. Its fix says how to confirm, and no next action holds `--yes`. Nothing asks a person to type an answer.

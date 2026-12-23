@@ -3,12 +3,14 @@
 
 use kinegraph_output::{
     CredentialSource, CredentialUnusable, CredentialWhy, FileUnreadable, Layer, Line,
-    ListenRefused, ListenWhy, Named, NextAction, NotPassed, ProgramRefusal, Ran, Refused, Said,
-    ScenarioRefused, ServerAsked, ServerUnreachable, SettingRefusal, SettingsRefused, Source,
-    SpaceAsked, StoreRefused, UnreachableWhy,
+    ListenRefused, ListenWhy, Named, NextAction, NotPassed, ProblemRead, ProgramRefusal, Ran,
+    Reason, Refused, Said, ScenarioRefused, ServerAsked, ServerUnreachable, SettingRefusal,
+    SettingsRefused, Source, SpaceAsked, StoreRefused, UnreachableWhy,
 };
 use serde_json::{Map, Value, json};
 
+use crate::doctor::checks::not_ready;
+use crate::problems::written;
 use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
 use crate::tables::{quoted, table};
 
@@ -33,9 +35,25 @@ fn refusal(refusal: &ProgramRefusal) -> Value {
     serde_json::to_value(line).unwrap()
 }
 
+/// Returns the line that carries a server's problem of `reason`, as JSON.
+fn carried(reason: Reason) -> Value {
+    let problem: ProblemRead = serde_json::from_value(written(reason).unwrap()).unwrap();
+    let describe = NextAction {
+        command: "kinegraph describe runs start".to_owned(),
+        description: "Describe `runs start`: what it takes and what it writes.".to_owned(),
+    };
+    let line = Line::new(
+        "kinegraph runs start".to_owned(),
+        Said::Refusal(Refused::from(&problem)),
+        vec![describe],
+    )
+    .unwrap();
+    serde_json::to_value(line).unwrap()
+}
+
 /// Returns a result's line with a server and a space, as JSON.
 fn result() -> Value {
-    let given = Ran {
+    let ran = Ran {
         args: Map::new(),
         result: json!({}),
         result_cut: false,
@@ -43,7 +61,7 @@ fn result() -> Value {
     };
     let line = Line::new(
         "kinegraph runs find".to_owned(),
-        Said::Result(given),
+        Said::Result(ran),
         Vec::new(),
     )
     .unwrap()
@@ -116,7 +134,7 @@ fn each_why_of_the_stores_table_passes_the_schema() {
 
 /// A line of version 1 that a later build writes passes the schema: a word more in each set that the page does not call closed, and a key more in a case.
 ///
-/// Scenario: lines of the reasons that say `why` by a word, of `credential_unusable`'s `source`, of a setting's `layer`, and a result's line with a server and a space are each given a word that this build does not write; a case of `file_unreadable` and one of `store_refused` are each given a key more.
+/// Scenario: lines of the reasons that say `why` by a word, of `credential_unusable`'s `source`, of a setting's `layer`, and a result's line with a server and a space are each given a word that this build does not write; a case of `file_unreadable` and one of `store_refused` are each given a key more; and a server's `forbidden` is carried with a permission `approve` and a role `auditor`, which this build does not know.
 ///
 /// Expected behavior:
 /// - each line passes.
@@ -148,8 +166,15 @@ fn a_later_line_of_version_1_passes_the_schema() {
         )],
     }));
     let result = result();
+    let forbidden = with(
+        &carried(Reason::Forbidden),
+        "/error",
+        "details",
+        Some(json!({"permission": "approve", "role": "auditor"})),
+    );
 
     let later = [
+        forbidden,
         with(&credential, "/error/details", "why", Some(json!("expired"))),
         with(
             &credential,
@@ -401,4 +426,63 @@ fn the_store_refused_schema_is_section_5s_table() {
         assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
     }
     assert_eq!(lacking, ["not_verified", "not_a_store", "version"]);
+}
+
+/// A line of `not_ready` that a later build writes passes the schema: a check, an outcome and a cause of a check that was not run that this build does not know, a member more on a check, what a later check found, and a role that this build does not know (command line §8, principals §3).
+///
+/// Scenario: a line of `not_ready` with every check of the table is given, one at a time, the `id` `network` on its first check, the `outcome` `skipped` on its second, the `why` `timed_out` on its first, which was not run, and a member `took_ms` on its third; then its second check is a check `network` that passed with `found` `{"latency_ms": 3}`, and the same that failed; and its last is the check `space`, passed with the role `auditor`.
+///
+/// Expected behavior:
+/// - each line passes.
+#[test]
+fn a_later_check_of_not_ready_passes_the_schema() {
+    let line = refusal(&ProgramRefusal::NotReady(not_ready()));
+    let checks = "/error/details/checks";
+    let network = json!({"id": "network", "outcome": "passed", "found": {"latency_ms": 3}});
+    let failed = json!({"id": "network", "outcome": "failed", "found": {"latency_ms": 3}, "fix": "Mend the network."});
+    let space = json!({"id": "space", "outcome": "passed", "found": {"role": "auditor"}});
+
+    let later = [
+        with(
+            &line,
+            "/error/details/checks/0",
+            "id",
+            Some(json!("network")),
+        ),
+        with(
+            &line,
+            "/error/details/checks/1",
+            "outcome",
+            Some(json!("skipped")),
+        ),
+        with(
+            &line,
+            "/error/details/checks/0",
+            "why",
+            Some(json!("timed_out")),
+        ),
+        with(&line, "/error/details/checks/2", "took_ms", Some(json!(12))),
+        with(&line, checks, "1", Some(network)),
+        with(&line, checks, "1", Some(failed)),
+        with(&line, checks, "5", Some(space)),
+    ];
+
+    for line in later {
+        assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
+    }
+}
+
+/// The line's schema keeps, of a sum that it opens under a tag, what the sum states beside its cases: a check of `not_ready` holds its `id`, whatever its outcome (command line §8).
+///
+/// Scenario: a line of `not_ready` whose second check has no `id` is validated against the line's schema.
+///
+/// Expected behavior:
+/// - it is refused.
+#[test]
+fn a_check_of_not_ready_holds_its_id() {
+    let line = refusal(&ProgramRefusal::NotReady(not_ready()));
+
+    let planted = with(&line, "/error/details/checks/1", "id", None);
+
+    assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()));
 }

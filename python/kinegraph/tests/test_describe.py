@@ -8,7 +8,7 @@ from generated import Checked, checked
 from pydantic import ValidationError
 
 from kinegraph import describe
-from kinegraph.describe import Context, Description
+from kinegraph.describe import Context, Program
 
 # The model that the generator writes.
 MODEL = Path(describe.__file__)
@@ -30,7 +30,7 @@ def test_the_model_reads_the_program_s_line_and_writes_it_again() -> None:
     - the contexts are the six, in the line's order;
     - what is written is the line, byte for byte.
     """
-    described = Description.model_validate_json(LINE)
+    described = Program.model_validate_json(LINE)
 
     assert (described.name, described.version, described.licence) == (
         "kinegraph",
@@ -61,7 +61,7 @@ def test_a_line_that_the_schema_refuses_is_refused(
     - each is refused, with the one place of its fault.
     """
     with pytest.raises(ValidationError) as refused:
-        Description.model_validate_json(LINE.replace(there, planted))
+        Program.model_validate_json(LINE.replace(there, planted))
 
     assert [error["loc"] for error in refused.value.errors()] == [at]
 
