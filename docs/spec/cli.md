@@ -391,14 +391,14 @@ Each law names what holds it.
 | **effects are declared** | an option that writes, on a leaf whose effect is `read`, and that states no effect of its own (§7) |
 | **reading contract** | a leaf that counts whose result lacks `as_of`, `n`, the window or where its number came from; a missing value answered as zero; a leaf of §11's list whose description lacks `untrusted`, and a result or an event of such a leaf without it (§11) |
 
-**Calls that no hand makes,** and so no leaf names:
+**Calls that no leaf gives,** since something other than a hand at the command line makes each:
 
 - `take`, `beat` and `settle`, which a worker makes, among them the leaf `worker` ([worker](worker.md) §3);
 - `deliver`, which a provider's worker makes ([providers](providers.md) §6);
 - `deployments_after`, which a reader that keeps a list of its own makes (API §7.2);
 - the three routes of signing in, `GET /v1/access/sign-in`, `GET /v1/access/sign-in/callback` and `POST /v1/access/sign-out`, which a browser follows (API §7.4);
-- `GET /metrics`, which a scraper asks (API §7.5), and `GET /livez` and `GET /readyz`, which probes ask (API §2);
-- `GET /v1/describe`, `GET /v1/reasons` and `GET /v1/reasons/{reason}`, which a client of another build asks, where the program answers the same from itself (§7);
+- `GET /metrics`, which a scraper asks (API §7.5), and `GET /livez` and `GET /readyz`, which probes ask (API §2); `doctor` asks `GET /readyz` too, inside its check `store` (§8);
+- `GET /v1/describe`, `GET /v1/reasons` and `GET /v1/reasons/{reason}`, which a client of another build asks, where the program answers the same from itself (§7); `doctor` asks `GET /v1/describe`, inside its check `server` (§8);
 - `GET /` and the files of the server's own pages, which a browser asks (API §2);
 - `/v1/hooks/{space}/{slug}`, which an outside sender calls ([starts](starts.md) §4.3).
 

@@ -4,7 +4,7 @@ The census is the test that runs every leaf of the tree and provokes every reaso
 
 Before review, walk the leaf through each of these by hand, as a reader holds them:
 
-1. **Parity:** the leaf's call is on the API page; a leaf that makes one call has the call's members as its options, and can give each member that it needs; a call with no leaf is on the list of calls that no hand makes.
+1. **Parity:** the leaf's call is on the API page; a leaf that makes one call has the call's members as its options, and can give each member that it needs; a call with no leaf is on the list of calls that no leaf gives.
 2. **Next actions after success:** a result that names a run or a deployment names the invocation that reads it.
 3. **Next actions run:** each next action is read back by the reader of words, and names only options that its leaf takes.
 4. **Lists are bounded:** a leaf that answers a list takes `--limit`.
