@@ -6,6 +6,7 @@
 use graphs::Finding;
 use pointer::Pointer;
 use runs::Violation;
+use runs::record::own_members_only;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -17,9 +18,10 @@ pub struct ScenarioRefusal {
     pub reasons: Vec<Unfit>,
 }
 
-/// One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`.
+/// One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`. The schema of each reason refuses a member that only another reason holds, so that a `file_refused` with an `at` does not pass.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "reason", rename_all = "snake_case")]
+#[schemars(transform = own_members_only)]
 pub enum Unfit {
     /// Item 1: no value can be read from the scenario's file, as the check reads one (§1, bounds §1): it is not JSON, names a key twice in one object, nests deeper than a file may, or writes a number that no double holds. Each finding says where, so the reason has no `at` of its own.
     FileRefused {

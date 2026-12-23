@@ -35,7 +35,7 @@ pub struct GivenInstant(#[schemars(with = "String", pattern(GIVEN_AS_AN_INSTANT)
 pub enum NotAnInstant {
     /// The text is not written in a form that its reader reads: for an [`Instant`], `YYYY-MM-DDTHH:MM:SSZ`, with a fraction of 1 to 9 digits after the seconds where it has one, the last of them not `0`; for a [`GivenInstant`], that form, or one whose fraction ends in `0`, or one with `+00:00` where `Z` stands.
     Form,
-    /// The text has the form, and names no instant: a day that the calendar does not have, an hour past 23, or a second past 59, a leap second among them.
+    /// The text has the form, and names no instant: a day that the calendar does not have, an hour past 23, or a minute or a second past 59, a leap second among them.
     Calendar,
 }
 

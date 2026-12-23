@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 
 use crate::attempts::whole;
 use crate::findings::{Findings, Object, Refused};
-use crate::forms::{self, Form, NO_EXPRESSION, form, guard, optional, path_text};
+use crate::forms::{self, Form, NO_EXPRESSION, form, grouped, guard, optional, path_text};
 use crate::graph::{Case, Choice, DurationSeconds, Mode, Shape, Transform, Trigger, Wait};
 use crate::read::{self, Reading, Schema};
 
@@ -93,7 +93,7 @@ const UNCHECKED: [&str; 14] = [
 ];
 
 /// The longest a wait may last, in seconds: 30 days (kinds §4).
-const LONGEST_WAIT: f64 = 2_592_000.0;
+const LONGEST_WAIT: u32 = 2_592_000;
 
 /// Returns what the kind of `name`, at `version`, is to this build; none where kinegraph
 /// carries no such kind: one with no namespace that is not of its own, at version `1`. Whether
@@ -349,7 +349,7 @@ fn cases(
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "a whole number from 1 to 2,592,000 is a u32 exactly"
+    reason = "a whole number from 1 to `LONGEST_WAIT` is a u32 exactly"
 )]
 fn wait(
     findings: &mut Findings,
@@ -388,14 +388,17 @@ fn wait(
             findings.add(at, NO_EXPRESSION.to_owned());
             return None;
         }
-        Form::Literal => (duration.as_f64()).filter(|_| whole(duration, 1.0, LONGEST_WAIT)),
+        Form::Literal => {
+            (duration.as_f64()).filter(|_| whole(duration, 1.0, f64::from(LONGEST_WAIT)))
+        }
     };
     let Some(seconds) = seconds else {
         let meant = duration.as_str().and_then(path_text);
         let message = meant.unwrap_or_else(|| {
-            "A wait lasts a whole number of seconds from 1 to 2,592,000, and this value is not \
-             one."
-                .to_owned()
+            format!(
+                "A wait lasts a whole number of seconds from 1 to {}, and this value is not one.",
+                grouped(LONGEST_WAIT)
+            )
         });
         findings.add(at, message);
         return None;

@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use crate::record_values as values;
-use crate::schemas::{complaints_at, complaints_of_at};
+use crate::schemas::{complaints_at, complaints_of_at, with};
 use crate::worker_values::written;
 
 /// Where the crate writes the schema of a record's parts.
@@ -17,18 +17,6 @@ fn every_part() -> Vec<(&'static str, Value)> {
     parts.extend(values::firings().map(|firing| ("Firing", written(&firing))));
     parts.push(("Token", written(&values::token())));
     parts
-}
-
-/// Returns `value` with `member` set to `to`, or taken out where `to` is none.
-fn with(value: &Value, member: &str, to: Option<Value>) -> Value {
-    let mut value = value.clone();
-    if let Some(object) = value.as_object_mut() {
-        match to {
-            Some(to) => object.insert(member.to_owned(), to),
-            None => object.remove(member),
-        };
-    }
-    value
 }
 
 /// What the types write passes the definition of its own, and the schema's root.
@@ -75,24 +63,27 @@ fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
     let no_output = json!({"type": "run.no_output", "message": "no output"});
     let ended = json!({"type": "run.ended", "message": "the run ended"});
     let planted = [
-        ("Run", with(&running, "ended_at", Some(at.clone()))),
-        ("Run", with(&running, "output", Some(json!({})))),
-        ("Run", with(&completed, "error", Some(no_output.clone()))),
-        ("Run", with(&completed, "output", None)),
-        ("Run", with(&cancelled, "output", Some(json!({})))),
-        ("Run", with(&cancelled, "error", Some(no_output))),
-        ("Run", with(&cancelled, "ended_at", None)),
-        ("Run", with(&running, "key", Some(json!("")))),
-        ("Run", with(&running, "edition", Some(json!(2)))),
-        ("Firing", with(&pending, "started_at", Some(at.clone()))),
-        ("Firing", with(&skipped, "error", Some(ended.clone()))),
-        ("Firing", with(&succeeded, "ports", None)),
-        ("Firing", with(&stopped, "ports", Some(json!(["main"])))),
-        ("Firing", with(&stopped, "error", Some(ended))),
-        ("Firing", with(&stopped, "ended_at", None)),
-        ("Firing", with(&running_firing, "attempts", None)),
-        ("Open", with(&open(0), "name", Some(json!("wait")))),
-        ("Open", with(&open(1), "handed_out", Some(json!(false)))),
+        ("Run", with(&running, "", "ended_at", Some(at.clone()))),
+        ("Run", with(&running, "", "output", Some(json!({})))),
+        (
+            "Run",
+            with(&completed, "", "error", Some(no_output.clone())),
+        ),
+        ("Run", with(&completed, "", "output", None)),
+        ("Run", with(&cancelled, "", "output", Some(json!({})))),
+        ("Run", with(&cancelled, "", "error", Some(no_output))),
+        ("Run", with(&cancelled, "", "ended_at", None)),
+        ("Run", with(&running, "", "key", Some(json!("")))),
+        ("Run", with(&running, "", "edition", Some(json!(2)))),
+        ("Firing", with(&pending, "", "started_at", Some(at.clone()))),
+        ("Firing", with(&skipped, "", "error", Some(ended.clone()))),
+        ("Firing", with(&succeeded, "", "ports", None)),
+        ("Firing", with(&stopped, "", "ports", Some(json!(["main"])))),
+        ("Firing", with(&stopped, "", "error", Some(ended))),
+        ("Firing", with(&stopped, "", "ended_at", None)),
+        ("Firing", with(&running_firing, "", "attempts", None)),
+        ("Open", with(&open(0), "", "name", Some(json!("wait")))),
+        ("Open", with(&open(1), "", "handed_out", Some(json!(false)))),
     ];
     for (definition, value) in planted {
         assert_ne!(
@@ -104,7 +95,7 @@ fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
     let mut failure_past = succeeded.clone();
     failure_past["attempts"][0]["failure"]["later"] = json!(1);
     for (definition, unknown) in [
-        ("Run", with(&running, "later", Some(json!(1)))),
+        ("Run", with(&running, "", "later", Some(json!(1)))),
         ("Firing", failure_past),
     ] {
         assert_eq!(

@@ -20,6 +20,8 @@ mod desk;
 )]
 #[path = "../../tests/sdk/aids/given.rs"]
 mod given;
+#[path = "../../tests/sdk/aids/replies.rs"]
+mod replies;
 
 use std::cell::RefCell;
 use std::future::pending;

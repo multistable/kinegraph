@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The publishing jobs of `release.yml`: when they run, what they wait on, and the exact text of what runs while the release is dry; and where each program is built and run.
+//! The publishing jobs of `release.yml`: when they run, what they wait on, the action that uploads to `PyPI` against the image that each dry run checks, and the exact text of what runs while the release is dry; and where each program is built and run.
 
 use crate::workflow::{held, steps};
 
@@ -68,6 +68,35 @@ const TAGGED: &str = r#"id: tagged
           git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || found=$?
           python3 -I packaging/package.py untagged "$found" >> "$GITHUB_OUTPUT"
           python3 -I packaging/package.py stable >> "$GITHUB_OUTPUT""#;
+
+/// The step that uploads to `PyPI` runs the action at the commit whose image every dry run checks by its digest.
+///
+/// Scenario: every line of `release.yml` that names the `PyPI` upload action is read, whatever the form of its key or its quoting, but for comment lines; and the image of `pypi-action` in `packaging/release.toml`.
+///
+/// Expected behavior:
+/// - one line names the action, and its commit, after `pypa/gh-action-pypi-publish@` up to the first space or quote, is the tag of that image: a bump of either alone, or a second step that uses the action, is red.
+#[test]
+fn the_pypi_upload_runs_the_image_that_each_dry_run_checks() {
+    let release = held("workflows/release.yml");
+    let used: Vec<_> = release
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .filter_map(|line| line.split_once("pypa/gh-action-pypi-publish@"))
+        .map(|(_, pin)| pin.split([' ', '"', '\'']).next().unwrap_or(pin))
+        .collect();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let packaging = std::fs::read_to_string(root.join("packaging/release.toml")).unwrap();
+    let packaging: toml::Table = packaging.parse().unwrap();
+    let image = packaging["pypi-action"]["image"].as_str().unwrap();
+    let tag = image
+        .strip_prefix("ghcr.io/pypa/gh-action-pypi-publish:")
+        .unwrap();
+    assert_eq!(
+        used,
+        [tag],
+        "one step of `release.yml` uses the `PyPI` upload action, at the commit that is the tag of `pypi-action`'s image in `packaging/release.toml`: where the action was bumped, move that image's tag to the commit on the `uses:` line, and its digest to the one that the dry run's check then finds"
+    );
+}
 
 /// The address that a dry run of npm publishes to, on which nothing listens.
 const DRY_NPM: &str = " --dry-run --registry http://127.0.0.1:9/";

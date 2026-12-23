@@ -71,8 +71,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{evaluate, json};
+    use crate::Expression;
+    use crate::bounds::BOUNDS;
     use crate::failure::Failure;
-    use crate::{Bounds, Expression};
 
     /// A function, or a number that is not finite, is refused as a value, since JSON holds neither.
     ///
@@ -124,14 +125,7 @@ mod tests {
     /// - the evaluation stops with the code `T2002`, and words that open with it.
     #[test]
     fn a_stop_of_the_evaluator_gives_its_code_and_its_words() {
-        let expression = Expression::parse(
-            "1 + \"a\"",
-            Bounds {
-                characters: 8_192,
-                depth: 64,
-            },
-        )
-        .unwrap();
+        let expression = Expression::parse("1 + \"a\"", BOUNDS).unwrap();
 
         let Err(Failure::Stopped { code, message }) = evaluate(expression.tree(), json!(null))
         else {

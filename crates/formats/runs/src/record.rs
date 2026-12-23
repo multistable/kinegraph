@@ -160,7 +160,9 @@ pub struct Token {
 pub struct TokenId(pub String);
 
 /// Makes the schema of each case of a closed set refuse a member that only another case holds, so that the run's `"status": "running"` with an `ended_at` does not pass. A member that no case holds is still read past (API §1).
-pub(crate) fn own_members_only(schema: &mut Schema) {
+///
+/// It does so for any closed set whose schema is a `oneOf` of its cases, as an enum written under a tag has, and leaves any other schema as it is; so a closed set of another crate of the published language takes it as its schema's transform too.
+pub fn own_members_only(schema: &mut Schema) {
     let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
         return;
     };

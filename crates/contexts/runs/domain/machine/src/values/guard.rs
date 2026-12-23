@@ -11,17 +11,6 @@ use serde_json::{Map, Value};
 
 use crate::values::Failed;
 
-/// Returns the position of the guard of the case at `case` in the `cases` of the choice of the node at `place` in the document's `nodes`: `/nodes/<place>/with/cases/<case>/when`.
-pub(crate) fn case_position(place: usize, case: usize) -> Pointer {
-    Pointer::root()
-        .key("nodes")
-        .index(place)
-        .key("with")
-        .key("cases")
-        .index(case)
-        .key("when")
-}
-
 /// Returns whether `guard`, which stands at `at`, holds over `sources`, what its reader reads: an expression where it gives `true` or `false`, and a predicate as its own evaluator reads it, each subject a path read from `sources` (document §4).
 ///
 /// # Errors
