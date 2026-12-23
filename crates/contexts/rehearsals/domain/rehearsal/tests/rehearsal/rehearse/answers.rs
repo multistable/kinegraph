@@ -76,12 +76,12 @@ fn an_error_that_the_engine_makes_is_taken_as_it_stands() {
     assert_eq!(attempts[0]["failure"], made());
 }
 
-/// A node with no stand-in is answered from its kind's first example, and one with neither a stand-in nor an example stops the rehearsal as `unanswered` at the step that asked for its work, which compares nothing: its record holds the job open and not handed out (scenario §2, §6).
+/// A node with no stand-in is answered from the first example of its own kind's manifest, and one with neither a stand-in nor an example stops the rehearsal as `unanswered` at the step that asked for its work, which compares nothing: its record holds the job open and not handed out (scenario §2, §6).
 ///
-/// Scenario: `thin` is rehearsed with 500 cents and no stand-in, expecting `failed`: once beside a manifest of `shop.refund` with an example, and once beside one with none.
+/// Scenario: `thin` is rehearsed with 500 cents and no stand-in, expecting `failed`: once beside a manifest of `shop.refund` with two examples of different outputs, after the manifest of another kind with an example of its own, which a node that is never reached names, and once beside one with none.
 ///
 /// Expected behavior:
-/// - with the example, the run completes, and `refund` emitted the example's output; the difference of `status` is found;
+/// - with the examples, the run completes, and `refund` emitted the output of `shop.refund`'s first example; the difference of `status` is found;
 /// - without, the rehearsal stops as `unanswered` at `refund`, with no difference, and the record's run is `running`, with `refund`'s job open and not handed out.
 #[test]
 fn a_node_is_answered_from_its_example_or_the_rehearsal_stops_unanswered() {

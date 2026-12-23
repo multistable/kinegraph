@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the thin workflow, a document of two waits or one of three, beside the manifest of `shop.refund` with an example or none; and readers of what a rehearsal gives.
+//! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the thin workflow, a document of two waits or one of three, beside the manifest of `shop.refund` with two examples, after another kind's, or with none; and readers of what a rehearsal gives.
 
 use kinegraph_rehearsal::{NotRead, NotRehearsed, rehearse};
 use kinegraph_rehearsals::Rehearsed;
@@ -28,6 +28,7 @@ impl Rehearsal {
     pub(super) fn fitted(&self) -> Fitted {
         let document = match self.document {
             Document::Thin => thin(),
+            Document::ThinAndCancel => thin_and_cancel(),
             Document::Waits(b_seconds, a_seconds, guarded) => waits(b_seconds, a_seconds, guarded),
             Document::Chained => chained(),
         };
@@ -40,6 +41,8 @@ impl Rehearsal {
 enum Document {
     /// The thin workflow ([`thin`]).
     Thin,
+    /// The thin workflow, with a node of `shop.cancel` that it never reaches ([`thin_and_cancel`]).
+    ThinAndCancel,
     /// A start and two waits after it, `b` and then `a` ([`waits`]).
     Waits(u32, u32, Guarded),
     /// A start, two waits one after the other, and a third wait after the start ([`chained`]).
@@ -116,7 +119,7 @@ fn answering() -> Vec<Rehearsal> {
         refund("an error that the engine makes", json!({"error": made()})),
         rehearsal(
             "big, with an example, expecting failed",
-            Document::Thin,
+            Document::ThinAndCancel,
             Example::Given,
             big.clone(),
         ),
@@ -216,7 +219,7 @@ pub(super) fn made() -> Value {
     })
 }
 
-/// Returns the manifest of the effect `shop.refund`, as the reader's tests have it, with its retry, 3 attempts and a first wait of 1.5 seconds that doubles, and with an example whose output holds the `refund_id` `r0` where `example` says so.
+/// Returns the manifest of the effect `shop.refund`, as the reader's tests have it, with its retry, 3 attempts and a first wait of 1.5 seconds that doubles, and where `example` says so with two examples, whose outputs hold the `refund_id` `r0` and then `r9`.
 #[cfg(test)]
 fn refund(example: Example) -> Value {
     let mut manifest = crate::refund();
@@ -228,7 +231,10 @@ fn refund(example: Example) -> Value {
         if let Example::Given = example {
             fields.insert(
                 "examples".to_owned(),
-                json!([{"with": {"order_id": "o1"}, "port": "main", "output": {"refund_id": "r0"}}]),
+                json!([
+                    {"with": {"order_id": "o1"}, "port": "main", "output": {"refund_id": "r0"}},
+                    {"with": {"order_id": "o9"}, "port": "main", "output": {"refund_id": "r9"}}
+                ]),
             );
         }
     }
@@ -263,6 +269,22 @@ fn thin() -> String {
     .to_string()
 }
 
+/// Returns the text of the thin workflow ([`thin`]) with one more case of its switch, `never`, which is never made active, and the effect `cancel` of `shop.cancel@1` on it. So the revision holds the manifest of `shop.cancel` before that of `shop.refund`, by their kinds' order.
+#[cfg(test)]
+fn thin_and_cancel() -> String {
+    let mut document: Value = serde_json::from_str(&thin()).unwrap();
+    if let Some(nodes) = document["nodes"].as_array_mut() {
+        nodes.push(json!({"id": "cancel", "kind": "shop.cancel@1", "with": {"order_id": "o1"}}));
+    }
+    if let Some(cases) = document["nodes"][2]["with"]["cases"].as_array_mut() {
+        cases.push(json!({"port": "never", "when": {"$expr": "false"}}));
+    }
+    if let Some(edges) = document["edges"].as_array_mut() {
+        edges.push(json!({"from": "route", "port": "never", "to": "cancel"}));
+    }
+    document.to_string()
+}
+
 /// Returns the text of a document of a start and two waits after it, `b` of `b_seconds` and then `a` of `a_seconds`, in that order in its nodes and in its edges, so that the document's order is not the order of their ids; the edge from the start to `a` holds a guard where `guarded` says so, and the output is `{"done": true}`.
 #[cfg(test)]
 fn waits(b_seconds: u32, a_seconds: u32, guarded: Guarded) -> String {
@@ -285,10 +307,24 @@ fn waits(b_seconds: u32, a_seconds: u32, guarded: Guarded) -> String {
     .to_string()
 }
 
+/// Returns the manifest of the effect `shop.cancel`: `shop.refund`'s as the reader's tests have it, under another name, with an example whose output holds the `refund_id` `c0`, which `shop.refund`'s port takes too.
+#[cfg(test)]
+fn cancel() -> Value {
+    let mut manifest = crate::refund();
+    if let Some(fields) = manifest.as_object_mut() {
+        fields.insert("kind".to_owned(), json!("shop.cancel"));
+        fields.insert(
+            "examples".to_owned(),
+            json!([{"with": {"order_id": "o1"}, "port": "main", "output": {"refund_id": "c0"}}]),
+        );
+    }
+    manifest
+}
+
 /// Whether the manifest of `shop.refund` holds an example.
 #[derive(Clone, Copy)]
 enum Example {
-    /// It holds one, whose output holds the `refund_id` `r0`.
+    /// It holds two, whose outputs hold the `refund_id` `r0` and then `r9`, and the manifest of `shop.cancel`, with an example of its own, stands before it in the lock file and in the revision of a document that names both.
     Given,
     /// It holds none.
     None,
@@ -335,10 +371,14 @@ fn scenario(more: &Value) -> Value {
     scenario
 }
 
-/// Returns `scenario` read and fitted to `document`, beside a lock file that holds `shop.refund`'s manifest, with an example where `example` says so.
+/// Returns `scenario` read and fitted to `document`, beside a lock file that holds `shop.refund`'s manifest, with its examples and after `shop.cancel`'s where `example` says so.
 #[cfg(test)]
 fn fitted_to(document: &str, example: Example, scenario: &Value) -> Fitted {
-    let lock_file = json!({"lock": 1, "kinds": [refund(example)]}).to_string();
+    let kinds = match example {
+        Example::Given => json!([cancel(), refund(example)]),
+        Example::None => json!([refund(example)]),
+    };
+    let lock_file = json!({"lock": 1, "kinds": kinds}).to_string();
     let fitted: Result<Fitted, NotRead> = read(&scenario.to_string()).and_then(|read| {
         fit(
             read,
