@@ -72,10 +72,10 @@ pub(crate) fn reads() -> [Read; 3] {
     ]
 }
 
-/// Returns what `read` answers with a whole record, numbered 3: the run's own fields, a firing and a token, and the five lists of what this build writes none of, empty; and an update after 3 in which nothing changed, with no run's own fields.
+/// Returns what `read` answers with a whole record, numbered 3: the run's own fields, the firing that succeeded after an attempt that failed, and a token, and the five lists of what this build writes none of, empty; and an update after 3 in which nothing changed, with no run's own fields.
 pub(crate) fn read_replies() -> [ReadReply; 2] {
     let number = NonZeroU64::new(3).unwrap();
-    let [_, succeeded, ..] = record_values::firings();
+    let [_, _, succeeded, ..] = record_values::firings();
     let whole = ReadReply {
         number,
         run: Some(record_values::run(Status::Running, Vec::new())),
