@@ -10,7 +10,7 @@ use jsonc_parser::errors::ParseErrorKind as Kind;
 use crate::scan;
 
 /// Returns the rule and the sentence of a finding where the parser stopped with `kind`: the file
-/// nests past its bound, or is not JSON.
+/// nests past its bound, writes half of a surrogate pair alone in a `\u` escape, or is not JSON.
 pub(crate) fn message(kind: &Kind) -> (Rule, String) {
     let wrong = match kind {
         // The pass refuses a file at the bracket that opens its 257th level, no later than the
