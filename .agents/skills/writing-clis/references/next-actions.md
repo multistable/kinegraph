@@ -8,4 +8,4 @@ A next action is what a caller runs after a line, as it is written. Its form is 
 4. **A found value is one shell word,** in single quotes wherever `sh`, `bash` or `zsh` would read it as more than one (§2). Held by a reader. The census holds it as *next actions run*.
 5. **Each names only options that its leaf takes,** and the server and the space where its leaf asks one (§6). Held by a reader. The census holds it as *next actions run*.
 6. **The most useful comes first,** and each has a one-sentence `description` of what it does. Held by a reader.
-7. **No next action confirms for the caller.** No next action holds `--yes` (§2), and no example of a `destructive` leaf does: it is answered as `unconfirmed`, which says what the leaf would do (§7). Held by a reader. The census holds it as *confirming is deliberate*.
+7. **No next action confirms for the caller.** No next action holds `--yes` (§2). Held by a reader. The census holds it as *confirming is deliberate*.
