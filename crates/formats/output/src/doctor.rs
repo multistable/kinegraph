@@ -244,7 +244,7 @@ impl Check {
     }
 }
 
-/// `doctor`'s result, and the details of `not_ready`: every check of the table, in its order, with how many there are.
+/// `doctor`'s result, and the details of `not_ready`, as this build gives them: every check of the table, in its order, with how many there are. A `not_ready` line of any build of version 1 is read by the line's schema, which takes the check, the outcome and the member that a later build adds (command line §3).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Checks {
     /// How many checks there are.

@@ -29,7 +29,7 @@ impl JsonSchema for Line {
         let _ = generator.subschema_for::<Event>();
         json_schema!({
             "type": "object",
-            "description": "The one JSON object that the program prints for an invocation (command line §2): a result, where `ok` is `true`, or a refusal, where it is `false`.",
+            "description": "The one JSON object that the program prints for an invocation (command line §2): a result, where `ok` is `true`, or a refusal, where it is `false`. Its published schema is the contract of a reader of version 1: it takes what a later build of version 1 may add (command line §3).",
             "properties": {
                 "format_version": {"const": Line::FORMAT_VERSION, "description": "The line's version, which a reader holds to the plain spelling `1` before it reads any other field (command line §3 item 1): `1.0` passes this schema, since a schema compares numbers by their value."},
                 "ok": {"type": "boolean", "description": "Whether the leaf did what it was asked and, where it judges something, found it right."},
