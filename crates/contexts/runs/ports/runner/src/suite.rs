@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite that every runner passes (foundations §3, L13): each of [`cases`] run whole through the runner by a [`Driver`], and held to two clauses, the observations of the run and the order of its commands.
+//! The suite that each runner's tests run (foundations §3, L13): each of [`cases`] run whole through the runner by a [`Driver`], and held to two clauses, the observations of the run and the order of its commands.
 //!
 //! What is compared is what foundations §3 lists, of what this build makes: the run's final status, its error type and its output; each firing's node, tag, phase with the error type of one that failed, active ports and payload, which is what the firing was given (its `config`, record §2.2), after secrets are withheld; each token's node, port, tag and payload, which is what its firing emitted; and the commands with their keys, in order. Messages, their verdicts and receipts join with the change that gives the machine messages. Times and the wording of an error are not compared.
 //!
 //! An id made at random is replaced by the order in which it was first seen. The one that this build makes is the run's own id, which the machine writes first in each key of a command (machine §4): it is written `1` there, so two runs whose ids differ are compared as one. A rehearsal names its run `rehearsal` (scenario §1), and that id is replaced as any run's is.
 //!
-//! The suite holds no clause of a duplicate. L4 is of an arrival, and this build takes none; it comes with the first arrival that a runner can be given twice.
+//! The suite holds no clause of a duplicate. L4 is of an arrival, and this build takes none; it comes with the first arrival that a runner can be given twice. Nor does it hold R2's clause, a write lost at each step (record §8): no runner writes a record through a store yet, and the clause comes with the first that does.
 
 mod case;
 mod cases;

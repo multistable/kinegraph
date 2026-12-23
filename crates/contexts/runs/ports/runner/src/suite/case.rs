@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::Observed;
 
-/// One case of the suite. The run's id, its space and the instant at which it starts are the driver's to choose: none of them is compared.
+/// One case of the suite. The run's id, its space and the instant at which it starts are the driver's to choose: none of them is compared. So no case's document reads `run.id`, `run.revision`, `space` or `now` into a payload or the output, since each is compared as it stands.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Case {
     /// The case's name, which [`super::Broken`] gives.

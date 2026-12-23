@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runner"
-description = "The port by which runs asks a runner to carry out a run that a start wrote, and the suite of cases that every runner passes."
+description = "The port by which runs asks a runner to carry out a run that a start wrote, and the suite of cases that each runner's tests run."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

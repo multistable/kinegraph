@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What runs asks of a runner (foundations §5): to carry out a run whose start was written, and the suite that every runner passes, by which two runners give the same run (foundations §3, L13).
+//! What runs asks of a runner (foundations §5): to carry out a run whose start was written, and the suite that each runner's tests run, by which two runners give the same run (foundations §3, L13).
 //!
 //! A start is written before it is carried out: with its `started`, in one transaction of the server's store, under either runner (local §2, Temporal runner §2). [`Runner::carry_out`] is what follows the write. The local runner and the Temporal runner each implement it, from `processes`, and the host hands runs' application the one that its settings name.
 //!
 //! A start that is not carried out at once is carried out still. Under the local runner its `started` was recorded with the start, and what is recorded is taken (local §2); under the Temporal runner, the runner's look at its runs carries it out (Temporal runner §2, §8). So the start's caller is answered `started` once the start is written, whatever [`Runner::carry_out`] returns.
 //!
-//! Each runner passes [`suite`], the rehearsal among them, which implements no [`Runner`]: the cases of the thin workflow and of two waits, run whole through the runner by a [`Driver`] of the runner's own tests, which give the observations of foundations §3 and the commands in their order. Each runner holds in its own tests what [`suite`] cannot: the local runner its laws J1 to J3 (local §8), and the Temporal runner E1 to E4 (Temporal runner §11).
+//! [`suite`] is what each runner's tests run, the rehearsal's among them, which implements no [`Runner`]: the cases of the thin workflow and of two waits, run whole through the runner by a [`Driver`] of the runner's own tests, which give the observations of foundations §3 and the commands in their order. So far this crate's own tests run it, over the machine's steps with no runner around them; a reader holds that each runner's tests do. Each runner holds in its own tests what [`suite`] cannot: the local runner its laws J1 to J3 (local §8), and the Temporal runner E1 to E4 (Temporal runner §11); R2's clause, a write lost at each step (record §8), is held by neither yet, and joins the suite with the first runner that writes a record through a store.
 
 mod suite;
 
