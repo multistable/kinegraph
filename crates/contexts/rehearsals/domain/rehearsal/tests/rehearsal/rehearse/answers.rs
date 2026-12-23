@@ -119,21 +119,28 @@ fn a_node_is_answered_from_its_example_or_the_rehearsal_stops_unanswered() {
     );
 }
 
-/// What is due soonest goes first, and of two that are due at one instant, the one that was owed first: what a step's commands call for is owed in their order, which is the document's (scenario §4, machine §6).
+/// What is due soonest goes first, and of two that are due at one instant, the one that was owed first: what a step's commands call for is owed in their order, which is the document's, and what an earlier step called for was owed before what a later one calls for (scenario §4, machine §6). Neither the order of the ids nor that of the keys decides.
 ///
-/// Scenario: a start and two waits after it, `a` and `b`, in that order, are rehearsed: with `a` of 60 seconds and `b` of 30, and with both of 60.
+/// Scenario: a start and two waits after it, `b` and then `a`, in that order in the nodes and in the edges, are rehearsed: with `b` of 60 seconds and `a` of 30, and with both of 60. Then a start, `x` of 30 seconds and `y` of 30 after it, and `z` of 60 after the start: `z`, owed at the start, and `y`, owed 30 seconds later, are due at one instant.
 ///
 /// Expected behavior:
-/// - the waits emit in the order `b`, `a` where `b` is sooner, and `a`, `b` where both are due at one instant.
+/// - the waits emit in the order `a`, `b` where `a` is sooner, and `b`, `a` where both are due at one instant;
+/// - `x` emits, then `z`, then `y`, though `y`'s id is the lesser.
 #[test]
 fn what_is_due_soonest_goes_first_and_at_one_instant_what_was_owed_first() {
-    for (name, first) in [("b sooner", "b"), ("both at one instant", "a")] {
+    for (name, order) in [
+        ("a sooner", ["a", "b"].as_slice()),
+        ("both at one instant", ["b", "a"].as_slice()),
+        (
+            "both at one instant, owed apart",
+            ["x", "z", "y"].as_slice(),
+        ),
+    ] {
         let record = record_of(&rehearsed(name).unwrap());
-        let order = (tokens(&record).into_iter())
+        let emitted = (tokens(&record).into_iter())
             .map(|(node, _)| node)
             .filter(|node| node != "start")
             .collect::<Vec<_>>();
-        let second = if first == "a" { "b" } else { "a" };
-        assert_eq!(order, [first, second]);
+        assert_eq!(emitted, order, "{name}");
     }
 }

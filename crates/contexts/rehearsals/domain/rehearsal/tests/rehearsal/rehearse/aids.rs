@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the thin workflow or a document of two waits, beside the manifest of `shop.refund` with an example or none; and readers of what a rehearsal gives.
+//! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the thin workflow, a document of two waits or one of three, beside the manifest of `shop.refund` with an example or none; and readers of what a rehearsal gives.
 
 use kinegraph_rehearsal::{NotRead, NotRehearsed, rehearse};
 use kinegraph_rehearsals::Rehearsed;
@@ -28,7 +28,8 @@ impl Rehearsal {
     pub(super) fn fitted(&self) -> Fitted {
         let document = match self.document {
             Document::Thin => thin(),
-            Document::Waits(a_seconds, b_seconds, guarded) => waits(a_seconds, b_seconds, guarded),
+            Document::Waits(b_seconds, a_seconds, guarded) => waits(b_seconds, a_seconds, guarded),
+            Document::Chained => chained(),
         };
         fitted_to(&document, self.example, &scenario(&self.more))
     }
@@ -39,54 +40,70 @@ impl Rehearsal {
 enum Document {
     /// The thin workflow ([`thin`]).
     Thin,
-    /// A start and two waits after it ([`waits`]).
+    /// A start and two waits after it, `b` and then `a` ([`waits`]).
     Waits(u32, u32, Guarded),
+    /// A start, two waits one after the other, and a third wait after the start ([`chained`]).
+    Chained,
 }
 
 /// Returns every scenario that the rehearsal's tests rehearse, each once.
 #[cfg(test)]
 pub(super) fn suite() -> Vec<Rehearsal> {
-    let thin = |name, example, more| Rehearsal {
+    [ending(), answering(), ordering(), not_carried_out()]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// Returns the scenario named `name` of `document`, beside the manifest of `shop.refund` with an example where `example` says so, with `more`'s members.
+#[cfg(test)]
+fn rehearsal(name: &'static str, document: Document, example: Example, more: Value) -> Rehearsal {
+    Rehearsal {
         name,
-        document: Document::Thin,
+        document,
         example,
         more,
-    };
-    let waits = |name, a_seconds, b_seconds, guarded, more| Rehearsal {
-        name,
-        document: Document::Waits(a_seconds, b_seconds, guarded),
-        example: Example::None,
-        more,
-    };
-    let refund = |name, stand_in| {
-        thin(
-            name,
-            Example::None,
-            json!({"event": {"cents": 500}, "stand_ins": {"refund": stand_in}}),
-        )
-    };
+    }
+}
+
+/// Returns the scenarios of how a run of `thin` ends, or its start is refused.
+#[cfg(test)]
+fn ending() -> Vec<Rehearsal> {
+    let thin = |name, more| rehearsal(name, Document::Thin, Example::None, more);
     vec![
-        thin("small", Example::None, json!({"event": {"cents": 5}})),
+        thin("small", json!({"event": {"cents": 5}})),
         thin(
             "small, at an instant",
-            Example::None,
             json!({"at": "2026-12-21T09:30:00+00:00", "event": {"cents": 5}}),
         ),
         thin(
             "small, expecting completed",
-            Example::None,
             json!({"event": {"cents": 5}, "expect": {"status": "completed"}}),
         ),
         thin(
             "small, expecting failed",
-            Example::None,
             json!({"event": {"cents": 5}, "expect": {"status": "failed"}}),
         ),
         thin(
             "no event, expecting completed",
-            Example::None,
             json!({"expect": {"status": "completed"}}),
         ),
+    ]
+}
+
+/// Returns the scenarios of how `thin`'s `refund` is answered: by its stand-in, its kind's example, or neither.
+#[cfg(test)]
+fn answering() -> Vec<Rehearsal> {
+    let refund = |name, stand_in| {
+        rehearsal(
+            name,
+            Document::Thin,
+            Example::None,
+            json!({"event": {"cents": 500}, "stand_ins": {"refund": stand_in}}),
+        )
+    };
+    let big = json!({"event": {"cents": 500}, "expect": {"status": "failed"}});
+    vec![
         refund(
             "busy, then an output",
             json!({"attempts": [busy(), {"output": {"refund_id": "r1"}}]}),
@@ -96,33 +113,61 @@ pub(super) fn suite() -> Vec<Rehearsal> {
             json!({"attempts": [refused(), busy()]}),
         ),
         refund("an error that the engine makes", json!({"error": made()})),
-        thin(
+        rehearsal(
             "big, with an example, expecting failed",
+            Document::Thin,
             Example::Given,
-            json!({"event": {"cents": 500}, "expect": {"status": "failed"}}),
+            big.clone(),
         ),
-        thin(
+        rehearsal(
             "big, with no example, expecting failed",
+            Document::Thin,
             Example::None,
-            json!({"event": {"cents": 500}, "expect": {"status": "failed"}}),
+            big,
         ),
-        waits("b sooner", 60, 30, Guarded::No, json!({})),
-        waits("both at one instant", 60, 60, Guarded::No, json!({})),
-        waits(
+    ]
+}
+
+/// Returns the scenarios of the order in which what is owed is due.
+#[cfg(test)]
+fn ordering() -> Vec<Rehearsal> {
+    let waits = |name, b_seconds, a_seconds| {
+        rehearsal(
+            name,
+            Document::Waits(b_seconds, a_seconds, Guarded::No),
+            Example::None,
+            json!({}),
+        )
+    };
+    vec![
+        waits("a sooner", 60, 30),
+        waits("both at one instant", 60, 60),
+        rehearsal(
+            "both at one instant, owed apart",
+            Document::Chained,
+            Example::None,
+            json!({}),
+        ),
+    ]
+}
+
+/// Returns the scenarios of what this build does not carry out, and of an expectation of `tokens` that holds no entry.
+#[cfg(test)]
+fn not_carried_out() -> Vec<Rehearsal> {
+    vec![
+        rehearsal(
             "a guard, two arrivals and a token",
-            60,
-            60,
-            Guarded::Yes,
+            Document::Waits(60, 60, Guarded::Yes),
+            Example::None,
             json!({
                 "arrivals": [{"stop": {}}, {"after_seconds": 5, "stop": {}}],
                 "expect": {"tokens": [{"node": "a"}]}
             }),
         ),
-        waits(
+        rehearsal(
             "no token expected",
-            60,
-            60,
-            Guarded::No,
+            Document::Waits(60, 60, Guarded::No),
+            Example::None,
             json!({"expect": {"tokens": []}}),
         ),
     ]
@@ -217,21 +262,21 @@ fn thin() -> String {
     .to_string()
 }
 
-/// Returns the text of a document of a start and two waits after it, `a` of `a_seconds` and `b` of `b_seconds`, in that order, the edge from the start to `b` holding a guard where `guarded` says so, and the output `{"done": true}`.
+/// Returns the text of a document of a start and two waits after it, `b` of `b_seconds` and then `a` of `a_seconds`, in that order in its nodes and in its edges, so that the document's order is not the order of their ids; the edge from the start to `a` holds a guard where `guarded` says so, and the output is `{"done": true}`.
 #[cfg(test)]
-fn waits(a_seconds: u32, b_seconds: u32, guarded: Guarded) -> String {
-    let mut to_b = json!({"from": "start", "to": "b"});
-    if let (Guarded::Yes, Some(edge)) = (guarded, to_b.as_object_mut()) {
+fn waits(b_seconds: u32, a_seconds: u32, guarded: Guarded) -> String {
+    let mut to_a = json!({"from": "start", "to": "a"});
+    if let (Guarded::Yes, Some(edge)) = (guarded, to_a.as_object_mut()) {
         edge.insert("when".to_owned(), json!({"$expr": "true"}));
     }
-    let edges = vec![json!({"from": "start", "to": "a"}), to_b];
+    let edges = vec![json!({"from": "start", "to": "b"}), to_a];
     json!({
         "kinegraph": 1,
         "name": "waits",
         "nodes": [
             {"id": "start", "kind": "on_start@1"},
-            {"id": "a", "kind": "wait@1", "with": {"duration_seconds": a_seconds}},
-            {"id": "b", "kind": "wait@1", "with": {"duration_seconds": b_seconds}}
+            {"id": "b", "kind": "wait@1", "with": {"duration_seconds": b_seconds}},
+            {"id": "a", "kind": "wait@1", "with": {"duration_seconds": a_seconds}}
         ],
         "edges": edges,
         "output": {"done": true}
@@ -248,7 +293,29 @@ enum Example {
     None,
 }
 
-/// Whether the edge from the start to `b` of [`waits`] holds a guard.
+/// Returns the text of a document of a start, the wait `x` of 30 seconds after it and the wait `y` of 30 seconds after `x`, and the wait `z` of 60 seconds after the start, with the output `{"done": true}`. So `z`, owed at the start, and `y`, owed 30 seconds later, are due at one instant, and `y`'s id is the lesser.
+#[cfg(test)]
+fn chained() -> String {
+    json!({
+        "kinegraph": 1,
+        "name": "chained",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "x", "kind": "wait@1", "with": {"duration_seconds": 30}},
+            {"id": "y", "kind": "wait@1", "with": {"duration_seconds": 30}},
+            {"id": "z", "kind": "wait@1", "with": {"duration_seconds": 60}}
+        ],
+        "edges": [
+            {"from": "start", "to": "x"},
+            {"from": "x", "to": "y"},
+            {"from": "start", "to": "z"}
+        ],
+        "output": {"done": true}
+    })
+    .to_string()
+}
+
+/// Whether the edge from the start to `a` of [`waits`] holds a guard.
 #[derive(Clone, Copy)]
 enum Guarded {
     /// It holds the guard `true`.
