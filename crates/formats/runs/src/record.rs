@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as `read` writes one (API §7.1).
 //!
-//! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. The schema of each case refuses a member that only another case holds.
+//! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. The schema of each case refuses a member that only another case holds, by `own_members_only`, so that a run's `"status": "running"` with an `ended_at` does not pass. A member that no case holds is still read past (API §1).
 //!
 //! A run's [`Status`] and a firing's [`Phase`] hold every case that a state's hold (machine §7), so that a record can be written of whatever a state holds; [`WrittenBy`] and [`Open`] hold the cases that this build writes. Each other case is added with what first writes it: of a run's status, `pending`, which a start writes before the run has a state (machine §1), and the endings that a runner writes (record §3), and so `runner` of who wrote it; and of what is open, a called run, an approval, a held firing and a process.
 
@@ -9,11 +9,12 @@ mod firing;
 
 use std::num::NonZeroU64;
 
-use schemars::{JsonSchema, Schema};
+use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use graphs::{Digest, KindAndVersion, Name, WorkflowName};
+use own_members::own_members_only;
 
 use crate::{Edition, Error, Instant, JobKey, RunId, StartKey, Tag, TimerKey, TimerName};
 
@@ -158,33 +159,3 @@ pub struct Token {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(transparent)]
 pub struct TokenId(pub String);
-
-/// Makes the schema of each case of a closed set refuse a member that only another case holds, so that the run's `"status": "running"` with an `ended_at` does not pass. A member that no case holds is still read past (API §1).
-///
-/// It does so for any closed set whose schema is a `oneOf` of its cases, as an enum written under a tag has, and leaves any other schema as it is; so a closed set of another crate of the published language takes it as its schema's transform too.
-pub fn own_members_only(schema: &mut Schema) {
-    let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
-        return;
-    };
-    let members = |case: &Value| -> Vec<String> {
-        (case.get("properties").and_then(Value::as_object))
-            .map_or_default(|properties| properties.keys().cloned().collect())
-    };
-    let every: Vec<Vec<String>> = cases.iter().map(members).collect();
-    for (own, case) in every.iter().zip(cases.iter_mut()) {
-        let Some(case) = case.as_object_mut() else {
-            continue;
-        };
-        let properties = case
-            .entry("properties")
-            .or_insert_with(|| Value::Object(Map::new()));
-        let Some(properties) = properties.as_object_mut() else {
-            continue;
-        };
-        for member in every.iter().flatten() {
-            if !own.contains(member) {
-                properties.insert(member.clone(), Value::Bool(false));
-            }
-        }
-    }
-}

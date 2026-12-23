@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-own-members"
+description = "What makes each case of a schema's `oneOf` refuse a member that only another case states."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# schemars gives the schema that a type's transform is handed, and serde_json the values
+# that the schema is made of.
+[dependencies]
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
+serde_json.workspace = true

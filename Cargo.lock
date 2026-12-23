@@ -782,6 +782,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-own-members"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "schemars",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-pointer"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -834,6 +842,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-own-members",
  "kinegraph-pointer",
  "kinegraph-runs",
  "schemars",
@@ -896,6 +905,7 @@ dependencies = [
  "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-number",
+ "kinegraph-own-members",
  "kinegraph-pointer",
  "proptest",
  "schemars",

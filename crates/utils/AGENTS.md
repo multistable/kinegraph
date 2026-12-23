@@ -9,6 +9,7 @@
 - **A bracket or a brace opens a level of nesting only outside texts in double quotes,** inside which a backslash escapes the byte after it; a closing bracket or brace closes one level, whichever opened it. Held by `what_stands_inside_a_text_opens_nothing`, `a_closed_level_is_counted_no_more` and `a_level_past_the_bound_is_found_where_it_opens`.
 - **How deep what is read may nest is stated once, `nesting::DEEPEST`, which cites its page (bounds §1);** a reader gives it, never a number of its own, as the check and the reader of a request's body do. Held, for the number, by `a_body_nests_no_deeper_than_256` and `a_file_nested_as_deep_as_the_bound_is_parsed`; that each of the two gives `DEEPEST` and no number of its own, and the citation, by a reader.
 - **A double is made a JSON number in one place, `crates/utils/number`, by types §2.6:** whole where it has no fraction and its magnitude is at most 2^53, `-0` as `0`, else the double, and none where it is not finite; the check's parse, `jsonata`'s values, literals and path indexes, and the seconds between two instants of the runs format each read it, and no other arithmetic enters the crate. Held, for the rule, by `a_double_with_no_fraction_within_2_53_is_a_whole_number`, `a_double_with_a_fraction_or_past_2_53_is_the_double_itself` and `a_double_that_is_not_finite_is_no_json_number`; that it is written once and read by those five, by a reader.
+- **`own_members_only` makes each case of a schema's `oneOf` refuse a member that only another case states, and changes nothing else:** it gives each case `false` for each member that another case states and it does not; a case's own members, a member that the cases share, a member that no case states and a schema with no `oneOf` are left as they are; and applied twice it gives what once gives. Held by `each_case_refuses_a_member_that_only_another_case_states`, `a_member_that_both_cases_state_is_left`, `a_schema_with_no_list_of_cases_is_left_as_it_is`, `a_case_with_no_properties_gains_them_and_one_that_is_no_object_is_left` and `applied_twice_it_gives_what_once_gives`.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 
 ## Map
@@ -19,6 +20,7 @@
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds.
 - `crates/utils/nesting`: how deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes; and `DEEPEST`, the bound on how deep what is read may nest.
 - `crates/utils/number`: what a double is as a JSON number, by types §2.6: whole where it has no fraction and its magnitude is at most 2^53, else the double, and none where it is not finite.
+- `crates/utils/own-members`: what makes each case of a schema's `oneOf` refuse a member that only another case states.
 - `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text (or leniently, as a JSON Schema package writes a reference's target), and read back as its steps.
 - [`crates/utils/sqlite`](sqlite/AGENTS.md): the one crate that names SQLite's library: a database opened on a file or in memory with its settings read back, its version, the moves that take it forward, and its two transactions.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
@@ -34,6 +36,10 @@ Owns, each in RFC 6901's sense:
 Owns, in JSON's sense:
 
 - **found**: the kind of value at a position: one of JSON's six, or `missing` where no value stands. Its words are the names that JSON Schema gives the six types.
+
+Owns, in JSON Schema's sense:
+
+- **case**, of a `oneOf`: one of the schemas that it lists. A case **states** a member where its `properties` name it.
 
 Reads **nests**, of a value, as the [bounds](../../docs/spec/bounds.md) page defines it, and counts it in JSON's bytes outside texts in double quotes.
 
@@ -51,4 +57,5 @@ cargo test --package kinegraph-number   # the checks of a double as a JSON numbe
 cargo test --package kinegraph-found    # the checks of a kind found
 cargo test --package kinegraph-pointer  # the checks of a pointer
 cargo test --package kinegraph-nesting  # the checks of nesting
+cargo test --package kinegraph-own-members  # the checks of a oneOf's own members
 ```
