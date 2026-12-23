@@ -3,8 +3,9 @@
 //! its place in the document's `nodes`, which is its place in [`Graph::nodes`](super::Graph::nodes);
 //! a field of its configuration, a transform's value and a case's guard within it; and the
 //! document's output. An expression that the graph gives carries no place, so the check's
-//! judging and the machine each build a position here, and a finding and a failure at one value
-//! point at one place. A field's name is written as RFC 6901 writes a token; a position inside
+//! reads and the machine each build a position here, and a finding of a read and a failure at
+//! one value point at one place. A node's own guard is the node's position with `when`: only
+//! the reads point at it, since the machine names the node. A field's name is written as RFC 6901 writes a token; a position inside
 //! a value is built from the value's by its form.
 
 use pointer::Pointer;

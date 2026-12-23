@@ -100,7 +100,8 @@
 //! [`NODE_FIELDS`] and [`RUN_FIELDS`] state once the fields at which a node is read and the keys
 //! of the run, in document §4's order, by which the check judges a read and the machine builds
 //! what a run's expressions read, and [`positions`] where each value of a graph stands in its
-//! document, by which the check's findings and the machine's failures point at it.
+//! document, by which the check's findings of reads and the machine's failures point at it; the
+//! check's other findings point where it read each value.
 
 mod attempts;
 mod check;
