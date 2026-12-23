@@ -6,14 +6,11 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use check::{Choice, DurationSeconds, Effect, Formed, Graph, Guard, Shape};
+use check::{Choice, DurationSeconds, Effect, Formed, Graph, Guard, Shape, positions};
 use graphs::{Exhausted, Name};
 use pointer::Pointer;
 
-use crate::values::configuration::configuration_position;
-use crate::values::guard::case_position;
 use crate::values::reading::{Reader, readable, unread, unread_path};
-use crate::values::{output, transform_value};
 
 /// Why an occurrence was not applied (machine §1). A later build, which takes occurrences that this one does not carry out, adds a case for one that reaches a run that has not ended; this build takes no such occurrence.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -152,7 +149,7 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
         match node.shape() {
             Shape::Trigger(trigger) => {
                 if let Some(mapping) = trigger.input_mapping() {
-                    let at = configuration_position(place, "input_mapping");
+                    let at = positions::field(place, "input_mapping");
                     things.extend(formed_things(graph, mapping, &at, Reader::Mapping));
                 }
             }
@@ -160,7 +157,7 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
                 things.extend(formed_things(
                     graph,
                     transform.value(),
-                    &transform_value(place),
+                    &positions::transform_value(place),
                     Reader::Node(id),
                 ));
                 if transform.value_schema().is_some() {
@@ -191,7 +188,12 @@ pub(crate) fn carried_out(graph: &Graph) -> Result<(), NotApplied> {
         }
     }
     if let Some(formed) = graph.output() {
-        things.extend(formed_things(graph, formed, &output(), Reader::Output));
+        things.extend(formed_things(
+            graph,
+            formed,
+            &positions::output(),
+            Reader::Output,
+        ));
     }
     if things.is_empty() {
         Ok(())
@@ -212,7 +214,7 @@ fn choice_things(graph: &Graph, place: usize, id: &Name, choice: &Choice) -> Vec
                     .find_map(|path| unread_path(path, reader, &nodes)),
             }?;
             Some(NotCarriedOut::Source {
-                position: case_position(place, index),
+                position: positions::case_guard(place, index),
                 source,
             })
         })
@@ -223,7 +225,7 @@ fn choice_things(graph: &Graph, place: usize, id: &Name, choice: &Choice) -> Vec
 fn effect_things(graph: &Graph, place: usize, id: &Name, effect: &Effect) -> Vec<NotCarriedOut> {
     let mut things: Vec<NotCarriedOut> = (effect.configuration().iter())
         .flat_map(|(field, formed)| {
-            let at = configuration_position(place, field);
+            let at = positions::field(place, field);
             formed_things(graph, formed, &at, Reader::Node(id))
         })
         .collect();

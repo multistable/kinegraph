@@ -27,6 +27,14 @@ pub struct Bounds {
     pub depth: usize,
 }
 
+/// The bounds that the crate's own checks hold a text to: 8,192 code points, and a tree 64
+/// deep.
+#[cfg(test)]
+pub(crate) const BOUNDS: Bounds = Bounds {
+    characters: 8_192,
+    depth: 64,
+};
+
 /// Returns how deep `node` is, but never more than one past `room`, which is all that a
 /// caller asks of a tree deeper than it may be: so a tree is never walked further down
 /// than `room`, however deep it goes.
