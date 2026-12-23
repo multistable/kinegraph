@@ -11,7 +11,7 @@ Before review, walk the leaf through each check by hand, as a reader holds them:
 5. **Told apart:** its description is one sentence that no other leaf shares.
 6. **Permissions:** a leaf that asks a server declares the permissions of its calls, each one that principals §3 names.
 7. **Closed input:** with standard input closed and no terminal, it does not wait.
-8. **Budgets:** the tree keeps within the first words and leaves that §8 allows; the description stays short; each line keeps its bound.
+8. **Budgets:** the tree keeps within the first words and leaves that §8 allows; the description keeps within 200 characters; each line keeps its bound.
 9. **Reasons answer:** each reason that it lists has `answers` and a fix.
 10. **Confirming is deliberate:** a refusal for want of `--yes` holds no next action with `--yes`.
 11. **Effects are declared:** an option that writes, on a leaf whose effect is `read`, declares its own effect.

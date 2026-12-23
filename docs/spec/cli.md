@@ -372,9 +372,9 @@ Each law names what holds it.
 | **next actions run** | a next action that the reader of words refuses, or that names an option that its leaf lacks (§5) |
 | **lists are bounded** | a leaf that answers a list and takes no `--limit` (§10) |
 | **told apart** | two leaves whose descriptions are the same but for their paths; a description that is not one sentence (§7) |
-| **permissions** | a leaf that asks a server and declares no permission; a permission that the principals page lacks (§7) |
+| **permissions** | a leaf whose `permissions` are not those that the API page states for its calls; a permission that the principals page lacks (§7) |
 | **closed input** | a leaf that waits when standard input is closed and no terminal is there (§1) |
-| **budgets** | more first words or leaves than §8 bounds; a leaf's description past about 50 tokens; a line past its bound (§10) |
+| **budgets** | more first words or leaves than §8 bounds; a leaf's description longer than 200 characters; a line past its bound (§10) |
 | **reasons answer** | a reason with no `answers` or no fix (§2) |
 | **confirming is deliberate** | a refusal for want of `--yes` with a next action that holds `--yes` (§7) |
 | **effects are declared** | an option that writes, on a leaf whose effect is `read`, and that states no effect of its own (§7) |
