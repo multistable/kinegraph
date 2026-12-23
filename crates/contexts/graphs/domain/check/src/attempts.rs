@@ -5,11 +5,11 @@
 
 use std::num::NonZeroU32;
 
-use graphs::Exhausted;
 use graphs::bounds::{
     ATTEMPTS_LEFT_OUT, FACTOR_LEFT_OUT, FIRST_SECONDS_LEFT_OUT, HOLD_SECONDS_LEFT_OUT,
     LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, TIMEOUT_SECONDS_LEFT_OUT,
 };
+use graphs::{Exhausted, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -30,6 +30,9 @@ const RETRY: [&str; 6] = [
 /// Returns whether a value is of a field's form.
 type Fits = fn(&Value) -> bool;
 
+/// Returns the rule of a value that a field refuses.
+type Refusing = fn(&Value) -> Rule;
+
 /// Judges what `retry` holds, at `at`: any of its six fields, and each of five of them of its
 /// form (document §2). Returns it where it is an object, so that its caller judges
 /// `non_retryable_error_types`, which a node and a manifest are held to apart.
@@ -45,21 +48,24 @@ pub(crate) fn retry<'v>(
         grouped(LEAST_HOLD_SECONDS),
         grouped(MOST_HOLD_SECONDS)
     );
-    let forms: [(&str, Fits, &str); 4] = [
+    let forms: [(&str, Fits, &str, Refusing); 4] = [
         (
             "attempts",
             |value| whole(value, 1.0, f64::from(u32::MAX)),
             attempts.as_str(),
+            whole_refused,
         ),
         (
             "first_seconds",
             |value| at_least(value, 0.0),
             "a number of 0 or more",
+            number_refused,
         ),
         (
             "factor",
             |value| at_least(value, 1.0),
             "a number of 1 or more",
+            number_refused,
         ),
         (
             "hold_seconds",
@@ -71,13 +77,14 @@ pub(crate) fn retry<'v>(
                 )
             },
             hold.as_str(),
+            whole_refused,
         ),
     ];
-    for (field, fits, form) in forms {
-        if retry.get(field).is_some_and(|value| !fits(value)) {
+    for (field, fits, form, refusing) in forms {
+        if let Some(value) = retry.get(field).filter(|value| !fits(value)) {
             let quoted = Value::from(field);
             let message = format!("{quoted} is {form}, and this value is not one.");
-            findings.add(at.key(field), message);
+            findings.add(at.key(field), refusing(value), message);
         }
     }
     let exhausted = Exhausted::ALL.map(|exhausted| (exhausted.word(), exhausted));
@@ -94,7 +101,7 @@ pub(crate) fn timeout(findings: &mut Findings, at: &Pointer, timeout: &Value) {
              one.",
             grouped(u32::MAX)
         );
-        findings.add(at.clone(), message);
+        findings.add(at.clone(), whole_refused(timeout), message);
     }
 }
 
@@ -103,6 +110,27 @@ pub(crate) fn whole(value: &Value, least: f64, most: f64) -> bool {
     value
         .as_f64()
         .is_some_and(|number| number.fract() == 0.0 && (least..=most).contains(&number))
+}
+
+/// Returns the rule of `value`, which a field of whole numbers within bounds refuses: out of its
+/// bounds where it is a whole number, and of another form where it is none.
+pub(crate) fn whole_refused(value: &Value) -> Rule {
+    let whole = value.as_f64().is_some_and(|number| number.fract() == 0.0);
+    if whole {
+        Rule::OutOfBounds
+    } else {
+        Rule::WrongForm
+    }
+}
+
+/// Returns the rule of `value`, which a field of numbers from a least one refuses: out of its
+/// bounds where it is a number, and of another form where it is none.
+fn number_refused(value: &Value) -> Rule {
+    if value.is_number() {
+        Rule::OutOfBounds
+    } else {
+        Rule::WrongForm
+    }
 }
 
 /// Returns whether `value` is a number of `least` or more, compared as a double.

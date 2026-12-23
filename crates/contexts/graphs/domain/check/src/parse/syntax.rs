@@ -3,18 +3,20 @@
 //! parser stops so. Every kind is matched by its name, so a kind that a later parser adds stops
 //! the build here, and no finding ever says what the parser would.
 
+use graphs::Rule;
 use jsonc_parser::ParseStringErrorKind as Text;
 use jsonc_parser::errors::ParseErrorKind as Kind;
 
 use crate::scan;
 
-/// Returns the sentence of a finding where the parser stopped with `kind`.
-pub(crate) fn message(kind: &Kind) -> String {
+/// Returns the rule and the sentence of a finding where the parser stopped with `kind`: the file
+/// nests past its bound, or is not JSON.
+pub(crate) fn message(kind: &Kind) -> (Rule, String) {
     let wrong = match kind {
         // The pass refuses a file at the bracket that opens its 257th level, no later than the
         // place where the parser meets its own bound of 512, so the parser's bound never
         // decides; were it to, the file nests past the bound all the same.
-        Kind::NestingDepthExceeded => return scan::too_deep(),
+        Kind::NestingDepthExceeded => return (Rule::OutOfBounds, scan::too_deep()),
         Kind::BareDecimalPointNumbersNotAllowed => {
             "a number has no digit before or after its decimal point"
         }
@@ -45,9 +47,9 @@ pub(crate) fn message(kind: &Kind) -> String {
         // RFC 8259's grammar writes such an escape, so the file is not said to be other than
         // JSON: it is refused as `serde_json` refuses it, since no Unicode text can hold it.
         Kind::String(Text::InvalidUnicodeEscapeSequence(_)) => {
-            return "A text in the file holds a \\u escape that writes half of a surrogate pair \
-                    alone, which no Unicode text can hold."
-                .to_owned();
+            let message = "A text in the file holds a \\u escape that writes half of a surrogate \
+                           pair alone, which no Unicode text can hold.";
+            return (Rule::NotJson, message.to_owned());
         }
         Kind::String(Text::UnterminatedStringLiteral) => "a text has no closing double quote",
         Kind::TrailingCommasNotAllowed => "a comma follows the last item of a list or an object",
@@ -69,5 +71,5 @@ pub(crate) fn message(kind: &Kind) -> String {
         Kind::UnterminatedCommentBlock => "a comment is never closed, and JSON has no comments",
         Kind::UnterminatedObject => "an object is never closed",
     };
-    format!("The file is not JSON: {wrong}.")
+    (Rule::NotJson, format!("The file is not JSON: {wrong}."))
 }

@@ -3,6 +3,7 @@
 //! point at as the file writes them, and then by message as text (types §3), whichever judgment
 //! made each first.
 
+use graphs::Rule;
 use kinegraph_check::{LockFile, check, parse};
 
 use crate::parsing::{FILE, finding};
@@ -29,13 +30,14 @@ fn a_document_s_findings_stand_as_the_file_writes_them() {
     let entered = "No edge enters this node, and every node but a trigger and a receive has one.";
     let cases = "The configuration of a switch states \"cases\", and this one does not.";
     let expected = [
-        finding("/nodes/1", 4, 3, entered),
-        finding("/nodes/1", 4, 3, cases),
-        finding("/nodes/2", 5, 3, entered),
+        finding("/nodes/1", 4, 3, Rule::NoInEdge, entered),
+        finding("/nodes/1", 4, 3, Rule::FieldNotStated, cases),
+        finding("/nodes/2", 5, 3, Rule::NoInEdge, entered),
         finding(
             "/edges/0/to",
             8,
             21,
+            Rule::UnknownReference,
             "The document holds no node \"nowhere\".",
         ),
     ];

@@ -25,7 +25,9 @@
 //! form writes it (types §2.6).
 //!
 //! A finding says where it is: `at`, a JSON Pointer, and, where the text is a file's, the file,
-//! the line and the column, each counted from 1 and the column in code points (types §3). A
+//! the line and the column, each counted from 1 and the column in code points; and what it found,
+//! its rule, one of `graphs::Rule` (types §3). Where one sentence serves a value of another form
+//! and one outside its bounds, the value chooses the rule. A
 //! member of an object is written at its key, and any other value where it starts. Findings
 //! stand in the order of the text, and of two at one key, the key's before its number's.
 //! The check opens no file: it is given the text and the file's name.

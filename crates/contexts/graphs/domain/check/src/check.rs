@@ -5,7 +5,9 @@
 use std::collections::BTreeMap;
 
 use graphs::bounds::MOST_LABEL_CHARACTERS;
-use graphs::{Finding, Join, KindAndVersion, KindName, KindVersion, Name, OnError, WorkflowName};
+use graphs::{
+    Finding, Join, KindAndVersion, KindName, KindVersion, Name, OnError, Rule, WorkflowName,
+};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -144,7 +146,11 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
         .ok();
     if version.is_some_and(|version| version.as_f64() != Some(1.0)) {
         let message = "This format is at version 1, and the document states another.";
-        findings.add(at.key("kinegraph"), message.to_owned());
+        findings.add(
+            at.key("kinegraph"),
+            Rule::WrongFormatVersion,
+            message.to_owned(),
+        );
     }
     let name = findings
         .required(&at, document, Object::Document, "name")
@@ -169,21 +175,20 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
     });
     if nodes.as_ref().is_some_and(Vec::is_empty) {
         let message = "A document holds at least one node, and this list holds none.";
-        findings.add(at.key("nodes"), message.to_owned());
+        findings.add(at.key("nodes"), Rule::OutOfBounds, message.to_owned());
     }
     let edges = document.get("edges").map_or(Some(Vec::new()), |edges| {
         list(findings, &at.key("edges"), edges, edge)
     });
     if let Some(messages) = document.get("messages") {
         let at = at.key("messages");
-        match messages.as_array().map(Vec::is_empty) {
-            Some(true) => {}
-            Some(false) => {
-                findings.add(at, "This build does not check \"messages\".".to_owned());
-            }
-            None => {
-                findings.add(at, NOT_A_LIST.to_owned());
-            }
+        let found = match messages.as_array().map(Vec::is_empty) {
+            Some(true) => None,
+            Some(false) => Some((Rule::NotChecked, "This build does not check \"messages\".")),
+            None => Some((Rule::WrongForm, NOT_A_LIST)),
+        };
+        if let Some((rule, message)) = found {
+            findings.add(at, rule, message.to_owned());
         }
     }
     let output = optional(findings, &at, document, "output", forms::value);
@@ -222,7 +227,7 @@ pub(crate) fn list<T>(
     read: impl Fn(&mut Findings, &Pointer, &Value) -> T,
 ) -> Option<Vec<T>> {
     let Some(items) = value.as_array() else {
-        findings.add(at.clone(), NOT_A_LIST.to_owned());
+        findings.add(at.clone(), Rule::WrongForm, NOT_A_LIST.to_owned());
         return None;
     };
     let items = items.iter().enumerate();
@@ -239,24 +244,27 @@ fn workflow_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option
     if name.is_none() {
         let message = "This is not a workflow's name, which is groups of lower-case letters and \
                        digits joined by single hyphens.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::NotAName, message.to_owned());
     }
     name
 }
 
 /// Judges what a node, `object` at `at`, says of itself for a reader: its label, text of
-/// [`MOST_LABEL_CHARACTERS`] characters at most, and its description, text.
+/// [`MOST_LABEL_CHARACTERS`] characters at most, out of its bounds where it is longer and of
+/// another form where it is no text, and its description, text.
 fn described(findings: &mut Findings, at: &Pointer, object: &Map<String, Value>) {
     if let Some(label) = object.get("label") {
-        let label = label
-            .as_str()
-            .filter(|label| label.chars().count() <= MOST_LABEL_CHARACTERS);
-        if label.is_none() {
+        let rule = match label.as_str() {
+            Some(text) if text.chars().count() <= MOST_LABEL_CHARACTERS => None,
+            Some(_) => Some(Rule::OutOfBounds),
+            None => Some(Rule::WrongForm),
+        };
+        if let Some(rule) = rule {
             let message = format!(
                 "A label is text of {} characters at most, and this value is not.",
                 grouped(MOST_LABEL_CHARACTERS)
             );
-            findings.add(at.key("label"), message);
+            findings.add(at.key("label"), rule, message);
         }
     }
     if let Some(description) = object.get("description") {
@@ -307,7 +315,7 @@ fn node(findings: &mut Findings, at: &Pointer, value: &Value, lock_file: &LockFi
         ),
         Carried::Unchecked => {
             let message = format!("This build does not check {written}.");
-            findings.add(at.key("kind"), message);
+            findings.add(at.key("kind"), Rule::NotChecked, message);
             return read;
         }
         Carried::Manifested => {
@@ -359,14 +367,14 @@ fn of_effect(
             "The lock file holds no manifest of {written}, which the check needs of a kind with a \
              namespace: add the manifest that the kind's code gives to the lock file."
         );
-        findings.add(at.key("kind"), message);
+        findings.add(at.key("kind"), Rule::NoManifest, message);
         return None;
     };
     match manifest.shape() {
         Written::Effect => {}
         Written::Process | Written::Trigger => {
             let message = format!("This build does not check {written}.");
-            findings.add(at.key("kind"), message);
+            findings.add(at.key("kind"), Rule::NotChecked, message);
             return None;
         }
     }
@@ -392,12 +400,12 @@ fn of_core(
         let message = format!(
             "A node of {written} takes no {quoted}, since its kind's work is not done in attempts."
         );
-        findings.add(at.key(field), message);
+        findings.add(at.key(field), Rule::FieldNotTaken, message);
     }
     if object.contains_key("connection") {
         let message =
             format!("A node of {written} takes no \"connection\", since its kind acts under none.");
-        findings.add(at.key("connection"), message);
+        findings.add(at.key("connection"), Rule::FieldNotTaken, message);
     }
     let empty = Value::Object(Map::new());
     match object.get("with") {
@@ -417,7 +425,7 @@ fn kind_of(
     let Some((kind, version)) = names::kind_and_version(value) else {
         let message = "This is not a kind and its version, written `name@version` in letters, \
                        digits, `_`, `.` and `-`.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::NotAName, message.to_owned());
         return None;
     };
     let Some(carried) = carried(&kind, &version) else {
@@ -426,7 +434,7 @@ fn kind_of(
             "kinegraph carries no kind {quoted}, and a kind with no namespace is one of its own, \
              at version 1."
         );
-        findings.add(at.clone(), message);
+        findings.add(at.clone(), Rule::UnknownReference, message);
         return None;
     };
     Some((kind, version, carried))

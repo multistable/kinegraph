@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An object names each key once (document §7): each key named again is a finding at the key that names it again.
 
-use graphs::{Finding, Location};
+use graphs::{Finding, Location, Rule};
 use pointer::Pointer;
 
 use crate::parsing::{FILE, finding, refused};
@@ -22,7 +22,10 @@ fn again(written: &str) -> String {
 #[test]
 fn a_key_named_a_second_time_is_refused_at_the_second() {
     let text = "{\"a\": 1,\n \"b\": 2,\n \"a\": 3}";
-    assert_eq!(refused(text), [finding("/a", 3, 2, &again("\"a\""))]);
+    assert_eq!(
+        refused(text),
+        [finding("/a", 3, 2, Rule::StatedTwice, &again("\"a\""))]
+    );
 }
 
 /// Each key named again is a finding, at whatever depth, in the order of the text.
@@ -37,9 +40,9 @@ fn each_key_named_again_is_a_finding_in_the_order_of_the_text() {
     assert_eq!(
         refused(text),
         [
-            finding("/list/0/y", 1, 20, &again("\"y\"")),
-            finding("/x", 1, 38, &again("\"x\"")),
-            finding("/x", 1, 46, &again("\"x\"")),
+            finding("/list/0/y", 1, 20, Rule::StatedTwice, &again("\"y\"")),
+            finding("/x", 1, 38, Rule::StatedTwice, &again("\"x\"")),
+            finding("/x", 1, 46, Rule::StatedTwice, &again("\"x\"")),
         ]
     );
 }
@@ -53,7 +56,10 @@ fn each_key_named_again_is_a_finding_in_the_order_of_the_text() {
 #[test]
 fn keys_that_differ_only_in_escapes_are_one_key() {
     let text = r#"{"a": 1, "\u0061": 2}"#;
-    assert_eq!(refused(text), [finding("/a", 1, 10, &again("\"a\""))]);
+    assert_eq!(
+        refused(text),
+        [finding("/a", 1, 10, Rule::StatedTwice, &again("\"a\""))]
+    );
 }
 
 /// A finding's pointer escapes the key that it names, as RFC 6901 writes it.
@@ -73,6 +79,7 @@ fn a_finding_s_pointer_escapes_its_key() {
             line: 1,
             column: 11,
         }),
+        rule: Rule::StatedTwice,
         message: again("\"~/\""),
     };
     assert_eq!(refused(r#"{"~/": 1, "~/": 2}"#), [expected]);

@@ -4,7 +4,7 @@
 //! fields, each of which adds a finding where a field is not of its form, and refuses it (document
 //! §7, 1; manifest §7, 1).
 
-use graphs::{Finding, Name};
+use graphs::{Finding, Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -15,10 +15,10 @@ use crate::parse::Parsed;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Refused(());
 
-/// What the check has found wrong in a document so far: where, and in one sentence what.
+/// What the check has found wrong in a document so far: where, by which rule, and in one sentence what.
 #[derive(Debug, Default)]
 pub(crate) struct Findings {
-    found: Vec<(Pointer, String)>,
+    found: Vec<(Pointer, Rule, String)>,
 }
 
 /// An object of a document, as its findings name it.
@@ -77,16 +77,16 @@ impl Object {
 }
 
 impl Findings {
-    /// Adds a finding of the value at `at`, and returns the refusal that it makes.
-    pub(crate) fn add(&mut self, at: Pointer, message: String) -> Refused {
-        self.found.push((at, message));
+    /// Adds a finding of the value at `at`, by `rule`, and returns the refusal that it makes.
+    pub(crate) fn add(&mut self, at: Pointer, rule: Rule, message: String) -> Refused {
+        self.found.push((at, rule, message));
         Refused(())
     }
 
     /// Returns whether something has been found at `at`, or inside the value there.
     pub(crate) fn within(&self, at: &Pointer) -> bool {
         let inside = format!("{}/", at.as_str());
-        (self.found.iter()).any(|(place, _)| place == at || place.as_str().starts_with(&inside))
+        (self.found.iter()).any(|(place, _, _)| place == at || place.as_str().starts_with(&inside))
     }
 
     /// Returns whether nothing has been found.
@@ -101,15 +101,20 @@ impl Findings {
         let mut found: Vec<_> = self
             .found
             .into_iter()
-            .map(|(at, message)| (parsed.written(&at), at, message))
+            .map(|(at, rule, message)| (parsed.written(&at), at, rule, message))
             .collect();
-        found.sort_by(|(one, _, first), (other, _, second)| (one, first).cmp(&(other, second)));
-        found.dedup_by(|(_, at, message), (_, before, said)| at == before && message == said);
+        found.sort_by(|(one, _, _, first), (other, _, _, second)| {
+            (one, first).cmp(&(other, second))
+        });
+        found.dedup_by(|(_, at, rule, message), (_, before, ruled, said)| {
+            at == before && rule == ruled && message == said
+        });
         found
             .into_iter()
-            .map(|(_, at, message)| Finding {
+            .map(|(_, at, rule, message)| Finding {
                 location: parsed.location(&at),
                 at,
+                rule,
                 message,
             })
             .collect()
@@ -127,7 +132,7 @@ impl Findings {
         let Some(object) = value.as_object() else {
             let named = what.named();
             let message = format!("{named} is an object, and this value is not one.");
-            return Err(self.add(at.clone(), message));
+            return Err(self.add(at.clone(), Rule::WrongForm, message));
         };
         self.takes(at, object, what, takes);
         Ok(object)
@@ -144,7 +149,8 @@ impl Findings {
         for key in object.keys().filter(|key| !takes.contains(&key.as_str())) {
             let named = what.named();
             let quoted = Value::from(key.as_str());
-            self.add(at.key(key), format!("{named} takes no field {quoted}."));
+            let message = format!("{named} takes no field {quoted}.");
+            self.add(at.key(key), Rule::FieldNotTaken, message);
         }
     }
 
@@ -161,7 +167,7 @@ impl Findings {
             let named = what.named();
             let quoted = Value::from(key);
             let message = format!("{named} states {quoted}, and this one does not.");
-            self.add(at.clone(), message)
+            self.add(at.clone(), Rule::FieldNotStated, message)
         })
     }
 
@@ -169,7 +175,7 @@ impl Findings {
     pub(crate) fn text<'v>(&mut self, at: &Pointer, value: &'v Value) -> Result<&'v str, Refused> {
         value.as_str().ok_or_else(|| {
             let message = "This field holds text, and this value is not text.";
-            self.add(at.clone(), message.to_owned())
+            self.add(at.clone(), Rule::WrongForm, message.to_owned())
         })
     }
 
@@ -183,7 +189,7 @@ impl Findings {
         value.as_object().cloned().ok_or_else(|| {
             let message =
                 "This field holds a schema, which is an object, and this value is not one.";
-            self.add(at.clone(), message.to_owned())
+            self.add(at.clone(), Rule::WrongForm, message.to_owned())
         })
     }
 
@@ -193,7 +199,7 @@ impl Findings {
         (value.as_str().and_then(Name::written)).ok_or_else(|| {
             let message =
                 "This is not a name, which is one or more of letters, digits, `_` and `-`.";
-            self.add(at.clone(), message.to_owned())
+            self.add(at.clone(), Rule::NotAName, message.to_owned())
         })
     }
 
@@ -244,7 +250,7 @@ impl Findings {
             let quoted = Value::from(key);
             let listed = listed.join(", ");
             let message = format!("{quoted} is one of {listed}, and this value is none of them.");
-            self.add(at.clone(), message)
+            self.add(at.clone(), Rule::NotOneOf, message)
         })
     }
 }

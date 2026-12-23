@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the types write: the JSON of a file, with what is not given left out.
 
-use kinegraph_graphs::{Finding, Location, LockFile, One};
+use kinegraph_graphs::{Finding, Location, LockFile, One, Rule};
 use pointer::Pointer;
 use serde_json::{Value, json};
 
@@ -260,12 +260,12 @@ fn a_manifest_with_every_field_given_writes_each_by_its_name() {
     );
 }
 
-/// A finding writes where it is and what is wrong, and its place in a file beside them where it has one.
+/// A finding writes where it is, by which rule and what is wrong, and its place in a file beside them where it has one.
 ///
 /// Scenario: a finding at a key holding `/` and `~`, below `nodes`, is written as JSON, with no place in a file, and then with one.
 ///
 /// Expected behavior:
-/// - with no place, it is `at`, the pointer as RFC 6901 writes it, and `message`, and nothing else;
+/// - with no place, it is `at`, the pointer as RFC 6901 writes it, `rule`, the rule's name, and `message`, and nothing else;
 /// - with one, `file`, `line` and `column` stand beside them, and nothing else.
 #[test]
 fn a_finding_writes_where_it_is_and_what_is_wrong() {
@@ -273,6 +273,7 @@ fn a_finding_writes_where_it_is_and_what_is_wrong() {
     let mut finding = Finding {
         at: Pointer::root().key("nodes").index(0).key("a/b~c"),
         location: None,
+        rule: Rule::FieldNotStated,
         message: message.to_owned(),
     };
     let unplaced = written(&finding);
@@ -284,10 +285,10 @@ fn a_finding_writes_where_it_is_and_what_is_wrong() {
 
     assert_eq!(
         unplaced,
-        json!({"at": "/nodes/0/a~1b~0c", "message": message})
+        json!({"at": "/nodes/0/a~1b~0c", "rule": "field_not_stated", "message": message})
     );
     assert_eq!(
         written(&finding),
-        json!({"at": "/nodes/0/a~1b~0c", "file": "flows/refund.json", "line": 3, "column": 7, "message": message})
+        json!({"at": "/nodes/0/a~1b~0c", "file": "flows/refund.json", "line": 3, "column": 7, "rule": "field_not_stated", "message": message})
     );
 }

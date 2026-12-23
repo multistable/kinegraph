@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A file is JSON as RFC 8259 writes it, and no more: each allowance of the parser is refused, in a sentence of ours, where it is written.
 
+use graphs::Rule;
 use kinegraph_check::parse;
 use serde_json::json;
 
@@ -61,7 +62,11 @@ fn each_allowance_beyond_json_is_refused_where_it_is_written() {
     ];
     for (text, column, wrong) in cases {
         let message = format!("The file is not JSON: {wrong}.");
-        assert_eq!(refused(text), [finding("", 1, column, &message)], "{text}");
+        assert_eq!(
+            refused(text),
+            [finding("", 1, column, Rule::NotJson, &message)],
+            "{text}"
+        );
     }
 }
 
@@ -95,7 +100,11 @@ fn what_stands_out_of_its_place_is_told_as_it_stands() {
     ];
     for (text, column, wrong) in cases {
         let message = format!("The file is not JSON: {wrong}.");
-        assert_eq!(refused(text), [finding("", 1, column, &message)], "{text}");
+        assert_eq!(
+            refused(text),
+            [finding("", 1, column, Rule::NotJson, &message)],
+            "{text}"
+        );
     }
 }
 
@@ -142,7 +151,11 @@ fn each_other_kind_of_error_is_told_in_its_own_sentence() {
     ];
     for (text, column, wrong) in cases {
         let message = format!("The file is not JSON: {wrong}.");
-        assert_eq!(refused(text), [finding("", 1, column, &message)], "{text}");
+        assert_eq!(
+            refused(text),
+            [finding("", 1, column, Rule::NotJson, &message)],
+            "{text}"
+        );
     }
 }
 
@@ -174,7 +187,7 @@ fn a_text_with_no_value_is_refused() {
     for text in ["", " \n\t "] {
         assert_eq!(
             refused(text),
-            [finding("", 1, 1, "The file holds no value.")]
+            [finding("", 1, 1, Rule::NotJson, "The file holds no value.")]
         );
     }
 }

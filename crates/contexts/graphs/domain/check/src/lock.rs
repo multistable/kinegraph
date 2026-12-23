@@ -27,7 +27,7 @@ pub(crate) mod schemas;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use graphs::{Digest, Example, Finding, KindAndVersion, KindName, KindVersion};
+use graphs::{Digest, Example, Finding, KindAndVersion, KindName, KindVersion, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -298,7 +298,7 @@ fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
         .ok();
     if version.is_some_and(|version| version.as_f64() != Some(1.0)) {
         let message = "This format is at version 1, and the lock file states another.";
-        findings.add(at.key("lock"), message.to_owned());
+        findings.add(at.key("lock"), Rule::WrongFormatVersion, message.to_owned());
     }
     let kinds = findings
         .required(&at, object, Object::LockFile, "kinds")
@@ -314,7 +314,7 @@ fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
             "The lock file holds a manifest of {quoted} before this one, and it holds one manifest \
              for each kind and version."
         );
-        findings.add(at, message);
+        findings.add(at, Rule::StatedTwice, message);
     }
     Some(LockFile { manifests })
 }
@@ -366,7 +366,7 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
     };
     let Some(object) = value.as_object() else {
         let message = "A manifest is an object, and this value is not one.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::WrongForm, message.to_owned());
         return read;
     };
     let shape = findings
@@ -385,7 +385,7 @@ fn manifest(findings: &mut Findings, at: &Pointer, value: &Value) -> Read {
             let message = "A lock file holds the manifests of kinds that have a namespace, and a \
                            kind with none is one of kinegraph's own, whose manifest the check \
                            carries.";
-            findings.add(at.key("kind"), message.to_owned());
+            findings.add(at.key("kind"), Rule::OwnKindManifest, message.to_owned());
             None
         }
         kind => kind,
@@ -425,7 +425,7 @@ fn kind_name(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<Kin
     if name.is_none() {
         let message = "This is not a kind's name, which is a namespace and a dot, and then 1 to \
                        128 of letters, digits, `_`, `.` and `-`.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::NotAName, message.to_owned());
     }
     name
 }
@@ -436,7 +436,7 @@ fn kind_version(findings: &mut Findings, at: &Pointer, value: &Value) -> Option<
     if version.is_none() {
         let message = "This is not a kind's version, which is 1 to 64 of letters, digits, `_`, \
                        `.` and `-`.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::NotAName, message.to_owned());
     }
     version
 }

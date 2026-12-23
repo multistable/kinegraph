@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the checks share: a text parsed as a file's, and the findings that refuse one.
 
-use graphs::{Finding, Location};
+use graphs::{Finding, Location, Rule};
 use kinegraph_check::parse;
 use pointer::Pointer;
 
@@ -13,8 +13,8 @@ pub(crate) fn refused(text: &str) -> Vec<Finding> {
     parse(text, Some(FILE)).unwrap_err()
 }
 
-/// Returns a finding of [`FILE`] at `at`, written at `line` and `column`.
-pub(crate) fn finding(at: &str, line: usize, column: usize, message: &str) -> Finding {
+/// Returns a finding of [`FILE`] at `at`, written at `line` and `column`, by `rule`.
+pub(crate) fn finding(at: &str, line: usize, column: usize, rule: Rule, message: &str) -> Finding {
     Finding {
         at: pointer(at),
         location: Some(Location {
@@ -22,6 +22,7 @@ pub(crate) fn finding(at: &str, line: usize, column: usize, message: &str) -> Fi
             line,
             column,
         }),
+        rule,
         message: message.to_owned(),
     }
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Where a file writes a value: the line and the column, each from 1, the column in code points (types §3), a line ending at a line feed, at a carriage return and a line feed, or at a carriage return alone; and a finding written with its place in a file, or with none.
 
-use graphs::Location;
+use graphs::{Location, Rule};
 use kinegraph_check::parse;
 use pointer::Pointer;
 use serde_json::json;
@@ -18,7 +18,10 @@ use crate::parsing::{FILE, finding, pointer, refused};
 fn a_column_counts_code_points() {
     let text = "[\"\u{e9}\u{1f600}\", 1e999]";
     let message = "The number 1e999 is too large for any double to hold.";
-    assert_eq!(refused(text), [finding("/1", 1, 8, message)]);
+    assert_eq!(
+        refused(text),
+        [finding("/1", 1, 8, Rule::OutOfBounds, message)]
+    );
 }
 
 /// A line ends at a line feed, at a carriage return and the line feed after it, and at a carriage return alone.
@@ -31,7 +34,10 @@ fn a_column_counts_code_points() {
 fn a_line_ends_at_each_of_the_three_breaks() {
     let text = "[\r\n1,\n2,\r1e999]";
     let message = "The number 1e999 is too large for any double to hold.";
-    assert_eq!(refused(text), [finding("/2", 4, 1, message)]);
+    assert_eq!(
+        refused(text),
+        [finding("/2", 4, 1, Rule::OutOfBounds, message)]
+    );
 }
 
 /// A member of an object is written at its key, and any other value where it starts.
@@ -118,8 +124,8 @@ fn a_long_key_over_many_items_is_parsed_and_located() {
 /// Scenario: the text of a list whose second item, on line 2, is a number that no double holds is parsed as a file's, and as no file's.
 ///
 /// Expected behavior:
-/// - the file's finding is written with its `at`, its file, line 2, column 1 and its message;
-/// - the other is written with its `at` and its message alone.
+/// - the file's finding is written with its `at`, its file, line 2, column 1, its rule and its message;
+/// - the other is written with its `at`, its rule and its message alone.
 #[test]
 fn a_finding_is_written_with_its_place_in_a_file_or_with_none() {
     let text = "[1,\n2e999]";
@@ -129,10 +135,10 @@ fn a_finding_is_written_with_its_place_in_a_file_or_with_none() {
 
     assert_eq!(
         serde_json::to_value(&of_a_file).unwrap(),
-        json!({"at": "/1", "file": FILE, "line": 2, "column": 1, "message": message})
+        json!({"at": "/1", "file": FILE, "line": 2, "column": 1, "rule": "out_of_bounds", "message": message})
     );
     assert_eq!(
         serde_json::to_value(&of_none).unwrap(),
-        json!({"at": "/1", "message": message})
+        json!({"at": "/1", "rule": "out_of_bounds", "message": message})
     );
 }

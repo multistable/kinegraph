@@ -5,11 +5,13 @@
 
 mod texts;
 
-use schemars::JsonSchema;
 use serde::Serialize;
 
+/// A rule's name, as a finding's schema states its form: lower-case words joined by `_`.
+pub(crate) const RULE_PATTERN: &str = "^[a-z]+(_[a-z]+)*$";
+
 /// The name of what the check found, one of a fixed list. Each is described by its title.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Rule {
     /// The file is not JSON, or holds no value.

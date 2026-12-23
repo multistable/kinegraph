@@ -5,7 +5,7 @@ use std::slice;
 
 use at_once::at_once;
 use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
-use kinegraph_graphs::Finding;
+use kinegraph_graphs::{Finding, Rule};
 use kinegraph_kept_deployments::{KeptDeployments, suite};
 use kinegraph_releases::{AloneReason, Refusal};
 
@@ -63,6 +63,7 @@ fn a_revision_read_back_is_made_again_under_its_digest() {
                 finding: Finding {
                     at: "".parse().unwrap(),
                     location: None,
+                    rule: Rule::NotJson,
                     message: "The file is not JSON: U+FEFF stands outside its texts in double quotes, where JSON writes only ASCII.".to_owned(),
                 },
             }],

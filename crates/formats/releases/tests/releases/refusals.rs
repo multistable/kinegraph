@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A refusal of each reason of deployments §8, under its own stage, which the tests of releases write and those of the problem's schema validate.
 
-use graphs::{Finding, KindAndVersion, WorkflowName};
+use graphs::{Finding, KindAndVersion, Rule, WorkflowName};
 use kinegraph_releases::{AloneReason, GivenReason, Refusal, TogetherReason};
 use pointer::Pointer;
 
@@ -16,6 +16,7 @@ pub(crate) fn refusals() -> Vec<Refusal> {
     let finding = || Finding {
         at: Pointer::root().key("nodes"),
         location: None,
+        rule: Rule::WrongForm,
         message: "Give `nodes` a list of nodes.".to_owned(),
     };
     let kind = || KindAndVersion("shop.refund@1".to_owned());
