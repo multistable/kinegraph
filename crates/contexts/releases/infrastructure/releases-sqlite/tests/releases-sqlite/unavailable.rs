@@ -47,8 +47,9 @@ fn a_keep_that_waits_past_its_busy_time_is_unavailable_and_keeps_nothing() {
 /// Scenario: on a new database, another tool keeps in `shop` a deployment numbered 2³² − 1, which the tables admit; the adapter is asked what is live, then to keep a deployment over that number, then what is live again.
 ///
 /// Expected behavior:
-/// - what is live has 2³² − 1 as its last number, before the keep and after it;
-/// - the keep answers that it is unavailable.
+/// - what is live has 2³² − 1 as its last number, and no live revision, before the keep and after it;
+/// - the keep answers that it is unavailable;
+/// - no revision is live after the keep: nothing of it was kept.
 #[test]
 fn a_keep_over_the_largest_number_is_unavailable_and_keeps_nothing() {
     let path = database("largest");
@@ -59,17 +60,21 @@ fn a_keep_over_the_largest_number_is_unavailable_and_keeps_nothing() {
         .unwrap();
     let tables = Tables::new(connection(&path, PATIENT));
     let space: Space = "shop".parse().unwrap();
-    let last = |tables: &Tables| at_once(tables.live(&space)).unwrap().unwrap().last;
+    let live = |tables: &Tables| at_once(tables.live(&space));
+    let none_live = Some(Ok(LiveKept {
+        last: NonZeroU32::new(u32::MAX),
+        revisions: Vec::new(),
+    }));
 
-    let before = last(&tables);
+    let before = live(&tables);
     let kept = at_once(tables.keep(
         &space,
         &over(u32::MAX, &[&revision("orders", 1, "{}", &[])]),
     ));
 
-    assert_eq!(before, NonZeroU32::new(u32::MAX));
+    assert_eq!(before, none_live);
     assert_eq!(kept, Some(Err(NotKept::Unavailable)));
-    assert_eq!(last(&tables), NonZeroU32::new(u32::MAX));
+    assert_eq!(live(&tables), none_live);
 }
 
 /// A keep that SQLite refuses part of the way through keeps nothing of it.
