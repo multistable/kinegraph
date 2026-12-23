@@ -1046,7 +1046,8 @@
       "description": "A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, and the writer keeps it."
     },
     "DeploymentGivenReason": {
-      "oneOf": [
+      "description": "A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4).",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -1062,9 +1063,7 @@
               "description": "The name that two of the workflows have: the schema states exactly one, and the writer keeps it.",
               "minItems": 1,
               "maxItems": 1
-            },
-            "kind": false,
-            "finding": false
+            }
           },
           "required": [
             "reason",
@@ -1088,9 +1087,7 @@
               "description": "The workflow that is stated so: the schema states exactly one, and the writer keeps it.",
               "minItems": 1,
               "maxItems": 1
-            },
-            "kind": false,
-            "finding": false
+            }
           },
           "required": [
             "reason",
@@ -1117,8 +1114,7 @@
             "kind": {
               "$ref": "#/$defs/KindAndVersion",
               "description": "The manifest's kind with its version, as a node writes them."
-            },
-            "finding": false
+            }
           },
           "required": [
             "reason",
@@ -1160,8 +1156,7 @@
           "title": "DeploymentManifestRefused",
           "description": "`manifest_refused`, item 4 of deployments §8: \"a manifest that the check refuses\", with one of the check's findings."
         }
-      ],
-      "description": "A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4). The schema of each reason refuses a member that only another reason holds, so that a `name_twice` with a `kind` does not pass."
+      ]
     },
     "WorkflowName": {
       "type": "string",
@@ -1193,7 +1188,8 @@
       "description": "One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of, and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).\n\nThe check's own finding is this one with its place in a file, `file`, `line` and `column`, where it read one. A finding of a deployment has no such place, since a deployment gives its documents and its manifests in a request (types §3, deployments §2)."
     },
     "DeploymentAloneReason": {
-      "oneOf": [
+      "description": "A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6).",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -1237,8 +1233,7 @@
               "description": "The workflow that the document names: the schema states exactly one, and the writer keeps it.",
               "minItems": 1,
               "maxItems": 1
-            },
-            "finding": false
+            }
           },
           "required": [
             "reason",
@@ -1247,8 +1242,7 @@
           "title": "DeploymentPlaceholder",
           "description": "`placeholder`, item 6 of deployments §8: \"a document that holds a placeholder\"."
         }
-      ],
-      "description": "A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6). The schema of each reason refuses a member that only another reason holds, so that a `placeholder` with a `finding` does not pass."
+      ]
     },
     "DeploymentTogetherReason": {
       "oneOf": [

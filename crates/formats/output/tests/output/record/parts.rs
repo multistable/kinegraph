@@ -46,15 +46,15 @@ fn every_part_that_the_types_write_passes_its_schema() {
     }
 }
 
-/// The schema of a case of a closed set refuses a member that another case states and it does not, and one that its own case requires and that is missing; a member that no case holds is read past (API §1). A firing's work is written whole or not at all.
+/// The schema of a case of a closed set refuses a part that lacks what its own case requires, a key that is empty and an edition that the record does not hold (API §9: a `/v1` server adds no word to these sets); a member that its case does not hold is read past, whether another case holds it or none does (API §1, §9). A firing's work is written whole or not at all.
 ///
-/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a running run with an `ended_at`, and with an `output`; a completed run with an `error`, and with no `output`; a cancelled run with an `output`, with an `error`, and with no `ended_at`; a running run whose `key` is empty, one of the edition 2, one with no edition, and one with a label whose name is not a label's; a pending run with an `ended_at`, and one with an edition; a pending firing with a `started_at`; a skipped firing with an `error`; a succeeded firing with no `ports`; a cancelled firing with `ports`, with an `error`, and with no `ended_at`; a running firing with its `attempts` taken out; an attempt that names its worker with its `handed_out_at` taken out, and one with its `ready_at` taken out; a job that is open with a timer's `name`, and a timer with a job's `handed_out`. Then a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one.
+/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a completed run with no `output`; a cancelled run with no `ended_at`; a running run whose `key` is empty, one of the edition 2, one with no edition, and one with a label whose name is not a label's; a succeeded firing with no `ports`; a cancelled firing with no `ended_at`; a running firing with its `attempts` taken out; and an attempt that names its worker with its `handed_out_at` taken out, and one with its `ready_at` taken out. Then, one at a time, a running run with an `ended_at`, and with an `output`; a completed run with an `error`; a cancelled run with an `output`, and with an `error`; a pending run with an `ended_at`, and one with an edition; a pending firing with a `started_at`; a skipped firing with an `error`; a cancelled firing with `ports`, and with an `error`; a job that is open with a timer's `name`, and a timer with a job's `handed_out`; a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one.
 ///
 /// Expected behavior:
 /// - each planted part has a complaint;
-/// - the run and the firing with a member that no case holds have none.
+/// - each part with a member that its case does not hold has none.
 #[test]
-fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
+fn a_part_lacking_what_its_case_requires_is_refused_and_a_member_more_is_read_past() {
     let running = written(&values::running_run());
     let pending_run = written(&pending_run());
     let [completed, _, cancelled, _] = values::ended_runs().map(|run| written(&run));
@@ -74,15 +74,7 @@ fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
     let no_output = json!({"type": "run.no_output", "message": "no output"});
     let ended = json!({"type": "run.ended", "message": "the run ended"});
     let planted = [
-        ("Run", with(&running, "", "ended_at", Some(at.clone()))),
-        ("Run", with(&running, "", "output", Some(json!({})))),
-        (
-            "Run",
-            with(&completed, "", "error", Some(no_output.clone())),
-        ),
         ("Run", with(&completed, "", "output", None)),
-        ("Run", with(&cancelled, "", "output", Some(json!({})))),
-        ("Run", with(&cancelled, "", "error", Some(no_output))),
         ("Run", with(&cancelled, "", "ended_at", None)),
         ("Run", with(&running, "", "key", Some(json!("")))),
         ("Run", with(&running, "", "edition", Some(json!(2)))),
@@ -91,19 +83,11 @@ fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
             "Run",
             with(&running, "/labels", "Team", Some(json!("billing"))),
         ),
-        ("Run", with(&pending_run, "", "ended_at", Some(at.clone()))),
-        ("Run", with(&pending_run, "", "edition", Some(json!(1)))),
-        ("Firing", with(&pending, "", "started_at", Some(at.clone()))),
-        ("Firing", with(&skipped, "", "error", Some(ended.clone()))),
         ("Firing", with(&succeeded, "", "ports", None)),
-        ("Firing", with(&stopped, "", "ports", Some(json!(["main"])))),
-        ("Firing", with(&stopped, "", "error", Some(ended))),
         ("Firing", with(&stopped, "", "ended_at", None)),
         ("Firing", with(&running_firing, "", "attempts", None)),
         ("Attempt", with(&taken, "", "handed_out_at", None)),
         ("Attempt", with(&taken, "", "ready_at", None)),
-        ("Open", with(&open(0), "", "name", Some(json!("wait")))),
-        ("Open", with(&open(1), "", "handed_out", Some(json!(false)))),
     ];
     for (definition, value) in planted {
         assert_ne!(
@@ -114,15 +98,55 @@ fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
     }
     let mut failure_past = succeeded.clone();
     failure_past["attempts"][0]["failure"]["later"] = json!(1);
-    for (definition, unknown) in [
+    let read_past = [
+        ("Run", with(&running, "", "ended_at", Some(at.clone()))),
+        ("Run", with(&running, "", "output", Some(json!({})))),
+        (
+            "Run",
+            with(&completed, "", "error", Some(no_output.clone())),
+        ),
+        ("Run", with(&cancelled, "", "output", Some(json!({})))),
+        ("Run", with(&cancelled, "", "error", Some(no_output))),
+        ("Run", with(&pending_run, "", "ended_at", Some(at.clone()))),
+        ("Run", with(&pending_run, "", "edition", Some(json!(1)))),
+        ("Firing", with(&pending, "", "started_at", Some(at))),
+        ("Firing", with(&skipped, "", "error", Some(ended.clone()))),
+        ("Firing", with(&stopped, "", "ports", Some(json!(["main"])))),
+        ("Firing", with(&stopped, "", "error", Some(ended))),
+        ("Open", with(&open(0), "", "name", Some(json!("wait")))),
+        ("Open", with(&open(1), "", "handed_out", Some(json!(false)))),
         ("Run", with(&running, "", "later", Some(json!(1)))),
         ("Firing", failure_past),
-    ] {
+    ];
+    for (definition, unknown) in read_past {
         assert_eq!(
             complaints_of_at(SCHEMA, definition, &unknown),
             Ok(Vec::new()),
             "{definition}: {unknown}"
         );
+    }
+}
+
+/// The type's own schema of a run's fields refuses what a pending run does not hold, which the published file reads past: an edition, since a run's edition is fixed by its first step, and an `ended_at`.
+///
+/// Scenario: a pending run is written, given an `edition`, and then an `ended_at`, and each is validated against `Run`'s own schema, as the type states it.
+///
+/// Expected behavior:
+/// - the pending run passes;
+/// - each planted run is refused.
+#[test]
+fn the_types_own_schema_refuses_what_a_pending_run_does_not_hold() {
+    let own = serde_json::to_value(schemars::schema_for!(Run)).unwrap();
+    let validator = jsonschema::validator_for(&own).unwrap();
+    let pending = written(&pending_run());
+    let at = json!("2026-12-22T09:31:00Z");
+
+    assert!(validator.is_valid(&pending), "{pending}");
+    for planted in [
+        with(&pending, "", "edition", Some(json!(1))),
+        with(&pending, "", "ended_at", Some(at)),
+    ] {
+        assert!(!validator.is_valid(&planted), "{planted}");
     }
 }
 

@@ -117,7 +117,7 @@ fn each_member_that_a_case_writes_is_required() {
 
 /// What the pages do not allow is not taken: a stage or a reason that they do not name, a refusal with no reason, a reason under a stage that does not give it, a reason about workflows that names none, a reason about one workflow that names two, a manifest's reason that names one, a document's reason that names two, a name that is no workflow's, a kind with no version, and a member that another reason of the stage holds and the reason does not.
 ///
-/// Scenario: nineteen refusals, each with one such fault, are validated against `DeploymentRefusal`: a stage and a reason that the pages do not name; no reason; a reason under a stage that does not give it, `call_cycle` under `given`, `name_twice` under `alone` and `document_refused` under `together`; `name_twice`, `digest_unknown`, `placeholder` and `call_cycle` naming no workflow; `name_twice`, `digest_unknown` and `placeholder` naming two; `manifest_unasked` and `manifest_refused` naming one; `document_refused` naming two; a name with a capital; `manifest_unasked` with a kind and no version; and `name_twice` with a `kind`, which only `manifest_unasked` and `manifest_refused` hold.
+/// Scenario: eighteen refusals, each with one such fault, are validated against `DeploymentRefusal`: a stage and a reason that the pages do not name; no reason; a reason under a stage that does not give it, `call_cycle` under `given`, `name_twice` under `alone` and `document_refused` under `together`; `name_twice`, `digest_unknown`, `placeholder` and `call_cycle` naming no workflow; `name_twice`, `digest_unknown` and `placeholder` naming two; `manifest_unasked` and `manifest_refused` naming one; `document_refused` naming two; a name with a capital; and `manifest_unasked` with a kind and no version. A `name_twice` with a `kind`, which only `manifest_unasked` and `manifest_refused` hold, passes: a reader of a problem reads past a member that its case does not hold, and `a_case_takes_a_key_that_another_case_states` holds it.
 ///
 /// Expected behavior:
 /// - each has at least one complaint.
@@ -186,10 +186,6 @@ fn what_the_pages_do_not_allow_is_not_taken() {
             "given",
             json!({"reason": "manifest_unasked", "workflows": [], "kind": "refund"}),
         ),
-        refused(
-            "given",
-            json!({"reason": "name_twice", "workflows": ["refund"], "kind": "shop.refund@1"}),
-        ),
     ];
 
     for fault in &faults {
@@ -232,6 +228,11 @@ fn a_refused_deployment_is_the_problem_deployment_refused() {
     assert_eq!(complaints_at(SCHEMA, &problem), Ok(Vec::new()));
 }
 
+/// Returns the cases of a sum: its `oneOf`, or its `anyOf` where a case of it stated a member that another case holds, which the problem's file reads past.
+fn sum(schema: &Value) -> Option<&Vec<Value>> {
+    (schema.get("oneOf").or_else(|| schema.get("anyOf"))).and_then(Value::as_array)
+}
+
 /// The definitions carry the context's word where they stand beside the server's own reasons: a refusal is one case for each stage, each with its own sum of reasons, and each case is titled with that word, which is the name that a client's model gives it.
 ///
 /// Scenario: the problem's schema that the crate generates is read.
@@ -247,10 +248,7 @@ fn the_definitions_carry_the_context_s_word() {
     let details = (schema["allOf"].as_array().into_iter().flatten())
         .find(|item| item["if"]["properties"]["reason"]["const"] == "deployment_refused")
         .map(|item| item["then"]["properties"]["details"].clone());
-    let cases = defs[REFUSAL]["oneOf"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
+    let cases = sum(&defs[REFUSAL]).cloned().unwrap_or_default();
     let stages: Vec<(Value, Value, Value, Value)> = (cases.iter())
         .map(|case| {
             let reasons = &case["properties"]["reasons"];
@@ -285,7 +283,7 @@ fn the_definitions_carry_the_context_s_word() {
     }
     assert_eq!(stages, expected);
     for (sum, named) in REASONS {
-        let titled: Vec<(Value, Value)> = (defs[sum]["oneOf"].as_array().into_iter().flatten())
+        let titled: Vec<(Value, Value)> = (self::sum(&defs[sum]).into_iter().flatten())
             .map(|case| {
                 (
                     case["title"].clone(),

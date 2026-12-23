@@ -15,7 +15,6 @@ use crate::line::details::{
     ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption,
 };
-use crate::line::open::open_tag;
 use crate::problem::{REASON_PATTERN, details as problem_details};
 use crate::{Answers, Code, Event, Line, NotReady, ProgramReason, Reason, StoreUnreachable};
 
@@ -158,7 +157,7 @@ fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Sc
     }
 }
 
-/// Returns the schema of `store_refused`'s details from §5's table of `why`: each word that the table names, with the keys beside it, whether or not this build writes it, and any other word with any keys, since the page does not call the set closed.
+/// Returns the schema of `store_refused`'s details from §5's table of `why`: each word that the table names, with the keys beside it, whether or not this build writes it. The line's schema takes any other word with any keys, as it takes a later word of every set that the page does not call closed.
 fn store_refused() -> Schema {
     let text = |description: &str| json!({"type": "string", "description": description});
     let version =
@@ -196,7 +195,7 @@ fn store_refused() -> Schema {
             case("version", "Reading it: the store is at a version that the build does not serve, or a server in production finds none.", json!({"server_version": version("The version of the store that the build is at."), "store_version": version("The store's version, where there is a store.")}), &["server_version"]),
         ],
     });
-    let Ok(schema) = Schema::try_from(open_tag(&cases, "why")) else {
+    let Ok(schema) = Schema::try_from(cases) else {
         return json_schema!({"type": "object"});
     };
     schema

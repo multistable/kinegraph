@@ -36,7 +36,7 @@ pub enum Refusal {
     },
 }
 
-/// A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4). The schema of each reason refuses a member that only another reason holds, so that a `name_twice` with a `kind` does not pass.
+/// A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "reason", rename_all = "snake_case")]
 #[schemars(rename = "DeploymentGivenReason", transform = own_members_only)]
@@ -78,7 +78,7 @@ pub enum GivenReason {
     },
 }
 
-/// A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6). The schema of each reason refuses a member that only another reason holds, so that a `placeholder` with a `finding` does not pass.
+/// A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "reason", rename_all = "snake_case")]
 #[schemars(rename = "DeploymentAloneReason", transform = own_members_only)]

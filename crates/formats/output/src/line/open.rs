@@ -1,91 +1,94 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The line's schema as the contract of a reader in another language: it takes every line that a build of version 1 may write (command line §3).
 //!
-//! A later build of version 1 may add a field, a key of details, a key to a case and a word to a set that the page does not call closed, and none of these raises the version (command line §3 item 3). So the published schema states such a set as a text, with the words that this build writes as its `examples`; a sum of cases with no tag, such as a rehearsal's differences, gains the case of one that a later build adds; and no object in it refuses a member: a case states no member as `false`, and a set of cases that did becomes an `anyOf`, where a value is judged by the case that it is. The sets that the page calls closed stay closed: the codes, `answers`, and, of a reason that this build knows, the code and the `answers` that its table gives it. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
+//! A later build of version 1 may add a word to a set that the page does not call closed, and that never raises the version (command line §3 item 3). So every set of words that the line's schema reaches is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are: a set of words is a text, or a whole number where its words are numbers, as an edition is, with the words that this build writes as its `examples`; a sum under a tag takes a tag that this build does not know, with any members; and a sum of cases with no tag, such as a rehearsal's differences, gains the case of one that a later build adds. A sum is found by its shape, not by its name, so a set that another formats crate adds is open in the line as soon as the line reaches it. The members that no object of a protocol's files refuses are taken out before, for every such file, by `read_past`. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
 
 use serde_json::{Map, Value, json};
 
-/// The definitions of the line's schema that are sets of words that the page does not call closed (command line §2, §5, §8), and a principal's role and a permission, which `forbidden`'s details and the check `space` carry and which neither the command line page nor principals §3 calls closed.
-const OPEN_WORDS: [&str; 11] = [
-    "CredentialWhy",
-    "CredentialSource",
-    "UnreachableWhy",
-    "ListenWhy",
-    "Layer",
-    "Source",
-    "Named",
-    "CheckId",
-    "NotRun",
-    "Role",
-    "Permission",
+/// The definitions of the line's schema that the page calls closed, each with the page's sentence. The others that the page calls closed are no set of definitions in the line's schema: `format_version` is one constant (command line §3 item 3); the exit classes are written by no line; a leaf's `effect` (command line §7) stands in a description, which the line's `result` holds as a value of any form; and the code and the `answers` that a reason of this build's table gives it are each one constant, where `reason` holds that reason.
+pub(crate) const CLOSED: [(&str, &str); 2] = [
+    (
+        "Code",
+        "The seven codes, the eight exit classes and the two values of `answers` are closed (command line §3 item 4).",
+    ),
+    (
+        "Answers",
+        "who can clear the refusal, `caller` or `server`; the set is closed (command line §2).",
+    ),
 ];
 
-/// The definitions of the line's schema that are sums under a tag whose words the page does not call closed, each with its tag: `file_unreadable`'s `why` (command line §5), a check's `outcome` (command line §8), an event's name (command line §1), how a rehearsal stopped, and the reason of what a scenario's refusal finds (scenario §6).
-const OPEN_TAGS: [(&str, &str); 5] = [
-    ("FileUnreadable", "why"),
-    ("DoctorCheck", "outcome"),
-    ("Event", "event"),
-    ("Rehearsed", "stopped"),
-    ("Unfit", "reason"),
-];
-
-/// The definitions of the line's schema that are sums of cases with no tag, of a set that a later build may add a case to: a difference, by the expectation that it is of (scenario §6), and what a check found, by the check, of which a later build may add a row (command line §8).
-const OPEN_SUMS: [&str; 2] = ["Difference", "DoctorFound"];
-
-/// Returns the line's schema `text` as the contract of a reader of version 1: each set of words that the page does not call closed is a text, and no object refuses a member.
+/// Returns the line's schema `text` as the contract of a reader of version 1: every set of words, but those of [`CLOSED`], is opened.
 pub(crate) fn opened(text: &str) -> String {
-    let Ok(mut schema) = serde_json::from_str::<Value>(text) else {
+    let Ok(Value::Object(mut schema)) = serde_json::from_str::<Value>(text) else {
         return text.to_owned();
     };
-    if let Some(Value::Object(definitions)) = schema.get_mut("$defs") {
-        for name in OPEN_WORDS {
-            if let Some(words) = definitions.get_mut(name) {
-                *words = open_words(words);
+    let definitions = schema.remove("$defs");
+    let mut root = Value::Object(schema);
+    open(&mut root);
+    if let (Value::Object(root), Some(Value::Object(mut definitions))) = (&mut root, definitions) {
+        for (name, definition) in &mut definitions {
+            if !CLOSED.iter().any(|(closed, _)| closed == name) {
+                open(definition);
             }
         }
-        for (name, tag) in OPEN_TAGS {
-            if let Some(cases) = definitions.get_mut(name) {
-                *cases = open_tag(cases, tag);
-            }
-        }
-        for name in OPEN_SUMS {
-            if let Some(cases) = definitions.get_mut(name) {
-                open_sum(cases);
-            }
-        }
+        root.insert("$defs".to_owned(), Value::Object(definitions));
     }
-    take_members(&mut schema);
-    format!("{schema:#}\n")
+    format!("{root:#}\n")
 }
 
-/// Returns the words that a schema of a set of words states, each with its description: a `oneOf` of constants, or an `enum`.
-fn words(schema: &Value) -> Vec<(String, Option<String>)> {
-    let consts = (schema.get("oneOf").and_then(Value::as_array)).map_or_default(|cases| {
-        cases
+/// Opens every set of words in `schema`, from the innermost out: a set of words, a sum under a tag and a sum with no tag, each found by its shape.
+fn open(schema: &mut Value) {
+    match schema {
+        Value::Object(object) => object.values_mut().for_each(open),
+        Value::Array(items) => {
+            items.iter_mut().for_each(open);
+            return;
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => return,
+    }
+    if !words(schema).is_empty() {
+        *schema = open_words(schema);
+    } else if let Some(tag) = tag(schema) {
+        *schema = open_tag(schema, &tag);
+    } else if is_sum(schema) {
+        open_sum(schema);
+    }
+}
+
+/// Returns the cases of `schema`: its `oneOf`, or its `anyOf`, where it has one.
+fn cases(schema: &Value) -> Option<&Vec<Value>> {
+    (schema.get("oneOf").or_else(|| schema.get("anyOf"))).and_then(Value::as_array)
+}
+
+/// Returns the words that a schema of a set of words states, each with its description: a `oneOf` or an `anyOf` of constants, each a text or a whole number, or an `enum` of them. A schema that is no set of words gives none.
+fn words(schema: &Value) -> Vec<(Value, Option<String>)> {
+    let word = |value: &Value| value.is_string() || value.is_u64();
+    if let Some(cases) = cases(schema) {
+        let consts: Option<Vec<(Value, Option<String>)>> = cases
             .iter()
-            .filter_map(|case| {
-                let word = case.get("const")?.as_str()?.to_owned();
+            .map(|case| {
+                let stated = case.get("const").filter(|value| word(value))?;
                 let said = case.get("description").and_then(Value::as_str);
-                Some((word, said.map(str::to_owned)))
+                Some((stated.clone(), said.map(str::to_owned)))
             })
-            .collect::<Vec<_>>()
-    });
-    let listed = (schema.get("enum").and_then(Value::as_array)).map_or_default(|words| {
-        words
-            .iter()
-            .filter_map(|word| Some((word.as_str()?.to_owned(), None)))
-            .collect::<Vec<_>>()
-    });
-    [consts, listed].concat()
+            .collect();
+        return consts.unwrap_or_default();
+    }
+    let listed = schema.get("enum").and_then(Value::as_array);
+    listed
+        .filter(|words| words.iter().all(word))
+        .map_or_default(|words| words.iter().map(|one| (one.clone(), None)).collect())
 }
 
-/// Returns a set of words as a text, with its words as `examples` and each word's sense in its description, which names the word once: before its sense, where the sense does not open with it already.
+/// Returns a set of words as a text, or as a whole number where its words are numbers, with its words as `examples` and each word's sense in its description, which names the word once: before its sense, where the sense does not open with it already.
 fn open_words(schema: &Value) -> Value {
     let words = words(schema);
     let senses: Vec<String> = words
         .iter()
         .map(|(word, said)| {
-            let named = format!("`{word}`");
+            let named = word
+                .as_str()
+                .map_or_else(|| format!("`{word}`"), |word| format!("`{word}`"));
             match said {
                 Some(said) if said.starts_with(&named) => said.clone(),
                 Some(said) => format!("{named}: {said}"),
@@ -99,16 +102,60 @@ fn open_words(schema: &Value) -> Value {
         opening.map_or_else(String::new, |opening| format!("{opening} ")),
         senses.join(" ")
     );
-    let examples: Vec<&str> = words.iter().map(|(word, _)| word.as_str()).collect();
-    json!({"type": "string", "description": description, "examples": examples})
+    let numbers = words.iter().all(|(word, _)| word.is_u64());
+    let kind = if numbers { "integer" } else { "string" };
+    let examples: Vec<&Value> = words.iter().map(|(word, _)| word).collect();
+    json!({"type": kind, "description": description, "examples": examples})
+}
+
+/// Returns the members that every case of `schema` states as one constant, each with the constants that the cases give it.
+fn constants(schema: &Value) -> Vec<(String, Vec<Value>)> {
+    let Some(cases) = cases(schema) else {
+        return Vec::new();
+    };
+    let members = |case: &Value| case.get("properties").and_then(Value::as_object).cloned();
+    let first = cases.first().and_then(members).unwrap_or_default();
+    first
+        .keys()
+        .filter_map(|name| {
+            let each: Option<Vec<Value>> = cases
+                .iter()
+                .map(|case| case.pointer(&format!("/properties/{name}/const")).cloned())
+                .collect();
+            each.map(|each| (name.clone(), each))
+        })
+        .collect()
+}
+
+/// Returns the tag of a sum under a tag: the one member that every case states as one text, a word of its own in each case. A sum whose cases state a member as a constant of another form, as a line's `ok` is `true` or `false`, has no tag, and is no open sum.
+fn tag(schema: &Value) -> Option<String> {
+    let texts: Vec<String> = constants(schema)
+        .into_iter()
+        .filter(|(_, each)| each.iter().all(Value::is_string))
+        .map(|(name, _)| name)
+        .collect();
+    match texts.as_slice() {
+        [tag] => Some(tag.clone()),
+        [] | [_, _, ..] => None,
+    }
+}
+
+/// Returns whether `schema` is a sum of cases with no tag: two cases or more, each an object that states its members, and no member that every case states as a constant.
+fn is_sum(schema: &Value) -> bool {
+    let objects = cases(schema).is_some_and(|cases| {
+        cases.len() > 1
+            && cases
+                .iter()
+                .all(|case| case.get("properties").is_some_and(Value::is_object))
+    });
+    objects && constants(schema).is_empty()
 }
 
 /// Returns a sum under `tag` as one object whose `tag` is a text, with the members that the object states beside its cases: each case that this build knows is stated where `tag` holds its word, and a word that it does not know takes any members.
-pub(crate) fn open_tag(schema: &Value, tag: &str) -> Value {
-    let cases = schema.get("oneOf").and_then(Value::as_array);
+fn open_tag(schema: &Value, tag: &str) -> Value {
     let mut known = Vec::new();
     let mut stated = Vec::new();
-    for case in cases.into_iter().flatten() {
+    for case in cases(schema).into_iter().flatten() {
         let Some(word) =
             (case.pointer(&format!("/properties/{tag}/const"))).and_then(Value::as_str)
         else {
@@ -131,6 +178,7 @@ pub(crate) fn open_tag(schema: &Value, tag: &str) -> Value {
     let words = open_words(&json!({"oneOf": known}));
     let mut open = schema.as_object().cloned().unwrap_or_default();
     open.remove("oneOf");
+    open.remove("anyOf");
     open.insert("type".to_owned(), json!("object"));
     let properties = open.entry("properties").or_insert_with(|| json!({}));
     if let Value::Object(properties) = properties {
@@ -191,27 +239,4 @@ fn open_sum(schema: &mut Value) {
     let mut all = cases;
     all.push(later);
     object.insert("anyOf".to_owned(), Value::Array(all));
-}
-
-/// Takes from every object of `schema` each member stated `false`, so that an object refuses no member; a `oneOf` whose cases stated one is then an `anyOf`, since a value of a case may now pass another.
-fn take_members(schema: &mut Value) {
-    match schema {
-        Value::Object(object) => {
-            let refused = |case: &Value| {
-                (case.get("properties").and_then(Value::as_object))
-                    .is_some_and(|members| members.values().any(|member| *member == false))
-            };
-            let any = (object.get("oneOf").and_then(Value::as_array))
-                .is_some_and(|cases| cases.iter().any(refused));
-            if any && let Some(cases) = object.remove("oneOf") {
-                object.insert("anyOf".to_owned(), cases);
-            }
-            if let Some(Value::Object(members)) = object.get_mut("properties") {
-                members.retain(|_, member| *member != false);
-            }
-            object.values_mut().for_each(take_members);
-        }
-        Value::Array(items) => items.iter_mut().for_each(take_members),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
-    }
 }

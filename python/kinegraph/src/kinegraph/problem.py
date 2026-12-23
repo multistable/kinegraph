@@ -201,7 +201,6 @@ class DeploymentPlaceholder(Model):
         Field(max_length=1, min_length=1),
     ]
     """The workflow that the document names: the schema states exactly one, and the writer keeps it."""
-    finding: JsonValue | None = None
 
 
 class DeploymentCalleeNotLive(Model):
@@ -344,8 +343,6 @@ class DeploymentNameTwice(Model):
         Field(max_length=1, min_length=1),
     ]
     """The name that two of the workflows have: the schema states exactly one, and the writer keeps it."""
-    kind: JsonValue | None = None
-    finding: JsonValue | None = None
 
 
 class DeploymentDigestUnknown(Model):
@@ -357,8 +354,6 @@ class DeploymentDigestUnknown(Model):
         Field(max_length=1, min_length=1),
     ]
     """The workflow that is stated so: the schema states exactly one, and the writer keeps it."""
-    kind: JsonValue | None = None
-    finding: JsonValue | None = None
 
 
 class DeploymentManifestUnasked(Model):
@@ -377,7 +372,6 @@ class DeploymentManifestUnasked(Model):
         ),
     ]
     """The manifest's kind with its version, as a node writes them."""
-    finding: JsonValue | None = None
 
 
 class DeploymentManifestRefused(Model):
