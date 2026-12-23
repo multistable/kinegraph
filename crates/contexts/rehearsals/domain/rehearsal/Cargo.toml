@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-rehearsal"
-description = "A rehearsal's pure core: the reader of a scenario, which holds its file to the scenario's published schema, reads it, checks its document beside the project's lock file, and holds what the scenario names to that document, or says the first thing that does not fit."
+description = "A rehearsal's pure core: the reader of a scenario, which holds its file to the scenario's published schema, reads it, checks its document beside the project's lock file, and holds what the scenario names to that document, or says the first thing that does not fit; and the rehearsal, which runs a scenario that fits on the machine with a held clock and its stand-ins, and gives what a rehearsal gives."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,22 +14,29 @@ workspace = true
 
 # A rehearsal reads no clock, draws nothing at random and opens no connection: what it
 # reads, a scenario's text, its document's and its project's lock file's, it is handed.
-# `check` parses each file as the check reads one, checks the document beside the lock file,
-# and gives the checked graph that a scenario is held to; `found` names the kind of value
+# `access` gives the run's space; `check` parses each file as the check reads one, checks the
+# document beside the lock file, and gives the checked graph that a scenario is held to;
+# `deployments` makes the revision that the document and its manifests make, which the
+# rehearsed run starts from; `found` names the kind of value
 # that a violation found, where the reader describes one itself; `graphs` gives a node's
 # `Name`, a finding, of which kinds an attempt can fail with each error type, which of them
 # a failure that the engine made may name, and what each row says of another attempt; `machine`
-# writes a violation from an unmet keyword, in the one place where every point of entry
+# judges the run's start, applies each occurrence and works out its record after each
+# step, writes a violation from an unmet keyword, in the one place where every point of entry
 # writes one, holds an error's details to what its type states, and gives the trigger that a
 # run starts from, as it does for a run; `output` gives the scenario's published schema, the
 # one from which its contract's file is written; `pointer` says where in a scenario a thing
 # stands; `rehearsals` gives a scenario's types and its refusal's; `runs` a violation, a
 # given instant, which the calendar judges, a stand-in's failure, and what builds a failure
-# that the engine made; `validator` holds a scenario's value to that schema, and a stand-in's
+# that the engine made, and to the rehearsal a run's id, an instant, the occurrences that the
+# machine is given, a step's commands with the attempt that `run` asks for, how an attempt
+# settles, a run's state and status, and its record; `validator` holds a scenario's value to that schema, and a stand-in's
 # payload to its port's, and gives the unmet keyword that a violation is written from; and
 # `serde_json` holds the values that a scenario carries.
 [dependencies]
+access.workspace = true
 check.workspace = true
+deployments.workspace = true
 found.workspace = true
 graphs.workspace = true
 machine.workspace = true
@@ -39,3 +46,7 @@ rehearsals.workspace = true
 runs.workspace = true
 serde_json.workspace = true
 validator.workspace = true
+
+# `canonical` writes a rehearsal's result in its canonical form, which law N1 compares.
+[dev-dependencies]
+canonical.workspace = true
