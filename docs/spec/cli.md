@@ -194,7 +194,7 @@ A leaf, under `leaf`:
 | `parameters` | the JSON Schema of the leaf's `args`: each positional argument and each option, by its name. An option whose schema is a boolean is a switch (§5) |
 | `result` | the JSON Schema of the leaf's `result`. A part given with `result_cut` passes it too, and so does the file that `--out` writes (§10) |
 | `examples` | invocations that run as they are written, at most three |
-| `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed |
+| `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed. An option that makes a leaf do more, such as one that writes on a leaf whose effect is `read`, states an effect of its own |
 | `permissions` | the permissions ([principals](principals.md) §3) that the leaf's calls need, and none for a leaf that asks no server |
 | `timeout_seconds` | how long the leaf may take in all, in whole seconds, across every call that it makes. A leaf past it is refused as `leaf_timed_out`. A leaf that runs until it is stopped (`serve`, `worker`) states none |
 | `server` | whether the leaf asks a server (§6) |
@@ -317,6 +317,36 @@ Each law names what holds it.
 | F2 | **A problem is carried whole.** A server's problem reaches the line with its class, its reason, its details and its fix as the server gave them, but for details that are cut to the bound (§10) | the census, with a server planted to answer each reason of the API's list |
 | F3 | **A leaf says what it is.** Every leaf's description is of the form of §7, its examples run as they are written, its result passes the schema that it states, as do a part of it and the file that `--out` writes, and the reasons that it lists are those that an invocation of it meets | the census, each of whose checks finds a leaf that was planted wrong |
 | F4 | **No credential among an invocation's words, and none in a line.** No leaf takes a credential as an argument, and no line, no rendering and nothing on standard error holds the credential that the program reads (§6), or what a file holds that a setting of a server names for a secret, such as `store.password_file` and `client_secret_file` ([settings](settings.md) §2, §3) | the census, with a planted credential in the variable and in the file, and a planted secret in each file that a setting names for one, which reads every line, every rendering and standard error for each |
+
+**The census's checks.** Beside the laws, the census holds these. Each is proved by a leaf planted wrong, and the census keeps no list of cases that it lets pass.
+
+| Check | What fails it |
+|---|---|
+| **parity** | a call or a route of the [API](api.md) page that no leaf names and that the list below does not hold; a leaf that names a call that the page lacks; an option of a leaf that makes one call that is no member of the call, or a member that the leaf cannot give (§8) |
+| **next actions after success** | a result that names a run, a deployment or a file, with no next action that reads it (§2) |
+| **next actions run** | a next action that the reader of words refuses, or that names an option that its leaf lacks (§5) |
+| **lists are bounded** | a leaf that answers a list and takes no `--limit` (§10) |
+| **told apart** | two leaves whose descriptions are the same but for their paths; a description that is not one sentence (§7) |
+| **permissions** | a leaf that asks a server and declares no permission; a permission that the principals page lacks (§7) |
+| **closed input** | a leaf that waits when standard input is closed and no terminal is there (§1) |
+| **budgets** | more first words or leaves than §8 bounds; a leaf's description past about 50 tokens; a line past its bound (§10) |
+| **reasons answer** | a reason with no `answers` or no fix (§2) |
+| **confirming is deliberate** | a refusal for want of `--yes` with a next action that holds `--yes` (§7) |
+| **effects are declared** | an option that writes, on a leaf whose effect is `read`, and that states no effect of its own (§7) |
+| **reading contract** | a leaf that counts or reads a window whose result lacks `as_of`, `n`, the window or where its number came from; a missing value answered as zero; a result that holds a run's content without `untrusted` (§11) |
+
+**Calls that no hand makes,** and so no leaf names:
+
+- `take`, `beat` and `settle`, which a worker makes, among them the leaf `worker` ([worker](worker.md) §3);
+- `deliver`, which a provider's worker makes ([providers](providers.md) §6);
+- `deployments_after`, which a reader that keeps a list of its own makes (API §7.2);
+- the three routes of signing in, `GET /v1/access/sign-in`, `GET /v1/access/sign-in/callback` and `POST /v1/access/sign-out`, which a browser follows (API §7.4);
+- `GET /metrics`, which a scraper asks (API §7.5), and `GET /livez` and `GET /readyz`, which probes ask (API §2);
+- `GET /v1/describe`, `GET /v1/reasons` and `GET /v1/reasons/{reason}`, which a client of another build asks, where the program answers the same from itself (§7);
+- `GET /` and the files of the server's own pages, which a browser asks (API §2);
+- `/v1/hooks/{space}/{slug}`, which an outside sender calls ([starts](starts.md) §4.3).
+
+The census refuses a call or a route of the API page that is neither on this list nor named by a leaf.
 
 ## 13. Words
 
