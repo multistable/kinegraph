@@ -17,17 +17,17 @@ const MOST: u8 = 100;
 /// Why `workflows` answers no list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotListed {
-    /// `after` is not written as a workflow's name, so it is no `next` that the server made: the calls answer `malformed` at `/after` (API §4, §5).
+    /// `after` is not written as a workflow's name, so it is no `next` that the server made (API §5).
     AfterNotMade,
-    /// What keeps the deployments did not serve the call: the calls answer `unavailable` (API §4).
+    /// What keeps the deployments did not serve the call.
     Unavailable,
-    /// What keeps the deployments cannot read back what it holds: a fault of the server's own, which the calls answer `internal_error` (API §4).
+    /// What keeps the deployments cannot read back what it holds: a fault of the server's own.
     Unreadable,
 }
 
 /// Returns the page of the workflows of `space` that `body` asks for, from what `kept` keeps: the workflows in the order of their names, compared byte by byte, from the first past `after` where it is given, at most `limit`, 50 where it is left out; and `next`, the name of the last of the page, where more remain.
 ///
-/// The calls refuse a `limit` outside 1 to 100 before, as the schema states the bound (API §5); one that reaches here so is read as the nearer bound.
+/// A `limit` outside 1 to 100, the bound of API §5, is read as the nearer bound.
 ///
 /// # Errors
 ///

@@ -10,11 +10,11 @@ use releases::{RevisionBody, RevisionReply};
 /// Why `revision` answers no revision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotAnswered {
-    /// No revision of the workflow is kept under the digest: the calls answer `not_found` (API §4).
+    /// No revision of the workflow is kept under the digest.
     NotFound,
-    /// What keeps the deployments did not serve the call: the calls answer `unavailable` (API §4).
+    /// What keeps the deployments did not serve the call.
     Unavailable,
-    /// What keeps the deployments cannot read back what it holds, or gave back texts that are not the revision that they were kept as: a fault of the server's own, which the calls answer `internal_error` (API §4).
+    /// What keeps the deployments cannot read back what it holds, or gave back texts that are not the revision that they were kept as: a fault of the server's own.
     Unreadable,
 }
 

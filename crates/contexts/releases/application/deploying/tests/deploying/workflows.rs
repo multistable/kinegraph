@@ -83,7 +83,7 @@ fn a_space_s_workflows_are_listed_in_pages_that_say_next_where_more_remain() {
     assert_eq!(all.next, None);
 }
 
-/// A page whose `limit` is left out holds 50, and one whose `limit` is outside 1 to 100, which the calls refuse before, is read as the nearer bound.
+/// A page whose `limit` is left out holds 50, and one whose `limit` is outside 1 to 100 is read as the nearer bound.
 ///
 /// Scenario: 101 workflows, `w000` to `w100`, were deployed in `shop`; `workflows` is asked with no `limit`, with `limit` 0, and with `limit` 101.
 ///
