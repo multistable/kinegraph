@@ -207,7 +207,8 @@ impl Effect {
     }
 
     /// Returns how long one attempt may take, in seconds: as the node states it, else as its
-    /// kind's manifest states it, else 60 (document §2).
+    /// kind's manifest states it, else
+    /// [`TIMEOUT_SECONDS_LEFT_OUT`](graphs::bounds::TIMEOUT_SECONDS_LEFT_OUT) (document §2).
     #[must_use]
     pub fn timeout_seconds(&self) -> NonZeroU32 {
         self.timeout_seconds
@@ -296,25 +297,30 @@ impl Effect {
 }
 
 impl Retry {
-    /// Returns how many attempts the work gets: 3 where the node and the manifest leave it out.
+    /// Returns how many attempts the work gets:
+    /// [`ATTEMPTS_LEFT_OUT`](graphs::bounds::ATTEMPTS_LEFT_OUT) where the node and the manifest
+    /// leave it out.
     #[must_use]
     pub fn attempts(&self) -> NonZeroU32 {
         self.attempts
     }
 
-    /// Returns the wait before the second attempt, in seconds: 1 where both leave it out.
+    /// Returns the wait before the second attempt, in seconds:
+    /// [`FIRST_SECONDS_LEFT_OUT`](graphs::bounds::FIRST_SECONDS_LEFT_OUT) where both leave it out.
     #[must_use]
     pub fn first_seconds(&self) -> f64 {
         self.first_seconds
     }
 
-    /// Returns what each later wait is multiplied by: 2 where both leave it out.
+    /// Returns what each later wait is multiplied by:
+    /// [`FACTOR_LEFT_OUT`](graphs::bounds::FACTOR_LEFT_OUT) where both leave it out.
     #[must_use]
     pub fn factor(&self) -> f64 {
         self.factor
     }
 
-    /// Returns what follows the last failed attempt: `fail` where both leave it out.
+    /// Returns what follows the last failed attempt: [`Exhausted::LEFT_OUT`] where both leave it
+    /// out.
     #[must_use]
     pub fn exhausted(&self) -> Exhausted {
         self.exhausted
