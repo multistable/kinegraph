@@ -236,7 +236,7 @@ fn forbidden() -> Reply {
 
 /// A refusal for good of an attempt's call ends the worker as one of a `take` does.
 ///
-/// Scenario: a worker of two slots is handed a job, whose settlement is refused as `forbidden`, while its next `take` is held.
+/// Scenario: a worker of two slots is handed a job, whose settlement is refused as `forbidden` once the worker has asked its next `take`, which the test server holds unanswered; so the order of the two is the test's, whatever the scheduler does.
 ///
 /// Expected behavior:
 /// - the second `take` asks for the one slot that is free;
@@ -248,8 +248,8 @@ fn a_settlement_refused_for_good_ends_the_worker() {
         &desk,
         vec![
             ("take", jobs(&[plain("k1")])),
-            ("take", jobs(&[]).late(Duration::from_secs(1))),
-            ("settle", forbidden()),
+            ("take", jobs(&[]).held()),
+            ("settle", forbidden().after("take", 2)),
         ],
     );
 

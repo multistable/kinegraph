@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The test server that a worker's calls are made to, on this machine, the Python package's twin, which writes the replies of `replies.rs`.
 //!
-//! The test server answers each request with the next reply that its test gives it for that call, or else the next that it gives for any, on a thread of its own for each connection, and keeps what it was asked, and when. It is written from the worker calls' schemas: it judges each body that it is asked by the schema of its call, and each reply that it writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served fails with each fault, by the call's name and the pointer of the fault, where the server is dropped. Over TLS it serves the configuration that its test gives it, as `given.rs` makes one. The library's own tests of its worker read this file too, beside the loop: it names nothing of the library, so that both trees build it.
+//! The test server answers each request with the next reply that its test gives it for that call, or else the next that it gives for any, on a thread of its own for each connection, and keeps what it was asked, and when. It writes each reply when the reply says: a reply held for a call waits on the calls that it was asked, never on the clock. It is written from the worker calls' schemas: it judges each body that it is asked by the schema of its call, and each reply that it writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served fails with each fault, by the call's name and the pointer of the fault, where the server is dropped. Over TLS it serves the configuration that its test gives it, as `given.rs` makes one. The library's own tests of its worker read this file too, beside the loop: it names nothing of the library, so that both trees build it.
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use serde_json::{Value, json};
 
+use super::replies::Written;
 pub(crate) use super::replies::{Reply, answered, go_on, raw};
 
 /// The schema of the worker's calls.
@@ -30,6 +31,9 @@ pub(crate) const CALLS: [(&str, &str, &str); 3] = [
     ("beat", "Beat", "BeatReply"),
     ("settle", "Settle", "SettleReply"),
 ];
+
+/// The longest that the test server holds a reply for what its test waits on, after which it writes it and fails the test, so that no test waits for ever on a worker that never asks what it waits on.
+const LONGEST_HOLD: Duration = Duration::from_secs(10);
 
 /// Returns a server's refusal of a call as `unavailable`: the body of its 503.
 pub(crate) fn unavailable() -> Value {
@@ -120,13 +124,47 @@ impl Stop {
         self.rung.notify_all();
     }
 
-    /// Waits for a time, or until the server stops.
-    fn wait(&self, wait: Duration) {
+    /// Waits for a time, or until the server stops, and returns whether it stopped.
+    fn wait(&self, wait: Duration) -> bool {
         let stopped = self.stopped.lock().unwrap_or_else(PoisonError::into_inner);
-        let _ = self
+        let (stopped, _) = self
             .rung
-            .wait_timeout_while(stopped, wait, |stopped| !*stopped);
+            .wait_timeout_while(stopped, wait, |stopped| !*stopped)
+            .unwrap_or_else(PoisonError::into_inner);
+        *stopped
     }
+}
+
+/// Waits until the reply is to be written, and returns the fault of a hold that lasted its longest, if any.
+fn waited(written: &Written, held: &Mutex<Held>, stop: &Stop, name: &str) -> Option<String> {
+    match written {
+        Written::Late(wait) => {
+            stop.wait(*wait);
+            None
+        }
+        Written::AtStop => (!stop.wait(LONGEST_HOLD)).then(|| {
+            format!("the reply to `{name}` was held for the server's stop, which did not come")
+        }),
+        Written::After(call, times) => {
+            let guard = held.lock().unwrap_or_else(PoisonError::into_inner);
+            let (guard, _) = (stop.asked)
+                .wait_timeout_while(guard, LONGEST_HOLD, |held| {
+                    !stop.is_stopped() && asked_of(held, call) < *times
+                })
+                .unwrap_or_else(PoisonError::into_inner);
+            let (seen, stopped) = (asked_of(&guard, call), stop.is_stopped());
+            (seen < *times && !stopped).then(|| {
+                format!("the reply to `{name}` was held for `{call}` asked {times} times, and it was asked {seen}")
+            })
+        }
+    }
+}
+
+/// Returns how many times the test server was asked the call of the name given.
+fn asked_of(held: &Held, call: &str) -> usize {
+    (held.asked.iter())
+        .filter(|asked| asked.name() == call)
+        .count()
 }
 
 /// The threads that serve the connections that a test server took.
@@ -228,6 +266,11 @@ impl Desk {
             return;
         };
         self.stop.ring();
+        // Wakes the replies held for a call, under the lock that each checks its wait in, so that none misses the stop.
+        {
+            let _held = self.held();
+            self.stop.asked.notify_all();
+        }
         let _ = TcpStream::connect(self.address.rsplit('/').next().unwrap_or_default());
         let _ = taking.join();
         let served = std::mem::take(&mut *serving.lock().unwrap_or_else(PoisonError::into_inner));
@@ -346,7 +389,12 @@ fn answer<S: Read + Write>(
         .unwrap_or_else(PoisonError::into_inner)
         .faults
         .extend(faults);
-    stop.wait(reply.late);
+    if let Some(fault) = waited(&reply.written, held, stop, &name) {
+        held.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .faults
+            .push(fault);
+    }
     let mut stream = reader.into_inner();
     let _ = stream.write_all(&reply.bytes);
     let _ = stream.flush();

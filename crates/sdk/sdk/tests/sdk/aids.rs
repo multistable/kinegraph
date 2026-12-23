@@ -4,4 +4,8 @@
 pub(crate) mod desk;
 pub(crate) mod given;
 pub(crate) mod held;
+#[expect(
+    dead_code,
+    reason = "a reply held for what the worker asks orders the library's own tests of its worker, which these do not hold"
+)]
 pub(crate) mod replies;

@@ -1,19 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The replies that the test server of `desk.rs` writes, and when it writes each.
+//! The replies that the test server of `desk.rs` writes, and when it writes each: at once, after a wait, once it has been asked a call as many times as its test waits for, or only at its stop, so that a test orders a reply after what the worker asks by what happened, not by the clock.
 
 use std::time::Duration;
 
 use hyper::StatusCode;
 use serde_json::{Value, json};
 
-/// A reply that the test server writes: its bytes, whether they are judged, and how long it waits first.
+/// When the test server writes a reply.
+#[derive(Clone, Debug)]
+pub(super) enum Written {
+    /// After a wait, or at once where the server stops first.
+    Late(Duration),
+    /// Once the server has been asked the call of the name given as many times as given, or where it stops first.
+    After(String, usize),
+    /// Where the server stops.
+    AtStop,
+}
+
+/// A reply that the test server writes: its bytes, whether they are judged, and when it writes them.
 pub(crate) struct Reply {
     /// The bytes written, after which the connection closes.
     pub(super) bytes: Vec<u8>,
     /// Whether the reply is judged by its schema.
     pub(super) judged: bool,
-    /// How long the server waits before it writes the reply, unless it stops.
-    pub(super) late: Duration,
+    /// When the server writes the reply.
+    pub(super) written: Written,
 }
 
 impl Reply {
@@ -27,7 +38,26 @@ impl Reply {
 
     /// Returns the reply, written after a wait, or at once where the server stops first.
     pub(crate) fn late(self, wait: Duration) -> Self {
-        Self { late: wait, ..self }
+        Self {
+            written: Written::Late(wait),
+            ..self
+        }
+    }
+
+    /// Returns the reply, written once the server has been asked the call of the name given as many times as given, counting those asked before, or where it stops first: a reply that its test orders after what the worker asks, whatever the scheduler does.
+    pub(crate) fn after(self, call: &str, times: usize) -> Self {
+        Self {
+            written: Written::After(call.to_owned(), times),
+            ..self
+        }
+    }
+
+    /// Returns the reply, written only where the server stops: a call that the worker asks and that is answered only after its test is done.
+    pub(crate) fn held(self) -> Self {
+        Self {
+            written: Written::AtStop,
+            ..self
+        }
     }
 }
 
@@ -56,7 +86,7 @@ pub(crate) fn raw(bytes: &[u8]) -> Reply {
     Reply {
         bytes: bytes.to_vec(),
         judged: true,
-        late: Duration::ZERO,
+        written: Written::Late(Duration::ZERO),
     }
 }
 
