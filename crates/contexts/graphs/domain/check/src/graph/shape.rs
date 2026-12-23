@@ -272,6 +272,19 @@ impl Effect {
             .collect()
     }
 
+    /// Returns whether the kind's manifest states a failure of `error_type` (errors §4), as
+    /// [`Effect::failures`] holds it, without making that map.
+    #[must_use]
+    pub fn states(&self, error_type: &ErrorType) -> bool {
+        self.failures.contains_key(error_type)
+    }
+
+    /// Returns the error types of the failures that the kind's manifest states, in their order,
+    /// as [`Effect::failures`] holds them, without making that map.
+    pub fn error_types(&self) -> impl Iterator<Item = &ErrorType> {
+        self.failures.keys()
+    }
+
     /// Returns the validator of the `details` that the kind states for `error_type`, which the
     /// check read once, shared by the kind's nodes: a run holds a failure's details to it
     /// (errors §4). None where the kind states no failure of that type, or one with no details.
