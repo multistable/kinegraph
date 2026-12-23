@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Where an expression takes a value whole, and the calls that stand at the root, with what each argument gives; and that a call written as a step after a value takes no value whole.
 
-use kinegraph_jsonata::{Expression, Failure, Function, Gives, Signature, Whole};
+use kinegraph_jsonata::{Expression, Failure, Function, Gives, Parameter, Signature, Whole};
 use serde_json::json;
 
 use crate::BOUNDS;
@@ -264,7 +264,7 @@ fn a_call_written_as_a_step_works_on_its_value_or_on_its_first_argument_and_neve
     }});
     let marked = Signature::all()
         .iter()
-        .filter(|signature| (signature.parameters().first()).is_some_and(|first| first.context()));
+        .filter(|signature| (signature.parameters().first()).is_some_and(Parameter::context));
     assert_eq!(
         STEPS.map(|(function, _, _, _)| function).to_vec(),
         marked.map(Signature::name).collect::<Vec<_>>()
