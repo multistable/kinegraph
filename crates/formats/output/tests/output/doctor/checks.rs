@@ -229,6 +229,91 @@ fn the_checks_are_every_check_in_order() {
     assert_eq!(made["count"], 6);
 }
 
+/// A list of checks is made only as the table's "Run where" says: a check that was run rests on none or on one that passed, one not run as `not_given` is `settings` or `space`, and one not run as `not_reached` rests on one that did not pass.
+///
+/// Scenario: the checks of the table are given, one fault at a time: `server` not run; `store` passed where `server` failed; `store` not reached where `server` passed; `build` not given; `space` not reached where `credential` passed. Then `space` not given where `credential` failed.
+///
+/// Expected behavior:
+/// - each fault is refused, by the check that it is of;
+/// - the last list is made, since `space` is not given where no space is named, whatever `credential` came to.
+#[test]
+fn the_checks_are_run_as_the_table_says() {
+    let passed = || CheckOutcome::Passed { found: None };
+    let failed = || CheckOutcome::Failed {
+        found: None,
+        fix: "Mend it.".to_owned(),
+        reason: None,
+        next: None,
+    };
+    let not = |why| CheckOutcome::NotRun { why };
+    let (given, reached) = (NotRun::NotGiven, NotRun::NotReached);
+    let made = |outcomes: [CheckOutcome; 6]| {
+        let checks = CheckId::ALL.into_iter().zip(outcomes);
+        Checks::new(checks.map(|(id, outcome)| check(id, outcome)).collect())
+    };
+    let faults = [
+        (
+            [
+                passed(),
+                not(given),
+                not(reached),
+                not(reached),
+                not(reached),
+                not(given),
+            ],
+            CheckId::Server,
+        ),
+        (
+            [
+                passed(),
+                failed(),
+                passed(),
+                not(reached),
+                not(reached),
+                not(given),
+            ],
+            CheckId::Store,
+        ),
+        (
+            [
+                passed(),
+                passed(),
+                not(reached),
+                passed(),
+                passed(),
+                passed(),
+            ],
+            CheckId::Store,
+        ),
+        (
+            [passed(), passed(), passed(), not(given), passed(), passed()],
+            CheckId::Build,
+        ),
+        (
+            [
+                passed(),
+                passed(),
+                passed(),
+                passed(),
+                passed(),
+                not(reached),
+            ],
+            CheckId::Space,
+        ),
+    ];
+
+    for (outcomes, id) in faults {
+        assert_eq!(
+            made(outcomes),
+            Err(NotAsChecked::NotAsRun(id)),
+            "{}",
+            id.name()
+        );
+    }
+    let unnamed = [passed(), passed(), passed(), passed(), failed(), not(given)];
+    assert!(made(unnamed).is_ok());
+}
+
 /// A check writes the members that §8 gives each outcome: `found`, `fix`, `reason` and `next` of one that was run, `why` alone of one that was not.
 ///
 /// Scenario: the checks of the test are written, and the words of §8's paragraph on a check are read.

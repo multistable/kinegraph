@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `doctor` says, check by check: its result, and the details of `not_ready` (command line §8).
 //!
-//! A [`Check`] holds its `id` and its `outcome`, and what the outcome holds beside it: `found`, `fix`, `reason` and `next` of one that was run, `why` of one that was not. What a check found has keys of its own for each check that its row gives some to, so [`Check::new`] refuses a check that holds what another check finds. [`Checks`] holds every check of the table, in its order, so [`Checks::new`] refuses a list that is not the table's. [`Checks::split`] says which the checks are: [`NoneFailed`], `doctor`'s result, where none failed, and [`NotReady`], the details of `not_ready`, where one did; each is made by it alone, so a result holds no failed check and a refusal holds one. The schema of the result says so too: no check's `outcome` is `failed`. That the ids, their order and the keys of `found` are §8's table is held by `the_checks_are_section_8s_table`.
+//! A [`Check`] holds its `id` and its `outcome`, and what the outcome holds beside it: `found`, `fix`, `reason` and `next` of one that was run, `why` of one that was not. What a check found has keys of its own for each check that its row gives some to, so [`Check::new`] refuses a check that holds what another check finds. [`Checks`] holds every check of the table, in its order, so [`Checks::new`] refuses a list that is not the table's, and one in which a check was run, or not run, otherwise than its row's "Run where" says. [`Checks::split`] says which the checks are: [`NoneFailed`], `doctor`'s result, where none failed, and [`NotReady`], the details of `not_ready`, where one did; each is made by it alone, so a result holds no failed check and a refusal holds one. The schema of the result says so too: no check's `outcome` is `failed`. That the ids, their order and the keys of `found` are §8's table is held by `the_checks_are_section_8s_table`.
 
 use std::borrow::Cow;
 
@@ -53,6 +53,23 @@ impl CheckId {
             Self::Build => "build",
             Self::Credential => "credential",
             Self::Space => "space",
+        }
+    }
+
+    /// Returns the check that this one rests on, which it is run only after: `server` for `store`, `build` and `credential`; `credential` for `space`; none for `settings` and `server` (command line §8).
+    const fn rests_on(self) -> Option<Self> {
+        match self {
+            Self::Store | Self::Build | Self::Credential => Some(Self::Server),
+            Self::Space => Some(Self::Credential),
+            Self::Settings | Self::Server => None,
+        }
+    }
+
+    /// Returns whether the check may be not run as `not_given`: it runs on what an invocation may not give, as `settings` and `space` do.
+    const fn may_be_not_given(self) -> bool {
+        match self {
+            Self::Settings | Self::Space => true,
+            Self::Server | Self::Store | Self::Build | Self::Credential => false,
         }
     }
 
@@ -188,6 +205,8 @@ pub enum NotAsChecked {
     FoundOfAnother(CheckId),
     /// The list is not every check of the table, each once, in the table's order.
     NotTheTable,
+    /// The check was run where its row says it is not, or was not run for a reason that its row does not give (command line §8).
+    NotAsRun(CheckId),
 }
 
 impl std::fmt::Display for NotAsChecked {
@@ -200,6 +219,11 @@ impl std::fmt::Display for NotAsChecked {
             ),
             Self::NotTheTable => formatter
                 .write_str("the checks are not every check of the table, each once, in its order"),
+            Self::NotAsRun(id) => write!(
+                formatter,
+                "the check `{}` was run where its row says it is not, or was not run for a reason that its row does not give",
+                id.name()
+            ),
         }
     }
 }
@@ -257,15 +281,18 @@ pub struct Checks {
 }
 
 impl Checks {
-    /// Returns the checks `checks`, which are every check of the table, each once, in its order.
+    /// Returns the checks `checks`, which are every check of the table, each once, in its order, each run or not as its row's "Run where" says: one that was run rests on none, or on one that passed; one not run as `not_given` is `settings` or `space`; one not run as `not_reached` rests on one that did not pass.
     ///
     /// # Errors
     ///
-    /// [`NotAsChecked::NotTheTable`] where they are not.
+    /// [`NotAsChecked::NotTheTable`] where they are not every check of the table in its order, and [`NotAsChecked::NotAsRun`], of the first, where a check was run, or not run, otherwise than its row says.
     pub fn new(checks: Vec<Check>) -> Result<Self, NotAsChecked> {
         let ids: Vec<CheckId> = checks.iter().map(Check::id).collect();
         if ids != CheckId::ALL {
             return Err(NotAsChecked::NotTheTable);
+        }
+        if let Some(check) = checks.iter().find(|check| !as_run(check, &checks)) {
+            return Err(NotAsChecked::NotAsRun(check.id));
         }
         let count = u32::try_from(checks.len()).map_err(|_| NotAsChecked::NotTheTable)?;
         Ok(Self { count, checks })
@@ -297,6 +324,40 @@ impl Checks {
         } else {
             Ok(NoneFailed(self))
         }
+    }
+}
+
+/// Returns whether `check` was run, or not run, as its row says, among `checks`, by the outcome of the check that it rests on.
+fn as_run(check: &Check, checks: &[Check]) -> bool {
+    let rested = check.id.rests_on().map(|on| {
+        checks.iter().any(|other| {
+            other.id == on
+                && match other.outcome {
+                    CheckOutcome::Passed { found: _ } => true,
+                    CheckOutcome::Failed {
+                        found: _,
+                        fix: _,
+                        reason: _,
+                        next: _,
+                    }
+                    | CheckOutcome::NotRun { why: _ } => false,
+                }
+        })
+    });
+    match check.outcome {
+        CheckOutcome::Passed { found: _ }
+        | CheckOutcome::Failed {
+            found: _,
+            fix: _,
+            reason: _,
+            next: _,
+        } => rested != Some(false),
+        CheckOutcome::NotRun {
+            why: NotRun::NotGiven,
+        } => check.id.may_be_not_given(),
+        CheckOutcome::NotRun {
+            why: NotRun::NotReached,
+        } => rested == Some(false),
     }
 }
 
