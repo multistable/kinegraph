@@ -100,16 +100,22 @@ fn now() -> runs::Instant {
     "2026-12-21T09:30:00Z".parse().unwrap()
 }
 
-/// Returns the `started` of the run `r1` in the space `shop` from `trigger`, with `event` as its event and its input.
+/// Returns the start of the run `r1` in the space `shop` from `trigger`, with `event` as its event and its input.
 #[cfg(test)]
-fn started(trigger: &str, event: serde_json::Value) -> runs::Occurrence {
-    runs::Occurrence::Started {
+fn begun(trigger: &str, event: serde_json::Value) -> runs::Started {
+    runs::Started {
         run: runs::RunId("r1".to_owned()),
         trigger: graphs::Name(trigger.to_owned()),
         event: event.clone(),
         input: event,
         space: "shop".parse().unwrap(),
     }
+}
+
+/// Returns the `started` of the run `r1` in the space `shop` from `trigger`, with `event` as its event and its input.
+#[cfg(test)]
+fn started(trigger: &str, event: serde_json::Value) -> runs::Occurrence {
+    runs::Occurrence::Started(begun(trigger, event))
 }
 
 /// Returns the step that `occurrence` makes of the run of `graph` whose state is `state`, recorded at [`now`].

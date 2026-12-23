@@ -1,0 +1,114 @@
+{
+  "description": "The call `start` of runs (API §7.1, starts §1 to §3): its body, `Start`, and its reply, `StartReply`, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/Start"
+    },
+    {
+      "$ref": "#/$defs/StartReply"
+    }
+  ],
+  "title": "StartCall",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Start": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workflow": {
+          "$ref": "#/$defs/WorkflowName",
+          "description": "The name of the workflow that the start asks for a run of."
+        },
+        "event": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The event that the start carries. Left out, it is an empty object (starts §1)."
+        },
+        "key": {
+          "description": "The start's key: a text of at least one character (starts §3).",
+          "$ref": "#/$defs/StartKey"
+        },
+        "labels": {
+          "description": "The labels that the run is to carry (starts §1).",
+          "$ref": "#/$defs/Labels"
+        },
+        "trigger": {
+          "description": "The id of the trigger that the start comes by, where more than one of the workflow's triggers takes a start by name (starts §1).",
+          "$ref": "#/$defs/Name"
+        }
+      },
+      "required": [
+        "workflow"
+      ],
+      "description": "The body of `start`: a start by name (starts §1)."
+    },
+    "WorkflowName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
+    },
+    "StartKey": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A start's key: a text of at least one character (starts §3). A caller gives it, or a trigger works it out, and step 4 of a start's judging judges a trigger's (starts §2). In a space, a workflow's name and a key name at most one run for as long as its record is kept."
+    },
+    "Labels": {
+      "type": "object",
+      "description": "A run's labels: each name with its text (starts §1). A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+      "propertyNames": {
+        "$ref": "#/$defs/LabelName"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "LabelName": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a run's label, written as a space's name is (principals §1)."
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+    },
+    "StartReply": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "$ref": "#/$defs/StartVerdict",
+          "description": "Whether the start made a run, or its key names one already."
+        },
+        "run": {
+          "$ref": "#/$defs/RunId",
+          "description": "The id of the run that the start made, or of the one that its key names."
+        }
+      },
+      "required": [
+        "verdict",
+        "run"
+      ],
+      "description": "What `start` answers: whether the start made a run, and the run's id (starts §4.3)."
+    },
+    "StartVerdict": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "started",
+          "description": "The start made the run, which is written: it runs (starts §2)."
+        },
+        {
+          "type": "string",
+          "const": "duplicate",
+          "description": "The start's key names a run of the workflow in the space already, and the start made none (starts §3)."
+        }
+      ],
+      "description": "Whether a start made a run (starts §3, §4.3)."
+    },
+    "RunId": {
+      "type": "string",
+      "description": "A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). A worker writes it in its logs as it is written, and reads no part out of it."
+    }
+  }
+}

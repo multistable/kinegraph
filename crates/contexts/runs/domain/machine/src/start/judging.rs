@@ -10,14 +10,14 @@
 use access::Space;
 use check::{Graph, Node, Shape, Trigger, positions};
 use graphs::Name;
-use runs::{Occurrence, RunId, StartRefusal, StartStep};
+use runs::{RunId, StartRefusal, StartStep, Started};
 use serde_json::Value;
 
 use crate::values::reading::mapping_sources;
 use crate::values::resolve;
 use crate::values::violation::violated;
 
-/// Judges the start of a run of `graph` (starts §2), and returns the `started` occurrence that it becomes, or the refusal of the step that refused it. A start carries the run's id `run`, its `space`, the trigger that it names, or none, and its `event`, as it was delivered. The steps come in the page's order, and the first that refuses answers:
+/// Judges the start of a run of `graph` (starts §2), and returns the start that it becomes, which a `started` occurrence carries, or the refusal of the step that refused it. A start carries the run's id `run`, its `space`, the trigger that it names, or none, and its `event`, as it was delivered. The steps come in the page's order, and the first that refuses answers:
 ///
 /// - **`workflow`**: the start names a node that is not one of the graph's triggers, or names none where the graph has more than one trigger (starts §1); where it names none and the graph has one, it starts from that one.
 /// - **`event`**: the event does not pass the trigger's `event_schema`, with the violation of the first keyword that it does not meet, in the validator's order (types §2.5). A trigger that states none takes any event.
@@ -34,7 +34,7 @@ pub fn judge_start(
     space: Space,
     trigger: Option<&Name>,
     event: Value,
-) -> Result<Occurrence, StartRefusal> {
+) -> Result<Started, StartRefusal> {
     let refused = |step: StartStep, violation| StartRefusal { step, violation };
     let (place, node, taken) =
         triggered(graph, trigger).map_err(|_| refused(StartStep::Workflow, None))?;
@@ -58,7 +58,7 @@ pub fn judge_start(
     {
         return Err(refused(StartStep::Input, Some(violation)));
     }
-    Ok(Occurrence::Started {
+    Ok(Started {
         run,
         trigger: node.id().clone(),
         event,

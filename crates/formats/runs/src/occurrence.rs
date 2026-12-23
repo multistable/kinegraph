@@ -11,23 +11,27 @@ use graphs::Name;
 
 use crate::{AttemptKey, Failure, Made, RunId, Settlement, TimerKey};
 
+/// A run's start: what its first occurrence holds (machine §5.1). It holds no caller yet: a run that a call started, and the caller that the start then carries (machine §2), come with calls.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Started {
+    /// The run's id, which is the occurrence's id.
+    pub run: RunId,
+    /// The trigger that the run started from: its node's id.
+    pub trigger: Name,
+    /// The event, which the trigger emits on `main`.
+    pub event: Value,
+    /// The run's input.
+    pub input: Value,
+    /// The run's space.
+    pub space: Space,
+}
+
 /// One thing that happened to a run.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "occurrence", rename_all = "snake_case")]
 pub enum Occurrence {
-    /// The run started (machine §5.1). It holds no caller yet: a run that a call started, and the caller that the start then carries (machine §2), come with calls.
-    Started {
-        /// The run's id, which is the occurrence's id.
-        run: RunId,
-        /// The trigger that the run started from: its node's id.
-        trigger: Name,
-        /// The event, which the trigger emits on `main`.
-        event: Value,
-        /// The run's input.
-        input: Value,
-        /// The run's space.
-        space: Space,
-    },
+    /// The run started (machine §5.1).
+    Started(Started),
     /// An attempt at a firing's work ended (machine §5.3).
     AttemptSettled {
         /// The attempt's key, the key of the `run` that asked for the attempt.
