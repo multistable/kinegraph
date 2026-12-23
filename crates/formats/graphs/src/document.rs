@@ -108,6 +108,9 @@ impl Join {
         Self::AllFailed,
     ];
 
+    /// The join of a node that leaves `join` out, which a node with one in-edge or none may: `all_success` (document §2).
+    pub const LEFT_OUT: Self = Self::AllSuccess;
+
     /// Returns the join's word, as a node's `join` writes it.
     #[must_use]
     pub const fn word(self) -> &'static str {
@@ -150,6 +153,9 @@ pub enum OnError {
 impl OnError {
     /// Both words of `on_error`, in the order of document §2's row.
     pub const ALL: [Self; 2] = [Self::FailRun, Self::Continue];
+
+    /// What a node's failure does where the node leaves `on_error` out: `fail_run` (document §2).
+    pub const LEFT_OUT: Self = Self::FailRun;
 
     /// Returns the word, as a node's `on_error` writes it.
     #[must_use]
