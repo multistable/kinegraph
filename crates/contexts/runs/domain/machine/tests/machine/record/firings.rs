@@ -35,7 +35,7 @@ fn a_firing_keeps_the_instants_at_which_it_started_and_settled() {
             settled("refund", 1, result.clone()),
             settled("refund", 1, result),
         ],
-        &seen(&[]),
+        &seen(),
     );
     let succeeded = |started_at, ended_at| Phase::Succeeded {
         ports: ports(&["main"]),
@@ -69,8 +69,8 @@ fn a_firing_keeps_the_instants_at_which_it_started_and_settled() {
 /// Scenario: a run of `refunding`, whose kind tries its work three times, starts at 09:30; attempt 1 settles at 10:30 with `shop.busy`, which may be tried again after 60 seconds, attempt 2 at 11:30 with a `shop.refused` whose `reason` is a number, and attempt 3 at 12:30 with a result that passes.
 ///
 /// Expected behavior:
-/// - after the start, `refund`'s work is `{"order_id": "o1"}`, with no secret, and attempt 1, which has not ended;
-/// - at the end, its work is the same configuration, with attempt 1 ended at 10:30 with the `shop.busy` as it was settled, which may be tried again after 60 seconds, attempt 2 ended at 11:30 with `failure.violated` at `/details/reason`, expecting "text", with `number` found, which may be tried again as the failure said, and attempt 3 ended at 12:30 with no failure, while no job is open.
+/// - after the start, `refund`'s work is `{"order_id": "o1"}`, with no secret, and attempt 1, ready at 09:30, which has not ended;
+/// - at the end, its work is the same configuration, with attempt 1 ended at 10:30 with the `shop.busy` as it was settled, which may be tried again after 60 seconds, attempt 2 ready 60 seconds after 10:30, the wait that the failure named, and ended at 11:30 with `failure.violated` at `/details/reason`, expecting "text", with `number` found, which may be tried again as the failure said, and attempt 3 ready 3 seconds after 11:30, the retry's second wait, and ended at 12:30 with no failure, while no job is open.
 #[test]
 fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
     let graph = refunds(&json!({}));
@@ -91,7 +91,7 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
             ),
             settled("refund", 3, Settlement::Result(json!({"refund_id": "x1"}))),
         ],
-        &seen(&[]),
+        &seen(),
     );
     let work = |attempts| {
         Some(OutsideWork {
@@ -102,7 +102,7 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
     };
     assert_eq!(
         firing(&written[0].1, "refund").work,
-        work(vec![attempt(1, None, None)])
+        work(vec![attempt(1, hour(0), None, None)])
     );
     let violated = runs::Failure {
         error: runs::Error {
@@ -121,6 +121,7 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
         work(vec![
             attempt(
                 1,
+                hour(0),
                 Some(hour(1)),
                 Some(runs::Failure {
                     retryable: true,
@@ -128,8 +129,18 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
                     ..failure_of(&busy).unwrap()
                 }),
             ),
-            attempt(2, Some(hour(2)), Some(violated)),
-            attempt(3, Some(hour(3)), None),
+            attempt(
+                2,
+                hour(1).later_by(Duration::from_secs(60)),
+                Some(hour(2)),
+                Some(violated)
+            ),
+            attempt(
+                3,
+                hour(2).later_by(Duration::from_secs(3)),
+                Some(hour(3)),
+                None
+            ),
         ])
     );
     assert!(last.state.jobs.is_empty());
@@ -140,7 +151,7 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
 /// Scenario: a run of `refunding`, whose kind tries its work three times, starts at 09:30; at 10:30 attempt 1 of `refund` settles with an `attempt.lost` that the engine made, which says that another attempt could help.
 ///
 /// Expected behavior:
-/// - `refund`'s attempt 1 ended at 10:30 with exactly that failure: `attempt.lost`, its message, `retryable` true, no details and no wait; attempt 2 has not ended.
+/// - `refund`'s attempt 1, ready at 09:30, ended at 10:30 with exactly that failure: `attempt.lost`, its message, `retryable` true, no details and no wait; attempt 2, ready 1.5 seconds after 10:30, the retry's first wait, has not ended.
 #[test]
 fn an_attempt_keeps_a_made_failure_as_it_stands() {
     let lost = runs::Failure {
@@ -158,7 +169,7 @@ fn an_attempt_keeps_a_made_failure_as_it_stands() {
             started("start", json!({})),
             settled_as("refund", 1, Settled::Made(Made::new(lost.clone()).unwrap())),
         ],
-        &seen(&[]),
+        &seen(),
     );
     assert_eq!(
         firing(&written[1], "refund")
@@ -166,8 +177,8 @@ fn an_attempt_keeps_a_made_failure_as_it_stands() {
             .as_ref()
             .map(|work| work.attempts.clone()),
         Some(vec![
-            attempt(1, Some(hour(1)), Some(lost)),
-            attempt(2, None, None),
+            attempt(1, hour(0), Some(hour(1)), Some(lost)),
+            attempt(2, hour(1).later_by(Duration::from_millis(1500)), None, None),
         ])
     );
 }
@@ -184,7 +195,7 @@ fn a_firing_that_fails_before_its_first_attempt_has_no_work() {
         &refunding(&json!({"order_id": {"$expr": "input.none"}}), &json!({})),
         &[refund()],
     );
-    let written = records(&graph, &[started("start", json!({}))], &seen(&[]));
+    let written = records(&graph, &[started("start", json!({}))], &seen());
     let refund = firing(&written[0], "refund");
     assert!(matches!(
         &refund.phase,
@@ -202,7 +213,7 @@ fn a_firing_that_fails_before_its_first_attempt_has_no_work() {
 ///
 /// Expected behavior:
 /// - in the first, `b` and `after_b` are skipped;
-/// - in the second, `refund` failed with `shop.busy`, started at 09:30 and settled at 10:30, and its work holds attempt 1, ended at 10:30 with the `shop.busy`, which may not be tried again and names no wait; `after` is `upstream_failed`.
+/// - in the second, `refund` failed with `shop.busy`, started at 09:30 and settled at 10:30, and its work holds attempt 1, ready at 09:30, ended at 10:30 with the `shop.busy`, which may not be tried again and names no wait; `after` is `upstream_failed`.
 #[test]
 fn each_firing_is_written_at_the_phase_that_the_state_holds() {
     let two = graph(&json!({
@@ -216,7 +227,7 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
         ],
         "edges": [{"from": "a", "to": "after_a"}, {"from": "b", "to": "after_b"}]
     }));
-    let written = records(&two, &[started("a", json!({}))], &seen(&[]));
+    let written = records(&two, &[started("a", json!({}))], &seen());
     assert_eq!(firing(&written[0], "b").phase, Phase::Skipped);
     assert_eq!(firing(&written[0], "after_b").phase, Phase::Skipped);
     let graph = refunds(&json!({"retry": {"attempts": 1}}));
@@ -227,7 +238,7 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
             started("start", json!({})),
             settled("refund", 1, busy.clone()),
         ],
-        &seen(&[]),
+        &seen(),
     );
     assert_eq!(
         firing(&written[1], "refund").phase,
@@ -242,6 +253,7 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
         attempts,
         Some(vec![attempt(
             1,
+            hour(0),
             Some(hour(1)),
             Some(runs::Failure {
                 retryable: false,
@@ -265,7 +277,7 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
 #[test]
 fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
     let graph = refunds(&json!({}));
-    let begun = recorded(&graph, &[started("start", json!({}))], &seen(&[]));
+    let begun = recorded(&graph, &[started("start", json!({}))], &seen());
     let (step, first) = &begun[0];
     let mut state = step.state.clone();
     for node in ["refund", "after"] {
@@ -285,7 +297,7 @@ fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
     let nothing = Occurrence::TimerFired {
         key: runs::TimerKey("nothing".to_owned()),
     };
-    let seen = seen(&[]);
+    let seen = seen();
     let after = record_after(Some(first), &graph, &nothing, hour(1), &cancelled, &seen);
     assert_eq!(after.run.status, Status::Cancelled { ended_at: hour(1) });
     assert_eq!(after.run.open, []);
@@ -311,4 +323,37 @@ fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
     assert_eq!(quiet.state, cancelled.state);
     let again = record_after(Some(&after), &graph, &late, hour(2), &quiet, &seen);
     assert_eq!(again, after);
+}
+
+/// An attempt is ready from the instant that its `run` carried: a first attempt from the instant of the step that asked for it, and another from the instant before which it must not start, after its wait (record §2.3, machine §3, §5.3).
+///
+/// Scenario: a run of `refunding`, whose retry waits 1.5 seconds before the second attempt, starts at 09:30, and attempt 1 of `refund` settles at 10:30 with `shop.busy`, which may be tried again and names no wait.
+///
+/// Expected behavior:
+/// - attempt 1 is ready at 09:30, the instant of the start's step, which its `run` carried;
+/// - attempt 2 is ready 1.5 seconds after 10:30, the instant that its `run` carried, and not at 10:30, the instant of the step that asked for it.
+#[test]
+fn an_attempt_is_ready_from_the_instant_that_its_run_carried() {
+    let written = recorded(
+        &refunds(&json!({})),
+        &[
+            started("start", json!({})),
+            settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
+        ],
+        &seen(),
+    );
+    let carried: Vec<_> = (written.iter())
+        .flat_map(|(step, _)| &step.commands)
+        .filter_map(|command| match command {
+            runs::Command::Run(asked) => Some(asked.not_before),
+            runs::Command::SetTimer { key: _, at: _ }
+            | runs::Command::Finish { key: _, ended: _ } => None,
+        })
+        .collect();
+    let second = hour(1).later_by(Duration::from_millis(1500));
+    assert_eq!(carried, [hour(0), second]);
+    let ready: Vec<_> = (firing(&written[1].1, "refund").work.iter())
+        .flat_map(|work| work.attempts.iter().map(|attempt| attempt.ready_at))
+        .collect();
+    assert_eq!(ready, [hour(0), second]);
 }

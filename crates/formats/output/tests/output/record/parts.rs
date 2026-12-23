@@ -39,7 +39,7 @@ fn every_part_that_the_types_write_passes_its_schema() {
 
 /// The schema of a case of a closed set refuses a member that another case states and it does not, and one that its own case requires and that is missing; a member that no case holds is read past (API §1). A firing's work is written whole or not at all.
 ///
-/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a running run with an `ended_at`, and with an `output`; a completed run with an `error`, and with no `output`; a cancelled run with an `output`, with an `error`, and with no `ended_at`; a running run whose `key` is empty, and one of the edition 2; a pending firing with a `started_at`; a skipped firing with an `error`; a succeeded firing with no `ports`; a cancelled firing with `ports`, with an `error`, and with no `ended_at`; a running firing with its `attempts` taken out; a job that is open with a timer's `name`, and a timer with a job's `handed_out`. Then a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one.
+/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a running run with an `ended_at`, and with an `output`; a completed run with an `error`, and with no `output`; a cancelled run with an `output`, with an `error`, and with no `ended_at`; a running run whose `key` is empty, and one of the edition 2; a pending firing with a `started_at`; a skipped firing with an `error`; a succeeded firing with no `ports`; a cancelled firing with `ports`, with an `error`, and with no `ended_at`; a running firing with its `attempts` taken out; an attempt that names its worker with its `handed_out_at` taken out, and one with its `ready_at` taken out; a job that is open with a timer's `name`, and a timer with a job's `handed_out`. Then a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one.
 ///
 /// Expected behavior:
 /// - each planted part has a complaint;
@@ -59,6 +59,7 @@ fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
         _,
     ] = values::firings().map(|firing| written(&firing));
     let at = json!("2026-12-22T09:31:00Z");
+    let taken = succeeded["attempts"][0].clone();
     let open = |index: usize| running["open"][index].clone();
     let no_output = json!({"type": "run.no_output", "message": "no output"});
     let ended = json!({"type": "run.ended", "message": "the run ended"});
@@ -82,6 +83,8 @@ fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
         ("Firing", with(&stopped, "", "error", Some(ended))),
         ("Firing", with(&stopped, "", "ended_at", None)),
         ("Firing", with(&running_firing, "", "attempts", None)),
+        ("Attempt", with(&taken, "", "handed_out_at", None)),
+        ("Attempt", with(&taken, "", "ready_at", None)),
         ("Open", with(&open(0), "", "name", Some(json!("wait")))),
         ("Open", with(&open(1), "", "handed_out", Some(json!(false)))),
     ];
