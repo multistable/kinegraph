@@ -138,7 +138,7 @@ fn a_read_writes_its_run_and_what_it_waits_for() {
 /// Expected behavior:
 /// - each is refused.
 #[test]
-fn a_read_held_with_no_after_is_refused() {
+fn a_read_that_the_server_finds_malformed_is_refused() {
     for refused in [
         json!({"run": RUN, "wait_seconds": 60}),
         json!({"run": RUN, "after": 3, "wait_seconds": 61}),
