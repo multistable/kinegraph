@@ -95,7 +95,8 @@ jobs:
         member: ${{ fromJSON(needs.members.outputs.names) }}
     # A throwaway Postgres for the stores' suites, which the member `crates` runs: an
     # empty image starts no service, so no other member's job has one. It trusts every
-    # connection, answers on the runner's loopback alone, and keeps its data in memory.
+    # connection, its port is published on the runner's loopback alone, and it keeps its
+    # data in memory.
     # Its image is the newest 16, from Google's mirror of Docker Hub, by its digest.
     services:
       postgres:
