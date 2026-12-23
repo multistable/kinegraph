@@ -193,7 +193,7 @@ Each page that keeps a table headed `| Not said | Said |` is a context's own pag
 
 **Why a word that a context owns has one meaning inside it, and not one across the specification.** Inside a context, a word for two concepts would make its one model hold two meanings under one name. Across contexts, a word that two of them need in their own senses, such as event or arrival, is the natural word in each, and one meaning for all would leave one context with the natural word and give each other context a stranger one for its own concept. §3 gathers in one table what the contexts' pages name under "Translates at", with other shared words met so far, so that a reader who crosses a boundary finds them in one place. The alternative, one meaning for each word of the whole specification, was rejected for that cost.
 
-**Why six, and not more.** Each of the five in §4 was weighed as a context and uses the words of one that exists. A context is earned by a language of its own, never made by splitting one.
+**Why six, and not more.** Each of the first five in §4 was weighed as a context and uses the words of one that exists. A context is earned by a language of its own, never made by splitting one.
 
 **Why a strict order.** A context that may use only what is below it can be read, built and tested from the bottom up, and a cycle cannot arise. The alternative, contexts that call each other through events in both directions, was rejected: it hides the order instead of removing it.
 
