@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # From https://github.com/multistable/munus at 671a23c3ec720c92c389a290ec361e584e57cd76,
 # by The munus Authors: `boms`, `linked`, `cut` and `notices_cover`, for the program's
-# platforms alone, and without the second writing that made a bill the same bytes.
-"""The bills of materials of the program, and the notices held to them."""
+# platforms alone, and without the second writing that made a bill the same bytes;
+# `notices_cover` is here the hold of `notices` and `boms_cover`.
+"""The bills of materials of the program, and its notices, each held to what it links."""
 
 import json
 import subprocess
@@ -139,23 +140,48 @@ def said(what: str, missing: list[str], extra: list[str], linked_by: str) -> boo
     return True
 
 
-def notices_cover(
-    release: Release, notices: Path, bills: Path, links: Callable[[str], set[str]] = linked
+def notices(
+    release: Release,
+    page: Path,
+    out: Path,
+    cargo: str = "cargo",
+    links: Callable[[str], set[str]] = linked,
 ) -> None:
-    """Refuses notices that do not name exactly the crates the program links on any
-    released target (`links`), and a platform's bill that leaves out a crate the binary
-    of that platform links, but the program itself, which is the bill's subject. Empty
-    notices name no crate, and are refused. A bill names nothing more by construction:
-    `boms` cuts it to the same `links`."""
-    named = named_crates(notices.read_text(encoding="utf-8"))
-    by_target = {p["target"]: links(p["target"]) for p in release.platforms}
-    everywhere = {name for crates in by_target.values() for name in crates}
-    failed = said(notices.name, *differ(named, everywhere), "the program links")
+    """Writes the notices into `out`: makes its folder, has `cargo about generate` write the
+    notices of the crates that the program links, refuses them unless they name exactly the
+    crates that it links on any released target (`links`), and only then adds `page`, the
+    notices of what the web page bundles. The page's file may hold lines of the crates'
+    shape, so they are held before it is added. Empty notices name no crate, and are
+    refused."""
+    out = out.resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    command = [cargo, "about", "generate", "--locked", "--config", "packaging/notices/about.toml"]
+    command += ["--manifest-path", "crates/hosts/kinegraph/Cargo.toml", "-o", str(out)]
+    command += ["packaging/notices/notices.hbs"]
+    ended = subprocess.run(command, cwd=ROOT, check=False).returncode
+    if ended != 0:
+        sys.exit(f"package.py: `cargo about generate` ended with {ended}; its lines above say why.")
+    named = named_crates(out.read_text(encoding="utf-8"))
+    everywhere = {name for p in release.platforms for name in links(p["target"])}
+    if said(out.name, *differ(named, everywhere), "the program links"):
+        sys.exit("package.py: the notices do not name the crates the program links.")
+    if not page.is_file():
+        sys.exit(f"package.py: the page's build wrote no `{page}`, the notices of what it bundles.")
+    with out.open("a", encoding="utf-8") as written:
+        written.write(f"\n{'-' * 78}\nThe web page\n\n")
+        written.write(page.read_text(encoding="utf-8"))
+
+
+def boms_cover(release: Release, bills: Path, links: Callable[[str], set[str]] = linked) -> None:
+    """Refuses a platform's bill that does not name exactly the crates that the binary of
+    that platform links (`links`), but the program itself, which is the bill's subject."""
     program = {f"{PROGRAM} {release.version}"}
-    for target, crates in by_target.items():
+    failed = False
+    for p in release.platforms:
+        target = p["target"]
         name = bill_name(release, target)
         bill = json.loads((bills / name).read_text(encoding="utf-8"))
-        found = differ(bill_crates(bill), crates - program)
+        found = differ(bill_crates(bill), links(target) - program)
         failed = said(name, *found, f"the program links on {target}") or failed
     if failed:
-        sys.exit("package.py: the notices or a bill do not name the crates the program links.")
+        sys.exit("package.py: a bill does not name the crates its platform links.")

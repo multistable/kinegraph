@@ -108,7 +108,7 @@ def own(name: str) -> ModuleType:
 own("producer")
 from producer import sums
 from producer.archives import archive
-from producer.bills import boms, notices_cover
+from producer.bills import boms, boms_cover, notices
 from producer.binaries import meets_tags
 from producer.cases import self_check
 from producer.clients import pypi_action_checked, python_client, typescript_client
@@ -202,12 +202,15 @@ def named(release: Release, command: str, name: str) -> str:
 
 
 def bills(release: Release, args: argparse.Namespace) -> None:
-    """Writes the bills of materials, or holds the notices and the bills to what is linked."""
+    """Writes the bills of materials, or the notices held to what is linked, or holds the
+    bills to it."""
     if args.command == "boms":
         for written in boms(release, args.out):
             print(written)
+    elif args.command == "notices":
+        notices(release, args.page, args.out)
     else:
-        notices_cover(release, args.notices, args.boms)
+        boms_cover(release, args.boms)
 
 
 def commands_of() -> argparse.ArgumentParser:
@@ -233,9 +236,10 @@ def commands_of() -> argparse.ArgumentParser:
     commands.add_parser("runtime").add_argument("name", choices=["python", "client-python"])
     commands.add_parser("pin").add_argument("name", choices=["cargo-about", "cargo-cyclonedx"])
     commands.add_parser("boms").add_argument("--out", required=True, type=Path)
-    cover = commands.add_parser("notices-cover")
-    cover.add_argument("--notices", required=True, type=Path)
-    cover.add_argument("--boms", required=True, type=Path)
+    written = commands.add_parser("notices")
+    written.add_argument("--page", required=True, type=Path)
+    written.add_argument("--out", required=True, type=Path)
+    commands.add_parser("boms-cover").add_argument("--boms", required=True, type=Path)
     commands.add_parser("matrix").add_argument("--musl", action="store_true")
     commands.add_parser("files")
     commands.add_parser("client").add_argument("--out", required=True, type=Path)
@@ -286,7 +290,7 @@ def main() -> None:
     elif args.command == "image-pushed":
         digest = image_pushed(args.index, sys.stdin.buffer.read())
         print(f"the registry holds {digest}, the image that was packed")
-    elif args.command in ("boms", "notices-cover"):
+    elif args.command in ("boms", "notices", "boms-cover"):
         bills(release, args)
     elif args.command in (
         "matrix",
