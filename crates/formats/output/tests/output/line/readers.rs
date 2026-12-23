@@ -3,13 +3,13 @@
 
 use kinegraph_output::{
     CredentialSource, CredentialUnusable, CredentialWhy, FileUnreadable, Layer, Line,
-    ListenRefused, ListenWhy, Named, NextAction, ProgramRefusal, Ran, Refused, Said, ServerAsked,
-    ServerUnreachable, SettingRefusal, SettingsRefused, Source, SpaceAsked, StoreRefused,
-    UnreachableWhy,
+    ListenRefused, ListenWhy, Named, NextAction, NotPassed, ProgramRefusal, Ran, Refused, Said,
+    ScenarioRefused, ServerAsked, ServerUnreachable, SettingRefusal, SettingsRefused, Source,
+    SpaceAsked, StoreRefused, UnreachableWhy,
 };
 use serde_json::{Map, Value, json};
 
-use crate::schemas::{complaints_at, with};
+use crate::schemas::{complaints_at, complaints_of_at, with};
 use crate::tables::{quoted, table};
 
 /// The page that states the line, as the repository holds it.
@@ -208,5 +208,49 @@ fn a_place_that_this_build_does_not_know_is_read_and_kept() {
     assert_eq!(
         serde_json::to_value(&server).unwrap()["server"]["source"],
         "config"
+    );
+}
+
+/// A line of a rehearsal that a later build of version 1 writes passes the schema, since scenario §6 names what this build does not write yet and does not call these sets closed: a rehearsal that stopped as `waiting`, a refusal of a scenario for a reason that this build does not know, and a difference of an entry of `receipts`.
+///
+/// Scenario: a line of `not_passed` is given a scenario that stopped as `waiting`, with a record; a line of `scenario_refused` is given a scenario refused as `scenario_too_large`, with a key of its own; and a difference of `/expect/receipts/0` is judged by the definition `Difference` of the line's schema.
+///
+/// Expected behavior:
+/// - each passes.
+#[test]
+fn a_later_rehearsal_passes_the_schema() {
+    let not_passed = refusal(&ProgramRefusal::NotPassed(NotPassed {
+        passed: 0,
+        not_passed: 1,
+        scenarios: Vec::new(),
+    }));
+    let scenario_refused = refusal(&ProgramRefusal::ScenarioRefused(ScenarioRefused {
+        count: 1,
+        scenarios: Vec::new(),
+    }));
+    let waiting = json!([{"stopped": "waiting", "scenario": "s", "record": {}, "differences": []}]);
+    let too_large = json!([{"reasons": [{"reason": "scenario_too_large", "bytes": 1_048_577}]}]);
+    let receipts = json!({
+        "at": "/expect/receipts/0",
+        "expected": {"edge": "e", "receipt": "delivered"},
+        "found": "refused",
+    });
+
+    let later = [
+        with(&not_passed, "/error/details", "scenarios", Some(waiting)),
+        with(
+            &scenario_refused,
+            "/error/details",
+            "scenarios",
+            Some(too_large),
+        ),
+    ];
+
+    for line in later {
+        assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
+    }
+    assert_eq!(
+        complaints_of_at(SCHEMA, "Difference", &receipts),
+        Ok(Vec::new())
     );
 }

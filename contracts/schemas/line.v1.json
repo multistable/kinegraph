@@ -2214,274 +2214,390 @@
       "description": "The refusal of a scenario (scenario §6): what the first of the page's items that the scenario does not meet finds, as the page holds a scenario to them in their order. So a refusal holds the reasons of one item, or those of items 3 to 5, which are read together. Of item 1 it holds one: `file_refused`, with the check's findings of the file, or `malformed`, with the one violation that describes the scenario as a value. Of item 2 it holds one: `document_unreadable` or `document_refused`. Of items 3 to 5 it holds each thing, in the order of the scenario's fields (§1): within an object that the page states, in the order of its fields; a list's entries in the list's order; and stand-ins in the order of their nodes' ids, compared byte by byte. `no_trigger` stands where `trigger` would."
     },
     "Unfit": {
+      "type": "object",
       "description": "One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`. The schema of each reason refuses a member that only another reason holds, so that a `file_refused` with an `at` does not pass.",
-      "anyOf": [
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `file_refused`: Item 1: no value can be read from the scenario's file, as the check reads one (§1, bounds §1): it is not JSON, names a key twice in one object, nests deeper than a file may, or writes a number that no double holds. Each finding says where, so the reason has no `at` of its own. `malformed`: Item 1: the scenario is not the object that §1 states, or a field holds what the page does not allow there. It holds the one violation that describes the scenario as a value: the validator's first, as every point of entry holds a value (types §2.5); or, of a value that passes the schema, the one at `/at` where it names no instant: a day that the calendar does not have, an hour past 23, or a minute or a second past 59, a leap second among them (types §2.6), which the schema's pattern cannot state. Its place is the violation's. `document_unreadable`: Item 2: the document that `document` names cannot be read. `document_refused`: Item 2: the check refuses the document, beside its project's lock file (manifest §5). `no_trigger`: Item 3: the scenario names no trigger, and the document has several. `unknown_trigger`: Item 3: `trigger` names a trigger that the document does not have. `unknown_node`: Items 4 and 5: a stand-in is for a node that the document does not have, or an expectation names one. `stand_in_not_taken`: Item 4: a stand-in is for a node that takes none: an approval node, which an arrival answers, or one whose work the machine does itself (§2). `stand_in_of_another_shape`: Item 4: a stand-in has the shape of another kind of node: an answer or `attempts` for a node that stays open, or `emits` for one that settles once. `unknown_port`: Items 4 and 5: an emission, or an expectation, names a port that its node does not have. `unknown_edge`: Item 5: an expectation names a message edge that the document does not have. `payload_refused`: Item 4: an `output` or a `payload` does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2). `error_refused`: Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, holds details that do not pass, or says of another attempt what the row of its error type does not (scenario §2, errors §5).",
+          "examples": [
+            "file_refused",
+            "malformed",
+            "document_unreadable",
+            "document_refused",
+            "no_trigger",
+            "unknown_trigger",
+            "unknown_node",
+            "stand_in_not_taken",
+            "stand_in_of_another_shape",
+            "unknown_port",
+            "unknown_edge",
+            "payload_refused",
+            "error_refused"
+          ]
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "allOf": [
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "file_refused"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "file_refused"
+              }
             },
-            "findings": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Finding"
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "Item 1: no value can be read from the scenario's file, as the check reads one (§1, bounds §1): it is not JSON, names a key twice in one object, nests deeper than a file may, or writes a number that no double holds. Each finding says where, so the reason has no `at` of its own.",
+            "properties": {
+              "findings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Finding"
+                },
+                "description": "The check's findings of the file, as it parses one, at least one (types §3).",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "findings"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "malformed"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "Item 1: the scenario is not the object that §1 states, or a field holds what the page does not allow there. It holds the one violation that describes the scenario as a value: the validator's first, as every point of entry holds a value (types §2.5); or, of a value that passes the schema, the one at `/at` where it names no instant: a day that the calendar does not have, an hour past 23, or a minute or a second past 59, a leap second among them (types §2.6), which the schema's pattern cannot state. Its place is the violation's.",
+            "properties": {
+              "violation": {
+                "$ref": "#/$defs/Violation",
+                "description": "What does not pass, and where in the scenario."
+              }
+            },
+            "required": [
+              "reason",
+              "violation"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "document_unreadable"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "Item 2: the document that `document` names cannot be read.",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "`/document`."
+              }
+            },
+            "required": [
+              "reason",
+              "at"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "document_refused"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "Item 2: the check refuses the document, beside its project's lock file (manifest §5).",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "`/document`."
               },
-              "description": "The check's findings of the file, as it parses one, at least one (types §3).",
-              "minItems": 1
-            }
-          },
-          "required": [
-            "reason",
-            "findings"
-          ],
-          "description": "Item 1: no value can be read from the scenario's file, as the check reads one (§1, bounds §1): it is not JSON, names a key twice in one object, nests deeper than a file may, or writes a number that no double holds. Each finding says where, so the reason has no `at` of its own."
+              "findings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Finding"
+                },
+                "description": "The check's findings, at least one, each with a pointer into the document, the lock file or a manifest that it is of (types §3).",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "at",
+              "findings"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "malformed"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "no_trigger"
+              }
             },
-            "violation": {
-              "$ref": "#/$defs/Violation",
-              "description": "What does not pass, and where in the scenario."
-            }
+            "required": [
+              "reason"
+            ]
           },
-          "required": [
-            "reason",
-            "violation"
-          ],
-          "description": "Item 1: the scenario is not the object that §1 states, or a field holds what the page does not allow there. It holds the one violation that describes the scenario as a value: the validator's first, as every point of entry holds a value (types §2.5); or, of a value that passes the schema, the one at `/at` where it names no instant: a day that the calendar does not have, an hour past 23, or a minute or a second past 59, a leap second among them (types §2.6), which the schema's pattern cannot state. Its place is the violation's."
+          "then": {
+            "description": "Item 3: the scenario names no trigger, and the document has several.",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "The scenario's root, where `trigger` is missing."
+              }
+            },
+            "required": [
+              "reason",
+              "at"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "document_unreadable"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "unknown_trigger"
+              }
             },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "`/document`."
-            }
+            "required": [
+              "reason"
+            ]
           },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Item 2: the document that `document` names cannot be read."
+          "then": {
+            "description": "Item 3: `trigger` names a trigger that the document does not have.",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "`/trigger`."
+              }
+            },
+            "required": [
+              "reason",
+              "at"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "document_refused"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "unknown_node"
+              }
             },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "`/document`."
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "Items 4 and 5: a stand-in is for a node that the document does not have, or an expectation names one.",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "The stand-in, under `/stand_ins`, or the expectation's `node`."
+              }
             },
-            "findings": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Finding"
+            "required": [
+              "reason",
+              "at"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "stand_in_not_taken"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "Item 4: a stand-in is for a node that takes none: an approval node, which an arrival answers, or one whose work the machine does itself (§2).",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "The stand-in, under `/stand_ins`."
+              }
+            },
+            "required": [
+              "reason",
+              "at"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "stand_in_of_another_shape"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "Item 4: a stand-in has the shape of another kind of node: an answer or `attempts` for a node that stays open, or `emits` for one that settles once.",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "The stand-in, under `/stand_ins`."
+              }
+            },
+            "required": [
+              "reason",
+              "at"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "unknown_port"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "Items 4 and 5: an emission, or an expectation, names a port that its node does not have.",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "The emission's or the expectation's `port`."
+              }
+            },
+            "required": [
+              "reason",
+              "at"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "unknown_edge"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "Item 5: an expectation names a message edge that the document does not have.",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "The expectation's `edge`."
+              }
+            },
+            "required": [
+              "reason",
+              "at"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "payload_refused"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "Item 4: an `output` or a `payload` does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2).",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "The `output` or the `payload`."
               },
-              "description": "The check's findings, at least one, each with a pointer into the document, the lock file or a manifest that it is of (types §3).",
-              "minItems": 1
-            }
-          },
-          "required": [
-            "reason",
-            "at",
-            "findings"
-          ],
-          "description": "Item 2: the check refuses the document, beside its project's lock file (manifest §5)."
+              "violation": {
+                "$ref": "#/$defs/Violation",
+                "description": "What does not pass, and where in the payload."
+              }
+            },
+            "required": [
+              "reason",
+              "at",
+              "violation"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "no_trigger"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "error_refused"
+              }
             },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The scenario's root, where `trigger` is missing."
-            }
+            "required": [
+              "reason"
+            ]
           },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Item 3: the scenario names no trigger, and the document has several."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "unknown_trigger"
+          "then": {
+            "description": "Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, holds details that do not pass, or says of another attempt what the row of its error type does not (scenario §2, errors §5).",
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "The `error`."
+              },
+              "violation": {
+                "description": "The violation, with its place in the error, where the details do not pass or the error does not say of another attempt what its row says; none where the error type is not one that the node can fail with.",
+                "$ref": "#/$defs/Violation"
+              }
             },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "`/trigger`."
-            }
-          },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Item 3: `trigger` names a trigger that the document does not have."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "unknown_node"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The stand-in, under `/stand_ins`, or the expectation's `node`."
-            }
-          },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Items 4 and 5: a stand-in is for a node that the document does not have, or an expectation names one."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "stand_in_not_taken"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The stand-in, under `/stand_ins`."
-            }
-          },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Item 4: a stand-in is for a node that takes none: an approval node, which an arrival answers, or one whose work the machine does itself (§2)."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "stand_in_of_another_shape"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The stand-in, under `/stand_ins`."
-            }
-          },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Item 4: a stand-in has the shape of another kind of node: an answer or `attempts` for a node that stays open, or `emits` for one that settles once."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "unknown_port"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The emission's or the expectation's `port`."
-            }
-          },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Items 4 and 5: an emission, or an expectation, names a port that its node does not have."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "unknown_edge"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The expectation's `edge`."
-            }
-          },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Item 5: an expectation names a message edge that the document does not have."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "payload_refused"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The `output` or the `payload`."
-            },
-            "violation": {
-              "$ref": "#/$defs/Violation",
-              "description": "What does not pass, and where in the payload."
-            }
-          },
-          "required": [
-            "reason",
-            "at",
-            "violation"
-          ],
-          "description": "Item 4: an `output` or a `payload` does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2)."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "error_refused"
-            },
-            "at": {
-              "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
-              "description": "The `error`."
-            },
-            "violation": {
-              "description": "The violation, with its place in the error, where the details do not pass or the error does not say of another attempt what its row says; none where the error type is not one that the node can fail with.",
-              "$ref": "#/$defs/Violation"
-            }
-          },
-          "required": [
-            "reason",
-            "at"
-          ],
-          "description": "Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, holds details that do not pass, or says of another attempt what the row of its error type does not (scenario §2, errors §5)."
+            "required": [
+              "reason",
+              "at"
+            ]
+          }
         }
       ]
     },
@@ -2578,101 +2694,137 @@
       "description": "The details of `not_passed`."
     },
     "Rehearsed": {
+      "type": "object",
       "description": "What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found. The schema of each way refuses a member that only another way holds, so that a `refused` result with a `record` does not pass.",
-      "anyOf": [
+      "properties": {
+        "stopped": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `ended`: The run ended. The expectations were read against its record. `unanswered`: The machine asked for the work of a node that has neither a stand-in nor an example. The rehearsal compared nothing. `refused`: The start was refused (starts §2), so there is no run and no record. The rehearsal compared nothing.",
+          "examples": [
+            "ended",
+            "unanswered",
+            "refused"
+          ]
+        }
+      },
+      "required": [
+        "stopped"
+      ],
+      "allOf": [
         {
-          "type": "object",
-          "properties": {
-            "stopped": {
-              "type": "string",
-              "const": "ended"
+          "if": {
+            "properties": {
+              "stopped": {
+                "const": "ended"
+              }
             },
-            "scenario": {
-              "$ref": "#/$defs/ScenarioName",
-              "description": "The scenario's name."
-            },
-            "record": {
-              "$ref": "#/$defs/Record",
-              "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`."
-            },
-            "differences": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Difference"
+            "required": [
+              "stopped"
+            ]
+          },
+          "then": {
+            "description": "The run ended. The expectations were read against its record.",
+            "properties": {
+              "scenario": {
+                "$ref": "#/$defs/ScenarioName",
+                "description": "The scenario's name."
               },
-              "description": "Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none."
-            }
-          },
-          "required": [
-            "stopped",
-            "scenario",
-            "record",
-            "differences"
-          ],
-          "description": "The run ended. The expectations were read against its record."
+              "record": {
+                "$ref": "#/$defs/Record",
+                "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`."
+              },
+              "differences": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Difference"
+                },
+                "description": "Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none."
+              }
+            },
+            "required": [
+              "stopped",
+              "scenario",
+              "record",
+              "differences"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "stopped": {
-              "type": "string",
-              "const": "unanswered"
+          "if": {
+            "properties": {
+              "stopped": {
+                "const": "unanswered"
+              }
             },
-            "scenario": {
-              "$ref": "#/$defs/ScenarioName",
-              "description": "The scenario's name."
-            },
-            "node": {
-              "$ref": "#/$defs/Name",
-              "description": "The node whose work was asked for."
-            },
-            "record": {
-              "$ref": "#/$defs/Record",
-              "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`."
-            },
-            "differences": {
-              "type": "array",
-              "maxItems": 0,
-              "description": "None, since the rehearsal compared nothing."
-            }
+            "required": [
+              "stopped"
+            ]
           },
-          "required": [
-            "stopped",
-            "scenario",
-            "node",
-            "record",
-            "differences"
-          ],
-          "description": "The machine asked for the work of a node that has neither a stand-in nor an example. The rehearsal compared nothing."
+          "then": {
+            "description": "The machine asked for the work of a node that has neither a stand-in nor an example. The rehearsal compared nothing.",
+            "properties": {
+              "scenario": {
+                "$ref": "#/$defs/ScenarioName",
+                "description": "The scenario's name."
+              },
+              "node": {
+                "$ref": "#/$defs/Name",
+                "description": "The node whose work was asked for."
+              },
+              "record": {
+                "$ref": "#/$defs/Record",
+                "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none, has no instant at which it was handed out, and ends at the instant from which it may start. It is not kept as a run's record is (record §5), so it has no `expires_at`."
+              },
+              "differences": {
+                "type": "array",
+                "maxItems": 0,
+                "description": "None, since the rehearsal compared nothing."
+              }
+            },
+            "required": [
+              "stopped",
+              "scenario",
+              "node",
+              "record",
+              "differences"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "stopped": {
-              "type": "string",
-              "const": "refused"
+          "if": {
+            "properties": {
+              "stopped": {
+                "const": "refused"
+              }
             },
-            "scenario": {
-              "$ref": "#/$defs/ScenarioName",
-              "description": "The scenario's name."
-            },
-            "refusal": {
-              "$ref": "#/$defs/StartRefusal",
-              "description": "The step at which the start was refused, and its violation, as a start's refusal says both (starts §2)."
-            },
-            "differences": {
-              "type": "array",
-              "maxItems": 0,
-              "description": "None, since the rehearsal compared nothing."
-            }
+            "required": [
+              "stopped"
+            ]
           },
-          "required": [
-            "stopped",
-            "scenario",
-            "refusal",
-            "differences"
-          ],
-          "description": "The start was refused (starts §2), so there is no run and no record. The rehearsal compared nothing."
+          "then": {
+            "description": "The start was refused (starts §2), so there is no run and no record. The rehearsal compared nothing.",
+            "properties": {
+              "scenario": {
+                "$ref": "#/$defs/ScenarioName",
+                "description": "The scenario's name."
+              },
+              "refusal": {
+                "$ref": "#/$defs/StartRefusal",
+                "description": "The step at which the start was refused, and its violation, as a start's refusal says both (starts §2)."
+              },
+              "differences": {
+                "type": "array",
+                "maxItems": 0,
+                "description": "None, since the rehearsal compared nothing."
+              }
+            },
+            "required": [
+              "stopped",
+              "scenario",
+              "refusal",
+              "differences"
+            ]
+          }
         }
       ]
     },
@@ -3372,6 +3524,7 @@
       "description": "A token's id, as machine §4 writes it: the canonical form of the JSON list of its parts. A token that a firing emitted has its firing's key and its port. It is compared and sent back as it is written, and no part is read out of it."
     },
     "Difference": {
+      "description": "A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind, where something was found.",
       "anyOf": [
         {
           "type": "object",
@@ -3419,9 +3572,24 @@
             "at",
             "expected"
           ]
+        },
+        {
+          "type": "object",
+          "description": "Of a case that a later build of version 1 adds: the members that every case holds.",
+          "properties": {
+            "at": {
+              "type": "string",
+              "pattern": "^(/([^~/]|~[01])*)*$"
+            },
+            "expected": {},
+            "found": {}
+          },
+          "required": [
+            "at",
+            "expected"
+          ]
         }
-      ],
-      "description": "A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind, where something was found."
+      ]
     },
     "Status": {
       "oneOf": [

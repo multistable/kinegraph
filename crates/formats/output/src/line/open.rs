@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The line's schema as the contract of a reader in another language: it takes every line that a build of version 1 may write (command line §3).
 //!
-//! A later build of version 1 may add a field, a key of details, a key to a case and a word to a set that the page does not call closed, and none of these raises the version (command line §3 item 3). So the published schema states such a set as a text, with the words that this build writes as its `examples`, and no object in it refuses a member: a case states no member as `false`, and a set of cases that did becomes an `anyOf`, where a value is judged by the case that it is. The sets that the page calls closed stay closed: the codes, `answers`, and, of a reason that this build knows, the code and the `answers` that its table gives it. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
+//! A later build of version 1 may add a field, a key of details, a key to a case and a word to a set that the page does not call closed, and none of these raises the version (command line §3 item 3). So the published schema states such a set as a text, with the words that this build writes as its `examples`; a sum of cases with no tag, such as a rehearsal's differences, gains the case of one that a later build adds; and no object in it refuses a member: a case states no member as `false`, and a set of cases that did becomes an `anyOf`, where a value is judged by the case that it is. The sets that the page calls closed stay closed: the codes, `answers`, and, of a reason that this build knows, the code and the `answers` that its table gives it. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
 
 use serde_json::{Map, Value, json};
 
@@ -16,8 +16,15 @@ const OPEN_WORDS: [&str; 7] = [
     "Named",
 ];
 
-/// The definitions of the line's schema that are sums under a tag whose words the page does not call closed, each with its tag.
-const OPEN_TAGS: [(&str, &str); 1] = [("FileUnreadable", "why")];
+/// The definitions of the line's schema that are sums under a tag whose words the page does not call closed, each with its tag: `file_unreadable`'s `why` (command line §5), how a rehearsal stopped, and the reason of what a scenario's refusal finds (scenario §6).
+const OPEN_TAGS: [(&str, &str); 3] = [
+    ("FileUnreadable", "why"),
+    ("Rehearsed", "stopped"),
+    ("Unfit", "reason"),
+];
+
+/// The definitions of the line's schema that are sums of cases with no tag, of a set that a later build may add a case to: a difference, by the expectation that it is of (scenario §6).
+const OPEN_SUMS: [&str; 1] = ["Difference"];
 
 /// Returns the line's schema `text` as the contract of a reader of version 1: each set of words that the page does not call closed is a text, and no object refuses a member.
 pub(crate) fn opened(text: &str) -> String {
@@ -33,6 +40,11 @@ pub(crate) fn opened(text: &str) -> String {
         for (name, tag) in OPEN_TAGS {
             if let Some(cases) = definitions.get_mut(name) {
                 *cases = open_tag(cases, tag);
+            }
+        }
+        for name in OPEN_SUMS {
+            if let Some(cases) = definitions.get_mut(name) {
+                open_sum(cases);
             }
         }
     }
@@ -116,6 +128,53 @@ pub(crate) fn open_tag(schema: &Value, tag: &str) -> Value {
     open.insert("required".to_owned(), json!([tag]));
     open.insert("allOf".to_owned(), Value::Array(stated));
     Value::Object(open)
+}
+
+/// Adds to a sum of cases with no tag the case of one that a later build adds: an object with the members that every case holds, each as every case states it where they agree and as any value where they do not, of which those that every case requires are required. The cases become an `anyOf`, since a value of a known case passes the added one too.
+fn open_sum(schema: &mut Value) {
+    let Value::Object(object) = schema else {
+        return;
+    };
+    let Some(Value::Array(cases)) = object.remove("oneOf").or_else(|| object.remove("anyOf"))
+    else {
+        return;
+    };
+    let unsaid = |member: &Value| {
+        let mut member = member.clone();
+        if let Value::Object(keywords) = &mut member {
+            keywords.remove("description");
+        }
+        member
+    };
+    let members = |case: &Value| case.get("properties").and_then(Value::as_object).cloned();
+    let required = |case: &Value| {
+        (case.get("required").and_then(Value::as_array)).map_or_default(Clone::clone)
+    };
+    let first = cases.first().and_then(members).unwrap_or_default();
+    let mut properties = Map::new();
+    for (name, stated) in &first {
+        let each: Vec<Option<Value>> = (cases.iter())
+            .map(|case| members(case).and_then(|members| members.get(name).map(unsaid)))
+            .collect();
+        if each.iter().all(Option::is_some) {
+            let agreed = each.iter().all(|one| *one == Some(unsaid(stated)));
+            properties.insert(
+                name.clone(),
+                if agreed { unsaid(stated) } else { json!({}) },
+            );
+        }
+    }
+    let mut needed = cases.first().map_or_default(required);
+    needed.retain(|name| cases.iter().all(|case| required(case).contains(name)));
+    let later = json!({
+        "type": "object",
+        "description": "Of a case that a later build of version 1 adds: the members that every case holds.",
+        "properties": properties,
+        "required": needed,
+    });
+    let mut all = cases;
+    all.push(later);
+    object.insert("anyOf".to_owned(), Value::Array(all));
 }
 
 /// Takes from every object of `schema` each member stated `false`, so that an object refuses no member; a `oneOf` whose cases stated one is then an `anyOf`, since a value of a case may now pass another.
