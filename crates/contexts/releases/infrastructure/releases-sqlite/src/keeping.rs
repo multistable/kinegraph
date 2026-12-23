@@ -30,7 +30,7 @@ pub(crate) const fn not_kept(not_read: NotRead) -> NotKept {
     }
 }
 
-/// Keeps `deployment` in `space`, or returns [`NotKept::Moved`], or [`NotRead`] where the database did not answer or what the keep reads cannot be read; a transaction that is not committed rolls back as it is dropped.
+/// Keeps `deployment` in `space`, or returns [`NotKept::Moved`], or [`NotRead`] where what the keep reads cannot be read back as it was kept, or SQLite fails the keep otherwise; a transaction that is not committed rolls back as it is dropped.
 fn kept(
     connection: &mut Connection,
     space: &Space,

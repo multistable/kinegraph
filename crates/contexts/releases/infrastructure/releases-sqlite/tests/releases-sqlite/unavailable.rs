@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Where the database does not answer, each call answers that it is unavailable, and nothing is kept: a keep, where another connection holds the write lock past the busy time, or where SQLite refuses one of its writes after others, or where a workflow's name is not of its form; every call, where SQLite fails it.
+//! Where SQLite fails a call for any cause but what the database holds, the call answers that it is unavailable, and nothing is kept: a keep, where another connection holds the write lock past the busy time, where SQLite refuses one of its writes after others, where a workflow's name is not of its form, or where the space's last number is the largest, after which there is none. No test makes a read wait: in the write-ahead log a writer does not stop a reader, and no other connection can take the database for itself alone while the adapter's is open.
 
-use std::collections::BTreeSet;
-use std::num::NonZeroU8;
+use std::num::NonZeroU32;
 
 use access::Space;
 use at_once::at_once;
-use deployed_spaces::DeployedSpaces;
-use graphs::WorkflowName;
-use kept_deployments::{KeptDeployments, LiveKept, NotKept, NotRead};
+use kept_deployments::{KeptDeployments, LiveKept, NotKept};
 use kinegraph_releases_sqlite::Tables;
 
 use crate::files::{connection, database, over, revision};
@@ -45,43 +42,34 @@ fn a_keep_that_waits_past_its_busy_time_is_unavailable_and_keeps_nothing() {
     assert_eq!(at_once(tables.live(&space)), Some(Ok(nothing)));
 }
 
-/// Each call that SQLite fails answers that it is unavailable.
+/// A keep over a space whose last number is 2³² − 1, after which there is none, is unavailable and keeps nothing, and what is live reads that number.
 ///
-/// Scenario: on a new database, another connection drops releases' four tables, and the adapter is asked what is live, a revision, the workflows and the spaces, and to keep a deployment.
+/// Scenario: on a new database, another tool keeps in `shop` a deployment numbered 2³² − 1, which the tables admit; the adapter is asked what is live, then to keep a deployment over that number, then what is live again.
 ///
 /// Expected behavior:
-/// - each of the four reads answers that it is unavailable, and the keep that it is unavailable.
+/// - what is live has 2³² − 1 as its last number, before the keep and after it;
+/// - the keep answers that it is unavailable.
 #[test]
-fn each_call_that_sqlite_fails_is_unavailable() {
-    let path = database("dropped");
-    let tables = Tables::new(connection(&path, PATIENT));
+fn a_keep_over_the_largest_number_is_unavailable_and_keeps_nothing() {
+    let path = database("largest");
     connection(&path, PATIENT)
         .execute_batch(
-            "DROP TABLE releases_live; DROP TABLE releases_manifests;
-             DROP TABLE releases_revisions; DROP TABLE releases_deployments;",
+            "INSERT INTO releases_deployments (space, number) VALUES ('shop', 4294967295);",
         )
         .unwrap();
+    let tables = Tables::new(connection(&path, PATIENT));
     let space: Space = "shop".parse().unwrap();
-    let made = revision("orders", 1, "{}", &[]);
-    let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
-    let after = WorkflowName("orders".to_owned());
+    let last = |tables: &Tables| at_once(tables.live(&space)).unwrap().unwrap().last;
 
-    assert_eq!(
-        (
-            at_once(tables.live(&space)),
-            at_once(tables.revisions(&space, &asked)),
-            at_once(tables.workflows(&space, Some(&after), NonZeroU8::MAX)),
-            at_once(tables.spaces()),
-            at_once(tables.keep(&space, &over(0, &[&made]))),
-        ),
-        (
-            Some(Err(NotRead::Unavailable)),
-            Some(Err(NotRead::Unavailable)),
-            Some(Err(NotRead::Unavailable)),
-            Some(Err(deployed_spaces::Unavailable)),
-            Some(Err(NotKept::Unavailable)),
-        )
-    );
+    let before = last(&tables);
+    let kept = at_once(tables.keep(
+        &space,
+        &over(u32::MAX, &[&revision("orders", 1, "{}", &[])]),
+    ));
+
+    assert_eq!(before, NonZeroU32::new(u32::MAX));
+    assert_eq!(kept, Some(Err(NotKept::Unavailable)));
+    assert_eq!(last(&tables), NonZeroU32::new(u32::MAX));
 }
 
 /// A keep that SQLite refuses part of the way through keeps nothing of it.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the adapter reads: what is live in a space, its revisions asked for, its workflows, and the spaces in which something was deployed, each row read as the port's type, or answered as [`NotRead::Unreadable`] where it cannot be; and [`NotRead::Unavailable`] where the database did not answer.
+//! What the adapter reads: what is live in a space, its revisions asked for, its workflows, and the spaces in which something was deployed, each row read as the port's type, or answered as [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept; and [`NotRead::Unavailable`] where SQLite fails the call otherwise.
 
 use std::collections::BTreeSet;
 use std::num::{NonZeroU8, NonZeroU32};
@@ -9,18 +9,23 @@ use deployments::Kept;
 use graphs::{Digest, WorkflowName};
 use kept_deployments::{LiveKept, NotRead};
 use releases::Workflow;
-use sqlite::{Connection, Error, OptionalExtension, params, read};
+use sqlite::{Connection, Error, ErrorCode, OptionalExtension, params, read};
 
-/// Returns how what SQLite answered as an error was not read: [`NotRead::Unreadable`] where a value of a row could not be read as the type asked for, such as a text that is not UTF-8 or a number past the type's bounds, and [`NotRead::Unavailable`] for every other error, where the database did not answer.
-pub(crate) const fn failed(error: &Error) -> NotRead {
-    let unreadable = matches!(
-        error,
-        Error::FromSqlConversionFailure(..)
-            | Error::IntegralValueOutOfRange(..)
-            | Error::Utf8Error(..)
-            | Error::InvalidColumnType(..)
-    );
-    if unreadable {
+/// SQLite's own code of an error that no other code names, `SQLITE_ERROR` with no extended code: the code with which SQLite refuses to make a statement that names a table or a column that is not there.
+const NO_SUCH: i32 = 1;
+
+/// Returns how what SQLite answered as an error was not read: [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept, and [`NotRead::Unavailable`] for every other error.
+///
+/// What the database holds cannot be read back where a value is not of the type asked for, by the two errors that the adapter's statements reach: a text that is not UTF-8 ([`Error::Utf8Error`]), and a value of another type than its column's, which a table made again with no types holds ([`Error::InvalidColumnType`]); where SQLite cannot make a statement because a table or a column that the move made is not there, which it answers with its code of an error that no other code names, since the adapter's statements are fixed and name only what the move made; and where a page is damaged or the file is no database ([`ErrorCode::DatabaseCorrupt`], [`ErrorCode::NotADatabase`]).
+pub(crate) fn failed(error: &Error) -> NotRead {
+    let value = matches!(error, Error::Utf8Error(..) | Error::InvalidColumnType(..));
+    let held = error.sqlite_error().is_some_and(|said| {
+        matches!(
+            said.code,
+            ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase
+        ) || (said.code == ErrorCode::Unknown && said.extended_code == NO_SUCH)
+    });
+    if value || held {
         NotRead::Unreadable
     } else {
         NotRead::Unavailable
