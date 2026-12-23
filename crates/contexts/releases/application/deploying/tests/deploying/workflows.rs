@@ -114,14 +114,14 @@ fn a_page_holds_50_where_limit_is_left_out_and_its_bound_where_it_is_past_it() {
     assert_eq!(ask(Some(101)), first(100));
 }
 
-/// An `after` that is no workflow's name is no `next` that the server made.
+/// An `after` not written as a workflow's name is no `next` that the server made.
 ///
 /// Scenario: `orders` was deployed in `shop`; `workflows` is asked past `Orders`, past an empty text, and past `orders--two`.
 ///
 /// Expected behavior:
 /// - each is `AfterNotMade`.
 #[test]
-fn an_after_that_is_no_workflow_s_name_was_not_made_by_the_server() {
+fn an_after_not_written_as_a_workflow_s_name_was_not_made_by_the_server() {
     let adapter = deployed(&["orders"]);
 
     for after in ["Orders", "", "orders--two"] {
@@ -131,6 +131,25 @@ fn an_after_that_is_no_workflow_s_name_was_not_made_by_the_server() {
             "{after:?}"
         );
     }
+}
+
+/// An `after` written as a workflow's name that no workflow of the space has is read past, as the port reads it: the list goes on from the first name past it.
+///
+/// Scenario: `orders` and `refunds` were deployed in `shop`; `workflows` is asked past `orders-x`, which falls between the two, and past `zzz`, which falls past the last.
+///
+/// Expected behavior:
+/// - past `orders-x`, it lists `refunds`, with no `next`;
+/// - past `zzz`, it lists none, with no `next`.
+#[test]
+fn an_after_written_as_a_name_that_no_workflow_has_is_read_past() {
+    let adapter = deployed(&["orders", "refunds"]);
+    let ask = |after| at_once(workflows(&adapter, &shop(), &body(None, Some(after)))).unwrap();
+
+    assert_eq!(
+        ask("orders-x").map(names),
+        Ok((vec!["refunds".to_owned()], None))
+    );
+    assert_eq!(ask("zzz").map(names), Ok((Vec::new(), None)));
 }
 
 /// What keeps the deployments that does not serve the call, or cannot read what it holds, is said so.

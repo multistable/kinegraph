@@ -17,7 +17,7 @@ const MOST: u8 = 100;
 /// Why `workflows` answers no list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotListed {
-    /// `after` is no workflow's name, so it is no `next` that the server made: the calls answer `malformed` at `/after` (API §4, §5).
+    /// `after` is not written as a workflow's name, so it is no `next` that the server made: the calls answer `malformed` at `/after` (API §4, §5).
     AfterNotMade,
     /// What keeps the deployments did not serve the call: the calls answer `unavailable` (API §4).
     Unavailable,
@@ -31,7 +31,7 @@ pub enum NotListed {
 ///
 /// # Errors
 ///
-/// [`NotListed::AfterNotMade`] where `after` is no workflow's name, before `kept` is asked; [`NotListed::Unavailable`] and [`NotListed::Unreadable`] as `kept` answers.
+/// [`NotListed::AfterNotMade`] where `after` is not written as a workflow's name, before `kept` is asked; [`NotListed::Unavailable`] and [`NotListed::Unreadable`] as `kept` answers.
 pub async fn workflows(
     kept: &impl KeptDeployments,
     space: &Space,
