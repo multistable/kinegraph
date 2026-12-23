@@ -2,15 +2,19 @@
 """What the tests of a worker's server share: the test server on this machine, and more.
 
 The test server, the standard library's, answers each request with the next reply that its test
-gives it, and keeps what it was asked. It is written from the worker calls' schemas: it judges
-each body that it is asked by the schema of its call, and each reply that it writes whole, with a
-JSON body, as a worker's client reads it: by the schema of the call's reply where its status is
-`200`, and of a problem where it is another, whatever its `Content-Type`. A test that it served
-fails with each fault, by the call's name and the pointer of the fault. Each file of the server's
-tests serves it. Beside it stand a beat asked of a server, a server's problem and the header sent
-beside it, the problem `unavailable` that more than one file sends, the two replies that more than
-one file gives it, a `beat`'s `go_on` and a `settle`'s `accepted`, and the variable that names a
-credential's file.
+gives it, and keeps what it was asked, and when. It writes each reply when the reply says: at once,
+after a wait, once it was asked a call as many times as its test waits for, or at its stop, so that
+a test orders a reply after what the worker asks by what happened, not by the clock. A reply held
+for a call or for the stop is held for the server's longest hold at most; past it, the server
+writes the reply and records a fault, which fails the test. It is written from the worker calls'
+schemas: it judges each body that it is asked by the schema of its call, and each reply that it
+writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply
+where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A
+test that it served fails with each fault, by the call's name and the pointer of the fault. Each
+file of the server's tests serves it. Beside it stand a beat asked of a server, a server's problem
+and the header sent beside it, the problem `unavailable` that more than one file sends, the two
+replies that more than one file gives it, a `beat`'s `go_on` and a `settle`'s `accepted`, and the
+variable that names a credential's file.
 """
 
 import asyncio
@@ -18,6 +22,7 @@ import io
 import json
 import ssl
 import threading
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from email.message import Message
@@ -43,6 +48,12 @@ PROBLEM = ("Content-Type", "application/problem+json")
 # The variable of the environment that names the file which holds a worker's credential.
 CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
 
+# The longest that the test server holds a reply for what its test waits on, in seconds, unless its
+# test shortens it, after which it writes the reply and fails the test, so that no test waits for
+# ever on a worker that never asks what it waits on. Less than the 4 seconds that a test may last,
+# so that the test fails with the fault and not with its timeout; Rust's test server holds ten.
+LONGEST_HOLD = 3.0
+
 # The definitions of `worker.v1.json` that each call's body and its reply are judged by.
 CALLS = {
     "take": ("Take", "TakeReply"),
@@ -53,11 +64,18 @@ CALLS = {
 
 @dataclass(frozen=True)
 class Asked:
-    """A request that the test server was sent: its address, its headers and its body."""
+    """A request that the test server was sent: its address, its headers, its body and when."""
 
     path: str
     headers: Message
     body: JsonValue
+    # When the server read it, on the clock of `time.monotonic`.
+    at: float
+
+    @property
+    def name(self) -> str:
+        """Returns the name of the call asked: the last step of its address."""
+        return self.path.rsplit("/", 1)[1]
 
 
 class Desk(ThreadingHTTPServer):
@@ -72,6 +90,15 @@ class Desk(ThreadingHTTPServer):
         self.asked: list[Asked] = []
         self.faults: list[str] = []
         self.scheme = "http" if tls is None else "https"
+        # Rung where the server is asked a call, where it begins to hold a reply, and where it
+        # stops; it guards what is asked, the holds and the stop.
+        self.changed = threading.Condition()
+        self.stopping = False
+        # How many replies the server has begun to hold for a call or for its stop, and how many
+        # requests it is answering.
+        self.holds = 0
+        self.answering = 0
+        self.longest_hold = LONGEST_HOLD
 
     @property
     def address(self) -> str:
@@ -80,6 +107,37 @@ class Desk(ThreadingHTTPServer):
 
     def handle_error(self, request: object, client_address: object) -> None:
         """Says nothing of a connection that a client gave up, as one that does not verify it."""
+
+    def holding_at_most(self, seconds: float) -> None:
+        """Has the server hold a reply for the time given at most, in place of its longest hold.
+
+        It is for a test of a hold that outlasts its longest, which would otherwise wait it out.
+        """
+        self.longest_hold = seconds
+
+    def awaited_holds(self, holds: int, within: float) -> bool:
+        """Waits until the server has begun to hold as many replies as given, or for the time given.
+
+        Returns whether it has: a reply held for a call waits from then on for the call, or for
+        the stop.
+        """
+        with self.changed:
+            return self.changed.wait_for(lambda: self.holds >= holds, within)
+
+    def asked_of(self, call: str) -> int:
+        """Returns how many times the server was asked the call of the name given."""
+        return sum(asked.name == call for asked in self.asked)
+
+    def ring(self) -> None:
+        """Stops holding replies, and waits until each request is answered and judged.
+
+        Each held reply is written at once, with no fault, so that a fault of its judging is found
+        before the server's faults are read.
+        """
+        with self.changed:
+            self.stopping = True
+            self.changed.notify_all()
+            self.changed.wait_for(lambda: not self.answering, self.longest_hold)
 
 
 class Clerk(BaseHTTPRequestHandler):
@@ -92,7 +150,7 @@ class Clerk(BaseHTTPRequestHandler):
     judged = True
 
     def do_POST(self) -> None:
-        """Keeps the request and judges it, and writes the next reply once it is judged.
+        """Keeps the request, when it was read, and answers it, counting it until it is answered.
 
         A fault of the judging itself is kept as a fault too, so that none is lost on the server's
         thread, whose errors the standard library does not raise in the test.
@@ -100,15 +158,28 @@ class Clerk(BaseHTTPRequestHandler):
         desk = self.server
         assert isinstance(desk, Desk)
         body: JsonValue = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        desk.asked.append(Asked(self.path, self.headers, body))
-        name = self.path.rsplit("/", 1)[1]
-        asked, answer = CALLS.get(name, (None, None))
+        asked = Asked(self.path, self.headers, body, time.monotonic())
+        with desk.changed:
+            desk.asked.append(asked)
+            desk.answering += 1
+            desk.changed.notify_all()
         try:
-            if asked is None:
+            self.answer(desk, asked)
+        finally:
+            with desk.changed:
+                desk.answering -= 1
+                desk.changed.notify_all()
+
+    def answer(self, desk: Desk, asked: Asked) -> None:
+        """Judges the request, and writes the next reply once it is judged, judging it too."""
+        name = asked.name
+        defined, answer = CALLS.get(name, (None, None))
+        try:
+            if defined is None:
                 desk.faults.append(f"`{name}` is no call of `worker.v1.json`")
             else:
                 desk.faults += judged(
-                    f"the body of `{name}`", body, definition("worker.v1.json", asked)
+                    f"the body of `{name}`", asked.body, definition("worker.v1.json", defined)
                 )
         except Exception as error:  # noqa: BLE001 -- kept as a fault, which fails the test
             desk.faults.append(f"the body of `{name}` could not be judged: {error!r}")
@@ -256,12 +327,67 @@ def late(seconds: float, reply: Reply) -> Reply:
     return write
 
 
+def after(call: str, times: int, reply: Reply) -> Reply:
+    """Returns a reply written once the server was asked a call as many times as given.
+
+    The calls asked before count. The reply is written where the server stops first too, and past
+    its longest hold, with a fault that fails the test: a reply that its test orders after what the
+    worker asks, whatever the scheduler does.
+    """
+
+    def write(clerk: BaseHTTPRequestHandler) -> None:
+        desk = clerk.server
+        assert isinstance(desk, Desk)
+        with desk.changed:
+            desk.holds += 1
+            desk.changed.notify_all()
+            came = desk.changed.wait_for(
+                lambda: desk.stopping or desk.asked_of(call) >= times, desk.longest_hold
+            )
+            if not came:
+                name, seen = clerk.path.rsplit("/", 1)[1], desk.asked_of(call)
+                desk.faults.append(
+                    f"the reply to `{name}` was held for `{call}` asked {times} times, "
+                    f"and it was asked {seen}"
+                )
+        reply(clerk)
+
+    return write
+
+
+def held(reply: Reply) -> Reply:
+    """Returns a reply written only where the server stops, or past its longest hold, with a fault.
+
+    It is a call that the worker asks and that is answered only after its test is done; the fault
+    fails the test.
+    """
+
+    def write(clerk: BaseHTTPRequestHandler) -> None:
+        desk = clerk.server
+        assert isinstance(desk, Desk)
+        with desk.changed:
+            desk.holds += 1
+            desk.changed.notify_all()
+            if not desk.changed.wait_for(lambda: desk.stopping, desk.longest_hold):
+                name = clerk.path.rsplit("/", 1)[1]
+                desk.faults.append(
+                    f"the reply to `{name}` was held for the server's stop, which did not come"
+                )
+        reply(clerk)
+
+    return write
+
+
 def serving(tls: ssl.SSLContext | None) -> Iterator[Desk]:
-    """Serves a test server for as long as the test runs, and then stops it."""
+    """Serves a test server for as long as the test runs, and then stops it.
+
+    Its stop writes each reply that it holds, and then fails the test with each fault found.
+    """
     made = Desk(tls)
     # The server looks for its stop each hundredth of a second, so that a test ends at once.
     threading.Thread(target=made.serve_forever, args=(0.01,), daemon=True).start()
     yield made
+    made.ring()
     made.shutdown()
     made.server_close()
     if made.faults:

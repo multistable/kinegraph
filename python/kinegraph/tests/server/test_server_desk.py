@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""How the test server of `desk.py` judges what it is asked and what it answers.
+"""How the test server of `desk.py` judges what it is asked and answers, and when it writes a reply.
 
 These are the twins of the Rust library's `server/desk_judges.rs`. A test whose server found a
 fault fails as the server stops; these tests serve it by hand and stop it, and read the fault that
@@ -8,6 +8,10 @@ it fails with.
 
 import http.client
 import json
+import re
+import threading
+import time
+from collections.abc import Callable
 from http import HTTPStatus
 
 import pytest
@@ -15,8 +19,11 @@ from desk import (
     CALLS,
     GO_ON,
     Desk,
+    Reply,
+    after,
     answered,
     beat,
+    held,
     problem,
     serving,
 )
@@ -43,6 +50,133 @@ def test_the_test_server_fails_its_test_with_a_reply_out_of_the_schema() -> None
     with pytest.raises(
         pytest.fail.Exception, match=r"the reply to `beat` does not pass at `/verdict`"
     ):
+        next(made, None)
+
+
+# The longest that a test here waits for the test server to be asked, or to stop: far longer than
+# either takes, and less than the server's longest hold.
+WITHIN = 2.0
+
+# A beat's body, as the worker asks it.
+BEAT_BODY: JsonValue = {"protocol": 1, "key": "k1", "attempt": 1}
+
+
+def asked_aside(desk: Desk) -> Callable[[], tuple[int, float]]:
+    """Asks the test server a beat on a thread of its own, and returns how to read its answer.
+
+    What it returns waits for the reply, and gives its status and when it was read.
+    """
+    answers: list[tuple[int, float]] = []
+
+    def ask() -> None:
+        status = posted(desk, "beat", BEAT_BODY, WITHIN * 2)
+        answers.append((status, time.monotonic()))
+
+    asking = threading.Thread(target=ask)
+    asking.start()
+
+    def answer() -> tuple[int, float]:
+        asking.join()
+        return answers[0]
+
+    return answer
+
+
+def test_the_test_server_writes_a_reply_held_for_a_call_once_the_call_was_asked_as_often_as_it_waits_for() -> (  # noqa: E501 -- the twin's name
+    None
+):
+    """A reply held for a call is written once the server was asked that call as often as it waits.
+
+    Scenario: the test server's first reply to `beat` is held for a second `beat`; a beat is asked
+    on a thread of its own, and once the server holds its reply, a second.
+
+    Expected behavior:
+    - the first beat is answered only once the second was asked, and both are answered `200`;
+    - the server finds no fault.
+    """
+    made = serving(None)
+    desk = next(made)
+    desk.replies += [after("beat", 2, GO_ON), GO_ON]
+
+    first = asked_aside(desk)
+    assert desk.awaited_holds(1, WITHIN), "the first beat was not held"
+    second = posted(desk, "beat", BEAT_BODY)
+
+    status, answered_at = first()
+    asked = desk.asked
+    next(made, None)
+    assert (status, second) == (HTTPStatus.OK, HTTPStatus.OK)
+    assert answered_at >= asked[1].at, "the first beat was answered before the second was asked"
+
+
+def test_the_test_server_writes_the_replies_that_it_holds_as_it_stops() -> None:
+    """Replies held for the stop, or for a call not asked as often, are written as the server stops.
+
+    Scenario: the test server holds its first reply to `beat` for its stop, and its second for
+    nine beats; two beats are asked, each on a thread of its own, and the server is stopped once
+    it holds both replies.
+
+    Expected behavior:
+    - both beats are answered `200`, once the stop began;
+    - the stop takes less than half of the longest hold, which a held reply that the stop does not
+      wake would wait out;
+    - the server finds no fault.
+    """
+    made = serving(None)
+    desk = next(made)
+    desk.replies += [held(GO_ON), after("beat", 9, GO_ON)]
+
+    asked = [asked_aside(desk), asked_aside(desk)]
+    assert desk.awaited_holds(2, WITHIN), "the two replies were not held"
+    began = time.monotonic()
+    next(made, None)
+    took = time.monotonic() - began
+
+    answers = [answer() for answer in asked]
+    assert all(status == HTTPStatus.OK and at >= began for status, at in answers), answers
+    assert took < desk.longest_hold / 2, f"the stop took {took} s"
+
+
+@pytest.mark.parametrize(
+    ("reply", "said"),
+    [
+        pytest.param(
+            held(GO_ON),
+            "the reply to `beat` was held for the server's stop, which did not come",
+            id="for-the-stop",
+        ),
+        pytest.param(
+            after("beat", 9, GO_ON),
+            "the reply to `beat` was held for `beat` asked 9 times, and it was asked 1",
+            id="for-a-call",
+        ),
+    ],
+)
+def test_the_test_server_fails_its_test_with_a_reply_held_past_its_longest_hold(
+    reply: Reply, said: str
+) -> None:
+    """A reply held past the server's longest hold is written, and the server fails its test.
+
+    Scenario: the test server's longest hold is a tenth of a second; it holds its reply to `beat`
+    for its stop, or for nine beats, and is asked one beat, which is answered before the server is
+    stopped.
+
+    Expected behavior:
+    - the beat is answered `200`, no earlier than the longest hold after it was asked;
+    - the server fails its test, saying what the reply was held for.
+    """
+    longest = 0.1
+    made = serving(None)
+    desk = next(made)
+    desk.holding_at_most(longest)
+    desk.replies.append(reply)
+
+    status, answered_at = asked_aside(desk)()
+
+    asked = desk.asked[0].at
+    assert status == HTTPStatus.OK
+    assert answered_at >= asked + longest, f"answered {answered_at - asked} s after it was asked"
+    with pytest.raises(pytest.fail.Exception, match=re.escape(said)):
         next(made, None)
 
 
@@ -165,9 +299,12 @@ def test_a_problem_that_its_schema_refuses_is_refused_as_it_is_built() -> None:
         problem(422, "refused", "deployment_refused")
 
 
-def posted(desk: Desk, name: str, body: JsonValue) -> int:
-    """Returns the status with which the test server answers a body posted at a run call's name."""
-    asking = http.client.HTTPConnection("127.0.0.1", desk.server_port, timeout=1)
+def posted(desk: Desk, name: str, body: JsonValue, timeout: float = 1) -> int:
+    """Returns the status with which the test server answers a body posted at a run call's name.
+
+    It waits for the reply for the time given at most, a second unless a test says.
+    """
+    asking = http.client.HTTPConnection("127.0.0.1", desk.server_port, timeout=timeout)
     sent = json.dumps(body).encode()
     asking.request("POST", f"/v1/runs/{name}", sent, {"Content-Type": "application/json"})
     status = asking.getresponse().status
