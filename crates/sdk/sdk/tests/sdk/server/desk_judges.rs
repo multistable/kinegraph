@@ -269,6 +269,24 @@ fn the_test_server_fails_its_test_when_asked_no_call() {
     );
 }
 
+/// A call that its test gave no reply for is dropped, and fails the test.
+///
+/// Scenario: the test server is given no reply, and is asked a beat.
+///
+/// Expected behavior:
+/// - the connection is closed with nothing written;
+/// - the test server fails its test, saying that the beat was asked and no reply was given.
+#[test]
+fn the_test_server_fails_its_test_when_a_call_is_given_no_reply() {
+    let desk = Desk::serving(None);
+
+    let status = posted(&desk, "beat", &beat_body());
+
+    let faults = desk.stopped();
+    assert_eq!(status, "");
+    assert_eq!(faults, ["`beat` was asked, and no reply was given"]);
+}
+
 /// A call whose definitions the schema does not hold fails the test, as nothing is judged.
 ///
 /// Scenario: the test server judges a beat by definitions that `worker.v1.json` does not hold, and answers it `go_on`.
