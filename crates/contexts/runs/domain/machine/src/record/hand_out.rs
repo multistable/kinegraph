@@ -4,9 +4,10 @@
 use runs::record::{Attempt, Firing, Open, Record, Worker};
 use runs::{AttemptKey, Instant, JobKey};
 
+use super::run::handed_out;
 use crate::{attempt_key, job_key};
 
-/// Returns the record after the attempt `attempt` was handed out at `at`, to `worker` where a worker took it, of the run whose record was `before` (record §1, §2.3): the attempt says `handed_out_at`, and `worker` where one was given, as an attempt at the server's own work names none (local §4); the run's `open` entry for its job says `handed_out`; and the firing and the run's own fields, the two parts that changed, have the next number, which the record then has.
+/// Returns the record after the attempt `attempt` was handed out at `at`, to `worker` where a worker took it, of the run whose record was `before` (record §1, §2.3): the attempt says `handed_out_at`, and `worker` where one was given, as an attempt at the server's own work names none (local §4); each of the run's `open` entries for a job says `handed_out` as the firings then say it of its firing ([`handed_out`]), so its job's says it and no other's changes; and the firing and the run's own fields, the two parts that changed, have the next number, which the record then has.
 ///
 /// Where the attempt is not the newest attempt of a job that is open in `before`, has ended, or is handed out already, it returns `before` as it stood, with its number.
 ///
@@ -21,7 +22,7 @@ pub fn record_handed_out(
     let next = before.number.saturating_add(1);
     let mut after = before.clone();
     let open = &before.run.open;
-    let Some((job, newest)) = (after.firings.iter_mut()).find_map(|firing| {
+    let Some(newest) = (after.firings.iter_mut()).find_map(|firing| {
         let job = job_key(&before.run.run, &firing.node, &firing.tag);
         let waits = newest(firing).is_some_and(|newest| {
             attempt_key(&job, newest.attempt) == *attempt
@@ -30,7 +31,7 @@ pub fn record_handed_out(
         });
         (waits && is_open(open, &job)).then(|| {
             firing.changed = next;
-            (job, firing)
+            firing
         })
     }) else {
         return before.clone();
@@ -41,15 +42,14 @@ pub fn record_handed_out(
     }
     for entry in &mut after.run.open {
         if let Open::Job {
-            node: _,
-            tag: _,
-            key,
+            node,
+            tag,
+            key: _,
             kind: _,
-            handed_out,
+            handed_out: flag,
         } = entry
-            && *key == job
         {
-            *handed_out = true;
+            *flag = handed_out(&after.firings, node, tag);
         }
     }
     after.run.changed = next;

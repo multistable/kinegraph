@@ -10,8 +10,9 @@ use runs::{AttemptKey, Instant};
 use serde_json::{Value, json};
 
 use super::{Definitions, firing, hour, job, number, recorded, records, seen};
-use crate::settled;
+use crate::effects::refund as refund_manifest;
 use crate::settlements::{Again, failure, refunds};
+use crate::{graph_beside, settled};
 
 /// Returns the worker `w1` of the build `b1`.
 fn worker() -> Worker {
@@ -248,4 +249,42 @@ fn a_step_after_a_hand_out_keeps_what_it_wrote() {
     assert_eq!(steps[2].0.state, steps[1].0.state);
     let quiet = record_after(Some(&again), &graph, &busy, hour(2), &steps[2].0, &seen());
     assert_eq!(quiet, again);
+}
+
+/// A hand-out says that its own job is handed out and no other, and a step after it says the same of each job from its newest attempt (record §2.6).
+///
+/// Scenario: a run of a graph whose start fires two effects of `shop.refund`, `refund` and `second`, starts at 09:30, so both jobs are open; `refund`'s attempt 1 is handed out at 09:30:10; then, at 10:30, `second`'s attempt 1 settles with `shop.busy`, which may be tried again.
+///
+/// Expected behavior:
+/// - after the hand-out, the run's jobs say `[true, false]`, in the order of its entries, `refund`'s and then `second`'s, and `second`'s firing is as it was, with the number at which it last changed;
+/// - after the settlement, `refund`'s job still says that it is handed out, and `second`'s says that it is not.
+#[test]
+fn a_hand_out_says_its_own_job_is_handed_out_and_no_other() {
+    let graph = graph_beside(
+        &json!({
+            "kinegraph": 1,
+            "name": "refunds",
+            "nodes": [
+                {"id": "start", "kind": "on_start@1"},
+                {"id": "refund", "kind": "shop.refund@1", "with": {"order_id": {"$expr": "\"o1\""}}},
+                {"id": "second", "kind": "shop.refund@1", "with": {"order_id": {"$expr": "\"o2\""}}}
+            ],
+            "edges": [{"from": "start", "to": "refund"}, {"from": "start", "to": "second"}]
+        }),
+        &[refund_manifest()],
+    );
+    let busy = settled("second", 1, failure("shop.busy", &Value::Null, Again::May));
+    let steps = recorded(
+        &graph,
+        &[crate::started("start", json!({})), busy.clone()],
+        &seen(),
+    );
+    let first = &steps[0].1;
+    let handed = record_handed_out(first, &refund(1), Some(&worker()), after(10));
+    assert_eq!(handed_out(&handed), [true, false]);
+    assert_eq!(firing(&handed, "second"), firing(first, "second"));
+
+    let settled_record = record_after(Some(&handed), &graph, &busy, hour(1), &steps[1].0, &seen());
+
+    assert_eq!(handed_out(&settled_record), [true, false]);
 }
