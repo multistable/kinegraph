@@ -303,10 +303,7 @@ class Keyed(BaseModel):
 
 
 def placed(schema: CoreSchema, given: JsonValue) -> str:
-    """Returns the place of the first fault of a configuration, as a JSON Pointer.
-
-    Each step is escaped as a JSON Pointer escapes it (RFC 6901), as a violation writes it.
-    """
+    """Returns the place of the first fault of a configuration, as a violation's JSON Pointer."""
     with pytest.raises(ValidationError) as raised:
         SchemaValidator(schema).validate_json(json.dumps(given))
     steps = place_of(schema, raised.value.errors()[0], given)
@@ -437,7 +434,7 @@ def test_a_key_that_extras_read_is_a_place() -> None:
 
     Expected behavior:
     - the place is the key, and the item where the extras read one, even under a field's name
-      that the model does not read, the key escaped as a JSON Pointer escapes it;
+      that the model does not read, each step escaped as a JSON Pointer escapes it;
     - where a field is read from a path, whose first key no field names, the place is the
       object, since the key may be the path's and not an extra one.
     """
