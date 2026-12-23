@@ -36,7 +36,7 @@ A refusal, of `kinegraph chek`:
 | `result_cut` | boolean | where a result is given in part | `true`: the result is a part of the whole, and the next actions ask for the rest (§10) |
 | `error` | object | where `ok` is `false` | the refusal: `code`, `reason`, `message` and `details`, below |
 | `fix` | text | where `ok` is `false` | what to do next, as an instruction. It is the same each time for a reason |
-| `next_actions` | list | always | invocations that may follow, the most useful first. The list may be empty |
+| `next_actions` | list | always | invocations that may follow, the most useful first. After a result that names something further, such as a run, a deployment or a file, the list holds at least the invocation that reads it. A refusal's list holds at least `kinegraph describe <path>` of the leaf that refused, or `kinegraph describe` where no leaf answered |
 
 The parts of `error`:
 
@@ -233,7 +233,7 @@ The *tree* is the leaves of a build, in their order. It grows with what the prog
 - The wording of any `message`, `fix` or `description`. A program branches on `code`, on `reason` and on the keys of `details`.
 - The order of the fields in the line, and of the keys in any object.
 - That an object holds only the fields that this page lists: fields are added (§3).
-- How many next actions a line holds.
+- How many next actions a line holds, beyond the least that §2 says.
 - What standard error holds.
 
 ## 12. Laws
