@@ -50,7 +50,7 @@ pub enum Broken {
     Answered(Clause),
 }
 
-/// Holds an adapter to each clause of the port, in order, and returns how it breaks the first that it breaks, if it does.
+/// Holds an adapter to each clause of the port, in order, and returns why it does not pass at the first clause where it does not: how the adapter breaks it, or that the suite cannot make a workflow's name of its own there.
 ///
 /// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps four deployments in `space`, and then one in `other`.
 ///
