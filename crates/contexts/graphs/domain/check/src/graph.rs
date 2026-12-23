@@ -243,9 +243,9 @@ impl Node {
         &self.ports
     }
 
-    /// Returns the node's join: the one that the document states, or `all_success` where it
-    /// leaves it out (document §2), which only a node of one in-edge or none may do
-    /// (foundations §2.2).
+    /// Returns the node's join: the one that the document states, or [`Join::LEFT_OUT`] where it
+    /// leaves it out (document §2), which a node may where it has one in-edge or none and is no
+    /// collect or receive (foundations §2.2).
     #[must_use]
     pub fn join(&self) -> Join {
         self.join
@@ -259,7 +259,7 @@ impl Node {
     }
 
     /// Returns what the node's failure does to its run: what the document states, or
-    /// `fail_run` where it leaves it out (document §2).
+    /// [`OnError::LEFT_OUT`] where it leaves it out (document §2).
     #[must_use]
     pub fn on_error(&self) -> OnError {
         self.on_error

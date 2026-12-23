@@ -5,6 +5,7 @@
 
 use std::num::NonZeroU32;
 
+use graphs::bounds::{LEAST_WAIT_SECONDS, MOST_WAIT_SECONDS};
 use graphs::{KindName, KindVersion, Name};
 use pointer::Pointer;
 use serde_json::{Map, Value};
@@ -91,9 +92,6 @@ const UNCHECKED: [&str; 14] = [
     "llm",
     "agent",
 ];
-
-/// The longest a wait may last, in seconds: 30 days (kinds §4).
-const LONGEST_WAIT: u32 = 2_592_000;
 
 /// Returns what the kind of `name`, at `version`, is to this build; none where kinegraph
 /// carries no such kind: one with no namespace that is not of its own, at version `1`. Whether
@@ -349,7 +347,7 @@ fn cases(
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "a whole number from 1 to `LONGEST_WAIT` is a u32 exactly"
+    reason = "a whole number from `LEAST_WAIT_SECONDS` to `MOST_WAIT_SECONDS` is a u32 exactly"
 )]
 fn wait(
     findings: &mut Findings,
@@ -388,16 +386,21 @@ fn wait(
             findings.add(at, NO_EXPRESSION.to_owned());
             return None;
         }
-        Form::Literal => {
-            (duration.as_f64()).filter(|_| whole(duration, 1.0, f64::from(LONGEST_WAIT)))
-        }
+        Form::Literal => (duration.as_f64()).filter(|_| {
+            whole(
+                duration,
+                f64::from(LEAST_WAIT_SECONDS),
+                f64::from(MOST_WAIT_SECONDS),
+            )
+        }),
     };
     let Some(seconds) = seconds else {
         let meant = duration.as_str().and_then(path_text);
         let message = meant.unwrap_or_else(|| {
             format!(
-                "A wait lasts a whole number of seconds from 1 to {}, and this value is not one.",
-                grouped(LONGEST_WAIT)
+                "A wait lasts a whole number of seconds from {} to {}, and this value is not one.",
+                grouped(LEAST_WAIT_SECONDS),
+                grouped(MOST_WAIT_SECONDS)
             )
         });
         findings.add(at, message);
