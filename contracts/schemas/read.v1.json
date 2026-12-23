@@ -73,23 +73,28 @@
         },
         "messages": {
           "type": "array",
-          "items": true,
+          "maxItems": 0,
           "description": "The messages that the reply holds (record §2.5). This build writes none."
         },
         "receipts": {
           "type": "array",
-          "items": true,
+          "maxItems": 0,
           "description": "The receipts that the reply holds (record §2.5). This build writes none."
         },
         "asked_jobs": {
           "type": "array",
-          "items": true,
+          "maxItems": 0,
           "description": "The jobs that a process asked for, which the reply holds (record §2.7). This build writes none."
         },
         "asked_approvals": {
           "type": "array",
-          "items": true,
+          "maxItems": 0,
           "description": "The approvals that a process asked for, which the reply holds (record §2.7). This build writes none."
+        },
+        "turn_summaries": {
+          "type": "array",
+          "maxItems": 0,
+          "description": "The summaries of turns that the reply holds (record §2.8). This build writes none."
         }
       },
       "required": [
@@ -99,7 +104,8 @@
         "messages",
         "receipts",
         "asked_jobs",
-        "asked_approvals"
+        "asked_approvals",
+        "turn_summaries"
       ],
       "description": "What `read` answers: the record, or the update after a number (API §7.1). The two are written alike."
     },
@@ -183,7 +189,8 @@
             },
             "output": false,
             "ended_at": false,
-            "error": false
+            "error": false,
+            "edition": false
           },
           "required": [
             "status"
@@ -202,7 +209,8 @@
             "error": false
           },
           "required": [
-            "status"
+            "status",
+            "edition"
           ],
           "description": "The run has started, and has not ended."
         },
@@ -225,7 +233,8 @@
           "required": [
             "status",
             "output",
-            "ended_at"
+            "ended_at",
+            "edition"
           ],
           "description": "The run ended with its output worked out."
         },
@@ -249,7 +258,8 @@
           "required": [
             "status",
             "error",
-            "ended_at"
+            "ended_at",
+            "edition"
           ],
           "description": "The run failed."
         },
@@ -269,7 +279,8 @@
           },
           "required": [
             "status",
-            "ended_at"
+            "ended_at",
+            "edition"
           ],
           "description": "The run was asked to stop, and stopped."
         }
@@ -289,7 +300,7 @@
       "description": "A digest: the SHA-256 of a canonical form, written `sha256:` and then its 64 hexadecimal digits, in lower case (deployments §1). A revision is named by its digest, and a document and a manifest each have one."
     },
     "Edition": {
-      "description": "The edition of the engine's rules that a run keeps from its start (versions §2), written as its number.",
+      "description": "The edition of the engine's rules that a run keeps (versions §2), written as its number.",
       "enum": [
         1
       ]
@@ -742,7 +753,7 @@
     },
     "Failure": {
       "type": "object",
-      "additionalProperties": false,
+      "description": "An error, with whether another attempt could help.",
       "properties": {
         "type": {
           "$ref": "#/$defs/ErrorType",
@@ -771,8 +782,7 @@
         "type",
         "message",
         "retryable"
-      ],
-      "description": "An error, with whether another attempt could help."
+      ]
     },
     "Token": {
       "type": "object",

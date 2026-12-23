@@ -94,7 +94,8 @@
             },
             "output": false,
             "ended_at": false,
-            "error": false
+            "error": false,
+            "edition": false
           },
           "required": [
             "status"
@@ -113,7 +114,8 @@
             "error": false
           },
           "required": [
-            "status"
+            "status",
+            "edition"
           ],
           "description": "The run has started, and has not ended."
         },
@@ -136,7 +138,8 @@
           "required": [
             "status",
             "output",
-            "ended_at"
+            "ended_at",
+            "edition"
           ],
           "description": "The run ended with its output worked out."
         },
@@ -160,7 +163,8 @@
           "required": [
             "status",
             "error",
-            "ended_at"
+            "ended_at",
+            "edition"
           ],
           "description": "The run failed."
         },
@@ -180,7 +184,8 @@
           },
           "required": [
             "status",
-            "ended_at"
+            "ended_at",
+            "edition"
           ],
           "description": "The run was asked to stop, and stopped."
         }
@@ -204,7 +209,7 @@
       "description": "A digest: the SHA-256 of a canonical form, written `sha256:` and then its 64 hexadecimal digits, in lower case (deployments §1). A revision is named by its digest, and a document and a manifest each have one."
     },
     "Edition": {
-      "description": "The edition of the engine's rules that a run keeps from its start (versions §2), written as its number.",
+      "description": "The edition of the engine's rules that a run keeps (versions §2), written as its number.",
       "enum": [
         1
       ]
