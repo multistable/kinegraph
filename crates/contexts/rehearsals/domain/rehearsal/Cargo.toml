@@ -17,7 +17,9 @@ workspace = true
 # `access` gives the run's space; `check` parses each file as the check reads one, checks the
 # document beside the lock file, and gives the checked graph that a scenario is held to;
 # `deployments` makes the revision that the document and its manifests make, which the
-# rehearsed run starts from; `found` names the kind of value
+# rehearsed run starts from; `canonical` writes two values in their canonical form, which is
+# how a rehearsal tells that an expected token's payload holds a value equal to the entry's
+# (types §2.6), and how law N1 compares two results; `found` names the kind of value
 # that a violation found, where the reader describes one itself; `graphs` gives a node's
 # `Name`, a finding, of which kinds an attempt can fail with each error type, which of them
 # a failure that the engine made may name, and what each row says of another attempt; `machine`
@@ -30,11 +32,12 @@ workspace = true
 # given instant, which the calendar judges, a stand-in's failure, and what builds a failure
 # that the engine made, and to the rehearsal a run's id, an instant, the occurrences that the
 # machine is given, a step's commands with the attempt that `run` asks for, how an attempt
-# settles, a run's state and status, and its record; `validator` holds a scenario's value to that schema, and a stand-in's
+# settles, a run's status, and its record; `validator` holds a scenario's value to that schema, and a stand-in's
 # payload to its port's, and gives the unmet keyword that a violation is written from; and
 # `serde_json` holds the values that a scenario carries.
 [dependencies]
 access.workspace = true
+canonical.workspace = true
 check.workspace = true
 deployments.workspace = true
 found.workspace = true
@@ -47,6 +50,3 @@ runs.workspace = true
 serde_json.workspace = true
 validator.workspace = true
 
-# `canonical` writes a rehearsal's result in its canonical form, which law N1 compares.
-[dev-dependencies]
-canonical.workspace = true

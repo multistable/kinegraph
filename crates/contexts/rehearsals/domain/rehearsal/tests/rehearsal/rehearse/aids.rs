@@ -39,6 +39,7 @@ pub(super) fn suite() -> Vec<Rehearsal> {
         left_out(),
         answering(),
         ordering(),
+        expecting(),
         not_carried_out(),
     ]
     .into_iter()
@@ -162,7 +163,53 @@ fn ordering() -> Vec<Rehearsal> {
     ]
 }
 
-/// Returns the scenarios of what this build does not carry out, of an expectation of `tokens` that holds no entry, and of a start that is refused beside what is not carried out.
+/// Returns the scenarios of how a list of tokens is read against the record of a run of `thin` with 5 cents, whose tokens are the start's, `shape`'s `{"value": {"cents": 5}}`, `route`'s on `small` and `pause`'s.
+#[cfg(test)]
+fn expecting() -> Vec<Rehearsal> {
+    let small = |name, expect| {
+        rehearsal(
+            name,
+            Document::Thin,
+            Example::None,
+            json!({"event": {"cents": 5}, "expect": expect}),
+        )
+    };
+    let cents = |cents| json!({"node": "shape", "holds": {"/value/cents": cents}});
+    vec![
+        small("an empty list of tokens", json!({"tokens": []})),
+        small(
+            "tokens in order",
+            json!({"tokens": [{"node": "start"}, {"node": "route", "port": "small"}, {"node": "pause"}]}),
+        ),
+        small(
+            "tokens out of order",
+            json!({"tokens": [{"node": "pause"}, {"node": "shape"}]}),
+        ),
+        small(
+            "a token missed, then one matched",
+            json!({"tokens": [cents(json!(6)), {"node": "shape"}]}),
+        ),
+        small(
+            "a status and a token missed",
+            json!({"status": "failed", "tokens": [{"node": "refund"}]}),
+        ),
+        small(
+            "a token on another port",
+            json!({"tokens": [{"node": "route", "port": "big"}]}),
+        ),
+        small("cents written 5.0", json!({"tokens": [cents(json!(5.0))]})),
+        small(
+            "cents written as text",
+            json!({"tokens": [cents(json!("5"))]}),
+        ),
+        small(
+            "a pointer that leads nowhere",
+            json!({"tokens": [{"node": "shape", "holds": {"/value/none": null}}]}),
+        ),
+    ]
+}
+
+/// Returns the scenarios of what this build does not carry out, and of a start that is refused beside what is not carried out.
 #[cfg(test)]
 fn not_carried_out() -> Vec<Rehearsal> {
     vec![
@@ -174,12 +221,6 @@ fn not_carried_out() -> Vec<Rehearsal> {
                 "arrivals": [{"stop": {}}, {"after_seconds": 5, "stop": {}}],
                 "expect": {"tokens": [{"node": "a"}]}
             }),
-        ),
-        rehearsal(
-            "no token expected",
-            Document::Waits(60, 60, Guarded::No),
-            Example::None,
-            json!({"expect": {"tokens": []}}),
         ),
         rehearsal(
             "no event, an arrival and a token",
