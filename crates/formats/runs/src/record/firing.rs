@@ -86,17 +86,43 @@ pub struct OutsideWork {
     pub attempts: Vec<Attempt>,
 }
 
-/// An attempt at a firing's work, as a record holds it (record §2.3).
+/// An attempt at a firing's work, as a record holds it (record §2.3). Its schema says that `worker` comes only with `handed_out_at`; `handed_out_at` may come with no `worker`, as at the server's own work, which no worker takes (local §4).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(transform = worker_handed_out)]
 pub struct Attempt {
     /// The attempt's number, from 1.
     pub attempt: NonZeroU32,
+    /// The worker that took it, left out where no worker did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub worker: Option<Worker>,
+    /// The instant from which it could be handed out: for a first attempt, the instant of the step that asked for it; for another, the instant before which it must not start, which its command carried (machine §3, §5.3).
+    pub ready_at: Instant,
+    /// The instant at which it was handed out, left out where it was not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handed_out_at: Option<Instant>,
     /// The instant at which it ended, left out where it has not.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ended_at: Option<Instant>,
     /// Where it failed: the failure as it was settled (errors §1).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failure: Option<Failure>,
+}
+
+/// The worker that took an attempt (record §2.3): the name and the build that it gave with its `take` (worker §3), which the engine shows and reads for nothing else.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Worker {
+    /// The worker's name.
+    pub name: String,
+    /// The worker's build.
+    pub build: String,
+}
+
+/// Makes the schema of an attempt require `handed_out_at` where it holds `worker`, since only an attempt that was handed out names the worker that took it.
+fn worker_handed_out(schema: &mut Schema) {
+    schema.insert(
+        "dependentRequired".to_owned(),
+        json!({"worker": ["handed_out_at"]}),
+    );
 }
 
 /// The members of a firing's [`OutsideWork`], which a firing holds all together or not at all.
