@@ -1,0 +1,22 @@
+`crates/contexts/releases/infrastructure/releases-sqlite/` is releases' tables in a SQLite database: the move that makes them, and the adapter over them of `ports/kept-deployments` and of access's `deployed-spaces`. [The releases hub](../../AGENTS.md) and the hubs above it hold for it too.
+
+## Rules
+
+- **releases' tables are its own:** `MAKE_TABLES`, the move that a host lists, makes four `STRICT` tables and their indexes, each named for releases. Held by `every_name_that_releases_move_makes_is_releases_own`.
+- **The tables refuse what their types, `CHECK`s and keys do not admit, and nothing more:** a value of another type than its column's, a deployment's number outside 1 to 2³² − 1, a digest not of deployments §1's form, a manifest's place below 0, and a manifest or a live revision of no revision kept. Held by `each_table_refuses_what_its_types_checks_and_keys_do_not_admit`.
+- **What the tables admit and no deployment makes, the adapter makes none of:** names of their form, and a revision's places that run from 0 with no gap, by its writes, and its reads check them; a space's numbers with no gap, and a deployment in the space of each live revision, by its writes alone. The reads, held by `a_row_that_the_adapter_cannot_read_is_answered_as_unavailable`; the numbers, by the port's suite; the rest, by a reader.
+- **The adapter runs over a connection that `sqlite::make`, `sqlite::open` or `sqlite::memory` gave:** in the write-ahead log, so that a writer does not stop a reader, with its busy time and `foreign_keys = ON`. `Tables::new` takes any connection, so this is held by a reader.
+- **A keep compares and keeps in one transaction that takes the write lock at its start, and keeps all of it or none of it.** Held by `a_keep_compares_and_keeps_in_one_transaction` and `a_keep_whose_live_revision_sqlite_refuses_keeps_nothing`; two keeps at once over one number, by `of_two_kept_at_once_over_one_number_one_is_kept_and_the_other_has_moved`.
+- **What is live, and the revisions asked for, are each read as one state of the database.** Held by `what_is_live_is_read_as_of_one_deployment` and `the_revisions_asked_for_are_read_as_of_one_state`.
+- **A call answers `Unavailable` where SQLite fails it or a row cannot be read, and never panics on a row.** Held by `a_keep_that_waits_past_its_busy_time_is_unavailable_and_keeps_nothing`, `each_call_that_sqlite_fails_is_unavailable` and `a_row_that_the_adapter_cannot_read_is_answered_as_unavailable`.
+- **Change this file in the change that adds a rule of the crate's own, or a word to its language.**
+
+## Language
+
+Reads **move** and **version**, of a database, as [`crates/utils/sqlite`](../../../../utils/sqlite/AGENTS.md) reads them, in the sense that the [versions](../../../../../docs/spec/versions.md) page gives them of a store (§3). Owns no word of its own.
+
+## Commands
+
+```sh
+cargo test --package kinegraph-releases-sqlite  # both ports' suites over SQLite, the one step of a keep, the one state of a read, and its tables
+```

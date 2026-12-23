@@ -8,9 +8,11 @@
 //! - `releases_manifests` holds each manifest's text of a revision, by the revision's key and its place among them, from 0.
 //! - `releases_live` holds the live revision of each workflow of a space, by its space and its workflow, with its digest, which names a revision kept.
 //!
+//! **What the tables hold.** Their types, `CHECK`s and keys refuse a value of another type than its column's, a deployment's number outside 1 to 2³² − 1, a digest not of deployments §1's form, a manifest's place below 0, and a manifest or a live revision of no revision kept, and nothing more. Names of their form, and a revision's places that run from 0 with no gap, are made by the adapter's writes and checked by its reads; a space's numbers with no gap, and a deployment in the space of each live revision, are made by its writes alone.
+//!
 //! **The calls.** Each call is one transaction on the one connection, which the calls take in turn: [`KeptDeployments::keep`] one that takes the write lock at its start, so that comparing its `after` with the space's last number and keeping it are one step, and each other one that reads one state of the database throughout. The work is done before the future is returned, so each future is ready at once; that work blocks the thread that calls, for as long as SQLite runs, waits its busy time, or another call holds the connection, and on which thread it runs is the host's to decide. A revision is written only where it is not kept yet, so a revision kept already keeps the texts that it was first kept with. Names are ordered as SQLite's `BINARY` collation compares texts: byte by byte.
 //!
-//! Where the database does not answer, as where another connection holds it past the connection's busy time, a call answers [`Unavailable`], or [`NotKept::Unavailable`], and nothing of it is kept. A row that the adapter cannot read, such as a text that is not UTF-8, a space's name, a workflow's name or a digest not of its form, a number past 2³² − 1, or a revision's manifests whose places do not run from 0 with no gap, is answered so too, and the adapter never panics on a row: the `STRICT` tables and their `CHECK`s keep this adapter from writing one, and what another tool writes is outside what the port promises.
+//! Where the database does not answer, as where another connection holds it past the connection's busy time, a call answers [`Unavailable`], or [`NotKept::Unavailable`], and nothing of it is kept. A row that the adapter cannot read, such as a text that is not UTF-8, a space's name, a workflow's name or a digest not of its form, a number past 2³² − 1, or a revision's manifests whose places do not run from 0 with no gap, is answered so too, and the adapter never panics on a row: the adapter writes none, since it writes from the port's types and places its manifests from 0, and what another tool writes is outside what the port promises.
 
 mod keeping;
 mod reading;
@@ -77,6 +79,8 @@ pub struct Tables {
 
 impl Tables {
     /// Returns the adapter over `connection`, to a database that [`MAKE_TABLES`] has moved.
+    ///
+    /// `connection` is one that `sqlite::make` or `sqlite::open` gave, or `sqlite::memory` for a database in memory: in the write-ahead log, with its busy time and `foreign_keys = ON`. The calls are written for such a one: on a file in the rollback journal, a keep would stop the reads of other connections, and with foreign keys off, the tables would take a manifest or a live revision of no revision kept.
     ///
     /// # Examples
     ///
