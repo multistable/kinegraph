@@ -265,33 +265,47 @@ fn engine_retryable(made: EngineErrorType, said: Option<&Failure>) -> bool {
 
 /// Returns nothing where `failure` passes what `effect`'s kind states, or the violation that describes it, counted from the failure (errors §4).
 ///
-/// A failure passes where its error type is one that the kind states, with the `details` that it states for it, and none where it states none; or one of the four that a library or a provider makes, with the `details` that its row of errors §3.1 states. A stated type whose failure holds no `details` though its kind states them does not pass: an error holds the `details` that its type states (errors §1).
+/// A failure passes where its error type is one that the kind states, or one of the four that a library or a provider makes, and its `details` pass [`details_violated`].
 fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
     let error_type = &failure.error.error_type;
-    let row;
+    if effect.failures().contains_key(error_type)
+        || EngineErrorType::of(error_type).is_some_and(EngineErrorType::in_a_failure)
+    {
+        return details_violated(effect, &failure.error);
+    }
+    let types = (effect.failures().keys().cloned())
+        .chain(
+            (EngineErrorType::ALL.into_iter())
+                .filter(|made| made.in_a_failure())
+                .map(EngineErrorType::error_type),
+        )
+        .map(|error_type| Value::String(error_type.0))
+        .collect();
+    Some(violation(&Unmet {
+        at: Pointer::root().key("type"),
+        keyword: "enum".to_owned(),
+        keyword_at: Pointer::root().key("enum"),
+        expected: Some(Value::Array(types)),
+        found: Found::String,
+        of_a_key: false,
+    }))
+}
+
+/// Returns nothing where the `details` of `error`, which an attempt at `effect`'s work failed with, pass what is stated of them, or the violation that describes them, counted from the error (errors §1, §4). It is the one place where an error's details are held to its type, for the machine and for every reader above it.
+///
+/// What is stated of them is what the kind states for the error's type, where it states the type, and else the details that errors §3.1 states for its type, where it is an error of an attempt ([`attempt_error_details`]); of any other type, nothing is. Details that a schema states pass it. Two violations have no schema to fail, and each is written as the keyword that a schema would state, so that its `expected` is in the validator's words, as every other violation's is: details where none are stated, as `false` at `/details` would refuse them ("no value"), and none where some are, as `required` would ("this key, which is required"). A schema that the validator did not read is answered as the first where details are given, and as the second where none are.
+#[must_use]
+pub fn details_violated(effect: &Effect, error: &Error) -> Option<Violation> {
+    let error_type = &error.error_type;
+    let engine;
     let read = if effect.failures().contains_key(error_type) {
         effect.details_validator(error_type).map(Ok)
-    } else if let Some(made) = EngineErrorType::of(error_type).filter(|made| made.in_a_failure()) {
-        // A row's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_validated_against_its_row`, which passes a failure of each row's type, holds; one that it did not read is answered below as details that do not pass.
-        row = attempt_error_details(made).map(|schema| Validator::new(&schema));
-        row.as_ref().map(Result::as_ref)
     } else {
-        let types = (effect.failures().keys().cloned())
-            .chain(
-                (EngineErrorType::ALL.into_iter())
-                    .filter(|made| made.in_a_failure())
-                    .map(EngineErrorType::error_type),
-            )
-            .map(|error_type| Value::String(error_type.0))
-            .collect();
-        return Some(violation(&Unmet {
-            at: Pointer::root().key("type"),
-            keyword: "enum".to_owned(),
-            keyword_at: Pointer::root().key("enum"),
-            expected: Some(Value::Array(types)),
-            found: Found::String,
-            of_a_key: false,
-        }));
+        // An error of an attempt's schema is its type's in the published language, which the validator reads, as `a_library_type_s_failure_is_validated_against_its_row`, which passes a failure of each such type, holds; one that it did not read is answered below as details that do not pass.
+        engine = EngineErrorType::of(error_type)
+            .and_then(attempt_error_details)
+            .map(|schema| Validator::new(&schema));
+        engine.as_ref().map(Result::as_ref)
     };
     let details_at = Pointer::root().key("details");
     let unmet = |keyword: &str, expected: Value, found: Found| {
@@ -304,7 +318,7 @@ fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
             of_a_key: false,
         }))
     };
-    match (read, &failure.error.details) {
+    match (read, &error.details) {
         (None, None) => None,
         (None | Some(Err(_)), Some(_)) => unmet("false", Value::Bool(false), Found::Object),
         (Some(_), None) => unmet("required", json!(["details"]), Found::Missing),

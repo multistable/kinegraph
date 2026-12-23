@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Item 2 of scenario §6: the scenario's document, checked beside its project's lock file (scenario §1, manifest §5).
+
+use check::{Graph, LockFile, Parsed, check, check_lock_file, parse};
+use pointer::Pointer;
+use rehearsals::Unfit;
+
+/// What a scenario is held to beside it, as the rehearsal is handed it: the text of the document that its `document` names, and its project's lock file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Beside<'t> {
+    /// The document's text, or none where the file that `document` names cannot be read.
+    pub document: Option<&'t str>,
+    /// The text of the project's lock file, `kinds.lock.json`, or none where the project keeps none, and so names no kind's manifest.
+    pub lock_file: Option<&'t str>,
+}
+
+/// Returns the checked graph of the document that `beside` hands, or the reason of item 2: `document_unreadable` where it is not handed, and `document_refused`, at `/document`, with the check's findings where the check refuses the document or the lock file: those of parsing each, else those of checking the document beside the lock file.
+pub(super) fn checked(beside: Beside<'_>) -> Result<Graph, Unfit> {
+    let at = Pointer::root().key("document");
+    let Some(document) = beside.document else {
+        return Err(Unfit::DocumentUnreadable { at });
+    };
+    let refused = |findings: Vec<check::Finding>| Unfit::DocumentRefused {
+        at: at.clone(),
+        findings: findings.into_iter().map(Into::into).collect(),
+    };
+    match (parse(document, None), lock_file(beside.lock_file)) {
+        (Ok(parsed), Ok(lock_file)) => check(&parsed, &lock_file).map_err(refused),
+        (parsed, lock_file) => Err(refused(
+            (parsed.err().into_iter().flatten())
+                .chain(lock_file.err().into_iter().flatten())
+                .collect(),
+        )),
+    }
+}
+
+/// Returns the lock file that `text` holds, checked, or the empty one where there is no text; or the check's findings of it.
+fn lock_file(text: Option<&str>) -> Result<LockFile, Vec<check::Finding>> {
+    text.map_or_else(
+        || Ok(LockFile::empty()),
+        |text| parse(text, None).and_then(|parsed: Parsed| check_lock_file(&parsed)),
+    )
+}

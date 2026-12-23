@@ -9,7 +9,7 @@ use graphs::{Digest, Name};
 use runs::{Edition, Firing, Instant, Reached, RunId, State, Status};
 use serde_json::{Value, json};
 
-use crate::{NotApplied, ready, root_tag};
+use crate::{NoTrigger, NotApplied, ready, root_tag, triggered};
 
 pub(crate) mod judging;
 
@@ -33,20 +33,21 @@ pub(crate) struct Started<'o> {
 ///
 /// # Errors
 ///
-/// Returns [`NotApplied::NotATrigger`] where the start names a node that is not one of the graph's triggers.
+/// Returns [`NotApplied::NotATrigger`] where the start names a node that is not one of the graph's triggers, as [`triggered`] decides it.
 pub(crate) fn start(
     graph: &Graph,
     revision: &Digest,
     started: &Started<'_>,
     now: Instant,
 ) -> Result<State, NotApplied> {
-    if !graph
-        .triggers()
-        .any(|trigger| trigger.id() == started.trigger)
-    {
-        return Err(NotApplied::NotATrigger {
-            node: started.trigger.clone(),
-        });
+    match triggered(graph, Some(started.trigger)) {
+        Ok(_) => {}
+        // `NoneOfSeveral` answers only a start that names no trigger, and a `started` always names one, so only `NotOfTheGraph` comes here.
+        Err(NoTrigger::NotOfTheGraph | NoTrigger::NoneOfSeveral) => {
+            return Err(NotApplied::NotATrigger {
+                node: started.trigger.clone(),
+            });
+        }
     }
     let root = root_tag();
     let matched = Firing {

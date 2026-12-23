@@ -46,7 +46,8 @@
 //! base, an anchor or `$schema` in a schema that a node states for a position of a port, and, in a
 //! port's schema that leaves a position to the node, a `$schema` that is not the one text of
 //! 2020-12, whatever draft it names. A position that takes a secret holds the read of one alone,
-//! as `forms/reads.rs` says. A node's schema holds no `x-stated-by` either. A schema is
+//! as `forms/reads.rs` says, and what an expression takes whole is judged as `forms/whole.rs`
+//! says (document §7, item 15). A node's schema holds no `x-stated-by` either. A schema is
 //! kept as written, but for an effect's schema of `main`, in which each position that the node
 //! states is the node's schema. Each expression is parsed as `JSONata` within its bounds, and each
 //! guard built as an expression or a predicate within its own (bounds §2), before the graph is made
