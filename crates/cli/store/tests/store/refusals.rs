@@ -50,7 +50,7 @@ fn not_admitted(setting: Option<&'static str>) -> StoreRefusal {
 /// - a file refused by the system is `not_admitted`, and one that does not keep a setting is so too, with the setting;
 /// - a lock held past the busy time is `in_use`;
 /// - a newer store is `version` with the version found;
-/// - a move that SQLite failed is `not_moved` with what it said, and one that left a reference to no row is `not_moved` with the table, each at the version at which it was begun;
+/// - a move that SQLite refused is `not_moved` with what it said, and one that left a reference to no row is `not_moved` with the table, each at the version at which it was begun;
 /// - any other failure is `store_unreachable`, with what SQLite said.
 #[test]
 fn each_fault_is_the_command_line_s_refusal_of_it() {

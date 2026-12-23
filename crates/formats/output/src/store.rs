@@ -127,9 +127,9 @@ pub enum StoreRefused {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum MoveNotMade {
-    /// The database failed a statement of the move.
+    /// The database refused the move, from its first statement to its commit, for what a statement says or for what the store holds.
     Failed {
-        /// What the database said of the statement, in its words.
+        /// What the database said as it refused, in its words.
         said: String,
     },
     /// Once the move's statements had run, a row of `table` references no row.

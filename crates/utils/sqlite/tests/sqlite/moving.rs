@@ -96,6 +96,65 @@ fn a_move_that_fails_is_made_not_at_all() {
     assert_eq!(tables(&kept), ["one"]);
 }
 
+/// A move that meets a full database is the failure that it meets, as outside a move, and not a move that the database refused: it is made not at all, and is made once there is room.
+///
+/// Scenario: a database moved by the first move is given a limit of pages a few past those that it holds, then a move that makes a table and writes into it far more than fits; then the limit is lifted, and the same moves are given again.
+///
+/// Expected behavior:
+/// - the move is `Failed`, with what SQLite said of the full database, and not `Unmoved`;
+/// - the version stays 1, and the tables are `one` alone;
+/// - once the limit is lifted, the move is made, from 1 to 2.
+#[test]
+fn a_move_that_meets_a_full_database_is_failed_and_not_unmoved() {
+    let mut kept = memory().unwrap();
+    forward(&mut kept, &MOVES[..1]).unwrap();
+    let pages: i64 = kept
+        .pragma_query_value(None, "page_count", |row| row.get(0))
+        .unwrap();
+    kept.pragma_update(None, "max_page_count", pages + 4)
+        .unwrap();
+    let filling = [
+        MOVES[0],
+        "CREATE TABLE big (b BLOB) STRICT; INSERT INTO big VALUES (randomblob(1000000))",
+    ];
+
+    let full = forward(&mut kept, &filling);
+    let (at_full, tables_at_full) = (version(&kept), tables(&kept));
+    kept.pragma_update(None, "max_page_count", 1_073_741_823)
+        .unwrap();
+    let lifted = forward(&mut kept, &filling);
+
+    assert!(
+        matches!(full, Err(Fault::Failed { ref said }) if said.contains("full")),
+        "{full:?}"
+    );
+    assert_eq!((at_full, tables_at_full), (Ok(1), vec!["one".to_owned()]));
+    assert_eq!(lifted, Ok(Moved { found: 1, left: 2 }));
+}
+
+/// A move that SQLite refuses at its commit is a move that the database refused: it is unmoved at the version before it, with nothing of it made.
+///
+/// Scenario: a new database is given a commit hook that refuses every commit, then the first move, whose text is sound; the hook is then taken away.
+///
+/// Expected behavior:
+/// - it is `Unmoved` at 0, with what SQLite said;
+/// - the version stays 0, and the database has no table.
+#[test]
+fn a_move_that_sqlite_refuses_at_its_commit_is_unmoved() {
+    let mut kept = memory().unwrap();
+    kept.commit_hook(Some(|| true)).unwrap();
+
+    let moved = forward(&mut kept, &MOVES[..1]);
+    kept.commit_hook(None::<fn() -> bool>).unwrap();
+
+    assert!(
+        matches!(moved, Err(Fault::Unmoved { at: 0, ref said }) if !said.is_empty()),
+        "{moved:?}"
+    );
+    assert_eq!(version(&kept), Ok(0));
+    assert_eq!(tables(&kept), Vec::<String>::new());
+}
+
 /// A database whose version is past the moves given, or below 0, is refused and left as it is.
 ///
 /// Scenario: a database moved by two moves is moved forward by the first alone; another, whose version is set to -1, is moved forward and its version read.

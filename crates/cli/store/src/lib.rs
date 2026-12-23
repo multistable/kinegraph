@@ -68,8 +68,8 @@ fn version_of(moves: &[&str]) -> u32 {
 /// - A file whose reading or writing the system refuses is `not_admitted`, and so is one that does not keep a setting that its connection is given, with that setting.
 /// - A lock that another holds past the busy time is `in_use`.
 /// - A version past the count of the moves is `version`, with the version found.
-/// - A move that SQLite failed, and one after which a row references no row, is `not_moved`, with the version at which it was begun, and what SQLite said or the table of that row.
-/// - Any other failure of SQLite, outside a move, is `store_unreachable`, with what SQLite said.
+/// - A move that SQLite refused for what a statement of it says or for what the store holds, and one after which a row references no row, is `not_moved`, with the version at which it was begun, and what SQLite said or the table of that row.
+/// - Any other failure of SQLite, in a move or outside one, is `store_unreachable`, with what SQLite said.
 #[must_use]
 pub fn refusal(fault: Fault, path: &Path, server_version: u32) -> StoreRefusal {
     let path = || path.display().to_string();

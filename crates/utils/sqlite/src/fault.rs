@@ -42,7 +42,7 @@ pub enum Fault {
         /// The table, as SQLite's `PRAGMA foreign_key_check` names it.
         table: String,
     },
-    /// A move was begun at version `at`, and SQLite failed it for a cause that no other case names, so the move was not made and the database stays at `at`. It covers what runs from the first statement of the move's text to its commit: the text, the check of references, the writing of the version and the commit.
+    /// A move was begun at version `at`, and SQLite, or the driver before it, refused it for what a statement of it says or for what the database holds, so the move was not made and the database stays at `at`. It covers what runs from the first statement of the move's text to its commit: the text, the check of references, the writing of the version and the commit. What SQLite fails there for another cause, as on a full disk, is the case that names that cause, as outside a move.
     Unmoved {
         /// The version at which the move was begun, which the database keeps.
         at: u32,
@@ -56,7 +56,7 @@ pub enum Fault {
     },
 }
 
-/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory, outside a move.
+/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory, outside a move, or in a move for a cause that [`unmoved`] does not take.
 pub(crate) fn fault(error: &Error) -> Fault {
     let code = error.sqlite_error_code();
     if code == Some(ErrorCode::DatabaseBusy) {
@@ -79,13 +79,27 @@ pub(crate) fn fault(error: &Error) -> Fault {
     }
 }
 
-/// Returns the fault that `error` is, where SQLite failed a move begun at version `at`: [`Fault::Unmoved`] where [`fault`] would answer [`Fault::Failed`], and what [`fault`] answers otherwise.
+/// Returns the fault that `error` is, where SQLite failed a move begun at version `at`: [`Fault::Unmoved`] where it refused the move for what a statement of it says or for what the database holds, and what [`fault`] answers otherwise.
+///
+/// SQLite refuses for what a statement says or the database holds with its plain error, a constraint, a mismatch of types, its authorizer's refusal, or a value too big. An error that carries no code of SQLite's is one too: the driver's own refusal of the text, or SQLite's plain error where it names a place in the text.
 pub(crate) fn unmoved(error: &Error, at: u32) -> Fault {
-    let fault = fault(error);
-    if let Fault::Failed { said } = fault {
-        Fault::Unmoved { at, said }
+    let stated = error.sqlite_error_code().is_none_or(|code| {
+        matches!(
+            code,
+            ErrorCode::Unknown
+                | ErrorCode::ConstraintViolation
+                | ErrorCode::TypeMismatch
+                | ErrorCode::AuthorizationForStatementDenied
+                | ErrorCode::TooBig
+        )
+    });
+    if stated {
+        Fault::Unmoved {
+            at,
+            said: error.to_string(),
+        }
     } else {
-        fault
+        fault(error)
     }
 }
 
