@@ -238,7 +238,7 @@ fn what_a_failed_attempt_says_decides_another_attempt() {
 /// - the made `failure.violated` fails the firing at once, with the violation at `/result` that it holds;
 /// - the given `attempt.lost` is judged as a worker's, and fails the firing with `failure.violated` at `/type`.
 #[test]
-fn a_failure_that_the_engine_made_fails_the_attempt_as_it_stands() {
+fn a_made_failure_fails_the_attempt_as_it_stands() {
     let graph = refunds(&json!({"retry": {"attempts": 2}}));
     let state = begun(&graph);
     let made = |error_type: &str, details: Option<Map<String, Value>>, retryable| {
