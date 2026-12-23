@@ -173,7 +173,7 @@ impl Keeping {
             return Keep::Named(RunId(named.clone()));
         }
         if let Some(key) = &key {
-            keys.insert(key.clone(), start.run.0.clone());
+            keys.insert(key.clone(), start.started.run.0.clone());
         }
         let mut kept = Kept {
             key: key.map(|(_, workflow, text)| (workflow, text)),
@@ -181,7 +181,7 @@ impl Keeping {
         };
         self.written(&mut kept, &start.record);
         let mut runs = self.runs.lock().unwrap();
-        runs.insert(self.run(space, &start.run), kept);
+        runs.insert(self.run(space, &start.started.run), kept);
         Keep::Kept
     }
 

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::{hour, job, number, recorded, records, seen};
 use crate::settlements::{Again, failure, refunds};
-use crate::{digest, ended, graph, settled, started, step_at, wait_timer};
+use crate::{begun, digest, ended, graph, settled, started, step_at, wait_timer};
 
 /// The run's own fields are the state's, with what the runner saw, and what the run waits for; a step that changes none of them leaves the part as it stood, with its number.
 ///
@@ -177,12 +177,11 @@ fn a_run_that_ends_holds_how_it_ended_and_when() {
 
 /// A start writes the record numbered 1, of the run's own fields alone, `pending`, with no edition and nothing open; the run's first step writes the record numbered 2 from it, `running`, with the edition that the run takes then.
 ///
-/// Scenario: a start of `refunding`, which the runner saw by `ana` with the key `order-42` and the label `team` of `billing`, is kept at 09:30 with the record that it writes; the first step, which takes `started` at 09:30, works its record out from that one. Then a settlement, which is no start, is given in place of `started`.
+/// Scenario: a start of `refunds`, which the runner saw by `ana` with the key `order-42` and the label `team` of `billing`, is kept at 09:30 with the record that it writes; the first step, which takes `started` at 09:30, the instant at which the start was taken (machine §5.1), works its record out from that one.
 ///
 /// Expected behavior:
 /// - the start's record is numbered 1, holds no firing and no token, and its run's own fields are those of the run `r1` from the revision's digest, `pending`, written by the machine, with no edition, the label, the input `{}`, started at 09:30, waiting for nothing, changed at 1;
-/// - the first step's record is numbered 2: its run's own fields are `running`, of edition 1, with the label, waiting for `refund`'s job, changed at 2, and its firings are each changed at 2;
-/// - a settlement writes no start's record.
+/// - the first step's record is numbered 2: its run's own fields are `running`, of edition 1, with the label, started at the same instant as in the start's record, waiting for `refund`'s job, changed at 2, and its firings are each changed at 2.
 #[test]
 fn a_start_writes_a_pending_record_and_its_first_step_a_running_one() {
     let graph = refunds(&json!({}));
@@ -197,7 +196,7 @@ fn a_start_writes_a_pending_record_and_its_first_step_a_running_one() {
     };
     let start = started("start", json!({}));
 
-    let pending = record_at_start(&digest(), &start, hour(0), &seen).unwrap();
+    let pending = record_at_start(&digest(), &begun("start", json!({})), hour(0), &seen);
     let step = step_at(&graph, None, &start, hour(0)).unwrap();
     let first = record_after(Some(&pending), &graph, &start, hour(0), &step, &seen);
 
@@ -230,6 +229,7 @@ fn a_start_writes_a_pending_record_and_its_first_step_a_running_one() {
             &first.run.status,
             first.run.edition,
             &first.run.labels,
+            first.run.started_at,
             first.run.open.len(),
             first.run.changed
         ),
@@ -238,6 +238,7 @@ fn a_start_writes_a_pending_record_and_its_first_step_a_running_one() {
             &Status::Running,
             Some(Edition::One),
             &labels,
+            pending.run.started_at,
             1,
             number(2)
         )
@@ -248,14 +249,5 @@ fn a_start_writes_a_pending_record_and_its_first_step_a_running_one() {
             .firings
             .iter()
             .all(|firing| firing.changed == number(2))
-    );
-    assert_eq!(
-        record_at_start(
-            &digest(),
-            &settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
-            hour(0),
-            &seen
-        ),
-        None
     );
 }

@@ -71,7 +71,7 @@ pub fn rehearse(fitted: &Fitted) -> Result<Rehearsed, NotRehearsed> {
     let event = (scenario.event.clone()).unwrap_or_else(|| Value::Object(Map::new()));
     let run = RunId(REHEARSAL.to_owned());
     let started = match judge_start(graph, run, space, Some(&fitted.trigger), event) {
-        Ok(started) => started,
+        Ok(started) => Occurrence::Started(started),
         Err(refusal) => {
             return Ok(Rehearsed::Refused {
                 scenario: scenario.name.clone(),

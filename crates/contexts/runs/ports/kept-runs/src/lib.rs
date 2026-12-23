@@ -17,7 +17,7 @@ use std::num::NonZeroU64;
 use access::Space;
 use graphs::{Digest, WorkflowName};
 use runs::record::{PartText, RecordWrite};
-use runs::{Instant, Occurrence, RunId, StartKey};
+use runs::{Instant, RunId, StartKey, Started};
 
 pub use suite::{Broken, Clause, suite};
 
@@ -70,17 +70,15 @@ pub trait KeptRuns {
 /// A start that was judged, as it is to be kept (starts §2).
 #[derive(Clone, Debug, PartialEq)]
 pub struct KeptStart {
-    /// The run's id, which the server made for the start.
-    pub run: RunId,
     /// The workflow that the run is of.
     pub workflow: WorkflowName,
     /// The start's key, where it has one (starts §3).
     pub key: Option<StartKey>,
     /// The digest of the revision that the run runs: its workflow's live one, by which the start was judged (deployments §1).
     pub revision: Digest,
-    /// The `started` that the start was judged to, whole: the run's first occurrence (starts §2, machine §2).
-    pub started: Occurrence,
-    /// The instant at which the start was taken.
+    /// The start that it was judged to, whole, which the run's first occurrence carries (starts §2, machine §2), with the run's id, which the server made for the start.
+    pub started: Started,
+    /// The instant at which the start was taken. It is kept with `started`, and taken away with it.
     pub at: Instant,
     /// The record's first write: numbered 1, of the run's own fields, `pending` (record §1).
     pub record: RecordWrite,

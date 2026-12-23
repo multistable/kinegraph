@@ -6,7 +6,7 @@ use std::num::NonZeroU64;
 use access::Space;
 use graphs::{Digest, Name, WorkflowName};
 use runs::record::{PartKind, PartText, RecordWrite};
-use runs::{Instant, Occurrence, RunId, StartKey};
+use runs::{Instant, RunId, StartKey, Started};
 use serde_json::json;
 
 use crate::KeptStart;
@@ -56,11 +56,10 @@ impl Made {
         key: Option<&StartKey>,
     ) -> KeptStart {
         KeptStart {
-            run: RunId(run.to_owned()),
             workflow: workflow.clone(),
             key: key.cloned(),
             revision: self.revision.clone(),
-            started: Occurrence::Started {
+            started: Started {
                 run: RunId(run.to_owned()),
                 trigger: self.trigger.clone(),
                 event: json!({"order": run}),

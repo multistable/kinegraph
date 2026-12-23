@@ -17,7 +17,7 @@ use std::num::NonZeroU64;
 use check::Graph;
 use graphs::{Digest, WorkflowName};
 use runs::record::{self, Record};
-use runs::{Instant, JobKey, Labels, Occurrence, StartKey};
+use runs::{Instant, JobKey, Labels, Occurrence, StartKey, Started};
 
 use crate::Step;
 
@@ -88,7 +88,9 @@ pub fn record_after(
     }
 }
 
-/// Returns the record that a start writes as it is kept, before the run's first step (record §1): numbered 1, of the run's own fields alone, `pending`, of the run that `started` starts at `now` from the revision that `revision` names, with what the runner saw, `seen`. It has no edition, which the run takes at its first step (versions §2), waits for nothing, and holds no firing and no token. None where `started` is no start.
+/// Returns the record that a start writes as it is kept, before the run's first step (record §1): numbered 1, of the run's own fields alone, `pending`, of the run that `started` starts at `now` from the revision that `revision` names, with what the runner saw, `seen`. It has no edition, which the run takes at its first step (versions §2), waits for nothing, and holds no firing and no token.
+///
+/// `now` is the instant at which the start was taken. The run's first step is made at that instant too (machine §5.1), so the run's `started_at` is the same in this record and in each later one.
 ///
 /// The record after the run's first step is worked out from it by [`record_after`], as after any other step: numbered 2, and `running` where that step asks no `finish`.
 ///
@@ -96,16 +98,16 @@ pub fn record_after(
 #[must_use]
 pub fn record_at_start(
     revision: &Digest,
-    started: &Occurrence,
+    started: &Started,
     now: Instant,
     seen: &Seen,
-) -> Option<Record> {
-    Some(Record {
+) -> Record {
+    Record {
         number: NonZeroU64::MIN,
-        run: run::pending(revision, started, now, seen)?,
+        run: run::pending(revision, started, now, seen),
         firings: Vec::new(),
         tokens: Vec::new(),
-    })
+    }
 }
 
 /// A part of a record (record §7), which says the number of the write that last changed it.

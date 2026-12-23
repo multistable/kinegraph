@@ -59,7 +59,7 @@ pub use failure::{Failure, Made, NotMade};
 pub use found::Found;
 pub use instant::{GivenInstant, Instant, NotAnInstant, duration_of};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
-pub use occurrence::{Occurrence, Settled};
+pub use occurrence::{Occurrence, Settled, Started};
 pub use phase::Phase;
 pub use pointer::Pointer;
 pub use refusal::{StartRefusal, StartStep};

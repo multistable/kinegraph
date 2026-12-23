@@ -6,7 +6,7 @@ use std::num::NonZeroU64;
 use check::Graph;
 use graphs::{Digest, KindAndVersion};
 use runs::record::{Open, Run, Status, WrittenBy};
-use runs::{Command, Ended, Instant, Occurrence};
+use runs::{Command, Ended, Instant, Started};
 
 use super::{Seen, stamped};
 use crate::Step;
@@ -93,24 +93,21 @@ fn went_on(before: &Status) -> Status {
     }
 }
 
-/// Returns the run's own fields as a start writes them, before the run's first step, as the write numbered 1 holds them: of the run that `started` starts at `now` from the revision that `revision` names, `pending`, with no edition, waiting for nothing, with what the runner saw from `seen`. None where `started` is no start.
+/// Returns the run's own fields as a start writes them, before the run's first step, as the write numbered 1 holds them: of the run that `started` starts at `now` from the revision that `revision` names, `pending`, with no edition, waiting for nothing, with what the runner saw from `seen`.
 pub(super) fn pending(
     revision: &Digest,
-    started: &Occurrence,
+    started: &Started,
     now: Instant,
     seen: &Seen,
-) -> Option<Run> {
-    let Occurrence::Started {
+) -> Run {
+    let Started {
         run,
         trigger,
         event: _,
         input,
         space: _,
-    } = started
-    else {
-        return None;
-    };
-    Some(Run {
+    } = started;
+    Run {
         run: run.clone(),
         workflow: seen.workflow.clone(),
         revision: revision.clone(),
@@ -125,5 +122,5 @@ pub(super) fn pending(
         started_at: now,
         open: Vec::new(),
         changed: NonZeroU64::MIN,
-    })
+    }
 }
