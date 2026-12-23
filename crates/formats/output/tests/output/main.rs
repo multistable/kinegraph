@@ -11,11 +11,15 @@ mod classes;
 mod connection_texts;
 mod contexts;
 mod deployment;
-/// What `describe` gives, and `doctor`'s checks, against command line §7 and §8.
+/// What `describe` gives, against command line §7.
 #[cfg(test)]
 mod described {
-    pub(crate) mod checks;
     mod leaves;
+}
+/// `doctor`'s checks, against command line §8.
+#[cfg(test)]
+mod doctor {
+    pub(crate) mod checks;
 }
 mod files;
 #[path = "../../../runs/tests/runs/instant_texts.rs"]

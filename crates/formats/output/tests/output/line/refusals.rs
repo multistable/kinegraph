@@ -13,7 +13,7 @@ use kinegraph_output::{
 };
 use serde_json::{Value, json};
 
-use crate::described::checks::every_check;
+use crate::doctor::checks::every_check;
 use crate::tables::quoted;
 
 /// The page that states the program's reasons, as the repository holds it.

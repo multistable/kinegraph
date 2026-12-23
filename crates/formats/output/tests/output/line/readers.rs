@@ -9,7 +9,7 @@ use kinegraph_output::{
 };
 use serde_json::{Map, Value, json};
 
-use crate::described::checks::every_check;
+use crate::doctor::checks::every_check;
 use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
 use crate::tables::{quoted, table};
 
