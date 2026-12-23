@@ -11,6 +11,9 @@ use crate::{Beside, Fitted, fit, read};
 /// The instant at which a run starts where a scenario names none (scenario §1).
 pub(super) const START: &str = "2000-01-01T00:00:00Z";
 
+/// The most attempts that the retry of `shop.refund`'s manifest makes.
+pub(super) const ATTEMPTS: u64 = 3;
+
 /// One scenario that the rehearsal's tests rehearse: the name by which a test takes it, its document, whether the manifest of `shop.refund` beside it holds an example, and the scenario's own members.
 pub(super) struct Rehearsal {
     /// The name by which a test takes it.
@@ -273,14 +276,14 @@ pub(super) fn made() -> Value {
     })
 }
 
-/// Returns the manifest of the effect `shop.refund`, as the reader's tests have it, with its retry, 3 attempts and a first wait of 1.5 seconds that doubles, and where `example` says so with two examples, whose outputs hold the `refund_id` `r0` and then `r9`.
+/// Returns the manifest of the effect `shop.refund`, as the reader's tests have it, with its retry, [`ATTEMPTS`] attempts and a first wait of 1.5 seconds that doubles, and where `example` says so with two examples, whose outputs hold the `refund_id` `r0` and then `r9`.
 #[cfg(test)]
 fn refund(example: Example) -> Value {
     let mut manifest = crate::refund();
     if let Some(fields) = manifest.as_object_mut() {
         fields.insert(
             "retry".to_owned(),
-            json!({"attempts": 3, "first_seconds": 1.5, "factor": 2}),
+            json!({"attempts": ATTEMPTS, "first_seconds": 1.5, "factor": 2}),
         );
         if let Example::Given = example {
             fields.insert(
