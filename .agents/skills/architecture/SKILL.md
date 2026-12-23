@@ -57,7 +57,7 @@ Inside a context, code stands in one of six layers, from the top: `api`, `proces
 | `processes` | long coordination that keeps state across events | reaches a supplier but through a port |
 | `application` | use cases: each applies the domain's decisions and talks to ports | holds a rule that the domain could state |
 | `infrastructure` | adapters that drive a supplier, such as a database or a vendor: each is its context's only way in to its supplier | is imported by anything but a host |
-| `ports` | the traits that the layers above call and `infrastructure` implements, each with the suite every adapter passes | holds an implementation |
+| `ports` | the traits that the layers above call and something outside implements, an adapter or a runner, each with the suite that every implementation passes | holds an implementation |
 | `domain` | the pure core: types and decisions | reads a clock, the network, the environment or a random source |
 
 [Layers](references/layers.md) says how to choose between two, and when a port is earned.

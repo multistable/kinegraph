@@ -7,7 +7,7 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::time::Duration;
 
-use graphs::EngineErrorType;
+use graphs::{AnotherAttempt, EngineErrorType};
 use runs::{Error, Failure};
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -163,12 +163,11 @@ pub enum Retryable {
     No,
 }
 
-/// Returns the failure of an error type that the library makes, with its message and its details, and whether another attempt could help; it asks no wait.
+/// Returns the failure of an error type that the library makes, with its message and its details; it asks no wait. Whether another attempt could help is what the type's row of errors §3.1 says in its last column, as `EngineErrorType::another_attempt` gives it.
 pub(crate) fn made(
     error_type: EngineErrorType,
     message: String,
     details: Option<Map<String, Value>>,
-    retryable: Retryable,
 ) -> Failure {
     Failure {
         error: Error {
@@ -176,7 +175,10 @@ pub(crate) fn made(
             message,
             details,
         },
-        retryable: retryable == Retryable::Yes,
+        retryable: error_type
+            .another_attempt()
+            .and_then(AnotherAttempt::retryable)
+            == Some(true),
         retry_after_seconds: None,
     }
 }
