@@ -120,11 +120,7 @@ fn a_refused_start_makes_no_step_and_an_unanswered_one_ends_at_its_asking() {
     );
     assert_eq!(
         asked,
-        [(
-            "started",
-            instant(START),
-            vec!["run refund 1".to_owned()]
-        )]
+        [("started", instant(START), vec!["run refund 1".to_owned()])]
     );
 }
 
