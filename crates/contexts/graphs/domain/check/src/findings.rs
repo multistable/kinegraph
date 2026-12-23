@@ -106,9 +106,7 @@ impl Findings {
         found.sort_by(|(one, _, _, first), (other, _, _, second)| {
             (one, first).cmp(&(other, second))
         });
-        found.dedup_by(|(_, at, rule, message), (_, before, ruled, said)| {
-            at == before && rule == ruled && message == said
-        });
+        found.dedup();
         found
             .into_iter()
             .map(|(_, at, rule, message)| Finding {
