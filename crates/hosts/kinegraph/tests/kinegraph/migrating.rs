@@ -252,3 +252,41 @@ fn a_move_whose_table_is_there_already_is_not_moved() {
     assert_eq!(err.lines().count(), 1, "{err}");
     assert_eq!(version(&data), 0);
 }
+
+/// Settings that are not read are refused by `migrate` as a start refuses them, and no store is reached: a settings file that is not there exits 3 with its path, and a setting that does not pass exits 6 with its refusal.
+///
+/// Scenario: `migrate` is run with `--config` naming a file that is not there, then with `--listen x`, each on a `sqlite` store whose file is missing.
+///
+/// Expected behavior:
+/// - nothing on standard output each time, and one line on standard error;
+/// - the first exits 3, `not_found`, and its line names the file's path;
+/// - the second exits 6, `invalid_input`, and its line names `listen`;
+/// - the store's file is not made.
+#[test]
+fn settings_that_are_not_read_are_refused_as_a_start_refuses_them() {
+    let folder = folder("not-read");
+    let data = folder.join("store.db");
+    let missing = folder.join("settings.toml");
+
+    let no_file = migrate(&data)
+        .args(["--config", missing.to_str().unwrap()])
+        .output()
+        .unwrap();
+    let no_listen = migrate(&data).args(["--listen", "x"]).output().unwrap();
+
+    let (out, err, code) = streams(&no_file);
+    assert_eq!(
+        (out.as_str(), err.lines().count(), code),
+        ("", 1, Some(3)),
+        "{err}"
+    );
+    assert!(err.contains(&format!("`{}`", missing.display())), "{err}");
+    let (out, err, code) = streams(&no_listen);
+    assert_eq!(
+        (out.as_str(), err.lines().count(), code),
+        ("", 1, Some(6)),
+        "{err}"
+    );
+    assert!(err.contains("listen"), "{err}");
+    assert!(!data.exists());
+}

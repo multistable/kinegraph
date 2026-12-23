@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The leaf `migrate`: the server's store, as its settings name it, moved forward by the program's moves (versions §3), and what it prints of it or of its refusal (command line §4, §5).
 
-use output::{Class, StoreRefusal};
+use output::StoreRefusal;
 use serde_json::{Map, Value};
 use settings::Settings;
 
@@ -35,14 +35,27 @@ pub(crate) fn said(refusal: &StoreRefusal) -> String {
     format!("{} {details}: {}", refusal.reason(), refusal.fix())
 }
 
-/// Returns the exit status of `refusal`: that of its class (command line §4).
-pub(crate) const fn exit(refusal: &StoreRefusal) -> u8 {
-    match refusal.code() {
-        Class::Generic => 1,
-        Class::NotFound => 3,
-        Class::Refused => 4,
-        Class::Unauthenticated => 5,
-        Class::InvalidInput => 6,
-        Class::Transient => 7,
+#[cfg(test)]
+mod tests {
+    use output::{StoreRefusal, StoreUnreachable};
+
+    use super::said;
+
+    /// What the program says of a store that does not answer is its reason, what the system said, and that the same invocation is to be given again.
+    ///
+    /// Scenario: the program says the refusal of a store that does not answer, for a disk's fault of input and output.
+    ///
+    /// Expected behavior:
+    /// - it is `store_unreachable`, its details with what the system said, and the fix to give the same invocation again once the store answers.
+    #[test]
+    fn a_store_that_does_not_answer_is_said_with_its_fix() {
+        let refusal = StoreRefusal::Unreachable(StoreUnreachable {
+            why: "disk I/O error".to_owned(),
+        });
+
+        assert_eq!(
+            said(&refusal),
+            r#"store_unreachable {"why":"disk I/O error"}: Give the same invocation again once the store that the settings name answers."#
+        );
     }
 }
