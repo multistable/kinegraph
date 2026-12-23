@@ -91,8 +91,13 @@ def by_call(**replies: list[Reply]) -> list[Reply]:
 
     def reply(clerk: BaseHTTPRequestHandler) -> None:
         ASKED_AT.append(time.monotonic())
-        given = replies.get(called(clerk.path), [])
-        (given.pop(0) if given else unanswered)(clerk)
+        # Taken in one step, as the test server takes its reply: two calls of one name are
+        # answered on threads of their own, and could both find the last.
+        try:
+            chosen = replies.get(called(clerk.path), []).pop(0)
+        except IndexError:
+            chosen = unanswered
+        chosen(clerk)
 
     return [reply] * sum(len(given) for given in replies.values())
 

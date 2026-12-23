@@ -200,9 +200,15 @@ class Clerk(BaseHTTPRequestHandler):
                 )
         except Exception as error:  # noqa: BLE001 -- kept as a fault, which fails the test
             desk.faults.append(f"the body of `{name}` could not be judged: {error!r}")
+        # The reply is taken in one step, since each request is answered on a thread of its own:
+        # two that asked whether one was left could both find the last.
+        try:
+            reply = desk.replies.pop(0)
+        except IndexError:
+            reply = unanswered
         sent, self.wfile, self.judged = self.wfile, io.BytesIO(), True
         try:
-            (desk.replies.pop(0) if desk.replies else unanswered)(self)
+            reply(self)
             written = self.wfile.getvalue()
         finally:
             self.wfile = sent
