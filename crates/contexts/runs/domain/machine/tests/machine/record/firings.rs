@@ -6,7 +6,7 @@ use std::time::Duration;
 use graphs::EngineErrorType;
 use kinegraph_machine::{Step, record_after};
 use runs::record::{OutsideWork, Phase, Status};
-use runs::{Ended, Occurrence, RunId, Settlement};
+use runs::{Ended, Made, Occurrence, RunId, Settled, Settlement};
 use serde_json::{Value, json};
 
 use super::{
@@ -14,7 +14,7 @@ use super::{
 };
 use crate::effects::{refund, refunding};
 use crate::settlements::{Again, failure, refunds};
-use crate::{graph, graph_beside, settled, started, step_at};
+use crate::{graph, graph_beside, settled, settled_as, started, step_at};
 
 /// A firing keeps the instant at which it started and the one at which it settled; one that starts and settles in one step does both at its instant, and a firing that did no work has no instant.
 ///
@@ -127,6 +127,43 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
         ])
     );
     assert!(last.state.jobs.is_empty());
+}
+
+/// An attempt that settles with a failure that the engine made of it keeps that failure as it stands (machine §2, record §2.3).
+///
+/// Scenario: a run of `refunding`, whose kind tries its work three times, starts at 09:30; at 10:30 attempt 1 of `refund` settles with an `attempt.lost` that the engine made, which says that another attempt could help.
+///
+/// Expected behavior:
+/// - `refund`'s attempt 1 ended at 10:30 with exactly that failure: `attempt.lost`, its message, `retryable` true, no details and no wait; attempt 2 has not ended.
+#[test]
+fn an_attempt_keeps_a_made_failure_as_it_stands() {
+    let lost = runs::Failure {
+        error: runs::Error {
+            error_type: EngineErrorType::AttemptLost.error_type(),
+            message: "No beat came for 90 seconds.".to_owned(),
+            details: None,
+        },
+        retryable: true,
+        retry_after_seconds: None,
+    };
+    let made = records(
+        &refunds(&json!({})),
+        &[
+            started("start", json!({})),
+            settled_as("refund", 1, Settled::Made(Made::new(lost.clone()).unwrap())),
+        ],
+        &seen(&[]),
+    );
+    assert_eq!(
+        firing(&made[1], "refund")
+            .work
+            .as_ref()
+            .map(|work| work.attempts.clone()),
+        Some(vec![
+            attempt(1, Some(hour(1)), Some(lost)),
+            attempt(2, None, None),
+        ])
+    );
 }
 
 /// A firing that fails before its first attempt has no work: no job was opened for it, so no configuration was resolved for one (record §2.2).

@@ -10,7 +10,7 @@ use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
 use runs::{
     Attempt, AttemptKey, Command, Error, Failure, Firing, Instant, JobKey, OpenJob, Phase, Reached,
-    Settlement, State, Taken, Violation, attempt_error_details, duration_of,
+    Settled, Settlement, State, Taken, Violation, attempt_error_details, duration_of,
 };
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
@@ -37,7 +37,7 @@ pub(crate) enum Judged {
     Failed(FailedAttempt),
 }
 
-/// A failed attempt (machine §5.3): a failure that passes what the kind states, or the error that the engine makes of a settlement that does not pass.
+/// A failed attempt (machine §5.3): a failure that was given and passes what the kind states, the error that the engine makes of what was given and does not pass, or a failure that the engine made of the attempt.
 pub(crate) struct FailedAttempt {
     /// The attempt's error, which the firing fails with where no other attempt is made.
     pub(crate) error: Error,
@@ -91,14 +91,14 @@ pub(crate) fn first_attempt(
     Begun::Asked(command)
 }
 
-/// Returns the state and the commands, before its end, of the step that takes the `attempt_settled` of `key` with `settlement` at `now`; or none where `key` is not the key of the newest attempt of a job that is open, as of an attempt that settled before, one after which another was asked for, or one that the run never asked for. Such an occurrence changes nothing and records no taken id (machine §5.3, §5.9).
+/// Returns the state and the commands, before its end, of the step that takes the `attempt_settled` of `key` with `settled` at `now`; or none where `key` is not the key of the newest attempt of a job that is open, as of an attempt that settled before, one after which another was asked for, or one that the run never asked for. Such an occurrence changes nothing and records no taken id (machine §5.3, §5.9).
 ///
-/// The attempt's key is taken, and the settlement is judged. A result is validated against the schema of `main`: one that passes closes the job, and the firing succeeds and emits it on `main`; one that does not is a failed attempt, with `result.violated`. A failure is judged against what the kind states (errors §4): one that does not pass is a failed attempt with `failure.violated`, which keeps what the failure said of another attempt. After a failed attempt, [`another_attempt`] decides: the step asks `run` for the next attempt under the job's key, with the configuration as it was resolved, not to start before `now` and [`wait_before`] it; or the job closes and the firing fails with the attempt's error. Every node that then becomes ready fires.
+/// The attempt's key is taken, and the settlement is judged. A result is validated against the schema of `main`: one that passes closes the job, and the firing succeeds and emits it on `main`; one that does not is a failed attempt, with `result.violated`. A failure is judged against what the kind states (errors §4): one that does not pass is a failed attempt with `failure.violated`, which keeps what the failure said of another attempt. A failure that the engine made is a failed attempt as it stands (machine §2). After a failed attempt, [`another_attempt`] decides: the step asks `run` for the next attempt under the job's key, with the configuration as it was resolved, not to start before `now` and [`wait_before`] it; or the job closes and the firing fails with the attempt's error. Every node that then becomes ready fires.
 pub(crate) fn attempt_settled(
     graph: &Graph,
     state: &State,
     key: &AttemptKey,
-    settlement: &Settlement,
+    settled: &Settled,
     now: Instant,
 ) -> Option<(State, Vec<Command>)> {
     let (job, open) =
@@ -109,7 +109,7 @@ pub(crate) fn attempt_settled(
     // A job that this build opens is an effect's, so a job of another node is none that it opened.
     let (node, effect) = effect_of(graph, &open.firing.node)?;
     let (job, open) = (job.clone(), open.clone());
-    let judged = judged(effect, settlement);
+    let judged = judged(effect, settled);
     let mut state = state.clone();
     state
         .taken
@@ -228,18 +228,20 @@ pub(crate) fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'
     }
 }
 
-/// Returns what `settlement` of an attempt at the work of `effect` comes to (machine §5.3, errors §4).
-pub(crate) fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
-    match settlement {
-        Settlement::Result(result) => match violated(effect.main_validator(), result) {
-            None => Judged::Passed(result.clone()),
-            Some(violation) => Judged::Failed(FailedAttempt {
-                error: errors::result_violated(&violation),
-                retryable: engine_retryable(EngineErrorType::ResultViolated, None),
-                named: None,
-            }),
-        },
-        Settlement::Failure(failure) => match failure_violation(effect, failure) {
+/// Returns what `settled` of an attempt at the work of `effect` comes to (machine §2, §5.3, errors §4): what was given is judged, and a failure that the engine made is a failed attempt as it stands.
+pub(crate) fn judged(effect: &Effect, settled: &Settled) -> Judged {
+    match settled {
+        Settled::Given(Settlement::Result(result)) => {
+            match violated(effect.main_validator(), result) {
+                None => Judged::Passed(result.clone()),
+                Some(violation) => Judged::Failed(FailedAttempt {
+                    error: errors::result_violated(&violation),
+                    retryable: engine_retryable(EngineErrorType::ResultViolated, None),
+                    named: None,
+                }),
+            }
+        }
+        Settled::Given(Settlement::Failure(failure)) => match failure_violation(effect, failure) {
             None => Judged::Failed(FailedAttempt {
                 error: failure.error.clone(),
                 retryable: failure.retryable,
@@ -251,6 +253,11 @@ pub(crate) fn judged(effect: &Effect, settlement: &Settlement) -> Judged {
                 named: failure.retry_after_seconds,
             }),
         },
+        Settled::Made(made) => Judged::Failed(FailedAttempt {
+            error: made.failure().error.clone(),
+            retryable: made.failure().retryable,
+            named: made.failure().retry_after_seconds,
+        }),
     }
 }
 

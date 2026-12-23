@@ -180,9 +180,15 @@ fn wait_timer(node: &str) -> runs::TimerKey {
     )
 }
 
-/// Returns the `attempt_settled` of the attempt numbered `number`, from 1, at the job of the effect `node` in the run `r1`, with `settlement`.
+/// Returns the `attempt_settled` of the attempt numbered `number`, from 1, at the job of the effect `node` in the run `r1`, with `settlement`, as a worker gave it.
 #[cfg(test)]
 fn settled(node: &str, number: u32, settlement: runs::Settlement) -> runs::Occurrence {
+    settled_as(node, number, runs::Settled::Given(settlement))
+}
+
+/// Returns the `attempt_settled` of the attempt numbered `number`, from 1, at the job of the effect `node` in the run `r1`, with `settled`.
+#[cfg(test)]
+fn settled_as(node: &str, number: u32, settled: runs::Settled) -> runs::Occurrence {
     let job = kinegraph_machine::job_key(
         &runs::RunId("r1".to_owned()),
         &graphs::Name(node.to_owned()),
@@ -190,6 +196,6 @@ fn settled(node: &str, number: u32, settlement: runs::Settlement) -> runs::Occur
     );
     runs::Occurrence::AttemptSettled {
         key: kinegraph_machine::attempt_key(&job, std::num::NonZeroU32::new(number).unwrap()),
-        settlement,
+        settlement: settled,
     }
 }

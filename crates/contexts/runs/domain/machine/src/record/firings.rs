@@ -7,7 +7,7 @@ use std::num::NonZeroU64;
 use check::Graph;
 use graphs::Name;
 use runs::record::{Attempt, Firing, OutsideWork, Phase};
-use runs::{Command, Failure, Instant, Occurrence, Reached, Settlement, Tag, Taken};
+use runs::{Command, Failure, Instant, Occurrence, Reached, Settled, Settlement, Tag, Taken};
 
 use super::stamped;
 use crate::attempts::{Judged, effect_of, judged};
@@ -17,7 +17,7 @@ use crate::{Step, attempt_key, job_key};
 ///
 /// Each firing's phase is the state's, with the instants that the record keeps: a firing that starts in a step started at its `now`, and one that settles in a step settled at its `now`, which the firing keeps after. A firing that both started and settled in one step started and settled at the same instant.
 ///
-/// A firing's work is written once its job opens, from the configuration and the secrets that the `run` of its first attempt carries, and kept after the job closes. Each `run` that the step asks for adds its attempt. An `attempt_settled` that the step took, as the state's taken ids say, ends the newest attempt at `now` where it is that attempt's and the attempt has not ended, with the failure that the step made of its settlement: none for a result that passes, the worker's failure where it passes what the kind states, and the engine's where the settlement does not pass. One that the step did not take ends nothing: a settlement that arrives after its firing was cancelled changes no state, so it changes no record either. A firing that fails before its first attempt, as one whose configuration fails does, has no work: no job was opened for it.
+/// A firing's work is written once its job opens, from the configuration and the secrets that the `run` of its first attempt carries, and kept after the job closes. Each `run` that the step asks for adds its attempt. An `attempt_settled` that the step took, as the state's taken ids say, ends the newest attempt at `now` where it is that attempt's and the attempt has not ended, with the failure that the step made of its settlement: none for a result that passes, the worker's failure where it passes what the kind states, the engine's where what the worker gave does not pass, and the failure that the engine made where it made one. One that the step did not take ends nothing: a settlement that arrives after its firing was cancelled changes no state, so it changes no record either. A firing that fails before its first attempt, as one whose configuration fails does, has no work: no job was opened for it.
 pub(super) fn written(
     before: &[Firing],
     graph: &Graph,
@@ -177,15 +177,16 @@ fn phase(reached: &Reached, before: Option<&Phase>, now: Instant) -> Phase {
     }
 }
 
-/// Returns the failure that a step makes of `settlement` of an attempt at the work of the node `node` of `graph`, as it judges the settlement (machine §5.3, errors §4): none for a result that passes, the failure itself where it passes what the kind states, and the engine's where the settlement does not pass. A node that is no effect's has no job, so it has no attempt; its settlement is written as it came.
-fn failure(graph: &Graph, node: &Name, settlement: &Settlement) -> Option<Failure> {
+/// Returns the failure that a step makes of `settled` of an attempt at the work of the node `node` of `graph`, as it judges the settlement (machine §5.3, errors §4): none for a result that passes, the failure itself where it passes what the kind states or where the engine made it, and the engine's where what was given does not pass. A node that is no effect's has no job, so it has no attempt; its settlement is written as it came.
+fn failure(graph: &Graph, node: &Name, settled: &Settled) -> Option<Failure> {
     let Some((_, effect)) = effect_of(graph, node) else {
-        return match settlement {
-            Settlement::Result(_) => None,
-            Settlement::Failure(failure) => Some(failure.clone()),
+        return match settled {
+            Settled::Given(Settlement::Result(_)) => None,
+            Settled::Given(Settlement::Failure(failure)) => Some(failure.clone()),
+            Settled::Made(made) => Some(made.failure().clone()),
         };
     };
-    match judged(effect, settlement) {
+    match judged(effect, settled) {
         Judged::Passed(_) => None,
         Judged::Failed(failed) => Some(Failure {
             error: failed.error,

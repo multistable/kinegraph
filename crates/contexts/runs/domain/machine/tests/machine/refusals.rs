@@ -3,7 +3,7 @@
 
 use graphs::Name;
 use kinegraph_machine::{ExpressionField, NotApplied, NotCarriedOut, apply};
-use runs::{AttemptKey, Occurrence, Settlement, TimerKey};
+use runs::{AttemptKey, Occurrence, Settled, Settlement, TimerKey};
 use serde_json::{Value, json};
 
 use crate::{document, graph, now, started, step};
@@ -169,7 +169,7 @@ fn an_occurrence_with_no_run_is_refused() {
     };
     let settled = Occurrence::AttemptSettled {
         key: AttemptKey("[]".to_owned()),
-        settlement: Settlement::Result(json!({})),
+        settlement: Settled::Given(Settlement::Result(json!({}))),
     };
     for occurrence in [fired, settled] {
         assert_eq!(
