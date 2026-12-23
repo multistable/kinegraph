@@ -35,10 +35,19 @@ pub enum Fault {
         /// How many moves were given.
         moves: u32,
     },
-    /// After a move, a row of `table` references no row, so the move was not made. The row may have been there before the move: `PRAGMA foreign_key_check`, asked of the database as it stands, then lists it, and the database is moved no further until the row is mended.
+    /// After a move, a row of `table` references no row, so the move was not made and the database stays at `at`. The row may have been there before the move: `PRAGMA foreign_key_check`, asked of the database as it stands, then lists it, and the database is moved no further until the row is mended.
     Dangling {
+        /// The version at which the move was begun, which the database keeps.
+        at: u32,
         /// The table, as SQLite's `PRAGMA foreign_key_check` names it.
         table: String,
+    },
+    /// A move was begun at version `at`, and SQLite failed it for a cause that no other case names, so the move was not made and the database stays at `at`. It covers what runs from the first statement of the move's text to its commit: the text, the check of references, the writing of the version and the commit.
+    Unmoved {
+        /// The version at which the move was begun, which the database keeps.
+        at: u32,
+        /// What SQLite says, in its words.
+        said: String,
     },
     /// SQLite failed for another cause, among them a lock that a statement of the same connection holds, which no wait frees.
     Failed {
@@ -47,7 +56,7 @@ pub enum Fault {
     },
 }
 
-/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory.
+/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory, outside a move.
 pub(crate) fn fault(error: &Error) -> Fault {
     let code = error.sqlite_error_code();
     if code == Some(ErrorCode::DatabaseBusy) {
@@ -67,6 +76,16 @@ pub(crate) fn fault(error: &Error) -> Fault {
         Fault::Failed {
             said: error.to_string(),
         }
+    }
+}
+
+/// Returns the fault that `error` is, where SQLite failed a move begun at version `at`: [`Fault::Unmoved`] where [`fault`] would answer [`Fault::Failed`], and what [`fault`] answers otherwise.
+pub(crate) fn unmoved(error: &Error, at: u32) -> Fault {
+    let fault = fault(error);
+    if let Fault::Failed { said } = fault {
+        Fault::Unmoved { at, said }
+    } else {
+        fault
     }
 }
 

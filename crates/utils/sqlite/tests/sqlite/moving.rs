@@ -71,12 +71,12 @@ fn a_database_goes_on_from_its_version() {
     assert_eq!(all, Ok(Moved { found: 1, left: 3 }));
 }
 
-/// A move that SQLite refuses is made not at all: the database is left at the version before it, with nothing of the move.
+/// A move that SQLite refuses is made not at all: it is unmoved at the version before it, the moves before it stay made, and the database is left at that version, with nothing of the move.
 ///
 /// Scenario: a new database is moved forward by the first move, then by a second that makes a table `four` and then the table `one` again, which SQLite refuses.
 ///
 /// Expected behavior:
-/// - it is `Failed`;
+/// - it is `Unmoved` at 1, with what SQLite said;
 /// - the version is 1, and the tables are `one` alone: no `four`.
 #[test]
 fn a_move_that_fails_is_made_not_at_all() {
@@ -88,7 +88,10 @@ fn a_move_that_fails_is_made_not_at_all() {
 
     let moved = forward(&mut kept, &failing);
 
-    assert!(matches!(moved, Err(Fault::Failed { said: _ })), "{moved:?}");
+    assert!(
+        matches!(moved, Err(Fault::Unmoved { at: 1, ref said }) if said.contains("one")),
+        "{moved:?}"
+    );
     assert_eq!(version(&kept), Ok(1));
     assert_eq!(tables(&kept), ["one"]);
 }
@@ -225,7 +228,7 @@ fn a_move_rebuilds_a_table_that_another_references_and_every_row_is_kept() {
 /// Scenario: a database in memory is moved by `REFERENCED`, and then by a move that deletes the row of `parent` that `child`'s row references.
 ///
 /// Expected behavior:
-/// - it is `Dangling`, naming `child`;
+/// - it is `Dangling` at 1, naming `child`;
 /// - the version stays 1, and `parent` still holds its row;
 /// - `foreign_keys` is on again.
 #[test]
@@ -238,6 +241,7 @@ fn a_move_that_leaves_a_reference_to_no_row_is_refused() {
     assert_eq!(
         moved,
         Err(Fault::Dangling {
+            at: 1,
             table: "child".to_owned(),
         })
     );
@@ -250,7 +254,7 @@ fn a_move_that_leaves_a_reference_to_no_row_is_refused() {
 /// Scenario: on two databases in memory, a move is given that makes a table, commits, begins again and makes another; and one that makes a table and rolls back. Then a third database is moved by a move that makes a table inside a savepoint, and its connection begins and commits a transaction of its own.
 ///
 /// Expected behavior:
-/// - the first two are `Failed`, at version 0, with no table made;
+/// - the first two are `Unmoved` at 0, and stay at version 0, with no table made;
 /// - the third is moved to 1, with its table, and its own transaction is committed.
 #[test]
 fn a_move_that_begins_or_ends_a_transaction_is_made_not_at_all() {
@@ -260,8 +264,8 @@ fn a_move_that_begins_or_ends_a_transaction_is_made_not_at_all() {
     ];
     let refused = texts.map(|text| {
         let mut kept = memory().unwrap();
-        let moved =
-            forward(&mut kept, &[text]).map_err(|fault| matches!(fault, Fault::Failed { said: _ }));
+        let moved = forward(&mut kept, &[text])
+            .map_err(|fault| matches!(fault, Fault::Unmoved { at: 0, said: _ }));
         (moved, version(&kept), tables(&kept))
     });
     let mut saved = memory().unwrap();
@@ -284,7 +288,7 @@ fn a_move_that_begins_or_ends_a_transaction_is_made_not_at_all() {
 /// Scenario: a database in memory is moved by `REFERENCED`; its connection, with its keys turned off, deletes `parent`'s row, and turns them on again; it is then moved by one more move, which makes an unrelated table; then `child`'s row is deleted, and the move is asked again.
 ///
 /// Expected behavior:
-/// - the first ask is `Dangling`, naming `child`, and the version stays 1, with no new table;
+/// - the first ask is `Dangling` at 1, naming `child`, and the version stays 1, with no new table;
 /// - once the row is mended, the move is made, from 1 to 2.
 #[test]
 fn a_database_that_holds_a_reference_to_no_row_is_moved_no_further_until_it_is_mended() {
@@ -302,6 +306,7 @@ fn a_database_that_holds_a_reference_to_no_row_is_moved_no_further_until_it_is_m
     assert_eq!(
         refused,
         Err(Fault::Dangling {
+            at: 1,
             table: "child".to_owned(),
         })
     );

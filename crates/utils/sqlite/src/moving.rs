@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
-use crate::fault::{Fault, fault};
+use crate::fault::{Fault, fault, unmoved};
 use crate::opening::{Keys, foreign_keys};
 
 /// What [`forward`] did: the version that it found, and the version that it left.
@@ -37,11 +37,11 @@ pub fn version(connection: &Connection) -> Result<u32, Fault> {
 ///
 /// Each move runs with `foreign_keys = OFF`, as SQLite's page on changing a table asks (its steps 1, 10 and 12), so that a move may rebuild a table that another references, and no row is deleted, nor a move refused, for a reference along the way. Before a move commits, `PRAGMA foreign_key_check` is run in its transaction, and where a row then references no row, the move is rolled back. The row may have been there before the move, written by a connection whose keys were off: then the database is moved no further until the row is mended, which is what a store whose references are broken should meet. `foreign_keys = ON` is given back, and read back, on every way out of `forward`, a fault's too, where the caller holds no transaction open; inside one, SQLite changes no connection's keys, and `forward` fails as it begins its own.
 ///
-/// A move's text begins and ends no transaction and writes no version, since `forward` does both. While a move's text runs, SQLite's authorizer refuses a statement that begins or ends a transaction, so such a move is [`Fault::Failed`] and nothing of it is made; a savepoint is allowed, since it stays inside the move's transaction. A connection has one authorizer: `forward` takes it for the moves, and leaves none.
+/// A move's text begins and ends no transaction and writes no version, since `forward` does both. While a move's text runs, SQLite's authorizer refuses a statement that begins or ends a transaction, so such a move is [`Fault::Unmoved`] and nothing of it is made; a savepoint is allowed, since it stays inside the move's transaction. A connection has one authorizer: `forward` takes it for the moves, and leaves none.
 ///
 /// # Errors
 ///
-/// [`Fault::Newer`] where the version is past the count of `moves`, and [`Fault::BelowZero`] where it is below 0: the database is left as it is. A move that SQLite refuses, one that begins or ends a transaction among them, is [`Fault::Failed`], and one after which a row references no row is [`Fault::Dangling`]: the database is left at the version before it. [`Fault::Unsettled`] where `foreign_keys` reads back as another value than the one given: then a move would not run as this says, or the connection would go on without its keys. Where `forward` fails twice, a move's fault and then the giving back of `foreign_keys = ON`, it answers the first. Otherwise as SQLite fails ([`Fault::Busy`] where another connection held the write lock for longer than the busy time, and the rest).
+/// [`Fault::Newer`] where the version is past the count of `moves`, and [`Fault::BelowZero`] where it is below 0: the database is left as it is. A move that SQLite fails, from the first statement of its text to its commit, one that begins or ends a transaction among them, is [`Fault::Unmoved`], but where SQLite's error is one that another case names ([`Fault::Busy`], [`Fault::NotADatabase`] or [`Fault::Refused`]); one after which a row references no row is [`Fault::Dangling`]. Each of the two says the version at which the move was begun, and the database is left at it. [`Fault::Unsettled`] where `foreign_keys` reads back as another value than the one given: then a move would not run as this says, or the connection would go on without its keys. Where `forward` fails twice, a move's fault and then the giving back of `foreign_keys = ON`, it answers the first. Otherwise as SQLite fails ([`Fault::Busy`] where another connection held the write lock for longer than the busy time, and the rest).
 pub fn forward(connection: &mut Connection, moves: &[&str]) -> Result<Moved, Fault> {
     let moving = Arc::new(AtomicBool::new(false));
     let outcome = foreign_keys(connection, &Keys::Off)
@@ -102,17 +102,17 @@ fn applied(
         moving.store(true, Ordering::SeqCst);
         let ran = transaction.execute_batch(step);
         moving.store(false, Ordering::SeqCst);
-        ran.map_err(|error| fault(&error))?;
+        ran.map_err(|error| unmoved(&error, now))?;
         let dangling: Option<String> = transaction
             .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
             .optional()
-            .map_err(|error| fault(&error))?;
+            .map_err(|error| unmoved(&error, now))?;
         if let Some(table) = dangling {
-            return Err(Fault::Dangling { table });
+            return Err(Fault::Dangling { at: now, table });
         }
         transaction
             .pragma_update(None, "user_version", now + 1)
-            .map_err(|error| fault(&error))?;
-        transaction.commit().map_err(|error| fault(&error))?;
+            .map_err(|error| unmoved(&error, now))?;
+        transaction.commit().map_err(|error| unmoved(&error, now))?;
     }
 }
