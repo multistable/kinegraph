@@ -2,7 +2,7 @@
 //! What a deployment makes over what is live: the revisions that it states made live, and its changes (deployments §5, §6).
 
 use graphs::{Name, WorkflowName};
-use kinegraph_deployments::{Live, Revision, make};
+use kinegraph_deployments::{Kept, Live, Revision, make};
 use releases::{Change, Differs};
 use serde_json::json;
 
@@ -157,11 +157,11 @@ fn the_changes_stand_in_the_order_of_their_workflows_names() {
 
 /// Of two revisions of one workflow given to be made, the later stands, so a workflow has one live revision at most; the judgment before refuses two of one name (deployments §8, `name_twice`).
 ///
-/// Scenario: over an empty space, the revisions of `refunds` that give 1 and then 2 are given to be made; and the two are given as what is live, in the same order.
+/// Scenario: over an empty space, the revisions of `refunds` that give 1 and then 2 are given to be made; and the two are given as what is live, in the same order, as revisions and as the texts that they were kept as.
 ///
 /// Expected behavior:
 /// - one change, `refunds` added with the revision that gives 2, which alone is made live;
-/// - what is live of the two is that revision.
+/// - what is live of the two is that revision, given either way.
 #[test]
 fn of_two_revisions_of_one_workflow_the_later_stands() {
     let (first, later) = (of("refunds", 1), of("refunds", 2));
@@ -176,5 +176,16 @@ fn of_two_revisions_of_one_workflow_the_later_stands() {
         }]
     );
     assert_eq!(made.revisions(), std::slice::from_ref(&later));
-    assert_eq!(Live::new([first, later.clone()]), Live::new([later]));
+    let kept = |revision: &Revision, value: i64| Kept {
+        workflow: revision.workflow().clone(),
+        digest: revision.digest().clone(),
+        document: document("refunds", &json!(value)).to_string(),
+        manifests: Vec::new(),
+    };
+    let read = Live::read([&kept(&first, 1), &kept(&later, 2)]);
+    assert_eq!(
+        Live::new([first, later.clone()]),
+        Live::new([later.clone()])
+    );
+    assert_eq!(live(&read), live(&Live::new([later])));
 }
