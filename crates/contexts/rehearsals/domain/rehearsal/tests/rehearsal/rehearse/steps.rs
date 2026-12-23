@@ -17,13 +17,7 @@ fn made(name: &str) -> (Rehearsed, Vec<Shown>) {
     let shown = (made.into_iter())
         .map(|step| {
             let occurrence = match step.occurrence {
-                Occurrence::Started {
-                    run: _,
-                    trigger: _,
-                    event: _,
-                    input: _,
-                    space: _,
-                } => "started",
+                Occurrence::Started(_) => "started",
                 Occurrence::AttemptSettled {
                     key: _,
                     settlement: _,
