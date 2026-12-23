@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Parts of a run's record of every case that its types hold, built once for the three crates whose tests write them: the runs crate asserts their JSON, the output crate the schema's verdict on it, and the rehearsals crate puts a record in what a rehearsal gives.
+//! Parts of a run's record of every case that its types hold, and how a value is written as JSON, built once for the three crates whose tests write them: the runs crate asserts their JSON, the output crate the schema's verdict on it, and the rehearsals crate puts a record in what a rehearsal gives. Each of the three takes `written` from here.
 
 use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
@@ -13,6 +13,11 @@ use kinegraph_runs::{
 };
 use pointer::Pointer;
 use serde_json::{Map, Value, json};
+
+/// Returns what a value writes as JSON, or null where it cannot be written.
+pub(crate) fn written<T: serde::Serialize>(value: &T) -> Value {
+    serde_json::to_value(value).unwrap_or(Value::Null)
+}
 
 /// The key of the job that the values name: the work of `refund`'s firing under the root tag.
 pub(crate) const JOB: &str = r#"["rehearsal",["refund",[]]]"#;

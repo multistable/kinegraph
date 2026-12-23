@@ -5,7 +5,8 @@ use access::Space;
 use kinegraph_runs::{ConnectionNotFound, Found, Pointer, SecretNotFound, SecretWhat, Violation};
 use serde_json::{Value, json};
 
-use crate::calls::{self, JOB, written};
+use crate::calls::{self, JOB};
+use crate::shown::record_values::written;
 
 /// A `take` writes the protocol's version and what the worker says, and leaves out a wait that it does not give.
 ///

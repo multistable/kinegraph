@@ -5,9 +5,9 @@ use kinegraph_output::{Problem, Reason as ServerReason, Refusal as ServerRefusal
 use kinegraph_releases::{AloneReason, Refusal};
 use serde_json::{Value, json};
 
+use crate::record_values::written;
 use crate::refusals::refusals;
 use crate::schemas::{complaints_at, complaints_of_at};
-use crate::worker_values::written;
 
 /// Where the crate writes the schema of a problem.
 const SCHEMA: &str = "contracts/schemas/problem.v1.json";

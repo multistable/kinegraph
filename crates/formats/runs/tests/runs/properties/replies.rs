@@ -19,8 +19,9 @@ use proptest::test_runner::TestRunner;
 use serde_json::json;
 
 use super::{instants, named_as_a_space, objects, secrets, texts, values};
-use crate::calls::{self, written};
+use crate::calls;
 use crate::literals::read;
+use crate::shown::record_values::written;
 
 /// Returns attempts at an effect's work, with or without a connection, each read of a secret at a key of the configuration.
 fn jobs() -> impl Strategy<Value = Job> {

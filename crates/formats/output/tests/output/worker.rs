@@ -7,9 +7,10 @@ use serde_json::{Value, json};
 
 use crate::connection_texts::{admitted, refused};
 use crate::instant_texts::{ADMITTED as INSTANTS, REFUSED_FOR_CALENDAR, REFUSED_FOR_FORM};
+use crate::record_values::written;
 use crate::schemas::{complaints_at, complaints_of_at};
 use crate::space_texts::{ADMITTED, REFUSED};
-use crate::worker_values::{self as calls, written};
+use crate::worker_values as calls;
 
 /// Where the crate writes the schema of the worker's calls.
 const SCHEMA: &str = "contracts/schemas/worker.v1.json";
