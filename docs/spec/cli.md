@@ -218,7 +218,7 @@ The *tree* is the leaves of a build, in their order, and `describe` gives the wh
 | a list | the option once for each item | `--status failed --status cancelled` |
 | an object | JSON text; or `@<path>`, to read it from a file; or `@-`, to read it from standard input | `--event @event.json`, `--labels '{"lead":"l1"}'` |
 
-No leaf that makes one call has an option that its call lacks, but `--server`, `--space`, `--out`, `--human`, `--help` and `--yes`. A leaf that composes, and one that asks no server, states its own arguments: in its row, or on the page that states it. A leaf that answers a list takes `--limit` and `--after` (§10).
+No leaf that makes one call has an option that its call lacks, but `--server`, `--space`, `--out`, `--human`, `--help` and `--yes`. A leaf that composes takes, by their own names too, the members of its call that it does not fill itself: `releases plan` and `releases deploy` take `--prune` and `--labels`. It states the arguments of its own in its row, and a leaf that asks no server states its arguments in its row, or on the page that states it. A leaf that answers a list takes `--limit` and `--after` (§10).
 
 **A revision is written in one word,** `<workflow>@<digest>`, where a leaf takes one as a word of its own: the argument of `releases revision`, and `--revision` of `releases plan` and `releases deploy`, each of which gives the call one item of `workflows` with `name` and `revision` (API §7.2). A call's member `revision` is the digest, as the call takes it beside its `workflow`: `runs find --workflow refunds --revision sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08`.
 
