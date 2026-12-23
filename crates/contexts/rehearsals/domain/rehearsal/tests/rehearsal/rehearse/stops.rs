@@ -12,22 +12,28 @@ use crate::pointer;
 
 /// A run that ends is rehearsed to its end, as the run that scenario §1 states: the id `rehearsal`, the revision that its document and its manifests make, `rehearsal` as who started it, the instant at which the scenario starts it, and the clock moved to each instant at which something is due, so a wait of 30 days passes in one move (scenario §1, §4, §6).
 ///
-/// Scenario: `thin` is rehearsed with 5 cents, so its switch makes `small` active and the run waits 30 days, once with no `at` and once with an `at`.
+/// Scenario: `thin` is rehearsed with 5 cents, so its switch makes `small` active and the run waits 30 days, once with no `at` and once with the `at` `2026-12-21T09:30:00+00:00`.
 ///
 /// Expected behavior:
-/// - the rehearsal stops as `ended`, with no difference, and the record's run is `rehearsal`, of the revision's digest, started by `rehearsal` at the scenario's `at`, or at `2000-01-01T00:00:00Z` where it names none;
+/// - the rehearsal stops as `ended`, with no difference, and the record's run is `rehearsal`, of the revision's digest, started by `rehearsal` at the scenario's `at`, written `2026-12-21T09:30:00Z`, or at `2000-01-01T00:00:00Z` where it names none;
 /// - the run completed 30 days after it started, with its output, and its tokens are the start's, the transform's, the switch's on `small` and the wait's, in that order.
 #[test]
 fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
-    for (name, started, ended) in [
-        ("small", START, "2000-01-31T00:00:00Z"),
+    for (name, at, started, ended) in [
+        ("small", None, START, "2000-01-31T00:00:00Z"),
         (
             "small, at an instant",
+            Some("2026-12-21T09:30:00+00:00"),
             "2026-12-21T09:30:00Z",
             "2027-01-20T09:30:00Z",
         ),
     ] {
         let fitted = fitted(name);
+        assert_eq!(
+            fitted.scenario.at,
+            at.map(|at| at.parse().unwrap()),
+            "{name}"
+        );
         let rehearsed = rehearse(&fitted).unwrap();
         let Rehearsed::Ended {
             scenario: _,
