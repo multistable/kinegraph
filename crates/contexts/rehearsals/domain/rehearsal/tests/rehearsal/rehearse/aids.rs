@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the documents of [`super::documents`], beside the manifest of `shop.refund` with two examples, after another kind's, or with none; and readers of what a rehearsal gives.
 
+use std::num::NonZeroU32;
+
 use kinegraph_rehearsal::{NotRead, NotRehearsed, rehearse};
 use kinegraph_rehearsals::Rehearsed;
 use serde_json::{Value, json};
@@ -11,8 +13,11 @@ use crate::{Beside, Fitted, fit, read};
 /// The instant at which a run starts where a scenario names none (scenario §1).
 pub(super) const START: &str = "2000-01-01T00:00:00Z";
 
-/// The most attempts that the retry of `shop.refund`'s manifest makes.
-pub(super) const ATTEMPTS: u64 = 3;
+/// Returns the most attempts that the retry of `shop.refund`'s manifest makes.
+#[cfg(test)]
+pub(super) fn most_attempts() -> u64 {
+    crate::refund()["retry"]["attempts"].as_u64().unwrap()
+}
 
 /// One scenario that the rehearsal's tests rehearse: the name by which a test takes it, its document, whether the manifest of `shop.refund` beside it holds an example, and the scenario's own members.
 pub(super) struct Rehearsal {
@@ -248,10 +253,12 @@ pub(super) fn rehearsed(name: &str) -> Result<Rehearsed, NotRehearsed> {
     rehearse(&fitted(name))
 }
 
-/// Returns the stand-in's answer `shop.busy`, which says that another attempt could help.
+/// Returns the stand-in's answer `shop.busy`, which says that another attempt could help: the runners' suite's failure of `refund`, at each attempt of its case `thin_failed`.
 #[cfg(test)]
 pub(super) fn busy() -> Value {
-    json!({"error": {"type": "shop.busy", "message": "The desk is closed.", "retryable": true}})
+    let case = crate::case("thin_failed");
+    let node = graphs::Name("refund".to_owned());
+    crate::runners::answer(case.settlement(&node, NonZeroU32::MIN).unwrap())
 }
 
 /// Returns the stand-in's answer `shop.refused`, with its reason, which says that another attempt could help.
@@ -276,24 +283,18 @@ pub(super) fn made() -> Value {
     })
 }
 
-/// Returns the manifest of the effect `shop.refund`, as the reader's tests have it, with its retry, [`ATTEMPTS`] attempts and a first wait of 1.5 seconds that doubles, and where `example` says so with two examples, whose outputs hold the `refund_id` `r0` and then `r9`.
+/// Returns the manifest of the effect `shop.refund`, as the runners' suite has it, and where `example` says so with two examples, whose outputs hold the `refund_id` `r0` and then `r9`.
 #[cfg(test)]
 fn refund(example: Example) -> Value {
     let mut manifest = crate::refund();
-    if let Some(fields) = manifest.as_object_mut() {
+    if let (Example::Given, Some(fields)) = (example, manifest.as_object_mut()) {
         fields.insert(
-            "retry".to_owned(),
-            json!({"attempts": ATTEMPTS, "first_seconds": 1.5, "factor": 2}),
+            "examples".to_owned(),
+            json!([
+                {"with": {"order_id": "o1"}, "port": "main", "output": {"refund_id": "r0"}},
+                {"with": {"order_id": "o9"}, "port": "main", "output": {"refund_id": "r9"}}
+            ]),
         );
-        if let Example::Given = example {
-            fields.insert(
-                "examples".to_owned(),
-                json!([
-                    {"with": {"order_id": "o1"}, "port": "main", "output": {"refund_id": "r0"}},
-                    {"with": {"order_id": "o9"}, "port": "main", "output": {"refund_id": "r9"}}
-                ]),
-            );
-        }
     }
     manifest
 }
