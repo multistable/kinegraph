@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a violation's `expected` keeps of what serde expected: serde's own words, where their text has a shape that serde's own readers, `serde_derive` or this library's reader write, and else the library's own words, since `expected` is never text that a kind's code wrote (errors §1).
 //!
-//! serde hands the reader no sign of who wrote what it expected: a reader that a kind's author wrote by hand gives its own words through the same calls as serde's own readers. So the shapes are read out of the sources of serde and `serde_derive` at the version that `Cargo.lock` pins, 1.0.228, and a test runs serde's own readers and `serde_derive`'s through the library's reader and holds that their words are kept, so that a version of serde that words one of them otherwise goes red. Where serde's words are not kept, the library writes the words that the Python package writes where it keeps none of `pydantic`'s.
+//! serde hands the reader no sign of who wrote what it expected: a reader that a kind's author wrote by hand gives its own words through the same calls as serde's own readers. So the shapes are read out of the sources of serde and `serde_derive` at the version that `Cargo.lock` pins, 1.0.228, and a test runs serde's own readers and `serde_derive`'s through the library's reader and holds that their words are kept, so that a version of serde that words one of the texts that the test runs otherwise goes red; it names each text of `WORDS` that no JSON value it tried reaches through this reader, and it fails where a text is neither run nor named. Where serde's words are not kept, the library writes the words that the Python package writes where it keeps none of `pydantic`'s.
 
 use serde::de::Expected;
 
@@ -9,7 +9,7 @@ use serde::de::Expected;
 pub(super) const OWN_READER: &str = "a value that the type's own reader takes";
 
 /// The words of serde's own readers and of this library's reader that hold no name and no number.
-const WORDS: [&str; 47] = [
+pub(super) const WORDS: [&str; 47] = [
     "unit",
     "a boolean",
     "a character",

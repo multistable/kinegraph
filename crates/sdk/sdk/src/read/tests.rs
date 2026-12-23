@@ -2,9 +2,13 @@
 //! What a violation's `expected` keeps of what serde expected: serde's own words, read from serde's own readers and `serde_derive`'s at the version that `Cargo.lock` pins, and the library's own words for every other text, a reader's written by hand among them.
 
 use std::collections::BTreeMap;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::num::{NonZeroU32, Saturating};
-use std::ops::Range;
+use std::ffi::CString;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, SocketAddrV6};
+use std::num::{
+    NonZeroI8, NonZeroI16, NonZeroI32, NonZeroI64, NonZeroI128, NonZeroIsize, NonZeroU8,
+    NonZeroU16, NonZeroU32, NonZeroU64, NonZeroU128, NonZeroUsize, Saturating,
+};
+use std::ops::{Range, RangeFrom, RangeInclusive, RangeTo};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -13,7 +17,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::read;
-use super::said::{OWN_READER, said};
+use super::said::{OWN_READER, WORDS, said};
 
 /// A struct of two fields, which `serde_derive` reads.
 #[derive(Debug, Deserialize)]
@@ -36,13 +40,15 @@ struct Pair(u32, u32);
 #[derive(Debug, Deserialize)]
 struct Nothing;
 
-/// An enum of a tuple variant and a struct variant, which `serde_derive` reads.
+/// An enum of a newtype variant, a tuple variant and a struct variant, which `serde_derive` reads.
 #[expect(
     dead_code,
     reason = "`serde_derive` reads the fields, and the test reads only its refusals"
 )]
 #[derive(Debug, Deserialize)]
 enum Variants {
+    /// Of one field.
+    New(u32),
     /// Of two fields in order.
     Pair(u32, u32),
     /// Of two fields by name.
@@ -54,7 +60,7 @@ enum Variants {
     },
 }
 
-/// An internally tagged enum, which `serde_derive` reads.
+/// An internally tagged enum, which `serde_derive` reads, one of whose variants holds an externally tagged enum, which serde reads out of what it first took whole.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind")]
 enum Internally {
@@ -62,6 +68,11 @@ enum Internally {
     One {
         /// The field.
         _first: u32,
+    },
+    /// Of an enum.
+    Holds {
+        /// The enum.
+        _held: Variants,
     },
 }
 
@@ -75,6 +86,20 @@ enum Internally {
 enum Adjacently {
     /// Of one value.
     One(u32),
+    /// Of none.
+    Done,
+}
+
+/// An adjacently tagged enum that takes no key but its tag and its content, which `serde_derive` reads.
+#[expect(
+    dead_code,
+    reason = "`serde_derive` reads the fields, and the test reads only its refusals"
+)]
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind", content = "value", deny_unknown_fields)]
+enum Strict {
+    /// Of one value.
+    One(u32),
 }
 
 /// Returns what the library's reader says was expected where it refuses a configuration as a `T`, or nothing where it reads it.
@@ -82,31 +107,86 @@ fn expected<T: DeserializeOwned>(given: &Value) -> Option<String> {
     read::<T>(given).err().map(|violation| violation.expected)
 }
 
-/// serde's own readers and `serde_derive`'s refuse in words of a shape of serde's, which a violation keeps.
-///
-/// Scenario: the library's reader is given what each of serde's own readers refuses, of numbers, a boolean, a character, a text, unit, a list, a map, arrays and tuples of the wrong length, a duration, an instant, a range, addresses and a path, and what `serde_derive`'s readers refuse, of a struct, a tuple struct, a unit struct, an enum's tuple and struct variants, and enums internally and adjacently tagged, and enum values that the reader itself refuses.
-///
-/// Expected behavior:
-/// - each violation's `expected` is serde's own words for what it refused, as serde 1.0.228 writes them, and never the library's own words; so a version of serde that words one otherwise goes red here.
-#[test]
-fn serdes_own_words_are_kept() {
-    let rows = [
-        (expected::<u8>(&json!("x")), "u8"),
+/// The texts of `WORDS` that no row of `serdes_own_words_are_kept` gives, since no JSON value that was tried reaches them through this library's reader: those of a borrowed value, which a configuration read into an owned type is not; those that serde writes only where a reader is not human-readable; the identifiers of the fields and variants of serde's own types, and of a field that `serde_derive` reads, which a key, always a text, reaches only through `unknown_field` or `unknown_variant`; an option's, which the reader reads itself; an enum's, which the reader refuses itself before serde's readers of an enum do; the entries left in a map, whose access the reader writes itself; and those of a value that is ignored or held whole, which nothing refuses.
+const NOT_RUN: [&str; 22] = [
+    "a borrowed string",
+    "a byte array",
+    "a borrowed byte array",
+    "a borrowed path",
+    "os string",
+    "`Unix` or `Windows`",
+    "`V4` or `V6`",
+    "a IpAddr",
+    "a SocketAddr",
+    "`secs` or `nanos`",
+    "`secs_since_epoch` or `nanos_since_epoch`",
+    "`start` or `end`",
+    "`start`",
+    "`end`",
+    "`Unbounded`, `Included` or `Excluded`",
+    "`Ok` or `Err`",
+    "field identifier",
+    "option",
+    "enum",
+    "1 element in map",
+    "anything at all",
+    "any value",
+];
+
+/// What the reader appends to what was expected where serde refused a place inside the one that it reached.
+const INSIDE: &str = ", at a place inside this one";
+
+/// Returns what serde's own readers of numbers say, each given a text, and of a nonzero number, each given 0.
+fn numbers() -> Vec<(Option<String>, &'static str)> {
+    let x = json!("x");
+    let zero = json!(0);
+    vec![
+        (expected::<i8>(&x), "i8"),
+        (expected::<i16>(&x), "i16"),
+        (expected::<i32>(&x), "i32"),
+        (expected::<i64>(&x), "i64"),
+        (expected::<i128>(&x), "i128"),
+        (expected::<isize>(&x), "isize"),
+        (expected::<u8>(&x), "u8"),
         (expected::<u8>(&json!(300)), "u8"),
-        (expected::<i64>(&json!("x")), "i64"),
-        (expected::<f64>(&json!("x")), "f64"),
-        (expected::<NonZeroU32>(&json!(0)), "a nonzero u32"),
+        (expected::<u16>(&x), "u16"),
+        (expected::<u32>(&x), "u32"),
+        (expected::<u64>(&x), "u64"),
+        (expected::<u128>(&x), "u128"),
+        (expected::<usize>(&x), "usize"),
+        (expected::<f32>(&x), "f32"),
+        (expected::<f64>(&x), "f64"),
+        (expected::<NonZeroI8>(&zero), "a nonzero i8"),
+        (expected::<NonZeroI16>(&zero), "a nonzero i16"),
+        (expected::<NonZeroI32>(&zero), "a nonzero i32"),
+        (expected::<NonZeroI64>(&zero), "a nonzero i64"),
+        (expected::<NonZeroI128>(&zero), "a nonzero i128"),
+        (expected::<NonZeroIsize>(&zero), "a nonzero isize"),
+        (expected::<NonZeroU8>(&zero), "a nonzero u8"),
+        (expected::<NonZeroU16>(&zero), "a nonzero u16"),
+        (expected::<NonZeroU32>(&zero), "a nonzero u32"),
+        (expected::<NonZeroU64>(&zero), "a nonzero u64"),
+        (expected::<NonZeroU128>(&zero), "a nonzero u128"),
+        (expected::<NonZeroUsize>(&zero), "a nonzero usize"),
         (
-            expected::<Saturating<u8>>(&json!("x")),
+            expected::<Saturating<u8>>(&x),
             "integer with support for saturating semantics",
         ),
-        (expected::<bool>(&json!(1)), "a boolean"),
+    ]
+}
+
+/// Returns what serde's own readers of what is not a number say, each given a value that it refuses.
+fn values() -> Vec<(Option<String>, &'static str)> {
+    let one = json!(1);
+    vec![
+        (expected::<bool>(&one), "a boolean"),
         (expected::<char>(&json!("ab")), "a character"),
-        (expected::<String>(&json!(1)), "a string"),
-        (expected::<()>(&json!(1)), "unit"),
+        (expected::<String>(&one), "a string"),
+        (expected::<CString>(&one), "byte array"),
+        (expected::<()>(&one), "unit"),
         (expected::<Vec<u32>>(&json!({})), "a sequence"),
         (expected::<BTreeMap<String, u32>>(&json!([])), "a map"),
-        (expected::<[u32; 0]>(&json!(1)), "an empty array"),
+        (expected::<[u32; 0]>(&one), "an empty array"),
         (expected::<[u32; 2]>(&json!([1])), "an array of length 2"),
         (expected::<(u32, u32)>(&json!([1])), "a tuple of size 2"),
         (expected::<(u32,)>(&json!([1, 2])), "1 element in sequence"),
@@ -114,13 +194,28 @@ fn serdes_own_words_are_kept() {
             expected::<(u32, u32)>(&json!([1, 2, 3])),
             "2 elements in sequence",
         ),
-        (expected::<Duration>(&json!("x")), "struct Duration"),
-        (expected::<SystemTime>(&json!("x")), "struct SystemTime"),
-        (expected::<Range<u32>>(&json!("x")), "struct Range"),
-        (expected::<IpAddr>(&json!(1)), "IP address"),
-        (expected::<Ipv4Addr>(&json!(1)), "IPv4 address"),
-        (expected::<SocketAddr>(&json!(1)), "socket address"),
-        (expected::<PathBuf>(&json!(1)), "path string"),
+        (expected::<Duration>(&one), "struct Duration"),
+        (expected::<SystemTime>(&one), "struct SystemTime"),
+        (expected::<Range<u32>>(&one), "struct Range"),
+        (
+            expected::<RangeInclusive<u32>>(&one),
+            "struct RangeInclusive",
+        ),
+        (expected::<RangeFrom<u32>>(&one), "struct RangeFrom"),
+        (expected::<RangeTo<u32>>(&one), "struct RangeTo"),
+        (expected::<IpAddr>(&one), "IP address"),
+        (expected::<Ipv4Addr>(&one), "IPv4 address"),
+        (expected::<Ipv6Addr>(&one), "IPv6 address"),
+        (expected::<SocketAddr>(&one), "socket address"),
+        (expected::<SocketAddrV4>(&one), "IPv4 socket address"),
+        (expected::<SocketAddrV6>(&one), "IPv6 socket address"),
+        (expected::<PathBuf>(&one), "path string"),
+    ]
+}
+
+/// Returns what `serde_derive`'s readers of structs say, and of an enum's variants given as a text or a map of one key, each given a value that it refuses.
+fn derived() -> Vec<(Option<String>, &'static str)> {
+    vec![
         (expected::<Fields>(&json!("x")), "struct Fields"),
         (
             expected::<Fields>(&json!([1])),
@@ -132,6 +227,9 @@ fn serdes_own_words_are_kept() {
             "tuple struct Pair with 2 elements",
         ),
         (expected::<Nothing>(&json!(1)), "unit struct Nothing"),
+        (expected::<Variants>(&json!("New")), "newtype variant"),
+        (expected::<Variants>(&json!("Pair")), "tuple variant"),
+        (expected::<Variants>(&json!("Fields")), "struct variant"),
         (
             expected::<Variants>(&json!({"Pair": "x"})),
             "tuple variant Variants::Pair",
@@ -152,17 +250,73 @@ fn serdes_own_words_are_kept() {
             expected::<Variants>(&json!({"Pair": [1, 2], "Fields": {}})),
             "a map of one key, the variant",
         ),
+    ]
+}
+
+/// Returns what serde's and `serde_derive`'s readers of tagged enums say, each given a value that it refuses, among them an enum that serde reads out of what it first took whole.
+fn tagged() -> Vec<(Option<String>, &'static str)> {
+    let more = json!({"kind": "One", "value": 1, "other": 1});
+    vec![
         (
             expected::<Internally>(&json!("x")),
             "internally tagged enum Internally",
         ),
         (
+            expected::<Internally>(&json!({"kind": 5})),
+            "variant index 0 <= i < 2",
+        ),
+        (
+            expected::<Internally>(&json!({"kind": true})),
+            "variant identifier",
+        ),
+        (
+            expected::<Internally>(&json!(["One"])),
+            "struct variant Internally::One with 1 element",
+        ),
+        (
+            expected::<Internally>(&json!({"kind": "Holds", "_held": 5})),
+            "string or map, at a place inside this one",
+        ),
+        (
+            expected::<Internally>(&json!({"kind": "Holds", "_held": {"New": 1, "Pair": [1, 2]}})),
+            "map with a single key",
+        ),
+        (
             expected::<Adjacently>(&json!("x")),
             "adjacently tagged enum Adjacently",
         ),
-    ];
-    for (said, serdes) in rows {
-        assert_eq!(said.as_deref(), Some(serdes));
+        (
+            expected::<Adjacently>(&json!({"kind": "Done", "value": 1})),
+            "unit variant Adjacently::Done",
+        ),
+        (
+            expected::<Strict>(&more),
+            "\"kind\" or \"value\", at a place inside this one",
+        ),
+    ]
+}
+
+/// serde's own readers and `serde_derive`'s refuse in words of a shape of serde's, which a violation keeps.
+///
+/// Scenario: the library's reader is given what each of serde's own readers refuses, of every number and nonzero number, a boolean, a character, a text, a C text, unit, a list, a map, arrays and tuples of the wrong length, a duration, an instant, ranges, addresses and a path; what `serde_derive`'s readers refuse, of a struct, a tuple struct, a unit struct, an enum's variants given as a text or a map of one key, and enums internally and adjacently tagged, with a tag that is no variant, and with an enum read out of what serde first took whole; and enum values that the reader itself refuses.
+///
+/// Expected behavior:
+/// - each violation's `expected` is the words that serde, `serde_derive` or the library's reader writes for what it refused, as the serde that `Cargo.lock` pins writes them, and never `a value that the type's own reader takes`; so a version of serde that words one of the texts run here otherwise goes red;
+/// - each text of `WORDS` is given by a row, or is one of `NOT_RUN`, so that a text added to `WORDS` is run here or named as not run.
+#[test]
+fn serdes_own_words_are_kept() {
+    let rows = [numbers(), values(), derived(), tagged()].concat();
+    for (said, serdes) in &rows {
+        assert_eq!(said.as_deref(), Some(*serdes));
+    }
+    let given = (rows.iter())
+        .map(|(_, serdes)| serdes.strip_suffix(INSIDE).unwrap_or(serdes))
+        .collect::<Vec<_>>();
+    for word in WORDS {
+        assert!(
+            given.contains(&word) != NOT_RUN.contains(&word),
+            "`{word}` is given by a row and named as not run, or neither"
+        );
     }
 }
 
