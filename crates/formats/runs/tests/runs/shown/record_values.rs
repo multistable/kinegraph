@@ -43,13 +43,26 @@ fn error(error_type: &str, message: &str) -> Error {
     }
 }
 
-/// Returns the run's own fields of the run `rehearsal` of `refunds`, of edition 1, as `status` and `open` leave them, started by `rehearsal` with the key `order-42` and the label `team` of `billing`, last changed at the record's number 3.
+/// Returns the run's own fields of the run `rehearsal` of `refunds`, as `status` and `open` leave them, started by `rehearsal` with the key `order-42` and the label `team` of `billing`, last changed at the record's number 3: of edition 1, or of none where it is `pending`, as the schema holds it.
 pub(crate) fn run(status: Status, open: Vec<Open>) -> Run {
+    let edition = match status {
+        Status::Pending => None,
+        Status::Running
+        | Status::Completed {
+            output: _,
+            ended_at: _,
+        }
+        | Status::Failed {
+            error: _,
+            ended_at: _,
+        }
+        | Status::Cancelled { ended_at: _ } => Some(Edition::One),
+    };
     Run {
         run: RunId("rehearsal".to_owned()),
         workflow: WorkflowName::written("refunds").unwrap(),
         revision: format!("sha256:{}", "a".repeat(64)).parse().unwrap(),
-        edition: Some(Edition::One),
+        edition,
         status,
         written_by: WrittenBy::Machine,
         trigger: name("start"),

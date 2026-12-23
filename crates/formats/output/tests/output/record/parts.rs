@@ -13,10 +13,7 @@ const SCHEMA: &str = "contracts/schemas/record.v1.json";
 
 /// Returns the run's own fields of a run whose first step is not made: `pending`, with no edition, waiting for nothing.
 fn pending_run() -> Run {
-    Run {
-        edition: None,
-        ..values::run(Status::Pending, Vec::new())
-    }
+    values::run(Status::Pending, Vec::new())
 }
 
 /// Returns each part that the types write, by the definition that states it.
@@ -51,7 +48,7 @@ fn every_part_that_the_types_write_passes_its_schema() {
 
 /// The schema of a case of a closed set refuses a member that another case states and it does not, and one that its own case requires and that is missing; a member that no case holds is read past (API §1). A firing's work is written whole or not at all.
 ///
-/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a running run with an `ended_at`, and with an `output`; a completed run with an `error`, and with no `output`; a cancelled run with an `output`, with an `error`, and with no `ended_at`; a running run whose `key` is empty, one of the edition 2, and one with a label whose name is not a label's; a pending run with an `ended_at`; a pending firing with a `started_at`; a skipped firing with an `error`; a succeeded firing with no `ports`; a cancelled firing with `ports`, with an `error`, and with no `ended_at`; a running firing with its `attempts` taken out; a job that is open with a timer's `name`, and a timer with a job's `handed_out`. Then a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one.
+/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a running run with an `ended_at`, and with an `output`; a completed run with an `error`, and with no `output`; a cancelled run with an `output`, with an `error`, and with no `ended_at`; a running run whose `key` is empty, one of the edition 2, one with no edition, and one with a label whose name is not a label's; a pending run with an `ended_at`, and one with an edition; a pending firing with a `started_at`; a skipped firing with an `error`; a succeeded firing with no `ports`; a cancelled firing with `ports`, with an `error`, and with no `ended_at`; a running firing with its `attempts` taken out; a job that is open with a timer's `name`, and a timer with a job's `handed_out`. Then a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one.
 ///
 /// Expected behavior:
 /// - each planted part has a complaint;
@@ -88,11 +85,13 @@ fn a_member_of_another_case_is_refused_and_one_of_no_case_is_read_past() {
         ("Run", with(&cancelled, "", "ended_at", None)),
         ("Run", with(&running, "", "key", Some(json!("")))),
         ("Run", with(&running, "", "edition", Some(json!(2)))),
+        ("Run", with(&running, "", "edition", None)),
         (
             "Run",
             with(&running, "/labels", "Team", Some(json!("billing"))),
         ),
         ("Run", with(&pending_run, "", "ended_at", Some(at.clone()))),
+        ("Run", with(&pending_run, "", "edition", Some(json!(1)))),
         ("Firing", with(&pending, "", "started_at", Some(at.clone()))),
         ("Firing", with(&skipped, "", "error", Some(ended.clone()))),
         ("Firing", with(&succeeded, "", "ports", None)),

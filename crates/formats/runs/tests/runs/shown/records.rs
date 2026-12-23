@@ -2,7 +2,7 @@
 //! What a run's record and a start's refusal write, against record §2 and starts §2.
 
 use found::Found;
-use kinegraph_runs::record::{Run, Status};
+use kinegraph_runs::record::Status;
 use kinegraph_runs::{StartKey, StartRefusal, StartStep, Violation};
 use pointer::Pointer;
 use serde_json::{Value, json};
@@ -89,10 +89,7 @@ fn an_ended_run_writes_what_its_ending_holds_and_leaves_out_what_it_has_not() {
 /// - they have no member `edition`, and none of what an ending holds: `output`, `error` and `ended_at`.
 #[test]
 fn a_pending_run_writes_no_edition_and_nothing_of_an_ending() {
-    let pending = written(&Run {
-        edition: None,
-        ..values::run(Status::Pending, Vec::new())
-    });
+    let pending = written(&values::run(Status::Pending, Vec::new()));
 
     assert_eq!(
         (&pending["status"], &pending["written_by"], &pending["open"]),

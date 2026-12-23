@@ -10,7 +10,7 @@ mod parts;
 
 use std::num::NonZeroU64;
 
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -37,6 +37,7 @@ pub struct Record {
 
 /// The run's own fields (record §2.1): one part of its record.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[schemars(transform = edition_from_the_first_step)]
 pub struct Run {
     /// The run's id.
     pub run: RunId,
@@ -71,6 +72,30 @@ pub struct Run {
     pub open: Vec<Open>,
     /// The record's number at the write that last changed these fields.
     pub changed: NonZeroU64,
+}
+
+/// Holds a run's edition to its status in the schema (record §2.1): a `pending` run has none, and each other run has one.
+///
+/// The status is flattened into the run's own fields, so the run's schema holds a `oneOf` of its cases, one for each status, told apart by the `const` of `status`. The case of `pending` refuses `edition`, and each other case requires it. A schema with no such `oneOf` is left as it is.
+fn edition_from_the_first_step(schema: &mut Schema) {
+    let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
+        return;
+    };
+    for case in cases {
+        let Value::Object(case) = case else {
+            continue;
+        };
+        let status = (case.get("properties"))
+            .and_then(|properties| properties.get("status"))
+            .and_then(|status| status.get("const"));
+        if status == Some(&Value::from("pending")) {
+            if let Some(Value::Object(properties)) = case.get_mut("properties") {
+                properties.insert("edition".to_owned(), Value::Bool(false));
+            }
+        } else if let Some(Value::Array(required)) = case.get_mut("required") {
+            required.push(Value::from("edition"));
+        }
+    }
 }
 
 /// Where a run stands (record §2.1, foundations §2.3): `pending` before its first step, `running`, or how it ended, with what its ending holds. It is written under the member `status`.
