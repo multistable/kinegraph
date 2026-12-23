@@ -127,3 +127,30 @@ fn a_refused_start_makes_no_step_and_an_unanswered_one_ends_at_its_asking() {
         )]
     );
 }
+
+/// A step that asks for nothing is given too: the rehearsal keeps each occurrence that it gave the machine, one whose step asks for no command among them, so law N2 counts it (scenario §4, §7).
+///
+/// Scenario: `a sooner` is rehearsed: a start and two waits after it, `b` of 60 seconds and then `a` of 30.
+///
+/// Expected behavior:
+/// - three steps: `started` at the start, asking `set_timer` twice; `a`'s `timer_fired` 30 seconds on, asking nothing; and `b`'s `timer_fired` 60 seconds on, asking `finish`.
+#[test]
+fn a_step_that_asks_for_nothing_is_given_too() {
+    let (_, sooner) = made("a sooner");
+    assert_eq!(
+        sooner,
+        [
+            (
+                "started",
+                instant(START),
+                vec!["set_timer".to_owned(), "set_timer".to_owned()]
+            ),
+            ("timer_fired", instant("2000-01-01T00:00:30Z"), Vec::new()),
+            (
+                "timer_fired",
+                instant("2000-01-01T00:01:00Z"),
+                vec!["finish".to_owned()]
+            ),
+        ]
+    );
+}
