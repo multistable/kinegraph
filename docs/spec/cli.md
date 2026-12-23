@@ -73,7 +73,7 @@ The exit status of the program gives the *exit class* of the line, so that a scr
 | Exit | Code | Meaning |
 |---|---|---|
 | `0` | none: `ok` is `true` | the leaf did what it was asked |
-| `1` | `generic` | a failure that no other code describes: a fault of the program's or of a server's own, and a scenario that does not pass |
+| `1` | `generic` | a failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, and a check of `doctor` that fails |
 | `2` | `usage` | the invocation, or a variable that the program reads, is not in a form that the leaf takes |
 | `3` | `not_found` | what the leaf was asked about is not there |
 | `4` | `refused` | what was asked may not be done as things stand |
@@ -83,7 +83,7 @@ The exit status of the program gives the *exit class* of the line, so that a scr
 
 A refusal exits with the class of its `code`, and a result with `0`. A leaf that stays is the exception: it exits `0` where it was told to end or what it follows ended, and otherwise with the class of what ended it, which its `end` line says.
 
-Six of the seven codes are the API's six classes by the same names (API §4), and a server's problem keeps its class (§5). `usage` is the command line's own. The command line's `generic` holds one case that the API's does not: a scenario that does not pass.
+Six of the seven codes are the API's six classes by the same names (API §4), and a server's problem keeps its class (§5). `usage` is the command line's own. The command line's `generic` holds two cases that the API's does not: a scenario that does not pass, and a check of `doctor` that fails.
 
 **One invocation that asks for the line gets none:** where the system refuses the write of the line, as it does to a pipe whose reader has gone, the program exits as the line that it could not write would have: `0` where the leaf did what it was asked, and otherwise the class of the refusal's `code`. It writes one note on standard error.
 
