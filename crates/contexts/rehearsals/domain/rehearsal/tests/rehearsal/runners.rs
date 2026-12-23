@@ -6,12 +6,10 @@ use std::future::{Future, ready};
 use at_once::at_once;
 use kinegraph_rehearsal::{Beside, fit, read, rehearse_steps};
 use kinegraph_rehearsals::Rehearsed;
-use kinegraph_runs::{RunId, Settled, Settlement};
 use runner::{Case, Driver, Ran, Unfinished, suite};
 use serde_json::{Map, Value, json};
 
-/// The id of the run that is rehearsed (scenario §1).
-const REHEARSAL: &str = "rehearsal";
+use crate::answer;
 
 /// A driver over the rehearsal: each case is rehearsed as a scenario of its document, beside a lock file of its manifests.
 struct Rehearsal;
@@ -59,7 +57,7 @@ fn rehearsed(case: &Case) -> Result<Ran, Unfinished> {
             record,
             differences: _,
         } => Ok(Ran {
-            run: RunId(REHEARSAL.to_owned()),
+            run: record.run.run.clone(),
             record,
             commands: Some(
                 steps
@@ -80,15 +78,6 @@ fn rehearsed(case: &Case) -> Result<Ran, Unfinished> {
             record: _,
             differences: _,
         } => Err(Unfinished),
-    }
-}
-
-/// Returns the stand-in's answer that settles an attempt as `settled` does (scenario §2): its output where it succeeded, and its failure as its `error` where it failed, one that the engine made among them, which the rehearsal takes as made by its type.
-pub(crate) fn answer(settled: &Settled) -> Value {
-    match settled {
-        Settled::Given(Settlement::Result(output)) => json!({"output": output}),
-        Settled::Given(Settlement::Failure(failure)) => json!({"error": failure}),
-        Settled::Made(made) => json!({"error": made}),
     }
 }
 

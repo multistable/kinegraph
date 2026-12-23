@@ -258,7 +258,7 @@ pub(super) fn rehearsed(name: &str) -> Result<Rehearsed, NotRehearsed> {
 pub(super) fn busy() -> Value {
     let case = crate::case("thin_failed");
     let node = graphs::Name("refund".to_owned());
-    crate::runners::answer(case.settlement(&node, NonZeroU32::MIN).unwrap())
+    crate::answer(case.settlement(&node, NonZeroU32::MIN).unwrap())
 }
 
 /// Returns the stand-in's answer `shop.refused`, with its reason, which says that another attempt could help.
