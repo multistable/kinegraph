@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The rehearsal's laws (scenario §7): N1, the same scenario, the same result, over the suite; and N2, a rehearsal stops, over the generated cases of [`cases`].
+//! The rehearsal's laws (scenario §7): N1, the same scenario, the same result, over the suite; and N2, a rehearsal stops, as far as its record shows it, over the generated cases of [`cases`].
 
 mod cases;
 
@@ -35,15 +35,15 @@ fn the_same_scenario_gives_the_same_result() {
     }
 }
 
-/// Law N2: a rehearsal stops. Each generated scenario is rehearsed, and stops in one of the ways that this build writes, after no more occurrences than its document's waits and its effects' attempts allow (scenario §7, foundations §2.6): one for the start, one for each wait's timer, and one for each attempt, of which `shop.refund`'s retry makes up to [`ATTEMPTS`], whatever its stand-in answers.
+/// Law N2, a rehearsal stops, as far as its record shows it. Each generated scenario is rehearsed, and stops in one of the ways that this build writes, with no more changes to its record than its document's waits and its effects' attempts allow (scenario §7, foundations §2.6): one for the start, one for each wait's timer, and one for each attempt, of which `shop.refund`'s retry makes up to [`ATTEMPTS`]. The record's number moves only where an occurrence changes the record, so an occurrence that changes nothing, such as a timer given twice, moves no number and is not counted here.
 ///
 /// Scenario: 256 generated cases (see [`cases`]), each rehearsed once.
 ///
 /// Expected behavior:
 /// - each stops as `ended`, `unanswered` or `refused`, and none is answered as not carried out or as a fault;
-/// - where there is a record, its number, which each occurrence that the rehearsal gives the machine moves on by one, since each settles an attempt or fires a timer, is at most one for the start, one for each wait and [`ATTEMPTS`] for each effect.
+/// - where there is a record, its number, which each change to it moves on by one, is at most one for the start, one for each wait and [`ATTEMPTS`] for each effect.
 #[test]
-fn a_rehearsal_stops_after_no_more_occurrences_than_its_document_allows() {
+fn a_rehearsal_stops_with_no_more_changes_to_its_record_than_its_document_allows() {
     TestRunner::default()
         .run(&cases(), |case| {
             let rehearsed = rehearse(&case.fitted);
