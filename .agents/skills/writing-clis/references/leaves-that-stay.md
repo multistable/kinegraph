@@ -7,6 +7,6 @@ A leaf that stays goes on until it is told to end or what it follows ends. What 
 3. **A `heartbeat` follows each 15 seconds in which nothing else was written,** so that a reader tells a quiet leaf from a broken one. Held by a reader.
 4. **The last event is `end`,** with `ok`, and with `error` and `fix` where the leaf ended badly. A failure after `ready` is written as `end`, and never as an event of another form. Held by a reader.
 5. **The exit is the authority:** `0` where the leaf was told to end or what it follows ended, and otherwise the class of what ended it. A leaf that stays states no time limit (§7). Held by a reader.
-6. **Each event is bounded as a result's line is.** One that would be longer is cut, with its count, and names the leaf that reads it whole. Held by a reader. The census's check is *budgets*.
+6. **Each event is bounded as a result's line is.** One that would be longer is cut, with its count, and names the leaf that reads it whole. Held by a reader. The census holds it as *budgets*.
 7. **A leaf that follows a server's stream asks again,** with the number that it holds, where the stream closes without its end or goes silent (API §6), and ends as `server_unreachable` only where asking again fails (§1). Held by a reader.
 8. **A leaf stays only where it must.** A leaf that gives one answer, however long it waits for it, answers with one line. Held by a reader.

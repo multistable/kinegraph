@@ -372,21 +372,21 @@ Each law names what holds it.
 |---|---|---|
 | F1 | **One line, or a leaf's events.** Every invocation that asks for the line (§9) is answered with exactly one line of the form of §2 on standard output, or, from a leaf that stays, with the events of §1 item 5, each within the bounds of §10, and exits as §4 says: an invocation of a leaf, one that names no leaf, one with an option or a variable that is not understood, and one whose server does not answer. The one exception is a line that the system refuses to take (§4) | the command line's census, which runs every leaf of the tree and provokes every reason that each leaf lists, and reads standard output and the exit |
 | F2 | **A problem is carried whole.** A server's problem reaches the line with its class, its reason, its details and its fix as the server gave them, but for details that are cut to the bound (§10) | the census, with a server planted to answer each reason of the API's list |
-| F3 | **A leaf says what it is.** Every leaf's description is of the form of §7, each of its examples is taken as it is written and answered by the leaf, a `destructive` leaf's as `unconfirmed`, its result passes the schema that it states, as do a part of it and the file that `--out` writes, and the reasons that it lists are those that an invocation of it meets | the census, each of whose checks finds a leaf that was planted wrong |
+| F3 | **A leaf says what it is.** Every leaf's description is of the form of §7, each of its examples is taken as it is written and answered by the leaf, a `destructive` leaf's as `unconfirmed`, its result passes the schema that it states, as do a part of it and the file that `--out` writes, and the reasons that it lists are those that an invocation of it meets | the census, which finds each of these faults in a leaf that was planted wrong |
 | F4 | **No credential among an invocation's words, and none in a line.** No leaf takes a credential as an argument, and no line, no rendering and nothing on standard error holds the credential that the program reads (§6), or what a file holds that a setting of a server names for a secret, such as `store.password_file` and `client_secret_file` ([settings](settings.md) §2, §3) | the census, with a planted credential in the variable and in the file, and a planted secret in each file that a setting names for one, which reads every line, every rendering and standard error for each |
 
-**The census's checks.** Beside the laws, the census holds these. Each is proved by a leaf planted wrong, and the census keeps no list of cases that it lets pass.
+**What else the census holds.** Beside the laws, the census holds these. Each is proved by a leaf planted wrong, and the census keeps no list of cases that it lets pass.
 
-| Check | What fails it |
+| Name | What fails it |
 |---|---|
 | **parity** | a call or a route of the [API](api.md) page that no leaf names and that the list below does not hold; a leaf that names a call that the page lacks; an option of a leaf that makes one call that is no member of the call, or a member that the leaf cannot give (§8) |
 | **next actions after success** | a result that names a run or a deployment, with no next action that reads it (§2) |
 | **next actions run** | a next action that the reader of words refuses, or that names an option that its leaf lacks (§5) |
 | **lists are bounded** | a leaf that answers a list and takes no `--limit` (§10) |
-| **told apart** | two leaves whose descriptions are the same but for their paths; a description that is not one sentence (§7) |
+| **told apart** | two leaves whose `description` is the same but for their paths; a `description` that is not one sentence (§7) |
 | **permissions** | a leaf whose `permissions` are not those that the API page states for its calls; a permission that the principals page lacks (§7) |
 | **closed input** | a leaf that waits when standard input is closed and no terminal is there (§1) |
-| **budgets** | more first words or leaves than §8 bounds; a leaf's description longer than 200 characters; a line past its bound (§10) |
+| **budgets** | more first words or leaves than §8 bounds; a leaf's `description` longer than 200 characters; a line past its bound (§10) |
 | **confirming is deliberate** | a next action that holds `--yes` (§2) |
 | **effects are declared** | an option that writes, on a leaf whose effect is `read`, and that states no effect of its own (§7) |
 | **reading contract** | a leaf that counts whose result lacks `as_of`, `n`, the window or where its number came from; a missing value answered as zero; a leaf of §11's list whose description lacks `untrusted`, and a line or an event of such a leaf without it (§11) |
@@ -411,6 +411,7 @@ The census refuses a call or a route of the API page that is neither on this lis
 | **command line** | the program `kinegraph` |
 | **invocation** | one running of the program: its name, and the words that it is given |
 | **leaf** | one thing that the program does, named by its path in the tree |
+| **path**, of a leaf | the words that name it in the tree, such as `runs start`. A `path` among a reason's details is a file's |
 | **tree** | the leaves of a build, in their order |
 | **option** | a word of an invocation that opens with `--`. A **switch** is one that takes no value |
 | **line** | the one JSON object that the program prints for an invocation that asks for it |
@@ -424,6 +425,7 @@ The census refuses a call or a route of the API page that is neither on this lis
 | **session**, of a caller | the invocations that one `KINEGRAPH_SESSION` names (§12). Access keeps *session* alone for what a person has after signing in ([access](access.md)) |
 | **lake** | the folder in which the program keeps what a reader may query. This page states one file of it (§12) |
 | **census** | the test that runs every leaf of the tree and provokes every reason that each leaf lists (§14) |
+| **check**, of `doctor` | one thing that it looks at, by its `id` (§8). *The check* alone is graphs' (types §3), which the leaf `check` runs |
 
 `command` is the name of the line's field and of a next action's member, each of which holds an invocation. `effect`, `examples`, `template` and `result` are the names of a description's fields, and `result` of the line's: none of them is a kind's shape, a manifest's example, a template with slots, or what an attempt's work gave back.
 
