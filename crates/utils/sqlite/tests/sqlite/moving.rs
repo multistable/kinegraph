@@ -155,6 +155,37 @@ fn a_move_that_sqlite_refuses_at_its_commit_is_unmoved() {
     assert_eq!(tables(&kept), Vec::<String>::new());
 }
 
+/// A move that SQLite refuses for what it says or for what the database holds is unmoved at the version before it, whichever of SQLite's codes refuses it.
+///
+/// Scenario: on three new databases in memory, each moved by the first move, one more move is given: one that writes a row into `one` and then adds to it a column `NOT NULL` with no default, which SQLite refuses with its plain error (`SQLITE_ERROR`), as a code, since it names no place in the text; one that writes a text to `one`'s `rowid`, refused as a mismatch of types (`SQLITE_MISMATCH`); and one that makes a blob of two billion bytes, refused as too big (`SQLITE_TOOBIG`).
+///
+/// Expected behavior:
+/// - each is `Unmoved` at 1, with what SQLite said;
+/// - each database stays at version 1, and its table `one` holds no row.
+#[test]
+fn a_move_that_sqlite_refuses_for_what_it_says_or_holds_is_unmoved() {
+    let refused = [
+        "INSERT INTO one VALUES (1); ALTER TABLE one ADD COLUMN z INTEGER NOT NULL",
+        "INSERT INTO one (rowid) VALUES ('x')",
+        "SELECT zeroblob(2000000000)",
+    ];
+
+    for move_ in refused {
+        let mut kept = memory().unwrap();
+        let moved = forward(&mut kept, &[MOVES[0], move_]);
+        let rows: i64 = kept
+            .query_row("SELECT count(*) FROM one", [], |row| row.get(0))
+            .unwrap();
+
+        assert!(
+            matches!(moved, Err(Fault::Unmoved { at: 1, ref said }) if !said.is_empty()),
+            "{move_}: {moved:?}"
+        );
+        assert_eq!(version(&kept), Ok(1), "{move_}");
+        assert_eq!(rows, 0, "{move_}");
+    }
+}
+
 /// A database whose version is past the moves given, or below 0, is refused and left as it is.
 ///
 /// Scenario: a database moved by two moves is moved forward by the first alone; another, whose version is set to -1, is moved forward and its version read.
