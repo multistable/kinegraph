@@ -10,8 +10,9 @@ use runs::{BeatReply, BeatVerdict};
 use serde_json::{Map, Value, json};
 
 use super::beat;
-use crate::aids::desk::{Desk, PROBLEM, answered, go_on, raw, replied, unavailable};
+use crate::aids::desk::{Desk, PROBLEM, answered, go_on, raw, unavailable};
 use crate::aids::given::{CREDENTIAL_FILE, Folder, told};
+use crate::aids::replies::replied;
 
 /// A wait in seconds one past the most that 64 bits hold, which the library reads as none.
 const PAST_64_BITS: &str = "18446744073709551616";

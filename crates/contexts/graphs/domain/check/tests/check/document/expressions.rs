@@ -7,6 +7,7 @@
 
 use json_strategies::values;
 use kinegraph_check::{DurationSeconds, Shape, parse};
+use pointer::Pointer;
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
@@ -55,6 +56,53 @@ fn a_value_is_given_by_its_form_at_each_position() {
     ]});
     assert_eq!(form(amount.value()), expected);
     assert_eq!(graph.output().map(form), Some(json!({"literal": [true]})));
+}
+
+/// A value gives each expression in it with its position: the value itself where it is one, and
+/// each in an object or a list at its own, the members by their keys' order and the items by
+/// theirs; a literal gives none.
+///
+/// Scenario: the first transform's value is an object whose key `b` holds a list of a number, an
+/// expression and an object of an expression, and whose key `a` holds an expression, beside a
+/// literal object at `c`; its value is given from `/value`; then the value is one expression,
+/// and then a number.
+///
+/// Expected behavior:
+/// - the object gives `input.a` at `/value/a`, `input.b` at `/value/b/1` and `input.c` at
+///   `/value/b/2/d`, in that order;
+/// - the expression gives itself at `/value`;
+/// - the number gives none.
+#[test]
+fn a_value_gives_each_expression_in_it_at_its_position() {
+    let at = Pointer::root().key("value");
+    let given = |value: Value| -> Vec<(String, String)> {
+        let graph = checked(&changed(document(), VALUE, Some(value))).unwrap();
+        let Shape::Transform(amount) = graph.nodes()[1].shape() else {
+            panic!("amount is no transform");
+        };
+        (amount.value().expressions(&at))
+            .map(|(at, expression)| (at.as_str().to_owned(), expression.text().to_owned()))
+            .collect()
+    };
+    let object = json!({
+        "b": [1, {"$expr": "input.b"}, {"d": {"$expr": "input.c"}}],
+        "a": {"$expr": "input.a"},
+        "c": {"d": 1}
+    });
+    let pairs = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
+        (pairs.iter())
+            .map(|(at, text)| ((*at).to_owned(), (*text).to_owned()))
+            .collect()
+    };
+    let expected = [
+        ("/value/a", "input.a"),
+        ("/value/b/1", "input.b"),
+        ("/value/b/2/d", "input.c"),
+    ];
+    assert_eq!(given(object), pairs(&expected));
+    let one = json!({"$expr": "input.a"});
+    assert_eq!(given(one), pairs(&[("/value", "input.a")]));
+    assert_eq!(given(json!(1)), pairs(&[]));
 }
 
 /// A value read by its form and written again is the value that the document wrote, as

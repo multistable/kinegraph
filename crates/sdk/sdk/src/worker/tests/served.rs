@@ -190,7 +190,7 @@ async fn pairs(job: Job, config: Order) -> Result<Slip, Failed> {
 
 /// A worker asks for as many jobs as it has free slots, and does their attempts side by side.
 ///
-/// Scenario: a worker of two slots is handed two jobs at once, whose work each ends once two have started, and its next `take` is refused for good a little later.
+/// Scenario: a worker of two slots is handed two jobs at once, whose work each ends once two have started, and its next `take` is refused for good once both are settled.
 ///
 /// Expected behavior:
 /// - its first `take` asks for two jobs;
@@ -207,7 +207,7 @@ fn a_worker_of_two_slots_takes_two_jobs_and_does_them_at_once() {
         &desk,
         vec![
             ("take", jobs(&handed)),
-            ("take", ending().late(Duration::from_millis(300))),
+            ("take", ending().after("settle", 2)),
             ("settle", accepted()),
             ("settle", accepted()),
         ],

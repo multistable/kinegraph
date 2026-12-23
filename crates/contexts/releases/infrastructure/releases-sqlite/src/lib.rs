@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: Apache-2.0
+//! releases' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the move that makes them, and [`Tables`], the adapter of the port that keeps the deployments of each space and, from the same tables, of access's port that names the spaces in which something was deployed.
+//!
+//! **The move.** [`MAKE_TABLES`] makes releases' four tables, each `STRICT`, so that a column holds values of its own type alone, and each named `releases_` and then what it holds. A host puts it in the one list of moves that it hands `kinegraph-sqlite`'s `forward`, and hands [`Tables::new`] a connection to a database that the list has moved; the adapter makes no table itself. Like every move, it begins and ends no transaction, since `forward` refuses a move that does; and a later move of releases' that rebuilds a table that another references keeps its rows, since `forward` runs a move with foreign keys off, and is refused as `Dangling` where a row then references no row.
+//!
+//! - `releases_deployments` holds each deployment kept, by its space and its number, from 1 to 2³² − 1: a space's last number is the greatest that it holds.
+//! - `releases_revisions` holds each revision kept, by its space, its workflow and its digest, with its document's text; its digest is written as deployments §1 writes one.
+//! - `releases_manifests` holds each manifest's text of a revision, by the revision's key and its place among them, from 0.
+//! - `releases_live` holds the live revision of each workflow of a space, by its space and its workflow, with its digest, which names a revision kept.
+//!
+//! **What the tables hold.** Their types, `CHECK`s and keys refuse a value of another type than its column's, a deployment's number outside 1 to 2³² − 1, a digest not of deployments §1's form, a manifest's place below 0, a manifest or a live revision of no revision kept, a NULL in any column, and a second row of one key, and nothing more. Names of their form, and a revision's places that run from 0 with no gap, are made by the adapter's writes and checked by its reads; a space's numbers with no gap, and a deployment in the space of each live revision, are made by its writes alone.
+//!
+//! **The calls.** Each call is one transaction on the one connection, which the calls take in turn: [`KeptDeployments::keep`] one that takes the write lock at its start, so that comparing its `after` with the space's last number and keeping it are one step, and each other one that reads one state of the database throughout. The work is done before the future is returned, so each future is ready at once; that work blocks the thread that calls, for as long as SQLite runs, waits its busy time, or another call holds the connection, and on which thread it runs is the host's to decide. A revision is written only where it is not kept yet, so a revision kept already keeps the texts that it was first kept with. Names are ordered as SQLite's `BINARY` collation compares texts: byte by byte.
+//!
+//! Where the database does not answer, as where another connection holds it past the connection's busy time, a call answers [`Unavailable`], or [`NotKept::Unavailable`], and nothing of it is kept. A row that the adapter cannot read, such as a text that is not UTF-8, a space's name, a workflow's name or a digest not of its form, a number past 2³² − 1, or a revision's manifests whose places do not run from 0 with no gap, is answered so too, and the adapter never panics on a row: the adapter writes none, since a keep holds a workflow's name to its form before it writes and answers [`NotKept::Unavailable`] where it is not, a space's name is held by its type, and it places its manifests from 0, and what another tool writes is outside what the port promises.
+
+mod keeping;
+mod reading;
+
+use std::collections::BTreeSet;
+use std::future::{Future, ready};
+use std::num::{NonZeroU8, NonZeroU32};
+use std::sync::{Mutex, MutexGuard};
+
+use access::Space;
+use deployed_spaces::DeployedSpaces;
+use deployments::Kept;
+use graphs::{Digest, WorkflowName};
+use kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, Unavailable};
+use releases::Workflow;
+use sqlite::Connection;
+
+/// releases' move: the text of the statements that make its four tables, as the crate's head describes them.
+pub const MAKE_TABLES: &str = "
+CREATE TABLE releases_deployments (
+    space TEXT NOT NULL,
+    number INTEGER NOT NULL CHECK (number BETWEEN 1 AND 4294967295),
+    PRIMARY KEY (space, number)
+) STRICT;
+
+CREATE TABLE releases_revisions (
+    space TEXT NOT NULL,
+    workflow TEXT NOT NULL,
+    digest TEXT NOT NULL CHECK (
+        length(digest) = 71
+        AND length(CAST(digest AS BLOB)) = 71
+        AND substr(digest, 1, 7) = 'sha256:'
+        AND substr(digest, 8) NOT GLOB '*[^0-9a-f]*'
+    ),
+    document TEXT NOT NULL,
+    PRIMARY KEY (space, workflow, digest)
+) STRICT;
+
+CREATE TABLE releases_manifests (
+    space TEXT NOT NULL,
+    workflow TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    place INTEGER NOT NULL CHECK (place >= 0),
+    manifest TEXT NOT NULL,
+    PRIMARY KEY (space, workflow, digest, place),
+    FOREIGN KEY (space, workflow, digest) REFERENCES releases_revisions (space, workflow, digest)
+) STRICT;
+
+CREATE TABLE releases_live (
+    space TEXT NOT NULL,
+    workflow TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    PRIMARY KEY (space, workflow),
+    FOREIGN KEY (space, workflow, digest) REFERENCES releases_revisions (space, workflow, digest)
+) STRICT;
+";
+
+/// releases' tables in one SQLite database, through one connection that the calls take in turn: the adapter of [`KeptDeployments`] and of [`DeployedSpaces`].
+#[derive(Debug)]
+pub struct Tables {
+    /// The connection to the database, which one call holds at a time.
+    connection: Mutex<Connection>,
+}
+
+impl Tables {
+    /// Returns the adapter over `connection`, to a database that [`MAKE_TABLES`] has moved.
+    ///
+    /// `connection` is one that `sqlite::make` or `sqlite::open` gave, or `sqlite::memory` for a database in memory: in the write-ahead log, with its busy time and `foreign_keys = ON`. The calls are written for such a one: on a file in the rollback journal, a keep would stop the reads of other connections, and with foreign keys off, the tables would take a manifest or a live revision of no revision kept.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_releases_sqlite::{MAKE_TABLES, Tables};
+    /// use sqlite::{forward, memory};
+    ///
+    /// let mut connection = memory()?;
+    /// forward(&mut connection, &[MAKE_TABLES])?;
+    /// let tables = Tables::new(connection);
+    /// # Ok::<(), sqlite::Fault>(())
+    /// ```
+    #[must_use]
+    pub fn new(connection: Connection) -> Self {
+        Self {
+            connection: Mutex::new(connection),
+        }
+    }
+
+    /// Returns the connection, once no other call holds it, or [`Unavailable`] where a call that held it panicked.
+    fn connection(&self) -> Result<MutexGuard<'_, Connection>, Unavailable> {
+        self.connection.lock().map_err(|_| Unavailable)
+    }
+}
+
+impl KeptDeployments for Tables {
+    fn live(&self, space: &Space) -> impl Future<Output = Result<LiveKept, Unavailable>> + Send {
+        ready(
+            self.connection()
+                .and_then(|mut connection| reading::live(&mut connection, space)),
+        )
+    }
+
+    fn revisions(
+        &self,
+        space: &Space,
+        asked: &BTreeSet<(WorkflowName, Digest)>,
+    ) -> impl Future<Output = Result<Vec<Kept>, Unavailable>> + Send {
+        ready(
+            self.connection()
+                .and_then(|mut connection| reading::revisions(&mut connection, space, asked)),
+        )
+    }
+
+    fn workflows(
+        &self,
+        space: &Space,
+        after: Option<&WorkflowName>,
+        limit: NonZeroU8,
+    ) -> impl Future<Output = Result<Vec<Workflow>, Unavailable>> + Send {
+        ready(
+            self.connection()
+                .and_then(|connection| reading::workflows(&connection, space, after, limit)),
+        )
+    }
+
+    fn keep(
+        &self,
+        space: &Space,
+        deployment: &Deployment,
+    ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
+        ready(match self.connection() {
+            Ok(mut connection) => keeping::keep(&mut connection, space, deployment),
+            Err(Unavailable) => Err(NotKept::Unavailable),
+        })
+    }
+}
+
+impl DeployedSpaces for Tables {
+    fn spaces(
+        &self,
+    ) -> impl Future<Output = Result<BTreeSet<Space>, deployed_spaces::Unavailable>> + Send {
+        ready(
+            (self.connection())
+                .and_then(|connection| reading::spaces(&connection))
+                .map_err(|Unavailable| deployed_spaces::Unavailable),
+        )
+    }
+}
