@@ -15,7 +15,7 @@ mod schema;
 mod setting;
 mod text;
 
-pub use asked::{Named, NextAction, ServerAsked, Source, SpaceAsked};
+pub use asked::{LaterPlace, Named, NextAction, ServerAsked, Source, SpaceAsked};
 pub use code::Code;
 pub use details::{
     CredentialSource, CredentialUnusable, CredentialWhy, DocumentRefused, FileRefused,

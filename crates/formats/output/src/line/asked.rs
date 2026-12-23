@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a line says beside its result or its refusal: the server and the space that the leaf asked, each with the place that gave it, and the next actions (command line §2, §6).
 //!
-//! A space is never given by a default (command line §6), so the place that names one is a [`Named`], which has no default; a server's may be, so its place is a [`Source`]. That each is the set that its row of §2 gives is held by `each_place_is_the_one_that_section_2_gives`. The page does not call either set closed, so a later build of version 1 may write a place more (command line §3): each keeps a word that this build does not know as its case `Unknown`, which a reader reads past, as the line's reason does.
+//! A space is never given by a default (command line §6), so the place that names one is a [`Named`], which has no default; a server's may be, so its place is a [`Source`]. That each is the set that its row of §2 gives is held by `each_place_is_the_one_that_section_2_gives`. The page does not call either set closed, so a later build of version 1 may write a place more (command line §3): each keeps a word that this build does not know as its case `Unknown`, which a reader reads past, as the line's reason does. That case holds a [`LaterPlace`], which only the reader makes, and only of a word that is none of the places that this build writes, so a writer's place stays one of the set, and a line reads back as the line that was written.
 
 use std::borrow::Cow;
 
@@ -28,7 +28,7 @@ pub enum Source {
     /// Neither: the address where a server in development listens.
     Default,
     /// A place that this build does not know, which a later build wrote.
-    Unknown(String),
+    Unknown(LaterPlace),
 }
 
 impl Source {
@@ -42,17 +42,16 @@ impl Source {
             Self::Option => "option",
             Self::Variable => "variable",
             Self::Default => "default",
-            Self::Unknown(word) => word,
+            Self::Unknown(later) => &later.0,
         }
     }
 
-    /// Returns the place that has the name: one that this build knows, or one that it does not.
-    #[must_use]
-    pub fn from_name(name: &str) -> Self {
+    /// Returns the place that has the name, as the reader takes it: one that this build knows, or one that it does not.
+    fn from_name(name: &str) -> Self {
         Self::ALL
             .into_iter()
             .find(|known| known.name() == name)
-            .unwrap_or_else(|| Self::Unknown(name.to_owned()))
+            .unwrap_or_else(|| Self::Unknown(LaterPlace(name.to_owned())))
     }
 }
 
@@ -73,7 +72,7 @@ pub enum Named {
     /// `KINEGRAPH_SPACE`.
     Variable,
     /// A place that this build does not know, which a later build wrote.
-    Unknown(String),
+    Unknown(LaterPlace),
 }
 
 impl Named {
@@ -86,17 +85,28 @@ impl Named {
         match self {
             Self::Option => "option",
             Self::Variable => "variable",
-            Self::Unknown(word) => word,
+            Self::Unknown(later) => &later.0,
         }
     }
 
-    /// Returns the place that has the name: one that this build knows, or one that it does not.
-    #[must_use]
-    pub fn from_name(name: &str) -> Self {
+    /// Returns the place that has the name, as the reader takes it: one that this build knows, or one that it does not.
+    fn from_name(name: &str) -> Self {
         Self::ALL
             .into_iter()
             .find(|known| known.name() == name)
-            .unwrap_or_else(|| Self::Unknown(name.to_owned()))
+            .unwrap_or_else(|| Self::Unknown(LaterPlace(name.to_owned())))
+    }
+}
+
+/// A place that this build does not know, which a later build of version 1 wrote: made by the reader alone, of a word that is none of the places that this build writes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LaterPlace(String);
+
+impl LaterPlace {
+    /// Returns the word that names the place.
+    #[must_use]
+    pub fn word(&self) -> &str {
+        &self.0
     }
 }
 

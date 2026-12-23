@@ -23,9 +23,9 @@ pub use description::Description;
 pub use generated::{Generated, generated, scenario_schema};
 pub use line::{
     Code, CredentialSource, CredentialUnusable, CredentialWhy, DocumentRefused, FileRefused,
-    FileUnreadable, InvalidArgument, InvalidVariable, InvalidWord, Layer, LeafResult, LeafTimedOut,
-    Line, LineError, LineReason, ListenRefused, ListenWhy, Named, NextAction, NoFile, NotALine,
-    NotPassed, Out, ProgramReason, ProgramRefusal, Ran, Refused, ReplyUnread, Said,
+    FileUnreadable, InvalidArgument, InvalidVariable, InvalidWord, LaterPlace, Layer, LeafResult,
+    LeafTimedOut, Line, LineError, LineReason, ListenRefused, ListenWhy, Named, NextAction, NoFile,
+    NotALine, NotPassed, Out, ProgramReason, ProgramRefusal, Ran, Refused, ReplyUnread, Said,
     ScenarioRefused, ServerAsked, ServerUnreachable, ServerUnverified, SettingRefusal,
     SettingsRefused, Source, SpaceAsked, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption,
     Unmade, UnreachableWhy, Unwritten,

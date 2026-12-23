@@ -182,13 +182,14 @@ fn a_later_line_of_version_1_passes_the_schema() {
     }
 }
 
-/// The reader reads past a place that this build does not know, and keeps its word.
+/// The reader reads past a place that this build does not know, and keeps its word; a place that this build knows is read as itself.
 ///
-/// Scenario: a result's line whose `server` names the place `config`, and one whose `space` names the place `file`, are read, and the first is written again.
+/// Scenario: a result's line whose `server` names the place `config`, and one whose `space` names the place `file`, are read, and the first is written again; then the line with the places that this build writes is read.
 ///
 /// Expected behavior:
-/// - each is read, the place kept as a place that this build does not know, by its word;
-/// - written again, the first holds `config` where it did.
+/// - each of the first two is read, the place kept as a place that this build does not know, by its word;
+/// - written again, the first holds `config` where it did;
+/// - the line with the places that this build writes reads back as it was, its places of the set.
 #[test]
 fn a_place_that_this_build_does_not_know_is_read_and_kept() {
     let server = with(&result(), "/server", "source", Some(json!("config")));
@@ -196,18 +197,24 @@ fn a_place_that_this_build_does_not_know_is_read_and_kept() {
 
     let server = Line::read(&server.to_string()).unwrap();
     let space = Line::read(&space.to_string()).unwrap();
+    let known = Line::read(&result().to_string()).unwrap();
 
-    assert_eq!(
-        server.server().map(|asked| &asked.source),
-        Some(&Source::Unknown("config".to_owned()))
-    );
-    assert_eq!(
-        space.space().map(|asked| &asked.source),
-        Some(&Named::Unknown("file".to_owned()))
-    );
+    let source = server.server().map(|asked| &asked.source);
+    assert!(matches!(source, Some(Source::Unknown(later)) if later.word() == "config"));
+    let named = space.space().map(|asked| &asked.source);
+    assert!(matches!(named, Some(Named::Unknown(later)) if later.word() == "file"));
     assert_eq!(
         serde_json::to_value(&server).unwrap()["server"]["source"],
         "config"
+    );
+    assert_eq!(serde_json::to_value(&known).unwrap(), result());
+    assert_eq!(
+        known.server().map(|asked| &asked.source),
+        Some(&Source::Option)
+    );
+    assert_eq!(
+        known.space().map(|asked| &asked.source),
+        Some(&Named::Variable)
     );
 }
 
