@@ -317,7 +317,7 @@ A leaf that counts, or reads a window of time, answers so that a number that it 
 
 **While `KINEGRAPH_SESSION` names a session, the program keeps one row of each invocation.** The variable holds from 1 to 128 characters, none of them white space or a control character, and any other value is refused as `invalid_variable`. Where it is not set, nothing is written and nothing is read.
 
-The rows are kept in a SQLite file, `cli.db`, in `.kinegraph/lake/` under the folder in which the program was started, or in the folder that `KINEGRAPH_LAKE` names. It holds one table, `invocations`, which reads as `cli.invocations` where the file is opened under the name `cli`. Each invocation writes one row:
+The rows are kept in a SQLite file, `cli.db`, in the *lake*: the folder `.kinegraph/lake/` under the folder in which the program was started, or the folder that `KINEGRAPH_LAKE` names, which the program makes where it is missing. `KINEGRAPH_LAKE` holds a path, which is taken as it is given, and one that is empty is as none. It holds one table, `invocations`, which reads as `cli.invocations` where the file is opened under the name `cli`. Each invocation writes one row as it ends:
 
 | Column | What it holds |
 |---|---|
@@ -404,6 +404,7 @@ The census refuses a call or a route of the API page that is neither on this lis
 | **description** | what `describe` returns: of the program, or of a leaf |
 | **rendering** | what a person is shown instead of the line |
 | **session**, of a caller | the invocations that one `KINEGRAPH_SESSION` names (§12). Access keeps *session* alone for what a person has after signing in ([access](access.md)) |
+| **lake** | the folder in which the program keeps what a reader may query. This page states one file of it (§12) |
 | **census** | the test that runs every leaf of the tree and provokes every reason that each leaf lists (§14) |
 
 `command` is the name of the line's field and of a next action's member, each of which holds an invocation. `effect`, `examples`, `template` and `result` are the names of a description's fields, and `result` of the line's: none of them is a kind's shape, a manifest's example, a template with slots, or what an attempt's work gave back.
