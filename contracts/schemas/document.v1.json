@@ -110,7 +110,7 @@
         "with": {
           "type": "object",
           "additionalProperties": {
-            "$ref": "#/$defs/ConfigurationValue"
+            "$ref": "#/$defs/Value"
           },
           "propertyNames": {
             "not": {
@@ -830,7 +830,7 @@
       "maxLength": 128,
       "description": "The name of a connection: a text of 1 to 128 characters (providers §3)."
     },
-    "ConfigurationValue": {
+    "Value": {
       "anyOf": [
         {
           "$ref": "#/$defs/Expression",
@@ -855,24 +855,24 @@
         {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/ConfigurationValue"
+            "$ref": "#/$defs/Value"
           },
-          "description": "A list of configuration values."
+          "description": "A list of values."
         },
         {
           "type": "object",
           "additionalProperties": {
-            "$ref": "#/$defs/ConfigurationValue"
+            "$ref": "#/$defs/Value"
           },
           "propertyNames": {
             "not": {
               "const": "$expr"
             }
           },
-          "description": "An object of configuration values."
+          "description": "An object of values."
         }
       ],
-      "description": "What a position of a node's configuration holds: a value, or a guard where the kind takes one, as each case of a `switch` does (kinds §2). A guard that is a predicate is an object, so it is written as one."
+      "description": "A value: a literal or an expression, where each position inside a literal object or list is a value too (document §4). A message edge's `payload`, the document's `output` and each position of a node's configuration hold one."
     },
     "Edge": {
       "type": "object",
@@ -941,50 +941,6 @@
         "receive"
       ],
       "description": "A message edge: from a port to a call node, whose called run it sends a message (document §3)."
-    },
-    "Value": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Expression",
-          "description": "An expression."
-        },
-        {
-          "type": "null",
-          "description": "Null."
-        },
-        {
-          "type": "boolean",
-          "description": "A boolean."
-        },
-        {
-          "type": "number",
-          "description": "A number."
-        },
-        {
-          "type": "string",
-          "description": "A text."
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Value"
-          },
-          "description": "A list of values."
-        },
-        {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/$defs/Value"
-          },
-          "propertyNames": {
-            "not": {
-              "const": "$expr"
-            }
-          },
-          "description": "An object of values."
-        }
-      ],
-      "description": "A value: a literal or an expression, where each position inside a literal object or list is a value too (document §4). A message edge's `payload` and the document's `output` hold one."
     }
   }
 }

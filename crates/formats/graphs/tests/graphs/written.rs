@@ -165,11 +165,11 @@ fn a_manifest_of_each_shape_leaves_out_what_is_not_given() {
 
 /// A document with every field given writes each field by the name that the document page gives it.
 ///
-/// Scenario: a document with every field given, two nodes with every field given using each error policy and each end of attempts, and a configuration value of each form, a call node, a node of each other join, an edge guarded by every operator, a message edge to the call and an output with a value of each form, each with every field given, is written as JSON.
+/// Scenario: a document with every field given, two nodes with every field given using each error policy and each end of attempts, and a configuration that holds a value of each form, a call node, a node of each other join, an edge guarded by every operator, a message edge to the call and an output with a value of each form, each with every field given, is written as JSON.
 ///
 /// Expected behavior:
 /// - the JSON holds every field by its page's name, and each closed set's value as the page writes it;
-/// - each value and configuration value is the JSON that it gives: an expression holds `$expr` alone, a guard's among them, and an object or a list holds what is written there.
+/// - each value, in a configuration or elsewhere, is the JSON that it gives: an expression holds `$expr` alone, a guard's among them, and an object or a list holds what is written there.
 #[test]
 fn a_document_with_every_field_given_writes_each_by_its_name() {
     let retry = |exhausted: &str| json!({"attempts": 3, "first_seconds": 2.0, "factor": 2.0, "non_retryable_error_types": ["attempt.timed_out"], "exhausted": exhausted, "hold_seconds": 3600});

@@ -32,4 +32,4 @@ pub use names::{
     ErrorType, KindAndVersion, KindName, KindVersion, Name, TriggerKindName, WorkflowName,
 };
 pub use rule::{LOWER_WORDS_PATTERN, Rule};
-pub use value::{ConfigurationValue, Expression, Literal, Object, Value};
+pub use value::{Expression, Literal, Object, Value};
