@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs against its pages: what the worker's calls, a failure and a violation write, a firing's phases, a run's statuses, the edition, and the occurrences, the commands, the instants and the state that are read back as they are written, what the calls' schema states of their keys, ids, tags and instants, and what a run's record and a start's refusal write.
+//! The published language of runs against its pages: what the worker's calls, a failure and a violation write, a failure that the engine made, a firing's phases, a run's statuses, the edition, and the occurrences, the commands, the instants and the state that are read back as they are written, what the calls' schema states of their keys, ids, tags and instants, and what a run's record and a start's refusal write.
 
 #[cfg(test)]
 mod calls;
@@ -7,6 +7,10 @@ mod commands;
 mod editions;
 mod instant_texts;
 mod instants;
+/// A failure: one that the engine made of an attempt.
+mod failure {
+    mod made;
+}
 mod literals;
 mod occurrences;
 mod phases;

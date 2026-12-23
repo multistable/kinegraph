@@ -52,7 +52,7 @@ The runner makes each step in one transaction of the store. In it, the runner ma
 
 | Command | What the runner writes |
 |---|---|
-| `run` | the attempt, open, for a worker to be handed (§4). For the work of a mounted process it records the attempt's settlement instead, as failed with `attempt.no_runner`: no kind is mounted under this runner (manifest §1) |
+| `run` | the attempt, open, for a worker to be handed (§4). For the work of a mounted process it records the attempt's settlement instead, as failed with `attempt.no_runner`, written as a failure that the engine made (machine §2): no kind is mounted under this runner (manifest §1) |
 | `cancel` | that the attempt has ended. A worker that has it is told `stop` at its next `beat` (worker §4) |
 | `set_timer`, `cancel_timer` | the timer, with its instant; and its removal |
 | `start_run` | the called run's start, which it judges as every start is judged (starts §2), with the called run's key (machine §4). Where the start is refused, it records `called_run_ended` for the caller, with why |
