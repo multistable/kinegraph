@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use releases::Change;
 
 use crate::differs::differs;
-use crate::live::LiveRevision;
-use crate::{Live, Revision};
+use crate::live::Compared;
+use crate::{Live, Revision, Unmade};
 
 /// What a deployment makes (deployments §5): what is live after it, the revisions that it made live, and its changes.
 #[derive(Clone, Debug, PartialEq)]
@@ -45,7 +45,11 @@ impl Made {
 /// Each revision stated becomes the live one of its workflow. A workflow that had no live revision is added; one whose live revision was another is changed, with what differs between the two; one whose live revision is the one stated is no change. A workflow that is not stated stays as it is, since this build does not prune. The changes, and the revisions made live, stand in the order of their workflows' names as text.
 ///
 /// `stated` has passed its judgment, which refuses two workflows of one name (deployments §8, `name_twice`); of two revisions of one workflow, the later given stands.
-pub fn make(live: &Live, stated: impl IntoIterator<Item = Revision>) -> Made {
+///
+/// # Errors
+///
+/// [`Unmade::KeptAstray`] where a live revision that a revision stated takes the place of was read back from what was kept, and its texts cannot be read for what differs or make another digest than the one that it was kept under (deployments §1); never [`Unmade::Refused`]. A live revision that no revision stated replaces is not read.
+pub fn make(live: &Live, stated: impl IntoIterator<Item = Revision>) -> Result<Made, Unmade> {
     let mut after = live.clone();
     let mut revisions = Vec::new();
     let mut changes = Vec::new();
@@ -55,7 +59,7 @@ pub fn make(live: &Live, stated: impl IntoIterator<Item = Revision>) -> Made {
     for revision in stated.values() {
         let workflow = revision.workflow().clone();
         let digest = revision.digest().clone();
-        match live.revision(&workflow) {
+        match live.held(&workflow) {
             None => changes.push(Change::Added {
                 workflow,
                 revision: digest,
@@ -64,15 +68,15 @@ pub fn make(live: &Live, stated: impl IntoIterator<Item = Revision>) -> Made {
             Some(before) => changes.push(Change::Changed {
                 workflow,
                 revision: digest,
-                differs: differs(before, &LiveRevision::of(revision)),
+                differs: differs(&before.compared()?, &Compared::of(revision)),
             }),
         }
         revisions.push(revision.clone());
         after.insert(revision);
     }
-    Made {
+    Ok(Made {
         live: after,
         revisions,
         changes,
-    }
+    })
 }

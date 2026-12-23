@@ -10,7 +10,10 @@ use crate::{document, effect, naming, pay, paying, revision};
 
 /// Returns what differs where `after` is made over `before`, or none where the change is no change of a revision.
 fn differs(before: &Revision, after: &Revision) -> Option<Differs> {
-    match make(&Live::new([before.clone()]), [after.clone()]).changes() {
+    match make(&Live::new([before.clone()]), [after.clone()])
+        .unwrap()
+        .changes()
+    {
         [
             Change::Changed {
                 workflow: _,

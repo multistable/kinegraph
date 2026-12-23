@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use graphs::KindAndVersion;
 use json_strategies::{twins, values};
-use kinegraph_deployments::{Live, LiveRevision, Revision, make};
+use kinegraph_deployments::{Live, Revision, make};
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use proptest::sample::Index;
@@ -69,13 +69,14 @@ fn a_digest_is_one_revision() {
                 prop_assert_eq!(first.digest(), second.digest());
                 prop_assert!(
                     make(&Live::new([first.clone()]), [second])
+                        .unwrap()
                         .changes()
                         .is_empty()
                 );
                 if described != again {
                     let changed = revision(&paying("refunds", &other), &[pay(&again)]);
                     prop_assert_ne!(first.digest(), changed.digest());
-                    let made = make(&Live::new([first]), [changed]);
+                    let made = make(&Live::new([first]), [changed]).unwrap();
                     let kinds = match made.changes() {
                         [
                             Change::Changed {
@@ -136,17 +137,14 @@ fn twice_is_once() {
                         stated.push(space[index.index(space.len())].clone());
                     }
                 }
-                let made = make(&Live::new(built(&space)), built(&stated));
-                let twice = make(made.live(), built(&stated));
+                let made = make(&Live::new(built(&space)), built(&stated)).unwrap();
+                let twice = make(made.live(), built(&stated)).unwrap();
                 prop_assert!(twice.changes().is_empty());
                 prop_assert!(twice.revisions().is_empty());
                 let digests = |live: &Live| -> Vec<(String, String)> {
                     (live.revisions())
-                        .map(|revision| {
-                            (
-                                revision.workflow().as_str().to_owned(),
-                                revision.digest().to_string(),
-                            )
+                        .map(|(workflow, digest)| {
+                            (workflow.as_str().to_owned(), digest.to_string())
                         })
                         .collect()
                 };
@@ -155,9 +153,8 @@ fn twice_is_once() {
                     .map(|revision| (revision.workflow().as_str().to_owned(), revision))
                     .collect();
                 for (name, revision) in last {
-                    let live = made.live().revision(revision.workflow());
                     prop_assert_eq!(
-                        live.map(LiveRevision::digest),
+                        made.live().digest(revision.workflow()),
                         Some(revision.digest()),
                         "{}",
                         name

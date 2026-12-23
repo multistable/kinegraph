@@ -16,12 +16,7 @@ fn of(name: &str, value: i64) -> Revision {
 /// Returns the digests of what is live, each with its workflow's name.
 fn live(made: &Live) -> Vec<(String, String)> {
     (made.revisions())
-        .map(|revision| {
-            (
-                revision.workflow().as_str().to_owned(),
-                revision.digest().to_string(),
-            )
-        })
+        .map(|(workflow, digest)| (workflow.as_str().to_owned(), digest.to_string()))
         .collect()
 }
 
@@ -36,7 +31,7 @@ fn live(made: &Live) -> Vec<(String, String)> {
 fn a_workflow_with_no_live_revision_is_added() {
     let stated = of("refunds", 1);
 
-    let made = make(&Live::default(), [stated.clone()]);
+    let made = make(&Live::default(), [stated.clone()]).unwrap();
 
     assert_eq!(
         made.changes(),
@@ -60,7 +55,7 @@ fn a_workflow_with_no_live_revision_is_added() {
 fn a_workflow_whose_live_revision_is_another_is_changed() {
     let (before, stated) = (of("refunds", 1), of("refunds", 2));
 
-    let made = make(&Live::new([before]), [stated.clone()]);
+    let made = make(&Live::new([before]), [stated.clone()]).unwrap();
 
     assert_eq!(
         made.changes(),
@@ -95,8 +90,8 @@ fn a_revision_live_already_is_no_change_and_what_is_not_stated_stays() {
         &[],
     );
 
-    let same = make(&space, [again]);
-    let changed = make(&space, [of("refunds", 2)]);
+    let same = make(&space, [again]).unwrap();
+    let changed = make(&space, [of("refunds", 2)]).unwrap();
 
     assert_eq!((same.changes(), same.revisions()), (&[][..], &[][..]));
     assert_eq!(same.live(), &space);
@@ -136,7 +131,7 @@ fn a_revision_live_already_is_no_change_and_what_is_not_stated_stays() {
 fn the_changes_stand_in_the_order_of_their_workflows_names() {
     let stated = [of("c", 1), of("b", 2), of("a", 1)];
 
-    let made = make(&Live::new([of("b", 1)]), stated);
+    let made = make(&Live::new([of("b", 1)]), stated).unwrap();
 
     let names: Vec<(&str, &str)> = (made.changes().iter())
         .map(|change| match change {
@@ -171,7 +166,7 @@ fn the_changes_stand_in_the_order_of_their_workflows_names() {
 fn of_two_revisions_of_one_workflow_the_later_stands() {
     let (first, later) = (of("refunds", 1), of("refunds", 2));
 
-    let made = make(&Live::default(), [first.clone(), later.clone()]);
+    let made = make(&Live::default(), [first.clone(), later.clone()]).unwrap();
 
     assert_eq!(
         made.changes(),
