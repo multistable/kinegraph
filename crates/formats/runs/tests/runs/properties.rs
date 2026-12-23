@@ -90,12 +90,13 @@ fn failures() -> impl Strategy<Value = Failure> {
     })
 }
 
-/// Returns failures that the engine makes of an attempt: one of the five error types that it alone makes, with a violation as its details or none, and either word on another attempt and a wait or none, of which [`Made::new`] keeps those that errors §3.1 states.
+/// Returns failures that the engine makes of an attempt: one of the six error types that such a failure may name, with a violation as its details or none, and either word on another attempt and a wait or none, of which [`Made::new`] keeps those that errors §3.1 states.
 fn made() -> impl Strategy<Value = Made> {
     let types = select(vec![
         "attempt.lost",
         "attempt.timed_out",
         "attempt.no_worker",
+        "attempt.no_runner",
         "result.violated",
         "failure.violated",
     ]);

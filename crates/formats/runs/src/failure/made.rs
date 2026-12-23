@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A failure that the engine made of an attempt (machine §2): one of the errors of errors §3.1 that no library or provider makes, with what its row says of another attempt.
+//! A failure that the engine made of an attempt (machine §2): one of the six errors of errors §3.1 with which the engine or a runner fails an attempt, with what its row says of another attempt.
 //!
-//! The engine settles an attempt as failed where no beat came for it, where it passed its deadline, and where no worker took it (worker §4), and it fails one whose result or failure did not pass with `result.violated` or `failure.violated` (errors §3.1, §4). Such a failure is taken as it stands, and never judged as a worker's is (errors §4), so none exists that errors §3.1 does not state: a [`Made`] is built only by [`Made::new`], and read only through it.
+//! The engine settles an attempt as failed where no beat came for it, where it passed its deadline, and where no worker took it (worker §4); a runner settles as failed, with `attempt.no_runner`, the attempt at the work of a process that is mounted under another (local runner §3); and the engine fails one whose result or failure did not pass with `result.violated` or `failure.violated` (errors §3.1, §4). Such a failure is taken as it stands, and never judged as a worker's is (errors §4), so none exists that errors §3.1 does not state: a [`Made`] is built only by [`Made::new`], and read only through it.
 
 use std::fmt;
 
-use graphs::{AnotherAttempt, EngineErrorType, FailsAnAttempt};
+use graphs::{AnotherAttempt, EngineErrorType};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::{Failure, Violation, attempt_error_details};
 
-/// A failure that the engine made of an attempt: its error type is one of errors §3.1 that settles an attempt of any kind and that no library or provider makes, its details are those that its row states, and it says of another attempt what its row says.
+/// A failure that the engine made of an attempt: its error type is one that such a failure may name ([`EngineErrorType::in_a_made_failure`]), its details are those that its row states, and it says of another attempt what its row says.
 ///
 /// It is written as the failure that it holds.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,7 +21,7 @@ pub struct Made(Failure);
 /// Why a failure is not one that the engine makes of an attempt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotMade {
-    /// Its error type is not one that the engine alone makes of an attempt: it is a kind's own, one that a library or a provider makes, or one that settles no attempt or none of every kind.
+    /// Its error type is not one that a made failure may name: it is a kind's own, one that a library or a provider makes, or one of the engine's that is no attempt's failure.
     NotTheEngines,
     /// Its `details` are not those that its type's row states: none, or a violation and nothing beside it.
     NotItsDetails,
@@ -32,7 +32,7 @@ pub enum NotMade {
 impl Made {
     /// Returns `failure` as one that the engine made of an attempt, or why it is none (errors §3.1).
     ///
-    /// Its error type is one for which [`graphs::ErrorType::fails_an_attempt`] answers of every kind and [`EngineErrorType::in_a_failure`] answers no: those two questions, and no list of their own, say which. Its details are those that [`attempt_error_details`] states for that type: none, or a [`Violation`], written exactly as the type writes one. And it says of another attempt what the type's row says ([`EngineErrorType::another_attempt`]): `retryable` true and no wait where the row allows another, false and no wait where it does not, and whatever the failure said where the row leaves it to the failure.
+    /// Its error type is one for which [`EngineErrorType::in_a_made_failure`] answers yes: that question, and no list of its own, says which. Its details are those that [`attempt_error_details`] states for that type: none, or a [`Violation`], written exactly as the type writes one. And it says of another attempt what the type's row says ([`EngineErrorType::another_attempt`]): `retryable` true and no wait where the row allows another, false and no wait where it does not, and whatever the failure said where the row leaves it to the failure.
     ///
     /// # Errors
     ///
@@ -60,15 +60,9 @@ impl Made {
     /// ```
     pub fn new(failure: Failure) -> Result<Self, NotMade> {
         let error_type = &failure.error.error_type;
-        let made = match error_type.fails_an_attempt() {
-            FailsAnAttempt::OfEveryKind => {
-                EngineErrorType::of(error_type).filter(|made| !made.in_a_failure())
-            }
-            FailsAnAttempt::OfAKindThatTakesAConnection
-            | FailsAnAttempt::OfAKindThatStatesIt
-            | FailsAnAttempt::OfNoKind => None,
-        }
-        .ok_or(NotMade::NotTheEngines)?;
+        let made = EngineErrorType::of(error_type)
+            .filter(|case| case.in_a_made_failure())
+            .ok_or(NotMade::NotTheEngines)?;
         if !its_details(made, failure.error.details.as_ref()) {
             return Err(NotMade::NotItsDetails);
         }
@@ -108,7 +102,7 @@ fn its_details(made: EngineErrorType, details: Option<&Map<String, Value>>) -> b
 impl fmt::Display for NotMade {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::NotTheEngines => "an error type that the engine alone makes of an attempt",
+            Self::NotTheEngines => "an error type that a failure that the engine made may name",
             Self::NotItsDetails => "the details that its error type's row states",
             Self::NotWhatItsRowSays => "what its error type's row says of another attempt",
         })

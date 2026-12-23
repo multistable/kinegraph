@@ -49,7 +49,7 @@ pub enum Occurrence {
 pub enum Settled {
     /// What a worker or the program of a mounted process gave.
     Given(Settlement),
-    /// A failure that the engine made of the attempt, where it settled the attempt as failed (worker §4).
+    /// A failure that the engine made of the attempt (machine §2).
     Made(Made),
 }
 

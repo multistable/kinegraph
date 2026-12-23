@@ -45,15 +45,15 @@ fn violation() -> Map<String, Value> {
     .details()
 }
 
-/// The engine makes, of an attempt, exactly the five error types of errors §3.1 that settle an attempt of any kind and that no library or provider makes.
+/// The engine or a runner makes, of an attempt, exactly the six error types of errors §3.1 with which it fails an attempt (machine §2).
 ///
 /// Scenario: each error type of errors §3, as a failure with no details and with a violation, saying that another attempt may follow and that none may, with no wait; each built as one that the engine made.
 ///
 /// Expected behavior:
-/// - of exactly `attempt.lost`, `attempt.timed_out`, `attempt.no_worker`, `result.violated` and `failure.violated` some such failure is built;
-/// - every other type is refused as one that the engine does not make, whatever the failure holds, and so is a kind's own type.
+/// - of exactly `attempt.lost`, `attempt.timed_out`, `attempt.no_worker`, `attempt.no_runner`, `result.violated` and `failure.violated` some such failure is built;
+/// - every other type, `closing.missing` among them, is refused as one that a made failure may not name, whatever the failure holds, and so is a kind's own type.
 #[test]
-fn the_engine_makes_of_an_attempt_the_five_types_that_no_library_or_provider_makes() {
+fn the_engine_or_a_runner_makes_of_an_attempt_the_six_types_that_fail_it() {
     let built = |error_type: &str| {
         [None, Some(violation())]
             .into_iter()
@@ -73,6 +73,7 @@ fn the_engine_makes_of_an_attempt_the_five_types_that_no_library_or_provider_mak
             "attempt.lost",
             "attempt.timed_out",
             "attempt.no_worker",
+            "attempt.no_runner",
             "result.violated",
             "failure.violated"
         ]
@@ -91,51 +92,79 @@ fn the_engine_makes_of_an_attempt_the_five_types_that_no_library_or_provider_mak
     }
 }
 
-/// A failure that the engine made holds the details that its type's row states: none, or a violation and nothing beside it.
+/// A failure that the engine made holds the details that its type's row states: none, or a violation and nothing beside it; and its details are judged before what it says of another attempt.
 ///
-/// Scenario: `attempt.lost`, whose row states no details, with none and with a violation; `result.violated`, whose row states a violation, with one, with none, with a member beside the violation's three, and with a `found` that is no kind of value.
+/// Scenario: each of the six, written here by hand with what its row states, the four `attempt.` types none and the two `violated` a violation, and with its row's word on another attempt; each with the details that its row does not state; `result.violated` with a member beside the violation's three, and with a `found` that is no kind of value; and `attempt.lost` with a violation, saying that no other attempt may follow.
 ///
 /// Expected behavior:
-/// - `attempt.lost` with none, and `result.violated` with the violation, are built;
-/// - each other is refused as not holding its details.
+/// - each of the six with the details that its row states is built;
+/// - each other is refused as not holding its details, the last though it says too what its row does not.
 #[test]
 fn a_made_failure_holds_the_details_that_its_row_states() {
+    let six = [
+        ("attempt.lost", None, Again::May),
+        ("attempt.timed_out", None, Again::May),
+        ("attempt.no_worker", None, Again::May),
+        ("attempt.no_runner", None, Again::MayNot),
+        ("result.violated", Some(violation()), Again::May),
+        ("failure.violated", Some(violation()), Again::MayNot),
+    ];
     let mut beside = violation();
     beside.insert("note".to_owned(), json!(1));
     let mut no_kind = violation();
     no_kind.insert("found".to_owned(), json!("thing"));
-    assert!(Made::new(failure("attempt.lost", None, Again::May)).is_ok());
-    assert!(Made::new(failure("result.violated", Some(violation()), Again::May)).is_ok());
-    for (error_type, details) in [
-        ("attempt.lost", Some(violation())),
-        ("result.violated", None),
-        ("result.violated", Some(beside)),
-        ("result.violated", Some(no_kind)),
-    ] {
+    let mut refused = vec![
+        ("result.violated", Some(beside), Again::May),
+        ("result.violated", Some(no_kind), Again::May),
+        ("attempt.lost", Some(violation()), Again::MayNot),
+    ];
+    for (error_type, details, again) in six {
+        assert!(
+            Made::new(failure(error_type, details.clone(), again)).is_ok(),
+            "{error_type}"
+        );
+        let other = match details {
+            Some(_) => None,
+            None => Some(violation()),
+        };
+        refused.push((error_type, other, again));
+    }
+    for (error_type, details, again) in refused {
         assert_eq!(
-            Made::new(failure(error_type, details.clone(), Again::May)),
+            Made::new(failure(error_type, details.clone(), again)),
             Err(NotMade::NotItsDetails),
             "{error_type} {details:?}"
         );
     }
 }
 
-/// A failure that the engine made says of another attempt what its type's row says: that one may follow, with no wait, where the row allows one; and what the failure said where the row leaves it to the failure.
+/// A failure that the engine made says of another attempt what its type's row says: that one may follow, with no wait, where the row allows one; that none may, with no wait, where the row allows none; and what the failure said where the row leaves it to the failure.
 ///
-/// Scenario: `attempt.timed_out`, whose row allows another attempt, saying that one may follow, that none may, and that one may after a minute; and `failure.violated`, whose row keeps what the failure said, saying that none may follow after a minute.
+/// Scenario: `attempt.timed_out`, whose row allows another attempt, saying that one may follow, that none may, and that one may after a minute; `attempt.no_runner`, whose row allows none, saying that none may follow, that one may, that one may after a minute, and that none may with a wait of a minute named; and `failure.violated`, whose row keeps what the failure said, saying that none may follow after a minute.
 ///
 /// Expected behavior:
-/// - the first `attempt.timed_out` is built, and the other two are refused as not saying what their row says;
+/// - the first `attempt.timed_out` and the first `attempt.no_runner` are built, and each other of theirs is refused as not saying what its row says;
 /// - the `failure.violated` is built as it was given.
 #[test]
 fn a_made_failure_says_of_another_attempt_what_its_row_says() {
     let minute = Duration::from_mins(1);
     assert!(Made::new(failure("attempt.timed_out", None, Again::May)).is_ok());
-    for again in [Again::MayNot, Again::After(minute)] {
+    assert!(Made::new(failure("attempt.no_runner", None, Again::MayNot)).is_ok());
+    let waiting_for_none = Failure {
+        retry_after_seconds: Some(minute),
+        ..failure("attempt.no_runner", None, Again::MayNot)
+    };
+    for not_its_row in [
+        failure("attempt.timed_out", None, Again::MayNot),
+        failure("attempt.timed_out", None, Again::After(minute)),
+        failure("attempt.no_runner", None, Again::May),
+        failure("attempt.no_runner", None, Again::After(minute)),
+        waiting_for_none,
+    ] {
         assert_eq!(
-            Made::new(failure("attempt.timed_out", None, again)),
+            Made::new(not_its_row.clone()),
             Err(NotMade::NotWhatItsRowSays),
-            "{again:?}"
+            "{not_its_row:?}"
         );
     }
     let kept = Failure {
