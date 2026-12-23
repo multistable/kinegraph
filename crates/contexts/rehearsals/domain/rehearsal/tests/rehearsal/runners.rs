@@ -61,7 +61,13 @@ fn rehearsed(case: &Case) -> Result<Ran, Unfinished> {
         } => Ok(Ran {
             run: RunId(REHEARSAL.to_owned()),
             record,
-            commands: Some(steps.made.into_iter().flat_map(|made| made.commands).collect()),
+            commands: Some(
+                steps
+                    .made
+                    .into_iter()
+                    .flat_map(|made| made.commands)
+                    .collect(),
+            ),
         }),
         Rehearsed::Refused {
             scenario: _,
