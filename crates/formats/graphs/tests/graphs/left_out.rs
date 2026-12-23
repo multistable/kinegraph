@@ -7,7 +7,7 @@ use kinegraph_graphs::bounds::{
 };
 use kinegraph_graphs::{Exhausted, Join, OnError};
 
-use crate::pages::{number, row};
+use crate::pages::{between, number, row, section};
 
 /// The page of documents.
 const PAGE: &str = include_str!("../../../../../docs/spec/document.md");
@@ -33,15 +33,13 @@ fn node_left_out(field: &str) -> Option<String> {
     (!word.contains('`')).then(|| word.to_owned())
 }
 
-/// Returns what the page's line on `timeout_seconds` says it is where the node and its manifest both leave it out, or none where the line does not say it.
-fn timeout_left_out() -> Option<&'static str> {
-    let line = PAGE
-        .lines()
-        .find(|line| line.starts_with("`timeout_seconds` is an integer of seconds"))?;
-    let after = line.get(line.find("and is ")? + "and is ".len()..)?;
-    after
-        .split(" where the node and its manifest both leave it out")
-        .next()
+/// Returns the number that document §2's line on `timeout_seconds` says it is where the node and its manifest both leave it out, read inside document §2 as [`section`] cuts it and as [`number`] reads it; none where the section, the line or the words around the number are not there.
+fn timeout_left_out() -> Option<String> {
+    let opening = "`timeout_seconds` is an integer of seconds from 1 to 4,294,967,295, and is ";
+    let closing = " where the node and its manifest both leave it out";
+    section(PAGE, "## 2. Nodes")
+        .and_then(|nodes| between(nodes, opening, closing))
+        .and_then(number)
 }
 
 /// Each value that a retry's field and `timeout_seconds` take where both the node and its kind's manifest leave them out, and a node's `join` and `on_error` where it leaves them out, is the one that document §2 writes, so that the published language states each once and as the page does.
@@ -70,7 +68,7 @@ fn what_is_taken_where_a_field_is_left_out_is_what_the_page_writes() {
     assert_eq!(hold, Some(HOLD_SECONDS_LEFT_OUT.to_string()));
     assert_eq!(
         timeout_left_out(),
-        Some(TIMEOUT_SECONDS_LEFT_OUT.to_string().as_str())
+        Some(TIMEOUT_SECONDS_LEFT_OUT.to_string())
     );
     assert_eq!(
         node_left_out("join"),
