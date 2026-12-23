@@ -4,15 +4,15 @@ The census is the test that runs every leaf of the tree and provokes every reaso
 
 Before review, walk the leaf through each check by hand, as a reader holds them:
 
-1. **Parity:** the leaf's call is on the API page, its options are the call's members, and each member that it needs it can give; a call with no leaf is on the list of calls that no hand makes.
-2. **Next actions after success:** a result that names a run, a deployment or a file names the invocation that reads it.
+1. **Parity:** the leaf's call is on the API page; a leaf that makes one call has the call's members as its options, and can give each member that it needs; a call with no leaf is on the list of calls that no hand makes.
+2. **Next actions after success:** a result that names a run or a deployment names the invocation that reads it.
 3. **Next actions run:** each next action is read back by the reader of words, and names only options that its leaf takes.
 4. **Lists are bounded:** a leaf that answers a list takes `--limit`.
 5. **Told apart:** its description is one sentence that no other leaf shares.
 6. **Permissions:** a leaf that asks a server declares the permissions of its calls, each one that principals §3 names.
 7. **Closed input:** with standard input closed and no terminal, it does not wait.
 8. **Budgets:** the tree keeps within the first words and leaves that §8 allows; the description keeps within 200 characters; each line keeps its bound.
-9. **Confirming is deliberate:** a refusal for want of `--yes` holds no next action with `--yes`.
+9. **Confirming is deliberate:** no next action holds `--yes` (§2), and no example of a `destructive` leaf does: it is answered as `unconfirmed`, which says what the leaf would do (§7).
 10. **Effects are declared:** an option that writes, on a leaf whose effect is `read`, declares its own effect.
 11. **Reading contract:** a leaf that counts or reads a window answers as §11 says.
 

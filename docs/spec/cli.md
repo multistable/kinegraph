@@ -38,7 +38,7 @@ A refusal, of `kinegraph chek`:
 | `fix` | text | where `ok` is `false` | what to do next, as an instruction. It is the same each time for a reason |
 | `server` | object | where the leaf asked a server, or tried to | the server that it asked: `value`, its address as the program parsed it, and `source`, the place of §6's table that gave it: `option`, `variable` or `default` |
 | `space` | object | where the leaf asked a server about a space, or tried to | the space that it asked about: `value`, its name, and `source`, the place of §6's table that gave it: `option` or `variable` |
-| `next_actions` | list | always | invocations that may follow, the most useful first. After a result that names something further, such as a run, a deployment or a file, the list holds at least the invocation that reads it. A refusal's list holds at least `kinegraph describe <path>` of the leaf that refused, or `kinegraph describe` where no leaf answered |
+| `next_actions` | list | always | invocations that may follow, the most useful first. After a result that names something further, such as a run or a deployment, the list holds at least the invocation that reads it. A refusal's list holds at least `kinegraph describe <path>` of the leaf that refused, or `kinegraph describe` where no leaf answered |
 
 The parts of `error`:
 
@@ -51,7 +51,7 @@ The parts of `error`:
 | `details_cut` | boolean | present, and `true`, where a server's details were cut to the bound of a line (§10) |
 | `attempts` | whole number | present where the session has met this reason for the same invocation before: how many times, this one among them (§12) |
 
-Each of `next_actions` is a *next action*, an object with `command`, an invocation that runs as it is written, and `description`, what it does, in one sentence. A next action holds no placeholder. A value that the program or a server found stands in a next action as one shell word: in single quotes wherever `sh`, `bash` or `zsh` would otherwise read it as more than one. It is made from the tree and from what the program or a server found, and never from a word as the caller wrote it (§10).
+Each of `next_actions` is a *next action*, an object with `command`, an invocation that runs as it is written, and `description`, what it does, in one sentence. A next action holds no placeholder. A value that the program or a server found stands in a next action as one shell word: in single quotes wherever `sh`, `bash` or `zsh` would otherwise read it as more than one. It is made from the tree and from what the program or a server found, and never from a word as the caller wrote it (§10). No next action holds `--yes`.
 
 A line whose `ok` is `true` holds `result`, and neither `error` nor `fix`. A line whose `ok` is `false` holds `error` and `fix`, and no `result`.
 
@@ -191,8 +191,8 @@ A leaf, under `leaf`:
 | `template` | the form of an invocation of the leaf, with each argument written `<name>` and each part that may be left out in square brackets |
 | `parameters` | the JSON Schema of the leaf's `args`: each positional argument and each option, by its name. An option whose schema is a boolean is a switch (§5) |
 | `result` | the name of the JSON Schema of the leaf's `result`, which `kinegraph describe <path> --result` prints as its own `result`. A part given with `result_cut` passes the schema too, and so does the file that `--out` writes (§10) |
-| `examples` | invocations that run as they are written, at most three |
-| `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed. An option that makes a leaf do more, such as one that writes on a leaf whose effect is `read`, states an effect of its own |
+| `examples` | invocations that the leaf takes as they are written, at most three. An example of a leaf whose effect is `destructive` holds no `--yes`, so it is answered as `unconfirmed`, which says what the leaf would do |
+| `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed. An option that makes a leaf do more, such as one that writes on a leaf whose effect is `read`, states an effect of its own. `--out` writes a file of the caller's and changes no effect |
 | `permissions` | the permissions ([principals](principals.md) §3) that the leaf's calls need, and none for a leaf that asks no server |
 | `timeout_seconds` | how long the leaf may take in all, in whole seconds, across every call that it makes. A leaf past it is refused as `leaf_timed_out`. A leaf that stays states none |
 | `server` | whether the leaf asks a server (§6) |
@@ -213,12 +213,12 @@ The *tree* is the leaves of a build, in their order, and `describe` gives the wh
 | The member is | The option takes | Example |
 |---|---|---|
 | a text, a number, a word of a closed set | the value as it is | `--key o1` |
-| a list | the option once for each item | `--status failed --status stopped` |
+| a list | the option once for each item | `--status failed --status cancelled` |
 | an object | JSON text; or `@<path>`, to read it from a file; or `@-`, to read it from standard input | `--event @event.json`, `--labels '{"lead":"l1"}'` |
 
-No leaf has an option that its call lacks, but `--server`, `--space`, `--out`, `--human`, `--help` and `--yes`. A leaf that answers a list takes `--limit` and `--after` (§10).
+No leaf that makes one call has an option that its call lacks, but `--server`, `--space`, `--out`, `--human`, `--help` and `--yes`. A leaf that composes, and one that asks no server, states its own arguments: in its row, or on the page that states it. A leaf that answers a list takes `--limit` and `--after` (§10).
 
-**A revision is written in one word,** `<workflow>@<digest>`, wherever a leaf takes one.
+**A revision is written in one word,** `<workflow>@<digest>`, where a leaf takes one as a word of its own: the argument of `releases revision`, and `--revision` of `releases plan` and `releases deploy`, each of which gives the call one item of `workflows` with `name` and `revision` (API §7.2). A call's member `revision` is the digest, as the call takes it beside its `workflow`: `runs find --workflow refunds --revision sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08`.
 
 The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w** `write`, **d** `destructive`; and "stays" marks a leaf that stays (§1).
 
@@ -229,7 +229,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `check` | checks a document where it is | [document](document.md) §7 | r |
 | `test` | rehearses scenarios where they are, each against the document that it names | [scenario](scenario.md) | r |
 
-*A reader or an operator of a space. Each asks a server, and makes the call of the [API](api.md) §7 that it names.*
+*A reader or an operator of a space. Each asks a server, and makes the call of the [API](api.md) §7 that it names; `runs wait`, `releases plan` and `releases deploy` compose, as their rows say.*
 
 | Leaf | Call | Effect |
 |---|---|---|
@@ -244,8 +244,8 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `runs label <run>` | `label` | w |
 | `runs delete <run>` | `delete` | d |
 | `runs workers` | `workers` | r |
-| `releases plan <folder>` | `plan`, with the folder's documents checked and its scenarios rehearsed as `check` and `test` do, as its evidence | r |
-| `releases deploy [<folder>]` | `deploy`, with the evidence that `releases plan` composes. `--evidence @<file>` gives the evidence in place of it, and `--revision <workflow>@<digest>`, once for each workflow, names a revision of the workflow in place of a document | w |
+| `releases plan [<folder>]` | `plan`, with the folder's documents checked and its scenarios rehearsed as `check` and `test` do, as its evidence. `--revision <workflow>@<digest>`, once for each workflow, names a revision of the workflow in place of a document. A plan that holds `changes` is the result. One that holds `refusal` is a refusal, as `releases deploy` of the same would get it: `deployment_refused`, with its `stage` and `reasons` (API §7.2) | r |
+| `releases deploy [<folder>]` | `deploy`, with the evidence that `releases plan` composes. `--evidence @<file>` gives the evidence in place of it, and `--revision <workflow>@<digest>`, as `releases plan` takes it | w |
 | `releases deployments` | `deployments` | r |
 | `releases deployment <number>` | `deployment` | r |
 | `releases workflows` | `workflows` | r |
@@ -368,7 +368,7 @@ Each law names what holds it.
 |---|---|---|
 | F1 | **One line, or a leaf's events.** Every invocation that asks for the line (§9) is answered with exactly one line of the form of §2 on standard output, or, from a leaf that stays, with the events of §1 item 5, each within the bounds of §10, and exits as §4 says: an invocation of a leaf, one that names no leaf, one with an option or a variable that is not understood, and one whose server does not answer. The one exception is a line that the system refuses to take (§4) | the command line's census, which runs every leaf of the tree and provokes every reason that each leaf lists, and reads standard output and the exit |
 | F2 | **A problem is carried whole.** A server's problem reaches the line with its class, its reason, its details and its fix as the server gave them, but for details that are cut to the bound (§10) | the census, with a server planted to answer each reason of the API's list |
-| F3 | **A leaf says what it is.** Every leaf's description is of the form of §7, its examples run as they are written, its result passes the schema that it states, as do a part of it and the file that `--out` writes, and the reasons that it lists are those that an invocation of it meets | the census, each of whose checks finds a leaf that was planted wrong |
+| F3 | **A leaf says what it is.** Every leaf's description is of the form of §7, each of its examples is taken as it is written and answered by the leaf, a `destructive` leaf's as `unconfirmed`, its result passes the schema that it states, as do a part of it and the file that `--out` writes, and the reasons that it lists are those that an invocation of it meets | the census, each of whose checks finds a leaf that was planted wrong |
 | F4 | **No credential among an invocation's words, and none in a line.** No leaf takes a credential as an argument, and no line, no rendering and nothing on standard error holds the credential that the program reads (§6), or what a file holds that a setting of a server names for a secret, such as `store.password_file` and `client_secret_file` ([settings](settings.md) §2, §3) | the census, with a planted credential in the variable and in the file, and a planted secret in each file that a setting names for one, which reads every line, every rendering and standard error for each |
 
 **The census's checks.** Beside the laws, the census holds these. Each is proved by a leaf planted wrong, and the census keeps no list of cases that it lets pass.
@@ -376,14 +376,14 @@ Each law names what holds it.
 | Check | What fails it |
 |---|---|
 | **parity** | a call or a route of the [API](api.md) page that no leaf names and that the list below does not hold; a leaf that names a call that the page lacks; an option of a leaf that makes one call that is no member of the call, or a member that the leaf cannot give (§8) |
-| **next actions after success** | a result that names a run, a deployment or a file, with no next action that reads it (§2) |
+| **next actions after success** | a result that names a run or a deployment, with no next action that reads it (§2) |
 | **next actions run** | a next action that the reader of words refuses, or that names an option that its leaf lacks (§5) |
 | **lists are bounded** | a leaf that answers a list and takes no `--limit` (§10) |
 | **told apart** | two leaves whose descriptions are the same but for their paths; a description that is not one sentence (§7) |
 | **permissions** | a leaf whose `permissions` are not those that the API page states for its calls; a permission that the principals page lacks (§7) |
 | **closed input** | a leaf that waits when standard input is closed and no terminal is there (§1) |
 | **budgets** | more first words or leaves than §8 bounds; a leaf's description longer than 200 characters; a line past its bound (§10) |
-| **confirming is deliberate** | a refusal for want of `--yes` with a next action that holds `--yes` (§7) |
+| **confirming is deliberate** | a next action that holds `--yes` (§2) |
 | **effects are declared** | an option that writes, on a leaf whose effect is `read`, and that states no effect of its own (§7) |
 | **reading contract** | a leaf that counts or reads a window whose result lacks `as_of`, `n`, the window or where its number came from; a missing value answered as zero; a result that holds a run's content without `untrusted` (§11) |
 
