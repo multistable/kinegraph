@@ -207,7 +207,7 @@ struct Written<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     result: Option<&'static str>,
     /// Invocations that the leaf takes as they are written.
-    #[schemars(length(max = 3))]
+    #[schemars(length(max = EXAMPLES))]
     examples: &'a [String],
     /// What the leaf does to what it works on.
     effect: Effect,
