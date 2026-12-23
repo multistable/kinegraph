@@ -31,13 +31,14 @@ pub(crate) const REFUSED_FOR_FORM: [&str; 15] = [
     "2026-12-21T09:30:00Z\n",
 ];
 
-/// Texts in an instant's form that name no instant: the 30th of February, the 29th of February of 2026, month 13, hour 24, minute 60, and the leap second `23:59:60`.
-pub(crate) const REFUSED_FOR_CALENDAR: [&str; 6] = [
+/// Texts in an instant's form that name no instant: the 30th of February, the 29th of February of 2026, month 13, hour 24, minute 60, second 60 at `09:30`, and the leap second `23:59:60`.
+pub(crate) const REFUSED_FOR_CALENDAR: [&str; 7] = [
     "2026-02-30T09:30:00Z",
     "2026-02-29T09:30:00Z",
     "2026-13-01T09:30:00Z",
     "2026-12-21T24:00:00Z",
     "2026-12-21T09:60:00Z",
+    "2026-12-21T09:30:60Z",
     "2026-12-31T23:59:60Z",
 ];
 
