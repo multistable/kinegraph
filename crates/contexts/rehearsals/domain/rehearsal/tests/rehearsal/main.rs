@@ -38,6 +38,8 @@ mod reader {
 mod rehearse {
     mod aids;
     mod answers;
+    mod documents;
+    mod expect;
     mod laws;
     mod stops;
 }
