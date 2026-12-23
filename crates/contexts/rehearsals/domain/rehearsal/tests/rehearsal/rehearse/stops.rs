@@ -7,9 +7,7 @@ use kinegraph_runs::{StartStep, Status};
 use machine::NotCarriedOut;
 use serde_json::json;
 
-use super::aids::{
-    Example, Guarded, START, fitted_to, record_of, rehearsed, scenario, thin, tokens, waits,
-};
+use super::aids::{START, fitted, record_of, rehearsed, tokens};
 use crate::pointer;
 
 /// A run that ends is rehearsed to its end, as the run that scenario §1 states: the id `rehearsal`, the revision that its document and its manifests make, `rehearsal` as who started it, the instant at which the scenario starts it, and the clock moved to each instant at which something is due, so a wait of 30 days passes in one move (scenario §1, §4, §6).
@@ -21,15 +19,15 @@ use crate::pointer;
 /// - the run completed 30 days after it started, with its output, and its tokens are the start's, the transform's, the switch's on `small` and the wait's, in that order.
 #[test]
 fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
-    for (at, ended) in [
-        (None, "2000-01-31T00:00:00Z"),
-        (Some("2026-12-21T09:30:00+00:00"), "2027-01-20T09:30:00Z"),
+    for (name, started, ended) in [
+        ("small", START, "2000-01-31T00:00:00Z"),
+        (
+            "small, at an instant",
+            "2026-12-21T09:30:00Z",
+            "2027-01-20T09:30:00Z",
+        ),
     ] {
-        let mut more = json!({"event": {"cents": 5}});
-        if let (Some(fields), Some(at)) = (more.as_object_mut(), at) {
-            fields.insert("at".to_owned(), json!(at));
-        }
-        let fitted = fitted_to(&thin(), Example::None, &scenario(&more));
+        let fitted = fitted(name);
         let rehearsed = rehearse(&fitted).unwrap();
         let Rehearsed::Ended {
             scenario: _,
@@ -41,7 +39,6 @@ fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
         };
         assert_eq!(differences.as_slice(), []);
         let record = record_of(&rehearsed);
-        let started = at.map_or(START, |_| "2026-12-21T09:30:00Z");
         assert_eq!(
             [
                 &record["run"]["run"],
@@ -89,7 +86,7 @@ fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
 /// - the rehearsal stops as `refused` at `input`, with no difference.
 #[test]
 fn a_start_that_is_refused_is_rehearsed_as_refused() {
-    let rehearsed = rehearsed(&json!({"expect": {"status": "completed"}}));
+    let rehearsed = rehearsed("no event, expecting completed").unwrap();
     let Rehearsed::Refused {
         scenario: _,
         refusal,
@@ -120,7 +117,7 @@ fn a_status_that_is_not_the_one_expected_is_a_difference() {
         ),
         ("completed", Vec::new()),
     ] {
-        let rehearsed = rehearsed(&json!({"event": {"cents": 5}, "expect": {"status": expected}}));
+        let rehearsed = rehearsed(&format!("small, expecting {expected}")).unwrap();
         let Rehearsed::Ended {
             scenario: _,
             record: _,
@@ -142,15 +139,8 @@ fn a_status_that_is_not_the_one_expected_is_a_difference() {
 /// - the second is rehearsed, and stops as `ended`.
 #[test]
 fn what_this_build_does_not_carry_out_is_answered_whole() {
-    let fitted = fitted_to(
-        &waits(60, 60, Guarded::Yes),
-        Example::None,
-        &scenario(&json!({
-            "arrivals": [{"stop": {}}, {"after_seconds": 5, "stop": {}}],
-            "expect": {"tokens": [{"node": "a"}]}
-        })),
-    );
-    let Err(NotRehearsed::NotCarriedOut(things)) = rehearse(&fitted) else {
+    let Err(NotRehearsed::NotCarriedOut(things)) = rehearsed("a guard, two arrivals and a token")
+    else {
         panic!("rehearsed");
     };
     let arrival = |at: &str| Uncarried::Arrival { at: pointer(at) };
@@ -174,13 +164,8 @@ fn what_this_build_does_not_carry_out_is_answered_whole() {
             ][..]
         )
     );
-    let none = fitted_to(
-        &waits(60, 60, Guarded::No),
-        Example::None,
-        &scenario(&json!({"expect": {"tokens": []}})),
-    );
     assert!(matches!(
-        rehearse(&none),
+        rehearsed("no token expected"),
         Ok(Rehearsed::Ended {
             scenario: _,
             record: _,

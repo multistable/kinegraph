@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the rehearsal's tests rehearse: the thin workflow and a document of two waits, the manifest of `shop.refund` with an example or none, a scenario of either, and readers of what a rehearsal gives.
+//! What the rehearsal's tests rehearse: the scenarios of the suite, each once and by its name, of the thin workflow or a document of two waits, beside the manifest of `shop.refund` with an example or none; and readers of what a rehearsal gives.
 
-use kinegraph_rehearsal::{NotRead, rehearse};
+use kinegraph_rehearsal::{NotRead, NotRehearsed, rehearse};
 use kinegraph_rehearsals::Rehearsed;
 use serde_json::{Value, json};
 
@@ -10,9 +10,169 @@ use crate::{Beside, Fitted, fit, read};
 /// The instant at which a run starts where a scenario names none (scenario §1).
 pub(super) const START: &str = "2000-01-01T00:00:00Z";
 
+/// One scenario that the rehearsal's tests rehearse: the name by which a test takes it, its document, whether the manifest of `shop.refund` beside it holds an example, and the scenario's own members.
+pub(super) struct Rehearsal {
+    /// The name by which a test takes it.
+    pub(super) name: &'static str,
+    /// Its document.
+    document: Document,
+    /// Whether the manifest of `shop.refund` beside it holds an example.
+    example: Example,
+    /// The scenario's own members, beside its name and its document.
+    more: Value,
+}
+
+impl Rehearsal {
+    /// Returns the scenario read and fitted to its document.
+    #[cfg(test)]
+    pub(super) fn fitted(&self) -> Fitted {
+        let document = match self.document {
+            Document::Thin => thin(),
+            Document::Waits(a_seconds, b_seconds, guarded) => waits(a_seconds, b_seconds, guarded),
+        };
+        fitted_to(&document, self.example, &scenario(&self.more))
+    }
+}
+
+/// A document that the rehearsal's tests rehearse.
+#[derive(Clone, Copy)]
+enum Document {
+    /// The thin workflow ([`thin`]).
+    Thin,
+    /// A start and two waits after it ([`waits`]).
+    Waits(u32, u32, Guarded),
+}
+
+/// Returns every scenario that the rehearsal's tests rehearse, each once.
+#[cfg(test)]
+pub(super) fn suite() -> Vec<Rehearsal> {
+    let thin = |name, example, more| Rehearsal {
+        name,
+        document: Document::Thin,
+        example,
+        more,
+    };
+    let waits = |name, a_seconds, b_seconds, guarded, more| Rehearsal {
+        name,
+        document: Document::Waits(a_seconds, b_seconds, guarded),
+        example: Example::None,
+        more,
+    };
+    let refund = |name, stand_in| {
+        thin(
+            name,
+            Example::None,
+            json!({"event": {"cents": 500}, "stand_ins": {"refund": stand_in}}),
+        )
+    };
+    vec![
+        thin("small", Example::None, json!({"event": {"cents": 5}})),
+        thin(
+            "small, at an instant",
+            Example::None,
+            json!({"at": "2026-12-21T09:30:00+00:00", "event": {"cents": 5}}),
+        ),
+        thin(
+            "small, expecting completed",
+            Example::None,
+            json!({"event": {"cents": 5}, "expect": {"status": "completed"}}),
+        ),
+        thin(
+            "small, expecting failed",
+            Example::None,
+            json!({"event": {"cents": 5}, "expect": {"status": "failed"}}),
+        ),
+        thin(
+            "no event, expecting completed",
+            Example::None,
+            json!({"expect": {"status": "completed"}}),
+        ),
+        refund(
+            "busy, then an output",
+            json!({"attempts": [busy(), {"output": {"refund_id": "r1"}}]}),
+        ),
+        refund(
+            "refused, then busy",
+            json!({"attempts": [refused(), busy()]}),
+        ),
+        refund("an error that the engine makes", json!({"error": made()})),
+        thin(
+            "big, with an example, expecting failed",
+            Example::Given,
+            json!({"event": {"cents": 500}, "expect": {"status": "failed"}}),
+        ),
+        thin(
+            "big, with no example, expecting failed",
+            Example::None,
+            json!({"event": {"cents": 500}, "expect": {"status": "failed"}}),
+        ),
+        waits("b sooner", 60, 30, Guarded::No, json!({})),
+        waits("both at one instant", 60, 60, Guarded::No, json!({})),
+        waits(
+            "a guard, two arrivals and a token",
+            60,
+            60,
+            Guarded::Yes,
+            json!({
+                "arrivals": [{"stop": {}}, {"after_seconds": 5, "stop": {}}],
+                "expect": {"tokens": [{"node": "a"}]}
+            }),
+        ),
+        waits(
+            "no token expected",
+            60,
+            60,
+            Guarded::No,
+            json!({"expect": {"tokens": []}}),
+        ),
+    ]
+}
+
+/// Returns the scenario of the suite named `name`, fitted to its document.
+#[cfg(test)]
+pub(super) fn fitted(name: &str) -> Fitted {
+    let suite = suite();
+    let found = suite.iter().find(|rehearsal| rehearsal.name == name);
+    found.unwrap().fitted()
+}
+
+/// Returns what rehearsing the scenario of the suite named `name` gives.
+#[cfg(test)]
+pub(super) fn rehearsed(name: &str) -> Result<Rehearsed, NotRehearsed> {
+    rehearse(&fitted(name))
+}
+
+/// Returns the stand-in's answer `shop.busy`, which says that another attempt could help.
+#[cfg(test)]
+pub(super) fn busy() -> Value {
+    json!({"error": {"type": "shop.busy", "message": "The desk is closed.", "retryable": true}})
+}
+
+/// Returns the stand-in's answer `shop.refused`, with its reason, which says that another attempt could help.
+#[cfg(test)]
+pub(super) fn refused() -> Value {
+    json!({"error": {
+        "type": "shop.refused",
+        "message": "The desk refused the refund.",
+        "retryable": true,
+        "details": {"reason": "late"}
+    }})
+}
+
+/// Returns the error `failure.violated`, of a type with which the engine fails an attempt, whose details are a violation, saying that no other attempt could help.
+#[cfg(test)]
+pub(super) fn made() -> Value {
+    json!({
+        "type": "failure.violated",
+        "message": "m",
+        "retryable": false,
+        "details": {"at": "/a", "expected": "a text", "found": "number"}
+    })
+}
+
 /// Returns the manifest of the effect `shop.refund`, as the reader's tests have it, with its retry, 3 attempts and a first wait of 1.5 seconds that doubles, and with an example whose output holds the `refund_id` `r0` where `example` says so.
 #[cfg(test)]
-pub(super) fn refund(example: Example) -> Value {
+fn refund(example: Example) -> Value {
     let mut manifest = crate::refund();
     if let Some(fields) = manifest.as_object_mut() {
         fields.insert(
@@ -31,7 +191,7 @@ pub(super) fn refund(example: Example) -> Value {
 
 /// Returns the text of the document `thin`, the thin workflow: a start; a transform `shape` that reads the input's `cents`; a switch `route` that makes `big` active where they are more than 100, and else its default `small`; the effect `refund` of `shop.refund@1` on `big`; and the wait `pause` of 30 days on `small`. The run's output is `{"done": true}`, and its input holds `cents`.
 #[cfg(test)]
-pub(super) fn thin() -> String {
+fn thin() -> String {
     json!({
         "kinegraph": 1,
         "name": "thin",
@@ -59,7 +219,7 @@ pub(super) fn thin() -> String {
 
 /// Returns the text of a document of a start and two waits after it, `a` of `a_seconds` and `b` of `b_seconds`, in that order, the edge from the start to `b` holding a guard where `guarded` says so, and the output `{"done": true}`.
 #[cfg(test)]
-pub(super) fn waits(a_seconds: u32, b_seconds: u32, guarded: Guarded) -> String {
+fn waits(a_seconds: u32, b_seconds: u32, guarded: Guarded) -> String {
     let mut to_b = json!({"from": "start", "to": "b"});
     if let (Guarded::Yes, Some(edge)) = (guarded, to_b.as_object_mut()) {
         edge.insert("when".to_owned(), json!({"$expr": "true"}));
@@ -81,7 +241,7 @@ pub(super) fn waits(a_seconds: u32, b_seconds: u32, guarded: Guarded) -> String 
 
 /// Whether the manifest of `shop.refund` holds an example.
 #[derive(Clone, Copy)]
-pub(super) enum Example {
+enum Example {
     /// It holds one, whose output holds the `refund_id` `r0`.
     Given,
     /// It holds none.
@@ -90,7 +250,7 @@ pub(super) enum Example {
 
 /// Whether the edge from the start to `b` of [`waits`] holds a guard.
 #[derive(Clone, Copy)]
-pub(super) enum Guarded {
+enum Guarded {
     /// It holds the guard `true`.
     Yes,
     /// It holds none.
@@ -99,7 +259,7 @@ pub(super) enum Guarded {
 
 /// Returns a scenario named `a rehearsal` of the document at `returns.json`, with `more`'s members beside its own.
 #[cfg(test)]
-pub(super) fn scenario(more: &Value) -> Value {
+fn scenario(more: &Value) -> Value {
     let mut scenario = json!({"scenario": 1, "name": "a rehearsal", "document": "returns.json"});
     if let (Some(fields), Some(more)) = (scenario.as_object_mut(), more.as_object()) {
         fields.extend(more.clone());
@@ -109,7 +269,7 @@ pub(super) fn scenario(more: &Value) -> Value {
 
 /// Returns `scenario` read and fitted to `document`, beside a lock file that holds `shop.refund`'s manifest, with an example where `example` says so.
 #[cfg(test)]
-pub(super) fn fitted_to(document: &str, example: Example, scenario: &Value) -> Fitted {
+fn fitted_to(document: &str, example: Example, scenario: &Value) -> Fitted {
     let lock_file = json!({"lock": 1, "kinds": [refund(example)]}).to_string();
     let fitted: Result<Fitted, NotRead> = read(&scenario.to_string()).and_then(|read| {
         fit(
@@ -121,12 +281,6 @@ pub(super) fn fitted_to(document: &str, example: Example, scenario: &Value) -> F
         )
     });
     fitted.unwrap()
-}
-
-/// Returns what rehearsing `more`, a scenario of `thin`, beside the lock file with no example, gives.
-#[cfg(test)]
-pub(super) fn rehearsed(more: &Value) -> Rehearsed {
-    rehearse(&fitted_to(&thin(), Example::None, &scenario(more))).unwrap()
 }
 
 /// Returns the record of a rehearsal that stopped as `ended` or `unanswered`, as a value.
