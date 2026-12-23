@@ -100,6 +100,18 @@ pub enum AnotherAttempt {
     AsTheFailureSaid,
 }
 
+impl AnotherAttempt {
+    /// Returns what a failure of an error type of this row says in `retryable`: true where another attempt may be made, false where none is made, and none where the row leaves it to the failure.
+    #[must_use]
+    pub const fn retryable(self) -> Option<bool> {
+        match self {
+            Self::Allowed => Some(true),
+            Self::NotAllowed => Some(false),
+            Self::AsTheFailureSaid => None,
+        }
+    }
+}
+
 impl EngineErrorType {
     /// Returns the engine's error type that `error_type` names, or none where it is not one of them, as a kind's own is not.
     ///
@@ -263,10 +275,10 @@ impl ErrorType {
     /// ```
     #[must_use]
     pub fn fails_an_attempt(&self) -> FailsAnAttempt {
-        let Some(made) = EngineErrorType::of(self) else {
+        let Some(engine_type) = EngineErrorType::of(self) else {
             return FailsAnAttempt::OfAKindThatStatesIt;
         };
-        match made {
+        match engine_type {
             EngineErrorType::AttemptNoRunner | EngineErrorType::ClosingMissing => {
                 FailsAnAttempt::OfNoKind
             }
@@ -295,7 +307,7 @@ impl ErrorType {
             | EngineErrorType::RunNoOutput
             | EngineErrorType::EngineFailed
             | EngineErrorType::EngineLost
-            | EngineErrorType::SubscriptionNoResult => match made.another_attempt() {
+            | EngineErrorType::SubscriptionNoResult => match engine_type.another_attempt() {
                 Some(_) => FailsAnAttempt::OfEveryKind,
                 None => FailsAnAttempt::OfNoKind,
             },

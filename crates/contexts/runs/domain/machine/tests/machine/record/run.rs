@@ -21,7 +21,7 @@ use crate::{digest, ended, graph, settled, started, wait_timer};
 #[test]
 fn a_run_s_own_fields_are_the_state_s_with_what_the_runner_saw() {
     let graph = refunds(&json!({}));
-    let made = records(
+    let written = records(
         &graph,
         &[
             started("start", json!({})),
@@ -50,10 +50,10 @@ fn a_run_s_own_fields_are_the_state_s_with_what_the_runner_saw() {
         }],
         changed: number(1),
     };
-    let numbers: Vec<u64> = made.iter().map(|record| record.number.get()).collect();
+    let numbers: Vec<u64> = written.iter().map(|record| record.number.get()).collect();
     assert_eq!(numbers, [1, 2]);
-    assert_eq!(made[0].run, run);
-    assert_eq!(made[1].run, run);
+    assert_eq!(written[0].run, run);
+    assert_eq!(written[1].run, run);
 }
 
 /// What a run waits for is each job that is open, with whether an attempt at it is handed out, as the runner saw it, and each timer that is open, with its name and the instant at which it is due (record §2.6).
@@ -74,9 +74,9 @@ fn a_run_waits_for_each_open_job_and_timer() {
         ],
         "edges": [{"from": "start", "to": "hold"}]
     }));
-    let made = records(&wait, &[started("start", json!({}))], &seen(&[]));
+    let written = records(&wait, &[started("start", json!({}))], &seen(&[]));
     assert_eq!(
-        made[0].run.open,
+        written[0].run.open,
         [Open::Timer {
             node: Name("hold".to_owned()),
             tag: root_tag(),

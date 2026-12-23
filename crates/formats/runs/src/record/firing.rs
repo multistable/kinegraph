@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use graphs::Name;
+use own_members::own_members_only;
 
 use crate::{Error, Failure, Instant, SecretRead, Tag};
 
@@ -33,7 +34,7 @@ pub struct Firing {
 /// A firing's phase (foundations §2.3), with what the phase holds: the instants at which the firing started and settled, the ports that a firing that succeeded made active, and the error of one that failed. It is written under the member `phase`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "phase", rename_all = "snake_case")]
-#[schemars(transform = super::own_members_only)]
+#[schemars(transform = own_members_only)]
 pub enum Phase {
     /// The firing waits for its work to start.
     Pending,

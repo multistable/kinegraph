@@ -12,8 +12,11 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# graphs names a workflow, a kind and a finding of the check; own-members makes each reason of
+# a stage refuse a member that another reason states and it does not.
 [dependencies]
 graphs.workspace = true
+own-members.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true

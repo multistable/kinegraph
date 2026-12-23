@@ -4,7 +4,7 @@ What a read of a change to this repository reports, by a person or an agent. Eve
 
 ## What a read takes in
 
-The change, the tree, git's history and the pull request: its description, its commits, its checks and its threads. Nothing else. The rules are in [`AGENTS.md`](AGENTS.md), the hub nearest each changed file, and the two skills under `.agents/skills/`.
+The change, the tree, git's history and the pull request: its description, its commits, its checks and its threads. Nothing else. The rules are in [`AGENTS.md`](AGENTS.md), the hub nearest each changed file, and the skills under `.agents/skills/`.
 
 ## What a finding is
 

@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A row that this adapter could not have written, as another tool may write one, is answered as unavailable, and never panics the adapter.
+//! What the database holds and the adapter cannot read back as it was kept is answered as unreadable, and never panics the adapter: a row that this adapter could not have written, as another tool may write one, a table or a column that is gone, a damaged page, and a file that is no database.
 
+use std::collections::BTreeSet;
+use std::fs;
 use std::num::NonZeroU8;
 
 use access::Space;
 use at_once::at_once;
 use deployed_spaces::DeployedSpaces;
-use kept_deployments::{KeptDeployments, NotKept, Unavailable};
+use graphs::WorkflowName;
+use kept_deployments::{KeptDeployments, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
 
-use crate::files::{PATIENT, connection, database, over, revision};
+use crate::files::{connection, database, over, revision};
+use crate::shared::PATIENT;
 
 /// What one call answered, written so that the answers of every call compare as one.
 #[derive(Debug, PartialEq, Eq)]
@@ -18,9 +22,11 @@ enum Answer {
     Answered,
     /// It answered that it is unavailable.
     Unavailable,
+    /// It answered that what it keeps cannot be read.
+    Unreadable,
 }
 
-/// Returns how `answer` reads: [`Answer::Answered`] or [`Answer::Unavailable`], whichever port's it is.
+/// Returns how `answer` reads: [`Answer::Answered`], [`Answer::Unavailable`] or [`Answer::Unreadable`], whichever port's it is.
 fn answered<T, E: Into<Answer>>(answer: Option<Result<T, E>>) -> Answer {
     match answer.unwrap() {
         Ok(_) => Answer::Answered,
@@ -28,9 +34,12 @@ fn answered<T, E: Into<Answer>>(answer: Option<Result<T, E>>) -> Answer {
     }
 }
 
-impl From<Unavailable> for Answer {
-    fn from(Unavailable: Unavailable) -> Self {
-        Self::Unavailable
+impl From<NotRead> for Answer {
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
+        }
     }
 }
 
@@ -44,13 +53,14 @@ impl From<NotKept> for Answer {
     fn from(not_kept: NotKept) -> Self {
         match not_kept {
             NotKept::Unavailable => Self::Unavailable,
+            NotKept::Unreadable => Self::Unreadable,
             NotKept::Moved => Self::Answered,
         }
     }
 }
 
-/// Returns what the adapter answers, on a database in which one deployment of `orders` was kept in `shop` and `written` was then run by another tool: what is live, the workflows, the spaces, and a keep over the deployment kept.
-fn answers_after(name: &str, written: &str) -> [Answer; 4] {
+/// Returns what the adapter answers, on a database in which one deployment of `orders` was kept in `shop` and `written` was then run by another tool: what is live, the revision kept, the workflows, the spaces, and a keep over the deployment kept.
+fn answers_after(name: &str, written: &str) -> [Answer; 5] {
     let path = database(name);
     let tables = Tables::new(connection(&path, PATIENT));
     let space: Space = "shop".parse().unwrap();
@@ -59,72 +69,260 @@ fn answers_after(name: &str, written: &str) -> [Answer; 4] {
         .unwrap()
         .unwrap();
     connection(&path, PATIENT).execute_batch(written).unwrap();
+    let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
     [
         answered(at_once(tables.live(&space))),
+        answered(at_once(tables.revisions(&space, &asked))),
         answered(at_once(tables.workflows(&space, None, NonZeroU8::MAX))),
         answered(at_once(tables.spaces())),
         answered(at_once(tables.keep(&space, &over(1, &[])))),
     ]
 }
 
-/// A row that no deployment writes is answered as unavailable by each call that reads it, and by none other.
+/// A row that no deployment writes is answered as unreadable by each call of the port that reads it, as unavailable by access's port, which tells no such row apart, and by no other call.
 ///
-/// Scenario: on seven databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a digest of a live revision not written as deployments §1 writes one; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the workflows, the spaces, and to keep a deployment over the one kept.
+/// Scenario: on ten databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a value of another type than its column's, a workflow's name that is a BLOB in a table of live revisions made again with no types; a table of live revisions made again without its column of digests; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
-/// - the text that is not UTF-8: what is live is unavailable;
-/// - the digest: what is live and the workflows are unavailable;
+/// - the text that is not UTF-8: what is live and the revision are unreadable;
+/// - the BLOB: what is live and the workflows are unreadable;
+/// - the column that is gone: what is live and the workflows are unreadable;
+/// - the digest: what is live and the workflows are unreadable;
+/// - the live revision of no revision kept: what is live is unreadable, since it cannot give it, and the workflows list it as it stands, since they read its name and its digest alone;
 /// - the space's name: the spaces are unavailable;
-/// - the number: what is live and the keep are unavailable;
-/// - the workflow's name: what is live and the workflows are unavailable;
-/// - each of the manifests' places: what is live is unavailable;
+/// - the number: what is live and the keep are unreadable;
+/// - the workflow's name: what is live and the workflows are unreadable;
+/// - each of the manifests' places: what is live and the revision are unreadable;
 /// - every other call answers, and none panics.
 #[test]
-fn a_row_that_the_adapter_cannot_read_is_answered_as_unavailable() {
-    use Answer::{Answered as Read, Unavailable as Not};
+fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
+    use Answer::{Answered as Read, Unavailable, Unreadable as Not};
     let cases = [
         (
             "not-utf-8",
             "UPDATE releases_revisions SET document = CAST(x'ff' AS TEXT);",
-            [Not, Read, Read, Read],
+            [Not, Not, Read, Read, Read],
+        ),
+        (
+            "blob",
+            "DROP TABLE releases_live; CREATE TABLE releases_live (space, workflow, digest);
+             INSERT INTO releases_live VALUES ('shop', x'ff00', 'sha256:0101010101010101010101010101010101010101010101010101010101010101');",
+            [Not, Read, Not, Read, Read],
+        ),
+        (
+            "column",
+            "PRAGMA foreign_keys = OFF; DROP TABLE releases_live;
+             CREATE TABLE releases_live (space TEXT NOT NULL, workflow TEXT NOT NULL, PRIMARY KEY (space, workflow)) STRICT;
+             INSERT INTO releases_live VALUES ('shop', 'orders');",
+            [Not, Read, Not, Read, Read],
         ),
         (
             "digest",
             "PRAGMA ignore_check_constraints = ON; PRAGMA foreign_keys = OFF;
              UPDATE releases_live SET digest = 'sha256:none';",
-            [Not, Not, Read, Read],
+            [Not, Read, Not, Read, Read],
+        ),
+        (
+            "live-of-none",
+            "PRAGMA foreign_keys = OFF;
+             UPDATE releases_live SET digest = 'sha256:2222222222222222222222222222222222222222222222222222222222222222';",
+            [Not, Read, Read, Read, Read],
         ),
         (
             "space",
             "INSERT INTO releases_deployments (space, number) VALUES ('Not A Space', 1);",
-            [Read, Read, Not, Read],
+            [Read, Read, Read, Unavailable, Read],
         ),
         (
             "number",
             "PRAGMA ignore_check_constraints = ON;
              INSERT INTO releases_deployments (space, number) VALUES ('shop', 4294967296);",
-            [Not, Read, Read, Not],
+            [Not, Read, Read, Read, Not],
         ),
         (
             "workflow",
             "INSERT INTO releases_revisions VALUES ('shop', 'Orders Two!', 'sha256:2222222222222222222222222222222222222222222222222222222222222222', '{}');
              INSERT INTO releases_live VALUES ('shop', 'Orders Two!', 'sha256:2222222222222222222222222222222222222222222222222222222222222222');",
-            [Not, Not, Read, Read],
+            [Not, Read, Not, Read, Read],
         ),
         (
             "gap",
             "INSERT INTO releases_manifests VALUES ('shop', 'orders', 'sha256:0101010101010101010101010101010101010101010101010101010101010101', 5, '{}');",
-            [Not, Read, Read, Read],
+            [Not, Not, Read, Read, Read],
         ),
         (
             "first-gone",
             "INSERT INTO releases_manifests VALUES ('shop', 'orders', 'sha256:0101010101010101010101010101010101010101010101010101010101010101', 1, '{}');
              DELETE FROM releases_manifests WHERE place = 0;",
-            [Not, Read, Read, Read],
+            [Not, Not, Read, Read, Read],
         ),
     ];
 
     for (name, written, expected) in cases {
         assert_eq!(answers_after(name, written), expected, "{name}");
     }
+}
+
+/// A call over a column that is gone answers that what is kept cannot be read the first time and each time after, from an adapter that was open before the column went.
+///
+/// Scenario: an adapter keeps one deployment of `orders` in `shop`; another tool makes the table of live revisions again without its column of digests, and writes `orders` in it again; the adapter, open throughout, is asked for the space's workflows twice in a row.
+///
+/// Expected behavior:
+/// - each answer is that what is kept cannot be read: the first, which meets the column gone as SQLite makes its statement again at a step, and the second, which meets it as the statement is made.
+#[test]
+fn a_column_that_is_gone_is_unreadable_each_time_it_is_asked() {
+    let path = database("column-gone");
+    let tables = Tables::new(connection(&path, PATIENT));
+    let space: Space = "shop".parse().unwrap();
+    at_once(tables.keep(&space, &over(0, &[&revision("orders", 1, "{}", &["{}"])])))
+        .unwrap()
+        .unwrap();
+    connection(&path, PATIENT)
+        .execute_batch(
+            "PRAGMA foreign_keys = OFF; DROP TABLE releases_live;
+             CREATE TABLE releases_live (space TEXT NOT NULL, workflow TEXT NOT NULL, PRIMARY KEY (space, workflow)) STRICT;
+             INSERT INTO releases_live VALUES ('shop', 'orders');",
+        )
+        .unwrap();
+
+    let first = at_once(tables.workflows(&space, None, NonZeroU8::MAX));
+    let second = at_once(tables.workflows(&space, None, NonZeroU8::MAX));
+
+    assert_eq!(
+        (first, second),
+        (
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(NotRead::Unreadable))
+        )
+    );
+}
+
+/// Each call over a table that another tool dropped answers that what is kept cannot be read, and access's port that the spaces are unavailable.
+///
+/// Scenario: on a new database, another connection drops releases' four tables, and the adapter is asked what is live, a revision, the workflows and the spaces, and to keep a deployment.
+///
+/// Expected behavior:
+/// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
+/// - the spaces are unavailable.
+#[test]
+fn each_call_over_a_table_that_is_gone_is_unreadable() {
+    let path = database("dropped");
+    let tables = Tables::new(connection(&path, PATIENT));
+    connection(&path, PATIENT)
+        .execute_batch(
+            "DROP TABLE releases_live; DROP TABLE releases_manifests;
+             DROP TABLE releases_revisions; DROP TABLE releases_deployments;",
+        )
+        .unwrap();
+    let space: Space = "shop".parse().unwrap();
+    let made = revision("orders", 1, "{}", &[]);
+    let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
+    let after = WorkflowName("orders".to_owned());
+
+    assert_eq!(
+        (
+            at_once(tables.live(&space)),
+            at_once(tables.revisions(&space, &asked)),
+            at_once(tables.workflows(&space, Some(&after), NonZeroU8::MAX)),
+            at_once(tables.spaces()),
+            at_once(tables.keep(&space, &over(0, &[&made]))),
+        ),
+        (
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(deployed_spaces::Unavailable)),
+            Some(Err(NotKept::Unreadable)),
+        )
+    );
+}
+
+/// Each call over a database whose pages past the first are damaged answers that what is kept cannot be read, and access's port that the spaces are unavailable.
+///
+/// Scenario: a database keeps one deployment, and every connection to it is closed, so that no write-ahead log is left; every byte past its first page of 4096 bytes is overwritten with `0xff`; then an adapter is opened on it and asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
+///
+/// Expected behavior:
+/// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
+/// - the spaces are unavailable.
+#[test]
+fn each_call_over_a_damaged_page_is_unreadable() {
+    let path = database("damaged");
+    let space: Space = "shop".parse().unwrap();
+    let made = revision("orders", 1, "{}", &["{}"]);
+    {
+        let tables = Tables::new(connection(&path, PATIENT));
+        at_once(tables.keep(&space, &over(0, &[&made])))
+            .unwrap()
+            .unwrap();
+    }
+    assert!(!path.with_extension("db-wal").exists());
+    let mut file = fs::read(&path).unwrap();
+    assert!(file.len() > 4096, "{} bytes", file.len());
+    for byte in file.iter_mut().skip(4096) {
+        *byte = 0xff;
+    }
+    fs::write(&path, file).unwrap();
+    let tables = Tables::new(connection(&path, PATIENT));
+    let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
+
+    assert_eq!(
+        (
+            at_once(tables.live(&space)),
+            at_once(tables.revisions(&space, &asked)),
+            at_once(tables.workflows(&space, None, NonZeroU8::MAX)),
+            at_once(tables.spaces()),
+            at_once(tables.keep(&space, &over(1, &[]))),
+        ),
+        (
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(deployed_spaces::Unavailable)),
+            Some(Err(NotKept::Unreadable)),
+        )
+    );
+}
+
+/// Each call over a file that is no database answers that what is kept cannot be read, and access's port that the spaces are unavailable.
+///
+/// Scenario: an adapter keeps one deployment; another connection moves the write-ahead log into the file and empties it, so that the adapter reads the file itself; the file's first 100 bytes, its header, are overwritten with 0; then the adapter, open throughout, is asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
+///
+/// Expected behavior:
+/// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
+/// - the spaces are unavailable.
+#[test]
+fn each_call_over_a_file_that_is_no_database_is_unreadable() {
+    let path = database("no-database");
+    let tables = Tables::new(connection(&path, PATIENT));
+    let space: Space = "shop".parse().unwrap();
+    let made = revision("orders", 1, "{}", &["{}"]);
+    at_once(tables.keep(&space, &over(0, &[&made])))
+        .unwrap()
+        .unwrap();
+    connection(&path, PATIENT)
+        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+        .unwrap();
+    let mut file = fs::read(&path).unwrap();
+    for byte in file.iter_mut().take(100) {
+        *byte = 0;
+    }
+    fs::write(&path, file).unwrap();
+    let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
+
+    assert_eq!(
+        (
+            at_once(tables.live(&space)),
+            at_once(tables.revisions(&space, &asked)),
+            at_once(tables.workflows(&space, None, NonZeroU8::MAX)),
+            at_once(tables.spaces()),
+            at_once(tables.keep(&space, &over(1, &[]))),
+        ),
+        (
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(NotRead::Unreadable)),
+            Some(Err(deployed_spaces::Unavailable)),
+            Some(Err(NotKept::Unreadable)),
+        )
+    );
 }

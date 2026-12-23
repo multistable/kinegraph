@@ -216,6 +216,40 @@ pub enum Exhausted {
     Hold,
 }
 
+impl Exhausted {
+    /// Both words of `exhausted`, in the order of document §2's row.
+    pub const ALL: [Self; 2] = [Self::Fail, Self::Hold];
+
+    /// What follows the last failed attempt where both the node and its kind's manifest leave `exhausted` out: `fail` (document §2).
+    pub const LEFT_OUT: Self = Self::Fail;
+
+    /// Returns the word, as a retry's `exhausted` writes it.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Fail => "fail",
+            Self::Hold => "hold",
+        }
+    }
+
+    /// Returns what `text` says follows the last failed attempt, or none where it is neither of the two words.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::Exhausted;
+    ///
+    /// assert_eq!(Exhausted::written("hold"), Some(Exhausted::Hold));
+    /// assert_eq!(Exhausted::written("retry"), None);
+    /// ```
+    #[must_use]
+    pub fn written(text: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|exhausted| exhausted.word() == text)
+    }
+}
+
 /// An edge: from a port of one node to another node (document §3). Its `from`, `port` and `to` name it.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]

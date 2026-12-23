@@ -76,10 +76,11 @@ pub(crate) const GIVEN_REFUSED_FOR_FORM: [&str; 12] = [
     "2026-12-21T09:30:00+00:00\n",
 ];
 
-/// Texts in a form of a given instant that name no instant: the leap second `23:59:60` under each zone, the 30th of February with a fraction that ends in `0`, and hour 24 with `+00:00`.
-pub(crate) const GIVEN_REFUSED_FOR_CALENDAR: [&str; 4] = [
+/// Texts in a form of a given instant that name no instant: the leap second `23:59:60` under each zone, the 30th of February with a fraction that ends in `0`, hour 24 with `+00:00`, and minute 60 with `+00:00`.
+pub(crate) const GIVEN_REFUSED_FOR_CALENDAR: [&str; 5] = [
     "2026-12-31T23:59:60Z",
     "2026-12-31T23:59:60+00:00",
     "2026-02-30T09:30:00.500Z",
     "2026-12-21T24:00:00+00:00",
+    "2026-12-21T09:60:00+00:00",
 ];

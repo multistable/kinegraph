@@ -12,6 +12,7 @@ mod stand_ins;
 use check::Graph;
 use graphs::Name;
 use rehearsals::{Scenario, ScenarioRefusal, Unfit};
+use runs::NotMade;
 use validator::Unread;
 
 pub use document::Beside;
@@ -33,6 +34,8 @@ pub enum Fault {
     SchemaUnread(Unread),
     /// A scenario that passes its schema was not read by its type: the reading's own words. No input is known to reach it. The schema and the type are two statements, and the type has readers of its own (of the version, a value written `null`, an instant, a name and a wait), so a change to one that the other does not follow would.
     NotReadByItsType(String),
+    /// The reader's judges and the format's disagree on an error that the engine makes: a stand-in's `error`, of a type that a failure that the engine made may name, whose details [`machine::details_violated`] passes, was refused all the same, for its type or its details, by what builds such a failure ([`runs::Made::new`]), which says why. No input is known to reach it. A kind states no type that the engine makes (manifest §7, item 11), so the machine holds such an error's details to the schema that errors §3.1 states of them, and details that pass it, none or a violation, read as a violation and are written back as they stand. `the_machine_and_a_made_failure_agree_on_its_details` holds the two judges to each other.
+    NotMade(NotMade),
 }
 
 impl NotRead {
@@ -59,10 +62,10 @@ pub struct Fitted {
 ///
 /// # Errors
 ///
-/// [`NotRead::Refused`], where the scenario does not fit its document. Nothing else: a fault of the program's own is [`read`]'s alone.
+/// [`NotRead::Refused`], where the scenario does not fit its document; and [`NotRead::Fault`], with [`Fault::NotMade`], where a stand-in's `error` meets the fault that it says, which no input is known to reach.
 pub fn fit(scenario: Scenario, beside: Beside<'_>) -> Result<Fitted, NotRead> {
     let graph = document::checked(beside).map_err(NotRead::refused)?;
-    match named::held(&scenario, &graph) {
+    match named::held(&scenario, &graph).map_err(NotRead::Fault)? {
         Ok(trigger) => Ok(Fitted {
             scenario,
             graph,

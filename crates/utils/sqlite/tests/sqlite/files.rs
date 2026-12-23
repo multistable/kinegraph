@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests share: a folder of each test's own, emptied as it starts, and the busy times that they give.
+//! What the tests of each crate that reaches SQLite share: a folder of each test's own, emptied as it starts, and the busy times that they give. It stands once, here, and the tests of `kinegraph-releases-sqlite` include it by its path.
 
 use std::fs;
 use std::path::PathBuf;
@@ -11,10 +11,10 @@ pub(crate) const PATIENT: Duration = Duration::from_secs(10);
 /// The busy time of a connection that is to find the database busy.
 pub(crate) const HASTY: Duration = Duration::from_millis(50);
 
-/// Returns a folder of the test `name`'s own, under cargo's own temporary folder, empty.
+/// Returns a folder of the test `name`'s own, under cargo's own temporary folder, in a folder of the package that the test is of, empty.
 pub(crate) fn folder(name: &str) -> PathBuf {
     let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join("sqlite")
+        .join(env!("CARGO_PKG_NAME"))
         .join(name);
     if folder.exists() {
         fs::remove_dir_all(&folder).unwrap();

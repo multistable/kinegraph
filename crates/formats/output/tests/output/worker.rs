@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::connection_texts::{admitted, refused};
 use crate::instant_texts::{ADMITTED as INSTANTS, REFUSED_FOR_CALENDAR, REFUSED_FOR_FORM};
-use crate::schemas::{complaints_at, complaints_of_at};
+use crate::schemas::{complaints_at, complaints_of_at, with};
 use crate::space_texts::{ADMITTED, REFUSED};
 use crate::worker_values::{self as calls, written};
 
@@ -110,76 +110,107 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
 #[test]
 fn a_planted_body_or_reply_is_refused() {
     let space: Space = "team-a".parse().unwrap();
-    let take = written(&calls::take());
-    let reply = written(&calls::take_reply(&space));
-    let [result, _, failure] = calls::settles().map(|settle| written(&settle));
-    let violated = written(&calls::settle_replies()[3]);
-    let both = failure["failure"].clone();
-    let go = json!({"verdict": "go"});
-    let trace = "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
-    let planted = [
-        ("Take", &take, "/kinds", Some(json!([]))),
-        ("Take", &take, "/kinds/0", Some(json!("shop.refund"))),
-        ("Take", &take, "/max_jobs", Some(json!(0))),
-        ("Take", &take, "/max_jobs", Some(json!(101))),
-        ("Take", &take, "/wait_seconds", Some(json!(61))),
-        ("Take", &take, "/protocol", Some(json!(2))),
-        ("TakeReply", &reply, "/jobs/0/attempt", Some(json!(0))),
-        ("TakeReply", &reply, "/jobs/0/space", Some(json!("Team-A"))),
-        ("TakeReply", &reply, "/jobs/1/connection", Some(json!(""))),
-        (
-            "TakeReply",
-            &reply,
-            "/jobs/1/connection",
-            Some(json!("x".repeat(129))),
-        ),
-        (
-            "TakeReply",
-            &reply,
-            "/jobs/1/secrets/0/name",
-            Some(json!("A")),
-        ),
-        (
-            "TakeReply",
-            &reply,
-            "/jobs/1/secrets/0/name",
-            Some(json!("a".repeat(64))),
-        ),
-        (
-            "TakeReply",
-            &reply,
-            "/jobs/1/secrets/0/at",
-            Some(json!("key")),
-        ),
-        (
-            "TakeReply",
-            &reply,
-            "/jobs/0/deadline",
-            Some(json!("2026-12-20T23:00:30+00:00")),
-        ),
-        ("TakeReply", &reply, "/jobs/0/trace", Some(json!(trace))),
-        ("Beat", &written(&calls::beat()), "/key", None),
-        ("Settle", &result, "/failure", Some(both)),
-        ("Settle", &result, "/result", None),
-        ("Settle", &failure, "/failure/type", Some(json!("crashed"))),
-        (
-            "Settle",
-            &failure,
-            "/failure/retry_after_seconds",
-            Some(json!(-1)),
-        ),
-        ("Settle", &failure, "/failure/retryable", None),
-        ("BeatReply", &go, "", None),
-        ("SettleReply", &violated, "/violation", None),
-        ("SettleReply", &violated, "/violation/found", None),
-        ("SettleReply", &violated, "/verdict", Some(json!("go_on"))),
-    ];
-    for (definition, value, pointer, fault) in planted {
-        let mut planted = value.clone();
-        plant(&mut planted, pointer, fault);
+    for (definition, planted) in planted_bodies().into_iter().chain(planted_replies(&space)) {
         let found = complaints(definition, &planted);
         assert_ne!(found, Ok(Vec::new()), "{planted}");
     }
+}
+
+/// Returns the bodies of the test above, each planted with its fault, by the definition that refuses it.
+fn planted_bodies() -> Vec<(&'static str, Value)> {
+    let take = written(&calls::take());
+    let [result, _, failure] = calls::settles().map(|settle| written(&settle));
+    let both = failure.get("failure").cloned().unwrap_or_default();
+    vec![
+        ("Take", with(&take, "", "kinds", Some(json!([])))),
+        (
+            "Take",
+            with(&take, "/kinds", "0", Some(json!("shop.refund"))),
+        ),
+        ("Take", with(&take, "", "max_jobs", Some(json!(0)))),
+        ("Take", with(&take, "", "max_jobs", Some(json!(101)))),
+        ("Take", with(&take, "", "wait_seconds", Some(json!(61)))),
+        ("Take", with(&take, "", "protocol", Some(json!(2)))),
+        ("Beat", with(&written(&calls::beat()), "", "key", None)),
+        ("Settle", with(&result, "", "failure", Some(both))),
+        ("Settle", with(&result, "", "result", None)),
+        (
+            "Settle",
+            with(&failure, "/failure", "type", Some(json!("crashed"))),
+        ),
+        (
+            "Settle",
+            with(&failure, "/failure", "retry_after_seconds", Some(json!(-1))),
+        ),
+        ("Settle", with(&failure, "/failure", "retryable", None)),
+    ]
+}
+
+/// Returns the replies of the test above, each planted with its fault, by the definition that refuses it; the answer `go` to a `beat` is judged as it stands.
+fn planted_replies(space: &Space) -> Vec<(&'static str, Value)> {
+    let reply = written(&calls::take_reply(space));
+    let violated = written(&calls::settle_replies()[3]);
+    let trace = "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+    vec![
+        (
+            "TakeReply",
+            with(&reply, "/jobs/0", "attempt", Some(json!(0))),
+        ),
+        (
+            "TakeReply",
+            with(&reply, "/jobs/0", "space", Some(json!("Team-A"))),
+        ),
+        (
+            "TakeReply",
+            with(&reply, "/jobs/1", "connection", Some(json!(""))),
+        ),
+        (
+            "TakeReply",
+            with(
+                &reply,
+                "/jobs/1",
+                "connection",
+                Some(json!("x".repeat(129))),
+            ),
+        ),
+        (
+            "TakeReply",
+            with(&reply, "/jobs/1/secrets/0", "name", Some(json!("A"))),
+        ),
+        (
+            "TakeReply",
+            with(
+                &reply,
+                "/jobs/1/secrets/0",
+                "name",
+                Some(json!("a".repeat(64))),
+            ),
+        ),
+        (
+            "TakeReply",
+            with(&reply, "/jobs/1/secrets/0", "at", Some(json!("key"))),
+        ),
+        (
+            "TakeReply",
+            with(
+                &reply,
+                "/jobs/0",
+                "deadline",
+                Some(json!("2026-12-20T23:00:30+00:00")),
+            ),
+        ),
+        (
+            "TakeReply",
+            with(&reply, "/jobs/0", "trace", Some(json!(trace))),
+        ),
+        ("BeatReply", json!({"verdict": "go"})),
+        ("SettleReply", with(&violated, "", "violation", None)),
+        ("SettleReply", with(&violated, "/violation", "found", None)),
+        (
+            "SettleReply",
+            with(&violated, "", "verdict", Some(json!("go_on"))),
+        ),
+    ]
 }
 
 /// A deadline with an offset is refused where it stands. What `take` answers states an attempt as one of the cases of `Job`, and a validator names the attempt, at `/jobs/0`, as matching none of them; the definition of the case names the member.
@@ -192,10 +223,10 @@ fn a_planted_body_or_reply_is_refused() {
 #[test]
 fn a_deadline_with_an_offset_is_refused_where_it_stands() {
     let space: Space = "team-a".parse().unwrap();
-    let mut reply = written(&calls::take_reply(&space));
-    plant(
-        &mut reply,
-        "/jobs/0/deadline",
+    let reply = with(
+        &written(&calls::take_reply(&space)),
+        "/jobs/0",
+        "deadline",
         Some(json!("2026-12-20T23:00:30+00:00")),
     );
     let at = |found: Result<Vec<String>, String>| -> Vec<String> {
@@ -210,23 +241,6 @@ fn a_deadline_with_an_offset_is_refused_where_it_stands() {
         at(complaints("EffectJob", &reply["jobs"][0])),
         ["/deadline"]
     );
-}
-
-/// Puts a fault at a JSON Pointer, in place of what stands there or as a member more of the object above it, or takes out what stands there where there is no fault. The pointer `""` with no fault leaves the value as it is.
-fn plant(value: &mut Value, pointer: &str, fault: Option<Value>) {
-    if let (Some(there), Some(fault)) = (value.pointer_mut(pointer), fault.as_ref()) {
-        *there = fault.clone();
-        return;
-    }
-    let Some((above, key)) = pointer.rsplit_once('/') else {
-        return;
-    };
-    if let Some(Value::Object(object)) = value.pointer_mut(above) {
-        match fault {
-            Some(fault) => object.insert(key.to_owned(), fault),
-            None => object.remove(key),
-        };
-    }
 }
 
 /// The details of `secret.not_found`, as a worker's library writes them, pass their definition, and no call takes them.

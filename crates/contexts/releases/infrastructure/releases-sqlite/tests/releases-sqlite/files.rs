@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests share: a database of each test's own, releases' tables made in it, the busy times that they give, and a revision and a deployment to keep.
+//! What the tests share beside `shared`, which gives the busy times and a folder of each test's own: a database of each test's own, with releases' tables made in it, and a revision and a deployment to keep.
 
-use std::fs;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -12,21 +11,11 @@ use kept_deployments::Deployment;
 use kinegraph_releases_sqlite::{MAKE_TABLES, Tables};
 use sqlite::{Connection, forward, make, memory, open};
 
-/// The busy time of a connection that waits for whatever another holds in these tests.
-pub(crate) const PATIENT: Duration = Duration::from_secs(10);
+use crate::shared::{PATIENT, folder};
 
-/// The busy time of a connection that is to find the database busy.
-pub(crate) const HASTY: Duration = Duration::from_millis(50);
-
-/// Returns the path of a database of the test `name`'s own, under cargo's own temporary folder, in a folder emptied, with releases' tables made in it.
+/// Returns the path of a database of the test `name`'s own, in a folder of its own, emptied, with releases' tables made in it.
 pub(crate) fn database(name: &str) -> PathBuf {
-    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join("releases-sqlite")
-        .join(name);
-    if folder.exists() {
-        fs::remove_dir_all(&folder).unwrap();
-    }
-    let path = folder.join("store.db");
+    let path = folder(name).join("store.db");
     let mut connection = make(&path, PATIENT).unwrap();
     forward(&mut connection, &[MAKE_TABLES]).unwrap();
     path

@@ -49,14 +49,17 @@ fn a_transform_emits_what_its_value_gives() {
         None,
     ));
     let input = json!({"cents": 150, "order_id": "o1"});
-    let made = step(&graph, None, &started("start", input)).unwrap();
+    let stepped = step(&graph, None, &started("start", input)).unwrap();
     assert_eq!(
-        emitted(&made.state, "t"),
+        emitted(&stepped.state, "t"),
         Some(&json!({"value": {"total": 300, "items": [1, 3], "id": "o1"}}))
     );
-    assert_eq!(emitted(&made.state, "none"), Some(&json!({})));
-    assert_eq!(emitted(&made.state, "whole"), Some(&json!({"value": 150})));
-    assert_eq!(made.state.status, Status::Completed);
+    assert_eq!(emitted(&stepped.state, "none"), Some(&json!({})));
+    assert_eq!(
+        emitted(&stepped.state, "whole"),
+        Some(&json!({"value": 150}))
+    );
+    assert_eq!(stepped.state.status, Status::Completed);
 }
 
 /// A node's expression reads each source that it is given: the input, each node before it, the time of the step, the run and its space (document §4).
@@ -92,7 +95,7 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
     let fired = Occurrence::TimerFired {
         key: wait_timer("hold"),
     };
-    let made = step_at(
+    let stepped = step_at(
         &graph,
         Some(&waiting),
         &fired,
@@ -101,7 +104,7 @@ fn a_node_s_expression_reads_each_source_that_it_is_given() {
     .unwrap();
     let revision = format!("sha256:{}", "a".repeat(64));
     assert_eq!(
-        emitted(&made.state, "b"),
+        emitted(&stepped.state, "b"),
         Some(&json!({"value": {
             "input": input,
             "event": input,
@@ -140,11 +143,11 @@ fn a_node_s_source_says_whether_it_was_skipped_or_its_upstream_failed() {
         ]),
         None,
     ));
-    let made = step(&graph, None, &started("start", json!({}))).unwrap();
-    assert_eq!(reached(&made.state, "other"), &Reached::Skipped);
-    assert_eq!(reached(&made.state, "g"), &Reached::UpstreamFailed);
+    let stepped = step(&graph, None, &started("start", json!({}))).unwrap();
+    assert_eq!(reached(&stepped.state, "other"), &Reached::Skipped);
+    assert_eq!(reached(&stepped.state, "g"), &Reached::UpstreamFailed);
     assert_eq!(
-        emitted(&made.state, "r"),
+        emitted(&stepped.state, "r"),
         Some(&json!({"value": [true, false, false, true]}))
     );
 }
@@ -173,10 +176,10 @@ fn a_node_that_only_an_error_edge_reaches_reads_the_firing_by_its_fields() {
         ]),
         None,
     ));
-    let made = step(&graph, None, &started("start", json!({}))).unwrap();
-    assert_eq!(emitted(&made.state, "t"), Some(&json!({"value": 1})));
+    let stepped = step(&graph, None, &started("start", json!({}))).unwrap();
+    assert_eq!(emitted(&stepped.state, "t"), Some(&json!({"value": 1})));
     assert_eq!(
-        emitted(&made.state, "r"),
+        emitted(&stepped.state, "r"),
         Some(&json!({"value": {"successful": true, "error": null}}))
     );
 }
@@ -206,8 +209,8 @@ fn an_expression_that_fails_fails_its_firing() {
             &json!([{"from": "start", "to": "f"}, {"from": "f", "to": "g"}]),
             None,
         ));
-        let made = step(&graph, None, &started("start", json!({"cents": "text"}))).unwrap();
-        let Reached::Failed { error } = reached(&made.state, "f") else {
+        let stepped = step(&graph, None, &started("start", json!({"cents": "text"}))).unwrap();
+        let Reached::Failed { error } = reached(&stepped.state, "f") else {
             panic!("f fails");
         };
         is(
@@ -215,9 +218,9 @@ fn an_expression_that_fails_fails_its_firing() {
             EngineErrorType::ExpressionFailed,
             &json!({"position": "/nodes/1/with/value/a/1"}),
         );
-        assert_eq!(emitted(&made.state, "f"), None);
-        assert_eq!(reached(&made.state, "g"), &Reached::UpstreamFailed);
-        match ended(&made) {
+        assert_eq!(emitted(&stepped.state, "f"), None);
+        assert_eq!(reached(&stepped.state, "g"), &Reached::UpstreamFailed);
+        match ended(&stepped) {
             Some(Ended::Failed { error }) if !continues => {
                 is(
                     error,
@@ -254,14 +257,14 @@ fn a_node_reads_the_error_of_a_firing_that_failed() {
         &json!([{"from": "start", "to": "f"}, {"from": "start", "to": "h"}, {"from": "f", "to": "h"}]),
         None,
     ));
-    let made = step(&graph, None, &started("start", json!({}))).unwrap();
+    let stepped = step(&graph, None, &started("start", json!({}))).unwrap();
     assert_eq!(
-        emitted(&made.state, "h"),
+        emitted(&stepped.state, "h"),
         Some(
             &json!({"value": {"type": "expression.failed", "position": "/nodes/1/with/value", "successful": false, "emitted": false}})
         )
     );
-    assert_eq!(made.state.status, Status::Completed);
+    assert_eq!(stepped.state.status, Status::Completed);
 }
 
 /// The output is worked out as the run completes, over the run's input and its nodes: each expression gives its value in its place, and a member or an item that gives none is left out (document §6, types §2.6).
@@ -285,9 +288,9 @@ fn a_run_completes_with_its_output_worked_out() {
             "list": [{"$expr": "steps.amount.successful"}, {"$expr": "input.none"}]
         })),
     ));
-    let made = step(&graph, None, &started("start", json!({"cents": 150}))).unwrap();
+    let stepped = step(&graph, None, &started("start", json!({"cents": 150}))).unwrap();
     assert_eq!(
-        ended(&made),
+        ended(&stepped),
         Some(&Ended::Completed {
             output: json!({"done": 300, "list": [true]})
         })
@@ -352,11 +355,11 @@ fn an_output_that_cannot_be_worked_out_fails_the_run() {
             &json!([{"from": "start", "to": "t"}]),
             Some(output),
         ));
-        let made = step(&graph, None, &started("start", json!({}))).unwrap();
-        let Some(Ended::Failed { error }) = ended(&made) else {
+        let stepped = step(&graph, None, &started("start", json!({}))).unwrap();
+        let Some(Ended::Failed { error }) = ended(&stepped) else {
             panic!("the run fails");
         };
         is(error, error_type, &details);
-        assert_eq!(made.state.status, Status::Failed);
+        assert_eq!(stepped.state.status, Status::Failed);
     }
 }

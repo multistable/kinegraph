@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The names whose form `written` judges: what each takes and what it refuses, a kind's namespace, what an error type opens with, and the order of names; and the words that `x-takes`, a node's `join` and its `on_error` write.
+//! The names whose form `written` judges: what each takes and what it refuses, a kind's namespace, what an error type opens with, and the order of names; and the words that `x-takes`, a node's `join`, its `on_error` and a retry's `exhausted` write.
 
 use kinegraph_graphs::{
-    ErrorType, Join, KindAndVersion, KindName, KindVersion, Name, OnError, Takes, WorkflowName,
+    ErrorType, Exhausted, Join, KindAndVersion, KindName, KindVersion, Name, OnError, Takes,
+    WorkflowName,
 };
 use serde_json::Value;
 
@@ -184,4 +185,26 @@ fn a_join_and_on_error_write_their_pages_words_and_read_no_other() {
     let others = ["one_success", "All_success", "continue_run", ""];
     assert_eq!(others.map(Join::written), [None; 4]);
     assert_eq!(others.map(OnError::written), [None; 4]);
+}
+
+/// A retry's `exhausted` is one of two words, the ones of document §2's row, in their order; each is the word that the document writes, and is read back as what it says; any other text says nothing.
+///
+/// Scenario: both cases of `Exhausted` are written as their words and as JSON, each word is read back, and `retry`, `Fail`, `hold_run` and an empty text are read.
+///
+/// Expected behavior:
+/// - the words are `fail` and `hold`;
+/// - each case is written as JSON as its word;
+/// - each word reads back as its case;
+/// - the four other texts read as none.
+#[test]
+fn exhausted_writes_its_page_s_words_and_reads_no_other() {
+    let words = Exhausted::ALL.map(Exhausted::word);
+    assert_eq!(words, ["fail", "hold"]);
+    assert_eq!(
+        Exhausted::ALL.map(|exhausted| serde_json::to_value(exhausted).ok()),
+        words.map(|word| Some(Value::from(word)))
+    );
+    assert_eq!(words.map(Exhausted::written), Exhausted::ALL.map(Some));
+    let others = ["retry", "Fail", "hold_run", ""];
+    assert_eq!(others.map(Exhausted::written), [None; 4]);
 }

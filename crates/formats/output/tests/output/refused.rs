@@ -54,22 +54,14 @@ fn refused(
     Ok(refused)
 }
 
-/// Returns `value` without the key `key` of the object at `pointer`, or none where the object or the key is not there.
-fn taken(mut value: Value, pointer: &str, key: &str) -> Option<Value> {
-    value.pointer_mut(pointer)?.as_object_mut()?.remove(key)?;
-    Some(value)
-}
-
 /// Returns each case's field whose leaving out its schema did not refuse: `base` without that one field, which should not pass.
 ///
-/// A case whose field is not there to leave out is returned too, since nothing was refused.
+/// A case whose field is not there to leave out fails the test there, as [`with`] does.
 fn left_out(file: File, base: &Value, cases: &[(&str, &str, &str)]) -> Result<Vec<String>, String> {
     let mut passed = Vec::new();
     for (field, pointer, key) in cases {
-        match taken(base.clone(), pointer, key) {
-            Some(value) if !file.complaints(&value)?.is_empty() => {}
-            Some(_) => passed.push((*field).to_owned()),
-            None => passed.push(format!("{field}, which is not there to leave out")),
+        if file.complaints(&with(base, pointer, key, None))?.is_empty() {
+            passed.push((*field).to_owned());
         }
     }
     Ok(passed)

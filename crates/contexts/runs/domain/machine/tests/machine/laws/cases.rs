@@ -351,7 +351,7 @@ fn settlement(place: usize) -> Settled {
     let failure = |error_type: &str, retryable: bool, wait: Option<u64>| {
         Settled::Given(Settlement::Failure(given(error_type, retryable, wait)))
     };
-    let made = |failure: Failure| Settled::Made(Made::new(failure).unwrap());
+    let by_the_engine = |failure: Failure| Settled::Made(Made::new(failure).unwrap());
     match place % 14 {
         0 => Settled::Given(Settlement::Result(json!({}))),
         1 => Settled::Given(Settlement::Result(json!(5))),
@@ -365,7 +365,7 @@ fn settlement(place: usize) -> Settled {
         9 => failure("shop.lost", true, Some(90)),
         10 => Settled::Given(Settlement::Result(json!([]))),
         11 => failure("attempt.crashed", true, None),
-        12 => made(given("attempt.lost", true, None)),
+        12 => by_the_engine(given("attempt.lost", true, None)),
         _ => {
             let mut violated = given("failure.violated", false, None);
             violated.error.details = Some(
@@ -376,7 +376,7 @@ fn settlement(place: usize) -> Settled {
                 }
                 .details(),
             );
-            made(violated)
+            by_the_engine(violated)
         }
     }
 }
@@ -478,9 +478,9 @@ pub(crate) fn steps(
     let mut state = from;
     let mut steps = Vec::new();
     for (occurrence, at) in occurrences {
-        let made = step_at(graph, state.as_ref(), occurrence, *at).unwrap();
-        steps.push((state.clone(), made.clone()));
-        state = Some(made.state);
+        let stepped = step_at(graph, state.as_ref(), occurrence, *at).unwrap();
+        steps.push((state.clone(), stepped.clone()));
+        state = Some(stepped.state);
     }
     steps
 }
