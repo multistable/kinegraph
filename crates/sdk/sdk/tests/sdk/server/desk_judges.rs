@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::beat;
 use crate::aids::desk::{Desk, answered, go_on, problem};
-use crate::aids::given::told;
+use crate::aids::given::{beat_body, told};
 
 /// Returns the status line with which the test server answers a body posted at a run call's name.
 fn posted(desk: &Desk, name: &str, body: &Value) -> String {
@@ -38,11 +38,6 @@ fn posted_at(address: &str, name: &str, body: &Value) -> String {
 
 /// The longest that a test here waits for the test server to be asked, or to stop: far longer than either takes, and less than the server's longest hold of ten seconds.
 const WITHIN: Duration = Duration::from_secs(5);
-
-/// Returns a beat's body in form.
-fn beat_body() -> Value {
-    json!({"protocol": 1, "key": "k1", "attempt": 1})
-}
 
 /// Returns the instant now.
 fn now() -> Instant {
