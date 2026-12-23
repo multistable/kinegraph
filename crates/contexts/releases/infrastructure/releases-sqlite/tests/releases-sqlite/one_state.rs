@@ -78,7 +78,7 @@ const SECOND: Option<Result<NonZeroU32, NotKept>> = Some(Ok(NonZeroU32::MIN.satu
 /// Expected behavior:
 /// - at each count, what is live is the first deployment with its one revision, or the second with all three: never the last number of one beside the revisions of the other;
 /// - each is read at some count;
-/// - at some count the other connection kept the second while the read ran, and the read gave the first: it read one state throughout;
+/// - at some count the other connection kept the second after the read had taken its state, and the read gave the first;
 /// - at the last count the other connection never kept, so the counts run past the read's last step.
 #[test]
 fn what_is_live_is_read_as_of_one_deployment() {
@@ -106,12 +106,16 @@ fn what_is_live_is_read_as_of_one_deployment() {
     assert_eq!(torn, Vec::<&(usize, u32, String, _)>::new());
     let lasts: BTreeSet<_> = read.iter().map(|(_, last, _, _)| *last).collect();
     assert_eq!(lasts, BTreeSet::from([1, 2]));
-    let kept_while_read: Vec<_> = (read.iter())
+    let kept_after_its_state: Vec<_> = (read.iter())
         .filter(|(_, last, _, other)| *last == 1 && *other == SECOND)
         .map(|(at, _, _, _)| *at)
         .collect();
-    assert_ne!(kept_while_read, Vec::<usize>::new(), "{read:?}");
-    assert_eq!(read.last().map(|(_, _, _, other)| *other), Some(None));
+    assert_ne!(kept_after_its_state, Vec::<usize>::new(), "{read:?}");
+    assert_eq!(
+        read.last().map(|(_, _, _, other)| *other),
+        Some(None),
+        "STEPS ends before the read's last step: raise it"
+    );
 }
 
 /// The revisions asked for are read as of one state, whichever deployment another connection keeps while they are read.
@@ -121,7 +125,7 @@ fn what_is_live_is_read_as_of_one_deployment() {
 /// Expected behavior:
 /// - at each count, the revisions read are `orders` alone, or all three: never one of the second deployment's without the other;
 /// - each is read at some count;
-/// - at some count the other connection kept the second while the read ran, and the read gave `orders` alone: it read one state throughout;
+/// - at some count the other connection kept the second after the read had taken its state, and the read gave `orders` alone;
 /// - at the last count the other connection never kept, so the counts run past the read's last step.
 #[test]
 fn the_revisions_asked_for_are_read_as_of_one_state() {
@@ -145,10 +149,14 @@ fn the_revisions_asked_for_are_read_as_of_one_state() {
     assert_eq!(torn, Vec::<&(usize, String, _)>::new());
     let states: BTreeSet<_> = read.iter().map(|(_, names, _)| names.as_str()).collect();
     assert_eq!(states, BTreeSet::from(["audit orders refunds", "orders"]));
-    let kept_while_read: Vec<_> = (read.iter())
+    let kept_after_its_state: Vec<_> = (read.iter())
         .filter(|(_, names, other)| names == "orders" && *other == SECOND)
         .map(|(at, _, _)| *at)
         .collect();
-    assert_ne!(kept_while_read, Vec::<usize>::new(), "{read:?}");
-    assert_eq!(read.last().map(|(_, _, other)| *other), Some(None));
+    assert_ne!(kept_after_its_state, Vec::<usize>::new(), "{read:?}");
+    assert_eq!(
+        read.last().map(|(_, _, other)| *other),
+        Some(None),
+        "STEPS ends before the read's last step: raise it"
+    );
 }

@@ -196,7 +196,11 @@ fn a_keep_compares_and_keeps_in_one_transaction() {
         .map(|(at, _, _, _)| *at)
         .collect();
     assert_ne!(refused_inside, Vec::<usize>::new(), "{counted:?}");
-    assert_eq!(counted.last().map(|(_, _, other, _)| *other), Some(None));
+    assert_eq!(
+        counted.last().map(|(_, _, other, _)| *other),
+        Some(None),
+        "STEPS ends before the keep's last step: raise it"
+    );
 }
 
 /// What one count of `a_keep_compares_and_keeps_in_one_transaction` found: the count, the first keep's answer, the other's where it was made, and how many deployments the space then has.
