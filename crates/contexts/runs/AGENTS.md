@@ -14,7 +14,7 @@
 ## Map
 
 - `domain/machine`: the machine's pure core: how a start is judged before it becomes a `started` (starts §2); `apply`, the step (machine §1, §5.1, §5.2, §5.3, §5.5, §5.10), an effect's attempts among it; the values that a run reads and its output (document §4, §6); what a node's join comes to, the state of an edge, and how a firing's phase moves (foundations §2.2, §2.3); the keys that it makes (machine §4); and a run's record, worked out after each step (record §1, §2). Its rules are [its own hub](domain/machine/AGENTS.md)'s.
-- `ports/runner`: what runs asks of a runner, `Runner`, which a runner of `processes` implements; and the suite that each runner's tests run, the rehearsal's among them (foundations §3, L13; a reader holds that they do), over the documents and the manifest of `cases/`.
+- `ports/runner`: what runs asks of a runner, `Runner`, which a runner of `processes` implements; and the suite that each runner's tests run (foundations §3, L13), so far the rehearsal's, over the documents and the manifest of `cases/`.
 
 ## Language
 

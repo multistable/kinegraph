@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A driver over the machine's own steps, with no runner around them: it judges the case's start, applies each occurrence at its instant as a runner takes them, soonest first and in the order owed where two are due at once, settles each attempt as the case says, and works the record out after each step. A plant gives it one fault of a runner.
+//! A driver over the machine's own steps, with no runner around them: it judges the case's start, applies each occurrence at its instant as a runner takes them, soonest first and in the order owed where two are due at once, settles each attempt as the case says, and works the record out after each step. A plant gives it one fault of a runner. It is the port's own driver in its tests, as `keeping.rs` is the kept deployments port's own adapter in theirs: a second runner over `apply`, with a run id of its own choosing and plants inside its loop, which no real runner can be given; the rehearsal passes the same suite in its own tests, over its own loop.
 
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
