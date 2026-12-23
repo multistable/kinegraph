@@ -15,6 +15,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub struct WaitSeconds(u8);
 
 impl WaitSeconds {
+    /// No wait: the request is answered at once.
+    pub const ZERO: Self = Self(0);
+
     /// The longest that a request may ask to be held: 60 seconds (API §6).
     pub const MOST: Self = Self(60);
 
@@ -26,7 +29,8 @@ impl WaitSeconds {
     /// use kinegraph_runs::WaitSeconds;
     ///
     /// assert_eq!(WaitSeconds::new(60), Some(WaitSeconds::MOST));
-    /// assert_eq!(WaitSeconds::new(0).map(WaitSeconds::seconds), Some(0));
+    /// assert_eq!(WaitSeconds::new(0), Some(WaitSeconds::ZERO));
+    /// assert_eq!(WaitSeconds::ZERO.seconds(), 0);
     /// assert_eq!(WaitSeconds::new(61), None);
     /// ```
     #[must_use]
