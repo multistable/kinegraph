@@ -102,7 +102,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `unknown_option` | `usage` | a word that opens with `--` is no option of the leaf; or stands before the leaf's path and is none of `--human`, `--help` and `--version`; or is `--version` where a leaf is named | `option`; and `closest`, where a leaf is named: at most three options of the leaf, those nearest to `option` by edit distance |
 | `invalid_variable` | `usage` | a variable that the program reads (§6, §9) holds a value that is not understood, or both of the credential's variables are given. What a credential's variable holds is judged as `credential_unusable` says | `variable`, `expected` |
 | `invalid_argument` | `usage` | an argument or an option's value is not of the form that the leaf's description states, one that the leaf needs is missing, or a word is given that the leaf takes no argument for | `argument`, `expected`; and `valid`, where the argument takes one of a closed set: the members of the set |
-| `unconfirmed` | `usage` | a leaf whose effect is `destructive` (§7) was not given `--yes` | `would`, what it would do |
+| `unconfirmed` | `usage` | a leaf whose effect is `destructive` (§7) was not given `--yes`. Its fix says how to confirm, and no next action holds `--yes` | `would`, what it would do |
 | `no_space` | `usage` | a leaf that asks a server about a space was given none (§6) | |
 | `credential_unusable` | `usage` | the file that is to hold the credential cannot be read, or what it or the variable holds is no credential: it is empty, longer than 8 KiB, or holds white space inside or a control character | `source`, which is `variable` or `file`, and `why`. Neither holds the credential |
 | `no_file` | `not_found` | a file that the invocation names is not there | `path`, as the system resolves it |
@@ -203,7 +203,7 @@ A leaf, under `leaf`:
 | `errors` | the reasons that an invocation of this leaf can meet, each with its `reason`, its `code`, its exit class and its `fix`. Of a leaf that asks a server, the reasons of its calls are among them |
 
 1. `<path> --help` is answered as `kinegraph describe <path>` is, with `kinegraph describe` as its `command` and the path in its `args`, and the leaf that it names does not run. `kinegraph --help` and the bare program are answered as `kinegraph describe` is.
-2. **A leaf whose effect is `destructive` does nothing without `--yes`.** Without it the leaf is refused as `unconfirmed`, and the refusal says what the leaf would do. Nothing asks a person to type an answer.
+2. **A leaf whose effect is `destructive` does nothing without `--yes`.** Without it the leaf is refused as `unconfirmed`, and the refusal says what the leaf would do. Its fix says how to confirm, and no next action holds `--yes`. Nothing asks a person to type an answer.
 3. After the program's description, the next actions describe leaves. After a leaf's, the next action describes the program.
 
 ## 8. The tree
