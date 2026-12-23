@@ -3,6 +3,8 @@
 
 mod code;
 mod program_reason;
+mod setting;
 
 pub use code::Code;
 pub use program_reason::ProgramReason;
+pub use setting::{Layer, SettingRefusal};

@@ -6,7 +6,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use principals::Listed;
 
 use crate::Mode;
-use crate::Refusal;
+use crate::SettingRefusal;
 use crate::layer::Read;
 use crate::table::{LISTEN, MODE};
 
@@ -21,7 +21,7 @@ pub(crate) struct Ruled<'r> {
 }
 
 /// Puts a refusal in `refusals` for each rule that `ruled` breaks, of those whose settings were all read.
-pub(crate) fn check(ruled: &Ruled<'_>, refusals: &mut Vec<Refusal>) {
+pub(crate) fn check(ruled: &Ruled<'_>, refusals: &mut Vec<SettingRefusal>) {
     let Some(mode) = ruled.mode else {
         return;
     };
@@ -31,7 +31,11 @@ pub(crate) fn check(ruled: &Ruled<'_>, refusals: &mut Vec<Refusal>) {
                 && !is_loopback(listen.value)
             {
                 let change = "Listen on `127.0.0.1` or `::1`, or run in `production`: in development a server gives the development identity, which has every permission, to every request that presents no credential, and another machine reaches this address.";
-                refusals.push(Refusal::new(LISTEN.name, listen.layer, change.to_owned()));
+                refusals.push(SettingRefusal::new(
+                    LISTEN.name,
+                    listen.layer,
+                    change.to_owned(),
+                ));
             }
         }
         Mode::Production => {
@@ -39,7 +43,11 @@ pub(crate) fn check(ruled: &Ruled<'_>, refusals: &mut Vec<Refusal>) {
                 && credentials.value.in_order().is_empty()
             {
                 let change = "List a credential in `access.credentials`: in production a server believes the credentials that its settings list and no other, so with none it would refuse every request.";
-                refusals.push(Refusal::new(MODE.name, mode.layer, change.to_owned()));
+                refusals.push(SettingRefusal::new(
+                    MODE.name,
+                    mode.layer,
+                    change.to_owned(),
+                ));
             }
         }
     }

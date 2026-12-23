@@ -8,7 +8,7 @@ use principals::{Listed, ListedCredential, Repeated, Spaces};
 
 use crate::file::as_written;
 use crate::table::CREDENTIALS;
-use crate::{Layer, Refusal};
+use crate::{Layer, SettingRefusal};
 
 /// The keys of a credential's table, each once.
 const KEYS: [&str; 4] = ["name", "role", "space", "sha256"];
@@ -21,7 +21,7 @@ const SHA256: &str =
     "the SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits";
 
 /// Returns the credentials that `value` lists, in its order, or none where any of them is refused, with each refusal in `refusals`: those of each credential's keys, then those of two that may not stand together (principals §6.4), which [`Listed`] finds.
-pub(crate) fn read(value: &toml::Value, refusals: &mut Vec<Refusal>) -> Option<Listed> {
+pub(crate) fn read(value: &toml::Value, refusals: &mut Vec<SettingRefusal>) -> Option<Listed> {
     let before = refusals.len();
     let Some(items) = value.as_array() else {
         let change =
@@ -59,7 +59,7 @@ pub(crate) fn read(value: &toml::Value, refusals: &mut Vec<Refusal>) -> Option<L
 fn credential(
     ordinal: usize,
     item: &toml::Value,
-    refusals: &mut Vec<Refusal>,
+    refusals: &mut Vec<SettingRefusal>,
 ) -> Option<ListedCredential> {
     let Some(table) = item.as_table() else {
         let change = format!(
@@ -103,7 +103,7 @@ impl Item<'_> {
         key: &str,
         read: impl Fn(&str) -> Option<T>,
         takes: &str,
-        refusals: &mut Vec<Refusal>,
+        refusals: &mut Vec<SettingRefusal>,
     ) -> Option<T> {
         let Self { ordinal, table } = self;
         let value = table.get(key);
@@ -171,6 +171,6 @@ fn sha256(text: &str) -> Option<[u8; 32]> {
 }
 
 /// Returns the refusal of `access.credentials`, which the file alone writes, that needs `change`.
-fn refused(change: String) -> Refusal {
-    Refusal::new(CREDENTIALS.name, Layer::File, change)
+fn refused(change: String) -> SettingRefusal {
+    SettingRefusal::new(CREDENTIALS.name, Layer::File, change)
 }

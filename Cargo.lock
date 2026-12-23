@@ -945,6 +945,7 @@ name = "kinegraph-settings"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-output",
  "kinegraph-principals",
  "sha2",
  "toml",

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use toml::Value;
 
 use crate::table::SETTINGS;
-use crate::{Layer, Refusal};
+use crate::{Layer, SettingRefusal};
 
 /// Why the file that `--config` names is not read (command line §5).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,7 +84,7 @@ impl Written {
 pub(crate) fn written(
     named: &Path,
     folder: &dyn Fn() -> Option<PathBuf>,
-    refusals: &mut Vec<Refusal>,
+    refusals: &mut Vec<SettingRefusal>,
 ) -> Result<Written, Unread> {
     let path = if named.is_absolute() {
         named.to_owned()
@@ -155,7 +155,12 @@ fn not_toml(text: &str, error: &toml::de::Error) -> (Place, String) {
 }
 
 /// Puts the value of each key of `table` that names a setting, its tables' keys before it in `within`, into `written`, walks each table that holds settings, and refuses each other key, named as the file writes it.
-fn walk(table: toml::Table, within: &str, written: &mut Written, refusals: &mut Vec<Refusal>) {
+fn walk(
+    table: toml::Table,
+    within: &str,
+    written: &mut Written,
+    refusals: &mut Vec<SettingRefusal>,
+) {
     for (key, value) in table {
         let name = if within.is_empty() {
             key.clone()
@@ -189,7 +194,11 @@ fn walk(table: toml::Table, within: &str, written: &mut Written, refusals: &mut 
                 format!("Remove `{written}`: this server reads no setting by that name.")
             }
         };
-        refusals.push(Refusal::new(&as_written(within, &key), Layer::File, change));
+        refusals.push(SettingRefusal::new(
+            &as_written(within, &key),
+            Layer::File,
+            change,
+        ));
     }
 }
 

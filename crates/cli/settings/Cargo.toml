@@ -12,10 +12,12 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `toml` reads the file that `--config` names, its keys in the order they are
-# written, so that its refusals come in that order too.
+# `output` states the layers and a refusal of one setting, which the line of
+# `settings_refused` carries. `toml` reads the file that `--config` names, its
+# keys in the order they are written, so that its refusals come in that order too.
 [dependencies]
 access.workspace = true
+output.workspace = true
 principals.workspace = true
 toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
 

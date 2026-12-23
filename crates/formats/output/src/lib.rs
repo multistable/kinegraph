@@ -21,7 +21,7 @@ pub use class::Class;
 pub use context::Context;
 pub use description::Description;
 pub use generated::{Generated, generated, scenario_schema};
-pub use line::{Code, ProgramReason};
+pub use line::{Code, Layer, ProgramReason, SettingRefusal};
 pub use problem::Problem;
 pub use problem_read::ProblemRead;
 pub use reason::Reason;
