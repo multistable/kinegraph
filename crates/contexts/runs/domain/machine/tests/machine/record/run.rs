@@ -191,7 +191,7 @@ fn a_start_writes_a_pending_record_and_its_first_step_a_running_one() {
     .unwrap();
     let seen = Seen {
         labels: labels.clone(),
-        ..seen(&[])
+        ..seen()
     };
     let start = started("start", json!({}));
 
