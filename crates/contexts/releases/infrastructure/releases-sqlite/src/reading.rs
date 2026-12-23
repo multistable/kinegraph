@@ -37,7 +37,8 @@ pub(crate) fn live(connection: &mut Connection, space: &Space) -> Result<LiveKep
     let mut revisions = Vec::with_capacity(live.len());
     for (workflow, digest) in live {
         let digest = digest_of(&digest)?;
-        let kept = revision(&reading, space, WorkflowName(workflow), digest)?;
+        let workflow = WorkflowName::written(&workflow).ok_or(Unavailable)?;
+        let kept = revision(&reading, space, workflow, digest)?;
         revisions.push(kept.ok_or(Unavailable)?);
     }
     Ok(LiveKept { last, revisions })
@@ -85,7 +86,7 @@ pub(crate) fn workflows(
     (rows.into_iter())
         .map(|(workflow, digest)| {
             Ok(Workflow {
-                name: WorkflowName(workflow),
+                name: WorkflowName::written(&workflow).ok_or(Unavailable)?,
                 revision: Some(digest_of(&digest)?),
             })
         })
