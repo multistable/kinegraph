@@ -15,12 +15,24 @@ use crate::{fitted, pointer, scenario, unfit};
 /// Returns the failure of `error_type`, with `details` where they are some, saying that no other attempt could help.
 #[cfg(test)]
 fn failure(error_type: &str, details: Option<Value>) -> Value {
-    saying(error_type, details, false, None)
+    saying(error_type, details, Again::MayNot, None)
 }
 
-/// Returns the failure of `error_type`, with `details` where they are some, saying `retryable` of another attempt, and naming the wait of `wait` seconds where it is some.
+/// What a failure says of another attempt: that it could help, or that it could not.
 #[cfg(test)]
-fn saying(error_type: &str, details: Option<Value>, retryable: bool, wait: Option<u64>) -> Value {
+#[derive(Clone, Copy, Debug)]
+enum Again {
+    May,
+    MayNot,
+}
+
+/// Returns the failure of `error_type`, with `details` where they are some, saying of another attempt what `again` says, and naming the wait of `wait` seconds where it is some.
+#[cfg(test)]
+fn saying(error_type: &str, details: Option<Value>, again: Again, wait: Option<u64>) -> Value {
+    let retryable = match again {
+        Again::May => true,
+        Again::MayNot => false,
+    };
     let mut error = json!({"type": error_type, "message": "It failed.", "retryable": retryable});
     if let Some(details) = details {
         error["details"] = details;
@@ -137,7 +149,7 @@ fn an_effect_s_error_is_of_a_type_that_its_attempt_can_fail_with() {
     let answers = [
         failure("shop.busy", None),
         failure("shop.closed", None),
-        saying("attempt.timed_out", None, true, None),
+        saying("attempt.timed_out", None, Again::May, None),
         failure("connection.not_found", Some(json!({"name": "desk"}))),
         failure("attempt.no_runner", None),
         failure("run.stalled", None),
@@ -221,11 +233,11 @@ fn an_error_that_the_engine_makes_says_of_another_attempt_what_its_row_says() {
     ] {
         let details = (error_type == "result.violated")
             .then(|| json!({"at": "/refund_id", "expected": "text", "found": "number"}));
-        for (retryable, wait, violation) in [
-            (true, None, None),
-            (false, None, Some(&not_retryable)),
-            (true, Some(30), Some(&waiting)),
-            (false, Some(30), Some(&not_retryable)),
+        for (again, wait, violation) in [
+            (Again::May, None, None),
+            (Again::MayNot, None, Some(&not_retryable)),
+            (Again::May, Some(30), Some(&waiting)),
+            (Again::MayNot, Some(30), Some(&not_retryable)),
         ] {
             if let Some(violation) = violation {
                 refused.push(Unfit::ErrorRefused {
@@ -236,15 +248,19 @@ fn an_error_that_the_engine_makes_says_of_another_attempt_what_its_row_says() {
                     violation: Some(violation.clone()),
                 });
             }
-            answers.push(saying(error_type, details.clone(), retryable, wait));
+            answers.push(saying(error_type, details.clone(), again, wait));
         }
     }
     let violated = json!({"at": "/result", "expected": "an object", "found": "array"});
-    for (retryable, wait) in [(false, None), (true, None), (true, Some(30))] {
+    for (again, wait) in [
+        (Again::MayNot, None),
+        (Again::May, None),
+        (Again::May, Some(30)),
+    ] {
         answers.push(saying(
             "failure.violated",
             Some(violated.clone()),
-            retryable,
+            again,
             wait,
         ));
     }
@@ -263,8 +279,12 @@ fn an_error_that_a_worker_gives_says_either_of_another_attempt() {
     let answers: Vec<Value> = ["attempt.crashed", "shop.busy"]
         .into_iter()
         .flat_map(|error_type| {
-            [(true, None), (false, None), (true, Some(30))]
-                .map(|(retryable, wait)| saying(error_type, None, retryable, wait))
+            [
+                (Again::May, None),
+                (Again::MayNot, None),
+                (Again::May, Some(30)),
+            ]
+            .map(|(again, wait)| saying(error_type, None, again, wait))
         })
         .collect();
     let attempts = json!({"stand_ins": {"refund": {"attempts": answers}}});
@@ -306,15 +326,16 @@ fn the_machine_and_a_made_failure_agree_on_its_details() {
         .into_iter()
         .filter(|engine_type| engine_type.in_a_made_failure())
     {
-        let retryable = !matches!(
-            engine_type.another_attempt(),
-            Some(graphs::AnotherAttempt::NotAllowed)
-        );
+        let again = match engine_type.another_attempt() {
+            Some(graphs::AnotherAttempt::NotAllowed) => Again::MayNot,
+            Some(graphs::AnotherAttempt::Allowed | graphs::AnotherAttempt::AsTheFailureSaid)
+            | None => Again::May,
+        };
         for details in &details {
             let failure = failure_of(&saying(
                 &engine_type.to_string(),
                 details.clone(),
-                retryable,
+                again,
                 None,
             ));
             assert_eq!(
