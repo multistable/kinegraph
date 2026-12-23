@@ -1062,7 +1062,9 @@
               "description": "The name that two of the workflows have: the schema states exactly one, and the writer keeps it.",
               "minItems": 1,
               "maxItems": 1
-            }
+            },
+            "kind": false,
+            "finding": false
           },
           "required": [
             "reason",
@@ -1086,7 +1088,9 @@
               "description": "The workflow that is stated so: the schema states exactly one, and the writer keeps it.",
               "minItems": 1,
               "maxItems": 1
-            }
+            },
+            "kind": false,
+            "finding": false
           },
           "required": [
             "reason",
@@ -1113,7 +1117,8 @@
             "kind": {
               "$ref": "#/$defs/KindAndVersion",
               "description": "The manifest's kind with its version, as a node writes them."
-            }
+            },
+            "finding": false
           },
           "required": [
             "reason",
@@ -1156,7 +1161,7 @@
           "description": "`manifest_refused`, item 4 of deployments §8: \"a manifest that the check refuses\", with one of the check's findings."
         }
       ],
-      "description": "A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4)."
+      "description": "A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4). The schema of each reason refuses a member that only another reason holds, so that a `name_twice` with a `kind` does not pass."
     },
     "WorkflowName": {
       "type": "string",
@@ -1232,7 +1237,8 @@
               "description": "The workflow that the document names: the schema states exactly one, and the writer keeps it.",
               "minItems": 1,
               "maxItems": 1
-            }
+            },
+            "finding": false
           },
           "required": [
             "reason",
@@ -1242,7 +1248,7 @@
           "description": "`placeholder`, item 6 of deployments §8: \"a document that holds a placeholder\"."
         }
       ],
-      "description": "A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6)."
+      "description": "A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6). The schema of each reason refuses a member that only another reason holds, so that a `placeholder` with a `finding` does not pass."
     },
     "DeploymentTogetherReason": {
       "oneOf": [
