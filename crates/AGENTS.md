@@ -17,7 +17,7 @@
 
 - A folder that holds an `AGENTS.md`: mapped by that hub.
 - `crates/formats/<context>`: a context's published language.
-- `crates/formats/output`: what the program says of itself and of a refusal, and the generator of `contracts/`.
+- `crates/formats/output`: what the program says of itself and of a refusal.
 - `crates/hosts/kinegraph`: the program.
 - [`crates/sdk/`](sdk/AGENTS.md): the row `sdk`, what a kind's work is written with in Rust.
 
