@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call at the whole of what an expression is given, by the rule of what it writes: a function that it names by any name but the function's own is what no expression may write.
+//! A call at the whole of what an expression is given, by the rule of what it reads: a function that it names by any name but the function's own may take that whole, which is a read that names no source (document §4, §7).
 
 use graphs::Rule;
 use kinegraph_check::{LockFile, check, parse};
@@ -21,15 +21,14 @@ fn ruled(text: &str) -> Vec<Rule> {
     found.into_iter().map(|finding| finding.rule).collect()
 }
 
-/// A call at the whole that names its function by a variable is `expression_not_allowed`, since the check follows no other name to its function; a read with no source is `no_source`.
+/// A call at the whole that names its function by a variable names no source, since the check follows no other name to its function and so cannot tell whether the call takes the whole; so does a read of the whole alone.
 ///
 /// Scenario: a transform's value is `($f := $string; $f())`, which binds `$string` to `$f` and calls it at the whole; then `$`, the whole alone.
 ///
 /// Expected behavior:
-/// - the first has one finding, `expression_not_allowed`;
-/// - the second has one finding, `no_source`.
+/// - each has one finding, `no_source`.
 #[test]
-fn a_call_at_the_whole_by_another_name_is_not_allowed() {
-    assert_eq!(ruled("($f := $string; $f())"), [Rule::ExpressionNotAllowed]);
+fn a_call_at_the_whole_by_another_name_names_no_source() {
+    assert_eq!(ruled("($f := $string; $f())"), [Rule::NoSource]);
     assert_eq!(ruled("$"), [Rule::NoSource]);
 }

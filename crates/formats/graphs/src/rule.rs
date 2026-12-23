@@ -131,7 +131,7 @@ rules! {
     },
     NoSource = "no_source" {
         title: "A read names no source.",
-        fix: "Start the read at the key of a source, as the document page names the sources.",
+        fix: "Start each read at the key of a source, and call a function at the whole of what the expression is given by its own name, with its arguments, as the document page states.",
     },
     ReadNotAllowed = "read_not_allowed" {
         title: "A read names a source or a port that its reader may not read where it stands.",

@@ -327,7 +327,7 @@ fn a_call_at_the_whole_names_its_function_and_does_not_take_that_whole() {
             found(&at(4), Rule::NoSource, CONTEXT),
             found(&at(5), Rule::NoSource, &takes("each")),
             found(&at(6), Rule::NoSource, &takes("each")),
-            found(&at(7), Rule::ExpressionNotAllowed, OTHERWISE),
+            found(&at(7), Rule::NoSource, OTHERWISE),
         ]
     );
 }

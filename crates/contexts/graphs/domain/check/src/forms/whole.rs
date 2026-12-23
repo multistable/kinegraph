@@ -100,7 +100,7 @@ fn called(call: &Call) -> Option<(Rule, String)> {
                        functions by its own name, which the expression binds to nothing, and \
                        this one does not: the check follows no other name or expression to its \
                        function.";
-        return Some((Rule::ExpressionNotAllowed, message.to_owned()));
+        return Some((Rule::NoSource, message.to_owned()));
     };
     let written: Vec<Types> = call.given().iter().map(holds).collect();
     let name = signature.name();
