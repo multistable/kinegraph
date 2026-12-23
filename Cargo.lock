@@ -848,9 +848,11 @@ dependencies = [
  "kinegraph-machine",
  "kinegraph-output",
  "kinegraph-pointer",
+ "kinegraph-predicate",
  "kinegraph-rehearsals",
  "kinegraph-runs",
  "kinegraph-validator",
+ "proptest",
  "serde_json",
 ]
 
