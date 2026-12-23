@@ -276,7 +276,7 @@ fn a_given_instant_writes_the_engine_s_text_of_the_instant_that_it_names() {
 
 /// A text that no form of a given instant writes is refused for its form, and one in such a form that names no instant for the calendar.
 ///
-/// Scenario: each text of `GIVEN_REFUSED_FOR_FORM` in `instant_texts.rs` is read as a given instant: another offset, `-00:00`, a `t` and a `z` in lower case, fractions of 10 digits, both zones at once, an offset with no colon, no zone, and a closing line feed; then each of `GIVEN_REFUSED_FOR_CALENDAR`: a second of `60` under each zone, the 30th of February, and hour 24.
+/// Scenario: each text of `GIVEN_REFUSED_FOR_FORM` in `instant_texts.rs` is read as a given instant: another offset, `-00:00`, a `t` and a `z` in lower case, fractions of 10 digits, both zones at once, an offset with no colon, no zone, and a closing line feed; then each of `GIVEN_REFUSED_FOR_CALENDAR`: a second of `60` under each zone, the 30th of February, hour 24, and minute 60.
 ///
 /// Expected behavior:
 /// - each of the first is refused with `Form`, as text, and refused as JSON;
