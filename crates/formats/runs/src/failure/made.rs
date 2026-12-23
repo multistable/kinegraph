@@ -66,11 +66,11 @@ impl Made {
         if !its_details(engine_type, failure.error.details.as_ref()) {
             return Err(NotMade::NotItsDetails);
         }
-        let no_wait = failure.retry_after_seconds.is_none();
-        let as_its_row_says = match engine_type.another_attempt() {
-            Some(AnotherAttempt::Allowed) => failure.retryable && no_wait,
-            Some(AnotherAttempt::NotAllowed) => !failure.retryable && no_wait,
-            Some(AnotherAttempt::AsTheFailureSaid) => true,
+        let as_its_row_says = match engine_type.another_attempt().map(AnotherAttempt::retryable) {
+            Some(Some(retryable)) => {
+                failure.retryable == retryable && failure.retry_after_seconds.is_none()
+            }
+            Some(None) => true,
             None => false,
         };
         if !as_its_row_says {

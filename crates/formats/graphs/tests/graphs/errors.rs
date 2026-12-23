@@ -127,6 +127,33 @@ fn another_attempt_is_the_last_column_of_the_page() {
     }
 }
 
+/// What a failure of an error type says in `retryable`, as its row says it, is read from errors §3.1's last column: true where another attempt is allowed, false where none is, and none where the row leaves it to the failure.
+///
+/// Scenario: each word of errors §3's tables is read from the page with its row's last column of §3.1, and its row, where it has one, is asked what a failure of it says in `retryable`.
+///
+/// Expected behavior:
+/// - "allowed" says true, "not allowed" says false, and "as the failure said" says none;
+/// - an empty cell, and every type of §3.2, §3.3 and §3.4, has no row to ask.
+#[test]
+fn a_row_says_in_retryable_what_its_last_column_says() {
+    for (word, cell) in page().expect("errors §3 has its four tables") {
+        let expected = match cell.as_deref() {
+            Some("allowed") => Some(Some(true)),
+            Some("not allowed") => Some(Some(false)),
+            Some("as the failure said") => Some(None),
+            Some("") | None => None,
+            Some(other) => panic!("§3.1's last column holds {other:?}"),
+        };
+        let case =
+            EngineErrorType::of(&ErrorType(word.clone())).expect("the page's word is a case");
+        assert_eq!(
+            case.another_attempt().map(AnotherAttempt::retryable),
+            expected,
+            "{word}"
+        );
+    }
+}
+
 /// A failure may name four of the engine's error types though the kind states them not: those that a library or a provider makes (errors §4).
 ///
 /// Scenario: each of the cases is asked whether a failure may name it, against the four that errors §4 names in a sentence, written out here by hand.

@@ -100,6 +100,18 @@ pub enum AnotherAttempt {
     AsTheFailureSaid,
 }
 
+impl AnotherAttempt {
+    /// Returns what a failure of an error type of this row says in `retryable`: true where another attempt may be made, false where none is made, and none where the row leaves it to the failure.
+    #[must_use]
+    pub const fn retryable(self) -> Option<bool> {
+        match self {
+            Self::Allowed => Some(true),
+            Self::NotAllowed => Some(false),
+            Self::AsTheFailureSaid => None,
+        }
+    }
+}
+
 impl EngineErrorType {
     /// Returns the engine's error type that `error_type` names, or none where it is not one of them, as a kind's own is not.
     ///
