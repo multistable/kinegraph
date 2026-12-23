@@ -131,14 +131,16 @@ impl From<&ProblemRead> for Refused {
 }
 
 /// The parts of a refusal's `error` (command line §2).
+///
+/// Its code and who answers it are its reason's where this build knows the reason, so the three are made together, by a refusal of the program's own or a server's problem, and read alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LineError {
     /// One of the seven codes, which sets the exit class.
-    pub code: Code,
+    pub(crate) code: Code,
     /// The fixed name of why.
-    pub reason: LineReason,
+    pub(crate) reason: LineReason,
     /// Who can clear the refusal, or none where the reason is a server's that this build does not know.
-    pub answers: Option<Answers>,
+    pub(crate) answers: Option<Answers>,
     /// The reason's sentence.
     pub message: String,
     /// What this refusal says beyond its reason, under the keys that the reason states.
@@ -147,6 +149,26 @@ pub struct LineError {
     pub details_cut: bool,
     /// How many times the session has met this reason for the same invocation, this one among them (command line §12).
     pub attempts: Option<NonZeroU32>,
+}
+
+impl LineError {
+    /// Returns the code, which sets the exit class.
+    #[must_use]
+    pub const fn code(&self) -> Code {
+        self.code
+    }
+
+    /// Returns the reason.
+    #[must_use]
+    pub const fn reason(&self) -> &LineReason {
+        &self.reason
+    }
+
+    /// Returns who can clear the refusal, or none where the reason is a server's that this build does not know.
+    #[must_use]
+    pub const fn answers(&self) -> Option<Answers> {
+        self.answers
+    }
 }
 
 /// A refusal's reason: the program's own, a server's that this build knows, or a server's that it does not.
@@ -177,6 +199,16 @@ impl LineReason {
             Self::Program(reason) => reason.name(),
             Self::Server(reason) => reason.name(),
             Self::Unknown(name) => name,
+        }
+    }
+
+    /// Returns the code and who answers a refusal for the reason, or none where this build does not know the reason.
+    #[must_use]
+    pub fn fixed(&self) -> Option<(Code, Answers)> {
+        match self {
+            Self::Program(reason) => Some((reason.code(), reason.answers())),
+            Self::Server(reason) => Some((Code::from(reason.class()), reason.answers())),
+            Self::Unknown(_) => None,
         }
     }
 

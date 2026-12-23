@@ -218,11 +218,51 @@ fn a_line_of_another_version_is_refused_unread() {
     let Outcome::Refusal(refused) = read.outcome() else {
         panic!("a refusal is read as a refusal");
     };
-    assert_eq!(refused.error.reason.name(), "leaf_retired");
+    assert_eq!(refused.error.reason().name(), "leaf_retired");
 
     assert_eq!(Line::read("[1]\n"), Err(NotALine::NotJson));
     let mut both =
         serde_json::from_str::<Value>(&result(Map::new(), json!(1)).text().unwrap()).unwrap();
     both["fix"] = json!("Do it again.");
     assert_eq!(Line::read(&both.to_string()), Err(NotALine::Malformed));
+}
+
+/// The reader refuses a refusal of a reason that this build knows whose code or `answers` is not the reason's, since no build of version 1 writes it; a reason that it does not know is read as it is.
+///
+/// Scenario: a written refusal of `unknown_leaf` is read with its `code` `transient`, with its `answers` `server`, and with no `answers`; then with the reason `leaf_retired`, which this build does not know, and each of the same three.
+///
+/// Expected behavior:
+/// - each of the first three is refused as malformed;
+/// - each of the last three is read, with the code and the `answers` that it holds.
+#[test]
+fn a_known_reason_with_another_code_or_answers_is_refused() {
+    let value: Value = serde_json::from_str(&refusal("chek").text().unwrap()).unwrap();
+    let faults = [
+        ("code", Some(json!("transient"))),
+        ("answers", Some(json!("server"))),
+        ("answers", None),
+    ];
+    let planted = |line: &Value, member: &str, to: &Option<Value>| {
+        let mut line = line.clone();
+        let error = line["error"].as_object_mut().unwrap();
+        match to {
+            Some(to) => error.insert(member.to_owned(), to.clone()),
+            None => error.remove(member),
+        };
+        line.to_string()
+    };
+    let mut unknown = value.clone();
+    unknown["error"]["reason"] = json!("leaf_retired");
+
+    for (member, to) in &faults {
+        assert_eq!(
+            Line::read(&planted(&value, member, to)),
+            Err(NotALine::Malformed),
+            "{member}"
+        );
+        assert!(
+            Line::read(&planted(&unknown, member, to)).is_ok(),
+            "{member}"
+        );
+    }
 }

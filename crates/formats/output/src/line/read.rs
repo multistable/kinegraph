@@ -122,7 +122,7 @@ impl Wire {
             }),
             (false, None, Some(error), Some(fix)) => Outcome::Refusal(Refused {
                 args,
-                error: error.error(),
+                error: error.error()?,
                 fix,
             }),
             (true | false, _, _, _) => return None,
@@ -140,8 +140,8 @@ impl Wire {
 }
 
 impl WireError {
-    /// Returns the `error` that was read.
-    fn error(self) -> LineError {
+    /// Returns the `error` that was read, or none where its reason is one that this build knows and its code or who answers it is not the reason's.
+    fn error(self) -> Option<LineError> {
         let Self {
             code,
             reason,
@@ -151,14 +151,19 @@ impl WireError {
             details_cut,
             attempts,
         } = self;
-        LineError {
+        let reason = LineReason::named(&reason);
+        match reason.fixed() {
+            Some((fixed, answered)) if fixed != code || Some(answered) != answers => return None,
+            Some(_) | None => {}
+        }
+        Some(LineError {
             code,
-            reason: LineReason::named(&reason),
+            reason,
             answers,
             message,
             details,
             details_cut: details_cut.unwrap_or(false),
             attempts,
-        }
+        })
     }
 }
