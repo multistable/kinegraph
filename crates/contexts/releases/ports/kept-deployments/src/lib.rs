@@ -7,7 +7,7 @@
 //!
 //! Of what deployments §5 says is kept of a deployment, this build keeps its number and what it made live. Who made it and when, its labels and its evidence are not kept: `deploy` takes no labels and no evidence in this build, and no call of it reads a deployment back by its number. So [`suite`] holds an adapter to what [`KeptDeployments::live`], [`KeptDeployments::revisions`] and [`KeptDeployments::workflows`] answer after each deployment, and to nothing else of the deployment itself.
 //!
-//! Each adapter passes [`suite`], which it is handed empty. An adapter whose store can fail to answer holds its [`NotRead::Unavailable`] in its own tests, since only it can make its store stop; so too it holds its [`NotRead::Unreadable`] there, since only it can plant in its store what it cannot read. So too an adapter holds in its own tests, against its store with two connections, that of two keeps at once over one `after`, one is kept: [`suite`] awaits each keep before the next, so an adapter that reads the last number and keeps in two steps passes it. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
+//! Each adapter passes [`suite`], which it is handed empty. Three things an adapter holds in its own tests, since [`suite`] cannot: its [`NotRead::Unavailable`], since only it can make its store stop; its [`NotRead::Unreadable`], since only it can plant in its store what it cannot read; and, against its store with two connections, that of two keeps at once over one `after`, one is kept, since [`suite`] awaits each keep before the next, so an adapter that reads the last number and keeps in two steps passes it. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
 mod suite;
 
@@ -42,13 +42,13 @@ pub trait KeptDeployments {
         limit: NonZeroU8,
     ) -> impl Future<Output = Result<Vec<Workflow>, NotRead>> + Send;
 
-    /// Keeps `deployment` in `space`, all of it or none of it, and returns its number: the one after its `after`. Each revision that it made live is kept, where it is not yet, and is its workflow's live one; one kept already keeps the texts that it was first kept with.
+    /// Keeps `deployment` in `space`, all of it or none of it, and returns its number: the one after its `after`. Each revision that it made live is kept, where it is not yet, and is its workflow's live one; one kept already keeps the texts that it was first kept with. To keep it, a keep reads the number of the space's last deployment, and whether each revision that it made live is kept already.
     ///
     /// Comparing `after` with the space's last number and keeping are one step: of deployments kept at once over one `after`, one is kept and each other is [`NotKept::Moved`], so no two deployments of a space share a number. Each adapter holds this in its own tests, as the crate's head says, since [`suite`] cannot.
     ///
     /// # Errors
     ///
-    /// [`NotKept::Moved`] where the number of the space's last deployment is not `deployment`'s `after`, below it or above it; [`NotKept::Unavailable`] where the store did not answer; and [`NotKept::Unreadable`] where it holds, of what the keep reads, something that cannot be read back as it was kept. In each, nothing of it is kept.
+    /// [`NotKept::Moved`] where the number of the space's last deployment is not `deployment`'s `after`, below it or above it; [`NotKept::Unavailable`] where the store did not serve the call, as where the space's last number is the largest that a number can be, after which there is none; and [`NotKept::Unreadable`] where what it holds, of what the keep reads, cannot be read back as it was kept. In each, nothing of it is kept.
     fn keep(
         &self,
         space: &Space,
@@ -77,9 +77,9 @@ pub struct Deployment {
 /// Why nothing is read of what is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotRead {
-    /// What keeps the deployments did not answer, so nothing is known of them.
+    /// What keeps the deployments did not serve the call, for any cause but the one that [`NotRead::Unreadable`] names: it did not answer, it answered that it cannot for now, or it failed the call. Nothing is known of what it holds.
     Unavailable,
-    /// What keeps the deployments answered, and holds something that cannot be read back as it was kept, so nothing that it gave is taken.
+    /// What keeps the deployments answered, and what it holds cannot be read back as it was kept: a value, a row, or the store's own structure, such as a table that is gone or a damaged page. Nothing that it gave is taken, and asking again is answered the same until what it holds is mended.
     Unreadable,
 }
 
@@ -88,8 +88,8 @@ pub enum NotRead {
 pub enum NotKept {
     /// Another deployment was kept in the space since the one that it was judged against.
     Moved,
-    /// What keeps the deployments did not answer.
+    /// What keeps the deployments did not serve the call, as [`NotRead::Unavailable`] says of a read.
     Unavailable,
-    /// What keeps the deployments answered, and holds something that cannot be read back as it was kept, so nothing that it gave is taken.
+    /// What keeps the deployments answered, and what it holds, of what the keep reads, cannot be read back as it was kept, as [`NotRead::Unreadable`] says of a read.
     Unreadable,
 }
