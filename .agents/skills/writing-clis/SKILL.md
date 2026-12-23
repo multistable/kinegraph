@@ -18,7 +18,7 @@ Each rule is numbered and ends with what holds it. Where that is a reader, the c
 5. **The reader's attention is bounded.** A refusal's line is 4,096 bytes at most and a result's 8,192; what is longer is given in part with a count, or whole in the file that `--out` names (§10). Held by a reader. The census's check is *budgets*.
 6. **A refusal is data.** It has a code, which sets the exit; a reason; details under the keys that the reason states; a fix; and `answers`, who can clear it (§2, §5). A caller branches on these and on the exit, never on a message. Held by a reader. The census's check is *reasons answer*.
 7. **The program describes itself.** `describe` gives the program and each leaf, and `<path> --help` is the same answer (§7). Held by a reader. The page's law is F3.
-8. **A repeat is noticed once, below every leaf.** The record of each invocation counts a repeated failure and refuses an unchanged line (§12); no leaf counts or retries its own repeats. Held by a reader.
+8. **A repeat is noticed once, below every leaf.** The record of each invocation counts a refusal that repeats, and gives the third unchanged one as `unchanged_retry` (§12); no leaf counts or retries its own repeats. Held by a reader.
 9. **A leaf neither builds a client nor writes.** It returns its outcome; one place reads the words, asks the server, writes the line and sets the exit. Held by a reader.
 10. **The program and the server are one build.** A server's problem is carried whole (§5), so the reasons are one list, and `kinegraph describe` and `GET /v1/describe` give one description. No table maps a server's reasons to the program's. Held by a reader. The page's law is F2.
 

@@ -49,7 +49,7 @@ The parts of `error`:
 | `message` | text | the reason's sentence, which is the same each time. A program never reads it for a value |
 | `details` | object | what this refusal says beyond its reason, under the keys that the reason states |
 | `details_cut` | boolean | present, and `true`, where a server's details were cut to the bound of a line (§10) |
-| `attempts` | whole number | present where the session has met this refusal of this line before: how many times, this one among them (§12) |
+| `attempts` | whole number | present where the session has met this reason for the same invocation before: how many times, this one among them (§12) |
 | `answers` | text | who can clear the refusal. `caller`: the one that gave the invocation can clear it, by changing it or by giving it again later. `server`: nothing that the caller changes will clear it, and whoever runs the server must change a role, a setting, the store or a build. It is fixed for each reason |
 
 A reason answers `server` only where nothing on the caller's side clears it. Every reason of a leaf that asks no server answers `caller`: whoever gave the invocation runs what it works on.
@@ -117,7 +117,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `server_unverified` | `refused` | the server's certificate is not verified (§6) | `server` |
 | `leaf_timed_out` | `transient` | the leaf did not finish within the time that its description states (`timeout_seconds`, §7) | `timeout_seconds` |
 | `not_ready` | `generic` | a check of `doctor` failed (§8) | `checks`, each with its `id`, `outcome`, finding, fix and next command |
-| `unchanged_retry` | `refused` | the program would refuse a line of the session for the same reason a third time, with nothing written since (§12) | `reason` and `fix`, those of the earlier refusals |
+| `unchanged_retry` | `refused` | the program, with no server asked, refuses the same invocation of a session a third time in the same way, with nothing written between (§12) | `reason` and `fix`, those of the refusal that repeated |
 | `reply_unread` | `generic` | the server's reply is neither what the call answers nor a problem, and none that `server_unreachable` names | `status` |
 | `document_refused` | `invalid_input` | the check refuses a document that `check` is given ([document](document.md) §7), or the lock file beside it (below). A deployment's refusal says the same of a document by the same name ([deployments](deployments.md) §8) | `count`, how many findings there are, and `findings`, as many as fit (§10), in the check's order ([types](types.md) §3) |
 | `scenario_refused` | `invalid_input` | a scenario does not fit its document, so none is rehearsed ([scenario](scenario.md) §6), among them one whose document cannot be read or is refused by the check | `count`, how many scenarios do not fit, and `scenarios`, as many as fit, each with its name and each thing that does not fit, with its JSON Pointer into the scenario, and the check's findings where they are what does not fit |
@@ -330,15 +330,18 @@ The record is a SQLite file, `cli.db`, in `.kinegraph/lake/` under the folder in
 | `at` | the instant at which the invocation began |
 | `path` | the path of the leaf that answered, and none where no leaf answered |
 | `options` | the names of the options that were given, and never their values |
-| `line` | the digest of the invocation's words, in which an argument that names a file stands as the digest of the file's content. So a line whose file was edited is a new line |
+| `words` | the digest of the invocation's words, in which an argument that names a file stands as the digest of the file's content. So an invocation whose file was edited is another invocation |
 | `exit` | the exit class (§4) |
 | `reason` | the reason, where the line is a refusal |
+| `refusal` | the digest of the refusal's `code`, `reason` and `details`, where the line is a refusal |
 | `seconds` | how long the invocation took |
 | `bytes` | the size of the line |
 
-Keeping the record never changes what a leaf does or how it exits. Where its file cannot be opened or written, the leaf runs as if no session were named, and one note on standard error says so.
+Writing a row changes nothing that a leaf does. Where the record's file cannot be opened or written, the invocation is answered as if no session were named, and one note on standard error says so.
 
-**A repeat is noticed.** Before a leaf runs, the program reads the session's rows. A refusal whose line and reason the session has met before holds `attempts` in its `error` (§2). Where the program would refuse a line itself, asking no server, for a reason whose code is not `transient`, and the session holds two refusals of that line for that reason with no leaf of effect `write` or `destructive` done since, it refuses the line as `unchanged_retry` instead. The leaf does not run. A refusal that a server judged, and one whose code is `transient`, is counted and never refused so, however often it repeats.
+**A repeat is noticed.** Two invocations of a session are the same where their `words` are. A refusal for a reason that the session has met before for the same invocation holds `attempts` in its `error` (§2).
+
+**An unchanged retry is refused as one.** Where the program refuses an invocation with no server asked, for a reason whose code is not `transient`, and the session's rows hold that refusal of the same invocation twice already, with the same `refusal` and with no result of a leaf whose effect is `write` or `destructive` since the first of the two, the program gives `unchanged_retry` in the refusal's place. Its details hold the reason that repeated and that reason's fix. The leaf runs as it always does before the program finds this, so an invocation that would now pass passes, and one that is refused otherwise than before is refused as it stands. A refusal that a server judged, and one whose code is `transient`, is counted and never given so, however often it repeats.
 
 ## 13. What is not promised
 
