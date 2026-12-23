@@ -169,11 +169,11 @@ fn a_body_is_one_json_object() {
 
 /// A body in which an object names a key twice is `malformed` at the first key whose second naming comes first in the text, found as the value of that naming; keys are compared as they read unescaped.
 ///
-/// Scenario: a planted call is sent bodies that name a key twice, most with more after it: at the top, as a text; inside a nested object, as null; inside an object of a list, as a list; as `a` and as `\u0061`, the second an object; as a key that holds `/` and `~`, as a number; as `a` at the top whose second naming holds an object that names `b` twice; and as `r` at the top, around an object that names `q` twice.
+/// Scenario: a planted call is sent bodies that name a key twice, most with more after it: at the top, as a text; inside a nested object, as null; inside an object of a list, as a list; as `a` and as `\u0061`, the second an object; as a key that holds `/` and `~`, as a number; as `a` at the top whose second naming holds an object that names `b` twice; as `r` at the top, around an object that names `q` twice; and as `k` in an object 256 deep, the bound, under `a` and 254 lists.
 ///
 /// Expected behavior:
 /// - each is `malformed`, expected a key that its object names once;
-/// - at `/a` found a string, `/o/b` null, `/l/1/c` an array, `/a` an object, `/x~1y~0z` a number, `/a` an object, and `/p/q` a number.
+/// - at `/a` found a string, `/o/b` null, `/l/1/c` an array, `/a` an object, `/x~1y~0z` a number, `/a` an object, `/p/q` a number, and `/a`, then `/0` 254 times, then `/k`, a number.
 #[test]
 fn a_body_that_names_a_key_twice_in_one_object_is_malformed() {
     for (body, at, found) in [
@@ -199,6 +199,19 @@ fn a_body_that_names_a_key_twice_in_one_object_is_malformed() {
             "{body}"
         );
     }
+    let deepest = format!(
+        "{{\"a\":{}{{\"k\":1,\"k\":2}}{}}}",
+        "[".repeat(254),
+        "]".repeat(254)
+    );
+    assert_eq!(
+        malformed(&read(deepest).unwrap()),
+        Some((
+            format!("/a{}/k", "/0".repeat(254)),
+            "a key that its object names once".to_owned(),
+            "number".to_owned()
+        ))
+    );
 }
 
 /// A key is named once in each object that names it, so the same key in two objects is read.
