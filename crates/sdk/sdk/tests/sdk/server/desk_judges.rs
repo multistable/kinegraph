@@ -36,7 +36,7 @@ fn posted_at(address: &str, name: &str, body: &Value) -> String {
     reply.lines().next().unwrap_or("").to_owned()
 }
 
-/// The longest that a test here waits for the test server to be asked, or to stop: far longer than either takes, and less than the server's longest hold of ten seconds.
+/// The longest that a test here waits for the test server to be asked, or to stop: far longer than either takes, and less than the server's longest hold.
 const WITHIN: Duration = Duration::from_secs(5);
 
 /// Returns the instant now.
@@ -136,6 +136,7 @@ fn the_test_server_writes_the_replies_that_it_holds_as_it_stops() {
         desk.awaited_holds(2, WITHIN),
         "the two replies were not held"
     );
+    let half = desk.longest_hold() / 2;
     let began = now();
     let faults = desk.stopped();
     let took = began.elapsed();
@@ -145,7 +146,7 @@ fn the_test_server_writes_the_replies_that_it_holds_as_it_stops() {
         (answered.iter()).all(|(status, at)| status == "HTTP/1.1 200 OK" && *at >= began),
         "{answered:?}"
     );
-    assert!(took < WITHIN, "the stop took {took:?}");
+    assert!(took < half, "the stop took {took:?}");
     assert_eq!(faults, Vec::<String>::new());
 }
 

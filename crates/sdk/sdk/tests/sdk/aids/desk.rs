@@ -248,9 +248,14 @@ impl Desk {
         (self.held().by_call.entry(call.to_owned()).or_default()).push_back(reply);
     }
 
-    /// Has the test server hold a reply for what its test waits on for the time given at most, in place of ten seconds: for a test of a hold that outlasts its longest, which would otherwise wait those ten seconds.
+    /// Has the test server hold a reply for what its test waits on for the time given at most, in place of `LONGEST_HOLD`: for a test of a hold that outlasts its longest, which would otherwise wait it out.
     pub(crate) fn holding_at_most(&self, longest: Duration) {
         self.held().longest_hold = Some(longest);
+    }
+
+    /// Returns the longest that the test server holds a reply for what its test waits on: `LONGEST_HOLD`, or what its test gave through `Desk::holding_at_most`.
+    pub(crate) fn longest_hold(&self) -> Duration {
+        self.held().longest_hold.unwrap_or(LONGEST_HOLD)
     }
 
     /// Waits until the test server has been asked as many calls as given, or for the time given at most, and returns whether it was.

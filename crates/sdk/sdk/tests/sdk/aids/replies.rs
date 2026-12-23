@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The replies that the test server of `desk.rs` writes, and when it writes each: at once, after a wait, once it has been asked a call as many times as its test waits for, or only at its stop, so that a test orders a reply after what the worker asks by what happened, not by the clock. A reply held for a call or for the stop is held for ten seconds at most, or less where its test shortens the server's longest hold; past it, the server writes the reply and records a fault, which fails the test.
+//! The replies that the test server of `desk.rs` writes, and when it writes each: at once, after a wait, once it has been asked a call as many times as its test waits for, or only at its stop, so that a test orders a reply after what the worker asks by what happened, not by the clock. A reply held for a call or for the stop is held for the server's longest hold at most, which `Desk::longest_hold` gives; past it, the server writes the reply and records a fault, which fails the test.
 
 use std::time::Duration;
 
