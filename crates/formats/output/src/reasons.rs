@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::problem::REASON_PATTERN;
-use crate::{Class, Reason};
+use crate::{Answers, Class, Reason};
 
 /// What `GET /v1/reasons` answers: every reason.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -56,6 +56,8 @@ pub struct ReasonItem {
     title: &'static str,
     /// The keys that a problem of it may hold in its details.
     details: &'static [&'static str],
+    /// Who can clear a refusal for it.
+    answers: Answers,
     /// What the client does next.
     fix: &'static str,
 }
@@ -76,6 +78,7 @@ impl From<Reason> for ReasonItem {
             code: reason.class(),
             title: reason.title(),
             details: reason.details(),
+            answers: reason.answers(),
             fix: reason.fix(),
         }
     }

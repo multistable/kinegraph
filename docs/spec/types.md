@@ -171,8 +171,6 @@ Where the answer is `unknown` and something reads into the result, rule 3 of §2
 
 A guard is a destination that takes a boolean. The check refuses a guard whose tree gives another type, "a boolean or null" included, and a guard whose tree may be missing. Where the tree gives `unknown`, the guard is its own stated type, since a guard has nowhere else to state one: its result is validated as a boolean when it runs, and a guard that gives anything else, or no value, fails what it guards, as a guard that cannot be evaluated does: with `expression.failed`.
 
-A guard may also be written as text in CEL. The check parses it and takes its reads from the tree, and rules 1, 3 and 4 of §2.2 judge them like any others: a read in CEL names an ancestor and a key that a schema declares. The check does not work out what the text gives, so the guard's result is validated as a boolean when it runs. Nor does it tell a text that tests whether a key is there from one that does not. Where rule 2 or rule 5 says that a read may be missing, CEL calls the read an error in the run where it does (§2.6): the guard cannot be evaluated, and it fails what it guards. What §2.6 says of values holds in CEL as in the other forms, and T5 covers it.
-
 A predicate's operands have types too. An ordering takes two numbers or two texts, a test of text takes text, and a test of membership takes a list. A comparison whose operands can never have one type is false in every run, and the check refuses it and says so.
 
 ### 2.5 Where a value enters
@@ -208,7 +206,6 @@ A value is null, a boolean, a number, text, a list or an object. A run carries n
 - **Each form says what it does with a missing operand.**
   - A predicate compares it as null, and has tests of its own for whether a key is there and whether it is null.
   - In an expression, a test that two values are equal is false where either is missing, and so are a test that they differ and a test of membership. An ordering and arithmetic give no value, and a joining of text takes it as empty text.
-  - In a guard written in CEL, a read of a missing key is an error, so the guard cannot be evaluated. CEL has a test of its own for whether a key is there.
 - **A number is one kind of value.** An integer is a number with no fraction: `1` and `1.0` are the same value, and the canonical form writes both as `1`. A whole number is exact up to 2^53. An identifier that may be larger is text.
 - **An instant is text**, in the form of RFC 3339 and in UTC. What the engine writes has one text for an instant: `YYYY-MM-DDTHH:MM:SSZ`, and where the instant has a fraction of a second, the fraction after the seconds as 1 to 9 digits, the last of them not `0`. Its seconds are `00` to `59`. The time that a run reads is one. An instant that the engine did not write, such as a scenario's `at`, may be written in two more ways, or in both at once: with a fraction of 1 to 9 digits that ends in `0`, and with `+00:00` where `Z` stands. No other text is an instant: not one with another offset, with a `t` or a `z` in lower case, with more than 9 digits of a fraction, or with a second of `60`. The engine holds an instant to the nanosecond, from the first of the year 0 to the last of the year 9999. Where it adds seconds to one, it takes them to the nearest nanosecond, and to the even one of two that are equally near; an instant that would be past the last is the last.
 - **No value changes its type by itself.** A boolean is not a number and text is not a number: `true` does not equal `1`, and `"1"` does not equal `1`. A field that expects a number is not fed text that looks like one. An expression that wants another type says so, with a function or with an operator that is defined to give one, as a joining gives text.
@@ -323,9 +320,7 @@ Never said, with what is said instead:
 
 **Why one validator and one violation.** A fault that is described in another way at each point where it can arise has to be learned once for each point. One description lets an agent mend the fault from the message alone, wherever it arose.
 
-**Why each form keeps its own rule for a missing operand.** An expression is JSONata, and JSONata says what its operators do with a missing operand. A predicate compares one as null, and CEL calls it an error. Making one follow another would change what documents written in it mean, so the page states each, once.
-
-**Why the check does not work out a guard in CEL.** A guard gives a boolean, and the run validates that it does. Working out more would take a second inference, for a language that only guards are written in, and its one gain would be to tell a guard that tests for a missing key from one that fails on it. An author who wants that told before a run writes the guard as an expression or a predicate, which the check works out in full.
+**Why each form keeps its own rule for a missing operand.** An expression is JSONata, and JSONata says what its operators do with a missing operand. A predicate compares one as null. Making one follow another would change what documents written in it mean, so the page states each, once.
 
 **Why no value changes its type by itself.** A conversion that helps in one field hides a mistake in another: a boolean that equals 1, text that orders as a number. An author who wants a conversion writes it.
 

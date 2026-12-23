@@ -15,7 +15,8 @@ use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
 use serde_json::{Map, Value, json};
 
-use crate::{Description, Problem, Reasons};
+use crate::line::opened;
+use crate::{Description, Line, Problem, Reasons};
 
 /// A file that is written from a type.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,6 +50,10 @@ pub fn generated() -> Vec<Generated> {
         Generated {
             path: "contracts/schemas/manifest.v1.json",
             text: schema::<Manifest>(),
+        },
+        Generated {
+            path: "contracts/schemas/line.v1.json",
+            text: opened(&read_past(&schema::<Line>())),
         },
         Generated {
             path: "contracts/schemas/lock.v1.json",

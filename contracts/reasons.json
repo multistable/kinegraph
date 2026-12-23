@@ -6,6 +6,7 @@
       "code": "unauthenticated",
       "title": "The request presents no credential, and is to present one.",
       "details": [],
+      "answers": "caller",
       "fix": "Send the header Authorization, with the word Bearer, a space and a credential, or sign in where the server's pages offer it."
     },
     {
@@ -16,6 +17,7 @@
       "details": [
         "check"
       ],
+      "answers": "caller",
       "fix": "Present a credential that passes the check that the details name; whoever gave the credential can give a new one."
     },
     {
@@ -24,6 +26,7 @@
       "code": "transient",
       "title": "The server cannot read the identity provider's keys, so it cannot check the credential.",
       "details": [],
+      "answers": "caller",
       "fix": "Make the same request again later."
     },
     {
@@ -32,6 +35,7 @@
       "code": "refused",
       "title": "The request's origin is not the server's own address, and its principal does not come from its Authorization header.",
       "details": [],
+      "answers": "caller",
       "fix": "Make the request from a page at the server's own address, or present a credential in the Authorization header."
     },
     {
@@ -40,6 +44,7 @@
       "code": "not_found",
       "title": "The request's method and address name no route.",
       "details": [],
+      "answers": "caller",
       "fix": "Ask by a method and an address that the API names and this server serves."
     },
     {
@@ -48,6 +53,7 @@
       "code": "not_found",
       "title": "What the request names is not there, or not there for its principal.",
       "details": [],
+      "answers": "caller",
       "fix": "Name what is there: a space in which the principal has a role, and something in it; at the door, a live trigger's slug."
     },
     {
@@ -59,7 +65,8 @@
         "permission",
         "role"
       ],
-      "fix": "Present a credential whose role holds the permission that the details name; where they name no role, one that is for every space."
+      "answers": "server",
+      "fix": "Have whoever runs the server give the principal a role that holds the permission that the details name, or, where they name no role, a credential that is for every space."
     },
     {
       "reason": "unsupported_media_type",
@@ -67,6 +74,7 @@
       "code": "invalid_input",
       "title": "The request names a media type that is not JSON.",
       "details": [],
+      "answers": "caller",
       "fix": "Send the body as application/json, or name no media type."
     },
     {
@@ -77,6 +85,7 @@
       "details": [
         "limit_bytes"
       ],
+      "answers": "caller",
       "fix": "Send a body of no more bytes than the details give."
     },
     {
@@ -89,6 +98,7 @@
         "expected",
         "found"
       ],
+      "answers": "caller",
       "fix": "Mend the body at the position that the details name, to what they say is taken there."
     },
     {
@@ -99,6 +109,7 @@
       "details": [
         "speaks"
       ],
+      "answers": "caller",
       "fix": "Speak one of the versions that the details list."
     },
     {
@@ -110,6 +121,7 @@
         "step",
         "violation"
       ],
+      "answers": "caller",
       "fix": "Mend the start at the step that the details name."
     },
     {
@@ -121,6 +133,7 @@
         "stage",
         "reasons"
       ],
+      "answers": "caller",
       "fix": "Mend what each of the details' reasons names, and deploy again."
     },
     {
@@ -129,6 +142,7 @@
       "code": "refused",
       "title": "The run is live, so its record cannot be deleted.",
       "details": [],
+      "answers": "caller",
       "fix": "Delete the record once the run has ended; asking the run to stop ends it sooner."
     },
     {
@@ -137,6 +151,7 @@
       "code": "refused",
       "title": "The request names no open approval or held firing, or gives what it names an answer that is not one of its own.",
       "details": [],
+      "answers": "caller",
       "fix": "Read the run again, and answer what is open with one of its own answers."
     },
     {
@@ -147,6 +162,7 @@
       "details": [
         "violation"
       ],
+      "answers": "caller",
       "fix": "Give a value that passes the question's answer schema, mended where the violation points."
     },
     {
@@ -155,6 +171,7 @@
       "code": "invalid_input",
       "title": "The trigger takes no request of this method.",
       "details": [],
+      "answers": "caller",
       "fix": "Send the request by a method that the Allow header lists."
     },
     {
@@ -165,6 +182,7 @@
       "details": [
         "step"
       ],
+      "answers": "caller",
       "fix": "Prove the sender as the trigger asks, from the step that the details name where they name one."
     },
     {
@@ -173,6 +191,7 @@
       "code": "transient",
       "title": "The server could not finish what was asked, which may or may not have been done, or it holds as many requests open as it may.",
       "details": [],
+      "answers": "caller",
       "fix": "Make the same request again, after the time that the header Retry-After gives where the reply has one; the API says what the request does when it is made again."
     },
     {
@@ -181,6 +200,7 @@
       "code": "generic",
       "title": "The server met a fault of its own.",
       "details": [],
+      "answers": "server",
       "fix": "Tell whoever runs the server, with the time of the request."
     }
   ]

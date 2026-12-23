@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The revisions that the suite keeps are named as deployments name them, so a deployment makes each again from its texts, where today's build takes them.
+//! The revisions that the suite keeps are named as deployments name them, so a deployment makes each again from its texts, where today's build takes them; and a space that the suite leaves takes a deployment that does not replace its revision whose texts today's parse refuses.
 
 use std::slice;
 
@@ -7,7 +7,8 @@ use at_once::at_once;
 use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
 use kinegraph_graphs::{Finding, Rule};
 use kinegraph_kept_deployments::{KeptDeployments, suite};
-use kinegraph_releases::{AloneReason, Refusal};
+use kinegraph_releases::{AloneReason, Change, Refusal};
+use serde_json::json;
 
 use crate::keeping::Keeping;
 
@@ -68,5 +69,62 @@ fn a_revision_read_back_is_made_again_under_its_digest() {
                 },
             }],
         }))
+    );
+}
+
+/// A space that the suite leaves, whose live revision of `refunds` has texts that today's parse refuses, takes a deployment of `orders`: a live revision's texts are read only where a revision stated replaces it.
+///
+/// Scenario: the suite is run over an adapter that keeps in memory; then, over what is live in its space after it, `orders`, `re-run` and `refunds`, whose document's text starts with U+FEFF and whose manifest's text is no JSON, a deployment states a document of `orders` that gives 3.
+///
+/// Expected behavior:
+/// - it makes one change, `orders` changed, and `re-run` and `refunds` stay live under the digests that they were kept under.
+#[test]
+fn a_space_the_suite_leaves_takes_a_deployment_of_orders() {
+    let keeping = Keeping::default();
+    let (space, other) = ("shop".parse().unwrap(), "audit".parse().unwrap());
+    assert_eq!(at_once(suite(&keeping, &space, &other)), Some(Ok(())));
+    let live = at_once(keeping.live(&space)).unwrap().unwrap();
+    let orders = json!({
+        "kinegraph": 1,
+        "name": "orders",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "make", "kind": "transform@1", "with": {"value": 3}}
+        ],
+        "edges": [{"from": "start", "to": "make"}]
+    });
+    let given = Given {
+        stated: vec![Stated::Document(
+            check::parse(&orders.to_string(), None).unwrap(),
+        )],
+        manifests: Vec::new(),
+    };
+
+    let made = deploy(&given, &Live::read(&live.revisions), &live.revisions).unwrap();
+
+    assert_eq!(
+        (made.changes().iter())
+            .map(|change| match change {
+                Change::Added {
+                    workflow,
+                    revision: _,
+                } => ("added", workflow.as_str().to_owned()),
+                Change::Changed {
+                    workflow,
+                    revision: _,
+                    differs: _,
+                } => ("changed", workflow.as_str().to_owned()),
+            })
+            .collect::<Vec<_>>(),
+        [("changed", "orders".to_owned())]
+    );
+    for kept in &live.revisions[1..] {
+        assert_eq!(made.live().digest(&kept.workflow), Some(&kept.digest));
+    }
+    assert_eq!(
+        (live.revisions[1..].iter())
+            .map(|kept| kept.workflow.as_str())
+            .collect::<Vec<_>>(),
+        ["re-run", "refunds"]
     );
 }

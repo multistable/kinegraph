@@ -160,7 +160,7 @@ fn a_revision_stated_by_its_digest_is_checked_again_beside_its_own_manifests() {
         made.map(|made| made
             .live()
             .revisions()
-            .map(|live| live.digest().clone())
+            .map(|(_, digest)| digest.clone())
             .collect::<Vec<_>>()),
         Ok(vec![found.digest.clone()])
     );
@@ -238,7 +238,7 @@ fn a_deployment_that_passes_makes_what_make_makes() {
 
     let made = deploy(&stated, &space, &[]);
 
-    assert_eq!(made, Ok(make(&space, revisions)));
+    assert_eq!(made, make(&space, revisions));
 }
 
 /// A deployment's finding of a document has no file, line or column, though the check read the document as a file's text (types §3, deployments §2).
