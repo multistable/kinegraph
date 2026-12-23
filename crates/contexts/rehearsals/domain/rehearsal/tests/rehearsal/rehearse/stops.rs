@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a rehearsal stops (scenario §1, §4, §6): a run that ends on the held clock, a start that is refused, the difference of `status`, and what this build does not carry out.
+//! How a rehearsal stops (scenario §1, §4, §6): a run that ends on the held clock, with the space and the event that it starts with, a start that is refused, the difference of `status`, and what this build does not carry out.
 
 use kinegraph_rehearsal::{NotRehearsed, Uncarried, rehearse};
 use kinegraph_rehearsals::{Difference, Rehearsed};
@@ -75,6 +75,28 @@ fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
                 ("pause", "main")
             ])
         );
+    }
+}
+
+/// The run's space and its event are the scenario's, or, where it leaves each out, `rehearsal` and the empty object (scenario §1).
+///
+/// Scenario: a start and a transform `here` whose `value` is the run's space are rehearsed, with no event: once with the space `shop`, and once with no space.
+///
+/// Expected behavior:
+/// - `here` emits `shop` where the scenario names it, and `rehearsal` where it leaves it out;
+/// - the record's run has the empty object as its input, each time.
+#[test]
+fn the_space_and_the_event_are_the_scenario_s_or_the_rehearsal_s() {
+    for (name, space) in [
+        ("a space named", "shop"),
+        ("no space and no event", "rehearsal"),
+    ] {
+        let record = record_of(&rehearsed(name).unwrap());
+        let here = (record["tokens"].as_array().unwrap().iter())
+            .find(|token| token["node"] == "here")
+            .map(|token| token["payload"].clone());
+        assert_eq!(here, Some(json!({"value": space})), "{name}");
+        assert_eq!(record["run"]["input"], json!({}), "{name}");
     }
 }
 

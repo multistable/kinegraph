@@ -31,6 +31,7 @@ impl Rehearsal {
             Document::ThinAndCancel => thin_and_cancel(),
             Document::Waits(b_seconds, a_seconds, guarded) => waits(b_seconds, a_seconds, guarded),
             Document::Chained => chained(),
+            Document::Here => here(),
         };
         fitted_to(&document, self.example, &scenario(&self.more))
     }
@@ -47,15 +48,23 @@ enum Document {
     Waits(u32, u32, Guarded),
     /// A start, two waits one after the other, and a third wait after the start ([`chained`]).
     Chained,
+    /// A start and a transform that reads the run's space ([`here`]).
+    Here,
 }
 
 /// Returns every scenario that the rehearsal's tests rehearse, each once.
 #[cfg(test)]
 pub(super) fn suite() -> Vec<Rehearsal> {
-    [ending(), answering(), ordering(), not_carried_out()]
-        .into_iter()
-        .flatten()
-        .collect()
+    [
+        ending(),
+        left_out(),
+        answering(),
+        ordering(),
+        not_carried_out(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// Returns the scenario named `name` of `document`, beside the manifest of `shop.refund` with an example where `example` says so, with `more`'s members.
@@ -90,6 +99,25 @@ fn ending() -> Vec<Rehearsal> {
         thin(
             "no event, expecting completed",
             json!({"expect": {"status": "completed"}}),
+        ),
+    ]
+}
+
+/// Returns the scenarios of what a run's space and event are, where a scenario names them and where it leaves them out.
+#[cfg(test)]
+fn left_out() -> Vec<Rehearsal> {
+    vec![
+        rehearsal(
+            "a space named",
+            Document::Here,
+            Example::None,
+            json!({"space": "shop"}),
+        ),
+        rehearsal(
+            "no space and no event",
+            Document::Here,
+            Example::None,
+            json!({}),
         ),
     ]
 }
@@ -283,6 +311,22 @@ fn thin_and_cancel() -> String {
         edges.push(json!({"from": "route", "port": "never", "to": "cancel"}));
     }
     document.to_string()
+}
+
+/// Returns the text of a document of a start and the transform `here` after it, whose `value` is the run's space, with the output `{"done": true}` and no `input_schema`.
+#[cfg(test)]
+fn here() -> String {
+    json!({
+        "kinegraph": 1,
+        "name": "here",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "here", "kind": "transform@1", "with": {"value": {"$expr": "space"}}}
+        ],
+        "edges": [{"from": "start", "to": "here"}],
+        "output": {"done": true}
+    })
+    .to_string()
 }
 
 /// Returns the text of a document of a start and two waits after it, `b` of `b_seconds` and then `a` of `a_seconds`, in that order in its nodes and in its edges, so that the document's order is not the order of their ids; the edge from the start to `a` holds a guard where `guarded` says so, and the output is `{"done": true}`.
