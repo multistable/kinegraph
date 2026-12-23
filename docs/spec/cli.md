@@ -48,7 +48,7 @@ The parts of `error`:
 | `details` | object | what this refusal says beyond its reason, under the keys that the reason states |
 | `details_cut` | boolean | present, and `true`, where a server's details were cut to the bound of a line (§10) |
 
-Each of `next_actions` is a *next action*, an object with `command`, an invocation that runs as it is written, and `description`, what it does, in one sentence. A next action holds no placeholder. It is made from the tree and from what the program or a server found, and never from a word as the caller wrote it (§10).
+Each of `next_actions` is a *next action*, an object with `command`, an invocation that runs as it is written, and `description`, what it does, in one sentence. A next action holds no placeholder. A value that the program or a server found stands in a next action as one shell word: in single quotes wherever `sh`, `bash` or `zsh` would otherwise read it as more than one. It is made from the tree and from what the program or a server found, and never from a word as the caller wrote it (§10).
 
 A line whose `ok` is `true` holds `result`, and neither `error` nor `fix`. A line whose `ok` is `false` holds `error` and `fix`, and no `result`.
 
