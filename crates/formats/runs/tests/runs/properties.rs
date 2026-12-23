@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use std::str::FromStr;
 use std::time::Duration;
 
-use graphs::{ErrorType, KindName, KindVersion, Name};
+use graphs::{EngineErrorType, ErrorType, KindName, KindVersion, Name};
 use kinegraph_runs::state::TokenId;
 use kinegraph_runs::{
     Attempt, AttemptKey, Command, Edition, Ended, Error, Failure, FinishKey, Firing, Found,
@@ -90,16 +90,13 @@ fn failures() -> impl Strategy<Value = Failure> {
     })
 }
 
-/// Returns failures that the engine makes of an attempt: one of the six error types that such a failure may name, with a violation as its details or none, and either word on another attempt and a wait or none, of which [`Made::new`] keeps those that errors §3.1 states.
+/// Returns failures that the engine makes of an attempt: one of the error types that such a failure may name, which [`EngineErrorType::in_a_made_failure`] says, with a violation as its details or none, and either word on another attempt and a wait or none, of which [`Made::new`] keeps those that errors §3.1 states.
 fn made() -> impl Strategy<Value = Made> {
-    let types = select(vec![
-        "attempt.lost",
-        "attempt.timed_out",
-        "attempt.no_worker",
-        "attempt.no_runner",
-        "result.violated",
-        "failure.violated",
-    ]);
+    let types = select(
+        (EngineErrorType::ALL.into_iter())
+            .filter(|engine_type| engine_type.in_a_made_failure())
+            .collect::<Vec<_>>(),
+    );
     let violation = (texts(), texts()).prop_map(|(key, expected)| {
         Violation {
             at: Pointer::root().key(&key),
@@ -111,10 +108,10 @@ fn made() -> impl Strategy<Value = Made> {
     let wait = of((0..86_400_000u64).prop_map(Duration::from_millis));
     (types, texts(), of(violation), any::<bool>(), wait).prop_filter_map(
         "a failure that errors §3.1 states",
-        |(error_type, message, details, retryable, retry_after_seconds)| {
+        |(engine_type, message, details, retryable, retry_after_seconds)| {
             Made::new(Failure {
                 error: Error {
-                    error_type: ErrorType(error_type.to_owned()),
+                    error_type: engine_type.error_type(),
                     message,
                     details,
                 },
