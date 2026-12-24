@@ -30,9 +30,14 @@ fn not_passed() -> Value {
     }))
 }
 
+/// Returns the details of a deployment refused at `stage` for one reason that this build does not know, about `workflows`.
+fn about(stage: &str, workflows: &[&str]) -> Value {
+    json!({"stage": stage, "reasons": [{"reason": "later_reason", "workflows": workflows}]})
+}
+
 /// A line of a later build of version 1 passes the schema where the record that a rehearsal carries, or a carried deployment's refusal, holds a word that this build does not write: no page calls these sets closed, and a record and a deployment's refusal grow with what first writes a new word (record §2, deployments §8, versions §2).
 ///
-/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record is given, one at a time, a run of the edition 2, of the status `pending`, written by `runner`, with a timer open named `sleep`, and with an `approval` open, which holds what every entry that is open holds, its `node`, `tag` and `key`; and a firing of the phase `held`. A line that carries a `deployment_refused` problem is given the stage `later`, then a reason `name_lost`.
+/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record is given, one at a time, a run of the edition 2, of the status `pending`, written by `runner`, with a timer open named `sleep`, and with an `approval` open, which holds what every entry that is open holds, its `node`, `tag` and `key`; and a firing of the phase `held`. A line that carries a `deployment_refused` problem is given the stage `later`, then a reason `name_lost`, then a reason of the stage `together` that this build does not know, about no workflow, and one of the stage `alone`, about two: no page holds every reason of a stage to how many workflows this build's reasons name (API §7.2).
 ///
 /// Expected behavior:
 /// - the line as this build writes it passes;
@@ -66,6 +71,18 @@ fn a_later_record_and_a_later_deployment_refusal_pass_the_schema() {
             "reason",
             Some(json!("name_lost")),
         ),
+        with(
+            &deployment,
+            "/error",
+            "details",
+            Some(about("together", &[])),
+        ),
+        with(
+            &deployment,
+            "/error",
+            "details",
+            Some(about("alone", &["refund", "remind"])),
+        ),
     ];
 
     assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()));
@@ -74,9 +91,9 @@ fn a_later_record_and_a_later_deployment_refusal_pass_the_schema() {
     }
 }
 
-/// A later line still holds what no build of version 1 leaves out: the tag of each sum that the line's schema opens, and what every case of a sum holds, so a deployment's refusal of any stage holds a reason (deployments §3) and what is open names its node; and an edition is a whole number, never below 0. A later stage with one reason of any form passes.
+/// A later line still holds what no build of version 1 leaves out: the tag of each sum that the line's schema opens, and what every case of a sum holds, so a deployment's refusal of any stage holds a reason (deployments §3), which its type states of every stage and what is open names its node; and an edition is a whole number, never below 0. A later stage with one reason of any form passes.
 ///
-/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record has, one at a time, the `status` of its run taken out, the `phase` of a firing taken out, an entry `approval` open with no `node`, and an edition -1. A line that carries a `deployment_refused` problem has its `stage` taken out, and is given the stage `later` with no `reasons`, with `reasons` empty, and with one reason that this build does not know.
+/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record has, one at a time, the `status` of its run taken out, the `phase` of a firing taken out, an entry `approval` open with no `node`, and an edition -1. A line that carries a `deployment_refused` problem has its `stage` taken out, and its `reasons` empty; and is given the stage `later` with no `reasons`, with `reasons` empty, and with one reason that this build does not know.
 ///
 /// Expected behavior:
 /// - each line that leaves something out, or holds an edition below 0, fails;
@@ -96,6 +113,7 @@ fn a_later_line_still_holds_its_tags_and_what_every_case_holds() {
         with(&line, &run, "open", Some(json!([unnamed]))),
         with(&line, &run, "edition", Some(json!(-1))),
         with(&deployment, "/error/details", "stage", None),
+        with(&deployment, "/error/details", "reasons", Some(json!([]))),
         with(&later, "/error/details", "reasons", None),
         with(&later, "/error/details", "reasons", Some(json!([]))),
     ];

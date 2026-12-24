@@ -4570,9 +4570,11 @@
       "description": "The details of `version_unspoken`."
     },
     "DeploymentRefusal": {
-      "description": "A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, and the writer keeps it.",
-      "type": "object",
       "properties": {
+        "reasons": {
+          "type": "array",
+          "minItems": 1
+        },
         "stage": {
           "type": "string",
           "description": "The words that this build writes, of a set that a later build may add to: `given`: Refused at the first stage, `given`: what the deployment was given, the workflows that it states and the manifests. `alone`: Refused at the second stage, `alone`: each document alone, which the check reads beside the manifests. `together`: Refused at the third stage, `together`: the workflows together, over what the deployment would leave.",
@@ -4581,12 +4583,10 @@
             "alone",
             "together"
           ]
-        },
-        "reasons": {
-          "type": "array",
-          "minItems": 1
         }
       },
+      "description": "A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, of every stage, since the page says it of every refusal, and the writer keeps it.",
+      "type": "object",
       "required": [
         "stage",
         "reasons"
@@ -4611,8 +4611,7 @@
                 "items": {
                   "$ref": "#/$defs/DeploymentGivenReason"
                 },
-                "description": "Every reason that the stage found: the schema states at least one, and the writer keeps it.",
-                "minItems": 1
+                "description": "Every reason that the stage found."
               }
             },
             "required": [
@@ -4641,8 +4640,7 @@
                 "items": {
                   "$ref": "#/$defs/DeploymentAloneReason"
                 },
-                "description": "Every reason that the stage found: the schema states at least one, and the writer keeps it.",
-                "minItems": 1
+                "description": "Every reason that the stage found."
               }
             },
             "required": [
@@ -4671,8 +4669,7 @@
                 "items": {
                   "$ref": "#/$defs/DeploymentTogetherReason"
                 },
-                "description": "Every reason that the stage found: the schema states at least one, and the writer keeps it.",
-                "minItems": 1
+                "description": "Every reason that the stage found."
               }
             },
             "required": [
@@ -4864,8 +4861,7 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/WorkflowName"
-          },
-          "maxItems": 1
+          }
         }
       },
       "required": [
@@ -4960,8 +4956,7 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/WorkflowName"
-          },
-          "minItems": 1
+          }
         }
       },
       "required": [

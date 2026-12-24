@@ -311,15 +311,14 @@ class StartRefusal(Model):
 class DeploymentAloneRefusal(Model):
     """Refused at the second stage, `alone`: each document alone, which the check reads beside the manifests."""
 
-    stage: Literal["alone"]
     reasons: Annotated[list[DeploymentDocumentRefused | DeploymentPlaceholder], Field(min_length=1)]
-    """Every reason that the stage found: the schema states at least one, and the writer keeps it."""
+    """Every reason that the stage found."""
+    stage: Literal["alone"]
 
 
 class DeploymentTogetherRefusal(Model):
     """Refused at the third stage, `together`: the workflows together, over what the deployment would leave."""
 
-    stage: Literal["together"]
     reasons: Annotated[
         list[
             DeploymentCalleeNotLive
@@ -330,7 +329,8 @@ class DeploymentTogetherRefusal(Model):
         ],
         Field(min_length=1),
     ]
-    """Every reason that the stage found: the schema states at least one, and the writer keeps it."""
+    """Every reason that the stage found."""
+    stage: Literal["together"]
 
 
 class DeploymentNameTwice(Model):
@@ -407,7 +407,6 @@ class MalformedDetails(Model):
 class DeploymentGivenRefusal(Model):
     """Refused at the first stage, `given`: what the deployment was given, the workflows that it states and the manifests."""
 
-    stage: Literal["given"]
     reasons: Annotated[
         list[
             DeploymentNameTwice
@@ -417,11 +416,12 @@ class DeploymentGivenRefusal(Model):
         ],
         Field(min_length=1),
     ]
-    """Every reason that the stage found: the schema states at least one, and the writer keeps it."""
+    """Every reason that the stage found."""
+    stage: Literal["given"]
 
 
 class DeploymentRefusal(
     RootModel[DeploymentGivenRefusal | DeploymentAloneRefusal | DeploymentTogetherRefusal]
 ):
     root: DeploymentGivenRefusal | DeploymentAloneRefusal | DeploymentTogetherRefusal
-    """A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, and the writer keeps it."""
+    """A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, of every stage, since the page says it of every refusal, and the writer keeps it."""

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The line's schema as the contract of a reader in another language: it takes every line that a build of version 1 may write (command line §3).
 //!
-//! A later build of version 1 may add a word to a set that the page does not call closed, and that never raises the version (command line §3 item 3). So every set of words that the line's schema reaches is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are: a set of words is a text, or a whole number never below 0 where its words are numbers, as an edition is, with the words that this build writes as its `examples`; a sum under a tag takes a tag that this build does not know, and still requires its tag; and a sum of cases with no tag, such as a rehearsal's differences, gains the case of one that a later build adds. Both sums keep one rule, [`common`]'s: a later case holds what every case holds, each member with the keywords that every case states of it alike, and required where every case requires it. A sum is found by its shape, not by its name, so a set that another formats crate adds is open in the line as soon as the line reaches it. The members that no object of a protocol's files refuses are taken out before, for every such file, by `read_past`. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
+//! A later build of version 1 may add a word to a set that the page does not call closed, and that never raises the version (command line §3 item 3). So every set of words that the line's schema reaches is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are: a set of words is a text, or a whole number never below 0 where its words are numbers, as an edition is, with the words that this build writes as its `examples`; a sum under a tag takes a tag that this build does not know, and still requires its tag; and a sum of cases with no tag, such as a rehearsal's differences, gains the case of one that a later build adds. Both sums keep one rule, [`common`]'s, of what a later case holds of what every case holds. A sum is found by its shape, not by its name, so a set that another formats crate adds is open in the line as soon as the line reaches it. The members that no object of a protocol's files refuses are taken out before, for every such file, by `read_past`. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
 
 use serde_json::{Map, Value, json};
 
@@ -232,7 +232,7 @@ fn open_sum(schema: &mut Value) {
     object.insert("anyOf".to_owned(), Value::Array(all));
 }
 
-/// Returns what every one of `cases` holds, which a case that a later build adds holds too: each member that every case states, with the keywords of it that every case states alike, its description aside, or as any value where they agree on none; and the members that every case requires.
+/// Returns what every one of `cases` holds, which a case that a later build adds holds too: each member that every case states, with its form, the keywords of it that every case states alike, or as any value where they agree on none; and the members that every case requires. A member's description is no part of its form, and nor is how many items a list holds (`minItems`, `maxItems`): a later case is not held to a count that only the known cases share. A count that a page states of every case is stated on the type itself, as a deployment refusal's `reasons` is.
 fn common(cases: &[Value]) -> (Map<String, Value>, Vec<Value>) {
     let members = |case: &Value| case.get("properties").and_then(Value::as_object).cloned();
     let required = |case: &Value| {
@@ -250,7 +250,7 @@ fn common(cases: &[Value]) -> (Map<String, Value>, Vec<Value>) {
         let alike = match stated {
             Value::Object(keywords) => {
                 let shared = keywords.iter().filter(|(keyword, value)| {
-                    *keyword != "description"
+                    !matches!(keyword.as_str(), "description" | "minItems" | "maxItems")
                         && each
                             .iter()
                             .all(|one| one.get(keyword.as_str()) == Some(value))

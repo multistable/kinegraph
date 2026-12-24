@@ -8,30 +8,30 @@ use own_members::own_members_only;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-/// A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, and the writer keeps it.
+/// A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, of every stage, since the page says it of every refusal, and the writer keeps it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "stage", rename_all = "snake_case")]
-#[schemars(rename = "DeploymentRefusal")]
+#[schemars(
+    rename = "DeploymentRefusal",
+    extend("properties" = {"reasons": {"type": "array", "minItems": 1}})
+)]
 pub enum Refusal {
     /// Refused at the first stage, `given`: what the deployment was given, the workflows that it states and the manifests.
     #[schemars(title = "DeploymentGivenRefusal")]
     Given {
-        /// Every reason that the stage found: the schema states at least one, and the writer keeps it.
-        #[schemars(length(min = 1))]
+        /// Every reason that the stage found.
         reasons: Vec<GivenReason>,
     },
     /// Refused at the second stage, `alone`: each document alone, which the check reads beside the manifests.
     #[schemars(title = "DeploymentAloneRefusal")]
     Alone {
-        /// Every reason that the stage found: the schema states at least one, and the writer keeps it.
-        #[schemars(length(min = 1))]
+        /// Every reason that the stage found.
         reasons: Vec<AloneReason>,
     },
     /// Refused at the third stage, `together`: the workflows together, over what the deployment would leave.
     #[schemars(title = "DeploymentTogetherRefusal")]
     Together {
-        /// Every reason that the stage found: the schema states at least one, and the writer keeps it.
-        #[schemars(length(min = 1))]
+        /// Every reason that the stage found.
         reasons: Vec<TogetherReason>,
     },
 }

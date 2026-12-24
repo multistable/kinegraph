@@ -239,7 +239,7 @@ fn sum(schema: &Value) -> Option<&Vec<Value>> {
 ///
 /// Expected behavior:
 /// - the details of `deployment_refused` refer to `DeploymentRefusal`, and no definition is named `Refusal`, `Stage`, `Reason`, `DeploymentStage` or `DeploymentReason`;
-/// - `DeploymentRefusal` is one of three cases, titled `DeploymentGivenRefusal`, `DeploymentAloneRefusal` and `DeploymentTogetherRefusal`, each with its stage's name and a list of at least one of its stage's reasons;
+/// - `DeploymentRefusal` is one of three cases, titled `DeploymentGivenRefusal`, `DeploymentAloneRefusal` and `DeploymentTogetherRefusal`, each with its stage's name and a list of its stage's reasons, and the refusal itself holds at least one reason, of every stage (deployments §3);
 /// - each stage's reasons are one of its cases of deployments §8, in the page's order, each titled `Deployment` and its case.
 #[test]
 fn the_definitions_carry_the_context_s_word() {
@@ -249,25 +249,18 @@ fn the_definitions_carry_the_context_s_word() {
         .find(|item| item["if"]["properties"]["reason"]["const"] == "deployment_refused")
         .map(|item| item["then"]["properties"]["details"].clone());
     let cases = sum(&defs[REFUSAL]).cloned().unwrap_or_default();
-    let stages: Vec<(Value, Value, Value, Value)> = (cases.iter())
+    let stages: Vec<(Value, Value, Value)> = (cases.iter())
         .map(|case| {
-            let reasons = &case["properties"]["reasons"];
             (
                 case["title"].clone(),
                 case["properties"]["stage"]["const"].clone(),
-                reasons["items"]["$ref"].clone(),
-                reasons["minItems"].clone(),
+                case["properties"]["reasons"]["items"]["$ref"].clone(),
             )
         })
         .collect();
-    let expected: Vec<(Value, Value, Value, Value)> = (STAGES.iter().zip(REASONS))
+    let expected: Vec<(Value, Value, Value)> = (STAGES.iter().zip(REASONS))
         .map(|((title, stage), (sum, _))| {
-            (
-                json!(title),
-                json!(stage),
-                json!(format!("#/$defs/{sum}")),
-                json!(1),
-            )
+            (json!(title), json!(stage), json!(format!("#/$defs/{sum}")))
         })
         .collect();
 
@@ -282,6 +275,7 @@ fn the_definitions_carry_the_context_s_word() {
         assert!(defs.get(other).is_none(), "{other}");
     }
     assert_eq!(stages, expected);
+    assert_eq!(defs[REFUSAL]["properties"]["reasons"]["minItems"], json!(1));
     for (sum, named) in REASONS {
         let titled: Vec<(Value, Value)> = (self::sum(&defs[sum]).into_iter().flatten())
             .map(|case| {
