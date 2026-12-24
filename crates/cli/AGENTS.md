@@ -16,7 +16,7 @@
 
 - `runtime`: the tree of a build's leaves, the reader of an invocation's words against it, and the writer of a line with its exit class (command line §1, §5).
 - `settings`: a server's settings, read once as it starts (settings §1 to §4): the table of the settings read, the file walked strictly, the listed credentials, the store and its rules, and the rules that rest on more than one setting.
-- `store`: a server's store, as its settings name it: reached, made where it is missing, its version read, and moved forward by the moves that a host hands it, for `migrate`, or served as a server finds it as it starts (versions §3); or refused with the reason that the command line gives (command line §5).
+- `store`: a server's store, as its settings name it: reached and its version read; for `migrate`, made where it is missing and moved forward by the moves that a host hands it; as a server starts, served by versions §3's table; or refused with the reason that the command line gives (command line §5).
 
 ## Language
 

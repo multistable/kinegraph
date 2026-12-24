@@ -2,7 +2,7 @@
 
 ## Rules
 
-- **runs' tables are its own:** `MAKE_TABLES`, the move that a host lists, makes four `STRICT` tables and the index of the parts' order, each named for runs. Held by `every_name_that_runs_move_makes_is_runs_own`; that each is strict, by `each_table_refuses_what_its_types_checks_and_keys_do_not_admit`.
+- **runs' tables are its own:** `MAKE_TABLES`, runs' one move, makes four `STRICT` tables and the index of the parts' order, each named for runs. Held by `every_name_that_runs_move_makes_is_runs_own`; that each is strict, by `each_table_refuses_what_its_types_checks_and_keys_do_not_admit`.
 - **The tables refuse what the crate's head lists under "What the tables hold", and nothing more,** a record's number or a part's `changed` outside 1 to 2⁶³ − 1 among it. Held by `each_table_refuses_what_its_types_checks_and_keys_do_not_admit`.
 - **Beside the parts' texts, the tables keep the record's number, the start's key, the revision's digest and the ended mark, and the start's `started` with its instant until the run ends;** the adapter reads no member of a text. Held by a reader; that the end takes the `started` away and the digest and the key stay, by `the_run_s_end_marks_it_and_takes_its_first_occurrence_away`.
 - **The adapter runs over a connection that `sqlite::make`, `sqlite::open` or `sqlite::memory` gave.** `Tables::new` takes any connection, so this is held by a reader.

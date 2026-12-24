@@ -12,7 +12,7 @@ use kept_deployments::{KeptDeployments, NotKept};
 use kinegraph_releases_sqlite::Tables;
 
 use crate::files::{connection, database, over, revision};
-use crate::inside::{Inside, keep_inside};
+use crate::racing::{Inside, inside};
 use crate::shared::PATIENT;
 
 /// The counts of SQLite's steps on a reader's connection after which another connection keeps a deployment: from a read's first step to past its last, as the reads of three revisions run them.
@@ -30,7 +30,7 @@ fn revisions() -> (Kept, [Kept; 2]) {
 }
 
 /// Returns an adapter to a new database of the test `name`'s own for the count `at`, in which the first deployment was kept in `space`, whose connection keeps the second deployment through another connection once it has run `at` of SQLite's steps; and where that keep's answer is put.
-fn reader(name: &str, at: usize, space: &Space) -> (Tables, Inside) {
+fn reader(name: &str, at: usize, space: &Space) -> (Tables, Inside<Result<NonZeroU32, NotKept>>) {
     let path = database(&format!("{name}-{at}"));
     let (first, second) = revisions();
     at_once(Tables::new(connection(&path, PATIENT)).keep(space, &over(0, &[&first])))
@@ -38,13 +38,12 @@ fn reader(name: &str, at: usize, space: &Space) -> (Tables, Inside) {
         .unwrap();
     let mut own = connection(&path, PATIENT);
     let second: Vec<&Kept> = second.iter().collect();
-    let written = keep_inside(
-        &mut own,
-        at,
+    let (other, space, second) = (
         Tables::new(connection(&path, PATIENT)),
         space.clone(),
         over(1, &second),
     );
+    let written = inside(&mut own, at, move || at_once(other.keep(&space, &second)));
     (Tables::new(own), written)
 }
 
