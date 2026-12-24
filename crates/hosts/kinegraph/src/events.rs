@@ -260,7 +260,7 @@ mod tests {
 
     /// Once the system refuses a write, the writer writes no event more, and the server says so once.
     ///
-    /// Scenario: `ready` is handed to a writer on a stream that refuses every write; heartbeats are told until the server says something on standard error, then two more, then `end`.
+    /// Scenario: `ready` is handed to a writer on a stream that refuses every write; heartbeats are told until the server says something on standard error; then two more events are handed to it, each waiting until the writer takes it or has ended; then `end`.
     ///
     /// Expected behavior:
     /// - one write was tried, that of `ready`;
@@ -275,7 +275,8 @@ mod tests {
         while stderr.is_empty() {
             let _taken = teller.tell(heartbeat(), &mut stderr);
         }
-        let _taken = [(); 2].map(|()| teller.tell(heartbeat(), &mut stderr));
+        teller.first(heartbeat());
+        teller.first(heartbeat());
         teller.end(end(), &mut stderr);
 
         let said = String::from_utf8(stderr).unwrap();

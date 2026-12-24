@@ -120,7 +120,7 @@ fn many_settings_that_do_not_pass_are_one_line_within_its_bound() {
 ///
 /// Expected behavior:
 /// - each run writes one line of at most 4,096 bytes, nothing on standard error, and exits 6;
-/// - the line is `settings_refused`, whose `count` is 1, and whose one setting is the key's first 128 letters and `…`.
+/// - the line is `settings_refused`, whose `count` is 1, and whose one setting is the key's first 128 letters and `…`, and so is the key that its change names.
 #[test]
 fn a_key_that_the_caller_gave_is_cut_where_its_refusal_holds_it() {
     let key = "k".repeat(3000);
@@ -131,9 +131,14 @@ fn a_key_that_the_caller_gave_is_cut_where_its_refusal_holds_it() {
         holds_the_settings_that_fit(leaf, &output, &at, "settings.toml");
         let said = line(&output);
         assert_eq!(said["details"]["count"], 1, "{leaf}");
+        let cut = format!("{}…", "k".repeat(128));
+        let change = format!("Remove `{cut}`: this server reads no setting by that name.");
         assert_eq!(
-            said["details"]["settings"][0]["setting"],
-            format!("{}…", "k".repeat(128)),
+            (
+                &said["details"]["settings"][0]["setting"],
+                &said["details"]["settings"][0]["change"]
+            ),
+            (&cut.into(), &change.into()),
             "{leaf}"
         );
     }
