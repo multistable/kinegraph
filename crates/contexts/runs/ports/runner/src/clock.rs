@@ -108,7 +108,7 @@ async fn until_held(driver: &impl Driver, first: Instant) -> bool {
         return false;
     }
     driver
-        .come_to(now.later_by(AHEAD - Duration::from_nanos(1)))
+        .come_to(now.later_by(AHEAD.saturating_sub(Duration::from_nanos(1))))
         .await;
     if !(soon.polled(driver) && long.polled(driver)) {
         return false;
