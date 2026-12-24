@@ -8,6 +8,7 @@ use graphs::bounds::MOST_LABEL_CHARACTERS;
 use graphs::{
     Finding, Join, KindAndVersion, KindName, KindVersion, Name, OnError, Rule, WorkflowName,
 };
+use number::{Whole, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -115,7 +116,7 @@ pub(crate) struct ReadEdge {
 /// more than one in-edge names its join (foundations §2.2), and what kinds §9 refuses of the
 /// four. It refuses a kind with a namespace whose manifest the lock file does not hold, and,
 /// with a finding that says that it does not check them, any other kind, a wait's `until`, a
-/// message edge, which enters a call, a guard in CEL, and what the effect's own check names.
+/// message edge, which enters a call, and what the effect's own check names.
 /// Each value at a position that takes an expression is judged and given by its form, each
 /// expression parsed within its bounds, and each guard as an expression or a predicate built
 /// within its own (bounds §2), before the graph is made (bounds §6, B2). A schema is kept as
@@ -143,8 +144,9 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
         .ok()?;
     let version = findings
         .required(&at, document, Object::Document, "kinegraph")
-        .ok();
-    if version.is_some_and(|version| version.as_f64() != Some(1.0)) {
+        .ok()
+        .map(|version| version.as_number().and_then(whole_number));
+    if version.is_some_and(|version| version != Some(Whole::Unsigned(1))) {
         let message = "This format is at version 1, and the document states another.";
         findings.add(
             at.key("kinegraph"),

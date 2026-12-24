@@ -67,8 +67,8 @@ GitHub is said, not made.
 
 npm takes a trusted publisher only in the settings of a package that exists, and
 no workflow can make a package's first version. So just before the first release
-whose value says `real`, each of the program's five packages, `kinegraph-cli` and
-the four `kinegraph-cli-<platform>`, gets a first version published by hand with the
+whose value says `real`, each of the program's packages, `kinegraph-cli` and
+each platform's `kinegraph-cli-<platform>`, gets a first version published by hand with the
 second factor, at a version no release publishes, such as `0.0.1`, as the client's
 is. Never the release's own version: npm takes a name and a version once, and the
 release uploads every file of its version and skips none, so it would stop at that

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# A storage class of a name with a capital letter, which Kubernetes does not take.
+# Helm says: at '/store/volume/storageClassName': 'Fast-class' does not match pattern
+store:
+  volume:
+    storageClassName: Fast-class

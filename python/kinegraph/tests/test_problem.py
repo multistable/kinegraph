@@ -308,3 +308,31 @@ def test_a_member_that_a_reason_does_not_hold_is_read_past() -> None:
         "stage": "given",
         "reasons": [{"reason": "name_twice", "workflows": ["refund"]}],
     }
+
+
+def test_a_status_written_with_a_zero_fraction_is_read_as_that_number() -> None:
+    """A problem's `status` written `410.0` is read as `410`, as the Rust library reads it.
+
+    Types §2.6 makes `1` and `1.0` the same value.
+
+    Scenario: a problem of `gone`, a reason that a later version could add, is read with its
+    `status` written `410.0`, and then `410.5`.
+
+    Expected behavior:
+    - `410.0` is read as the number 410;
+    - `410.5` is refused, as pydantic's `ValidationError`.
+    """
+    gone: dict[str, object] = {
+        "type": "/v1/reasons/gone",
+        "status": 410.0,
+        "title": "It is gone.",
+        "code": "not_found",
+        "reason": "gone",
+        "details": {},
+        "fix": "Ask for another.",
+    }
+
+    read = problem.Problem.model_validate_json(json.dumps(gone))
+    assert (read.reason, read.status) == ("gone", 410)
+    with pytest.raises(ValidationError):
+        problem.Problem.model_validate_json(json.dumps({**gone, "status": 410.5}))

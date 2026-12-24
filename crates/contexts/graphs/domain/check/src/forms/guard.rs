@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A guard (document §4), judged where it stands and given as it was judged: an expression,
-//! written as one with `lang` beside it or not, or a predicate, an object with the key `op`.
+//! an object whose one key is `$expr`, or a predicate, an object with the key `op`.
 //!
 //! A predicate is built within the bounds of a predicate and of a pattern (bounds §2): each
 //! subject a path, parsed within the bounds of an expression; each value of the form that its
 //! operator takes, a literal holding no object with `$expr`; `and` and `or` joining two
 //! predicates or more. A predicate past its depth is found at the one that would be one level
-//! too deep, and what joins it is not judged again. A guard in CEL is refused, since this build
-//! does not check one.
+//! too deep, and what joins it is not judged again.
 
 use graphs::Rule;
 use graphs::bounds::{MOST_PATTERN_BUILT, MOST_PATTERN_CHARACTERS, MOST_PREDICATE_DEPTH};
@@ -17,7 +16,7 @@ use predicate::{Bounds, Comparand, Pattern, Predicate, Refusal, Test};
 use serde_json::{Map, Value};
 
 use super::takes::{self, Because, Takes};
-use super::{bounds, expression, grouped, refused};
+use super::{Form, NO_EXPRESSION, bounds, expressed, form, grouped, refused};
 use crate::findings::{Findings, Object, Refused};
 use crate::graph::Guard;
 
@@ -129,8 +128,12 @@ pub(crate) fn guard(
         let message = "A guard is an expression or a predicate, and this value is neither.";
         return Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()));
     };
-    if object.contains_key("$expr") {
-        return guard_expression(findings, at, object);
+    match form(value) {
+        Form::Expression => return expressed(findings, at, value).map(Guard::Expression),
+        Form::NoExpression => {
+            return Err(findings.add(at.clone(), Rule::WrongForm, NO_EXPRESSION.to_owned()));
+        }
+        Form::Literal => {}
     }
     if object.contains_key("op") {
         return predicate(findings, at, object).map(Guard::Predicate);
@@ -138,36 +141,6 @@ pub(crate) fn guard(
     let message = "A guard is an expression, with the key \"$expr\", or a predicate, with the key \
                    \"op\", and this object holds neither.";
     Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()))
-}
-
-/// Returns the guard that `object`, at `at`, an object with the key `$expr`, writes: an
-/// expression in `JSONata`, which `lang` may say. Refused, with a finding, where it holds another
-/// key, its `$expr` is not text, or `lang` says CEL or no language.
-fn guard_expression(
-    findings: &mut Findings,
-    at: &Pointer,
-    object: &Map<String, Value>,
-) -> Result<Guard, Refused> {
-    let text = object.get("$expr").and_then(Value::as_str);
-    let others = object.keys().any(|key| key != "$expr" && key != "lang");
-    let (Some(text), false) = (text, others) else {
-        let message = "A guard's expression is an object with the key \"$expr\", whose value is \
-                       text, and \"lang\" beside it or not, and this object, which holds \
-                       \"$expr\", is not one.";
-        return Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()));
-    };
-    match object.get("lang").map(Value::as_str) {
-        None | Some(Some("jsonata")) => {}
-        Some(Some("cel")) => {
-            let message = "This build does not check a guard in CEL.";
-            return Err(findings.add(at.key("lang"), Rule::NotChecked, message.to_owned()));
-        }
-        Some(_) => {
-            let message = "\"lang\" is one of jsonata, cel, and this value is none of them.";
-            return Err(findings.add(at.key("lang"), Rule::NotOneOf, message.to_owned()));
-        }
-    }
-    expression(findings, at, text).map(Guard::Expression)
 }
 
 /// Returns the predicate that `object`, at `at`, writes, as judged and built; refused, with a

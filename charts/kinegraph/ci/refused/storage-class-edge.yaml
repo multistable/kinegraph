@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# A storage class of a name that opens with a hyphen: Kubernetes takes a name that
+# opens and ends with a letter or a digit alone.
+# Helm says: at '/store/volume/storageClassName': '-fast' does not match pattern
+store:
+  volume:
+    storageClassName: "-fast"

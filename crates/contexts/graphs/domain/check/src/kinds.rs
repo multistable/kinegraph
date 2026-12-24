@@ -76,8 +76,7 @@ impl Checked {
 }
 
 /// kinegraph's own kinds that this build does not check (kinds §1, starts §4, pack §1, agent).
-const UNCHECKED: [&str; 14] = [
-    "if_else",
+const UNCHECKED: [&str; 13] = [
     "map",
     "collect",
     "emit",
@@ -344,11 +343,6 @@ fn cases(
 /// within its bounds (kinds §4, §9). Returns how long the wait lasts, as `duration_seconds`
 /// says: a literal's seconds, or the expression, parsed; none where it is refused, or the wait
 /// states `until`, which this build does not check.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "a whole number from `LEAST_WAIT_SECONDS` to `MOST_WAIT_SECONDS` is a u32 exactly"
-)]
 fn wait(
     findings: &mut Findings,
     at: &Pointer,
@@ -386,13 +380,7 @@ fn wait(
             findings.add(at, Rule::WrongForm, NO_EXPRESSION.to_owned());
             return None;
         }
-        Form::Literal => (duration.as_f64()).filter(|_| {
-            whole(
-                duration,
-                f64::from(LEAST_WAIT_SECONDS),
-                f64::from(MOST_WAIT_SECONDS),
-            )
-        }),
+        Form::Literal => whole(duration, LEAST_WAIT_SECONDS, MOST_WAIT_SECONDS),
     };
     let Some(seconds) = seconds else {
         let meant = duration.as_str().and_then(path_text);
@@ -411,6 +399,6 @@ fn wait(
         findings.add(at, rule, message);
         return None;
     };
-    let seconds = NonZeroU32::new(seconds as u32)?;
+    let seconds = NonZeroU32::new(seconds)?;
     until.is_none().then_some(DurationSeconds::Literal(seconds))
 }

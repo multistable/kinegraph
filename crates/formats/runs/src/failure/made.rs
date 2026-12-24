@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A failure that the engine made of an attempt (machine §2): one of the six errors of errors §3.1 with which the engine or a runner fails an attempt, with what its row says of another attempt.
 //!
-//! The engine settles an attempt as failed where no beat came for it, where it passed its deadline, and where no worker took it (worker §4); a runner settles as failed, with `attempt.no_runner`, the attempt at the work of a process that is mounted under another (local runner §3); and the engine fails one whose result or failure did not pass with `result.violated` or `failure.violated` (errors §3.1, §4). Such a failure is taken as it stands, and never judged as a worker's is (errors §4), so none exists that errors §3.1 does not state: a [`Made`] is built only by [`Made::new`], and read only through it.
+//! The engine settles an attempt as failed where no beat came for it, where it passed its deadline, and where no worker was handed it in its `timeout_seconds` (worker §4); a runner settles as failed, with `attempt.no_runner`, the attempt at the work of a process that is mounted under another (local runner §3); and the engine fails one whose result or failure did not pass with `result.violated` or `failure.violated` (errors §3.1, §4). Such a failure is taken as it stands, and never judged as a worker's is (errors §4), so none exists that errors §3.1 does not state: a [`Made`] is built only by [`Made::new`], and read only through it.
 
 use std::fmt;
 

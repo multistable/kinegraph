@@ -10,9 +10,9 @@ use super::manifests::{effect, process, trigger};
 use super::refused;
 use crate::schemas::{File, with};
 
-/// A document's schema takes a guard in each form that the document page gives, each operator and both languages.
+/// A document's schema takes a guard in each form that the document page gives, each operator, and an expression.
 ///
-/// Scenario: a document that passes is given, as its node's guard, each operator of a predicate in turn, and an expression in each language.
+/// Scenario: a document that passes is given, as its node's guard, each operator of a predicate in turn, and an expression.
 ///
 /// Expected behavior:
 /// - every one of the documents passes.
@@ -20,8 +20,7 @@ use crate::schemas::{File, with};
 fn a_guard_in_each_form_passes() {
     let a = json!({"op": "exists", "subject": "input.a"});
     let mut guards = vec![
-        json!({"$expr": "input.cents > 0", "lang": "jsonata"}),
-        json!({"$expr": "input.cents > 0", "lang": "cel"}),
+        json!({"$expr": "input.cents > 0"}),
         json!({"op": "and", "conditions": [a, a]}),
         json!({"op": "or", "conditions": [a, a]}),
         json!({"op": "not", "condition": a}),

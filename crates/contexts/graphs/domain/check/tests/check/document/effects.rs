@@ -300,8 +300,8 @@ fn an_effect_s_configuration_holds_the_fields_that_config_declares() {
 ///
 /// Scenario: of `shop.refund@1`, the template `note` holds text, and an expression; `order_id`,
 /// which takes an expression, holds a literal, and each of three objects with the key `$expr`
-/// that are no expression: one whose `$expr` is a number, one with another key, and a guard's
-/// form in CEL. Of `shop.label@1`, whose `size` says nothing of what it takes, whose
+/// that are no expression: one whose `$expr` is a number, one with another key, and one that
+/// names its language with `lang`. Of `shop.label@1`, whose `size` says nothing of what it takes, whose
 /// `data_schema` is a field that `x-stated-by` names, and whose `address` takes a secret: `size`
 /// holds an expression, a literal, and an object whose `$expr` is a number; `data_schema` holds
 /// a schema, a number, and an expression; `address` holds text. Of `shop.tag@1`, whose `config`
@@ -344,7 +344,7 @@ fn each_field_holds_a_form_that_its_position_takes() {
     for value in [
         json!({"$expr": 5}),
         json!({"$expr": "input.cents", "junk": true}),
-        json!({"$expr": "input.cents > 1", "lang": "cel"}),
+        json!({"$expr": "input.cents > 1", "lang": "jsonata"}),
     ] {
         let refused = refund("order_id", &value);
         assert_eq!(

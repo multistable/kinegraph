@@ -298,14 +298,12 @@ jobs:
       # step of the one job that packs, with the page's own notices put after the crates'.
       - name: Install cargo-about at its pin
         id: about
-        run: cargo install --locked --features cli cargo-about --version "$(python3 -I packaging/package.py pin cargo-about)" --root "$RUNNER_TEMP/about"
-      - name: Write the notices of every crate the program links, and of every package the page bundles
-        id: notices
         run: |
-          notices="$RUNNER_TEMP/THIRD-PARTY-NOTICES"
-          "$RUNNER_TEMP/about/bin/cargo-about" generate --locked --config packaging/notices/about.toml --manifest-path crates/hosts/kinegraph/Cargo.toml -o "$notices" packaging/notices/notices.hbs
-          printf '\n------------------------------------------------------------------------------\nThe web page\n\n' >> "$notices"
-          cat ui/bundle/files/licenses.md >> "$notices"
+          cargo install --locked --features cli cargo-about --version "$(python3 -I packaging/package.py pin cargo-about)" --root "$RUNNER_TEMP/about"
+          echo "$RUNNER_TEMP/about/bin" >> "$GITHUB_PATH"
+      - name: Write the notices of every crate the program links, held to what it links, and of every package the page bundles
+        id: notices
+        run: python3 -I packaging/package.py notices --page ui/bundle/files/licenses.md --out "$RUNNER_TEMP/THIRD-PARTY-NOTICES"
       - name: Pack the archive and the wheel, each with the one program and the notices
         id: pack
         run: |
@@ -354,7 +352,7 @@ jobs:
           embedded: The failed test is in its log, and run on a laptop once the page is built, by `cargo test --package kinegraph-ui-files`.
           build: The compiler's error is in its log.
           about: Its log names what did not build. Where the network failed it, run again.
-          notices: cargo-about names a crate whose licence `deny.toml` does not allow, or the page's build wrote no `licenses.md`.
+          notices: cargo-about names a crate whose licence `deny.toml` does not allow; or the notices leave out a crate that the program links, or name one that it does not; or the page's build wrote no `licenses.md`.
           tools: Its log names what did not build, or the pin that did not install. Where the network failed it, run again.
           hatchling: Its log names the package. A hash that differs is in `packaging/wheel/build.txt`. Where the network failed it, run again.
           pack: Its last lines say what `packaging/package.py` refused.
@@ -369,7 +367,11 @@ jobs:
     name: cluster
     needs: program
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # The store's proofs wait at most 19 minutes between them, each wait bounded by
+    # itself, and about two minutes of the job stand before them: the limit stands
+    # above their sum, so that a wait that fails says so itself, and the limit does
+    # not end it unsaid.
+    timeout-minutes: 25
     permissions:
       contents: read
     env:
@@ -442,7 +444,7 @@ jobs:
       - name: Hold the running pod to what the chart's page says of it
         id: pod
         run: |
-          kubectl get pods --namespace kinegraph --output json > "$RUNNER_TEMP/pods"
+          kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
           jq '.items[] | {spec, status}' "$RUNNER_TEMP/pods"
           jq --raw-output --arg image "$IMAGE@$DIGEST" --from-file charts/kinegraph/ci/pod.jq "$RUNNER_TEMP/pods" > "$RUNNER_TEMP/wrong"
           if [ -s "$RUNNER_TEMP/wrong" ]; then
@@ -478,6 +480,88 @@ jobs:
           echo "The page is loaded from ${KINEGRAPH_URL:?no step gave the address of the pod}"
           pnpm --dir ui install --frozen-lockfile
           pnpm --dir ui --recursive run test:program
+      # The chart's store is a SQLite file on its claim, which the init container
+      # `migrate` moves before the server starts. What `migrate` prints says what it
+      # found there: no `found` where it made the store, and the version where one
+      # was there. The cluster is new, so the first install had an empty claim.
+      - name: Hold that the first start made the store on its empty volume
+        id: made
+        run: |
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/made"
+          jq --exit-status '(has("found") | not) and .left >= 1' "$RUNNER_TEMP/made"
+          echo "STORE_VERSION=$(jq .left "$RUNNER_TEMP/made")" >> "$GITHUB_ENV"
+      # On one node, a claim that one node mounts lets two pods mount it at once, and
+      # the server takes no hold on its store, so a rollout that ran two pods would
+      # pass every other step. Only the pods that Kubernetes reports while a rollout
+      # runs can show it: `ci/rollout.sh` watches them, and holds that no two were there
+      # at once that could run a server, each counted until it is deleted or every one
+      # of its containers has ended.
+      - name: Start the server again by a rollout, and hold that two pods were never there at once and that it finds the same store
+        id: restart
+        run: |
+          charts/kinegraph/ci/rollout.sh kubectl rollout restart deployment kinegraph --namespace kinegraph
+          kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
+          jq --raw-output --arg image "$IMAGE@$DIGEST" --from-file charts/kinegraph/ci/pod.jq "$RUNNER_TEMP/pods" > "$RUNNER_TEMP/wrong"
+          if [ -s "$RUNNER_TEMP/wrong" ]; then
+            sed 's/^/the pod started again is not as the chart says: /' "$RUNNER_TEMP/wrong"
+            exit 1
+          fi
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+      - name: Upgrade the release with other settings, and hold that two pods were never there at once
+        id: upgrade
+        run: |
+          # A list given by `--set` is given whole: the first credential is given again.
+          charts/kinegraph/ci/rollout.sh helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --set "access.credentials[1].name=upgrade" --set "access.credentials[1].role=viewer" --set "access.credentials[1].space=*" --set "access.credentials[1].sha256=$(printf '%064d' 1)" --wait --timeout 90s
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+      # The three lines of the chart's page that stop the server for a copy of its
+      # volume and start it again, with another list of credentials in place of
+      # another image: Helm, the release's one manager, gives `replicas` both times.
+      - name: Stop the server by an upgrade, wait until its pod is gone, and start it again, as the page says to before a copy
+        id: copy
+        run: |
+          helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set replicas=0 --wait --timeout 90s
+          kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
+          kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
+          left=$(jq '.items | length' "$RUNNER_TEMP/pods")
+          if [ "$left" != 0 ]; then
+            echo "$left pods of the release were there once the server was stopped, and not 0"
+            exit 1
+          fi
+          # A list given by `--set` is given whole: the first credential alone again.
+          helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reset-then-reuse-values --set replicas=1 --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --wait --timeout 90s
+          kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
+          jq --raw-output --arg image "$IMAGE@$DIGEST" --from-file charts/kinegraph/ci/pod.jq "$RUNNER_TEMP/pods" > "$RUNNER_TEMP/wrong"
+          if [ -s "$RUNNER_TEMP/wrong" ]; then
+            sed 's/^/the pod started again is not as the chart says: /' "$RUNNER_TEMP/wrong"
+            exit 1
+          fi
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+      - name: Uninstall, hold that the claim is kept, install again and hold that it finds the same store, then remove the claim
+        id: reinstall
+        run: |
+          helm get values kinegraph --namespace kinegraph --output yaml > "$RUNNER_TEMP/values.yaml"
+          helm uninstall kinegraph --namespace kinegraph
+          kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
+          deleting=$(kubectl get persistentvolumeclaim kinegraph --namespace kinegraph --output jsonpath='{.metadata.deletionTimestamp}')
+          if [ -n "$deleting" ]; then
+            echo "the uninstall removed the claim: it is being deleted since $deleting"
+            exit 1
+          fi
+          kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
+          left=$(jq '.items | length' "$RUNNER_TEMP/pods")
+          if [ "$left" != 0 ]; then
+            echo "$left pods of the release were there once the uninstall and the wait for its pod had returned, and not 0"
+            exit 1
+          fi
+          helm install kinegraph charts/kinegraph --namespace kinegraph --values "$RUNNER_TEMP/values.yaml" --wait --timeout 90s
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+          helm uninstall kinegraph --namespace kinegraph
+          kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
+          kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph --wait --timeout 90s
       - name: Say what to read
         if: failure()
         env:
@@ -495,13 +579,18 @@ jobs:
           pod: Each annotation is one thing that the pod has otherwise. `charts/kinegraph/ci/pod.jq` holds them.
           answers: Its last lines name the two answers that differ, or the request that failed.
           browser: The failed test is in its log, and stands in `ui/app/browser/`.
+          made: Its last lines are what `migrate` printed on the first start. A `found` there means that the claim was not empty. Nothing at all means that `kubectl logs` found no pod or no container `migrate`: its error stands above jq's. A refused `migrate` turns the step `chart` red, not this one.
+          restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw (its type, the pod, its phase, and whether it is being deleted), or that the pod before the rollout was not deleted within 90 seconds, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
+          upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw, or that the pod before the rollout was not deleted within 90 seconds, or what `migrate` printed in the new pod.
+          copy: Its last lines say that `kubectl wait` timed out on the pod that the upgrade to 0 stopped, or how many pods of the release were there once the wait had returned, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
+          reinstall: Its last lines say that `kubectl wait` timed out on the pod that an uninstall stopped, or that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`: `kubectl get` says that the claim is not found, or the step says that it is being deleted since an instant; or how many pods of the release were there once the uninstall and the wait had returned, or what `migrate` printed after the install.
           READ
       - name: Say what the cluster saw
         if: failure()
         run: |
-          kubectl describe pods --namespace kinegraph
+          kubectl describe pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph
           kubectl get events --namespace kinegraph
-          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --tail 50
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --all-containers --prefix --tail 50
 
   # The one check that `main` can require: green only when every job above succeeded.
   # It runs however they end, since GitHub counts a required check that was skipped as

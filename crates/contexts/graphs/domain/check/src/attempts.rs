@@ -10,6 +10,7 @@ use graphs::bounds::{
     LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, TIMEOUT_SECONDS_LEFT_OUT,
 };
 use graphs::{Exhausted, Rule};
+use number::{Whole, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -51,7 +52,7 @@ pub(crate) fn retry<'v>(
     let forms: [(&str, Fits, &str, Refusing); 4] = [
         (
             "attempts",
-            |value| whole(value, 1.0, f64::from(u32::MAX)),
+            |value| whole(value, 1, u32::MAX).is_some(),
             attempts.as_str(),
             whole_refused,
         ),
@@ -69,13 +70,7 @@ pub(crate) fn retry<'v>(
         ),
         (
             "hold_seconds",
-            |value| {
-                whole(
-                    value,
-                    f64::from(LEAST_HOLD_SECONDS),
-                    f64::from(MOST_HOLD_SECONDS),
-                )
-            },
+            |value| whole(value, LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS).is_some(),
             hold.as_str(),
             whole_refused,
         ),
@@ -95,7 +90,7 @@ pub(crate) fn retry<'v>(
 /// Judges `timeout_seconds`, at `at`: a whole number of seconds of 1 or more (document §2),
 /// which the format's count of 32 bits holds, so at most `u32::MAX`.
 pub(crate) fn timeout(findings: &mut Findings, at: &Pointer, timeout: &Value) {
-    if !whole(timeout, 1.0, f64::from(u32::MAX)) {
+    if whole(timeout, 1, u32::MAX).is_none() {
         let message = format!(
             "\"timeout_seconds\" is a whole number of seconds from 1 to {}, and this value is not \
              one.",
@@ -105,15 +100,21 @@ pub(crate) fn timeout(findings: &mut Findings, at: &Pointer, timeout: &Value) {
     }
 }
 
-/// Returns whether `value` is a whole number from `least` to `most`, compared as a double.
-pub(crate) fn whole(value: &Value, least: f64, most: f64) -> bool {
-    value
-        .as_f64()
-        .is_some_and(|number| number.fract() == 0.0 && (least..=most).contains(&number))
+/// Returns `value` as a whole number from `least` to `most`, read as [`whole_number`] reads it
+/// (types §2.6); none where it is not one.
+pub(crate) fn whole(value: &Value, least: u32, most: u32) -> Option<u32> {
+    match value.as_number().and_then(whole_number)? {
+        Whole::Unsigned(whole) => u32::try_from(whole)
+            .ok()
+            .filter(|whole| (least..=most).contains(whole)),
+        Whole::Signed(_) => None,
+    }
 }
 
 /// Returns the rule of `value`, which a field of whole numbers within bounds refuses: out of its
-/// bounds where it is a whole number, and of another form where it is none.
+/// bounds where it is a whole number, and of another form where it is none. It tests the
+/// fraction itself, since a number of no fraction past 64 bits, of which [`whole_number`] gives
+/// none, is still an integer (types §2.6), and so outside its bounds.
 pub(crate) fn whole_refused(value: &Value) -> Rule {
     let whole = value.as_f64().is_some_and(|number| number.fract() == 0.0);
     if whole {
@@ -173,7 +174,7 @@ pub(crate) fn resolved(node: Option<&Value>, manifest: Option<&Value>) -> Option
         hold_seconds: field(
             stated,
             "hold_seconds",
-            count,
+            |value| whole(value, 0, u32::MAX),
             &Value::from(HOLD_SECONDS_LEFT_OUT),
         )?,
     })
@@ -205,19 +206,8 @@ fn field<T>(
     read(value.unwrap_or(left_out))
 }
 
-/// Returns `value` as a count: a whole number from 0 to the most that 32 bits hold, read as
-/// [`whole`] reads it, so that a count that the check took is read.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "a whole number from 0 to the most that 32 bits hold is a u32 exactly"
-)]
-fn count(value: &Value) -> Option<u32> {
-    whole(value, 0.0, f64::from(u32::MAX)).then(|| value.as_f64().map(|count| count as u32))?
-}
-
 /// Returns `value` as a count of 1 or more, which the check proves of `attempts` and
 /// `timeout_seconds`.
 fn positive(value: &Value) -> Option<NonZeroU32> {
-    count(value).and_then(NonZeroU32::new)
+    whole(value, 1, u32::MAX).and_then(NonZeroU32::new)
 }
