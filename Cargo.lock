@@ -598,6 +598,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
  "kinegraph-deployed-spaces",
+ "kinegraph-kept-deployments",
  "kinegraph-listen",
  "kinegraph-output",
  "kinegraph-principals",

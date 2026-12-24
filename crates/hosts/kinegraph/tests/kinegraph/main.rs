@@ -17,6 +17,8 @@ mod settings;
 )]
 mod shared;
 #[cfg(test)]
+mod starting;
+#[cfg(test)]
 mod stops;
 
 use std::process::{Command, Output};

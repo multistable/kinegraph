@@ -34,8 +34,10 @@ tokio = { workspace = true, features = ["signal"] }
 ui-files.workspace = true
 
 [dev-dependencies]
-# `at-once` runs a port's suite over the host's adapter, with no runtime.
+# `at-once` and `kept-deployments` keep a deployment in a store, with no runtime,
+# before a server starts over it.
 at-once.workspace = true
 # The tests hold the answer to its committed schema. It fetches nothing, since
 # every feature is off.
 jsonschema = { version = "0.64.1", default-features = false }
+kept-deployments.workspace = true
