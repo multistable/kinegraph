@@ -91,7 +91,9 @@ impl LocalRunner {
     /// # Errors
     ///
     /// [`Unavailable`] where the task has ended.
-    pub fn idle(&self) -> impl Future<Output = Result<Option<Instant>, Unavailable>> + Send + 'static {
+    pub fn idle(
+        &self,
+    ) -> impl Future<Output = Result<Option<Instant>, Unavailable>> + Send + 'static {
         let (reply, answer) = oneshot::channel();
         let sent = self.asked.send(Asked::Idle(reply)).is_ok();
         async move {

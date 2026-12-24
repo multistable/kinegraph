@@ -74,7 +74,14 @@ where
             self.befall(&run, Befell::Aside(Case::Unapplied));
             return;
         };
-        let after = record_after(&record, &graph, &next.occurrence, next.at, &step, &seen(&record));
+        let after = record_after(
+            &record,
+            &graph,
+            &next.occurrence,
+            next.at,
+            &step,
+            &seen(&record),
+        );
         let Some(write) = StepWrite::new(next.number, &step.commands, &record, &after) else {
             self.befall(&run, Befell::Aside(Case::Unmade));
             return;
@@ -87,7 +94,9 @@ where
         for written in write.writes() {
             match written {
                 Write::Attempt(_) => self.opened(&run.0),
-                Write::Timer { key: _, at } => self.next_timer = earliest(self.next_timer, Some(*at)),
+                Write::Timer { key: _, at } => {
+                    self.next_timer = earliest(self.next_timer, Some(*at))
+                }
             }
         }
         if is_live(&after) {
@@ -97,7 +106,13 @@ where
                 state: Some(step.state),
                 untaken,
             });
-            self.runs.put(run.clone(), Known { record: after, steps });
+            self.runs.put(
+                run.clone(),
+                Known {
+                    record: after,
+                    steps,
+                },
+            );
             if more {
                 self.queue(run);
             }

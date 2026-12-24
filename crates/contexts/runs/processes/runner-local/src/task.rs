@@ -200,7 +200,6 @@ where
     fn wake(&self) -> Option<Instant> {
         earliest(earliest(self.next_timer, self.again_at), self.held_wake())
     }
-
 }
 
 impl<S, D, C: Clock> Task<S, D, C> {

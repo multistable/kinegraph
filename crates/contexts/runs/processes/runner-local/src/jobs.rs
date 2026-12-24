@@ -97,7 +97,9 @@ where
                 self.befall(&run, Befell::Gone);
                 return None;
             }
-            Err(NotHandedOut::NotWaiting | NotHandedOut::OtherRecord | NotHandedOut::Unavailable) => {
+            Err(
+                NotHandedOut::NotWaiting | NotHandedOut::OtherRecord | NotHandedOut::Unavailable,
+            ) => {
                 return None;
             }
             Err(NotHandedOut::Unreadable) => {
@@ -108,7 +110,13 @@ where
         self.waiters.moved(space, &run.1, after.number);
         let job = job(space, &run.1, &ready.attempt, now, trace);
         let steps = known.steps;
-        self.runs.put(run, Known { record: after, steps });
+        self.runs.put(
+            run,
+            Known {
+                record: after,
+                steps,
+            },
+        );
         yield_now().await;
         Some(job)
     }

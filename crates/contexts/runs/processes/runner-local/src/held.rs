@@ -45,7 +45,8 @@ impl<S, D, C> Task<S, D, C> {
         self.held = held;
         let any = !due.is_empty();
         for held in due {
-            self.work.push_back(Work::Take(held.taking, Some(held.until)));
+            self.work
+                .push_back(Work::Take(held.taking, Some(held.until)));
         }
         any
     }

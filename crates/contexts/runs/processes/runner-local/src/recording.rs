@@ -80,7 +80,9 @@ where
         let timers = match self.store.timers(now).await {
             Ok(timers) => timers,
             Err(not_read) => {
-                log::warn!("the timers of the store are not read ({not_read:?}): they are read again");
+                log::warn!(
+                    "the timers of the store are not read ({not_read:?}): they are read again"
+                );
                 self.next_timer = Some(now.later_by(TRIED_AGAIN));
                 return;
             }
