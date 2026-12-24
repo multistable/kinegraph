@@ -65,9 +65,7 @@ pub(crate) fn fault(error: &Error) -> Fault {
         error.sqlite_error().map(|error| error.extended_code) == Some(ffi::SQLITE_IOERR_DELETE);
     if code == Some(ErrorCode::DatabaseBusy) {
         Fault::Busy
-    } else if code
-        .is_some_and(|code| matches!(code, ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt))
-    {
+    } else if code.is_some_and(broken) {
         Fault::NotADatabase
     } else if code.is_some_and(|code| {
         matches!(
@@ -82,6 +80,11 @@ pub(crate) fn fault(error: &Error) -> Fault {
             said: error.to_string(),
         }
     }
+}
+
+/// Returns whether SQLite's `code` says that a page of the database is damaged, or that the file is no database: the one list of the two codes, which [`fault`] judges as a file is opened, its version read or a move made, and [`unreadable`](crate::unreadable) inside a transaction.
+pub(crate) const fn broken(code: ErrorCode) -> bool {
+    matches!(code, ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
 }
 
 /// Returns the fault that `error` is, where SQLite failed a move begun at version `at`: [`Fault::Unmoved`] where it refused the move for what a statement of it says or for what the database holds, and what [`fault`] answers otherwise.

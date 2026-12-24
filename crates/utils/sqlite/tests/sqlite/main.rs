@@ -2,6 +2,8 @@
 //! The tests of the crate that names SQLite's library, over databases in memory and in files under cargo's own temporary folder: an opening and its settings, the version and the moves, the two transactions, and which errors say that what a database holds cannot be read back.
 
 #[cfg(test)]
+mod damaging;
+#[cfg(test)]
 mod files;
 #[cfg(test)]
 mod journals;
