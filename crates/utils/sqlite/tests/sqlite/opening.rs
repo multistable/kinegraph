@@ -95,11 +95,11 @@ fn a_file_that_is_no_database_is_said_to_be_none() {
 
 /// `version_in` reads the version of a file that is there through a connection that is given no setting: a file stays in the journal that it was in, and its folder holds what it held, but for what SQLite does of itself as it opens a database, which rolls back a journal that a stopped writer left. It makes no file where none is, says a file that is no database to be none, and refuses a file that may not be written.
 ///
-/// Scenario: in one folder, a file in the rollback journal at version 5, an empty file, a file in the write-ahead log at version 0 that its last connection closed, a path where no file is, and a file that holds a line of text are read; in another, a file in the rollback journal at version 1 with the journal beside it that a writer left which stopped inside a transaction that wrote the version 7; in a third, a file in the rollback journal that no one may write.
+/// Scenario: in one folder, a file in the rollback journal at version 5, an empty file, a file in the write-ahead log at version 0 that its last connection closed, a path where no file is, and a file that holds a line of text are read; in another, a file in the rollback journal at version 1 with the journal beside it that a writer left which stopped inside a transaction; in a third, a file in the rollback journal that no one may write.
 ///
 /// Expected behavior:
 /// - the first folder's five read as 5, 0, 0, `Missing` and `NotADatabase`, and the folder holds the same files after, each with the same bytes;
-/// - the file whose writer stopped reads as 1, and its journal is gone, rolled back;
+/// - the file whose writer stopped reads as 1, its journal is gone, and it holds the bytes that it held before the writer's transaction;
 /// - the file that no one may write is `Refused`.
 #[cfg(unix)]
 #[test]
@@ -121,7 +121,7 @@ fn a_file_s_version_is_read_with_no_setting_given_it() {
     )
     .unwrap();
     let stopped = folder("version-in-stopped").join("kept.db");
-    hot(&stopped, 1);
+    let unwritten = hot(&stopped, 1);
     let closed = folder("version-in-closed").join("kept.db");
     journaled(&closed, 0);
     fs::set_permissions(&closed, fs::Permissions::from_mode(0o444)).unwrap();
@@ -152,6 +152,7 @@ fn a_file_s_version_is_read_with_no_setting_given_it() {
             .collect::<Vec<_>>(),
         ["kept.db"]
     );
+    assert_eq!(fs::read(&stopped).unwrap(), unwritten);
     assert_eq!(refused, Err(Fault::Refused));
 }
 

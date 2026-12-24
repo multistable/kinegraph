@@ -28,17 +28,21 @@ pub(crate) fn journaled(path: &Path, version: u32) {
         .unwrap();
 }
 
-/// Makes the file at `path`, in the rollback journal at `version`, with the journal beside it that a writer leaves which stopped inside a transaction: the file holds pages that the transaction wrote, among them one that writes the version 7, and the journal holds what they were. The writer's file and journal are copied to `path` while its transaction is open, so that no connection holds a lock on `path`, as none does once a writer is stopped.
-pub(crate) fn hot(path: &Path, version: u32) {
+/// Makes the file at `path`, in the rollback journal at `version`, with the journal beside it that a writer leaves which stopped inside a transaction, and returns the bytes that the file held before that transaction began. The transaction writes more pages than its cache holds, so that they spill into the file, past the count of pages in its header, and the journal holds what the file held before; the file's first page, which holds the count and the version, stays in the cache, so that the file reads as it did before whether or not its journal is rolled back, and its bytes alone tell the two apart. That spill rests on the page size and the cache spill of the bundled build of SQLite, its defaults: without it no journal is left, and the assertion that the writer's journal is there fails. The writer's file and journal are copied to `path` while its transaction is open, so that no connection holds a lock on `path`, as none does once a writer is stopped.
+pub(crate) fn hot(path: &Path, version: u32) -> Vec<u8> {
     let writer = path.with_extension("writer");
     journaled(&writer, version);
     let connection = Connection::open(&writer).unwrap();
     connection
         .execute_batch(
             "CREATE TABLE written (x BLOB);
-             PRAGMA cache_size = 1;
-             BEGIN IMMEDIATE;
-             PRAGMA user_version = 7;
+             PRAGMA cache_size = 1;",
+        )
+        .unwrap();
+    let before = fs::read(&writer).unwrap();
+    connection
+        .execute_batch(
+            "BEGIN IMMEDIATE;
              WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 400)
              INSERT INTO written SELECT randomblob(1000) FROM n;",
         )
@@ -49,4 +53,5 @@ pub(crate) fn hot(path: &Path, version: u32) {
     fs::copy(journal(&writer), journal(path)).unwrap();
     drop(connection);
     fs::remove_file(&writer).unwrap();
+    before
 }
