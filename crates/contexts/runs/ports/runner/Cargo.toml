@@ -14,8 +14,9 @@ workspace = true
 
 # `access` gives a space's name; `runs` a run's id, what a runner is asked and what it
 # writes, and the instant that the clock gives; `graphs` a node's name and an error's
-# type; `check` the graph that a case's document and manifests make. The suite's cases hold their events, their results and
-# the payloads that they expect as `serde_json`'s values.
+# type; `check` the graph that a case's document and manifests make. The suite's cases
+# hold their events, their results and the payloads that they expect as `serde_json`'s
+# values.
 [dependencies]
 access.workspace = true
 check.workspace = true
