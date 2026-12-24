@@ -35,6 +35,8 @@ A deployment is judged in three stages, in this order. A stage that finds a reas
 
 A deployment that passes the three is made (§5), and nothing else refuses one. A deployment asks no outside system. It does not look for a worker that carries a kind, for the runner that a mounted kind names, nor for a secret that a node names: each is met where the work is done, and its lack fails the attempt that needs it ([worker](worker.md) §4).
 
+The server reads a kept revision's texts before it uses them: those of a revision that a deployment states by its digest, of a live one that a deployment replaces, and of one that a client asks for (API §7.2). Texts that the check's parse does not read, whose document does not name the revision's workflow, or that do not make the digest that they were kept under are not that revision's. They are no finding of the check and no reason of §8, since the person who deploys cannot mend them: the server makes nothing of them and answers `internal_error` (API §4). A build reads every revision that a release kept as right, under the same digest (versions §2, U1), so such texts come of a store that no longer holds what was kept, or of a fault of the build.
+
 ## 4. The workflows together
 
 These five are judged over what a deployment would leave:
