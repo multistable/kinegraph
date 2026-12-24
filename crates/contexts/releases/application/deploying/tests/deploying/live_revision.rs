@@ -55,7 +55,7 @@ fn a_workflow_s_live_revision_is_the_one_that_its_last_deployment_made_live() {
 /// Expected behavior:
 /// - the first is `Unavailable`, the second `Unreadable`.
 #[test]
-fn a_store_that_does_not_answer_is_said_apart() {
+fn a_store_that_does_not_answer_gives_no_live_revision() {
     let refunds = name("refunds");
     let ask = |fault| at_once(live_revision(&Keeping::with(fault), &shop(), &refunds));
 

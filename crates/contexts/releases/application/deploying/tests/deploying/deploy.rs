@@ -332,6 +332,14 @@ impl KeptDeployments for Racing {
         self.inner.workflows(space, after, limit)
     }
 
+    fn live_of(
+        &self,
+        space: &Space,
+        workflow: &WorkflowName,
+    ) -> impl Future<Output = Result<Option<Digest>, NotRead>> + Send {
+        self.inner.live_of(space, workflow)
+    }
+
     fn keep(
         &self,
         space: &Space,

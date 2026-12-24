@@ -88,7 +88,7 @@ fn a_kept_revision_s_graph_is_the_one_that_the_check_makes() {
 /// Expected behavior:
 /// - each is `NotFound`.
 #[test]
-fn a_revision_not_kept_for_its_workflow_under_its_digest_is_not_found() {
+fn a_revision_not_kept_for_its_workflow_under_its_digest_has_no_graph() {
     let adapter = Keeping::default();
     let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
     let refunds = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
@@ -130,19 +130,32 @@ fn a_revision_not_kept_for_its_workflow_under_its_digest_is_not_found() {
 
 /// A revision whose document this build's check refuses beside the manifests that it was kept with is refused, with each of the check's findings: a kept manifest that the check refuses now is left out, so the document is refused at the node that names its kind.
 ///
-/// Scenario: a revision of `refunds` that names `shop.pay@1` is kept in `shop` with a manifest of that kind whose shape the check does not take; `checked_graph` is asked for it.
+/// Scenario: a revision of `refunds` whose document names `shop.pay@1` and `shop.mail@2` is kept in `shop` with a manifest of `shop.pay@1` whose shape the check does not take, and none of `shop.mail@2`; `checked_graph` is asked for it.
 ///
 /// Expected behavior:
-/// - it is refused with the findings that the check gives of the document beside an empty lock file, each of them, in the check's order.
+/// - the check gives two findings of the document beside an empty lock file;
+/// - it is refused with those findings, both, in the check's order.
 #[test]
 fn a_revision_that_the_check_refuses_is_refused_with_its_findings() {
     let adapter = Keeping::default();
     let mut refused = pay();
     refused["shape"] = json!("ritual");
-    let revision = kept("refunds", &refunds(), &[&refused.to_string()]);
+    let document = json!({
+        "kinegraph": 1,
+        "name": "refunds",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "pay", "kind": "shop.pay@1"},
+            {"id": "mail", "kind": "shop.mail@2"}
+        ],
+        "edges": [{"from": "start", "to": "pay"}, {"from": "pay", "to": "mail"}]
+    })
+    .to_string();
+    let revision = kept("refunds", &document, &[&refused.to_string()]);
     deploy(&adapter, &shop(), std::slice::from_ref(&revision));
-    let findings = check(&parse(&refunds(), None).unwrap(), &LockFile::empty()).unwrap_err();
+    let findings = check(&parse(&document, None).unwrap(), &LockFile::empty()).unwrap_err();
 
+    assert_eq!(findings.len(), 2, "{findings:?}");
     assert_eq!(
         asked(&adapter, &revision),
         Err(NotChecked::Refused(findings))
@@ -151,15 +164,22 @@ fn a_revision_that_the_check_refuses_is_refused_with_its_findings() {
 
 /// Texts given back under a revision's digest that are not that revision's are a fault of the server's own, before the check and after it.
 ///
-/// Scenario: in adapters of their own, revisions are kept in `shop`: a document that is no JSON; the texts of a revision of `orders` kept as `refunds`' under the digest that they make; and the texts of `refunds` that give 1 under the digest of those that give 2. `checked_graph` is asked for each as it was kept.
+/// Scenario: in adapters of their own, revisions are kept in `shop`: a document that is no JSON; the texts of a revision of `orders` kept as `refunds`' under the digest that they make; the texts of `refunds` that give 1 under the digest of those that give 2; and a revision of `refunds` that names `shop.pay@1`, kept with that kind's manifest and one of `shop.ship@1`, which its document does not name, under the digest that the three texts make, which `Kept::revision` reads and the check takes, and which makes another digest once checked. `checked_graph` is asked for each as it was kept.
 ///
 /// Expected behavior:
 /// - each is `Unreadable`.
 #[test]
-fn texts_that_are_not_the_revision_kept_are_unreadable() {
+fn texts_that_are_not_the_revision_kept_give_no_graph() {
     let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
     let first = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
     let later = kept("refunds", &document("refunds", &json!(2)).to_string(), &[]);
+    let mut ship = pay();
+    ship["kind"] = json!("shop.ship");
+    let unasked = kept(
+        "refunds",
+        &refunds(),
+        &[&pay().to_string(), &ship.to_string()],
+    );
     let astray = [
         kept("refunds", "{ \"kinegraph\": 1,\n  not JSON", &[]),
         Kept {
@@ -170,6 +190,7 @@ fn texts_that_are_not_the_revision_kept_are_unreadable() {
             digest: later.digest,
             ..first
         },
+        unasked,
     ];
 
     for revision in &astray {
@@ -191,7 +212,7 @@ fn texts_that_are_not_the_revision_kept_are_unreadable() {
 /// Expected behavior:
 /// - the first is `Unavailable`, the second `Unreadable`.
 #[test]
-fn a_store_that_does_not_answer_is_said_apart() {
+fn a_store_that_does_not_answer_gives_no_graph() {
     let revision = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
 
     assert_eq!(
