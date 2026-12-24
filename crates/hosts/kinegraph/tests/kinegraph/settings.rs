@@ -11,9 +11,11 @@ use serde_json::{Value, json};
 use settings::{Given, Mode, Store};
 
 use crate::running::{Running, sent};
+use crate::shared::folder;
+use crate::starting::migrated_in;
 
 /// A server in production that keeps a SQLite store and lists the tests' credential, [`LISTED`], for `north`.
-const PRODUCTION: &str = concat!(
+pub(crate) const PRODUCTION: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/kinegraph/production.toml"
 );
@@ -25,7 +27,7 @@ const CHART: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/chart.
 const FAULTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/faults.toml");
 
 /// The tests' listed credential, whose SHA-256 [`PRODUCTION`] lists.
-const LISTED: &str = "the-hosts-tests-listed-credential_0123456789";
+pub(crate) const LISTED: &str = "the-hosts-tests-listed-credential_0123456789";
 
 /// Runs `kinegraph serve` followed by `words`, with the variables `variables` alone, and returns its two streams and its exit.
 fn served(words: &[&str], variables: &[(&str, &str)]) -> Output {
@@ -104,15 +106,17 @@ fn settings_with_several_faults_are_refused_with_every_one() {
 
 /// A server in production believes the credentials that its settings list, and no other: a request with no credential is `unauthenticated`, and one whose credential is not listed is refused at the check `listed`.
 ///
-/// Scenario: a server is started on the settings file of a server in production that lists the tests' credential for `north`, and `whoami` is asked with that credential, with none, and with another of the listed form.
+/// Scenario: a server is started on the settings file of a server in production that lists the tests' credential for `north`, over the store that `migrate` made, and `whoami` is asked with that credential, with none, and with another of the listed form.
 ///
 /// Expected behavior:
 /// - the first is answered with the listed principal and its role in `north`;
 /// - the second is 401 `unauthenticated`, and the third 401 `credential_refused` at `listed`.
 #[test]
 fn a_production_server_believes_its_listed_credentials_alone() {
+    let at = folder("believes");
+    assert!(migrated_in(&at, &["--config", PRODUCTION]).status.success());
     let (_running, address) =
-        Running::ready_given(&["--config", PRODUCTION, "--listen", "127.0.0.1:0"]);
+        Running::ready_in(&at, &["--config", PRODUCTION, "--listen", "127.0.0.1:0"]);
     let whoami = |headers: &str| sent(address, "POST /v1/access/whoami", headers, b"");
     let bearer = |credential: &str| format!("authorization: Bearer {credential}\r\n");
 
