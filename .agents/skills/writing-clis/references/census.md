@@ -12,7 +12,7 @@ Before review, walk the leaf through each of these by hand, as a reader holds th
 6. **Permissions:** a leaf that asks a server declares the permissions of its calls, each one that principals §3 names.
 7. **Closed input:** with standard input closed and no terminal, it does not wait.
 8. **Budgets:** the tree keeps within the first words and leaves that §8 allows; its `description` keeps within the length that §14 states; each line keeps its bound.
-9. **Confirming is deliberate:** the two rules on `--yes`, [next actions](next-actions.md) rule 7 for a next action and [describing a leaf](describing-a-leaf.md) rule 3 for an example (law F3).
+9. **Confirming is deliberate:** [next actions](next-actions.md) rule 7, for a next action that holds `--yes` (command line §14). An example that holds `--yes` is law F3's ([describing a leaf](describing-a-leaf.md) rule 3).
 10. **Effects are declared:** an option that writes, on a leaf whose effect is `read`, declares its own effect.
 11. **Reading contract:** a leaf that counts answers as §11 says, and a leaf of §11's list states `untrusted`, which each of its results and events holds.
 

@@ -48,6 +48,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | answer | runs | not said of what an attempt's work gives back: its **result** |
 | answer | rehearsals | the plain sense: what a stand-in gives in place of a node's work: how an attempt ends, or what a process or a called run emits ([scenario](scenario.md) §2). A message and the answer to an approval or a held firing are arrivals (scenario §3) |
 | answer | the program, on the [API](api.md) and [command line](cli.md) pages | not said of what a server gives back: its **reply** |
+| answers | the program, on the [command line](cli.md) page | `answers`, the name of a field of a refusal: who can clear it, `caller` or `server` (§2 there). Never what a person gives, which is runs' **answer** |
 | arrival | runs | whatever reaches a run with an id of its sender's making: a message or an emission |
 | arrival | rehearsals | what a scenario has reach the run at a stated time: a message, a person's answer or a request to stop |
 | asked | runs | **asked**, of a job or an approval: one that a turn of a process asked for |
@@ -151,6 +152,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | step | runs | a step of a start's judging: one of the five by whose order a start is settled (starts §2), named in a refusal's `step`. Both senses stay inside runs, since the API's `start_refused` names the member so. A page of runs says which it means where both stand |
 | token | runs | what the machine took in on a port |
 | token | runs | of a model: what a model's service counts of what the model was given and of what it gave back, in a turn's `model` and a firing's `turn_totals` (worker §3, record §2.2). Both senses stay inside runs, since a result and the record name the members `input_tokens` and `output_tokens`. A page of runs says which it means where both stand |
+| token | the program, on the [agent](agent.md) page | of a model, as runs says it: what a turn's `input_tokens` and `output_tokens` count, and what a bound on tokens bounds |
 | token | access | not said of what a caller presents: a **credential** |
 | tool | the program, on the [agent](agent.md) page | a kind that an agent's node names, so that its model may ask for work of that kind |
 | tool | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a program that judges the repository: the tool behind `cargo xtask`, and each pinned tool |

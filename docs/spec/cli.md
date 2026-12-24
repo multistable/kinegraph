@@ -422,6 +422,7 @@ The census refuses a call or a route of the API page that is neither on this lis
 | **line** | the one JSON object that the program prints for an invocation that asks for it |
 | **event**, of a leaf that stays | one JSON object that such a leaf writes, on a line of its own (§1). The `event` of a start, of a trigger or of a delivery is graphs' (contexts §3) |
 | **refusal** | a line whose `ok` is `false`: what the program prints where it did not do what was asked, or judged a no. This is the plain sense, as the API says it of a request; a deployment's refusal is releases' |
+| **answers**, of a refusal | the field that says who can clear it, `caller` or `server` (§2). What a person gives an approval is runs' *answer* (contexts §3) |
 | **reason** | the fixed name of why a refusal was given: the program's own (§5), or a server's, which the program carries whole (API §11) |
 | **code** | a refusal's kind: one of seven, which sets the exit class. Six of them are the API's six classes |
 | **exit class** | one of the eight numbers that the program ends with |
