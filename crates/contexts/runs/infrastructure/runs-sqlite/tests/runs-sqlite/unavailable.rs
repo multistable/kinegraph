@@ -27,7 +27,7 @@ fn as_started() -> KeptParts {
 
 /// Each call that SQLite interrupts answers that it is unavailable.
 ///
-/// Scenario: on a database in which the run `a` was started with the key `order-42`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first step; it is asked the run that the key names, the record of `a`, to keep a start of `b`, and to write `a`.
+/// Scenario: on a database in which the run `a` was started with the key `order-42`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first instruction; it is asked the run that the key names, the record of `a`, to keep a start of `b`, and to write `a`.
 ///
 /// Expected behavior:
 /// - each of the two reads answers that it is unavailable, and the start and the write so too.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests of the adapters over SQLite share of two calls made at once, and of a call made from inside another's transaction: a third connection that holds the write lock until both racers wait for it, with the count of those that let it go, and the call that another adapter makes once a connection has run a count of SQLite's steps. It stands once, here, and the adapters' tests include it by its path, naming SQLite's crate `kinegraph_sqlite` and including `files.rs` as `shared`.
+//! What the tests of the adapters over SQLite share of two calls made at once, and of a call made from inside another's transaction: a third connection that holds the write lock until both racers wait for it, with the count of those that let it go, and the call that another adapter makes once a connection has run a count of SQLite's instructions. It stands once, here, and the adapters' tests include it by its path, naming SQLite's crate `kinegraph_sqlite` and including `files.rs` as `shared`.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -104,7 +104,7 @@ impl<R> Inside<R> {
     }
 }
 
-/// Has `call` made, through another adapter, once `own` has run `at` of SQLite's steps, from inside whichever call `own` then runs; and returns where its answer is put.
+/// Has `call` made, through another adapter, once `own` has run `at` of SQLite's instructions, from inside whichever call `own` then runs; and returns where its answer is put.
 pub(crate) fn inside<R: Send + 'static>(
     own: &mut Connection,
     at: usize,
