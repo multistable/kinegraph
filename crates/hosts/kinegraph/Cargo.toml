@@ -13,7 +13,7 @@ publish.workspace = true
 workspace = true
 
 # `store` reaches the store that the settings name and moves it, as `migrate`
-# does, by the moves that `releases-sqlite` and each other adapter give.
+# does, by the one move that `releases-sqlite` gives.
 # `http-body-util` gives the body of an answer that is bytes and no text, as a
 # file of the web page may be. Of tokio, beside the workspace's `net`, `rt` and
 # `time`, for what it runs on: `signal`, for what stops the server.

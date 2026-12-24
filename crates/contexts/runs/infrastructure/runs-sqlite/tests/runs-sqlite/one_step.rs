@@ -3,9 +3,6 @@
 
 use std::ops::RangeInclusive;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::thread;
 use std::time::Duration;
 
 use at_once::at_once;
@@ -15,93 +12,11 @@ use runs::RunId;
 
 use crate::files::{connection, database};
 use crate::made::{key, orders, part, shop, start, write};
+use crate::racing::{inside, raced};
 use crate::shared::PATIENT;
 
 /// The counts of SQLite's steps on a starter's connection after which another starts from inside the start: from its first step to past its last.
 const STEPS: RangeInclusive<usize> = 1..=200;
-
-/// How many of the others a racer waits on to let go of the write lock: the third connection, and the other racer.
-const OTHERS: usize = 2;
-
-/// How many of the three connections have let go of the write lock, told to each racer that waits for it as it changes.
-///
-/// A racer that SQLite answers busy waits for one more to have let go and then tries again, so its wait is counted in those that let go and not on the clock: however slow the disk, it waits as long as another holds the lock, and where both others have let go and it is still answered busy, it waits on what never comes, and is answered busy at once.
-#[derive(Default)]
-struct LetGo {
-    /// How many have let go.
-    count: Mutex<usize>,
-    /// Told each time that one more has let go.
-    told: Condvar,
-}
-
-impl LetGo {
-    /// Counts one more that has let go, and tells each racer that waits.
-    fn one_more(&self) {
-        *self.count.lock().unwrap_or_else(PoisonError::into_inner) += 1;
-        self.told.notify_all();
-    }
-
-    /// Waits, for a racer that has seen `seen` let go at its last try, until one more has, and returns how many have; or returns `None` where both others had let go already.
-    fn next(&self, seen: usize) -> Option<usize> {
-        let count = self.count.lock().unwrap_or_else(PoisonError::into_inner);
-        if *count == seen && seen >= OTHERS {
-            return None;
-        }
-        let count = (self.told.wait_while(count, |count| *count == seen))
-            .unwrap_or_else(PoisonError::into_inner);
-        Some(*count)
-    }
-}
-
-/// Counts one more that has let go as it is dropped: as its racer's call returns, or as the racer unwinds from a panic, so that the other racer never waits on one that is gone.
-struct Counted(Arc<LetGo>);
-
-impl Drop for Counted {
-    fn drop(&mut self) {
-        self.0.one_more();
-    }
-}
-
-/// Runs `first` and `second`, each over an adapter with a connection of its own to the database at `path`, on two threads, while a third connection holds the write lock; once each waits for the lock, or has answered, the third lets it go. Returns their answers, in their order.
-fn raced<T: Send + 'static>(
-    path: &Path,
-    first: impl FnOnce(&Tables) -> T + Send + 'static,
-    second: impl FnOnce(&Tables) -> T + Send + 'static,
-) -> (T, T) {
-    let gate = connection(path, PATIENT);
-    gate.execute_batch("BEGIN IMMEDIATE").unwrap();
-    let let_go = Arc::new(LetGo::default());
-    let racer = |call: Box<dyn FnOnce(&Tables) -> T + Send>| {
-        let waits = Arc::new(AtomicBool::new(false));
-        let waiting = Arc::clone(&waits);
-        let mut own = connection(path, PATIENT);
-        let told = Arc::clone(&let_go);
-        let mut seen = 0;
-        own.busy_handler(Some(move |_| {
-            waiting.store(true, Ordering::SeqCst);
-            told.next(seen).inspect(|&count| seen = count).is_some()
-        }))
-        .unwrap();
-        let tables = Tables::new(own);
-        let done = Arc::clone(&let_go);
-        let running = thread::spawn(move || {
-            let _counted = Counted(done);
-            call(&tables)
-        });
-        (running, waits)
-    };
-    let racers = [racer(Box::new(first)), racer(Box::new(second))];
-    while !racers
-        .iter()
-        .all(|(racer, waits)| waits.load(Ordering::SeqCst) || racer.is_finished())
-    {
-        thread::yield_now();
-    }
-    gate.execute_batch("COMMIT").unwrap();
-    let_go.one_more();
-    let [(first, _), (second, _)] = racers;
-    (first.join().unwrap(), second.join().unwrap())
-}
 
 /// Returns how many rows the table `table` of the database at `path` holds.
 fn rows(path: &Path, table: &str) -> i64 {
@@ -126,7 +41,7 @@ fn of_two_started_at_once_with_one_key_one_is_kept_and_the_other_named() {
         move |tables: &Tables| at_once(tables.start(&shop(), &start(run, Some("order-42"))))
     };
 
-    let answers = raced(&path, starting("a"), starting("b"));
+    let answers = raced(&path, Tables::new, starting("a"), starting("b"));
 
     let kept = match answers {
         (Some(Ok(Keep::Kept)), Some(Ok(Keep::Named(named)))) if named.0 == "a" => "a",
@@ -162,7 +77,12 @@ fn of_two_started_at_once_with_two_keys_both_are_kept() {
         move |tables: &Tables| at_once(tables.start(&shop(), &start(run, Some(key))))
     };
 
-    let answers = raced(&path, starting("a", "order-42"), starting("b", "order-43"));
+    let answers = raced(
+        &path,
+        Tables::new,
+        starting("a", "order-42"),
+        starting("b", "order-43"),
+    );
 
     assert_eq!(
         (
@@ -201,7 +121,7 @@ fn two_writes_of_one_run_at_once_end_as_the_ordered_rule_says() {
         move |tables: &Tables| at_once(tables.write(&shop(), &RunId("a".to_owned()), &made))
     };
 
-    let answers = raced(&path, writing(two), writing(three));
+    let answers = raced(&path, Tables::new, writing(two), writing(three));
 
     let record = at_once(Tables::new(connection(&path, PATIENT)).parts(
         &shop(),
@@ -255,26 +175,12 @@ fn a_start_finds_and_keeps_in_one_transaction() {
         .map(|at| {
             let path = database(&format!("found-{at}"));
             let other = Tables::new(connection(&path, Duration::ZERO));
-            let answered = Arc::new(Mutex::new(None));
-            let told = Arc::clone(&answered);
             let mut own = connection(&path, PATIENT);
-            let steps = AtomicUsize::new(0);
-            own.progress_handler(
-                1,
-                Some(move || {
-                    if steps.fetch_add(1, Ordering::SeqCst) + 1 == at {
-                        let kept = at_once(other.start(&shop(), &start("b", Some("order-42"))));
-                        *told.lock().unwrap_or_else(PoisonError::into_inner) = kept;
-                    }
-                    false
-                }),
-            )
-            .unwrap();
+            let answered = inside(&mut own, at, move || {
+                at_once(other.start(&shop(), &start("b", Some("order-42"))))
+            });
             let answer = at_once(Tables::new(own).start(&shop(), &start("a", Some("order-42"))));
-            let other = answered
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take();
+            let other = answered.answered();
             (at, answer, other, rows(&path, "runs_keys"))
         })
         .collect();

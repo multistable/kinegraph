@@ -12,10 +12,10 @@ The published language is `formats`, one crate for each context, in the same ord
 
 A lower context never calls a higher one: it imports nothing of it. When a higher context must learn what happened below, it reads it: intake reads the changes that releases makes live, and keeps its registrations from them. Releases does not tell intake.
 
-When a lower context seems to need a higher one's answer, one of these holds:
+When a lower context seems to need a higher one's reply, one of these holds:
 
 - **The decision belongs to the higher context.** Move it there.
-- **A view needs both.** A reader asks each context for its part and lays the answers side by side: a screen computes nothing from them, and the command line composes only where a leaf's row says so (contexts §2, command line §8). Neither context composes the other.
+- **A view needs both.** A reader asks each context for its part and lays the replies side by side: a screen computes nothing from them, and the command line composes only where a leaf's row says so (contexts §2, command line §8). Neither context composes the other.
 - **The answer is the lower context's own, and it needs one fact that a higher context keeps.** The lower context states the fact as a port of its own ([layers](layers.md): a forbidden import earns one). The higher context implements the port in its `infrastructure`, and a host hands the adapter down, as it hands any adapter. So access answers who is asking, and asks its port in which spaces something was deployed. The lower context still imports nothing of the higher one.
 - **The map is wrong.** That is a change of the map, in a pull request of its own, never an exception added for one call.
 

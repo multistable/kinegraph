@@ -32,6 +32,12 @@ pub fn version(connection: &Connection) -> Result<u32, Fault> {
     u32::try_from(found).map_err(|_| Fault::BelowZero { found })
 }
 
+/// Returns the version that [`forward`] leaves a database at, given `moves`: their count, and `u32::MAX` where they are more.
+#[must_use]
+pub fn version_of(moves: &[&str]) -> u32 {
+    u32::try_from(moves.len()).unwrap_or(u32::MAX)
+}
+
 /// Applies to the database that `connection` reaches each of `moves` past its version, in order, and returns the version that it found and the version that it left: the count of `moves`.
 ///
 /// `moves` is every move, in their one order, each the text of its statements: the version is how many of them the database holds. Each move is applied with the version's step to the next in one transaction, which takes the write lock at its start and reads the version inside it. So a move is made whole or not at all, two that move one database at once apply each move once, and one that is stopped leaves a version from which the next goes on. A database at the count of `moves` is left as it is.
@@ -79,7 +85,7 @@ fn applied(
     moves: &[&str],
     moving: &AtomicBool,
 ) -> Result<Moved, Fault> {
-    let given = u32::try_from(moves.len()).unwrap_or(u32::MAX);
+    let given = version_of(moves);
     let mut found = None;
     loop {
         let transaction = write(connection).map_err(|error| fault(&error))?;
