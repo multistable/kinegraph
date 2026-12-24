@@ -129,9 +129,7 @@ fn a_file_from_which_no_value_can_be_read_is_refused_with_the_check_s_findings()
         assert_eq!(
             read(&text),
             Err(NotRead::Refused(ScenarioRefusal {
-                reasons: vec![Unfit::FileRefused {
-                    findings: findings.into_iter().map(Into::into).collect()
-                }]
+                reasons: vec![Unfit::FileRefused { findings }]
             })),
             "{text}"
         );

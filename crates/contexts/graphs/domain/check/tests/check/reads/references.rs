@@ -3,6 +3,7 @@
 //! 1; foundations L16): of a node, in each place that it reads from; of an edge's guard; and of
 //! a predicate's subject, at the subject.
 
+use graphs::Rule;
 use std::collections::BTreeSet;
 
 use proptest::prop_assert_eq;
@@ -11,7 +12,7 @@ use proptest::test_runner::TestRunner;
 use serde_json::{Value, json};
 
 use super::{
-    SECRET_ELSEWHERE, after_a_start, edge, expr, no_field, no_path, no_run_key, transform,
+    SECRET_ELSEWHERE, after_a_start, edge, expr, no_field, no_node, no_path, no_run_key, transform,
 };
 use crate::document::{checked, found};
 
@@ -50,10 +51,14 @@ fn a_reference_names_a_node_before_its_reader_wherever_it_stands() {
     assert_eq!(
         checked(&after_a_start(&nodes, &edges, None)).unwrap_err(),
         [
-            found("/nodes/1/when", &no_path("z")),
-            found("/nodes/2/with/duration_seconds", &no_path("z")),
-            found("/edges/0/when", &no_path("a")),
-            found("/edges/2/when", &no_path("z")),
+            found("/nodes/1/when", Rule::NotAnAncestor, &no_path("z")),
+            found(
+                "/nodes/2/with/duration_seconds",
+                Rule::NotAnAncestor,
+                &no_path("z")
+            ),
+            found("/edges/0/when", Rule::NotAnAncestor, &no_path("a")),
+            found("/edges/2/when", Rule::NotAnAncestor, &no_path("z")),
         ]
     );
 }
@@ -74,7 +79,7 @@ fn a_node_whose_id_is_refused_is_not_refused_again_where_it_is_read() {
     ];
     let refused = checked(&after_a_start(&nodes, &[edge("start", "a")], None)).unwrap_err();
     let no_name = "This is not a name, which is one or more of letters, digits, `_` and `-`.";
-    assert_eq!(refused, [found("/nodes/2/id", no_name)]);
+    assert_eq!(refused, [found("/nodes/2/id", Rule::NotAName, no_name)]);
 }
 
 /// A fault in an edge silences no finding of a read that does not turn on the edges: a field
@@ -87,7 +92,7 @@ fn a_node_whose_id_is_refused_is_not_refused_again_where_it_is_read() {
 ///
 /// Expected behavior:
 /// - the document is refused at the edge's end, at the first read for its field, and at the
-///   second for the node that no path leads from.
+///   second for the node that the document does not hold.
 #[test]
 fn a_fault_in_an_edge_silences_no_finding_that_does_not_turn_on_the_edges() {
     let nodes = [transform(
@@ -99,9 +104,21 @@ fn a_fault_in_an_edge_silences_no_finding_that_does_not_turn_on_the_edges() {
     assert_eq!(
         refused,
         [
-            found("/nodes/1/with/value/0", &no_field("outputs")),
-            found("/nodes/1/with/value/1", &no_path("ghost")),
-            found("/edges/1/to", "The document holds no node \"nowhere\"."),
+            found(
+                "/nodes/1/with/value/0",
+                Rule::UnknownReference,
+                &no_field("outputs")
+            ),
+            found(
+                "/nodes/1/with/value/1",
+                Rule::UnknownReference,
+                &no_node("ghost")
+            ),
+            found(
+                "/edges/1/to",
+                Rule::UnknownReference,
+                "The document holds no node \"nowhere\"."
+            ),
         ]
     );
 }
@@ -142,13 +159,22 @@ fn a_switch_s_guard_reads_only_what_its_node_may_read() {
     assert_eq!(
         checked(&after_a_start(&nodes, &edges, None)).unwrap_err(),
         [
-            found(&at(1), SECRET_ELSEWHERE),
-            found(&format!("{}/subject", at(2)), &no_path("ghost")),
+            found(&at(1), Rule::ReadNotAllowed, SECRET_ELSEWHERE),
+            found(
+                &format!("{}/subject", at(2)),
+                Rule::UnknownReference,
+                &no_node("ghost")
+            ),
             found(
                 &format!("{}/conditions/1/subject", at(3)),
+                Rule::UnknownReference,
                 &no_run_key("deep")
             ),
-            found(&format!("{}/condition/subject", at(4)), SECRET_ELSEWHERE),
+            found(
+                &format!("{}/condition/subject", at(4)),
+                Rule::ReadNotAllowed,
+                SECRET_ELSEWHERE
+            ),
         ]
     );
 }
@@ -259,7 +285,7 @@ fn a_reference_is_legal_exactly_where_it_names_an_ancestor() {
             let checked = checked(&after_a_start(&nodes, &written, None)).err();
             let at = format!("/nodes/{}/with/value", drawn.reader);
             let expected = (!before.contains(&drawn.read))
-                .then(|| vec![found(&at, &no_path(&id(drawn.read)))]);
+                .then(|| vec![found(&at, Rule::NotAnAncestor, &no_path(&id(drawn.read)))]);
             prop_assert_eq!(checked, expected);
             Ok(())
         })

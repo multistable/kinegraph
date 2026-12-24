@@ -18,7 +18,7 @@ pub struct ScenarioRefusal {
     pub reasons: Vec<Unfit>,
 }
 
-/// One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`. The schema of each reason refuses a member that only another reason holds, so that a `file_refused` with an `at` does not pass.
+/// One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "reason", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]

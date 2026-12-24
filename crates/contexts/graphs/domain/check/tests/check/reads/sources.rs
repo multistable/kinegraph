@@ -2,11 +2,12 @@
 //! The sources that each reader may read (document §4, §5, §6, §7 items 11 and 14; types §2.2):
 //! a node's, the output's and a trigger's mapping's.
 
+use graphs::Rule;
 use serde_json::{Value, json};
 
 use super::{
-    EVENT_ELSEWHERE, SECRET_ELSEWHERE, after_a_start, edge, expr, no_field, no_path, no_run_key,
-    no_source, not_event, not_for_the_output, transform,
+    EVENT_ELSEWHERE, SECRET_ELSEWHERE, after_a_start, edge, expr, no_field, no_node, no_path,
+    no_run_key, no_source, not_event, not_for_the_output, transform,
 };
 use crate::document::{checked, found};
 
@@ -59,15 +60,15 @@ fn a_node_s_expression_reads_only_what_its_node_may_read() {
     assert_eq!(
         refused,
         [
-            found(&at(0), SECRET_ELSEWHERE),
-            found(&at(1), EVENT_ELSEWHERE),
-            found(&at(2), &no_source("nothing")),
-            found(&at(3), &no_path("later")),
-            found(&at(4), &no_path("b")),
-            found(&at(5), &no_field("outputs")),
-            found(&at(6), &no_run_key("deep")),
-            found(&at(7), &no_path("ghost")),
-            found(&at(15), &no_run_key("deep")),
+            found(&at(0), Rule::ReadNotAllowed, SECRET_ELSEWHERE),
+            found(&at(1), Rule::ReadNotAllowed, EVENT_ELSEWHERE),
+            found(&at(2), Rule::NoSource, &no_source("nothing")),
+            found(&at(3), Rule::NotAnAncestor, &no_path("later")),
+            found(&at(4), Rule::NotAnAncestor, &no_path("b")),
+            found(&at(5), Rule::UnknownReference, &no_field("outputs")),
+            found(&at(6), Rule::UnknownReference, &no_run_key("deep")),
+            found(&at(7), Rule::UnknownReference, &no_node("ghost")),
+            found(&at(15), Rule::UnknownReference, &no_run_key("deep")),
         ]
     );
 }
@@ -97,11 +98,23 @@ fn the_output_reads_the_input_and_the_nodes_alone() {
     assert_eq!(
         checked(&document).unwrap_err(),
         [
-            found("/output/now/0", &not_for_the_output("now")),
-            found("/output/run", &not_for_the_output("run")),
-            found("/output/space", &not_for_the_output("space")),
-            found("/output/event", EVENT_ELSEWHERE),
-            found("/output/secret", SECRET_ELSEWHERE),
+            found(
+                "/output/now/0",
+                Rule::ReadNotAllowed,
+                &not_for_the_output("now")
+            ),
+            found(
+                "/output/run",
+                Rule::ReadNotAllowed,
+                &not_for_the_output("run")
+            ),
+            found(
+                "/output/space",
+                Rule::ReadNotAllowed,
+                &not_for_the_output("space")
+            ),
+            found("/output/event", Rule::ReadNotAllowed, EVENT_ELSEWHERE),
+            found("/output/secret", Rule::ReadNotAllowed, SECRET_ELSEWHERE),
         ]
     );
 }
@@ -135,7 +148,7 @@ fn a_trigger_s_mapping_reads_event_alone() {
     let at = "/nodes/0/with/input_mapping";
     assert_eq!(
         checked(&starting(expr("input.n"))).unwrap_err(),
-        [found(at, &not_event("input"))]
+        [found(at, Rule::ReadNotAllowed, &not_event("input"))]
     );
     let object = starting(json!({
         "steps": expr("steps.t.output"),
@@ -148,7 +161,13 @@ fn a_trigger_s_mapping_reads_event_alone() {
     }));
     let sources = ["steps", "space", "secrets", "run", "now", "input"];
     let expected: Vec<_> = (sources.iter())
-        .map(|source| found(&format!("{at}/{source}"), &not_event(source)))
+        .map(|source| {
+            found(
+                &format!("{at}/{source}"),
+                Rule::ReadNotAllowed,
+                &not_event(source),
+            )
+        })
         .collect();
     assert_eq!(checked(&object).unwrap_err(), expected);
     assert!(checked(&starting(expr("event.id"))).is_ok());

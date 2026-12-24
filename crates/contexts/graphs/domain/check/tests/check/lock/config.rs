@@ -3,6 +3,7 @@
 //! the one validator: each case that it does not read, and each reference that leads outside
 //! the schema, is refused in a sentence of ours.
 
+use graphs::Rule;
 use serde_json::{Value, json};
 
 use super::{lock_file, refused_with, taken_with};
@@ -30,6 +31,7 @@ const CONFIG: &str = "/kinds/0/config";
 ///   another document's.
 #[test]
 fn config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
+    let schema_unread = |at: &str, message: &str| found(at, Rule::SchemaUnread, message);
     let cents = format!("{CONFIG}/properties/cents");
     for keyword in ["$ref", "$dynamicRef"] {
         let outside = format!(
@@ -41,38 +43,41 @@ fn config_is_read_by_the_validator_and_each_case_it_does_not_read_is_told() {
             "https://json-schema.org/draft/2020-12/schema",
         ] {
             let place = format!("{cents}/{keyword}");
+            let expected = [schema_unread(&place, &outside)];
             let refused = refused_with(&place, Some(json!(document)));
-            assert_eq!(refused, [found(&place, &outside)], "{keyword} {document}");
+            assert_eq!(refused, expected, "{keyword} {document}");
         }
     }
     let nowhere = "A \"$ref\" or a \"$dynamicRef\" in \"config\" leads nowhere inside it, and \
                    nothing is fetched.";
     let refused = refused_with(&format!("{cents}/$ref"), Some(json!("#/$defs/none")));
-    assert_eq!(refused, [found(CONFIG, nowhere)]);
+    assert_eq!(refused, [schema_unread(CONFIG, nowhere)]);
     let draft = "This build reads a schema in the 2020-12 draft or in Draft 7, and this \
                  \"$schema\" names another.";
     let draft_4 = json!("http://json-schema.org/draft-04/schema#");
-    let refused = refused_with(&format!("{CONFIG}/$schema"), Some(draft_4));
-    assert_eq!(refused, [found(&format!("{CONFIG}/$schema"), draft)]);
+    let named_at = format!("{CONFIG}/$schema");
+    let refused = refused_with(&named_at, Some(draft_4));
+    assert_eq!(refused, [schema_unread(&named_at, draft)]);
     let below =
         "Only the root of \"config\" names its draft, and this \"$schema\" stands below it.";
     let named = json!("https://json-schema.org/draft/2020-12/schema");
     let refused = refused_with(&format!("{cents}/$schema"), Some(named));
-    assert_eq!(refused, [found(&format!("{cents}/$schema"), below)]);
+    assert_eq!(refused, [schema_unread(&format!("{cents}/$schema"), below)]);
     let embedded = "Only the root of \"config\" states \"$id\", and this one stands below it.";
     let refused = refused_with(&format!("{cents}/$id"), Some(json!("https://shop.test/c")));
-    assert_eq!(refused, [found(&format!("{cents}/$id"), embedded)]);
+    assert_eq!(refused, [schema_unread(&format!("{cents}/$id"), embedded)]);
     let pattern = "A pattern is a regular expression that Rust's \"regex\" crate builds, which \
                    has no look-around and no back-reference and is within the size that the crate \
                    builds, and the crate does not build this one.";
     let order = format!("{CONFIG}/properties/order_id/pattern");
     let refused = refused_with(&order, Some(json!("(?=a)")));
-    assert_eq!(refused, [found(&order, pattern)]);
+    assert_eq!(refused, [schema_unread(&order, pattern)]);
     let refused = refused_with(&order, Some(json!("\\w{50000}")));
-    assert_eq!(refused, [found(&order, pattern)]);
+    assert_eq!(refused, [schema_unread(&order, pattern)]);
     let schema = "\"config\" is a schema of its draft, and the draft's own schema refuses it here.";
-    let refused = refused_with(&format!("{cents}/minimum"), Some(json!("one")));
-    assert_eq!(refused, [found(&format!("{cents}/minimum"), schema)]);
+    let minimum = format!("{cents}/minimum");
+    let refused = refused_with(&minimum, Some(json!("one")));
+    assert_eq!(refused, [schema_unread(&minimum, schema)]);
     let root = json!({
         "$id": "https://shop.test/refund.json",
         "type": "object",
@@ -122,11 +127,17 @@ fn a_root_s_id_is_told_as_no_uri_reference_or_as_refused_by_its_draft() {
     let at = format!("{CONFIG}/$id");
     let id = "The root's \"$id\" is a URI reference, and this one is not.";
     for not_one in [json!(5), json!("a b")] {
-        assert_eq!(refused_with(&at, Some(not_one)), [found(&at, id)]);
+        assert_eq!(
+            refused_with(&at, Some(not_one)),
+            [found(&at, Rule::SchemaUnread, id)]
+        );
     }
     let schema = "\"config\" is a schema of its draft, and the draft's own schema refuses it here.";
     let fragment = json!("https://shop.test/c.json#frag");
-    assert_eq!(refused_with(&at, Some(fragment)), [found(&at, schema)]);
+    assert_eq!(
+        refused_with(&at, Some(fragment)),
+        [found(&at, Rule::SchemaUnread, schema)]
+    );
 }
 
 /// The schema of `main` is read by the validator once, as `config` is, and each case that it
@@ -154,25 +165,37 @@ fn the_schema_of_main_is_read_by_the_validator_and_each_case_it_does_not_read_is
                    builds, and the crate does not build this one.";
     let ahead = json!({"type": "string", "pattern": "(?=r)"});
     let at = format!("{refund_id}/pattern");
-    assert_eq!(refused(&refund_id, ahead), [found(&at, pattern)]);
+    assert_eq!(
+        refused(&refund_id, ahead),
+        [found(&at, Rule::SchemaUnread, pattern)]
+    );
     let nowhere = "A \"$ref\" or a \"$dynamicRef\" in the schema of \"main\" leads nowhere inside \
                    it, and nothing is fetched.";
     let none = json!({"$ref": "#/$defs/none"});
-    assert_eq!(refused(&refund_id, none), [found(schema, nowhere)]);
+    assert_eq!(
+        refused(&refund_id, none),
+        [found(schema, Rule::SchemaUnread, nowhere)]
+    );
     let another = "\"$ref\" leads to a position of the schema of \"main\" alone, and this one \
                    names another document.";
     let outside = json!({"$ref": "https://other.test/refund.json"});
     let at = format!("{refund_id}/$ref");
-    assert_eq!(refused(&refund_id, outside), [found(&at, another)]);
+    assert_eq!(
+        refused(&refund_id, outside),
+        [found(&at, Rule::SchemaUnread, another)]
+    );
     let draft = "The schema of \"main\" is a schema of its draft, and the draft's own schema \
                  refuses it here.";
     let at = format!("{refund_id}/type");
-    assert_eq!(refused(&refund_id, json!({"type": 5})), [found(&at, draft)]);
+    assert_eq!(
+        refused(&refund_id, json!({"type": 5})),
+        [found(&at, Rule::SchemaUnread, draft)]
+    );
     let four = "This build reads a schema in the 2020-12 draft or in Draft 7, and this \
                 \"$schema\" names another.";
     let named = json!("http://json-schema.org/draft-04/schema#");
     let at = format!("{schema}/$schema");
-    assert_eq!(refused(&at, named), [found(&at, four)]);
+    assert_eq!(refused(&at, named), [found(&at, Rule::SchemaUnread, four)]);
 }
 
 /// The `details` of each failure that a kind states are read by the validator, once, as `config`
@@ -201,38 +224,49 @@ fn the_details_of_a_failure_are_read_by_the_validator_and_each_case_it_does_not_
     let ahead = json!({"type": "string", "pattern": "(?=r)"});
     assert_eq!(
         refused(ahead),
-        [found(&format!("{reason}/pattern"), pattern)]
+        [found(
+            &format!("{reason}/pattern"),
+            Rule::SchemaUnread,
+            pattern
+        )]
     );
     let draft = "The \"details\" of \"shop.busy\" is a schema of its draft, and the draft's own \
                  schema refuses it here.";
     assert_eq!(
         refused(json!({"type": 5})),
-        [found(&format!("{reason}/type"), draft)]
+        [found(&format!("{reason}/type"), Rule::SchemaUnread, draft)]
     );
     let nowhere = "A \"$ref\" or a \"$dynamicRef\" in the \"details\" of \"shop.busy\" leads \
                    nowhere inside it, and nothing is fetched.";
     assert_eq!(
         refused(json!({"$ref": "#/$defs/none"})),
-        [found(details, nowhere)]
+        [found(details, Rule::SchemaUnread, nowhere)]
     );
     let another = "\"$ref\" leads to a position of the \"details\" of \"shop.busy\" alone, and \
                    this one names another document.";
     let outside = json!({"$ref": "https://other.test/reason.json"});
     assert_eq!(
         refused(outside),
-        [found(&format!("{reason}/$ref"), another)]
+        [found(
+            &format!("{reason}/$ref"),
+            Rule::SchemaUnread,
+            another
+        )]
     );
     let four = "This build reads a schema in the 2020-12 draft or in Draft 7, and this \
                 \"$schema\" names another.";
     let named = json!({"$schema": "http://json-schema.org/draft-04/schema#", "type": "object"});
     let at = format!("{details}/$schema");
-    assert_eq!(refused_with(details, Some(named)), [found(&at, four)]);
+    assert_eq!(
+        refused_with(details, Some(named)),
+        [found(&at, Rule::SchemaUnread, four)]
+    );
     let text = json!({"type": "string", "pattern": "(?=r)"});
     let no_object = "An error's details are an object, and this schema's \"type\" does not say \
                      \"object\".";
     assert_eq!(
         refused_with(details, Some(text)),
-        [found(details, no_object)]
+        [found(details, Rule::SchemaNotTaken, no_object)]
     );
     let defined = with_reason(json!({"$ref": "#/$defs/n"}));
     assert!(taken_with(details, Some(defined)));

@@ -6,11 +6,11 @@
 use std::num::NonZeroU32;
 
 use graphs::bounds::{LEAST_WAIT_SECONDS, MOST_WAIT_SECONDS};
-use graphs::{KindName, KindVersion, Name};
+use graphs::{KindName, KindVersion, Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
-use crate::attempts::whole;
+use crate::attempts::{whole, whole_refused};
 use crate::findings::{Findings, Object, Refused};
 use crate::forms::{self, Form, NO_EXPRESSION, form, grouped, guard, optional, path_text};
 use crate::graph::{Case, Choice, DurationSeconds, Mode, Shape, Transform, Trigger, Wait};
@@ -226,7 +226,7 @@ fn names_error(findings: &mut Findings, at: &Pointer, port: &Name) -> bool {
     if error {
         let message = "Neither a case nor \"default_port\" names the port \"error\", which a \
                        node that settles once has.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::PortReserved, message.to_owned());
     }
     error
 }
@@ -293,12 +293,12 @@ fn cases(
 ) -> (Option<Ports>, Option<Vec<Case>>) {
     let Some(listed) = listed.as_array() else {
         let message = "A switch's cases are a list, and this value is not one.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::WrongForm, message.to_owned());
         return (None, None);
     };
     if listed.is_empty() {
         let message = "A switch has at least one case, and this list holds none.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::OutOfBounds, message.to_owned());
         return (None, None);
     }
     let mut ports: Ports = Vec::new();
@@ -326,7 +326,7 @@ fn cases(
             let message = format!(
                 "Another case names the port {quoted}, and each case names a port of its own."
             );
-            findings.add(at, message);
+            findings.add(at, Rule::StatedTwice, message);
             cases = None;
             continue;
         }
@@ -359,18 +359,18 @@ fn wait(
         (Some(_), Some(_)) => {
             let message = "A wait states one of \"duration_seconds\" and \"until\", and this one \
                            states both.";
-            findings.add(at.clone(), message.to_owned());
+            findings.add(at.clone(), Rule::BothStated, message.to_owned());
         }
         (None, None) => {
             let message = "A wait states one of \"duration_seconds\" and \"until\", and this one \
                            states neither.";
-            findings.add(at.clone(), message.to_owned());
+            findings.add(at.clone(), Rule::FieldNotStated, message.to_owned());
         }
         (Some(_), None) | (None, Some(_)) => {}
     }
     if until.is_some() {
         let message = "This build does not check \"until\".";
-        findings.add(at.key("until"), message.to_owned());
+        findings.add(at.key("until"), Rule::NotChecked, message.to_owned());
     }
     let duration = duration?;
     let at = at.key("duration_seconds");
@@ -383,7 +383,7 @@ fn wait(
                 .then_some(DurationSeconds::Expression(expression));
         }
         Form::NoExpression => {
-            findings.add(at, NO_EXPRESSION.to_owned());
+            findings.add(at, Rule::WrongForm, NO_EXPRESSION.to_owned());
             return None;
         }
         Form::Literal => (duration.as_f64()).filter(|_| {
@@ -396,6 +396,11 @@ fn wait(
     };
     let Some(seconds) = seconds else {
         let meant = duration.as_str().and_then(path_text);
+        let rule = if meant.is_some() {
+            Rule::PathAsText
+        } else {
+            whole_refused(duration)
+        };
         let message = meant.unwrap_or_else(|| {
             format!(
                 "A wait lasts a whole number of seconds from {} to {}, and this value is not one.",
@@ -403,7 +408,7 @@ fn wait(
                 grouped(MOST_WAIT_SECONDS)
             )
         });
-        findings.add(at, message);
+        findings.add(at, rule, message);
         return None;
     };
     let seconds = NonZeroU32::new(seconds as u32)?;
