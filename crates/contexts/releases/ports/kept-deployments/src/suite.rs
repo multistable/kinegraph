@@ -48,7 +48,7 @@ pub enum Broken {
     Unavailable(Clause),
     /// It answered that what it keeps cannot be read, though the suite kept only what can be.
     Unreadable(Clause),
-    /// What it gave is not equal to what the clause says (foundations §3); or a text of the suite's own is no workflow's name, which the suite finds before it asks the adapter anything by that text.
+    /// What it gave is not equal to what the clause says, each text byte for byte; or a text of the suite's own is no workflow's name, which the suite finds before it asks the adapter anything by that text.
     Unequal(Clause),
 }
 
