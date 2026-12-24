@@ -1,6 +1,6 @@
 # Security
 
-What guards a server and where each guard is stated, how a server is reached, where a run's content lies, what a server says of itself in its logs and its metrics, and what it leaves to whoever runs it.
+What guards a server and where each guard is stated, how a server is reached, where a run's content lies, what the program says of itself in its log, and a server in its metrics, and what a server leaves to whoever runs it.
 
 Most of what guards a server is stated on the page of what is guarded, and §1 says where. This page states what no other page owns: how a server is reached (§2), where a run's content lies and what is never kept (§3), what a log line holds (§4), the server's metrics (§5), and copies of the store (§6).
 
@@ -98,7 +98,7 @@ Each law names what holds it.
 
 | # | Law | Held by |
 |---|---|---|
-| K1 | **A log holds no content.** Nothing of a run's content, no body of a request, no credential and no secret's value is in a log line, a span or a metric; no key, tag, worker's name or type of a kind's own error as it was given; and no name that a request gave of what the server did not find | the security suite, which runs workflows and sends requests in which each of those holds a planted mark, under the local runner and under the Temporal runner, and looks for every mark in every log line, span and metric |
+| K1 | **A log holds no content.** Nothing of a run's content, no body of a request, no credential and no secret's value is in a log line, a span or a metric; no key, tag, worker's name or type of a kind's own error as it was given; and no name that a request gave of what the server did not find | the security suite, which runs workflows and sends requests in which each of those holds a planted mark, under the local runner and under the Temporal runner, and looks for every mark in every log line, span and metric; and the [command line](cli.md)'s census (§14 there), which runs every leaf at `debug` with a planted mark in each part of a run's content that the leaf reads or rehearses, and reads standard error for it |
 | K2 | **What is removed is gone from the store.** After a record's time is up, and after it is deleted, the store holds none of the run's content | the security suite, which plants a mark in each part of a run's content, under each runner and with a delivery that started the run, removes the record in each of the two ways, and looks for the mark in the store |
 
 ## 8. Words
