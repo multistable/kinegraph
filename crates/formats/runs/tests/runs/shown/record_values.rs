@@ -161,7 +161,7 @@ pub(crate) fn firing(node: &str, phase: Phase, work: Option<OutsideWork>) -> Fir
     }
 }
 
-/// Returns the attempts of `refund`'s firings: its first, open, ready at 09:30 and not handed out; its first, which `w1` of `b1` took at 09:30:00.25 and which failed at 09:30:01 with a wait of 2 seconds; and its second, ready at 09:30:03, which `w2` of `b1` took at 09:30:04 and which ended at 09:30:05.5.
+/// Returns the attempts of `refund`'s firings: its first, open, ready at 09:30 and not handed out; its first, handed out to `w1` of `b1` at 09:30:00.25, which failed at 09:30:01 with a wait of 2 seconds; and its second, ready at 09:30:03, handed out to `w2` of `b1` at 09:30:04, which ended at 09:30:05.5.
 fn attempts() -> [Attempt; 3] {
     let started_at = instant("2026-12-22T09:30:00Z");
     let first = NonZeroU32::MIN;
