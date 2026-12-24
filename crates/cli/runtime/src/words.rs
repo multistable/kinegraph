@@ -179,13 +179,13 @@ fn of_none<'t>(tree: &'t Tree, words: &[&str]) -> Result<Invocation<'t>, Misread
             None if name == VERSION => None,
             None => return Err(unknown_option(None, command, word)),
         };
+        version |= taken.is_none();
         if inline.is_some() {
             misfit.get_or_insert_with(|| invalid_argument(None, command.clone(), name, SWITCH));
             continue;
         }
-        match taken {
-            Some(with) => switches = with,
-            None => version = true,
+        if let Some(with) = taken {
+            switches = with;
         }
     }
     if version && (switches.help || !given.is_empty()) {

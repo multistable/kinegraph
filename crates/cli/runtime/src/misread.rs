@@ -100,7 +100,7 @@ pub(crate) fn unknown_leaf(tree: &Tree, command: String, given: &[&str]) -> Misr
     refused(command, refusal, nearest.into_iter().collect())
 }
 
-/// Returns `unknown_option` of `word`, with `leaf`'s options nearest to it where a leaf is named, which never hold the option itself.
+/// Returns `unknown_option` of `word`, with `leaf`'s options nearest to it where a leaf is named.
 pub(crate) fn unknown_option(
     leaf: Option<&LeafDescription>,
     command: String,
@@ -110,7 +110,6 @@ pub(crate) fn unknown_option(
     let closest = leaf.map(|leaf| {
         let mut words: Vec<String> = options(leaf).into_iter().map(|(word, _)| word).collect();
         words.extend([HUMAN, HELP, VERBOSE].map(str::to_owned));
-        words.retain(|word| word != option);
         closest(option, &words)
     });
     let option = cut(option);

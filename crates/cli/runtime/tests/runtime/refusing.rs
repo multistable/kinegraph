@@ -6,7 +6,7 @@ use std::ffi::OsString;
 use kinegraph_cli_runtime::{Asked, Tree, read};
 use serde_json::{Value, json};
 
-use crate::planted::{leaf, next, read_os, refused, words};
+use crate::planted::{held, leaf, next, read_os, refused, words};
 
 /// A word that is not text is refused as `invalid_word`, before any other reason, with its number among the words.
 ///
@@ -143,12 +143,13 @@ fn of_options_at_one_distance_the_first_in_the_leafs_order_are_named() {
 
 /// `unknown_option` names the option, and, where a leaf is named, at most three of the leaf's options nearest to it, and opens its next actions with the leaf's first example; before a leaf's path and where none is named, only the four switches stand.
 ///
-/// Scenario: `serve` is given `--lisen`; `serve`'s own option `--listen` before its path; `--version` with a leaf; `--version` with the first word `runs`, before it and after it; the first word `runs` with `--limit=3`; and the program alone with `--bogus`, and `--version` with `--help`.
+/// Scenario: `serve` is given `--lisen`; `serve`'s own option `--listen` before its path; `--version` with a leaf; `--version` with the first word `runs`, before it and after it, and given a value there; the first word `runs` with `--limit=3`; and the program alone with `--bogus`, and `--version` with `--help`, given a value or not.
 ///
 /// Expected behavior:
 /// - `--lisen` holds `closest` `--listen`, `--human` and `--help`, and is followed by `serve`'s first example, its description and the program's;
-/// - `--listen serve` is refused as `unknown_option` of `--listen`, its `closest` `--human`, `--config` and `--help`, without `--listen` itself;
+/// - `--listen serve` is refused as `unknown_option` of `--listen`, its `closest` led by `--listen` itself, then `--human` and `--config`, so that the caller reads that `--listen` is the leaf's and stands after its path;
 /// - `serve --version` is refused, and so are `--version runs`, `runs --version` and `--version --help`;
+/// - `--version` given a value is refused as `unknown_option` of `--version` too, where a positional word or `--help` stands beside it: `runs --version=1`, `--version=1 runs` and `--version=1 --help`;
 /// - `runs --limit=3` is refused as `unknown_option` of `--limit`, with no `closest`, since no leaf is named;
 /// - `--bogus` alone is refused, followed by the program's description alone.
 #[test]
@@ -169,7 +170,7 @@ fn an_unknown_option_names_the_nearest_of_the_leafs_options() {
         refused("--listen serve"),
         (
             "unknown_option".to_owned(),
-            json!({"option": "--listen", "closest": ["--human", "--config", "--help"]})
+            json!({"option": "--listen", "closest": ["--listen", "--human", "--config"]})
         )
     );
     assert_eq!(refused("serve --version").1["option"], "--version");
@@ -179,6 +180,13 @@ fn an_unknown_option_names_the_nearest_of_the_leafs_options() {
         refused("--version --help").1,
         json!({"option": "--version"})
     );
+    for line in ["runs --version=1", "--version=1 runs", "--version=1 --help"] {
+        assert_eq!(
+            refused(line),
+            ("unknown_option".to_owned(), json!({"option": "--version"})),
+            "{line}"
+        );
+    }
     assert_eq!(
         refused("runs --limit=3"),
         ("unknown_option".to_owned(), json!({"option": "--limit"}))
@@ -205,11 +213,12 @@ fn an_options_value_before_the_path_is_a_positional_word() {
 
 /// A text that the caller gave is carried no longer than its first 128 characters, followed by `…`, in `command` and in the details.
 ///
-/// Scenario: a word of 200 letters names no leaf, and an option of 200 letters is given to `serve`.
+/// Scenario: a word of 200 letters names no leaf; an option of 200 letters is given to `serve`; and a word of 200 letters is given to `serve`, which takes no positional argument.
 ///
 /// Expected behavior:
 /// - `words` and `command` hold the word's first 128 letters and `…`;
-/// - `option` holds the option's first 128 characters and `…`.
+/// - `option` holds the option's first 128 characters and `…`;
+/// - the `argument` of `serve`'s `invalid_argument` holds the word's first 128 letters and `…`.
 #[test]
 fn a_text_that_the_caller_gave_is_carried_no_longer_than_128_characters() {
     let long = "a".repeat(200);
@@ -224,4 +233,6 @@ fn a_text_that_the_caller_gave_is_carried_no_longer_than_128_characters() {
         refused(&format!("serve {option}")).1["option"],
         format!("--{}…", "a".repeat(126))
     );
+    let details = held(&format!("serve {long}")).refusal().details();
+    assert_eq!(details["argument"], json!(carried));
 }
