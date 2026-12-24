@@ -1,6 +1,6 @@
 # Graphs
 
-What a workflow's document says, and whether it is right: the document, the graph it states, the kinds its nodes are of, and the check that turns a document into a checked graph or refuses it with findings.
+What a workflow's document says, and whether it is right: the document, the graph it states, the kinds its nodes are of, and the check that turns a document into a checked graph or refuses it, and that refuses a manifest, a lock file or a scenario, each with findings.
 
 **What it may use:** access alone, to know in which space a document is read.
 
