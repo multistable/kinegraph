@@ -69,16 +69,17 @@ fn a_guard_is_judged_where_it_stands_and_given_by_its_form() {
 ///
 /// Scenario: the last transform's guard is in turn `true`; an object of neither `$expr` nor
 /// `op`; an object of `$expr` and another key, `with`, then `lang` with `jsonata`, then `lang`
-/// with `cel`; and the expression `input.a >`.
+/// with `cel`; an object whose `$expr` is no text, `5`; and the expression `input.a >`.
 ///
 /// Expected behavior:
 /// - each is refused with one finding, at the guard, which says what a guard is, or where
-///   `JSONata` stopped.
+///   `JSONata` stopped; an object with `$expr` that is no expression is found as at every other
+///   place, as no expression.
 #[test]
 fn a_guard_that_is_neither_or_not_read_is_refused() {
-    /// The finding of a guard's expression that holds a key beside `$expr`.
-    const ONE_KEY: &str = "A guard's expression is an object with the key \"$expr\", whose value \
-                           is text, and this object, which holds \"$expr\", is not one.";
+    /// The finding of an object with the key `$expr` that is no expression.
+    const ONE_KEY: &str = "An expression is an object with the one key \"$expr\", whose value is \
+                           text, and this object, which holds \"$expr\", is not one.";
     let refusals = [
         (
             json!(true),
@@ -106,6 +107,7 @@ fn a_guard_that_is_neither_or_not_read_is_refused() {
             Rule::WrongForm,
             ONE_KEY,
         ),
+        (json!({"$expr": 5}), Rule::WrongForm, ONE_KEY),
         (
             json!({"$expr": "input.a >"}),
             Rule::NotParsed,

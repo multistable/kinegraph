@@ -16,7 +16,7 @@ use predicate::{Bounds, Comparand, Pattern, Predicate, Refusal, Test};
 use serde_json::{Map, Value};
 
 use super::takes::{self, Because, Takes};
-use super::{bounds, expression, grouped, refused};
+use super::{Form, NO_EXPRESSION, bounds, expressed, form, grouped, refused};
 use crate::findings::{Findings, Object, Refused};
 use crate::graph::Guard;
 
@@ -128,8 +128,12 @@ pub(crate) fn guard(
         let message = "A guard is an expression or a predicate, and this value is neither.";
         return Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()));
     };
-    if object.contains_key("$expr") {
-        return guard_expression(findings, at, object);
+    match form(value) {
+        Form::Expression => return expressed(findings, at, value).map(Guard::Expression),
+        Form::NoExpression => {
+            return Err(findings.add(at.clone(), Rule::WrongForm, NO_EXPRESSION.to_owned()));
+        }
+        Form::Literal => {}
     }
     if object.contains_key("op") {
         return predicate(findings, at, object).map(Guard::Predicate);
@@ -137,24 +141,6 @@ pub(crate) fn guard(
     let message = "A guard is an expression, with the key \"$expr\", or a predicate, with the key \
                    \"op\", and this object holds neither.";
     Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()))
-}
-
-/// Returns the guard that `object`, at `at`, an object with the key `$expr`, writes: an
-/// expression in `JSONata`. Refused, with a finding, where it holds another key or its `$expr` is
-/// not text.
-fn guard_expression(
-    findings: &mut Findings,
-    at: &Pointer,
-    object: &Map<String, Value>,
-) -> Result<Guard, Refused> {
-    let text = object.get("$expr").and_then(Value::as_str);
-    let others = object.keys().any(|key| key != "$expr");
-    let (Some(text), false) = (text, others) else {
-        let message = "A guard's expression is an object with the key \"$expr\", whose value is \
-                       text, and this object, which holds \"$expr\", is not one.";
-        return Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()));
-    };
-    expression(findings, at, text).map(Guard::Expression)
 }
 
 /// Returns the predicate that `object`, at `at`, writes, as judged and built; refused, with a
