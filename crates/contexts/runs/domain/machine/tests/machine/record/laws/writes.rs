@@ -7,23 +7,24 @@ use runs::record::{Attempt, Firing, Open, Record, Worker};
 use runs::{AttemptKey, Instant, Occurrence, State, Tag};
 
 use crate::laws::cases::{Case, steps};
+use crate::record::at_start;
 
-/// One write of a generated run's record after a step: the occurrence and its instant, the state before the step and the step, the record before it, after the hand-outs of the step before, the record after it, and the record after each hand-out that follows it, in order.
+/// One write of a generated run's record after a step: the occurrence and its instant, the state before the step and the step, the record before it, after the hand-outs of the step before or as the start wrote it, the record after it, and the record after each hand-out that follows it, in order.
 pub(super) struct Write<'c> {
     pub(super) occurrence: &'c Occurrence,
     pub(super) at: Instant,
     pub(super) state: Option<State>,
     pub(super) step: Step,
-    pub(super) before: Option<Record>,
+    pub(super) before: Record,
     pub(super) after: Record,
     pub(super) handed: Vec<Record>,
 }
 
 impl Write<'_> {
     /// Returns each record that the write and the hand-outs after it gave, each beside the record before it: the step's, and then each hand-out's.
-    pub(super) fn pairs(&self) -> Vec<(Option<&Record>, &Record)> {
-        let befores = (std::iter::once(&self.after)).chain(&self.handed).map(Some);
-        (std::iter::once((self.before.as_ref(), &self.after)))
+    pub(super) fn pairs(&self) -> Vec<(&Record, &Record)> {
+        let befores = (std::iter::once(&self.after)).chain(&self.handed);
+        (std::iter::once((&self.before, &self.after)))
             .chain(befores.zip(&self.handed))
             .collect()
     }
@@ -53,23 +54,24 @@ pub(super) fn newest<'r>(record: &'r Record, node: &Name, tag: &Tag) -> Option<&
         .last()
 }
 
-/// Returns each write of the record of `case`'s run, after each of its steps, worked out from the record before it; after each, every attempt that waits in the record is offered at the step's instant to the worker `w1` of the build `b1`, one job after another in the order of the run's open jobs, and the crate refuses those that are not yet ready; each of those is then handed out at its own `ready_at`, which comes before the next occurrence, so every attempt is handed out before a step settles it; and the next step's record is worked out from the record that the last hand-out gave.
+/// Returns each write of the record of `case`'s run, after each of its steps, worked out from the record before it, the first from the record that the run's start wrote; after each, every attempt that waits in the record is offered at the step's instant to the worker `w1` of the build `b1`, one job after another in the order of the run's open jobs, and the crate refuses those that are not yet ready; each of those is then handed out at its own `ready_at`, which comes before the next occurrence, so every attempt is handed out before a step settles it; and the next step's record is worked out from the record that the last hand-out gave.
 pub(super) fn writes(case: &Case) -> Vec<Write<'_>> {
     let seen = seen();
-    let mut before: Option<Record> = None;
+    let (first, first_at) = case.occurrences.first().unwrap();
+    let mut before = at_start(first, *first_at, &seen);
     let mut writes = Vec::new();
     for ((state, step), (occurrence, at)) in steps(&case.graph, &case.occurrences, None)
         .into_iter()
         .zip(&case.occurrences)
     {
-        let after = record_after(before.as_ref(), &case.graph, occurrence, *at, &step, &seen);
+        let after = record_after(&before, &case.graph, occurrence, *at, &step, &seen);
         let handed = hand_outs(&after, *at);
         writes.push(Write {
             occurrence,
             at: *at,
             state,
             step,
-            before: before.replace(handed.last().unwrap_or(&after).clone()),
+            before: std::mem::replace(&mut before, handed.last().unwrap_or(&after).clone()),
             after,
             handed,
         });

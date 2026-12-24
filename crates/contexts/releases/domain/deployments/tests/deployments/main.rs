@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod differs;
 #[cfg(test)]
+mod kept_texts;
+#[cfg(test)]
 mod laws;
 #[cfg(test)]
 mod live;
@@ -14,6 +16,8 @@ mod refused;
 #[cfg(test)]
 mod revisions;
 
+#[cfg(test)]
+use kept_texts::{kept_written, named};
 #[cfg(test)]
 use serde_json::{Value, json};
 

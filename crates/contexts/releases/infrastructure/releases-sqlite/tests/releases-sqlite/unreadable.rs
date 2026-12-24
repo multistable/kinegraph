@@ -43,9 +43,12 @@ impl From<NotRead> for Answer {
     }
 }
 
-impl From<deployed_spaces::Unavailable> for Answer {
-    fn from(deployed_spaces::Unavailable: deployed_spaces::Unavailable) -> Self {
-        Self::Unavailable
+impl From<deployed_spaces::NotRead> for Answer {
+    fn from(not_read: deployed_spaces::NotRead) -> Self {
+        match not_read {
+            deployed_spaces::NotRead::Unavailable => Self::Unavailable,
+            deployed_spaces::NotRead::Unreadable => Self::Unreadable,
+        }
     }
 }
 
@@ -79,7 +82,7 @@ fn answers_after(name: &str, written: &str) -> [Answer; 5] {
     ]
 }
 
-/// A row that no deployment writes is answered as unreadable by each call of the port that reads it, as unavailable by access's port, which tells no such row apart, and by no other call.
+/// A row that no deployment writes is answered as unreadable by each call that reads it, access's port among them, and by no other call.
 ///
 /// Scenario: on ten databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a value of another type than its column's, a workflow's name that is a BLOB in a table of live revisions made again with no types; a table of live revisions made again without its column of digests; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the spaces, and to keep a deployment over the one kept.
 ///
@@ -89,14 +92,14 @@ fn answers_after(name: &str, written: &str) -> [Answer; 5] {
 /// - the column that is gone: what is live and the workflows are unreadable;
 /// - the digest: what is live and the workflows are unreadable;
 /// - the live revision of no revision kept: what is live is unreadable, since it cannot give it, and the workflows list it as it stands, since they read its name and its digest alone;
-/// - the space's name: the spaces are unavailable;
+/// - the space's name: the spaces are unreadable;
 /// - the number: what is live and the keep are unreadable;
 /// - the workflow's name: what is live and the workflows are unreadable;
 /// - each of the manifests' places: what is live and the revision are unreadable;
 /// - every other call answers, and none panics.
 #[test]
 fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
-    use Answer::{Answered as Read, Unavailable, Unreadable as Not};
+    use Answer::{Answered as Read, Unreadable as Not};
     let cases = [
         (
             "not-utf-8",
@@ -131,7 +134,7 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
         (
             "space",
             "INSERT INTO releases_deployments (space, number) VALUES ('Not A Space', 1);",
-            [Read, Read, Read, Unavailable, Read],
+            [Read, Read, Read, Not, Read],
         ),
         (
             "number",
@@ -197,13 +200,13 @@ fn a_column_that_is_gone_is_unreadable_each_time_it_is_asked() {
     );
 }
 
-/// Each call over a table that another tool dropped answers that what is kept cannot be read, and access's port that the spaces are unavailable.
+/// Each call over a table that another tool dropped answers that what is kept cannot be read, and access's port that the spaces cannot be read.
 ///
 /// Scenario: on a new database, another connection drops releases' four tables, and the adapter is asked what is live, a revision, the workflows and the spaces, and to keep a deployment.
 ///
 /// Expected behavior:
 /// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
-/// - the spaces are unavailable.
+/// - the spaces cannot be read.
 #[test]
 fn each_call_over_a_table_that_is_gone_is_unreadable() {
     let path = database("dropped");
@@ -231,19 +234,19 @@ fn each_call_over_a_table_that_is_gone_is_unreadable() {
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
-            Some(Err(deployed_spaces::Unavailable)),
+            Some(Err(deployed_spaces::NotRead::Unreadable)),
             Some(Err(NotKept::Unreadable)),
         )
     );
 }
 
-/// Each call over a database whose pages past the first are damaged answers that what is kept cannot be read, and access's port that the spaces are unavailable.
+/// Each call over a database whose pages past the first are damaged answers that what is kept cannot be read, and access's port that the spaces cannot be read.
 ///
 /// Scenario: a database keeps one deployment, and every connection to it is closed, so that no write-ahead log is left; every byte past its first page of 4096 bytes is overwritten with `0xff`; then an adapter is opened on it and asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
 /// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
-/// - the spaces are unavailable.
+/// - the spaces cannot be read.
 #[test]
 fn each_call_over_a_damaged_page_is_unreadable() {
     let path = database("damaged");
@@ -277,19 +280,19 @@ fn each_call_over_a_damaged_page_is_unreadable() {
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
-            Some(Err(deployed_spaces::Unavailable)),
+            Some(Err(deployed_spaces::NotRead::Unreadable)),
             Some(Err(NotKept::Unreadable)),
         )
     );
 }
 
-/// Each call over a file that is no database answers that what is kept cannot be read, and access's port that the spaces are unavailable.
+/// Each call over a file that is no database answers that what is kept cannot be read, and access's port that the spaces cannot be read.
 ///
 /// Scenario: an adapter keeps one deployment; another connection moves the write-ahead log into the file and empties it, so that the adapter reads the file itself; the file's first 100 bytes, its header, are overwritten with 0; then the adapter, open throughout, is asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
 /// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
-/// - the spaces are unavailable.
+/// - the spaces cannot be read.
 #[test]
 fn each_call_over_a_file_that_is_no_database_is_unreadable() {
     let path = database("no-database");
@@ -321,7 +324,7 @@ fn each_call_over_a_file_that_is_no_database_is_unreadable() {
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
-            Some(Err(deployed_spaces::Unavailable)),
+            Some(Err(deployed_spaces::NotRead::Unreadable)),
             Some(Err(NotKept::Unreadable)),
         )
     );
