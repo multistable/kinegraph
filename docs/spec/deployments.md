@@ -138,6 +138,7 @@ These add to the words of the pages that this one builds on.
 | **retired** | of a workflow: with no live revision | releases |
 | **prune** | of a deployment: to retire every live workflow that it does not state | releases |
 | **evidence** | what whoever deploys attaches to a deployment for a reader; releases never reads it | releases |
+| **astray** | of kept texts: not the revision that they were kept as (§3) | releases |
 
 Never said, with what is said instead:
 
