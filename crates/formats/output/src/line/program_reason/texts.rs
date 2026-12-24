@@ -122,7 +122,7 @@ impl ProgramReason {
                 "Have whoever runs the server check that it is a kinegraph server whose replies this build reads: `status` is the reply's."
             }
             Self::DocumentRefused => {
-                "Mend each finding as its own fix says, and check the document again."
+                "Mend each finding where its `at` points, as the fix of its rule says, and check the document again."
             }
             Self::ScenarioRefused => {
                 "Mend each scenario that `scenarios` lists where its pointers say, and test again."

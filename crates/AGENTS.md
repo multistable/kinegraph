@@ -1,4 +1,4 @@
-`crates/` is the Rust workspace: the program `kinegraph`, the published language, and what both are built from. The root hub holds for it too. `tools/xtask` is in the workspace, and [`tools/AGENTS.md`](../tools/AGENTS.md) is its hub.
+`crates/` is the Rust workspace: the program `kinegraph`, the published language, and what both are built from. The root hub holds for it. `tools/xtask` is in the workspace, and [`tools/AGENTS.md`](../tools/AGENTS.md) is its hub.
 
 ## Rules
 
@@ -7,7 +7,7 @@
 - **A crate imports downward only.** Held by `the_map_refuses_what_imports_against_it_and_allows_the_rest`.
 - **The contexts are the map's six,** and the program's description names the same six, in the same order, as the map block of [`docs/spec/contexts.md`](../docs/spec/contexts.md) does, with strangers on one line. Held by `the_answer_and_the_map_agree` and `the_map_refuses_what_imports_against_it_and_allows_the_rest`.
 - **A name is in the map before it has code, and only what has code gets a folder.** Held by a reader.
-- **A crate is named for its folder:** its package is `kinegraph-<folder>`, and the program's is `kinegraph`. Held by a reader.
+- **A crate is named for its folder:** `kinegraph-<folder>`, or as its row's hub says; the program is `kinegraph`. Held by a reader.
 - **The lints are set once,** in `[workspace.lints]` of the root `Cargo.toml`, with their thresholds in `clippy.toml`. A crate takes them with `[lints] workspace = true`, and sets none of its own. Held by the check `crate-lints`; that it sets none of its own, by a reader.
 - **A crate's tests are one program,** `tests/<crate>/main.rs` in its folder, with a file beside it for each behaviour, and they ask through what the crate publishes. A test that can only ask a private item stands beside it in `src`, in `#[cfg(test)] mod tests`. Held by a reader, who weighs whether it had to.
 - **`contracts/` is written from the types of `crates/formats`,** by the generator of `crates/formats/output`, never by hand. Held by the check `schemas`.

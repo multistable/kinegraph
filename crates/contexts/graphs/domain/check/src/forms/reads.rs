@@ -38,7 +38,7 @@ use serde_json::Value;
 use super::SOURCES;
 use super::whole::{self, Alone};
 use crate::check::{ReadEdge, ReadNode};
-use crate::findings::Findings;
+use crate::findings::{Findings, no_node};
 use crate::graph::{DurationSeconds, Formed, Guard, Shape, leading, positions};
 
 /// The fields at which a node is read, in document §4's order: the one statement of their
@@ -437,7 +437,7 @@ fn named<'s>(
 /// Returns the rule and the sentence of the finding of a read of the node `id` by `field`, the
 /// step that follows it, where
 /// `reading` does not give it: a node that the document does not hold, where its nodes were
-/// read, which is `unknown_reference`, as an edge's end that names such a node is; a node that
+/// read, by [`no_node`], as an edge's end that names such a node is; a node that
 /// the document holds and from which no path leads to the reader, where its edges were read
 /// too, which is `not_an_ancestor`; no step, or an index, since a node is no source alone; a
 /// field that a node is not read at; and `output`, where only the node's port `error` leads to
@@ -446,8 +446,7 @@ fn node(reading: &Reading<'_>, id: &str, field: Option<&Step>) -> Option<(Rule, 
     let quoted = Value::from(id);
     let name = Name(id.to_owned());
     if reading.ids.is_some_and(|ids| !ids.contains(&name)) {
-        let message = format!("The document holds no node {quoted}.");
-        return Some((Rule::UnknownReference, message));
+        return Some(no_node(id));
     }
     let known = (reading.nodes.as_ref()).is_none_or(|nodes| nodes.contains_key(&name));
     if !known {

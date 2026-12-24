@@ -5,6 +5,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/cli/runtime",
     "crates/cli/settings",
     "crates/cli/store",
     "crates/contexts/access/api/requests",

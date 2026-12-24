@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-cli-runtime"
+description = "The tree of a build's leaves, the reader of an invocation's words against it, and the writer of a line with its exit class."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `output` states the line, a leaf's description and the program's own reasons,
+# and `serde_json` the arguments that the reader gives a leaf.
+[dependencies]
+output.workspace = true
+serde_json.workspace = true
