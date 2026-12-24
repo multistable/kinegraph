@@ -3,7 +3,7 @@
 //!
 //! A reader refuses a version that it does not know, so the version is one fixed value and not any number: version 1, whose number is stated here once. [`One`] reads the number `1`, and `1.0` as the same value (types §2.6), and refuses every other value: another number, a text, a boolean, null, a list and an object.
 //!
-//! A protocol is spoken: this build speaks the version 1 of each of its protocols, and what [`Unspoken`] says that it speaks is written from that number (versions §2). [`StatedProtocol::of`] reads the member `protocol` of an object alone, and tells three cases apart: it states the version 1, it states another whole number, or it states none. When a body's `protocol` is judged, of the other members of the body, is worker §3's to say.
+//! A protocol is spoken: this build speaks the version 1 of each of its protocols, and what [`Unspoken`] says that it speaks is written from that number (versions §2). [`StatedProtocol::of`] reads the member `protocol` of an object alone, and tells three cases apart: it states the version 1, it states another whole number, or it states none.
 
 use std::borrow::Cow;
 
