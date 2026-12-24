@@ -9,7 +9,7 @@
 
 use std::fmt;
 
-use runs::{Found, Pointer, Violation, Whole, whole_number_of};
+use runs::{Found, Pointer, Violation, Whole, whole_number};
 use serde::de::value::{
     BorrowedStrDeserializer, MapAccessDeserializer, MapDeserializer, SeqDeserializer,
 };
@@ -309,19 +309,12 @@ impl<'de> de::Deserializer<'de> for Reader<'de> {
         match self.0 {
             Value::Null => visitor.visit_unit(),
             Value::Bool(boolean) => visitor.visit_bool(*boolean),
-            Value::Number(number) => {
-                // A number that is no whole number of 64 bits is a double as serde_json holds it.
-                let double = || number.as_f64().unwrap_or(f64::NAN);
-                match (number.as_u64(), number.as_i64()) {
-                    (Some(whole), _) => visitor.visit_u64(whole),
-                    (None, Some(whole)) => visitor.visit_i64(whole),
-                    (None, None) => match whole_number_of(double()) {
-                        Some(Whole::Unsigned(whole)) => visitor.visit_u64(whole),
-                        Some(Whole::Signed(whole)) => visitor.visit_i64(whole),
-                        None => visitor.visit_f64(double()),
-                    },
-                }
-            }
+            // A number is read as the whole number of 64 bits that it is, else as the double that serde_json holds.
+            Value::Number(number) => match whole_number(number) {
+                Some(Whole::Unsigned(whole)) => visitor.visit_u64(whole),
+                Some(Whole::Signed(whole)) => visitor.visit_i64(whole),
+                None => visitor.visit_f64(number.as_f64().unwrap_or(f64::NAN)),
+            },
             Value::String(text) => visitor.visit_borrowed_str(text),
             Value::Array(items) => {
                 let mut seq = SeqDeserializer::new(items.iter().map(Reader));
