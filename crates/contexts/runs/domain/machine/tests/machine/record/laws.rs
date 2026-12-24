@@ -142,7 +142,7 @@ fn a_record_worked_out_again_from_the_same_step_is_the_same_record() {
             let live = writes(&case);
             for write in &live {
                 let again = record_after(
-                    write.before.as_ref(),
+                    &write.before,
                     &case.graph,
                     write.occurrence,
                     write.at,
@@ -254,7 +254,7 @@ fn a_step_that_changes_nothing_writes_the_record_before_it() {
             for write in writes(&case) {
                 if write.state.as_ref() == Some(&write.step.state) && write.step.commands.is_empty()
                 {
-                    prop_assert_eq!(write.before.as_ref(), Some(&write.after));
+                    prop_assert_eq!(&write.before, &write.after);
                 }
             }
             Ok(())
@@ -264,10 +264,10 @@ fn a_step_that_changes_nothing_writes_the_record_before_it() {
 
 /// The record's number goes up by one at a write that changes a part, and stays at one that changes none, so it never goes down (R1); the parts at the new number are exactly the parts that the write changed, and every other is as it stood (R3).
 ///
-/// Scenario: 256 generated cases; each record, after a step and after each hand-out, is compared with the record before it.
+/// Scenario: 256 generated cases; each record, after a step and after each hand-out, is compared with the record before it, the first step's with the record that the start wrote.
 ///
 /// Expected behavior:
-/// - the first record's number is 1, and every part is at 1;
+/// - the first step's record, worked out from the record that the start wrote, numbered 1, is numbered 2, with every part at 2, since each is new or changed;
 /// - each other's number is the number before it, where it is the record before it, or one more;
 /// - a part at the new number differs from the part that it was, or is new, and a part at an older number is as it stood.
 #[test]
@@ -284,16 +284,9 @@ fn the_parts_at_a_new_number_are_exactly_those_that_changed() {
         .unwrap();
 }
 
-/// Holds that `after`'s number and the numbers of its parts are what a write from `before` gives: 1, at every part, where there is no record before; the number before, at a record as it stood; or one more, at exactly the parts that changed.
-fn numbered(before: Option<&Record>, after: &Record) -> Result<(), TestCaseError> {
+/// Holds that `after`'s number and the numbers of its parts are what a write from `before` gives: the number before, at a record as it stood; or one more, at exactly the parts that changed.
+fn numbered(before: &Record, after: &Record) -> Result<(), TestCaseError> {
     let number = after.number;
-    let Some(before) = before else {
-        prop_assert_eq!(number.get(), 1);
-        prop_assert_eq!(after.run.changed, number);
-        proptest::prop_assert!(after.firings.iter().all(|firing| firing.changed == number));
-        proptest::prop_assert!(after.tokens.iter().all(|token| token.changed == number));
-        return Ok(());
-    };
     if number == before.number {
         prop_assert_eq!(after, before);
         return Ok(());
@@ -395,9 +388,7 @@ fn what_a_record_wrote_of_a_token_a_start_or_an_ended_attempt_never_changes() {
     TestRunner::default()
         .run(&cases(), |case| {
             for write in writes(&case) {
-                let Some(before) = &write.before else {
-                    continue;
-                };
+                let before = &write.before;
                 let after = &write.after;
                 proptest::prop_assert!(after.tokens.starts_with(&before.tokens));
                 for was in &before.firings {

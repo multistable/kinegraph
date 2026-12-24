@@ -18,14 +18,14 @@ use std::time::Duration;
 
 use check::Graph;
 use graphs::{Name, WorkflowName};
-use kinegraph_machine::{Seen, Step, job_key, record_after, root_tag};
+use kinegraph_machine::{Seen, Step, job_key, record_after, record_at_start, root_tag};
 use runs::record::{Attempt, Firing, Record};
 use runs::{Instant, JobKey, Labels, Occurrence, RunId, Settlement, StartKey};
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
 
 use crate::settlements::{Again, failure, refunds};
-use crate::{now, settled, started, step_at};
+use crate::{digest, now, settled, started, step_at};
 
 /// Returns the instant `hours` hours after [`now`].
 pub(super) fn hour(hours: u64) -> Instant {
@@ -52,21 +52,29 @@ pub(super) fn job(node: &str) -> JobKey {
     job_key(&RunId("r1".to_owned()), &Name(node.to_owned()), &root_tag())
 }
 
-/// Returns the steps that `occurrences` make of a run of `graph`, the first recorded at [`now`] and each an hour after the one before it, each with the record after it, worked out from the record before it with what `seen` says.
+/// Returns the record that the start `occurrence`, taken at `at`, writes of a run of the tests' revision, with what `seen` says; each run that the tests record begins with its start.
+pub(super) fn at_start(occurrence: &Occurrence, at: Instant, seen: &Seen) -> Record {
+    let Occurrence::Started(started) = occurrence else {
+        panic!("a run begins with its start, not {occurrence:?}");
+    };
+    record_at_start(&digest(), started, at, seen)
+}
+
+/// Returns the steps that `occurrences` make of a run of `graph`, the first recorded at [`now`] and each an hour after the one before it, each with the record after it, worked out with what `seen` says from the record before it, the first from the record that the start wrote ([`at_start`]).
 pub(super) fn recorded(
     graph: &Graph,
     occurrences: &[Occurrence],
     seen: &Seen,
 ) -> Vec<(Step, Record)> {
     let mut state = None;
-    let mut record: Option<Record> = None;
+    let mut record = at_start(occurrences.first().unwrap(), hour(0), seen);
     let mut written = Vec::new();
     for (hours, occurrence) in (0..).zip(occurrences) {
         let at = hour(hours);
         let step = step_at(graph, state.as_ref(), occurrence, at).unwrap();
-        let after = record_after(record.as_ref(), graph, occurrence, at, &step, seen);
+        let after = record_after(&record, graph, occurrence, at, &step, seen);
         state = Some(step.state.clone());
-        record = Some(after.clone());
+        record = after.clone();
         written.push((step, after));
     }
     written
@@ -169,8 +177,8 @@ impl Definitions {
 /// Scenario: a run of `refunding` starts at 09:30; at 10:30 attempt 1 of `refund` settles with `shop.busy`, which may be tried again, and the step asks for attempt 2.
 ///
 /// Expected behavior:
-/// - after the start, the record's number is 1, and every part is changed at 1;
-/// - after the settlement, the number is 2: `refund`, whose attempt 1 ended and whose attempt 2 was added, is changed at 2, and the run's own fields, `start`, `after` and `start`'s token are still changed at 1.
+/// - after the run's first step, the record's number is 2, one past the record that the start wrote, and every part is changed at 2;
+/// - after the settlement, the number is 3: `refund`, whose attempt 1 ended and whose attempt 2 was added, is changed at 3, and the run's own fields, `start`, `after` and `start`'s token are still changed at 2.
 #[test]
 fn a_part_that_a_step_changed_has_the_record_s_next_number() {
     let graph = refunds(&json!({}));
@@ -205,8 +213,8 @@ fn a_part_that_a_step_changed_has_the_record_s_next_number() {
         .zip(numbers)
         .collect()
     };
-    assert_eq!(written[0].number.get(), 1);
-    assert_eq!(changed(&written[0]), at([1, 1, 1, 1, 1]));
-    assert_eq!(written[1].number.get(), 2);
-    assert_eq!(changed(&written[1]), at([1, 1, 2, 1, 1]));
+    assert_eq!(written[0].number.get(), 2);
+    assert_eq!(changed(&written[0]), at([2, 2, 2, 2, 2]));
+    assert_eq!(written[1].number.get(), 3);
+    assert_eq!(changed(&written[1]), at([2, 2, 3, 2, 2]));
 }

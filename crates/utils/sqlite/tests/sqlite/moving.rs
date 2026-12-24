@@ -71,12 +71,12 @@ fn a_database_goes_on_from_its_version() {
     assert_eq!(all, Ok(Moved { found: 1, left: 3 }));
 }
 
-/// A move that SQLite refuses is made not at all: the database is left at the version before it, with nothing of the move.
+/// A move that SQLite refuses is made not at all: it is unmoved at the version before it, the moves before it stay made, and the database is left at that version, with nothing of the move.
 ///
 /// Scenario: a new database is moved forward by the first move, then by a second that makes a table `four` and then the table `one` again, which SQLite refuses.
 ///
 /// Expected behavior:
-/// - it is `Failed`;
+/// - it is `Unmoved` at 1, with what SQLite said;
 /// - the version is 1, and the tables are `one` alone: no `four`.
 #[test]
 fn a_move_that_fails_is_made_not_at_all() {
@@ -88,9 +88,102 @@ fn a_move_that_fails_is_made_not_at_all() {
 
     let moved = forward(&mut kept, &failing);
 
-    assert!(matches!(moved, Err(Fault::Failed { said: _ })), "{moved:?}");
+    assert!(
+        matches!(moved, Err(Fault::Unmoved { at: 1, ref said }) if said.contains("one")),
+        "{moved:?}"
+    );
     assert_eq!(version(&kept), Ok(1));
     assert_eq!(tables(&kept), ["one"]);
+}
+
+/// A move that meets a full database is the failure that it meets, as outside a move, and not a move that the database refused: it is made not at all, and is made once there is room.
+///
+/// Scenario: a database moved by the first move is given a limit of pages a few past those that it holds, then a move that makes a table and writes into it far more than fits; then the limit is lifted, and the same moves are given again.
+///
+/// Expected behavior:
+/// - the move is `Failed`, with what SQLite said of the full database, and not `Unmoved`;
+/// - the version stays 1, and the tables are `one` alone;
+/// - once the limit is lifted, the move is made, from 1 to 2.
+#[test]
+fn a_move_that_meets_a_full_database_is_failed_and_not_unmoved() {
+    let mut kept = memory().unwrap();
+    forward(&mut kept, &MOVES[..1]).unwrap();
+    let pages: i64 = kept
+        .pragma_query_value(None, "page_count", |row| row.get(0))
+        .unwrap();
+    kept.pragma_update(None, "max_page_count", pages + 4)
+        .unwrap();
+    let filling = [
+        MOVES[0],
+        "CREATE TABLE big (b BLOB) STRICT; INSERT INTO big VALUES (randomblob(1000000))",
+    ];
+
+    let full = forward(&mut kept, &filling);
+    let (at_full, tables_at_full) = (version(&kept), tables(&kept));
+    kept.pragma_update(None, "max_page_count", 1_073_741_823)
+        .unwrap();
+    let lifted = forward(&mut kept, &filling);
+
+    assert!(
+        matches!(full, Err(Fault::Failed { ref said }) if said.contains("full")),
+        "{full:?}"
+    );
+    assert_eq!((at_full, tables_at_full), (Ok(1), vec!["one".to_owned()]));
+    assert_eq!(lifted, Ok(Moved { found: 1, left: 2 }));
+}
+
+/// A move that SQLite refuses at its commit is a move that the database refused: it is unmoved at the version before it, with nothing of it made.
+///
+/// Scenario: a new database is given a commit hook that refuses every commit, then the first move, whose text is sound; the hook is then taken away.
+///
+/// Expected behavior:
+/// - it is `Unmoved` at 0, with what SQLite said;
+/// - the version stays 0, and the database has no table.
+#[test]
+fn a_move_that_sqlite_refuses_at_its_commit_is_unmoved() {
+    let mut kept = memory().unwrap();
+    kept.commit_hook(Some(|| true)).unwrap();
+
+    let moved = forward(&mut kept, &MOVES[..1]);
+    kept.commit_hook(None::<fn() -> bool>).unwrap();
+
+    assert!(
+        matches!(moved, Err(Fault::Unmoved { at: 0, ref said }) if !said.is_empty()),
+        "{moved:?}"
+    );
+    assert_eq!(version(&kept), Ok(0));
+    assert_eq!(tables(&kept), Vec::<String>::new());
+}
+
+/// A move that SQLite refuses for what it says or for what the database holds is unmoved at the version before it, whichever of SQLite's codes refuses it.
+///
+/// Scenario: on three new databases in memory, each moved by the first move, one more move is given: one that writes a row into `one` and then adds to it a column `NOT NULL` with no default, which SQLite refuses with its plain error (`SQLITE_ERROR`), as a code, since it names no place in the text; one that writes a text to `one`'s `rowid`, refused as a mismatch of types (`SQLITE_MISMATCH`); and one that makes a blob of two billion bytes, refused as too big (`SQLITE_TOOBIG`).
+///
+/// Expected behavior:
+/// - each is `Unmoved` at 1, with what SQLite said;
+/// - each database stays at version 1, and its table `one` holds no row.
+#[test]
+fn a_move_that_sqlite_refuses_for_what_it_says_or_holds_is_unmoved() {
+    let refused = [
+        "INSERT INTO one VALUES (1); ALTER TABLE one ADD COLUMN z INTEGER NOT NULL",
+        "INSERT INTO one (rowid) VALUES ('x')",
+        "SELECT zeroblob(2000000000)",
+    ];
+
+    for move_ in refused {
+        let mut kept = memory().unwrap();
+        let moved = forward(&mut kept, &[MOVES[0], move_]);
+        let rows: i64 = kept
+            .query_row("SELECT count(*) FROM one", [], |row| row.get(0))
+            .unwrap();
+
+        assert!(
+            matches!(moved, Err(Fault::Unmoved { at: 1, ref said }) if !said.is_empty()),
+            "{move_}: {moved:?}"
+        );
+        assert_eq!(version(&kept), Ok(1), "{move_}");
+        assert_eq!(rows, 0, "{move_}");
+    }
 }
 
 /// A database whose version is past the moves given, or below 0, is refused and left as it is.
@@ -225,7 +318,7 @@ fn a_move_rebuilds_a_table_that_another_references_and_every_row_is_kept() {
 /// Scenario: a database in memory is moved by `REFERENCED`, and then by a move that deletes the row of `parent` that `child`'s row references.
 ///
 /// Expected behavior:
-/// - it is `Dangling`, naming `child`;
+/// - it is `Dangling` at 1, naming `child`;
 /// - the version stays 1, and `parent` still holds its row;
 /// - `foreign_keys` is on again.
 #[test]
@@ -238,6 +331,7 @@ fn a_move_that_leaves_a_reference_to_no_row_is_refused() {
     assert_eq!(
         moved,
         Err(Fault::Dangling {
+            at: 1,
             table: "child".to_owned(),
         })
     );
@@ -250,7 +344,7 @@ fn a_move_that_leaves_a_reference_to_no_row_is_refused() {
 /// Scenario: on two databases in memory, a move is given that makes a table, commits, begins again and makes another; and one that makes a table and rolls back. Then a third database is moved by a move that makes a table inside a savepoint, and its connection begins and commits a transaction of its own.
 ///
 /// Expected behavior:
-/// - the first two are `Failed`, at version 0, with no table made;
+/// - the first two are `Unmoved` at 0, and stay at version 0, with no table made;
 /// - the third is moved to 1, with its table, and its own transaction is committed.
 #[test]
 fn a_move_that_begins_or_ends_a_transaction_is_made_not_at_all() {
@@ -260,8 +354,8 @@ fn a_move_that_begins_or_ends_a_transaction_is_made_not_at_all() {
     ];
     let refused = texts.map(|text| {
         let mut kept = memory().unwrap();
-        let moved =
-            forward(&mut kept, &[text]).map_err(|fault| matches!(fault, Fault::Failed { said: _ }));
+        let moved = forward(&mut kept, &[text])
+            .map_err(|fault| matches!(fault, Fault::Unmoved { at: 0, said: _ }));
         (moved, version(&kept), tables(&kept))
     });
     let mut saved = memory().unwrap();
@@ -284,7 +378,7 @@ fn a_move_that_begins_or_ends_a_transaction_is_made_not_at_all() {
 /// Scenario: a database in memory is moved by `REFERENCED`; its connection, with its keys turned off, deletes `parent`'s row, and turns them on again; it is then moved by one more move, which makes an unrelated table; then `child`'s row is deleted, and the move is asked again.
 ///
 /// Expected behavior:
-/// - the first ask is `Dangling`, naming `child`, and the version stays 1, with no new table;
+/// - the first ask is `Dangling` at 1, naming `child`, and the version stays 1, with no new table;
 /// - once the row is mended, the move is made, from 1 to 2.
 #[test]
 fn a_database_that_holds_a_reference_to_no_row_is_moved_no_further_until_it_is_mended() {
@@ -302,6 +396,7 @@ fn a_database_that_holds_a_reference_to_no_row_is_moved_no_further_until_it_is_m
     assert_eq!(
         refused,
         Err(Fault::Dangling {
+            at: 1,
             table: "child".to_owned(),
         })
     );

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests of each crate that reaches SQLite share: a folder of each test's own, emptied as it starts, and the busy times that they give. It stands once, here, and the tests of `kinegraph-releases-sqlite` include it by its path.
+//! What the tests of each crate that reaches SQLite share: a folder of each test's own, emptied as it starts, and the busy times that they give. It stands once, here, and the tests of other crates include it by its path.
 
 use std::fs;
 use std::path::PathBuf;

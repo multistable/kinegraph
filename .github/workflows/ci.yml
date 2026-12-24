@@ -251,15 +251,21 @@ jobs:
     env:
       TARGET: x86_64-unknown-linux-musl
       PROGRAM: ${{ github.workspace }}/target/x86_64-unknown-linux-musl/release/kinegraph
+      # The C compiler for the SQLite that the program builds from C.
+      CC_x86_64_unknown_linux_musl: musl-gcc
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the toolchain that rust-toolchain.toml names, and the target
+      - name: Install the toolchain that rust-toolchain.toml names, the target, and musl's C compiler
         id: toolchain
         run: |
           rustup toolchain install
           rustup target add "$TARGET"
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends musl-tools
+          musl-gcc --version
+          dpkg-query --show gcc gcc-13 musl-dev binutils
       - name: See a release build with no bundle fail, with the command that builds one
         id: unbundled
         run: |
