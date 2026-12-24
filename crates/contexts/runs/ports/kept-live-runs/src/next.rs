@@ -188,18 +188,15 @@ fn ends_as(ended: &Ended, status: &Status) -> bool {
     }
 }
 
-/// Whether `attempt`, which a step of the run `run` asks for, is open in `after` as it is asked for: its keys are those of `run`, its job is open and not handed out, and its firing's newest attempt is of its number, ready from its `not_before`, and neither handed out nor ended.
+/// Whether `attempt`, which a step of the run `run` asks for, is open in `after` as it is asked for: its keys are those of `run`, its job is open and its entry in `open` does not say that it is handed out, and its firing's attempt that waits ([`Firing::waiting`]) is of its number and ready from its `not_before`. The entry and the firing are each read, so that a record in which they disagree, either way, is refused.
 fn open_as_asked(attempt: &Attempt, run: &RunId, after: &Record) -> bool {
     let job = job_key(run, &attempt.node, &attempt.tag);
     let keys = attempt.job == job && attempt.key == attempt_key(&job, attempt.attempt);
     let job_open = jobs(after).any(|(key, handed_out, _)| *key == job && !handed_out);
-    let newest = (after.firing(&attempt.node, &attempt.tag)).and_then(Firing::newest);
+    let waiting = (after.firing(&attempt.node, &attempt.tag)).and_then(Firing::waiting);
     keys && job_open
-        && newest.is_some_and(|newest| {
-            newest.attempt == attempt.attempt
-                && newest.ready_at == attempt.not_before
-                && newest.handed_out_at.is_none()
-                && newest.ended_at.is_none()
+        && waiting.is_some_and(|waiting| {
+            waiting.attempt == attempt.attempt && waiting.ready_at == attempt.not_before
         })
 }
 

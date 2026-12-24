@@ -82,6 +82,29 @@ pub struct Run {
     pub changed: NonZeroU64,
 }
 
+impl Run {
+    /// Returns whether the run waits for the job `job` (record §2.6): whether its `open` holds a job of that key.
+    #[must_use]
+    pub fn is_open(&self, job: &JobKey) -> bool {
+        (self.open.iter()).any(|open| match open {
+            Open::Job {
+                node: _,
+                tag: _,
+                key,
+                kind: _,
+                handed_out: _,
+            } => key == job,
+            Open::Timer {
+                node: _,
+                tag: _,
+                key: _,
+                name: _,
+                at: _,
+            } => false,
+        })
+    }
+}
+
 /// Holds a run's edition to its status in the schema (record §2.1): each run that is not `pending` has one.
 ///
 /// The status is flattened into the run's own fields, so the run's schema holds a `oneOf` of its cases, one for each status, told apart by the `const` of `status`. Each case but `pending`'s requires `edition`. That a `pending` run has none is held by its writer. A schema with no such `oneOf` is left as it is.
