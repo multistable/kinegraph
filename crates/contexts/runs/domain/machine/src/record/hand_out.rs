@@ -2,7 +2,7 @@
 //! The record after an attempt is handed out (record §1, §2.3), which the local runner writes in the hand-out's own transaction (local §4). A hand-out is no step: the machine does not take it, and the record alone says it.
 
 use runs::record::{Open, Record, Worker};
-use runs::{AttemptKey, Instant, JobKey};
+use runs::{AttemptKey, Instant};
 
 use super::run::handed_out;
 use crate::{attempt_key, job_key};
@@ -21,16 +21,12 @@ pub fn record_handed_out(
 ) -> Record {
     let next = before.number.saturating_add(1);
     let mut after = before.clone();
-    let open = &before.run.open;
     let Some(firing) = (after.firings.iter_mut()).find_map(|firing| {
         let job = job_key(&before.run.run, &firing.node, &firing.tag);
-        let waits = firing.newest().is_some_and(|newest| {
-            attempt_key(&job, newest.attempt) == *attempt
-                && newest.ended_at.is_none()
-                && newest.handed_out_at.is_none()
-                && newest.ready_at <= at
+        let waits = firing.waiting().is_some_and(|waiting| {
+            attempt_key(&job, waiting.attempt) == *attempt && waiting.ready_at <= at
         });
-        (waits && is_open(open, &job)).then(|| {
+        (waits && before.run.is_open(&job)).then(|| {
             firing.changed = next;
             firing
         })
@@ -56,24 +52,4 @@ pub fn record_handed_out(
     after.run.changed = next;
     after.number = next;
     after
-}
-
-/// Returns whether `open`, what a run waits for, holds the job `job`.
-fn is_open(open: &[Open], job: &JobKey) -> bool {
-    open.iter().any(|entry| match entry {
-        Open::Job {
-            node: _,
-            tag: _,
-            key,
-            kind: _,
-            handed_out: _,
-        } => key == job,
-        Open::Timer {
-            node: _,
-            tag: _,
-            key: _,
-            name: _,
-            at: _,
-        } => false,
-    })
 }

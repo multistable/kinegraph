@@ -126,7 +126,7 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     let above = built(walk.raised_hand_out("again", None, at), clause)?;
     for wrong in [below, above] {
         let answer = adapter.hand_out(space, &wrong).await;
-        answers(answer, &Err(NotHandedOut::Moved), clause)?;
+        answers(answer, &Err(NotHandedOut::OtherRecord), clause)?;
         holds(adapter, &walk, clause).await?;
         let ready = ready_of(adapter, &walk, at, clause).await?;
         let kept = read(adapter.attempt(space, &key("again")?).await, clause)?;

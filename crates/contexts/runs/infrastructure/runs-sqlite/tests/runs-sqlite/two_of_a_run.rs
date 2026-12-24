@@ -104,7 +104,10 @@ fn of_a_step_and_a_hand_out_made_from_one_record_at_once_one_is_kept() {
         move |own: &Tables| said(at_once(own.hand_out(&shop(), &hand_out))),
     );
 
-    let (ok, not_held) = (said(Some(Ok::<(), ()>(()))), "Some(Err(Moved))".to_owned());
+    let (ok, not_held) = (
+        said(Some(Ok::<(), ()>(()))),
+        "Some(Err(OtherRecord))".to_owned(),
+    );
     let stepped = answers.0 == ok;
     let (kept, taken) = held(&path, "a");
     let handed_out = (at_once(tables.attempt(&shop(), &refund)).unwrap().unwrap())

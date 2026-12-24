@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Finding the run that a start's key names and keeping the start are one step: a start that another makes from inside it is never made between the two, and of two kept at once with one key, through two connections to one database, one is kept and the other is answered with its run. Two writes of one run at once are each made whole, by the ordered rule.
+//! Finding the run that a start's key names and keeping the start are made in one transaction: a start that another makes from inside it is never made between the two, and of two kept at once with one key, through two connections to one database, one is kept and the other is answered with its run. Two writes of one run at once are each made whole, by the ordered rule.
 
 use std::ops::RangeInclusive;
 use std::path::Path;
@@ -15,8 +15,8 @@ use crate::made::{key, orders, part, shop, start, write};
 use crate::racing::{inside, raced};
 use crate::shared::PATIENT;
 
-/// The counts of SQLite's steps on a starter's connection after which another starts from inside the start: from its first step to past its last.
-const STEPS: RangeInclusive<usize> = 1..=200;
+/// The counts of the instructions that SQLite runs on a starter's connection after which another starts from inside the start: from its first instruction to past its last.
+const INSTRUCTIONS: RangeInclusive<usize> = 1..=200;
 
 /// Returns how many rows the table `table` of the database at `path` holds.
 fn rows(path: &Path, table: &str) -> i64 {
@@ -162,16 +162,16 @@ type Found = (
 
 /// A start finds the run that its key names and keeps in one transaction, so that a start made from inside it lands before it or is refused, and never between the two.
 ///
-/// Scenario: for each count of `STEPS`, on a new database, an adapter keeps a start of the run `a` with the key `order-42`; once its connection has run that many of SQLite's steps, another adapter, through a connection of its own that waits for no lock, keeps a start of the run `b` with the same key, from inside the first's start, and its answer is kept beside the count.
+/// Scenario: for each count of `INSTRUCTIONS`, on a new database, an adapter keeps a start of the run `a` with the key `order-42`; once its connection has run that many of SQLite's instructions, another adapter, through a connection of its own that waits for no lock, keeps a start of the run `b` with the same key, from inside the first's start, and its answer is kept beside the count.
 ///
 /// Expected behavior:
 /// - at each count, the first is kept, or is answered with `b` where the other's start landed before its transaction began; it is never unavailable, as it would be where the other kept the key between its finding and its keeping;
 /// - the database then holds one key;
 /// - at some count the other was answered as unavailable while the first was kept: it was made inside the first's transaction, and found the write lock held;
-/// - at the last count the other was never made, so the counts run past the start's last step.
+/// - at the last count the other was never made, so the counts run past the start's last instruction.
 #[test]
 fn a_start_finds_and_keeps_in_one_transaction() {
-    let counted: Vec<Found> = STEPS
+    let counted: Vec<Found> = INSTRUCTIONS
         .map(|at| {
             let path = database(&format!("found-{at}"));
             let other = Tables::new(connection(&path, Duration::ZERO));
@@ -188,9 +188,9 @@ fn a_start_finds_and_keeps_in_one_transaction() {
     let named_b = Keep::Named(RunId("b".to_owned()));
     let torn: Vec<_> = (counted.iter())
         .filter(|(_, answer, _, keys)| {
-            let one_step =
+            let in_one =
                 matches!(answer, Some(Ok(keep)) if *keep == Keep::Kept || *keep == named_b);
-            !one_step || *keys != 1
+            !in_one || *keys != 1
         })
         .collect();
     assert_eq!(torn, Vec::<&Found>::new());
@@ -204,6 +204,6 @@ fn a_start_finds_and_keeps_in_one_transaction() {
     assert_eq!(
         counted.last().map(|(_, _, other, _)| other.clone()),
         Some(None),
-        "STEPS ends before the start's last step: raise it"
+        "INSTRUCTIONS ends before the start's last instruction: raise it"
     );
 }

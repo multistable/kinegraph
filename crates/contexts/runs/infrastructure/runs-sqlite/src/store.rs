@@ -55,13 +55,13 @@ pub(crate) const fn not_kept(not_read: NotRead) -> NotKept {
 pub(crate) enum Written {
     /// The store held the number that the write was made from, the run had not ended, and the write is made.
     Made,
-    /// The store holds another number than the one that the write was made from: nothing is written.
-    Moved,
+    /// The write was made from a record other than the one that the store holds, below it or above it, as the store's number says: nothing is written.
+    OtherRecord,
     /// A write ended the run: nothing is written, since an ended record is never changed (record §8, R4).
     Ended,
 }
 
-/// Writes `parts` of the record of `run` in `space`, each where its `changed` is greater than the one held under its kind and its name, or where none is held, and makes the record's number the greater of the one held and `number`, where the run has not ended and the store holds `from` as the record's number; and answers what it came to. The ended mark is judged first, then the number: a run that has ended is [`Written::Ended`], whatever number the store holds, and one that holds another number than `from` is [`Written::Moved`]; neither writes anything.
+/// Writes `parts` of the record of `run` in `space`, each where its `changed` is greater than the one held under its kind and its name, or where none is held, and makes the record's number the greater of the one held and `number`, where the run has not ended and the store holds `from` as the record's number; and answers what it came to. The ended mark is judged first, then the number: a run that has ended is [`Written::Ended`], whatever number the store holds, and one that holds another number than `from` is [`Written::OtherRecord`]; neither writes anything.
 ///
 /// The run's end is [`run_ended`]'s alone. Under the local runner's own port, each write is `from` with no part, or `from + 1` with each part changed at it, so the ordered rule and that port's law keep the same parts.
 ///
@@ -83,7 +83,7 @@ pub(crate) fn record_written(
         return Ok(Written::Ended);
     }
     if held != from {
-        return Ok(Written::Moved);
+        return Ok(Written::OtherRecord);
     }
     parts_kept(writing, space, run, parts)?;
     numbered(writing, space, run, number)?;

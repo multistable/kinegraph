@@ -4,8 +4,7 @@
 //! fields, each of which adds a finding where a field is not of its form, and refuses it (document
 //! §7, 1; manifest §7, 1).
 
-use graphs::{Finding, Name, Rule};
-use number::{Whole, whole_number};
+use graphs::{Finding, Name, One, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -201,14 +200,13 @@ impl Findings {
     }
 
     /// Adds a finding at `object`, at `at`, where it does not state the version of its `format`,
-    /// and at the version where it states one that is not `1`, read as the whole number that
-    /// it is (types §2.6).
+    /// and at the version where it states one that is not `1`, as [`One`] reads it (types §2.6).
     pub(crate) fn version(&mut self, at: &Pointer, object: &Map<String, Value>, format: Format) {
         let (key, what, noun) = format.stated();
         let Ok(version) = self.required(at, object, what, key) else {
             return;
         };
-        if version.as_number().and_then(whole_number) != Some(Whole::Unsigned(1)) {
+        if serde_json::from_value::<One>(version.clone()).is_err() {
             let message = format!("This format is at version 1, and the {noun} states another.");
             self.add(at.key(key), Rule::WrongFormatVersion, message);
         }

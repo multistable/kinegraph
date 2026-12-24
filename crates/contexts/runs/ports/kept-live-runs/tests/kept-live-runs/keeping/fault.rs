@@ -21,7 +21,7 @@ pub(crate) enum Fault {
     /// It refuses a write made from a record below the one that it holds, and takes one made from above it.
     BelowOnly,
     /// It keeps the taking and the writes of a step made from another record, and then refuses it.
-    MovedButKept,
+    OtherRecordButKept,
     /// It answers a step made from a record below the one that it holds as made, and keeps nothing of it, as `KeptRuns::write` answers a late write.
     AsMade,
     /// It numbers a run's settlements and its timers' firings each apart.
@@ -52,8 +52,8 @@ pub(crate) enum Fault {
     MarkIgnored,
     /// It keeps the record's write of a hand-out that it refuses as an attempt that does not wait.
     HandOutButKept,
-    /// It marks an attempt handed out from a record above the one that it holds, and then refuses the hand-out as moved.
-    MovedButMarked,
+    /// It marks an attempt handed out from a record above the one that it holds, and then refuses the hand-out as made from another record.
+    OtherRecordButMarked,
     /// It removes each attempt's key and marks with its text when the run ends.
     KeyDropped,
     /// It leaves a run that ended unmarked as ended.
@@ -73,7 +73,7 @@ pub(crate) enum Fault {
     /// It takes the next occurrence where none of that number is recorded.
     Unrecorded,
     /// It keeps what a step made from another record writes, and then refuses it.
-    MovedWritesKept,
+    OtherRecordWritesKept,
     /// It hands an attempt out from a record above the one that it holds.
     AboveHandedOut,
     /// It gives an attempt that the engine ended with no hand-out as ready.
