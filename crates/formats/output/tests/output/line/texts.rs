@@ -2,23 +2,15 @@
 //! The line as it is printed and read: its escapes and its bounds against command line §10, and its version against §3.
 
 use kinegraph_output::{
-    Line, NextAction, NotALine, ProblemRead, ProgramRefusal, Ran, Reason, Refused, Said,
-    UnknownLeaf, Unwritten,
+    Line, NotALine, ProblemRead, ProgramRefusal, Ran, Reason, Refused, Said, UnknownLeaf, Unwritten,
 };
 use serde_json::{Map, Value, json};
 
-use crate::problems::{NOT_YET, written as problem};
+use crate::line::aids::describe;
+use crate::problems::{NOT_YET, gone, written as problem};
 
 /// The page that states the line, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
-
-/// Returns the next action that describes the program.
-fn describe() -> NextAction {
-    NextAction {
-        command: "kinegraph describe".to_owned(),
-        description: "Describe the program: its version, and every leaf of its tree.".to_owned(),
-    }
-}
 
 /// Returns a result's line whose result is `result`, with `args` as what the leaf ran with.
 fn result(args: Map<String, Value>, result: Value) -> Line {
@@ -282,15 +274,7 @@ fn a_known_reason_with_another_code_or_answers_is_refused() {
 /// - each line reads back as the line that was written.
 #[test]
 fn every_carried_problem_reads_back() {
-    let gone = json!({
-        "type": "/v1/reasons/gone",
-        "status": 410,
-        "title": "It is gone.",
-        "code": "not_found",
-        "reason": "gone",
-        "details": {},
-        "fix": "Ask for another.",
-    });
+    let gone = gone();
     let problems: Vec<Value> = (Reason::ALL.into_iter())
         .filter(|reason| !NOT_YET.contains(reason))
         .map(|reason| problem(reason).unwrap())

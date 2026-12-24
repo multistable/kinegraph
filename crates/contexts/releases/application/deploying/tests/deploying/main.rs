@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What releases' use cases answer each call's body, over the port's adapter in memory: a deployment kept as its space's next, a space's workflows in pages, and one revision as it was kept (deployments §5; API §5, §7.2).
+//! What releases' use cases answer each call's body, over the port's adapter in memory: a deployment kept as its space's next, a space's workflows in pages, and one revision as it was kept (deployments §5; API §5, §7.2); and what they answer a start: a workflow's live revision, and a kept revision's checked graph.
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
@@ -7,6 +7,8 @@ extern crate graphs as kinegraph_graphs;
 extern crate kept_deployments as kinegraph_kept_deployments;
 extern crate releases as kinegraph_releases;
 
+#[cfg(test)]
+mod checked_graph;
 #[cfg(test)]
 mod deploy;
 #[cfg(test)]
@@ -19,6 +21,8 @@ mod keeping;
     reason = "these tests keep a revision from texts that they write themselves, and none by `kept_written`"
 )]
 mod kept_texts;
+#[cfg(test)]
+mod live_revision;
 #[cfg(test)]
 mod revision;
 #[cfg(test)]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Why a database could not be opened, or its version read or moved: a closed set of cases in SQLite's terms, so that a caller tells each apart by its case.
 
-use rusqlite::{Error, ErrorCode};
+use rusqlite::{Error, ErrorCode, ffi};
 
 /// Why a database could not be opened, or its version read or moved.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,8 +57,12 @@ pub enum Fault {
 }
 
 /// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory, outside a move, or in a move for a cause that [`unmoved`] does not take.
+///
+/// SQLite's failure to remove a file is [`Fault::Refused`], though it says it as a failed reading or writing: the file that it removes is a journal beside the database, as one that a stopped writer left, which the system lets no one remove where the database's folder may not be written.
 pub(crate) fn fault(error: &Error) -> Fault {
     let code = error.sqlite_error_code();
+    let removing =
+        error.sqlite_error().map(|error| error.extended_code) == Some(ffi::SQLITE_IOERR_DELETE);
     if code == Some(ErrorCode::DatabaseBusy) {
         Fault::Busy
     } else if code
@@ -70,7 +74,8 @@ pub(crate) fn fault(error: &Error) -> Fault {
             code,
             ErrorCode::PermissionDenied | ErrorCode::ReadOnly | ErrorCode::CannotOpen
         )
-    }) {
+    }) || removing
+    {
         Fault::Refused
     } else {
         Fault::Failed {

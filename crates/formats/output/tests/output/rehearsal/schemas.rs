@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use crate::instant_texts::{GIVEN, GIVEN_REFUSED_FOR_CALENDAR, GIVEN_REFUSED_FOR_FORM};
 use crate::rehearsal_values as values;
 use crate::schemas::{File, complaints_at, complaints_of_at, with};
-use crate::worker_values::written;
+use crate::values::written;
 
 /// Where the crate writes the schema of what a rehearsal gives and of a scenario's refusal.
 const REHEARSAL: &str = "contracts/schemas/rehearsal.v1.json";

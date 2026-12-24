@@ -115,7 +115,7 @@ pub(crate) fn validator_at(path: &str) -> Result<jsonschema::Validator, String> 
     jsonschema::validator_for(&schema_at(path)?).map_err(|error| error.to_string())
 }
 
-/// Returns `value` with the member `member` of what `parent`, a JSON Pointer, leads to set to `to`, or taken out where `to` is none: a key of an object, or the index of an item of a list, which is set.
+/// Returns `value` with the member `member` of what `parent`, a JSON Pointer, leads to set to `to`, or taken out where `to` is none: a key of an object, or the index of an item of a list, which is set. The whole-number test of `numbers::whole` puts a number back at a pointer by a `with` of its own, which leaves the value as it is where the pointer leads nowhere.
 ///
 /// # Panics
 ///

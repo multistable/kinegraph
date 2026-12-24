@@ -22,7 +22,7 @@ A record is not what a run goes on from. A run goes on from the occurrences that
 | `workflow` | the workflow's name |
 | `revision` | the digest of the revision that the run started from (deployments §1) |
 | `edition` | the edition that the run keeps, from its first step on ([versions](versions.md) §2) |
-| `status` | `pending`, `running`, or how the run ended (§3) |
+| `status` | `pending`, `running`, or how the run ended (§3). A reader that does not know a status and has to know whether the run has ended reads the run's record: the run has ended where the record holds `ended_at`, and is live otherwise |
 | `written_by` | who wrote the status: `machine` or `runner` (§3) |
 | `error` | where the run ended as `failed`: its error ([errors](errors.md) §3.3) |
 | `trigger` | the id of the trigger that the run started from. Its firing's emission is the run's event of a trigger |
@@ -178,6 +178,8 @@ A turn of a process leaves a *summary* when it settles. The runner writes it aft
 `written_by` is `machine` where the machine worked the status out: `pending`, `running`, `completed`, `failed` and `cancelled` (foundations §2.3).
 
 It is `runner` for the three endings that are written from outside the machine (foundations §2.3): `terminated` and `timed_out`, where the run was ended from outside it, and `failed`, with the error `engine.failed`, where the engine itself could not go on, or with the error `engine.lost`, where Temporal no longer had the run ([Temporal runner](temporal.md) §8). The runner observes such an ending and writes it. No step is made for it, so the state says nothing of it, and the runner settles the record as the machine settles a run that ends as `failed`: each firing that was pending is shown as skipped, each that was running as failed, with the error `run.ended` ([errors](errors.md) §3.1), each asked job that was at work as ended, with neither result nor error, and each asked approval that was open as `withdrawn`, each of the two with the instant at which the run ended as its `ended_at` (§2.7), and `open` is empty.
+
+**A run that has ended holds `ended_at`,** whoever wrote its status, and a live run holds none. A runner that writes an ending writes as the run's `ended_at` the instant at which the run ended, the same that it gives each asked job and approval that it ends (above).
 
 ## 4. What is whole, and what is never there
 
