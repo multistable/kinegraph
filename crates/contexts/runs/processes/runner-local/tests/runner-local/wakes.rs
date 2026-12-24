@@ -39,14 +39,14 @@ fn idle_gives_the_instant_at_which_the_task_next_wakes() {
     on_one_thread(async {
         let (runner, _task) = waiting.going();
         let _ = waiting.start(&runner, &case("thin_small")).await;
-        let mut taken = pin!(runner.take(&shop(), &take(Some(60))));
+        let mut asked = pin!(runner.take(&shop(), &take(Some(60))));
         let wake = runner.idle().await.unwrap();
         assert_eq!(wake, Some(after(60.0)));
-        assert!(at_once(taken.as_mut()).is_none());
+        assert!(at_once(asked.as_mut()).is_none());
         waiting.move_to(wake.unwrap());
         let _ = runner.idle().await.unwrap();
         assert_eq!(
-            at_once(taken.as_mut()).map(|reply| reply.unwrap().jobs.len()),
+            at_once(asked.as_mut()).map(|reply| reply.unwrap().jobs.len()),
             Some(0)
         );
     });
@@ -56,12 +56,12 @@ fn idle_gives_the_instant_at_which_the_task_next_wakes() {
         let thin_retried = case("thin_retried");
         let _ = retried.start(&runner, &thin_retried).await;
         settle_each(&runner, &thin_retried, &handed(&runner).await).await;
-        let mut taken = pin!(runner.take(&shop(), &take(Some(60))));
+        let mut asked = pin!(runner.take(&shop(), &take(Some(60))));
         let wake = runner.idle().await.unwrap();
         assert_eq!(wake, Some(after(1.5)));
         retried.move_to(wake.unwrap());
         let _ = runner.idle().await.unwrap();
-        let jobs = at_once(taken.as_mut()).unwrap().unwrap().jobs;
+        let jobs = at_once(asked.as_mut()).unwrap().unwrap().jobs;
         assert_eq!(
             jobs.iter().map(|job| job.attempt.get()).collect::<Vec<_>>(),
             [2]
@@ -80,12 +80,12 @@ fn a_held_take_is_answered_once_a_step_opens_an_attempt_of_its_kinds() {
     let server = Server::new();
     on_one_thread(async {
         let (runner, _task) = server.going();
-        let mut taken = pin!(runner.take(&shop(), &take(Some(60))));
+        let mut asked = pin!(runner.take(&shop(), &take(Some(60))));
         let _ = runner.idle().await.unwrap();
-        assert!(at_once(taken.as_mut()).is_none());
+        assert!(at_once(asked.as_mut()).is_none());
         let run = server.start(&runner, &case("thin_big")).await;
         let _ = runner.idle().await.unwrap();
-        let jobs = at_once(taken.as_mut()).unwrap().unwrap().jobs;
+        let jobs = at_once(asked.as_mut()).unwrap().unwrap().jobs;
         let runs: Vec<_> = jobs.iter().map(crate::jobs::run_of).collect();
         assert_eq!(runs, [&run]);
         assert_eq!(server.now(), instant(AT));

@@ -87,7 +87,7 @@ fn a_run_carried_out_again_is_stepped_once_for_each_occurrence() {
 
 /// The task goes on with more runs than it holds in memory, and a hand-out of a run that it does not hold reads the run's record alone.
 ///
-/// Scenario: one run more than [`RUNS_HELD`] of the thin workflow with an order of more than 100 cents is started, the first a second before the others, and each is stepped to its open attempt, so that the first run started is no longer held; a worker's `take` of one job is answered, and then each job of every run is taken and settled with its success.
+/// Scenario: one run more than [`RUNS_HELD`] of the thin workflow with an order of more than 100 cents is started, the first a second before the others, and each is stepped to its open attempt, so that the first run started is no longer held; a worker's `take` of one job is answered, and then each job of every run is handed out and settled with its success.
 ///
 /// Expected behavior:
 /// - the first `take` is handed the first run's attempt, which has been able to start for longest, with one read of the run's record's parts and none of its occurrences;

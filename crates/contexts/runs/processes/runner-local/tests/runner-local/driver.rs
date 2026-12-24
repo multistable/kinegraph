@@ -77,10 +77,10 @@ pub(crate) async fn go_on(
     let mut moves = 0;
     while is_live(&server.record(run)) {
         let until = server.now().later_by(Duration::from_secs(u64::from(WAIT)));
-        let mut taken = Box::pin(runner.take(&shop(), &take(Some(WAIT))));
+        let mut asked = Box::pin(runner.take(&shop(), &take(Some(WAIT))));
         let reply = loop {
             let wake = runner.idle().await.map_err(|_| Unfinished)?;
-            if let Some(reply) = at_once(taken.as_mut()) {
+            if let Some(reply) = at_once(asked.as_mut()) {
                 break Some(reply.map_err(|_| Unfinished)?);
             }
             moves += 1;
@@ -90,7 +90,7 @@ pub(crate) async fn go_on(
             }
         };
         let Some(reply) = reply else {
-            drop(taken);
+            drop(asked);
             let wake = runner.idle().await.map_err(|_| Unfinished)?;
             moves += 1;
             match wake {
