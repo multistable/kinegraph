@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, each naming the [`Worker`] that it was handed out to, where it was handed out to one, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as the machine works it out (record §1). [`Record::parts`] writes each part as the text that a store keeps of it, a [`PartText`], and a [`RecordWrite`] is what a runner sends of its record at one write (record §7).
+//! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, each naming the [`Worker`] that it was handed out to, where it was handed out to one, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as the machine works it out (record §1). [`Record::parts`] writes each part as the text that a store keeps of it, a [`PartText`], and [`Record::from_parts`] reads a record back from them; a [`RecordWrite`] is what a runner sends of its record at one write (record §7).
 //!
 //! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. A reader of the published file reads past a member that a case does not hold, whether another case holds it or none does (API §1, §9).
 //!
@@ -11,7 +11,7 @@ mod parts;
 use std::num::NonZeroU64;
 
 use schemars::{JsonSchema, Schema};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use graphs::{Digest, KindAndVersion, Name, WorkflowName};
@@ -20,7 +20,7 @@ use own_members::own_members_only;
 use crate::{Edition, Error, Instant, JobKey, Labels, RunId, StartKey, Tag, TimerKey, TimerName};
 
 pub use firing::{Attempt, Firing, OutsideWork, Phase, Worker};
-pub use parts::{PartKind, PartText, RecordWrite};
+pub use parts::{NotARecord, PartKind, PartText, RecordWrite};
 
 /// A run's whole record, as the machine works it out (record §1, §2): its number, and each of its parts as it stands. What `read` answers is a `ReadReply`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
@@ -44,7 +44,7 @@ impl Record {
 }
 
 /// The run's own fields (record §2.1): one part of its record.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[schemars(transform = edition_from_the_first_step)]
 pub struct Run {
     /// The run's id.
@@ -105,7 +105,7 @@ fn edition_from_the_first_step(schema: &mut Schema) {
 }
 
 /// Where a run stands (record §2.1, foundations §2.3): `pending` before its first step, `running`, or how it ended, with what its ending holds. It is written under the member `status`.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]
 pub enum Status {
@@ -135,7 +135,7 @@ pub enum Status {
 }
 
 /// Who wrote a run's status (record §3).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WrittenBy {
     /// The machine worked the status out.
@@ -143,7 +143,7 @@ pub enum WrittenBy {
 }
 
 /// What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4).
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "open", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]
 pub enum Open {
@@ -176,7 +176,7 @@ pub enum Open {
 }
 
 /// A token, as a record holds it (record §2.4): one part of the record. A token never changes (law 3), and the record holds every token of the run, in the order in which the machine took them.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Token {
     /// The token's id.
     pub id: TokenId,
@@ -195,6 +195,6 @@ pub struct Token {
 }
 
 /// A token's id, as machine §4 writes it: the canonical form of the JSON list of its parts. A token that a firing emitted has its firing's key and its port. It is compared and sent back as it is written, and no part is read out of it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(transparent)]
 pub struct TokenId(pub String);

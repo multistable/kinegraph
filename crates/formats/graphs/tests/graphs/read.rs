@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The four names of graphs that are read back from JSON as they are written, the two ports that the format names, whether a kind's name is kinegraph's own, and a kind and its version joined and read apart.
+//! The four names of graphs that are read back from JSON as they are written, the two that are read back only where their `written` takes the text, the two ports that the format names, whether a kind's name is kinegraph's own, and a kind and its version joined and read apart.
 
-use kinegraph_graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Name};
+use kinegraph_graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Name, WorkflowName};
 use serde_json::json;
 
 /// A name in a document, a kind's name and its version, and an error type are read back as they are written.
@@ -34,6 +34,48 @@ fn each_name_is_read_back_as_it_is_written() {
             json!("1"),
             json!("shop.busy")
         ]
+    );
+}
+
+/// A workflow's name and a kind with its version are read back from JSON only where their `written` takes the text, and are refused where it does not.
+///
+/// Scenario: `refund-2` and `shop.refund@1` are read from JSON, each as its name; then `refund--2`, `Refund`, `shop.refund` with no version, `shop.refund@` and `@1`, and a number in place of either.
+///
+/// Expected behavior:
+/// - the first two are read, each as `written` gives it, and write the text again;
+/// - each of the others is refused.
+#[test]
+fn a_workflow_s_name_and_a_kind_with_its_version_are_read_only_as_written_takes_them() {
+    let workflow: WorkflowName = serde_json::from_value(json!("refund-2")).unwrap();
+    let kind: KindAndVersion = serde_json::from_value(json!("shop.refund@1")).unwrap();
+    assert_eq!(
+        (Some(&workflow), Some(&kind)),
+        (
+            WorkflowName::written("refund-2").as_ref(),
+            KindAndVersion::written("shop.refund@1").as_ref()
+        )
+    );
+    assert_eq!(
+        (json!(workflow), json!(kind)),
+        (json!("refund-2"), json!("shop.refund@1"))
+    );
+
+    let workflows = [json!("refund--2"), json!("Refund"), json!(2)];
+    let kinds = [
+        json!("shop.refund"),
+        json!("shop.refund@"),
+        json!("@1"),
+        json!(1),
+    ];
+    let read_workflows: Vec<bool> = (workflows.into_iter())
+        .map(|text| serde_json::from_value::<WorkflowName>(text).is_ok())
+        .collect();
+    let read_kinds: Vec<bool> = (kinds.into_iter())
+        .map(|text| serde_json::from_value::<KindAndVersion>(text).is_ok())
+        .collect();
+    assert_eq!(
+        (read_workflows, read_kinds),
+        (vec![false; 3], vec![false; 4])
     );
 }
 
