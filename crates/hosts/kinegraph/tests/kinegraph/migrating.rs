@@ -67,7 +67,7 @@ pub(crate) fn written(data: &Path, version: i32) {
     fs::write(data, file).unwrap();
 }
 
-/// A store that is missing is made, with the folder above it, at the program's version, and a second `migrate` finds it there and leaves it.
+/// A store that is missing is made, with the folder above it, at its build's version, and a second `migrate` finds it there and leaves it.
 ///
 /// Scenario: `migrate` is run on a store whose file is in a folder that is not there; then again.
 ///
@@ -94,7 +94,7 @@ fn a_missing_store_is_made_and_found_by_the_next() {
     assert_eq!(version(&data), 1);
 }
 
-/// A store that is older is moved to the program's version, and says the version that it was found at.
+/// A store that is older is moved to its build's version, and says the version that it was found at.
 ///
 /// Scenario: `migrate` is run on an empty file, which SQLite reads as a database at version 0.
 ///
@@ -119,13 +119,13 @@ fn an_older_store_is_moved_and_says_the_version_found() {
     assert_eq!(version(&data), 1);
 }
 
-/// A store that is newer than the program is refused as `version`, and left as it is.
+/// A store that is newer than its build is refused as `version`, and left as it is.
 ///
 /// Scenario: a store made by `migrate` is given version 2 in its file's header, once the program has ended; `migrate` is run on it.
 ///
 /// Expected behavior:
 /// - nothing on standard output, and exit 4, `refused`;
-/// - standard error is the refusal `store_refused` with `version`, the program at 1 and the store at 2;
+/// - standard error is the refusal `store_refused` with `version`, the build at 1 and the store at 2;
 /// - the file still holds version 2.
 #[test]
 fn a_newer_store_is_refused_as_its_version() {
@@ -187,7 +187,7 @@ fn a_file_that_is_no_database_is_refused_as_no_store() {
     assert_eq!(fs::read_to_string(&data).unwrap(), line);
 }
 
-/// Two `migrate`s that run at once on one missing store each leave it at the program's version, and make it once.
+/// Two `migrate`s that run at once on one missing store each leave it at their build's version, and make it once.
 ///
 /// Scenario: two `migrate`s are started at once on a store whose file is missing, and both are waited for.
 ///
@@ -232,7 +232,7 @@ fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
 ///
 /// Expected behavior:
 /// - nothing on standard output, and exit 4;
-/// - standard error is the refusal `store_refused` with `not_moved`, the program at 1 and the store at 0, and what SQLite said, that a table already exists;
+/// - standard error is the refusal `store_refused` with `not_moved`, the build at 1 and the store at 0, and what SQLite said, that a table already exists;
 /// - the file still holds version 0.
 #[test]
 fn a_move_whose_table_is_there_already_is_not_moved() {
