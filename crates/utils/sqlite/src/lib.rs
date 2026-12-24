@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The one crate that names SQLite's library: a database opened with its settings, its version and the moves that take it forward, and its two transactions.
 //!
-//! A crate that reaches SQLite reads it through this one, and names no other crate of it; which crates may read this one, the architecture skill says (`references/layers.md`, question 3). [`Connection`], [`Transaction`], [`Row`], [`Error`] and the rest are the library's own types, given again under this crate's name, and none is made again here.
+//! A crate that reaches SQLite reads it through this one, and names no other crate of it; which crates may read this one, the architecture skill says (`references/layers.md`, question 3). [`Connection`], [`Transaction`], [`Error`] and the rest are the library's own types, given again under this crate's name, and none is made again here.
 //!
 //! **Opening.** [`make`] opens the file at a path, and makes it where it is missing, with the folders above it; [`open`] opens a file that is there and makes none; [`memory`] opens a database in memory, which is lost with its connection. A connection to a file takes its busy time first, so that whatever it waits for, it waits that long; then the write-ahead log, in which a writer does not stop a reader; then `synchronous = FULL`, so that a commit is answered once it is written to the log and flushed; then `foreign_keys = ON`. Each setting is read back, and a connection that holds another value is refused: a commit on it might be answered before it is kept. A connection in memory takes `foreign_keys = ON` alone. [`version_in`] reads the version of a file that is there through a connection that is opened as [`open`] opens one and given the busy time alone, so that a file read so stays in the journal that it was in.
 //!
@@ -13,14 +13,14 @@
 //!
 //! **Transactions.** [`write()`] begins a transaction that takes the write lock at its start, so that what it reads stays as it read it until it commits, and no other connection writes in between: a comparison and the write that rests on it are one step. [`read`] begins one that reads one state of the database throughout, while others write.
 //!
-//! What fails as a database is opened, or its version read or moved, is a [`Fault`], in SQLite's terms. What fails in a transaction is SQLite's own [`Error`], and [`unreadable`] says whether one says that what the database holds cannot be read back as it was kept, which an adapter over SQLite answers otherwise than every other error.
+//! What fails as a database is opened, or its version read or moved, is a [`Fault`], in SQLite's terms. What fails in a transaction is SQLite's own [`Error`], and [`unreadable`] says whether one says that what the database holds cannot be read back as it was kept.
 
 mod fault;
 mod moving;
 mod opening;
 mod unreadable;
 
-pub use rusqlite::{Connection, Error, ErrorCode, OptionalExtension, Row, Transaction, params};
+pub use rusqlite::{Connection, Error, ErrorCode, OptionalExtension, Transaction, params};
 
 pub use crate::fault::Fault;
 pub use crate::moving::{Moved, forward, version, version_of};

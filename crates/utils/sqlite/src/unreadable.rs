@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Whether an error of SQLite's says that what a database holds cannot be read back as it was kept, which each adapter over SQLite answers as unreadable, and every other error as unavailable.
+//! Whether an error of SQLite's says that what a database holds cannot be read back as it was kept.
 
 use rusqlite::{Error, ErrorCode};
 
