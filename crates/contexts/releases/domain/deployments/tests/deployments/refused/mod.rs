@@ -8,13 +8,13 @@ mod given;
 #[cfg(test)]
 mod kept;
 
-use check::{LockFile, Parsed, check, check_manifest, parse};
+use check::{Parsed, parse};
 use graphs::{Finding, WorkflowName};
 use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
 use releases::{AloneReason, GivenReason, Refusal};
 use serde_json::{Value, json};
 
-use crate::{document, pay};
+use crate::{checked, document, pay};
 
 /// Returns `value`, written out and parsed by the check.
 fn parsed(value: &Value) -> Parsed {
@@ -42,13 +42,7 @@ fn by_digest(workflow: &str, revision: &str) -> Stated {
 
 /// Returns the findings of the check of `document` beside a lock file of `manifests`, as a deployment's.
 fn findings(document: &Value, manifests: &[Value]) -> Vec<Finding> {
-    let lock_file = LockFile::of(
-        manifests
-            .iter()
-            .map(|manifest| check_manifest(&parsed(manifest)).unwrap()),
-    )
-    .unwrap();
-    check(&parsed(document), &lock_file).unwrap_err()
+    checked(document, manifests).unwrap_err()
 }
 
 /// Returns the manifest of `shop.pay@1` with no `description`, which the check refuses.

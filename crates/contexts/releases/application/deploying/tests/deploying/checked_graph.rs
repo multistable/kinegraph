@@ -2,33 +2,13 @@
 //! `checked_graph` answers the graph of one revision of a workflow, by its digest: its kept texts read one way, and checked by this build's check beside the manifests that it was kept with (deployments §1, §3).
 
 use at_once::at_once;
-use check::{Graph, LockFile, check, check_manifest, parse};
+use check::Graph;
 use kinegraph_deploying::{NotChecked, checked_graph};
 use kinegraph_deployments::Kept;
 use serde_json::json;
 
 use crate::keeping::{Fault, Keeping};
-use crate::{deploy, document, effect, kept, pay, shop};
-
-/// Returns the document of `refunds`, which names `shop.pay@1`.
-fn refunds() -> String {
-    json!({
-        "kinegraph": 1,
-        "name": "refunds",
-        "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "pay", "kind": "shop.pay@1"}],
-        "edges": [{"from": "start", "to": "pay"}]
-    })
-    .to_string()
-}
-
-/// Returns what the check gives of `document` beside the lock file of `manifests`, each of which it takes, parsed apart from the use case.
-fn checked(document: &str, manifests: &[&str]) -> Result<Graph, Vec<kinegraph_graphs::Finding>> {
-    let taken = (manifests.iter()).map(|text| check_manifest(&parse(text, None).unwrap()).unwrap());
-    check(
-        &parse(document, None).unwrap(),
-        &LockFile::of(taken).unwrap(),
-    )
-}
+use crate::{checked, deploy, document, effect, kept, pay, refunds, shop};
 
 /// Returns what `checked_graph` answers of `kept`, kept in `shop` of `adapter`, asked by its workflow and its digest.
 fn asked(adapter: &Keeping, kept: &Kept) -> Result<Graph, NotChecked> {
@@ -50,10 +30,9 @@ fn asked(adapter: &Keeping, kept: &Kept) -> Result<Graph, NotChecked> {
 #[test]
 fn a_kept_revision_s_graph_is_the_one_that_the_check_makes() {
     let adapter = Keeping::default();
-    let manifest = format!("{:#}\n", pay());
-    let first = kept("refunds", &refunds(), &[&manifest]);
-    let orders_text = document("orders", &json!(1)).to_string();
-    let orders = kept("orders", &orders_text, &[]);
+    let manifest = format!("{:#}\n", pay("Pay an order."));
+    let first = kept("refunds", &refunds().to_string(), &[&manifest]);
+    let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
     let later = kept("refunds", &document("refunds", &json!(2)).to_string(), &[]);
     deploy(&adapter, &shop(), std::slice::from_ref(&first));
     deploy(&adapter, &shop(), std::slice::from_ref(&orders));
@@ -62,8 +41,8 @@ fn a_kept_revision_s_graph_is_the_one_that_the_check_makes() {
     assert_eq!(
         (asked(&adapter, &first), asked(&adapter, &orders)),
         (
-            Ok(checked(&refunds(), &[&manifest]).unwrap()),
-            Ok(checked(&orders_text, &[]).unwrap())
+            Ok(checked(&refunds(), &[pay("Pay an order.")]).unwrap()),
+            Ok(checked(&document("orders", &json!(1)), &[]).unwrap())
         )
     );
 }
@@ -125,7 +104,7 @@ fn a_revision_not_kept_for_its_workflow_under_its_digest_has_no_graph() {
 #[test]
 fn a_revision_that_the_check_refuses_is_refused_with_its_findings() {
     let adapter = Keeping::default();
-    let mut refused = pay();
+    let mut refused = pay("Pay an order.");
     refused["shape"] = json!("ritual");
     let document = json!({
         "kinegraph": 1,
@@ -160,11 +139,11 @@ fn texts_that_are_not_the_revision_kept_give_no_graph() {
     let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
     let first = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
     let later = kept("refunds", &document("refunds", &json!(2)).to_string(), &[]);
-    let ship = effect("shop.ship", "1");
+    let ship = effect("shop.ship", "1", "Pay an order.");
     let unasked = kept(
         "refunds",
-        &refunds(),
-        &[&pay().to_string(), &ship.to_string()],
+        &refunds().to_string(),
+        &[&pay("Pay an order.").to_string(), &ship.to_string()],
     );
     let astray = [
         kept("refunds", "{ \"kinegraph\": 1,\n  not JSON", &[]),

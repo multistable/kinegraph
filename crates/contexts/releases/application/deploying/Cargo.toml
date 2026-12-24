@@ -17,9 +17,9 @@ workspace = true
 # reads and holds a revision as it was kept, and checks a kept one;
 # `graphs` a workflow's name and a digest; `kept-deployments` is the port that the use cases
 # ask; `releases` the calls' bodies and replies; `serde_json` writes a stated object as text.
-# The tests use `check` and `serde_json` too: through `kept_texts`, to work out the digests of
-# the revisions that they keep (deployments §1) and to write their texts; and themselves, to
-# check a revision apart from the use case and to write the texts that they keep.
+# The tests use `check` and `serde_json` too: through `kept_texts`, to write the texts of the
+# revisions that they keep, to check a revision apart from the use case and to work out the
+# digests (deployments §1); and themselves, to name the graph and to write texts of their own.
 [dependencies]
 access.workspace = true
 check.workspace = true

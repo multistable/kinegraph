@@ -4,7 +4,7 @@
 use kinegraph_deployments::{NotItsDocument, Revision};
 use serde_json::json;
 
-use crate::{document, pay, revision, written};
+use crate::{document, pay, refunds, revision, written};
 
 /// A revision is named by the digest of an object of `document`, its document's digest, and `kinds`, the digest of each manifest by its kind and version; kinegraph's own kinds are no part of it.
 ///
@@ -16,12 +16,7 @@ use crate::{document, pay, revision, written};
 /// - each is of the workflow `refunds`.
 #[test]
 fn a_revision_is_named_by_its_document_s_digest_and_its_kinds_manifests() {
-    let paying = json!({
-        "kinegraph": 1,
-        "name": "refunds",
-        "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "pay", "kind": "shop.pay@1"}],
-        "edges": [{"from": "start", "to": "pay"}]
-    });
+    let paying = refunds();
     let starting = json!({"kinegraph": 1, "name": "refunds", "nodes": [{"id": "start", "kind": "on_start@1"}]});
 
     let (one, other) = (
