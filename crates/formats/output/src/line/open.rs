@@ -161,7 +161,7 @@ fn is_sum(schema: &Value) -> bool {
     objects && constants(schema).is_empty()
 }
 
-/// Returns a sum under `tag` as one object whose `tag` is a text, which it requires, with the members that the object states beside its cases and what [`common`] says every case holds: each case that this build knows is stated where `tag` holds its word, and a word that it does not know takes any other members.
+/// Returns a sum under `tag` as one object whose `tag` is a text, with the members that the object states beside its cases and what [`common`] says every case holds, which requires the tag where every case requires it: each case that this build knows is stated where `tag` holds its word, and a word that it does not know takes any other members.
 fn open_tag(schema: &Value, tag: &str) -> Value {
     let mut known = Vec::new();
     let mut stated = Vec::new();
@@ -201,7 +201,7 @@ fn open_tag(schema: &Value, tag: &str) -> Value {
     }
     let required = open.entry("required").or_insert_with(|| json!([]));
     if let Value::Array(required) = required {
-        for name in needed.into_iter().chain([json!(tag)]) {
+        for name in needed {
             if !required.contains(&name) {
                 required.push(name);
             }
