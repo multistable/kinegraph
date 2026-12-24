@@ -35,7 +35,7 @@ fn an_adapter_that_keeps_to_the_port_passes_both_suites() {
 
 /// An adapter with a fault breaks the clause that the fault is against, and none before it.
 ///
-/// Scenario: the suite is run over an empty adapter for each fault: it answers a live run never started; leaves the start's `started` out; drops a step's attempts; takes any occurrence recorded; numbers occurrences by their kinds, or with one counter for a space; refuses a write from below its record alone; keeps a moved step's taking and writes; answers a moved step as made; records a second settlement; records a worker's settlement with no hand-out; keeps a timer that fired; ignores a hand-out's record; hands out an attempt that ended; keeps the record of a hand-out refused as not ready; drops attempts' keys at a run's end; leaves an ended run unmarked; or reads occurrences by a run's id alone.
+/// Scenario: the suite is run over an empty adapter for each fault: it answers a live run never started; leaves the start's `started` out; gives the live runs of a space, or the timers of one instant, in the order down; drops a step's attempts; numbers occurrences by their kinds, or with one counter for a space; keeps a timer that fired; takes any occurrence recorded, or one never recorded; refuses a write from below its record alone; keeps a moved step's taking and writes, or its writes alone; answers a moved step as made; records a second settlement; records a worker's settlement with no hand-out; answers it as ended once the attempt has ended; orders ready attempts by key, gives no next instant, gives them early, past the count, of any kind, or ended with no hand-out; ignores a hand-out's record; hands out an attempt that ended; keeps the record of a hand-out refused as not ready; gives a handed-out attempt as ready; hands out from a record above its own; drops attempts' keys at a run's end; leaves an ended run unmarked; answers the engine's settlement of an attempt never had after the end as unknown; answers a worker's settlement of one never had after the end as ended; reads occurrences by a run's id alone; gives the ready attempts, or the next ready instant, of every space; finds an attempt by its key in any space; or records a settlement for a run of that id in any space.
 ///
 /// Expected behavior:
 /// - each breaks, by its answer, the clause named beside it below.
@@ -45,14 +45,18 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
     let faults = [
         (Fault::MadeUp, Clause::Empty),
         (Fault::NoStart, Clause::Start),
+        (Fault::LiveIdsDown, Clause::Start),
         (Fault::AttemptDropped, Clause::Step),
+        (Fault::TimersKeysDown, Clause::Step),
         (Fault::ByKind, Clause::Numbers),
         (Fault::OneCounter, Clause::Numbers),
         (Fault::TimerKept, Clause::FiredOnce),
         (Fault::AnyNumber, Clause::NotNext),
+        (Fault::Unrecorded, Clause::NotNext),
         (Fault::BelowOnly, Clause::Moved),
         (Fault::MovedButKept, Clause::Moved),
         (Fault::AsMade, Clause::Moved),
+        (Fault::MovedWritesKept, Clause::Moved),
         (Fault::SettledTwice, Clause::SettledOnce),
         (Fault::AnySettlement, Clause::NeverHandedOut),
         (Fault::EndedBeforeUnknown, Clause::NeverHandedOut),
@@ -61,16 +65,21 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
         (Fault::Early, Clause::Ready),
         (Fault::AnyCount, Clause::Ready),
         (Fault::AnyKind, Clause::Ready),
+        (Fault::ReadyEnded, Clause::Ready),
         (Fault::FromIgnored, Clause::HandOut),
         (Fault::MarkIgnored, Clause::HandOut),
         (Fault::HandOutButKept, Clause::HandOut),
         (Fault::HandedOutReady, Clause::HandOut),
+        (Fault::AboveHandedOut, Clause::HandOut),
         (Fault::KeyDropped, Clause::Ended),
         (Fault::EndUnmarked, Clause::Ended),
         (Fault::UnknownAfterTheEnd, Clause::Ended),
         (Fault::EndedFirst, Clause::Ended),
         (Fault::OneSpace, Clause::Spaces),
         (Fault::AnySpace, Clause::Spaces),
+        (Fault::NextAnySpace, Clause::Spaces),
+        (Fault::AttemptAnySpace, Clause::Spaces),
+        (Fault::SettledAnySpace, Clause::Spaces),
     ];
 
     for (fault, clause) in faults {

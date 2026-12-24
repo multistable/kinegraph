@@ -6,7 +6,7 @@ use kept_runs::KeptRuns;
 
 use super::held::{answers, built, read, same};
 use super::made::{Ended, Made, Walk, unknown_attempt, unknown_timer};
-use super::{Broken, Clause, live_of, settles, started, stepped};
+use super::{Broken, Clause, fires, live_of, settles, started, stepped, timers_of};
 use crate::{KeptLiveRuns, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences};
 
 /// Holds a run of the thin workflow that ended, and every call after its end, to [`Clause::Ended`].
@@ -35,7 +35,8 @@ pub(super) async fn ended<A: KeptRuns + KeptLiveRuns>(
     let (end, last) = built(walk.next_step(), clause)?;
     answers(adapter.step(space, &end).await, &Ok(()), clause)?;
     walk.took(last);
-    after_the_end(adapter, &walk, (&end, &hand_out), made).await
+    after_the_end(adapter, &walk, (&end, &hand_out), made).await?;
+    waits_ended(adapter, space, made).await
 }
 
 /// Holds every call of the port after `walk`'s run ended, the step that ended it and a hand-out made before it among them, and a later write of `KeptRuns`, to [`Clause::Ended`].
@@ -84,4 +85,36 @@ async fn after_the_end<A: KeptRuns + KeptLiveRuns>(
         &walk.kept_attempt("refund", Some(at), Ended::Run),
         clause,
     )
+}
+
+/// Holds a run of two waits walked to its end, each of its four timers fired and taken, to [`Clause::Ended`]: it is not live, and none of its occurrences and none of its timers is read. No run of this build ends with a timer set or an attempt open, since the machine ends a run only in a step that leaves it neither.
+async fn waits_ended<A: KeptRuns + KeptLiveRuns>(
+    adapter: &A,
+    space: &Space,
+    made: &Made,
+) -> Result<(), Broken> {
+    let clause = Clause::Ended;
+    let walk = Walk::start(&made.two_waits, space, "end-waits", made.at(11, 0));
+    let mut walk = built(walk, clause)?;
+    started(adapter, &walk, clause).await?;
+    stepped(adapter, &mut walk, clause).await?;
+    let fired = [
+        ("early", 30),
+        ("after_early", 31),
+        ("late", 60),
+        ("after_late", 61),
+    ];
+    for (node, seconds) in fired {
+        fires(adapter, &mut walk, node, made.at(11, seconds), clause).await?;
+        stepped(adapter, &mut walk, clause).await?;
+    }
+    let read_all = (
+        live_of(adapter, &[&walk.run], clause).await?,
+        read(adapter.occurrences(space, &walk.run).await, clause)?,
+        timers_of(adapter, &[&walk], made.at(11, 120), clause)
+            .await?
+            .came,
+    );
+    let none = (Vec::new(), Occurrences::default(), Vec::new());
+    same(&read_all, &none, clause)
 }

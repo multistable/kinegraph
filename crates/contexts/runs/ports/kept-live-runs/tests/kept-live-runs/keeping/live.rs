@@ -29,6 +29,9 @@ impl KeptLiveRuns for Keeping {
                 taken: NonZeroU64::new(run.taken),
             })
             .collect();
+        if self.has(Fault::LiveIdsDown) {
+            live.sort_by(|one, other| (&one.space, &other.run).cmp(&(&other.space, &one.run)));
+        }
         if self.has(Fault::MadeUp) {
             live.push(LiveRun {
                 space: "made-up".parse().unwrap(),
@@ -113,7 +116,14 @@ impl KeptLiveRuns for Keeping {
         }
         let mut kept = self.kept.lock().unwrap();
         let Kept { runs, counters, .. } = &mut *kept;
-        let answer = match runs.get_mut(&(space.clone(), run.clone())) {
+        let found = if self.has(Fault::SettledAnySpace) {
+            (runs.iter_mut())
+                .find(|((_, id), _)| id == run)
+                .map(|(_, kept)| kept)
+        } else {
+            runs.get_mut(&(space.clone(), run.clone()))
+        };
+        let answer = match found {
             None => Err(NotSettled::Unknown),
             Some(run) => self.settled(counters, (space, run), (key, settled), now),
         };
@@ -171,7 +181,11 @@ impl KeptLiveRuns for Keeping {
                 })
             })
             .collect();
-        set.sort_by(|one, other| (one.at, &one.key.0).cmp(&(other.at, &other.key.0)));
+        if self.has(Fault::TimersKeysDown) {
+            set.sort_by(|one, other| (one.at, &other.key.0).cmp(&(other.at, &one.key.0)));
+        } else {
+            set.sort_by(|one, other| (one.at, &one.key.0).cmp(&(other.at, &other.key.0)));
+        }
         let next = (set.iter()).map(|timer| timer.at).find(|at| *at > until);
         let came = set.into_iter().filter(|timer| timer.at <= until).collect();
         ready(Ok(Timers { came, next }))
@@ -188,26 +202,34 @@ impl KeptLiveRuns for Keeping {
             return ready(Err(not));
         }
         let kept = self.kept.lock().unwrap();
-        let open: Vec<ReadyAttempt> = (kept.runs.iter())
-            .filter(|((held, _), run)| (held == space || self.has(Fault::AnySpace)) && !run.ended)
-            .flat_map(|((_, id), run)| {
-                (run.attempts.values()).filter_map(|row| {
+        let open: Vec<(&Space, ReadyAttempt)> = (kept.runs.iter())
+            .filter(|(_, run)| !run.ended)
+            .flat_map(|((held, id), run)| {
+                (run.attempts.values()).filter_map(move |row| {
                     let attempt = row.attempt.as_ref()?;
                     let waits = row.handed_out_at.is_none() || self.has(Fault::HandedOutReady);
+                    let open = !row.ended || self.has(Fault::ReadyEnded);
                     let kind = KindAndVersion::of(&attempt.kind, &attempt.version);
                     let asked = self.has(Fault::AnyKind) || kinds.contains(&kind);
-                    (waits && !row.ended && asked).then(|| ReadyAttempt {
-                        run: id.clone(),
-                        attempt: attempt.clone(),
+                    (waits && open && asked).then(|| {
+                        let ready = ReadyAttempt {
+                            run: id.clone(),
+                            attempt: attempt.clone(),
+                        };
+                        (held, ready)
                     })
                 })
             })
             .collect();
+        let every_space = self.has(Fault::AnySpace) || self.has(Fault::NextAnySpace);
         let next = (open.iter())
-            .map(|ready| ready.attempt.not_before)
+            .filter(|(held, _)| *held == space || every_space)
+            .map(|(_, ready)| ready.attempt.not_before)
             .filter(|at| *at > now && !self.has(Fault::NoNext))
             .min();
         let mut attempts: Vec<ReadyAttempt> = (open.into_iter())
+            .filter(|(held, _)| *held == space || self.has(Fault::AnySpace))
+            .map(|(_, ready)| ready)
             .filter(|ready| ready.attempt.not_before <= now || self.has(Fault::Early))
             .collect();
         if self.has(Fault::ByKey) {
@@ -234,7 +256,7 @@ impl KeptLiveRuns for Keeping {
         }
         let kept = self.kept.lock().unwrap();
         let found = (kept.runs.iter())
-            .filter(|((held, _), _)| held == space)
+            .filter(|((held, _), _)| held == space || self.has(Fault::AttemptAnySpace))
             .find_map(|((_, id), run)| {
                 run.attempts.get(key).map(|row| KeptAttempt {
                     run: id.clone(),

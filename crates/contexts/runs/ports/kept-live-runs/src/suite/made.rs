@@ -289,6 +289,17 @@ impl<'a> Walk<'a> {
         StepWrite::new(step.taken(), step.writes().to_vec(), record)
     }
 
+    /// Returns the hand-out of the attempt that the step asked for at `node`, at `at`, to `worker` where one takes it, made from the record above the run's: its number, and each part's `changed`, one greater.
+    pub(super) fn raised_hand_out(
+        &self,
+        node: &str,
+        worker: Option<&Worker>,
+        at: Instant,
+    ) -> Option<HandOut> {
+        let key = self.attempt(node)?.key.clone();
+        HandOut::new(&raised(&self.record)?, key, worker, at).map(|(hand_out, _)| hand_out)
+    }
+
     /// Notes that the store kept a hand-out, whose record is `record`.
     pub(super) fn handed_out(&mut self, record: Record) {
         self.record = record;

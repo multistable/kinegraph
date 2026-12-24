@@ -91,7 +91,7 @@ pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
     holds(adapter, &walk, clause).await
 }
 
-/// Holds hand-outs of the suite's own document, kept, made from the record before the last, and of an attempt that the engine ended, to [`Clause::HandOut`].
+/// Holds hand-outs of the suite's own document, kept, made from the record before the last and from one above the store's, and of an attempt that the engine ended, to [`Clause::HandOut`].
 pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
@@ -122,21 +122,17 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
         clause,
     )?;
 
-    let (again, _) = built(stale.hand_out("again", None, at), clause)?;
-    let answer = adapter.hand_out(space, &again).await;
-    answers(answer, &Err(NotHandedOut::Moved), clause)?;
-    holds(adapter, &walk, clause).await?;
-    same(
-        &ready_of(adapter, &walk, at, clause).await?,
-        &again_alone,
-        clause,
-    )?;
-    let kept = read(adapter.attempt(space, &key("again")?).await, clause)?;
-    same(
-        &kept,
-        &walk.kept_attempt("again", None, Ended::Open),
-        clause,
-    )?;
+    let (below, _) = built(stale.hand_out("again", None, at), clause)?;
+    let above = built(walk.raised_hand_out("again", None, at), clause)?;
+    for wrong in [below, above] {
+        let answer = adapter.hand_out(space, &wrong).await;
+        answers(answer, &Err(NotHandedOut::Moved), clause)?;
+        holds(adapter, &walk, clause).await?;
+        let ready = ready_of(adapter, &walk, at, clause).await?;
+        let kept = read(adapter.attempt(space, &key("again")?).await, clause)?;
+        let open = walk.kept_attempt("again", None, Ended::Open);
+        same(&(ready, kept), &(again_alone.clone(), open), clause)?;
+    }
 
     settles(
         adapter,

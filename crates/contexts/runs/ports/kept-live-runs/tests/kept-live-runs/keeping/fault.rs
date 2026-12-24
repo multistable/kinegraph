@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The faults that the adapter can be told to keep with.
+
+/// A fault that the adapter keeps with, each against one clause of the port.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fault {
+    /// It answers that it is unavailable, at every call of this port.
+    Unavailable,
+    /// It answers that what it keeps cannot be read, at every call of this port.
+    Unreadable,
+    /// It answers that it is unavailable at every write of this port, and reads as it should.
+    WritesUnavailable,
+    /// It answers a live run that was never started.
+    MadeUp,
+    /// It leaves the start's `started` out of a run's occurrences.
+    NoStart,
+    /// It keeps a step's record and drops the attempts that it writes.
+    AttemptDropped,
+    /// It takes any occurrence that is recorded, whatever was taken before it.
+    AnyNumber,
+    /// It refuses a write made from a record below the one that it holds, and takes one made from above it.
+    BelowOnly,
+    /// It keeps the taking and the writes of a step made from another record, and then refuses it.
+    MovedButKept,
+    /// It answers a step made from a record below the one that it holds as made, and keeps nothing of it, as `KeptRuns::write` answers a late write.
+    AsMade,
+    /// It numbers a run's settlements and its timers' firings each apart.
+    ByKind,
+    /// It numbers the occurrences of every run of a space with one counter.
+    OneCounter,
+    /// It records a settlement of an attempt that has ended.
+    SettledTwice,
+    /// It records a worker's settlement of an attempt that was never handed out.
+    AnySettlement,
+    /// It keeps a timer that fired.
+    TimerKept,
+    /// It orders the ready attempts by their keys alone.
+    ByKey,
+    /// It answers no next ready instant.
+    NoNext,
+    /// It gives an attempt as ready before its ready instant.
+    Early,
+    /// It gives every ready attempt, however few were asked for.
+    AnyCount,
+    /// It gives a ready attempt of any kind, whatever kinds were asked for.
+    AnyKind,
+    /// It gives an attempt that was handed out as ready.
+    HandedOutReady,
+    /// It hands an attempt out whatever record the hand-out was made from.
+    FromIgnored,
+    /// It hands out an attempt that has ended.
+    MarkIgnored,
+    /// It keeps the record's write of a hand-out that it refuses as not ready.
+    HandOutButKept,
+    /// It removes each attempt's key and marks with its text when the run ends.
+    KeyDropped,
+    /// It leaves a run that a step ended unmarked as ended.
+    EndUnmarked,
+    /// It answers the engine's settlement of an attempt that the run never had as unknown, though the run has ended.
+    UnknownAfterTheEnd,
+    /// It answers a worker's settlement of an attempt that was never handed out as ended, where the attempt has ended.
+    EndedBeforeUnknown,
+    /// It answers a worker's settlement of an attempt that the run never had as ended, where the run has ended.
+    EndedFirst,
+    /// It reads a run's occurrences by its id alone, whatever its space.
+    OneSpace,
+    /// It gives the ready attempts of every space.
+    AnySpace,
+    /// It takes the next occurrence where none of that number is recorded.
+    Unrecorded,
+    /// It keeps what a step made from another record writes, and then refuses it.
+    MovedWritesKept,
+    /// It hands an attempt out from a record above the one that it holds.
+    AboveHandedOut,
+    /// It gives an attempt that the engine ended with no hand-out as ready.
+    ReadyEnded,
+    /// It gives the next ready instant among the attempts of every space.
+    NextAnySpace,
+    /// It finds an attempt by its key in any space.
+    AttemptAnySpace,
+    /// It records a settlement for the first run of that id in any space.
+    SettledAnySpace,
+    /// It gives the live runs of a space with their ids in the order down.
+    LiveIdsDown,
+    /// It gives the timers of one instant with their keys in the order down.
+    TimersKeysDown,
+}

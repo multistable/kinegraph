@@ -13,7 +13,7 @@ use crate::{KeptLiveRuns, ReadyAttempt, ReadyAttempts};
 
 /// Holds the ready read to [`Clause::Ready`], over two runs of the suite's own document and one of the thin workflow whose first attempt was retried.
 ///
-/// The run whose id sorts after the other's is started a second before it, so the order of the ready instants and that of the keys differ; within each run, `refund` and `again` are ready at one instant. The thin run's first attempt is handed out and settled as `shop.busy` two seconds in, so the step that takes it opens a second attempt that is ready only after the manifest's retry.
+/// The run whose id sorts after the other's is started a second before it, so the order of the ready instants and that of the keys differ; within each run, `refund` and `again` are ready at one instant. The thin run's first attempt is handed out and settled as `shop.busy` two seconds in, so the step that takes it opens a second attempt that is ready only after the manifest's retry. The earlier run's `again` is then ended by the engine, as `attempt.no_worker`, with no hand-out.
 pub(super) async fn ready<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
@@ -35,10 +35,12 @@ pub(super) async fn ready<A: KeptRuns + KeptLiveRuns>(
     settles(adapter, &mut retried, ("refund", &made.busy), third, clause).await?;
     stepped(adapter, &mut retried, clause).await?;
     let retry = built(retried.attempt("refund"), clause)?.not_before;
+    let no_worker = ("again", &made.no_worker);
+    settles(adapter, &mut earlier, no_worker, third, clause).await?;
 
     let kinds = refunds(clause)?;
     let runs = [&earlier.run, &later.run, &retried.run];
-    let mut both = waiting(&earlier, &["refund", "again"], clause)?;
+    let mut both = waiting(&earlier, &["refund"], clause)?;
     both.extend(waiting(&later, &["refund", "again"], clause)?);
     let most = adapter.ready_attempts(space, &kinds, third, MaxJobs::MOST);
     let most = read(most.await, clause)?;
