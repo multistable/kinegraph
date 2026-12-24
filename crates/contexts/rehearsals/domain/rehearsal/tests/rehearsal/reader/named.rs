@@ -22,7 +22,7 @@ fn naming_no_trigger(more: &Value) -> Value {
 ///
 /// Expected behavior:
 /// - naming `again`, it fits, and the run starts from `again`;
-/// - naming none, it is refused with `no_trigger` at the scenario's root;
+/// - naming none, it is refused with `trigger_not_named` at the scenario's root;
 /// - naming `pause` or `nobody`, it is refused with `unknown_trigger` at `/trigger`;
 /// - naming none, of the document of one trigger, it fits, and the run starts from it.
 #[test]
@@ -31,7 +31,7 @@ fn a_scenario_names_a_trigger_of_its_document_or_none_of_one() {
     assert_eq!(again.trigger, Name("again".to_owned()));
     assert_eq!(
         unfit(&naming_no_trigger(&json!({}))),
-        [Unfit::NoTrigger { at: pointer("") }]
+        [Unfit::TriggerNotNamed { at: pointer("") }]
     );
     for named in ["pause", "nobody"] {
         assert_eq!(
@@ -100,7 +100,7 @@ fn an_expectation_names_a_node_a_port_and_an_edge_that_the_document_has() {
 /// Scenario: a scenario that names no trigger of `returns` is written with `expect` before `stand_ins`; it expects a token of `ghost`, and has stand-ins for `refund`, which is answered well, `pick` and `Zed`, which `returns` lacks, and `after`, a transform.
 ///
 /// Expected behavior:
-/// - it is refused with `no_trigger` at the root; then `unknown_node` at `/stand_ins/Zed`, `stand_in_not_taken` at `/stand_ins/after` and `unknown_node` at `/stand_ins/pick`, since `Z` comes before every lower-case letter; then `unknown_node` at `/expect/tokens/0/node`.
+/// - it is refused with `trigger_not_named` at the root; then `unknown_node` at `/stand_ins/Zed`, `stand_in_not_taken` at `/stand_ins/after` and `unknown_node` at `/stand_ins/pick`, since `Z` comes before every lower-case letter; then `unknown_node` at `/expect/tokens/0/node`.
 #[test]
 fn items_three_to_five_say_each_thing_in_the_order_of_the_scenario_s_fields() {
     let mut scenario = json!({"scenario": 1, "name": "a refund", "document": "returns.json"});
@@ -118,7 +118,7 @@ fn items_three_to_five_say_each_thing_in_the_order_of_the_scenario_s_fields() {
     assert_eq!(
         unfit(&scenario),
         [
-            Unfit::NoTrigger { at: pointer("") },
+            Unfit::TriggerNotNamed { at: pointer("") },
             Unfit::UnknownNode {
                 at: pointer("/stand_ins/Zed")
             },

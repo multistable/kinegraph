@@ -7,7 +7,7 @@ use std::num::NonZeroU64;
 use graphs::{Name, WorkflowName};
 use kinegraph_runs::record::Status;
 use kinegraph_runs::{
-    Labels, Read, ReadReply, RunId, Start, StartKey, StartReply, StartVerdict, Unwritten,
+    Labels, NotYetWritten, Read, ReadReply, RunId, Start, StartKey, StartReply, StartVerdict,
     WaitSeconds,
 };
 use serde_json::json;
@@ -81,11 +81,11 @@ pub(crate) fn read_replies() -> [ReadReply; 2] {
         run: Some(record_values::run(Status::Running, Vec::new())),
         firings: vec![succeeded],
         tokens: vec![record_values::token()],
-        messages: Unwritten,
-        receipts: Unwritten,
-        asked_jobs: Unwritten,
-        asked_approvals: Unwritten,
-        turn_summaries: Unwritten,
+        messages: NotYetWritten,
+        receipts: NotYetWritten,
+        asked_jobs: NotYetWritten,
+        asked_approvals: NotYetWritten,
+        turn_summaries: NotYetWritten,
     };
     let nothing = ReadReply {
         number,
