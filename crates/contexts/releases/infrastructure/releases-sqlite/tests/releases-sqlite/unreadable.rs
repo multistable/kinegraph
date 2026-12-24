@@ -64,7 +64,10 @@ impl From<NotKept> for Answer {
 }
 
 /// What the workflows and the live revision of `orders` were answered, each as the port gave it.
-type Gave = (Result<Vec<Workflow>, NotRead>, Result<Option<Digest>, NotRead>);
+type Gave = (
+    Result<Vec<Workflow>, NotRead>,
+    Result<Option<Digest>, NotRead>,
+);
 
 /// Returns what the adapter answers, on a database in which one deployment of `orders` was kept in `shop` and `written` was then run by another tool: what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, and a keep over the deployment kept; and what the workflows and the live revision of `orders` gave, as the port gave them.
 fn answers_after(name: &str, written: &str) -> ([Answer; 6], Gave) {
