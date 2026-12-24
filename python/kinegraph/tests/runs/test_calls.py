@@ -108,7 +108,8 @@ def test_an_attempt_s_number_written_with_a_zero_fraction_is_read_as_that_number
     reply = json.loads(TAKEN)
     reply["jobs"][0]["attempt"] = 2.0
 
-    assert TakeReply.model_validate_json(json.dumps(reply)).jobs[0].root.attempt == 2
+    job = TakeReply.model_validate_json(json.dumps(reply)).jobs[0].root
+    assert (job.key, job.attempt) == (KEY, 2)
     reply["jobs"][0]["attempt"] = 2.5
     with pytest.raises(ValidationError):
         TakeReply.model_validate_json(json.dumps(reply))

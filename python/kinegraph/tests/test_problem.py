@@ -321,7 +321,7 @@ def test_a_status_written_with_a_zero_fraction_is_read_as_that_number() -> None:
     - `410.0` is read as the number 410;
     - `410.5` is refused, as pydantic's `ValidationError`.
     """
-    gone = {
+    gone: dict[str, object] = {
         "type": "/v1/reasons/gone",
         "status": 410.0,
         "title": "It is gone.",
@@ -331,6 +331,7 @@ def test_a_status_written_with_a_zero_fraction_is_read_as_that_number() -> None:
         "fix": "Ask for another.",
     }
 
-    assert problem.Problem.model_validate_json(json.dumps(gone)).status == 410
+    read = problem.Problem.model_validate_json(json.dumps(gone))
+    assert (read.reason, read.status) == ("gone", 410)
     with pytest.raises(ValidationError):
         problem.Problem.model_validate_json(json.dumps({**gone, "status": 410.5}))
