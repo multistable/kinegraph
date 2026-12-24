@@ -104,11 +104,8 @@ fn each_write_stopped_at_any_of_its_instructions_keeps_nothing() {
     let unstepped = Some(Err(NotStepped::Unavailable));
 
     let first = a.step();
-    let stepped = stopped_at_each_instruction(
-        &path,
-        |own| at_once(own.step(&shop(), &first)),
-        &unstepped,
-    );
+    let stepped =
+        stopped_at_each_instruction(&path, |own| at_once(own.step(&shop(), &first)), &unstepped);
     let hand_out = a.handing(&kit.worker, at(0));
     let handed = stopped_at_each_instruction(
         &path,
@@ -124,11 +121,8 @@ fn each_write_stopped_at_any_of_its_instructions_keeps_nothing() {
     );
     a.recorded(Occurrence::AttemptSettled { key, settlement }, at(1));
     let last = a.step();
-    let ended = stopped_at_each_instruction(
-        &path,
-        |own| at_once(own.step(&shop(), &last)),
-        &unstepped,
-    );
+    let ended =
+        stopped_at_each_instruction(&path, |own| at_once(own.step(&shop(), &last)), &unstepped);
     let (mut b, start) = begin(&kit.two_waits, "b", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     let setting = b.step();
