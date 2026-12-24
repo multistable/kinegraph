@@ -26,6 +26,10 @@ pub(super) enum Fault {
     OwnCount,
     /// Its wait ends a second after its instant, also where its instant had come when it was asked for.
     Late,
+    /// Its wait ends a nanosecond after its instant, also where its instant had come when it was asked for.
+    JustLate,
+    /// Its wait of an instant that had not come when it was asked for wakes its task at each poll and never ends.
+    Restless,
     /// Its wait ends at its second poll, whatever the wall, where its instant had not come at its first.
     SecondPoll,
     /// Its wait ends half a second before its instant.
@@ -87,6 +91,8 @@ impl Clock for Planted {
                 | Fault::Never
                 | Fault::OwnCount
                 | Fault::Late
+                | Fault::JustLate
+                | Fault::Restless
                 | Fault::SecondPoll
                 | Fault::HalfEarly
                 | Fault::TenthEarly
@@ -107,6 +113,7 @@ impl Clock for Planted {
         let wall = self.wall.until(at);
         let count = self.count.until(at);
         let late = self.wall.until(at.later_by(Duration::from_secs(1)));
+        let just_late = self.wall.until(at.later_by(Duration::from_nanos(1)));
         let capped = self
             .wall
             .until(at.min(asked.later_by(Duration::from_secs(1))));
@@ -118,6 +125,8 @@ impl Clock for Planted {
                 Some(Fault::PastHangs) if at < asked => pending().await,
                 Some(Fault::OwnCount) => count.await,
                 Some(Fault::Late) => late.await,
+                Some(Fault::JustLate) => just_late.await,
+                Some(Fault::Restless) if asked < at => restless().await,
                 Some(Fault::Capped) => capped.await,
                 Some(Fault::CappedAtFirstPoll) => {
                     let polled = moved.now();
@@ -131,7 +140,14 @@ impl Clock for Planted {
                 Some(Fault::NoWake) => reading_the_wall(moved, at, false).await,
                 Some(Fault::WakesAtFirstPoll) => reading_the_wall(moved, at, true).await,
                 Some(Fault::OneWaker) => one_waker(moved, one, at).await,
-                Some(Fault::Never | Fault::Ahead | Fault::PastHangs | Fault::Stalled) | None => {
+                Some(
+                    Fault::Never
+                    | Fault::Ahead
+                    | Fault::Restless
+                    | Fault::PastHangs
+                    | Fault::Stalled,
+                )
+                | None => {
                     wall.await;
                 }
             }
@@ -167,6 +183,8 @@ impl Driver for Planted {
                 | Fault::Never
                 | Fault::Ahead
                 | Fault::Late
+                | Fault::JustLate
+                | Fault::Restless
                 | Fault::SecondPoll
                 | Fault::HalfEarly
                 | Fault::TenthEarly
@@ -193,6 +211,14 @@ fn second_poll(wall: &MovedClock, at: Instant) -> impl Future<Output = ()> {
             context.waker().wake_by_ref();
             Poll::Pending
         }
+    })
+}
+
+/// Returns a wait that wakes its task at each poll and never ends.
+fn restless() -> impl Future<Output = ()> {
+    poll_fn(|context| {
+        context.waker().wake_by_ref();
+        Poll::Pending
     })
 }
 

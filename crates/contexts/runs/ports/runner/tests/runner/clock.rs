@@ -128,6 +128,28 @@ fn a_clock_whose_wait_of_an_instant_that_has_come_waits_breaks_until() {
     );
 }
 
+/// A clock whose wait of an instant that has come ends only once the wall is past it breaks the clause of `until`.
+///
+/// Scenario: the suite is run over a clock whose wait ends a nanosecond after its instant, also where the instant had come.
+///
+/// Expected behavior:
+/// - it breaks `until`, at the wait of the instant at which the clock stands.
+#[test]
+fn a_clock_whose_wait_ends_just_after_its_instant_breaks_until() {
+    assert_eq!(suite_of(Fault::JustLate), UNTIL);
+}
+
+/// A clock whose wait wakes its task and does not end breaks the clause of `until`.
+///
+/// Scenario: the suite is run over a clock whose wait of an instant that had not come wakes its task at each poll and never ends.
+///
+/// Expected behavior:
+/// - it breaks `until`, at the poll of the wait of an instant one second on after its wake, once the driver has let the clock come to that instant.
+#[test]
+fn a_clock_whose_wait_wakes_its_task_and_never_ends_breaks_until() {
+    assert_eq!(suite_of(Fault::Restless), UNTIL);
+}
+
 /// A clock that does not read the wall breaks the clause of `now`.
 ///
 /// Scenario: the suite is run over a clock that reads one second ahead of the wall.
