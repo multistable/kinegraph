@@ -16,7 +16,15 @@
     "contexts": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/Context"
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Context"
+          },
+          {
+            "type": "string",
+            "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+          }
+        ]
       },
       "description": "The contexts that the program is designed in, from the top down. One is listed before it has code."
     }

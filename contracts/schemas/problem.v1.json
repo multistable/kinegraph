@@ -620,7 +620,15 @@
       "type": "object",
       "properties": {
         "check": {
-          "$ref": "#/$defs/Check",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Check"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "The check that the credential fails. Nothing is said of what was expected, nor of what the credential holds."
         }
       },
@@ -703,12 +711,28 @@
       "type": "object",
       "properties": {
         "permission": {
-          "$ref": "#/$defs/Permission",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Permission"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "The permission that the request needs."
         },
         "role": {
-          "description": "The principal's role in the space. Where a route names no space, it is there only where the credential is for every space.",
-          "$ref": "#/$defs/Role"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Role"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
+          "description": "The principal's role in the space. Where a route names no space, it is there only where the credential is for every space."
         }
       },
       "required": [
@@ -843,8 +867,16 @@
       "description": "What `malformed` found at its position: the kind of value that is there, said as a violation says it (types §2.5), or `not JSON` where the body is not JSON (API §4).",
       "anyOf": [
         {
-          "description": "The kind of value that is there: one of JSON's six, or `missing` where a member that the route needs, or the whole body, is not there.",
-          "$ref": "#/$defs/Found"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Found"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
+          "description": "The kind of value that is there: one of JSON's six, or `missing` where a member that the route needs, or the whole body, is not there."
         },
         {
           "description": "The body is not JSON.",
@@ -914,7 +946,15 @@
       "type": "object",
       "properties": {
         "step": {
-          "$ref": "#/$defs/StartStep",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StartStep"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "The step that refused the start."
         },
         "violation": {
@@ -961,7 +1001,15 @@
           "description": "What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."
         },
         "found": {
-          "$ref": "#/$defs/Found",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Found"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."
         }
       },
@@ -972,7 +1020,14 @@
       ]
     },
     "DeploymentRefusal": {
-      "oneOf": [
+      "properties": {
+        "reasons": {
+          "type": "array",
+          "minItems": 1
+        }
+      },
+      "description": "A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, of every stage, since the page says it of every refusal, and the writer keeps it.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -1038,15 +1093,33 @@
           ],
           "title": "DeploymentTogetherRefusal",
           "description": "Refused at the third stage, `together`: the workflows together, over what the deployment would leave."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "given",
+                  "alone",
+                  "together"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            },
+            "reasons": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "stage",
+            "reasons"
+          ],
+          "title": "DeploymentRefusalLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
-      ],
-      "description": "A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, of every stage, since the page says it of every refusal, and the writer keeps it.",
-      "properties": {
-        "reasons": {
-          "type": "array",
-          "minItems": 1
-        }
-      }
+      ]
     },
     "DeploymentGivenReason": {
       "description": "A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4).",
@@ -1158,6 +1231,35 @@
           ],
           "title": "DeploymentManifestRefused",
           "description": "`manifest_refused`, item 4 of deployments §8: \"a manifest that the check refuses\", with one of the check's findings."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "name_twice",
+                  "digest_unknown",
+                  "manifest_unasked",
+                  "manifest_refused"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              }
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentGivenReasonLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
       ]
     },
@@ -1278,11 +1380,39 @@
           ],
           "title": "DeploymentPlaceholder",
           "description": "`placeholder`, item 6 of deployments §8: \"a document that holds a placeholder\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "document_refused",
+                  "placeholder"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              }
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentAloneReasonLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
       ]
     },
     "DeploymentTogetherReason": {
-      "oneOf": [
+      "description": "A reason of the third stage, `together`, by its name in deployments §8 (items 7 to 11).",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -1397,9 +1527,38 @@
           ],
           "title": "DeploymentSlugTwice",
           "description": "`slug_twice`, item 11 of deployments §8: \"two triggers with one slug\"."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "callee_not_live",
+                  "caller_unfit",
+                  "call_port_cap",
+                  "call_cycle",
+                  "slug_twice"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            },
+            "workflows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WorkflowName"
+              }
+            }
+          },
+          "required": [
+            "reason",
+            "workflows"
+          ],
+          "title": "DeploymentTogetherReasonLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
-      ],
-      "description": "A reason of the third stage, `together`, by its name in deployments §8 (items 7 to 11)."
+      ]
     },
     "SenderUnprovenDetails": {
       "type": "object",

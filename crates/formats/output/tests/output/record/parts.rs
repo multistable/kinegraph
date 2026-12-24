@@ -46,13 +46,13 @@ fn every_part_that_the_types_write_passes_its_schema() {
     }
 }
 
-/// The schema of a case of a closed set refuses a part that lacks what its own case requires, a key that is empty and an edition that the record does not hold (API §9: a `/v1` server adds no word to these sets); a member that its case does not hold is read past, whether another case holds it or none does (API §1, §9). A firing's work is written whole or not at all.
+/// The schema of a case refuses a part that lacks what its own case requires, and a key that is empty; a member that its case does not hold is read past, whether another case holds it or none does (API §1, §9), and so is an edition that this build does not write, which a later build may add (API §9, versions §2). A firing's work is written whole or not at all.
 ///
-/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a completed run with no `output`; a cancelled run with no `ended_at`; a running run whose `key` is empty, one of the edition 2, one with no edition, and one with a label whose name is not a label's; a succeeded firing with no `ports`; a cancelled firing with no `ended_at`; a running firing with its `attempts` taken out; and an attempt that names its worker with its `handed_out_at` taken out, and one with its `ready_at` taken out. Then, one at a time, a running run with an `ended_at`, and with an `output`; a completed run with an `error`; a cancelled run with an `output`, and with an `error`; a pending run with an `ended_at`, and one with an edition; a pending firing with a `started_at`; a skipped firing with an `error`; a cancelled firing with `ports`, and with an `error`; a job that is open with a timer's `name`, and a timer with a job's `handed_out`; a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one.
+/// Scenario: parts that the types write are planted with one fault at a time and validated against their definitions: a completed run with no `output`; a cancelled run with no `ended_at`; a running run whose `key` is empty, one with no edition, and one with a label whose name is not a label's; a succeeded firing with no `ports`; a cancelled firing with no `ended_at`; a running firing with its `attempts` taken out; and an attempt that names its worker with its `handed_out_at` taken out, and one with its `ready_at` taken out. Then, one at a time, a running run with an `ended_at`, and with an `output`; a completed run with an `error`; a cancelled run with an `output`, and with an `error`; a pending run with an `ended_at`, and one with an edition; a pending firing with a `started_at`; a skipped firing with an `error`; a cancelled firing with `ports`, and with an `error`; a job that is open with a timer's `name`, and a timer with a job's `handed_out`; a running run with a member that no case holds, and a succeeded firing whose first attempt's failure holds one; and a running run of the edition 2.
 ///
 /// Expected behavior:
 /// - each planted part has a complaint;
-/// - each part with a member that its case does not hold has none.
+/// - each part with a member that its case does not hold, and the run of a later edition, has none.
 #[test]
 fn a_part_lacking_what_its_case_requires_is_refused_and_a_member_more_is_read_past() {
     let running = written(&values::running_run());
@@ -77,7 +77,6 @@ fn a_part_lacking_what_its_case_requires_is_refused_and_a_member_more_is_read_pa
         ("Run", with(&completed, "", "output", None)),
         ("Run", with(&cancelled, "", "ended_at", None)),
         ("Run", with(&running, "", "key", Some(json!("")))),
-        ("Run", with(&running, "", "edition", Some(json!(2)))),
         ("Run", with(&running, "", "edition", None)),
         (
             "Run",
@@ -117,6 +116,7 @@ fn a_part_lacking_what_its_case_requires_is_refused_and_a_member_more_is_read_pa
         ("Open", with(&open(1), "", "handed_out", Some(json!(false)))),
         ("Run", with(&running, "", "later", Some(json!(1)))),
         ("Firing", failure_past),
+        ("Run", with(&running, "", "edition", Some(json!(2)))),
     ];
     for (definition, unknown) in read_past {
         assert_eq!(

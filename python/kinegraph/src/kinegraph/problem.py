@@ -164,8 +164,16 @@ class Violation(Model):
     """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1)."""
     expected: str
     """What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."""
-    found: Found
+    found: Found | str
     """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
+
+
+class DeploymentRefusalLater(Model):
+    """Of a case that a later build adds: the members that every case holds."""
+
+    reasons: Annotated[list[JsonValue], Field(min_length=1)]
+    stage: str
+    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
 
 
 class Finding(Model):
@@ -210,6 +218,14 @@ class DeploymentPlaceholder(Model):
         Field(max_length=1, min_length=1),
     ]
     """The workflow that the document names: the schema states exactly one, and the writer keeps it."""
+
+
+class DeploymentAloneReasonLater(Model):
+    """Of a case that a later build adds: the members that every case holds."""
+
+    reason: str
+    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
+    workflows: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]]
 
 
 class DeploymentCalleeNotLive(Model):
@@ -267,6 +283,14 @@ class DeploymentSlugTwice(Model):
     """The workflows that the reason is about: the schema states at least one, and the writer keeps it."""
 
 
+class DeploymentTogetherReasonLater(Model):
+    """Of a case that a later build adds: the members that every case holds."""
+
+    reason: str
+    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
+    workflows: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]]
+
+
 class SenderUnprovenDetails(Model):
     """The details of `sender_unproven`."""
 
@@ -296,23 +320,23 @@ class Problem(Model):
 class CredentialRefusedDetails(Model):
     """The details of `credential_refused`."""
 
-    check: Check
+    check: Check | str
     """The check that the credential fails. Nothing is said of what was expected, nor of what the credential holds."""
 
 
 class ForbiddenDetails(Model):
     """The details of `forbidden`."""
 
-    permission: Permission
+    permission: Permission | str
     """The permission that the request needs."""
-    role: Role | None = None
+    role: Role | str | None = None
     """The principal's role in the space. Where a route names no space, it is there only where the credential is for every space."""
 
 
 class StartRefusal(Model):
     """Why a start was refused: the step that refused it, by the name that starts §2 gives the step, and the violation where there is one (types §2.5). A start that is refused makes no run."""
 
-    step: StartStep
+    step: StartStep | str
     """The step that refused the start."""
     violation: Violation | None = None
     """The violation of the value that the step judged, where it does not pass its schema or a value's bound (types §2.5, bounds §1). It is left out where there is none, as where no workflow of the name is live."""
@@ -321,7 +345,10 @@ class StartRefusal(Model):
 class DeploymentAloneRefusal(Model):
     """Refused at the second stage, `alone`: each document alone, which the check reads beside the manifests."""
 
-    reasons: Annotated[list[DeploymentDocumentRefused | DeploymentPlaceholder], Field(min_length=1)]
+    reasons: Annotated[
+        list[DeploymentDocumentRefused | DeploymentPlaceholder | DeploymentAloneReasonLater],
+        Field(min_length=1),
+    ]
     """Every reason that the stage found."""
     stage: Literal["alone"]
 
@@ -336,6 +363,7 @@ class DeploymentTogetherRefusal(Model):
             | DeploymentCallPortCap
             | DeploymentCallCycle
             | DeploymentSlugTwice
+            | DeploymentTogetherReasonLater
         ],
         Field(min_length=1),
     ]
@@ -403,6 +431,14 @@ class DeploymentManifestRefused(Model):
     """One of the check's findings of the manifest."""
 
 
+class DeploymentGivenReasonLater(Model):
+    """Of a case that a later build adds: the members that every case holds."""
+
+    reason: str
+    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
+    workflows: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]]
+
+
 class MalformedDetails(Model):
     """The details of `malformed`, said as a violation says them (types §2.5). They never hold the value."""
 
@@ -410,7 +446,7 @@ class MalformedDetails(Model):
     """A JSON Pointer (RFC 6901) to the position in the body, empty where the whole body is meant."""
     expected: str
     """What the route takes there."""
-    found: Found | Literal["not JSON"]
+    found: Found | str | Literal["not JSON"]
     """The kind of value that is there, or `not JSON` where the body is not JSON."""
 
 
@@ -423,6 +459,7 @@ class DeploymentGivenRefusal(Model):
             | DeploymentDigestUnknown
             | DeploymentManifestUnasked
             | DeploymentManifestRefused
+            | DeploymentGivenReasonLater
         ],
         Field(min_length=1),
     ]
@@ -431,7 +468,17 @@ class DeploymentGivenRefusal(Model):
 
 
 class DeploymentRefusal(
-    RootModel[DeploymentGivenRefusal | DeploymentAloneRefusal | DeploymentTogetherRefusal]
+    RootModel[
+        DeploymentGivenRefusal
+        | DeploymentAloneRefusal
+        | DeploymentTogetherRefusal
+        | DeploymentRefusalLater
+    ]
 ):
-    root: DeploymentGivenRefusal | DeploymentAloneRefusal | DeploymentTogetherRefusal
+    root: (
+        DeploymentGivenRefusal
+        | DeploymentAloneRefusal
+        | DeploymentTogetherRefusal
+        | DeploymentRefusalLater
+    )
     """A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, of every stage, since the page says it of every refusal, and the writer keeps it."""

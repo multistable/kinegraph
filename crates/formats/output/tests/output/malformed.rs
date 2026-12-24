@@ -26,14 +26,14 @@ fn cases() -> Vec<MalformedFound> {
     kinds.chain([MalformedFound::NotJson]).collect()
 }
 
-/// Each case of what `malformed` finds is written as its word, which the published definition takes, and a text that is none of the eight is not taken.
+/// Each case of what `malformed` finds is written as its word, which the published definition takes; a text that is none of the eight is taken as a kind that a later build adds, since no page calls the kinds closed (versions §2), and a value that is no text is not taken.
 ///
-/// Scenario: each of the eight cases is written as JSON and validated against the definition `MalformedFound` of the problem's schema, read alone; then the texts `a text` and `not json` are validated against it.
+/// Scenario: each of the eight cases is written as JSON and validated against the definition `MalformedFound` of the problem's schema, read alone; then the texts `a text` and `not json`, and the values `1` and `null`, are validated against it.
 ///
 /// Expected behavior:
 /// - a kind is written as `Found`'s own word, and a body that is not JSON as `not JSON`, the case's constant, each case named by a match that a case added would fail to build;
-/// - each of the eight passes the definition;
-/// - each of the two other texts does not.
+/// - each of the eight passes the definition, and so does each of the two other texts;
+/// - neither value that is no text does.
 #[test]
 fn each_case_is_written_as_the_published_definition_takes_it() {
     let words: Vec<Value> = cases().iter().map(written).collect();
@@ -51,20 +51,25 @@ fn each_case_is_written_as_the_published_definition_takes_it() {
             "{word}"
         );
     }
-    for other in [json!("a text"), json!("not json")] {
+    for later in [json!("a text"), json!("not json")] {
+        let complaints = complaints_of_at(SCHEMA, "MalformedFound", &later).unwrap();
+
+        assert!(complaints.is_empty(), "{later}");
+    }
+    for other in [json!(1), Value::Null] {
         let complaints = complaints_of_at(SCHEMA, "MalformedFound", &other).unwrap();
 
         assert!(!complaints.is_empty(), "{other}");
     }
 }
 
-/// The definition of what `malformed` finds is `Found`'s seven words and the one text of a body that is not JSON, and the details' `found` is that definition.
+/// The definition of what `malformed` finds is `Found`'s seven words, or a later one, and the one text of a body that is not JSON, and the details' `found` is that definition.
 ///
 /// Scenario: the problem's schema that the crate generates is read: `MalformedDetails`' `found`, the definition `MalformedFound`, and the definition `Found` that it refers to.
 ///
 /// Expected behavior:
 /// - `found` refers to `MalformedFound`;
-/// - `MalformedFound` is any of two members: a reference to `Found`, and a string whose one value is the case's constant;
+/// - `MalformedFound` is any of two members: a reference to `Found` or a later word, and a string whose one value is the case's constant;
 /// - the words of `Found`'s definition are those that the seven kinds write.
 #[test]
 fn the_definition_states_founds_seven_words_and_not_json() {
@@ -83,7 +88,8 @@ fn the_definition_states_founds_seven_words_and_not_json() {
         json!("#/$defs/MalformedFound")
     );
     assert_eq!(members.len(), 2);
-    assert_eq!(members[0]["$ref"], json!("#/$defs/Found"));
+    assert_eq!(members[0]["anyOf"][0]["$ref"], json!("#/$defs/Found"));
+    assert_eq!(members[0]["anyOf"][1]["type"], json!("string"));
     assert_eq!(
         (&members[1]["type"], &members[1]["const"]),
         (&json!("string"), &json!(MalformedFound::NOT_JSON))
