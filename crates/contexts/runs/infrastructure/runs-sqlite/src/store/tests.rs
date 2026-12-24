@@ -298,3 +298,57 @@ fn what_the_reads_cannot_read_back_is_unreadable() {
         [Err(NotRead::Unreadable); 4]
     );
 }
+
+/// A `started` is read back where its text nests as deep as [`nesting::DEEPEST`] and holds one occurrence alone, and is unreadable otherwise.
+///
+/// Scenario: on the run `a`, one at a time and then put back, its `started` is written as the occurrence of its start with an input of lists, each in the next, around the number 1: one list fewer than `nesting::DEEPEST`, so that the text nests `nesting::DEEPEST` deep; and `nesting::DEEPEST` lists, so that it nests one level more. Then as the kept text followed by a space and the same text again, and as the kept text followed by `x`. Each time, the run's first occurrence is read.
+///
+/// Expected behavior:
+/// - the text that nests `nesting::DEEPEST` deep is read back as the start's own occurrence, with the instant of its start;
+/// - the text that nests one level more, the two occurrences, and the occurrence followed by `x` are each answered as unreadable.
+#[test]
+fn a_started_nested_past_the_deepest_or_followed_by_more_is_unreadable() {
+    let mut connection = with_a();
+    let (space, run) = (shop(), a());
+    let nested = |lists: usize| {
+        let mut start = started("a", Some("order-42"));
+        start.started.input =
+            (0..lists).fold(serde_json::json!(1), |inner, _| serde_json::json!([inner]));
+        let text = serde_json::to_string(&Occurrence::Started(start.started.clone())).unwrap();
+        (text, start)
+    };
+    let (deepest, start) = nested(nesting::DEEPEST - 1);
+    let (past, _) = nested(nesting::DEEPEST);
+    let kept: String = connection
+        .query_row("SELECT started FROM runs_started", [], |row| row.get(0))
+        .unwrap();
+    let mut answer = |planted: &str| {
+        let writing = write(&mut connection).unwrap();
+        writing
+            .execute("UPDATE runs_started SET started = ?1", [planted])
+            .unwrap();
+        let answer = first_occurrence(&writing, &space, &run);
+        drop(writing);
+        answer
+    };
+
+    assert_eq!(
+        [
+            nesting::past(deepest.as_bytes(), nesting::DEEPEST).is_none(),
+            nesting::past(past.as_bytes(), nesting::DEEPEST).is_some(),
+        ],
+        [true, true]
+    );
+    assert_eq!(
+        answer(&deepest),
+        Ok(Some((Occurrence::Started(start.started), start.at)))
+    );
+    assert_eq!(
+        [
+            answer(&past).map(|_| ()),
+            answer(&format!("{kept} {kept}")).map(|_| ()),
+            answer(&format!("{kept}x")).map(|_| ()),
+        ],
+        [Err(NotRead::Unreadable); 3]
+    );
+}
