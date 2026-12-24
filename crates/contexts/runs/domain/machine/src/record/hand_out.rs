@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The record after an attempt is handed out (record §1, §2.3), which the local runner writes in the hand-out's own transaction (local §4). A hand-out is no step: the machine does not take it, and the record alone says it.
 
-use runs::record::{Attempt, Firing, Open, Record, Worker};
+use runs::record::{Open, Record, Worker};
 use runs::{AttemptKey, Instant, JobKey};
 
 use super::run::handed_out;
@@ -24,7 +24,7 @@ pub fn record_handed_out(
     let open = &before.run.open;
     let Some(newest) = (after.firings.iter_mut()).find_map(|firing| {
         let job = job_key(&before.run.run, &firing.node, &firing.tag);
-        let waits = newest(firing).is_some_and(|newest| {
+        let waits = firing.newest().is_some_and(|newest| {
             attempt_key(&job, newest.attempt) == *attempt
                 && newest.ended_at.is_none()
                 && newest.handed_out_at.is_none()
@@ -56,11 +56,6 @@ pub fn record_handed_out(
     after.run.changed = next;
     after.number = next;
     after
-}
-
-/// Returns the newest attempt that `firing` holds, where it holds one.
-fn newest(firing: &Firing) -> Option<&Attempt> {
-    firing.work.as_ref()?.attempts.last()
 }
 
 /// Returns whether `open`, what a run waits for, holds the job `job`.

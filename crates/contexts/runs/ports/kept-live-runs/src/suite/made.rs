@@ -6,9 +6,10 @@ use std::time::Duration;
 
 use access::Space;
 use check::Graph;
-use graphs::Name;
+use graphs::{EngineErrorType, Name};
 use kept_runs::KeptStart;
 use machine::{Seen, apply, judge_start, record_after, record_at_start, root_tag, timer_key};
+use runner::Case;
 use runs::record::{PartText, Record, RecordWrite, Worker};
 use runs::{
     Attempt, AttemptKey, Command, Error, Failure, Instant, Labels, Occurrence, RunId, Settled,
@@ -51,7 +52,7 @@ pub(super) struct Made {
     pub(super) refunded: Settled,
     /// A worker's refund that failed as `shop.busy`, retryable, as the fixture's case `thin_retried` settles its first attempt.
     pub(super) busy: Settled,
-    /// The engine's failure of an attempt that was handed out to no worker in time, `attempt.no_worker`.
+    /// The engine's failure of an attempt that no worker was handed in its `timeout_seconds`, `attempt.no_worker`.
     pub(super) no_worker: Settled,
     /// The worker that the suite hands an attempt out to, where it hands one out to a worker.
     pub(super) worker: Worker,
@@ -73,14 +74,19 @@ impl Made {
         let cases = runner::cases();
         let case = |name: &str| cases.iter().find(|case| case.name == name);
         let (thin_big, two_waits) = (case("thin_big")?, case("two_waits")?);
+        let both = Case {
+            name: "both",
+            document: BOTH,
+            ..thin_big.clone()
+        };
         let busy = case("thin_retried")?.settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?;
         let refunded = thin_big
             .settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?
             .clone();
         let no_worker = runs::Made::new(Failure {
             error: Error {
-                error_type: graphs::ErrorType("attempt.no_worker".to_owned()),
-                message: "The attempt was handed out to no worker in time.".to_owned(),
+                error_type: EngineErrorType::AttemptNoWorker.error_type(),
+                message: "No worker was handed the attempt in its `timeout_seconds`.".to_owned(),
                 details: None,
             },
             retryable: true,
@@ -89,15 +95,15 @@ impl Made {
         .ok()?;
         Some(Self {
             thin: Walked {
-                graph: graph(thin_big.document, thin_big.manifests)?,
+                graph: thin_big.graph()?,
                 event: thin_big.event.clone(),
             },
             two_waits: Walked {
-                graph: graph(two_waits.document, two_waits.manifests)?,
+                graph: two_waits.graph()?,
                 event: two_waits.event.clone(),
             },
             both: Walked {
-                graph: graph(BOTH, thin_big.manifests)?,
+                graph: both.graph()?,
                 event: json!({}),
             },
             refunded,
@@ -116,13 +122,6 @@ impl Made {
         self.first
             .later_by(Duration::from_secs(day * 86_400 + seconds))
     }
-}
-
-/// Returns the graph that the check makes of `document`, beside a lock file of `manifests`; none where it refuses either.
-fn graph(document: &str, manifests: &[&str]) -> Option<Graph> {
-    let lock = format!(r#"{{"lock": 1, "kinds": [{}]}}"#, manifests.join(", "));
-    let lock = check::check_lock_file(&check::parse(&lock, None).ok()?).ok()?;
-    check::check(&check::parse(document, None).ok()?, &lock).ok()
 }
 
 /// A run as the suite walks it, as a runner would: what its store was asked to record, the occurrences that were taken, the machine's state after the last step, and the record of the last write that the store kept.
@@ -255,7 +254,7 @@ impl<'a> Walk<'a> {
     }
 
     /// Notes that the store kept `stepped`.
-    pub(super) fn took(&mut self, stepped: Stepped) {
+    pub(super) fn stepped(&mut self, stepped: Stepped) {
         for command in &stepped.commands {
             match command {
                 Command::Run(attempt) => self.attempts.push(attempt.clone()),
@@ -268,7 +267,7 @@ impl<'a> Walk<'a> {
         self.taken += 1;
     }
 
-    /// Returns the hand-out of the attempt that the step asked for at `node`, at `at`, to `worker` where one takes it, with the record after it; none where the run has no such attempt or the machine's record does not change.
+    /// Returns the hand-out of the attempt that the step asked for at `node`, at `at`, to `worker` where one is handed it, with the record after it; none where the run has no such attempt or the machine's record does not change.
     pub(super) fn hand_out(
         &self,
         node: &str,
@@ -286,7 +285,7 @@ impl<'a> Walk<'a> {
         StepWrite::new(step.taken(), &stepped.commands, &before, &after)
     }
 
-    /// Returns the hand-out of the attempt that the step asked for at `node`, at `at`, to `worker` where one takes it, made from the record above the run's: its number, and each part's `changed`, one greater.
+    /// Returns the hand-out of the attempt that the step asked for at `node`, at `at`, to `worker` where one is handed it, made from the record above the run's: its number, and each part's `changed`, one greater.
     pub(super) fn raised_hand_out(
         &self,
         node: &str,
@@ -351,31 +350,25 @@ impl<'a> Walk<'a> {
     /// Returns the record as `KeptRuns::parts` gives it whole: its parts in the order of their kinds, then of their places, then of their names.
     pub(super) fn parts(&self) -> kept_runs::KeptParts {
         let mut parts = self.record.parts();
-        parts.sort_by(|one, other| {
-            (one.kind.as_str(), &one.place, &one.name).cmp(&(
-                other.kind.as_str(),
-                &other.place,
-                &other.name,
-            ))
-        });
+        parts.sort_by(|one, other| one.order().cmp(&other.order()));
         kept_runs::KeptParts {
             number: self.record.number,
             parts,
         }
     }
 
-    /// Returns the attempt at `node` as the store keeps it, handed out at `handed_out_at`, ended or not, with its text where the run is live.
+    /// Returns the attempt at `node` as the store keeps it, handed out at `handed_out_at`, ended or not as `stands` says, with its text where the run is live.
     pub(super) fn kept_attempt(
         &self,
         node: &str,
         handed_out_at: Option<Instant>,
-        ended: Ended,
+        stands: AttemptStands,
     ) -> Option<KeptAttempt> {
         let attempt = self.attempt(node)?;
-        let (ended, attempt) = match ended {
-            Ended::Open => (false, Some(attempt.clone())),
-            Ended::Attempt => (true, Some(attempt.clone())),
-            Ended::Run => (true, None),
+        let (ended, attempt) = match stands {
+            AttemptStands::Open => (false, Some(attempt.clone())),
+            AttemptStands::Ended => (true, Some(attempt.clone())),
+            AttemptStands::RunEnded => (true, None),
         };
         Some(KeptAttempt {
             run: self.run.clone(),
@@ -405,13 +398,13 @@ impl<'a> Walk<'a> {
 
 /// How far an attempt has ended, as the store keeps it.
 #[derive(Clone, Copy)]
-pub(super) enum Ended {
+pub(super) enum AttemptStands {
     /// It is open.
     Open,
     /// It has ended, and its run is live.
-    Attempt,
+    Ended,
     /// Its run has ended.
-    Run,
+    RunEnded,
 }
 
 /// Returns a step that takes `taken` in place of the occurrence that `step` takes, with its writes and its record's.

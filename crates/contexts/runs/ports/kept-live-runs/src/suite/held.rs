@@ -56,7 +56,7 @@ impl Refusal for NotHandedOut {
         match self {
             Self::Unavailable => Some(Broken::Unavailable(clause)),
             Self::Unreadable => Some(Broken::Unreadable(clause)),
-            Self::Ended | Self::NotReady | Self::Moved => None,
+            Self::Ended | Self::NotWaiting | Self::Moved => None,
         }
     }
 }

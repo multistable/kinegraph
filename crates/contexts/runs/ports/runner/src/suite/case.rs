@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
+use check::Graph;
 use graphs::Name;
 use runs::Settled;
 use serde_json::Value;
@@ -34,5 +35,13 @@ impl Case {
         let settlements = self.settlements.get(node)?;
         let place = usize::try_from(attempt.get() - 1).unwrap_or(usize::MAX);
         settlements.get(place).or_else(|| settlements.last())
+    }
+
+    /// Returns the graph that the check makes of the case's document, beside a lock file that holds its manifests; none where the check refuses either.
+    #[must_use]
+    pub fn graph(&self) -> Option<Graph> {
+        let lock = format!(r#"{{"lock": 1, "kinds": [{}]}}"#, self.manifests.join(", "));
+        let lock = check::check_lock_file(&check::parse(&lock, None).ok()?).ok()?;
+        check::check(&check::parse(self.document, None).ok()?, &lock).ok()
     }
 }

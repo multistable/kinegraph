@@ -13,7 +13,7 @@ use proptest::test_runner::{TestCaseError, TestRunner};
 use runs::record::{Firing, Open, Phase, Record, Status};
 use runs::{Instant, State, Tag};
 use serde_json::{Value, json};
-use writes::{Write, find, newest, seen, writes};
+use writes::{Write, newest, seen, writes};
 
 /// Returns the phase that a record holds, without what it holds.
 const fn phase(phase: &Phase) -> runs::Phase {
@@ -306,7 +306,7 @@ fn numbered(before: &Record, after: &Record) -> Result<(), TestCaseError> {
         prop_assert_eq!(&after.run, &before.run);
     }
     for firing in &after.firings {
-        let was = find(&before.firings, &firing.node, &firing.tag);
+        let was = before.firing(&firing.node, &firing.tag);
         if at_number(firing.changed) {
             let unchanged = was.is_some_and(|was| {
                 Firing {
@@ -393,7 +393,7 @@ fn what_a_record_wrote_of_a_token_a_start_or_an_ended_attempt_never_changes() {
                 let after = &write.after;
                 proptest::prop_assert!(after.tokens.starts_with(&before.tokens));
                 for was in &before.firings {
-                    let now = find(&after.firings, &was.node, &was.tag);
+                    let now = after.firing(&was.node, &was.tag);
                     let now = now.map(|firing| (&firing.phase, &firing.work));
                     proptest::prop_assert!(now.is_some());
                     let Some((phase_after, work_after)) = now else {

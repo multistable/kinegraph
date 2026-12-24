@@ -25,13 +25,11 @@ fn thin() -> Graph {
     let case = (runner::cases().into_iter())
         .find(|case| case.name == "thin_big")
         .unwrap();
-    let lock = format!(r#"{{"lock": 1, "kinds": [{}]}}"#, case.manifests.join(", "));
-    let lock = check::check_lock_file(&check::parse(&lock, None).unwrap()).unwrap();
-    check::check(&check::parse(case.document, None).unwrap(), &lock).unwrap()
+    case.graph().unwrap()
 }
 
 /// A run of the thin workflow of an order of 500 cents, as its start wrote its record, and as its first step left it.
-struct Walked {
+struct FirstStep {
     /// The record that the start wrote, numbered 1.
     before: Record,
     /// The record after the first step, numbered 2, whose job `refund` is open.
@@ -41,7 +39,7 @@ struct Walked {
 }
 
 /// Returns the run `run` of `graph`, started and stepped once at [`at`].
-fn walked(graph: &Graph, run: &str) -> Walked {
+fn first_step(graph: &Graph, run: &str) -> FirstStep {
     let event = serde_json::json!({"order_id": "o1", "cents": 500});
     let started = judge_start(
         graph,
@@ -55,7 +53,7 @@ fn walked(graph: &Graph, run: &str) -> Walked {
     let started = Occurrence::Started(started);
     let step = apply(graph, graph.digest(), None, &started, at()).unwrap();
     let after = record_after(&before, graph, &started, at(), &step, &seen(graph));
-    Walked {
+    FirstStep {
         before,
         after,
         step,
@@ -73,7 +71,7 @@ fn seen(graph: &Graph) -> Seen {
 }
 
 /// Returns the step that takes the settlement of `run`'s first attempt that the runners' case `thin_retried` gives, a failure that is retried, a second after [`at`], and the record after it, in which the job is still open and its newest attempt is the retry.
-fn retried(graph: &Graph, run: &Walked) -> (Step, Record) {
+fn retried(graph: &Graph, run: &FirstStep) -> (Step, Record) {
     let ours = asked(&run.step);
     let case = (runner::cases().into_iter())
         .find(|case| case.name == "thin_retried")
@@ -177,7 +175,7 @@ fn completed(record: &Record) -> Record {
 #[test]
 fn a_write_that_changes_nothing_or_is_the_next_is_made() {
     let graph = thin();
-    let run = walked(&graph, "r1");
+    let run = first_step(&graph, "r1");
     let afters = [run.before.clone(), run.after.clone(), completed(&run.after)];
 
     for after in afters {
@@ -203,11 +201,11 @@ fn a_write_that_changes_nothing_or_is_the_next_is_made() {
 #[test]
 fn a_write_that_is_not_the_next_after_its_record_is_refused() {
     let graph = thin();
-    let run = walked(&graph, "r1");
+    let run = first_step(&graph, "r1");
     let mut changed_past = run.after.clone();
     changed_past.run.changed = NonZeroU64::new(3).unwrap();
     let afters = [
-        walked(&graph, "r2").after,
+        first_step(&graph, "r2").after,
         numbered(&run.before, 2),
         numbered(&run.after, 3),
         changed_past,
@@ -233,7 +231,7 @@ fn a_write_that_is_not_the_next_after_its_record_is_refused() {
 #[test]
 fn a_step_writes_what_its_commands_ask_for_open() {
     let graph = thin();
-    let run = walked(&graph, "r1");
+    let run = first_step(&graph, "r1");
     let (commands, with_set) = (&run.step.commands, timed(&run.after));
     let set = [&commands[..], &[set_timer()]].concat();
     let mut ended = completed(&run.after);
@@ -274,7 +272,7 @@ fn a_step_writes_what_its_commands_ask_for_open() {
 #[test]
 fn a_step_whose_write_or_attempt_is_not_its_record_s_is_refused() {
     let graph = thin();
-    let (run, other) = (walked(&graph, "r1"), walked(&graph, "r2"));
+    let (run, other) = (first_step(&graph, "r1"), first_step(&graph, "r2"));
     let commands = &run.step.commands;
     let ours = asked(&run.step);
     let second = NonZeroU32::new(2).unwrap();
@@ -337,7 +335,7 @@ fn a_step_whose_write_or_attempt_is_not_its_record_s_is_refused() {
 #[test]
 fn a_step_whose_writes_are_not_those_open_after_it_is_refused() {
     let graph = thin();
-    let run = walked(&graph, "r1");
+    let run = first_step(&graph, "r1");
     let commands = &run.step.commands;
     let set = [&commands[..], &[set_timer()]].concat();
     let mut closed = run.after.clone();
@@ -393,7 +391,7 @@ fn a_step_whose_writes_are_not_those_open_after_it_is_refused() {
 #[test]
 fn a_hand_out_is_made_only_of_an_attempt_that_may_be_handed_out() {
     let graph = thin();
-    let run = walked(&graph, "r1");
+    let run = first_step(&graph, "r1");
     let key = asked(&run.step).key;
     let worker = Worker {
         name: "w1".to_owned(),

@@ -5,7 +5,7 @@ use access::Space;
 use kept_runs::KeptRuns;
 
 use super::held::{answers, built, read, same};
-use super::made::{Ended, Made, Walk, unknown_attempt, unknown_timer};
+use super::made::{AttemptStands, Made, Walk, unknown_attempt, unknown_timer};
 use super::{Broken, Clause, fires, live_of, settles, started, stepped, timers_of};
 use crate::{KeptLiveRuns, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences};
 
@@ -34,7 +34,7 @@ pub(super) async fn ended<A: KeptRuns + KeptLiveRuns>(
     .await?;
     let (end, last) = built(walk.next_step(), clause)?;
     answers(adapter.step(space, &end).await, &Ok(()), clause)?;
-    walk.took(last);
+    walk.stepped(last);
     after_the_end(adapter, &walk, (&end, &hand_out), made).await?;
     unhanded_ended(adapter, space, made).await?;
     waits_ended(adapter, space, made).await
@@ -118,7 +118,7 @@ async fn after_the_end<A: KeptRuns + KeptLiveRuns>(
     let at = made.at(11, 0);
     same(
         &kept,
-        &walk.kept_attempt("refund", Some(at), Ended::Run),
+        &walk.kept_attempt("refund", Some(at), AttemptStands::RunEnded),
         clause,
     )
 }

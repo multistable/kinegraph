@@ -288,7 +288,7 @@ impl KeptLiveRuns for Keeping {
             run,
         };
         let answer = match runs.get_mut(&(space.clone(), run.clone())) {
-            None => Err(NotHandedOut::NotReady),
+            None => Err(NotHandedOut::NotWaiting),
             Some(row) => self.handed(place, row, hand_out),
         };
         ready(answer)

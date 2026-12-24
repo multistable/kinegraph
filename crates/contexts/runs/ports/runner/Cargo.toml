@@ -13,17 +13,18 @@ publish.workspace = true
 workspace = true
 
 # `access` gives a space's name; `runs` a run's id, what a runner is asked and what it
-# writes; `graphs` a node's name and an error's type. The suite's cases hold their
-# events, their results and the payloads that they expect as `serde_json`'s values.
+# writes; `graphs` a node's name and an error's type; `check` the graph that a case's
+# document and manifests make. The suite's cases hold their events, their results and
+# the payloads that they expect as `serde_json`'s values.
 [dependencies]
 access.workspace = true
+check.workspace = true
 graphs.workspace = true
 runs.workspace = true
 serde_json.workspace = true
 
 # `at-once` runs the suite in the port's tests, with no runtime, over a driver that
-# `check` and `machine` make: the machine's own steps, with no runner around them.
+# `machine` makes: the machine's own steps, with no runner around them.
 [dev-dependencies]
 at-once.workspace = true
-check.workspace = true
 machine.workspace = true
