@@ -5,9 +5,12 @@
 //
 //     KINEGRAPH="$PWD/target/debug/kinegraph" pnpm --dir ui --recursive run test:program
 //
-// The test starts a server of that program. Where `KINEGRAPH_URL` is set, it starts none and loads the page from that address, such as a server in a cluster.
+// The test starts a server of that program, in development, in an empty folder of its own, where the server makes its store, and which is removed once the tests end. Where `KINEGRAPH_URL` is set, it starts none and loads the page from that address, such as a server in a cluster.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 import { type Browser, chromium, type Page, type Route } from "playwright-core";
@@ -19,12 +22,15 @@ if (program === undefined) {
 }
 
 let server: ChildProcess | undefined;
+let folder: string | undefined;
 let url = process.env["KINEGRAPH_URL"] ?? "";
 let browser: Browser;
 
 beforeAll(async () => {
   if (url === "") {
+    folder = mkdtempSync(join(tmpdir(), "kinegraph-"));
     const started = spawn(program, ["serve", "--listen", "127.0.0.1:0"], {
+      cwd: folder,
       stdio: ["ignore", "pipe", "inherit"],
     });
     server = started;
@@ -35,7 +41,14 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
-  server?.kill("SIGINT");
+  if (server !== undefined && server.exitCode === null) {
+    const ended = once(server, "exit");
+    server.kill("SIGINT");
+    await ended;
+  }
+  if (folder !== undefined) {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 /** Returns the address that the server gives in the line that it prints once it is ready. */
