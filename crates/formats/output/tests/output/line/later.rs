@@ -121,10 +121,10 @@ fn a_later_rehearsal_passes_the_schema() {
 
 /// What the page calls closed stays closed in the line's schema: a code, a value of `answers`, the code that a reason of this build's table has, and the line's version (command line §3 items 3 and 4).
 ///
-/// Scenario: a line that carries a `forbidden` problem is given, one at a time, an eighth code `teapot`, a third value of `answers` `nobody`, another of the seven codes than its reason's, and `format_version` 2.
+/// Scenario: a line that carries a `forbidden` problem is given, one at a time, an eighth code `teapot`, a third value of `answers` `nobody`, another of the seven codes than its reason's, and `format_version` 2; then the same line with a reason `later_reason`, which this build does not know, is given the eighth code and the third value of `answers`, since only such a reason leaves the code and `answers` to their closed sets.
 ///
 /// Expected behavior:
-/// - the line as it is written passes;
+/// - the line as it is written passes, and so does the one of a later reason;
 /// - each planted line fails.
 #[test]
 fn what_the_page_calls_closed_stays_closed() {
@@ -134,15 +134,19 @@ fn what_the_page_calls_closed_stays_closed() {
     } else {
         "refused"
     };
+    let later = with(&line, "/error", "reason", Some(json!("later_reason")));
 
     let planted = [
         with(&line, "/error", "code", Some(json!("teapot"))),
         with(&line, "/error", "answers", Some(json!("nobody"))),
         with(&line, "/error", "code", Some(json!(other))),
         with(&line, "", "format_version", Some(json!(2))),
+        with(&later, "/error", "code", Some(json!("teapot"))),
+        with(&later, "/error", "answers", Some(json!("nobody"))),
     ];
 
     assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()));
+    assert_eq!(complaints_at(SCHEMA, &later), Ok(Vec::new()));
     for line in planted {
         assert_ne!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
