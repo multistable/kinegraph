@@ -263,7 +263,7 @@
     {
       "rule": "no_source",
       "title": "A read names no source.",
-      "fix": "Start each read at the key of a source, naming after `steps` a node's id and then one of its fields, and call a function at the whole of what the expression is given by its own name, with its arguments, as the document page states.",
+      "fix": "Start each read at the key of a source, naming after `steps` a node's id and then `output`, `successful`, `skipped`, `upstream_failed` or `error`; write no `%` as a step; and call a function at the whole of what the expression is given by its own name, with its arguments, as the document page states.",
       "example": {
         "given": {
           "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"next\", \"kind\": \"transform@1\", \"with\": {\"value\": {\"$expr\": \"$\"}}}], \"edges\": [{\"from\": \"start\", \"to\": \"next\"}]}"
