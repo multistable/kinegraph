@@ -40,8 +40,8 @@ const BOTH: &str = r#"{
 /// The instant from which the suite counts its own: each clause starts a day after the one before it.
 const FIRST: &str = "2026-12-23T09:00:00Z";
 
-/// What the suite runs: three graphs, the events that start them, and the settlements that it records.
-pub struct Made {
+/// The suite's kit: what it runs and records, three graphs with the events that start them, the settlements that it records, and the worker that it hands attempts out to.
+pub struct Kit {
     /// The thin workflow of the runners' fixture, which an order of 500 cents takes to one refund.
     pub thin: Walked,
     /// Two waits, of 60 and 30 seconds, after a start.
@@ -68,7 +68,7 @@ pub struct Walked {
     event: Value,
 }
 
-impl Made {
+impl Kit {
     /// Returns what the suite runs, or none where a text of its own, or of the fixture, is not what it is to be.
     #[must_use]
     pub fn new() -> Option<Self> {

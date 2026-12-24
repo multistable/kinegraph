@@ -20,7 +20,7 @@ use self::held::{answers, built, read, same};
 use self::ready::{ready, ready_of, refunds, waiting};
 use self::spaces::spaces;
 use self::steps::{moved, not_next};
-use crate::walking::{AttemptStands, Made, Walk, unknown_timer};
+use crate::walking::{AttemptStands, Kit, Walk, unknown_timer};
 use crate::{
     KeptLiveRuns, KeptTimer, LiveRun, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences,
     ReadyAttempts, Timers,
@@ -80,22 +80,22 @@ pub async fn suite<A: KeptRuns + KeptLiveRuns>(
     space: &Space,
     other: &Space,
 ) -> Result<(), Broken> {
-    let Some(made) = Made::new() else {
+    let Some(kit) = Kit::new() else {
         return Err(Broken::Unequal(Clause::Empty));
     };
-    empty(adapter, space, &made).await?;
-    start(adapter, space, &made).await?;
-    step(adapter, space, &made).await?;
-    numbers(adapter, space, &made).await?;
-    fired_once(adapter, space, &made).await?;
-    not_next(adapter, space, &made).await?;
-    moved(adapter, space, &made).await?;
-    settled_once(adapter, space, &made).await?;
-    never_handed_out(adapter, space, &made).await?;
-    ready(adapter, space, &made).await?;
-    hand_out(adapter, space, &made).await?;
-    ended(adapter, space, &made).await?;
-    spaces(adapter, space, other, &made).await
+    empty(adapter, space, &kit).await?;
+    start(adapter, space, &kit).await?;
+    step(adapter, space, &kit).await?;
+    numbers(adapter, space, &kit).await?;
+    fired_once(adapter, space, &kit).await?;
+    not_next(adapter, space, &kit).await?;
+    moved(adapter, space, &kit).await?;
+    settled_once(adapter, space, &kit).await?;
+    never_handed_out(adapter, space, &kit).await?;
+    ready(adapter, space, &kit).await?;
+    hand_out(adapter, space, &kit).await?;
+    ended(adapter, space, &kit).await?;
+    spaces(adapter, space, other, &kit).await
 }
 
 /// Starts `walk`'s run through `KeptRuns`, and holds that it was kept, at `clause`.
@@ -196,21 +196,21 @@ async fn timers_of(
 }
 
 /// Holds an empty store to [`Clause::Empty`]: nothing is read of it, and each write of a run that it does not keep is refused by its own case and keeps nothing.
-async fn empty(adapter: &impl KeptLiveRuns, space: &Space, made: &Made) -> Result<(), Broken> {
+async fn empty(adapter: &impl KeptLiveRuns, space: &Space, kit: &Kit) -> Result<(), Broken> {
     let clause = Clause::Empty;
-    let at = made.at(0, 0);
-    let mut ghost = built(Walk::start(&made.thin, space, "ghost", at), clause)?;
+    let at = kit.at(0, 0);
+    let mut ghost = built(Walk::start(&kit.thin, space, "ghost", at), clause)?;
     let (step, stepped) = built(ghost.next_step(), clause)?;
     ghost.stepped(stepped);
     let key = built(ghost.attempt("refund"), clause)?.key.clone();
     let read_all = (
         read(adapter.live().await, clause)?,
         read(adapter.occurrences(space, &ghost.run).await, clause)?,
-        read(adapter.timers(made.at(1000, 0)).await, clause)?,
+        read(adapter.timers(kit.at(1000, 0)).await, clause)?,
         read(adapter.attempt(space, &key).await, clause)?,
         read(
             adapter
-                .ready_attempts(space, &refunds(clause)?, made.at(1000, 0), MaxJobs::MOST)
+                .ready_attempts(space, &refunds(clause)?, kit.at(1000, 0), MaxJobs::MOST)
                 .await,
             clause,
         )?,
@@ -229,7 +229,7 @@ async fn empty(adapter: &impl KeptLiveRuns, space: &Space, made: &Made) -> Resul
         &Err(NotStepped::NotNext),
         clause,
     )?;
-    let settled = adapter.record_settled(space, &run, &key, &made.refunded, at);
+    let settled = adapter.record_settled(space, &run, &key, &kit.refunded, at);
     answers(settled.await, &Err(NotSettled::Unknown), clause)?;
     let never = unknown_timer();
     let fired = adapter.record_fired(space, &run, &never, at);
@@ -244,12 +244,12 @@ async fn empty(adapter: &impl KeptLiveRuns, space: &Space, made: &Made) -> Resul
 async fn start<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::Start;
-    let at = made.at(1, 0);
-    let second = built(Walk::start(&made.thin, space, "start-b", at), clause)?;
-    let first = built(Walk::start(&made.thin, space, "start-a", at), clause)?;
+    let at = kit.at(1, 0);
+    let second = built(Walk::start(&kit.thin, space, "start-b", at), clause)?;
+    let first = built(Walk::start(&kit.thin, space, "start-a", at), clause)?;
     started(adapter, &second, clause).await?;
     started(adapter, &first, clause).await?;
     let live = live_of(adapter, &[&second.run, &first.run], clause).await?;
@@ -262,11 +262,11 @@ async fn start<A: KeptRuns + KeptLiveRuns>(
 async fn step<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::Step;
-    let at = made.at(2, 0);
-    let mut thin = built(Walk::start(&made.thin, space, "step", at), clause)?;
+    let at = kit.at(2, 0);
+    let mut thin = built(Walk::start(&kit.thin, space, "step", at), clause)?;
     started(adapter, &thin, clause).await?;
     stepped(adapter, &mut thin, clause).await?;
     holds(adapter, &thin, clause).await?;
@@ -283,15 +283,15 @@ async fn step<A: KeptRuns + KeptLiveRuns>(
         clause,
     )?;
 
-    let waits = Walk::start(&made.two_waits, space, "step-waits-b", at);
+    let waits = Walk::start(&kit.two_waits, space, "step-waits-b", at);
     let mut waits = built(waits, clause)?;
-    let other = Walk::start(&made.two_waits, space, "step-waits-a", at);
+    let other = Walk::start(&kit.two_waits, space, "step-waits-a", at);
     let mut other = built(other, clause)?;
     for walk in [&mut waits, &mut other] {
         started(adapter, walk, clause).await?;
         stepped(adapter, walk, clause).await?;
     }
-    let timers = timers_of(adapter, &[&waits, &other], made.at(2, 120), clause).await?;
+    let timers = timers_of(adapter, &[&waits, &other], kit.at(2, 120), clause).await?;
     let set = [&waits, &other]
         .into_iter()
         .flat_map(|walk| ["early", "late"].map(|node| walk.kept_timer(&walk.timer(node))));
@@ -304,29 +304,29 @@ async fn step<A: KeptRuns + KeptLiveRuns>(
 async fn numbers<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::Numbers;
     let mut both = built(
-        Walk::start(&made.both, space, "numbers", made.at(3, 0)),
+        Walk::start(&kit.both, space, "numbers", kit.at(3, 0)),
         clause,
     )?;
     started(adapter, &both, clause).await?;
     stepped(adapter, &mut both, clause).await?;
-    let refund = ("refund", &made.no_worker);
-    settles(adapter, &mut both, refund, made.at(3, 1), clause).await?;
-    fires(adapter, &mut both, "pause", made.at(3, 30), clause).await?;
-    let again = ("again", &made.no_worker);
-    settles(adapter, &mut both, again, made.at(3, 31), clause).await?;
+    let refund = ("refund", &kit.no_worker);
+    settles(adapter, &mut both, refund, kit.at(3, 1), clause).await?;
+    fires(adapter, &mut both, "pause", kit.at(3, 30), clause).await?;
+    let again = ("again", &kit.no_worker);
+    settles(adapter, &mut both, again, kit.at(3, 31), clause).await?;
     holds(adapter, &both, clause).await?;
 
     let mut second = built(
-        Walk::start(&made.both, space, "numbers-2", made.at(3, 0)),
+        Walk::start(&kit.both, space, "numbers-2", kit.at(3, 0)),
         clause,
     )?;
     started(adapter, &second, clause).await?;
     stepped(adapter, &mut second, clause).await?;
-    settles(adapter, &mut second, refund, made.at(3, 1), clause).await?;
+    settles(adapter, &mut second, refund, kit.at(3, 1), clause).await?;
     holds(adapter, &second, clause).await
 }
 
@@ -334,23 +334,23 @@ async fn numbers<A: KeptRuns + KeptLiveRuns>(
 async fn fired_once<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::FiredOnce;
     let mut walk = built(
-        Walk::start(&made.two_waits, space, "fired", made.at(4, 0)),
+        Walk::start(&kit.two_waits, space, "fired", kit.at(4, 0)),
         clause,
     )?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
-    fires(adapter, &mut walk, "early", made.at(4, 30), clause).await?;
+    fires(adapter, &mut walk, "early", kit.at(4, 30), clause).await?;
     for key in [walk.timer("early"), unknown_timer()] {
-        let answer = adapter.record_fired(space, &walk.run, &key, made.at(4, 31));
+        let answer = adapter.record_fired(space, &walk.run, &key, kit.at(4, 31));
         answers(answer.await, &Err(NotFired::NotSet), clause)?;
     }
     holds(adapter, &walk, clause).await?;
     let late = built(walk.kept_timer(&walk.timer("late")), clause)?;
-    let came = timers_of(adapter, &[&walk], made.at(4, 30), clause).await?;
+    let came = timers_of(adapter, &[&walk], kit.at(4, 30), clause).await?;
     same(
         &came,
         &Timers {
@@ -359,6 +359,6 @@ async fn fired_once<A: KeptRuns + KeptLiveRuns>(
         },
         clause,
     )?;
-    let left = timers_of(adapter, &[&walk], made.at(4, 120), clause).await?;
+    let left = timers_of(adapter, &[&walk], kit.at(4, 120), clause).await?;
     same(&left.came, &vec![late], clause)
 }

@@ -8,7 +8,7 @@ use runs::{Instant, MaxJobs, RunId};
 
 use super::held::{answers, built, read, same};
 use super::{Broken, Clause, settles, started, stepped};
-use crate::walking::{Made, Walk};
+use crate::walking::{Kit, Walk};
 use crate::{KeptLiveRuns, ReadyAttempt, ReadyAttempts};
 
 /// Holds the ready read to [`Clause::Ready`], over two runs of the suite's own document and one of the thin workflow whose first attempt was retried.
@@ -17,27 +17,27 @@ use crate::{KeptLiveRuns, ReadyAttempt, ReadyAttempts};
 pub(super) async fn ready<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::Ready;
-    let (first, second, third) = (made.at(9, 0), made.at(9, 1), made.at(9, 2));
-    let mut earlier = built(Walk::start(&made.both, space, "ready-b", first), clause)?;
-    let mut later = built(Walk::start(&made.both, space, "ready-a", second), clause)?;
-    let mut retried = built(Walk::start(&made.thin, space, "ready-c", first), clause)?;
+    let (first, second, third) = (kit.at(9, 0), kit.at(9, 1), kit.at(9, 2));
+    let mut earlier = built(Walk::start(&kit.both, space, "ready-b", first), clause)?;
+    let mut later = built(Walk::start(&kit.both, space, "ready-a", second), clause)?;
+    let mut retried = built(Walk::start(&kit.thin, space, "ready-c", first), clause)?;
     for walk in [&mut earlier, &mut later, &mut retried] {
         started(adapter, walk, clause).await?;
         stepped(adapter, walk, clause).await?;
     }
-    let worker = Some(&made.worker);
+    let worker = Some(&kit.worker);
     let (hand_out, record) = built(retried.hand_out("refund", worker, first), clause)?;
     answers(adapter.hand_out(space, &hand_out).await, &Ok(()), clause)?;
     retried.handed_out(record);
-    settles(adapter, &mut retried, ("refund", &made.busy), third, clause).await?;
+    settles(adapter, &mut retried, ("refund", &kit.busy), third, clause).await?;
     stepped(adapter, &mut retried, clause).await?;
     let retry = built(retried.attempt("refund"), clause)?.not_before;
-    let no_worker = ("again", &made.no_worker);
+    let no_worker = ("again", &kit.no_worker);
     settles(adapter, &mut earlier, no_worker, third, clause).await?;
-    let ended = ended_waiting(adapter, space, made, clause).await?;
+    let ended = ended_waiting(adapter, space, kit, clause).await?;
 
     let kinds = refunds(clause)?;
     let runs = [&earlier.run, &later.run, &retried.run, &ended];
@@ -77,11 +77,11 @@ pub(super) async fn ready<A: KeptRuns + KeptLiveRuns>(
 async fn ended_waiting<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
     clause: Clause,
 ) -> Result<RunId, Broken> {
     let mut walk = built(
-        Walk::start(&made.thin, space, "ready-d", made.at(9, 3)),
+        Walk::start(&kit.thin, space, "ready-d", kit.at(9, 3)),
         clause,
     )?;
     started(adapter, &walk, clause).await?;
