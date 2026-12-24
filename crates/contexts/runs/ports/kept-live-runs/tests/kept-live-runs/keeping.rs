@@ -75,8 +75,12 @@ pub(crate) enum Fault {
     KeyDropped,
     /// It leaves a run that a step ended unmarked as ended.
     EndUnmarked,
-    /// It answers a settlement of an attempt that the run never had as unknown, though the run has ended.
+    /// It answers the engine's settlement of an attempt that the run never had as unknown, though the run has ended.
     UnknownAfterTheEnd,
+    /// It answers a worker's settlement of an attempt that was never handed out as ended, where the attempt has ended.
+    EndedBeforeUnknown,
+    /// It answers a worker's settlement of an attempt that the run never had as ended, where the run has ended.
+    EndedFirst,
     /// It reads a run's occurrences by its id alone, whatever its space.
     OneSpace,
     /// It gives the ready attempts of every space.
@@ -334,19 +338,23 @@ impl Keeping {
         (key, settled): (&AttemptKey, &Settled),
         now: Instant,
     ) -> Result<NonZeroU64, NotSettled> {
-        if self.has(Fault::UnknownAfterTheEnd) && !run.attempts.contains_key(key) {
+        let row = run.attempts.get(key);
+        let worker_s = matches!(settled, Settled::Given(_));
+        let never_handed_out = row.is_none_or(|row| row.handed_out_at.is_none());
+        let ended_first = (self.has(Fault::EndedFirst) && run.ended)
+            || (self.has(Fault::EndedBeforeUnknown) && row.is_some_and(|row| row.ended));
+        if worker_s && never_handed_out && !ended_first && !self.has(Fault::AnySettlement) {
+            return Err(NotSettled::Unknown);
+        }
+        if self.has(Fault::UnknownAfterTheEnd) && row.is_none() {
             return Err(NotSettled::Unknown);
         }
         if run.ended {
             return Err(NotSettled::Ended);
         }
-        let Some(row) = run.attempts.get(key) else {
+        let Some(row) = row else {
             return Err(NotSettled::Unknown);
         };
-        let given = matches!(settled, Settled::Given(_));
-        if given && row.handed_out_at.is_none() && !self.has(Fault::AnySettlement) {
-            return Err(NotSettled::Unknown);
-        }
         if row.ended && !self.has(Fault::SettledTwice) {
             return Err(NotSettled::Ended);
         }

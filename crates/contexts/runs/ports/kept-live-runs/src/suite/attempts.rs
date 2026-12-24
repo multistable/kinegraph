@@ -47,7 +47,7 @@ pub(super) async fn settled_once<A: KeptRuns + KeptLiveRuns>(
     )
 }
 
-/// Holds a worker's settlement of an attempt that was never handed out, the engine's after it, and settlements of an attempt that no step asked for, to [`Clause::NeverHandedOut`].
+/// Holds a worker's settlement of an attempt that was never handed out, the engine's after it, a worker's again once the attempt has ended, and settlements of an attempt that no step asked for, to [`Clause::NeverHandedOut`].
 pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
@@ -81,6 +81,8 @@ pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
         clause,
     )
     .await?;
+    let given = adapter.record_settled(space, &walk.run, &key, &made.refunded, made.at(8, 3));
+    answers(given.await, &Err(NotSettled::Unknown), clause)?;
     let never = unknown_attempt();
     for settled in [&made.refunded, &made.no_worker] {
         let answer = adapter.record_settled(space, &walk.run, &never, settled, at);

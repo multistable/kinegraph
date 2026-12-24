@@ -56,8 +56,10 @@ async fn after_the_end<A: KeptRuns + KeptLiveRuns>(
     let settled = adapter.record_settled(space, run, &key, &made.refunded, later);
     answers(settled.await, &Err(NotSettled::Ended), clause)?;
     let never_asked = unknown_attempt();
-    let unknown = adapter.record_settled(space, run, &never_asked, &made.refunded, later);
-    answers(unknown.await, &Err(NotSettled::Ended), clause)?;
+    let given = adapter.record_settled(space, run, &never_asked, &made.refunded, later);
+    answers(given.await, &Err(NotSettled::Unknown), clause)?;
+    let engine_s = adapter.record_settled(space, run, &never_asked, &made.no_worker, later);
+    answers(engine_s.await, &Err(NotSettled::Ended), clause)?;
     let never = unknown_timer();
     let fired = adapter.record_fired(space, run, &never, later);
     answers(fired.await, &Err(NotFired::Ended), clause)?;

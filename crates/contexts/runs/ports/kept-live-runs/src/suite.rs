@@ -42,13 +42,13 @@ pub enum Clause {
     Moved,
     /// An attempt is settled once: a second settlement of it is refused.
     SettledOnce,
-    /// A worker's settlement of an attempt that was never handed out is refused, and the engine's is recorded; a settlement of an attempt that no step asked for is refused.
+    /// A worker's settlement of an attempt that was never handed out is refused as unknown, also once the attempt has ended, and the engine's is recorded; a settlement of an attempt that no step asked for is refused as unknown.
     NeverHandedOut,
     /// The ready read gives, of the kinds asked for, the attempts of live runs that are neither handed out nor ended and whose ready instant came, by their ready instants and then their keys, at most as many as asked for; and the next ready instant.
     Ready,
     /// A hand-out is kept with its record, and one made from a record other than the store's, or of an attempt that has ended, is refused and keeps nothing.
     HandOut,
-    /// A run that ended keeps its record, its attempts' keys and their marks, and nothing that it went on from: every later write of the port is refused as ended, whatever else would refuse it, a settlement of an attempt that the run never had among them, and a later write of `KeptRuns` too.
+    /// A run that ended keeps its record, its attempts' keys and their marks, and nothing that it went on from: every later write of the port is refused as ended, whatever else would refuse it, the engine's settlement of an attempt that the run never had among them, and a later write of `KeptRuns` too; but a worker's settlement of an attempt that was never handed out, one that the run never had among them, is refused as unknown.
     Ended,
     /// A run is kept in its space alone: one of the same id in another space is another run.
     Spaces,
