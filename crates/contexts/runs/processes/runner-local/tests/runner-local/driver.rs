@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A worker and the server's clock around a runner, as the tests drive a run to its end: the worker takes with a wait of a minute and settles each job that it is handed as the case says, and the clock is moved to each instant at which the runner says that it next wakes of itself.
+//!
+//! While a `take` is held, the clock is moved to the runner's next wake where that comes before the `take`'s wait is up. Where it does not, the worker leaves the `take`, and the clock is moved to the wake that the runner gives with no `take` held, which is the next timer's. So an attempt that may start more than a minute after the last that was handed, and before the next timer, is never handed: none of the runners' cases holds one, since the refund tries again after 1.5 seconds and then 3.
+
+use std::time::Duration;
+
+use at_once::at_once;
+use kinegraph_runner::{Case, Driver, Ran, Unfinished};
+use kinegraph_runner_local::LocalRunner;
+use machine::finish_key;
+use runs::record::{Record, Status};
+use runs::{Command, Ended, Job, RunId, Settle, SettleReply, Settled, Take, Work};
+use serde_json::json;
+
+use crate::{Server, shop};
+
+/// How long the worker asks that a `take` is held, in seconds.
+const WAIT: u8 = 60;
+
+/// The most times that the driver moves the clock for one run before it says that the run did not end.
+const MOVES: usize = 500;
+
+/// The body of a worker's `take` of `shop.refund@1`, of as many as 10 jobs, held for `wait` seconds where it is given.
+pub(crate) fn take(wait: Option<u8>) -> Take {
+    take_of(wait, 10)
+}
+
+/// The body of a worker's `take` of `shop.refund@1`, of as many as `jobs` jobs, held for `wait` seconds where it is given.
+pub(crate) fn take_of(wait: Option<u8>, jobs: u8) -> Take {
+    let mut body = json!({
+        "protocol": 1,
+        "name": "refunds-1",
+        "build": "4fc4313",
+        "kinds": ["shop.refund@1"],
+        "max_jobs": jobs,
+    });
+    if let Some(wait) = wait {
+        body["wait_seconds"] = json!(wait);
+    }
+    serde_json::from_value(body).unwrap()
+}
+
+/// Drives each case on a server of its own, which nothing ends.
+pub(crate) struct Local;
+
+impl Driver for Local {
+    async fn drive(&self, case: &Case) -> Result<Ran, Unfinished> {
+        let server = Server::new();
+        let (runner, _task) = server.going();
+        let run = server.start(&runner, case).await;
+        go_on(&server, &runner, case, &run, &mut Vec::new()).await?;
+        Ok(ran(&server, &run))
+    }
+}
+
+/// Drives the run `run` of `case` on `server`, through `runner`, until it has ended. The worker holds `in_hand`, the jobs that it was handed and whose settlement was not answered, which a server before this one handed it: it settles each of those first, and it is answered `accepted`, or `ended` where the server before kept the settlement. It holds each job that it is handed in `in_hand` until its settlement is answered.
+///
+/// # Errors
+///
+/// [`Unfinished`] where the runner fails a call or says that it never wakes while the run is live, a job is one that the case does not settle, a settlement is answered otherwise, or the run has not ended after [`MOVES`] moves of the clock.
+pub(crate) async fn go_on(
+    server: &Server,
+    runner: &LocalRunner,
+    case: &Case,
+    run: &RunId,
+    in_hand: &mut Vec<Job>,
+) -> Result<(), Unfinished> {
+    while let Some(job) = in_hand.first().cloned() {
+        match answer(runner, case, &job).await? {
+            SettleReply::Accepted | SettleReply::Ended => {
+                in_hand.remove(0);
+            }
+            SettleReply::Unknown | SettleReply::Violated(_) => return Err(Unfinished),
+        }
+    }
+    let mut moves = 0;
+    while is_live(&server.record(run)) {
+        let until = server.now().later_by(Duration::from_secs(u64::from(WAIT)));
+        let mut taken = Box::pin(runner.take(&shop(), &take(Some(WAIT))));
+        let reply = loop {
+            let wake = runner.idle().await.map_err(|_| Unfinished)?;
+            if let Some(reply) = at_once(taken.as_mut()) {
+                break Some(reply.map_err(|_| Unfinished)?);
+            }
+            moves += 1;
+            match wake {
+                Some(wake) if wake < until && moves < MOVES => server.move_to(wake),
+                Some(_) | None => break None,
+            }
+        };
+        let Some(reply) = reply else {
+            drop(taken);
+            let wake = runner.idle().await.map_err(|_| Unfinished)?;
+            moves += 1;
+            match wake {
+                Some(wake) if moves < MOVES => server.move_to(wake),
+                Some(_) | None => return Err(Unfinished),
+            }
+            continue;
+        };
+        in_hand.extend(reply.jobs.iter().cloned());
+        for job in &reply.jobs {
+            settle(runner, case, job).await?;
+            in_hand.retain(|held| held != job);
+        }
+    }
+    Ok(())
+}
+
+/// Settles each of `jobs` through `runner` as `case` says, and asks that each is accepted.
+pub(crate) async fn settle_each(runner: &LocalRunner, case: &Case, jobs: &[Job]) {
+    for job in jobs {
+        assert_eq!(settle(runner, case, job).await, Ok(()), "{job:?}");
+    }
+}
+
+/// Settles `job` through `runner` as `case` says, and asks that it is accepted.
+async fn settle(runner: &LocalRunner, case: &Case, job: &Job) -> Result<(), Unfinished> {
+    match answer(runner, case, job).await? {
+        SettleReply::Accepted => Ok(()),
+        SettleReply::Ended | SettleReply::Unknown | SettleReply::Violated(_) => Err(Unfinished),
+    }
+}
+
+/// Settles `job` through `runner` as `case` says of its node and its attempt, a worker's settlement alone, and returns what the runner answers.
+async fn answer(runner: &LocalRunner, case: &Case, job: &Job) -> Result<SettleReply, Unfinished> {
+    let Work::Effect { node, .. } = &job.work;
+    let Some(Settled::Given(settlement)) = case.settlement(node, job.attempt) else {
+        return Err(Unfinished);
+    };
+    let body = Settle {
+        key: job.key.clone(),
+        attempt: job.attempt,
+        settlement: settlement.clone(),
+    };
+    runner.settle(&shop(), &body).await.map_err(|_| Unfinished)
+}
+
+/// Returns what was seen of `run`, which has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it.
+pub(crate) fn ran(server: &Server, run: &RunId) -> Ran {
+    let record = server.record(run);
+    let mut commands = Vec::new();
+    for written in server.store.written() {
+        if written.method != "step" || written.run != *run {
+            continue;
+        }
+        commands.extend(written.commands);
+        if written.ends {
+            commands.push(Command::Finish {
+                key: finish_key(run),
+                ended: ended(&record),
+            });
+        }
+    }
+    Ran {
+        run: run.clone(),
+        record,
+        commands: Some(commands),
+    }
+}
+
+/// Returns how the run whose record is `record`, which has ended, ended.
+fn ended(record: &Record) -> Ended {
+    match &record.run.status {
+        Status::Completed { output, .. } => Ended::Completed {
+            output: output.clone(),
+        },
+        Status::Failed { error, .. } => Ended::Failed {
+            error: error.clone(),
+        },
+        Status::Cancelled { .. } | Status::Pending | Status::Running => Ended::Cancelled,
+    }
+}
+
+/// Returns whether the run whose record is `record` has not ended.
+pub(crate) fn is_live(record: &Record) -> bool {
+    matches!(record.run.status, Status::Pending | Status::Running)
+}
+
+/// Returns the jobs that a worker's `take` held for no time is handed in `shop` through `runner`, once the runner is idle.
+pub(crate) async fn handed(runner: &LocalRunner) -> Vec<Job> {
+    let _ = runner.idle().await.unwrap();
+    runner.take(&shop(), &take(None)).await.unwrap().jobs
+}

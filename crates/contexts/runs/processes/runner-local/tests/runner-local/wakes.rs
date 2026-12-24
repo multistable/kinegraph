@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What the task waits for, and what wakes it: the instant that `idle` gives, which is the earliest of the next timer's, the end of a held `take`'s wait and the instant at which an attempt that it asks for may start; a held `take`, answered once a step opens an attempt of its kinds; and a held `read`, which a step or a hand-out of its run wakes.
+
+use std::pin::pin;
+use std::time::Duration;
+
+use at_once::at_once;
+use runs::{Instant, Read};
+use serde_json::{Value, json};
+use starting::read;
+
+use crate::driver::{handed, settle_each, take};
+use crate::{AT, Server, case, instant, on_one_thread, shop};
+
+/// Returns the instant `seconds` after [`AT`].
+fn after(seconds: f64) -> Instant {
+    instant(AT).later_by(Duration::from_secs_f64(seconds))
+}
+
+/// `idle` gives the instant at which the task next wakes of itself: the earliest of the next timer's, the end of each held `take`'s wait and the instant at which an attempt that a held `take` asks for may start; none where it waits for its queue alone.
+///
+/// Scenario: on a server with no run, the task is asked when it is idle; then a run of the two waits is started, whose timers are 30 and 60 seconds on; on another server, a run of the thin workflow with an order of 100 cents or less, whose wait is 30 days, and a `take` held for a minute; on a third, a run whose refund fails twice, its first attempt handed out and failed, and a `take` held for a minute.
+///
+/// Expected behavior:
+/// - with no run, none; with the two waits, the first timer's instant, 30 seconds on;
+/// - with the wait of 30 days and the `take`, the end of the `take`'s wait, a minute on, and once the clock is moved there the `take` is handed nothing;
+/// - with the failed attempt and the `take`, the instant at which the second attempt may start, 1.5 seconds on, and once the clock is moved there the `take` is handed it.
+#[test]
+fn idle_gives_the_instant_at_which_the_task_next_wakes() {
+    let empty = Server::new();
+    let (none, timers) = on_one_thread(async {
+        let (runner, _task) = empty.going();
+        let none = runner.idle().await.unwrap();
+        let _ = empty.start(&runner, &case("two_waits")).await;
+        (none, runner.idle().await.unwrap())
+    });
+    assert_eq!((none, timers), (None, Some(after(30.0))));
+    let waiting = Server::new();
+    on_one_thread(async {
+        let (runner, _task) = waiting.going();
+        let _ = waiting.start(&runner, &case("thin_small")).await;
+        let mut taken = pin!(runner.take(&shop(), &take(Some(60))));
+        let wake = runner.idle().await.unwrap();
+        assert_eq!(wake, Some(after(60.0)));
+        assert!(at_once(taken.as_mut()).is_none());
+        waiting.move_to(wake.unwrap());
+        let _ = runner.idle().await.unwrap();
+        assert_eq!(
+            at_once(taken.as_mut()).map(|reply| reply.unwrap().jobs.len()),
+            Some(0)
+        );
+    });
+    let retried = Server::new();
+    on_one_thread(async {
+        let (runner, _task) = retried.going();
+        let thin_retried = case("thin_retried");
+        let _ = retried.start(&runner, &thin_retried).await;
+        settle_each(&runner, &thin_retried, &handed(&runner).await).await;
+        let mut taken = pin!(runner.take(&shop(), &take(Some(60))));
+        let wake = runner.idle().await.unwrap();
+        assert_eq!(wake, Some(after(1.5)));
+        retried.move_to(wake.unwrap());
+        let _ = runner.idle().await.unwrap();
+        let jobs = at_once(taken.as_mut()).unwrap().unwrap().jobs;
+        assert_eq!(
+            jobs.iter().map(|job| job.attempt.get()).collect::<Vec<_>>(),
+            [2]
+        );
+    });
+}
+
+/// A held `take` is answered once a step opens an attempt of its kinds, with no move of the clock.
+///
+/// Scenario: a worker's `take` is held for a minute on a server with no run; then a run of the thin workflow with an order of more than 100 cents is started.
+///
+/// Expected behavior:
+/// - before the start, the `take` is held; once the task is idle after it, the `take` is handed the run's attempt, with the clock where it stood.
+#[test]
+fn a_held_take_is_answered_once_a_step_opens_an_attempt_of_its_kinds() {
+    let server = Server::new();
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let mut taken = pin!(runner.take(&shop(), &take(Some(60))));
+        let _ = runner.idle().await.unwrap();
+        assert!(at_once(taken.as_mut()).is_none());
+        let run = server.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        let jobs = at_once(taken.as_mut()).unwrap().unwrap().jobs;
+        let runs: Vec<_> = jobs.iter().map(crate::jobs::run_of).collect();
+        assert_eq!(runs, [&run]);
+        assert_eq!(server.now(), instant(AT));
+    });
+}
+
+/// A held `read` of a run is answered once the task keeps a write of its record past the number that it holds: a hand-out's.
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt; a `read` of its record after its number, held for a minute, is asked; then a worker takes the attempt.
+///
+/// Expected behavior:
+/// - the `read` is held until the hand-out, and is then answered with the record at the next number, with the clock where it stood.
+#[test]
+fn a_held_read_is_answered_once_a_write_of_its_run_is_kept() {
+    let server = Server::new();
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let run = server.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        let number = server.record(&run).number.get();
+        let body: Read =
+            serde_json::from_value(json!({"run": run, "after": number, "wait_seconds": 60}))
+                .unwrap();
+        let space = shop();
+        let mut held = pin!(read(
+            &*server.store,
+            &server.waiters,
+            &*server.clock,
+            &space,
+            &body
+        ));
+        assert!(at_once(held.as_mut()).is_none());
+        assert_eq!(handed(&runner).await.len(), 1);
+        let text = at_once(held.as_mut()).unwrap().unwrap();
+        let answered: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(answered["number"], json!(number + 1));
+        assert_eq!(server.now(), instant(AT));
+    });
+}
