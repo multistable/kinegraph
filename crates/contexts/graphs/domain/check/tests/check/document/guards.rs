@@ -6,7 +6,7 @@
 use graphs::{Name, Rule};
 use serde_json::{Value, json};
 
-use crate::document::{changed, checked, document, found, guarded, refused_with};
+use crate::document::{NO_EXPRESSION, changed, checked, document, found, guarded, refused_with};
 
 /// Where the last transform's guard stands in the [`document`].
 const WHEN: &str = "/nodes/4/when";
@@ -69,7 +69,8 @@ fn a_guard_is_judged_where_it_stands_and_given_by_its_form() {
 ///
 /// Scenario: the last transform's guard is in turn `true`; an object of neither `$expr` nor
 /// `op`; an object of `$expr` and another key, `with`, then `lang` with `jsonata`, then `lang`
-/// with `cel`; an object whose `$expr` is no text, `5`; and the expression `input.a >`.
+/// with `cel`; an object whose `$expr` is no text, `5`; an object of `$expr` and `op`, with
+/// `equals`, which stands nearest to a predicate; and the expression `input.a >`.
 ///
 /// Expected behavior:
 /// - each is refused with one finding, at the guard, which says what a guard is, or where
@@ -77,9 +78,6 @@ fn a_guard_is_judged_where_it_stands_and_given_by_its_form() {
 ///   place, as no expression.
 #[test]
 fn a_guard_that_is_neither_or_not_read_is_refused() {
-    /// The finding of an object with the key `$expr` that is no expression.
-    const ONE_KEY: &str = "An expression is an object with the one key \"$expr\", whose value is \
-                           text, and this object, which holds \"$expr\", is not one.";
     let refusals = [
         (
             json!(true),
@@ -95,19 +93,24 @@ fn a_guard_that_is_neither_or_not_read_is_refused() {
         (
             json!({"$expr": "true", "with": 1}),
             Rule::WrongForm,
-            ONE_KEY,
+            NO_EXPRESSION,
         ),
         (
             json!({"$expr": "input.a > 1", "lang": "jsonata"}),
             Rule::WrongForm,
-            ONE_KEY,
+            NO_EXPRESSION,
         ),
         (
             json!({"$expr": "input.a > 1", "lang": "cel"}),
             Rule::WrongForm,
-            ONE_KEY,
+            NO_EXPRESSION,
         ),
-        (json!({"$expr": 5}), Rule::WrongForm, ONE_KEY),
+        (json!({"$expr": 5}), Rule::WrongForm, NO_EXPRESSION),
+        (
+            json!({"$expr": "input.a", "op": "equals"}),
+            Rule::WrongForm,
+            NO_EXPRESSION,
+        ),
         (
             json!({"$expr": "input.a >"}),
             Rule::NotParsed,
