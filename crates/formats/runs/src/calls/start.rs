@@ -50,7 +50,7 @@ pub struct Start {
 }
 
 /// What `start` answers: whether the start made a run, and the run's id (starts §4.3).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct StartReply {
     /// Whether the start made a run, or its key names one already.
     pub verdict: StartVerdict,
@@ -59,7 +59,7 @@ pub struct StartReply {
 }
 
 /// Whether a start made a run (starts §3, §4.3).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum StartVerdict {
     /// The start made the run, which is written: it runs (starts §2).
