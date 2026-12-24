@@ -56,7 +56,7 @@ pub(crate) enum Fault {
     MovedButMarked,
     /// It removes each attempt's key and marks with its text when the run ends.
     KeyDropped,
-    /// It leaves a run that a step ended unmarked as ended.
+    /// It leaves a run that ended unmarked as ended.
     EndUnmarked,
     /// It answers the engine's settlement of an attempt that the run never had as unknown, though the run has ended.
     UnknownAfterTheEnd,

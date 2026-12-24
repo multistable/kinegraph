@@ -206,7 +206,12 @@ impl KeptLiveRuns for Keeping {
             .filter(|(_, run)| !run.ended || self.has(Fault::NextOfEnded))
             .flat_map(|((held, id), run)| {
                 (run.attempts.values()).filter_map(move |row| {
-                    let attempt = row.attempt.as_ref()?;
+                    let past_the_end = run.ended && self.has(Fault::NextOfEnded);
+                    let attempt = if past_the_end {
+                        &row.opened
+                    } else {
+                        row.attempt.as_ref()?
+                    };
                     let waits = row.handed_out_at.is_none() || self.has(Fault::HandedOutReady);
                     let open = !row.ended || self.has(Fault::ReadyEnded);
                     let kind = KindAndVersion::of(&attempt.kind, &attempt.version);

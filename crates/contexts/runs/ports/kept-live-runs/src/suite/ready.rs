@@ -73,7 +73,7 @@ pub(super) async fn ready<A: KeptRuns + KeptLiveRuns>(
     )
 }
 
-/// Starts a run of the thin workflow three seconds into the clause's day, makes its first step, which opens its attempt, and ends it, with that attempt waiting, by a write of the port that keeps the runs; returns the run's id.
+/// Starts a run of the thin workflow three seconds into the clause's day, makes its first step, which opens its attempt, and ends it, with that attempt waiting, by a write of the port that keeps the runs; holds that the attempt is kept with no text, as the end of a run leaves every attempt's; and returns the run's id.
 async fn ended_waiting<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
@@ -89,6 +89,10 @@ async fn ended_waiting<A: KeptRuns + KeptLiveRuns>(
     let mut end = built(walk.past(), clause)?;
     end.ends = true;
     answers(adapter.write(space, &walk.run, &end).await, &Ok(()), clause)?;
+    let key = built(walk.attempt("refund"), clause)?.key.clone();
+    let kept = read(adapter.attempt(space, &key).await, clause)?;
+    let text = kept.map(|kept| (kept.run, kept.attempt));
+    same(&text, &Some((walk.run.clone(), None)), clause)?;
     Ok(walk.run)
 }
 
