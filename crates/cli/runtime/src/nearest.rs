@@ -47,7 +47,7 @@ fn apart(candidate: &str, given: &[&str]) -> usize {
         .sum()
 }
 
-/// Returns the path or first word of `tree` nearest to `given`, the first positional words of an invocation, where the tree has a leaf.
+/// Returns the path or first word of `tree` nearest to `given`, the first positional words of an invocation, where the tree has a leaf: of those at the least distance, the first in the tree's order, a first word that is no leaf's path standing just before its first leaf, so that it leads where the two are as near.
 pub(crate) fn nearest<'t>(tree: &'t Tree, given: &[&str]) -> Option<Candidate<'t>> {
     let mut candidates: Vec<Candidate<'t>> = Vec::new();
     for leaf in tree.leaves() {
