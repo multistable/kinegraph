@@ -77,6 +77,31 @@ fn a_version_is_read_once_a_lock_that_another_holds_whole_is_let_go() {
     assert_eq!(read, Ok(3));
 }
 
+/// A reading of the version of a file that another connection holds whole is busy once the busy time that it is given has passed, and well within a second.
+///
+/// Scenario: a connection to a file in the rollback journal begins an exclusive transaction and writes, and holds it; the file's version is read with a busy time of 50 ms.
+///
+/// Expected behavior:
+/// - it is `Busy`, in less than a second.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "how long the reading waits is what the test holds, and no clock is handed to it"
+)]
+fn a_version_is_busy_after_its_busy_time_where_another_holds_the_file_whole() {
+    let (other, path) = journalled("version-held-whole");
+    other
+        .execute_batch("BEGIN EXCLUSIVE; INSERT INTO kept VALUES (1)")
+        .unwrap();
+
+    let started = Instant::now();
+    let read = version_in(&path, HASTY);
+    let waited = started.elapsed();
+
+    assert_eq!(read, Err(Fault::Busy));
+    assert!(waited < Duration::from_secs(1), "{waited:?}");
+}
+
 /// An opening of a file that another connection holds whole is busy once its busy time has passed, and well within a second.
 ///
 /// Scenario: a connection to a file in the rollback journal begins an exclusive transaction and writes, and holds it; the file is opened with a busy time of 50 ms.
