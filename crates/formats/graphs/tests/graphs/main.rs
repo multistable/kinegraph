@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the published language of graphs writes, the rules of the check's findings with their examples, the digest and the names that it reads back, the names whose form it judges, a value of JSON made a literal, the error types that the engine makes, and what a retry's fields and `timeout_seconds`, and a node's `join` and `on_error`, take where they are left out, and each bound that `bounds` names: of a node's label, a wait's `duration_seconds`, a held firing's window, an expression, a predicate and a pattern.
+//! What the published language of graphs writes, the rules of the check's findings with their examples, the digest, the names and the version that it reads back, the version that an object states, the names whose form it judges, a value of JSON made a literal, the error types that the engine makes, and what a retry's fields and `timeout_seconds`, and a node's `join` and `on_error`, take where they are left out, and each bound that `bounds` names: of a node's label, a wait's `duration_seconds`, a held firing's window, an expression, a predicate and a pattern.
 
 mod digests;
 mod errors;
@@ -15,4 +15,5 @@ mod stated_bounds;
 mod tables;
 #[cfg(test)]
 mod values;
+mod versions;
 mod written;
