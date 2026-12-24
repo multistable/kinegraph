@@ -1,28 +1,44 @@
 // SPDX-License-Identifier: Apache-2.0
-//! runs' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the move that makes them, and [`Tables`], the adapter of the port that keeps the runs of each space.
+//! runs' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the move that makes them, and [`Tables`], the adapter of the port that keeps the runs of each space and of the local runner's own port, which keeps what a live run goes on from.
 //!
-//! **The move.** [`MAKE_TABLES`] makes runs' four tables, each `STRICT`, so that a column holds values of its own type alone, and each named `runs_` and then what it holds. It is a move as `kinegraph-sqlite`'s `forward` takes one, and [`Tables::new`] is handed a connection to a database that it has moved; the adapter makes no table itself. Like every move, it begins and ends no transaction, since `forward` refuses a move that does.
+//! **The move.** [`MAKE_TABLES`] makes runs' tables, each `STRICT`, so that a column holds values of its own type alone, and each named `runs_` and then what it holds. It is a move as `kinegraph-sqlite`'s `forward` takes one, and [`Tables::new`] is handed a connection to a database that it has moved; the adapter makes no table itself. Like every move, it begins and ends no transaction, since `forward` refuses a move that does.
 //!
 //! - `runs_records` holds each run kept, by its space and its id: the digest of the revision that it runs, its record's number, from 1 to 2⁶³ − 1, and whether a write ended it.
 //! - `runs_keys` holds each start's key, by its space, its workflow and the key, with the run that it names. A start with no key has no row here. Its reference to the run is checked as the transaction commits, so that a start finds the run that its key names before it keeps its own.
 //! - `runs_started` holds the `started` of each run that has not ended, by its space and its id, written as the format writes an occurrence, with the instant at which the start was taken: together, the run's first occurrence. The write that ends the run takes its row away; its key stays.
 //! - `runs_parts` holds each part of a record, by its space, its run, its kind and its name, with its place, the record's number at the write that last changed it, and its text.
+//! - `runs_occurrences` holds each occurrence of a live run recorded after its start's `started`, by its space, its run and its number, from 2, with the instant at which it was recorded and its text, each as the format writes it.
+//! - `runs_progress` holds, of each live run that was stepped or given an occurrence, the number of the last occurrence that was taken and of the last that was given one; a live run with no row has taken none and been given only the start's `started`.
+//! - `runs_attempts` holds each attempt that a step opened, by its space and its key, with its run, its kind and its version, its ready instant, which is its `not_before`, the instant at which it was handed out, NULL until it is, whether it ended, and its text as the format writes an attempt, NULL once its run has ended.
+//! - `runs_timers` holds each timer of a live run that is set and has not fired, by its space, its run and its key, with its instant.
 //!
-//! **What the tables hold.** Their types, `CHECK`s and keys refuse a value of another type than its column's, a record's number or a part's `changed` outside 1 to 2⁶³ − 1, an ended mark other than 0 or 1, a digest not of deployments §1's form, an empty key, a key, a `started` or a part of no run kept, a NULL in any column, and a second row of one key, and nothing more. A `started` only for a run that has not ended is made by the adapter's writes alone. A record's number not below its parts' `changed` is kept by `RecordWrite::of`, which makes a write of a record with the `changed` that the record gives each part: the adapter keeps a write as it is given.
+//! An attempt's ready instant and a timer's instant are written with nine digits of a fraction of a second, so that every such text has one width and two compare byte by byte as their instants do; every other instant is kept as the format writes it. Each index serves the statements of one call or one function: `runs_parts_in_order` those of [`KeptRuns::parts`], `runs_attempts_waiting` those of [`KeptLiveRuns::ready_attempts`], `runs_attempts_of_a_run` the clearing of a run's attempts' texts as it ends, and `runs_timers_in_order` those of [`KeptLiveRuns::timers`].
+//!
+//! **What the tables hold.** Their types, `CHECK`s and keys refuse a value of another type than its column's, a record's number or a part's `changed` outside 1 to 2⁶³ − 1, an ended mark other than 0 or 1, a digest not of deployments §1's form, an empty key, a key, a `started`, a part, an occurrence, a progress, an attempt or a timer of no run kept, an occurrence numbered below 2, a progress that took fewer than none, gave fewer than 1 or took more than it gave, an attempt's ready instant or a timer's instant that is not 30 characters of one byte each, a NULL in any column but an attempt's `handed_out_at` and its text, and a second row of one key, and nothing more. A `started`, an occurrence, a progress and a timer only for a run that has not ended, and an attempt's text exactly while its run has not ended, are made by the adapter's writes alone: every way a run ends passes through the store's one end of a run, which clears them in the transaction that ends it. A record's number not below its parts' `changed` is kept by `RecordWrite::of`, which makes a write of a record with the `changed` that the record gives each part: the adapter keeps a write as it is given.
 //!
 //! **The calls.** Each call is the statements below on the one connection, which the calls take in turn; `n` is the number of parts that a write carries. The work is done before the future is returned, so each future is ready at once; that work blocks the thread that calls, for as long as SQLite runs, waits its busy time, or another call holds the connection, and on which thread it runs is the host's to decide.
 //!
 //! - [`KeptRuns::named`]: one statement, the key's row.
 //! - [`KeptRuns::start`]: one transaction that takes the write lock at its start. Where the start has a key, it is kept first, by one `INSERT … ON CONFLICT DO NOTHING`, which makes finding the run that the key names and keeping the start one step; where it was not kept, the run that the key names is read and the transaction rolled back, four statements in all. Otherwise the run, its `started` and its `n` parts are kept: `n + 5` statements with a key, `n + 4` with none, each counting its begin and its commit.
-//! - [`KeptRuns::write`]: one transaction that takes the write lock at its start: the run's number and ended mark; then, where the write's number is greater than the record's and the run has not ended, each part where its `changed` is greater than the one held, the number, and, where the write ends the run, the removal of its `started`. `n + 4` statements, `n + 6` for the one that ends the run, which marks it ended too, and three where the run is not kept, where the write's number is not greater than the record's, which changes nothing, or where the run has ended.
+//! - [`KeptRuns::write`]: one transaction that takes the write lock at its start: the run's number and ended mark; then, where the write's number is greater than the record's and the run has not ended, each part where its `changed` is greater than the one held, the number, and, where the write ends the run, its end: its ended mark, the removal of its `started`, and the four statements that clear what it went on from, its occurrences, its timers, its progress and its attempts' texts. `n + 4` statements, `n + 10` for the one that ends the run, and three where the run is not kept, where the write's number is not greater than the record's, which changes nothing, or where the run has ended.
 //! - [`KeptRuns::parts`]: one transaction that reads one state of the database: the record's number, and, where `after` is below it, its parts. Four statements, three where `after` is not below the number or no run is kept.
+//! - [`KeptLiveRuns::step`]: one transaction that takes the write lock at its start: the run's digest and ended mark; its progress; the record's write as `KeptRuns::write` makes it, its number and ended mark, each part and the number; an `INSERT` for each of the `a` attempts and `t` timers that the step writes; the progress; where the write ends the run, its end, six statements as above; and the commit. `n + a + t + 7` statements, `n + a + t + 13` for the step that ends the run, and fewer for one that is refused.
+//! - [`KeptLiveRuns::hand_out`]: one transaction that takes the write lock at its start: the run's digest and ended mark, the attempt's marks, the record's write, the attempt's mark of its hand-out, and the commit; `n + 7` statements.
+//! - [`KeptLiveRuns::record_settled`]: one transaction that takes the write lock at its start: the attempt's marks, the run's digest and ended mark, its progress, the occurrence, the progress, the attempt's end, and the commit; eight statements.
+//! - [`KeptLiveRuns::record_fired`]: one transaction that takes the write lock at its start: the run's digest and ended mark, the timer's removal, the run's progress, the occurrence, the progress, and the commit; seven statements.
+//! - [`KeptLiveRuns::live`]: one transaction that reads one state of the database: the runs that have not ended and every run's progress; four statements.
+//! - [`KeptLiveRuns::occurrences`]: one transaction that reads one state of the database: the run's digest and ended mark, and, of a live run, its `started`, its later occurrences and its progress; six statements, three where no live run of that id is kept.
+//! - [`KeptLiveRuns::timers`]: one transaction that reads one state of the database: the timers whose instant came, and the first instant after them; four statements.
+//! - [`KeptLiveRuns::ready_attempts`]: one transaction that reads one state of the database: the waiting attempts of live runs of the space whose ready instant came, by their ready instants and then their keys, read row by row until `at_most` of the kinds asked for are found; and, read so too until one is found, the first after them; four statements.
+//! - [`KeptLiveRuns::attempt`]: one statement, the attempt's row.
 //!
 //! Parts are given in the order of their kinds, then of their places, then of their names, each compared as SQLite's `BINARY` collation compares texts, byte by byte; the database's texts are UTF-8, SQLite's own encoding for a new database, which `kinegraph-sqlite` does not change. A start whose key names a run keeps nothing; one whose run's id is kept already in the space is refused by `runs_records`' key, and answered [`NotKept::Unavailable`], with nothing kept. A start, or a write numbered greater than the record's of a run that has not ended, whose number or a part's `changed` is past 2⁶³ − 1, which SQLite's whole numbers do not reach, is unavailable too, with nothing kept; an `after` past it holds no part.
 //!
-//! A call answers [`NotRead::Unreadable`], or [`NotKept::Unreadable`] where a start or a write reads it, where what the database holds cannot be read back as it was kept, and nothing that the call read is given: a row, such as a text that is not UTF-8, a value of another type than its column's, a number or a `changed` below 1, or an ended mark other than 0 or 1; a table or a column that is gone, from the first call that meets it and each after; or a damaged page or a file that is no database. Where SQLite fails it otherwise, as where another connection holds the database past the connection's busy time, it answers [`NotRead::Unavailable`], or [`NotKept::Unavailable`], and nothing of it is kept. The adapter never panics on a row, and writes none that it cannot read. What another tool writes is outside what the port promises.
+//! A call answers [`NotRead::Unreadable`], or the `Unreadable` of its own refusal where a write reads it, where what the database holds cannot be read back as it was kept, and nothing that the call read is given: a row, such as a text that is not UTF-8, a value of another type than its column's, a number or a `changed` below 1, an ended mark other than 0 or 1, a text that is not an occurrence or an attempt as the format writes one, or an instant that is not one; a table or a column that is gone, from the first call that meets it and each after; or a damaged page or a file that is no database. Where SQLite fails it otherwise, as where another connection holds the database past the connection's busy time, it answers [`NotRead::Unavailable`], or the `Unavailable` of its own refusal, and nothing of it is kept. The adapter never panics on a row, and writes none that it cannot read. What another tool writes is outside what the port promises.
 //!
-//! **The store's module.** `store` holds every statement of these tables. Beside the port's calls it gives the crate four functions over a transaction that a caller has begun, which its head lists, and which the module of the local runner's own port calls in its one transaction of a step, so that it writes and reads none of these tables itself.
+//! **The two modules.** `store` holds every statement of the tables of the records, the keys, the starts' `started` and the parts, and `live` every statement of the tables of the occurrences, the progress, the attempts and the timers. `live` reads and writes the store's tables only through the functions over a transaction that the store's head lists, in its own transaction of a call; and the store makes one call into `live`, its clearing of a run, from its one end of a run. A run's end touches the tables of both, which is why one crate gives both ports over one connection.
 
+mod live;
 mod store;
 
 use std::future::{Future, ready};
@@ -31,12 +47,14 @@ use std::sync::{Mutex, MutexGuard};
 
 use access::Space;
 use graphs::WorkflowName;
+#[cfg(doc)]
+use kept_live_runs::KeptLiveRuns;
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
 use runs::record::RecordWrite;
 use runs::{RunId, StartKey};
 use sqlite::Connection;
 
-/// runs' move: the text of the statements that make its four tables and the index of its parts' order, as the crate's head describes them.
+/// runs' move: the text of the statements that make its tables and their indexes, as the crate's head describes them.
 pub const MAKE_TABLES: &str = "
 CREATE TABLE runs_records (
     space TEXT NOT NULL,
@@ -83,9 +101,58 @@ CREATE TABLE runs_parts (
 ) STRICT;
 
 CREATE INDEX runs_parts_in_order ON runs_parts (space, run, kind, place, name);
+
+CREATE TABLE runs_occurrences (
+    space TEXT NOT NULL,
+    run TEXT NOT NULL,
+    number INTEGER NOT NULL CHECK (number >= 2),
+    at TEXT NOT NULL,
+    occurrence TEXT NOT NULL,
+    PRIMARY KEY (space, run, number),
+    FOREIGN KEY (space, run) REFERENCES runs_records (space, run)
+) STRICT;
+
+CREATE TABLE runs_progress (
+    space TEXT NOT NULL,
+    run TEXT NOT NULL,
+    taken INTEGER NOT NULL CHECK (taken >= 0),
+    given INTEGER NOT NULL CHECK (given >= 1 AND taken <= given),
+    PRIMARY KEY (space, run),
+    FOREIGN KEY (space, run) REFERENCES runs_records (space, run)
+) STRICT;
+
+CREATE TABLE runs_attempts (
+    space TEXT NOT NULL,
+    key TEXT NOT NULL,
+    run TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    version TEXT NOT NULL,
+    ready_at TEXT NOT NULL CHECK (length(ready_at) = 30 AND length(CAST(ready_at AS BLOB)) = 30),
+    handed_out_at TEXT,
+    ended INTEGER NOT NULL CHECK (ended IN (0, 1)),
+    attempt TEXT,
+    PRIMARY KEY (space, key),
+    FOREIGN KEY (space, run) REFERENCES runs_records (space, run)
+) STRICT;
+
+CREATE INDEX runs_attempts_waiting ON runs_attempts (space, ready_at, key)
+    WHERE handed_out_at IS NULL AND ended = 0 AND attempt IS NOT NULL;
+
+CREATE INDEX runs_attempts_of_a_run ON runs_attempts (space, run);
+
+CREATE TABLE runs_timers (
+    space TEXT NOT NULL,
+    run TEXT NOT NULL,
+    key TEXT NOT NULL,
+    at TEXT NOT NULL CHECK (length(at) = 30 AND length(CAST(at AS BLOB)) = 30),
+    PRIMARY KEY (space, run, key),
+    FOREIGN KEY (space, run) REFERENCES runs_records (space, run)
+) STRICT;
+
+CREATE INDEX runs_timers_in_order ON runs_timers (at, key, space, run);
 ";
 
-/// runs' tables in one SQLite database, through one connection that the calls take in turn: the adapter of [`KeptRuns`].
+/// runs' tables in one SQLite database, through one connection that the calls take in turn: the adapter of [`KeptRuns`] and of [`KeptLiveRuns`].
 #[derive(Debug)]
 pub struct Tables {
     /// The connection to the database, which one call holds at a time.
@@ -95,7 +162,7 @@ pub struct Tables {
 impl Tables {
     /// Returns the adapter over `connection`, to a database that [`MAKE_TABLES`] has moved.
     ///
-    /// `connection` is one that `sqlite::make` or `sqlite::open` gave, to a file in the write-ahead log, with its busy time and `foreign_keys = ON`; or one that `sqlite::memory` gave, to a database in memory, with `foreign_keys = ON` alone. The calls are written for such a one: on a file in the rollback journal, a start or a write would stop the reads of other connections, and with foreign keys off, the tables would take a key, a `started` or a part of no run kept.
+    /// `connection` is one that `sqlite::make` or `sqlite::open` gave, to a file in the write-ahead log, with its busy time and `foreign_keys = ON`; or one that `sqlite::memory` gave, to a database in memory, with `foreign_keys = ON` alone. The calls are written for such a one: on a file in the rollback journal, a start or a write would stop the reads of other connections, and with foreign keys off, the tables would take a row of no run kept, of each kind that the crate's head lists under "What the tables hold".
     ///
     /// # Examples
     ///

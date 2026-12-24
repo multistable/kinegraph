@@ -6,33 +6,33 @@ use kept_runs::KeptRuns;
 use runs::Occurrence;
 
 use super::held::{answers, built, read, same};
-use super::made::{Made, Walk, taking};
 use super::ready::ready_of;
 use super::{Broken, Clause, fires, holds, live_of, settles, started, stepped, timers_of};
+use crate::walking::{Kit, Walk, taking};
 use crate::{KeptLiveRuns, NotStepped, Write};
 
 /// Holds steps of two waits that take the occurrence taken already, one past the next, and the next where it is not recorded, to [`Clause::NotNext`].
 pub(super) async fn not_next<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::NotNext;
     let mut walk = built(
-        Walk::start(&made.two_waits, space, "not-next", made.at(5, 0)),
+        Walk::start(&kit.two_waits, space, "not-next", kit.at(5, 0)),
         clause,
     )?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
-    fires(adapter, &mut walk, "early", made.at(5, 30), clause).await?;
-    fires(adapter, &mut walk, "late", made.at(5, 60), clause).await?;
+    fires(adapter, &mut walk, "early", kit.at(5, 30), clause).await?;
+    fires(adapter, &mut walk, "late", kit.at(5, 60), clause).await?;
     let (next, _) = built(walk.next_step(), clause)?;
     for taken in [1, 3] {
         let wrong = built(taking(&next, taken), clause)?;
         let answer = adapter.step(space, &wrong).await;
         answers(answer, &Err(NotStepped::NotNext), clause)?;
         holds(adapter, &walk, clause).await?;
-        let timers = timers_of(adapter, &[&walk], made.at(5, 120), clause).await?;
+        let timers = timers_of(adapter, &[&walk], kit.at(5, 120), clause).await?;
         same(&timers.came, &Vec::new(), clause)?;
     }
     stepped(adapter, &mut walk, clause).await?;
@@ -41,7 +41,7 @@ pub(super) async fn not_next<A: KeptRuns + KeptLiveRuns>(
     let fired = Occurrence::TimerFired {
         key: walk.timer("after_early"),
     };
-    ahead.recorded(fired, made.at(5, 62));
+    ahead.recorded(fired, kit.at(5, 62));
     let (unrecorded, _) = built(ahead.next_step(), clause)?;
     let answer = adapter.step(space, &unrecorded).await;
     answers(answer, &Err(NotStepped::NotNext), clause)?;
@@ -54,11 +54,11 @@ pub(super) async fn not_next<A: KeptRuns + KeptLiveRuns>(
 pub(super) async fn moved<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::Moved;
-    let at = made.at(6, 0);
-    let mut walk = built(Walk::start(&made.thin, space, "moved", at), clause)?;
+    let at = kit.at(6, 0);
+    let mut walk = built(Walk::start(&kit.thin, space, "moved", at), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
     let mut stale = walk.clone();
@@ -66,8 +66,8 @@ pub(super) async fn moved<A: KeptRuns + KeptLiveRuns>(
     let handed = adapter.hand_out(space, &hand_out).await;
     answers(handed, &Ok(()), clause)?;
     walk.handed_out(record);
-    let busy = ("refund", &made.busy);
-    settles(adapter, &mut walk, busy, made.at(6, 1), clause).await?;
+    let busy = ("refund", &kit.busy);
+    settles(adapter, &mut walk, busy, kit.at(6, 1), clause).await?;
     let settled = built(walk.occurrences().recorded.last().cloned(), clause)?;
     stale.recorded(settled.occurrence, settled.at);
     let (below, _) = built(stale.next_step(), clause)?;
@@ -84,7 +84,7 @@ pub(super) async fn moved<A: KeptRuns + KeptLiveRuns>(
         let live = live_of(adapter, &[&walk.run], clause).await?;
         same(&live, &vec![walk.live()], clause)?;
         let kept = read(adapter.attempt(space, &retry).await, clause)?;
-        let ready = ready_of(adapter, &walk, made.at(6, 60), clause).await?;
+        let ready = ready_of(adapter, &walk, kit.at(6, 60), clause).await?;
         same(&(kept, ready), &(None, Vec::new()), clause)?;
     }
     stepped(adapter, &mut walk, clause).await

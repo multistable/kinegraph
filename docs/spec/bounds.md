@@ -14,7 +14,7 @@ A run's output is a value too. One that does not pass the bound cannot be worked
 
 **A call's body may be twice as long as a value** ([API](api.md) §1), so that a value at its bound reaches what validates it, whichever call carries it. A worker that settles with a result past the bound, in a body that is within the call's own, is told `violated`, as of any result that does not pass ([worker](worker.md) §3). A body that is longer is `too_large` (API §4), whatever it holds. A request at the door has a bound of its own ([starts](starts.md) §4.3).
 
-**Nothing that is read nests deeper than 256,** which is twice what a value may: a value stands inside what carries it, and one at its bound must be read there to be judged as a value. The check refuses a file that nests deeper: a document (document §7), a manifest, a lock file or a scenario. A request's body that does is `malformed` (API §4).
+**Nothing that is read nests deeper than 256,** which is twice what a value may: a value stands inside what carries it, and one at its bound must be read there to be judged as a value. The check refuses a document (document §7), a manifest or a lock file that nests deeper, and gives its findings of a scenario's file that does, with which rehearsals refuses the scenario as `file_refused` (scenario §6). A request's body that does is `malformed` (API §4).
 
 **A run's state has no bound of its own.** It enters nowhere, so the bound of a value is not asked of it. It holds each token's payload (machine §7), so it grows with what the run takes in.
 
@@ -65,7 +65,7 @@ Whoever runs a server bounds its requests in front of it, where they need to. Wh
 
 ## 5. Under the Temporal runner
 
-Temporal has bounds of its own, which its own settings state, and kinegraph changes none of them. They bound what is handed over in one piece, what a program asks for at one time, what is open at one time, and a history.
+Temporal has bounds of its own, which its own settings state, and kinegraph changes none of them. They bound what is handed over in one piece, what a program asks for at one time, what is open at one time, and what Temporal records of one execution of a program (Temporal runner §7).
 
 **The runner cuts what only it could cut.** A snapshot grows with its run, and no author bounds it, so the runner hands it to the store in pieces (Temporal runner §7). What an author writes, the author bounds. This is what follows from each of Temporal's bounds:
 
@@ -75,7 +75,7 @@ Temporal has bounds of its own, which its own settings state, and kinegraph chan
 | what a program asks for at one time | A step that starts several jobs, each with a large configuration, may go past it |
 | the activities of one program that are open at one time | A map of thousands of items that states no `max_concurrent` may go past it |
 | the updates of one program that are open at one time, and those of one execution | A message or an answer that Temporal refuses for their number is answered `unavailable`, and nothing was taken (Temporal runner §3) |
-| a history's length and its size | An execution continues as new before it meets them (Temporal runner §7). A snapshot is read into the history of the next execution, so a run's state has to fit in one. A run whose state alone is what Temporal calls a long history continues as new after each occurrence that it takes, and Temporal ends the program of one whose state is past its limit |
+| the length and the size of what it records of one execution | An execution continues as new before it meets them (Temporal runner §7). A snapshot is read into what Temporal records of the next execution, so a run's state has to fit in one. A run whose state alone makes Temporal say that what it records is long continues as new after each occurrence that it takes, and Temporal ends the program of one whose state is past its limit |
 
 **Where a step asks more than Temporal takes,** Temporal ends the program, or stops carrying it on. Where Temporal ends it, the runner's look writes the run as `terminated` (Temporal runner §8). Where it does not, the run stays `running`, Temporal shows what it refused, and someone ends the program with Temporal's own tools.
 
