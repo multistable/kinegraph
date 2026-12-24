@@ -39,15 +39,23 @@ beforeAll(async () => {
   browser = await chromium.launch({ channel: "chrome" });
 }, 30_000);
 
+// Each of the three ends runs where another fails: the browser is closed, the server is stopped
+// where it has not ended already, by a code or by a signal, and its folder is removed.
 afterAll(async () => {
-  await browser?.close();
-  if (server !== undefined && server.exitCode === null) {
-    const ended = once(server, "exit");
-    server.kill("SIGINT");
-    await ended;
-  }
-  if (folder !== undefined) {
-    rmSync(folder, { recursive: true, force: true });
+  try {
+    await browser?.close();
+  } finally {
+    try {
+      if (server !== undefined && server.exitCode === null && server.signalCode === null) {
+        const ended = once(server, "exit");
+        server.kill("SIGINT");
+        await ended;
+      }
+    } finally {
+      if (folder !== undefined) {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    }
   }
 });
 
