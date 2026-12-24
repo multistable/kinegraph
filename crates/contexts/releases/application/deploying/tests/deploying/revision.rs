@@ -59,7 +59,7 @@ fn a_revision_is_answered_with_its_document_and_its_manifests_as_kept() {
     );
 }
 
-/// A revision is answered as it was kept beside a manifest that its document does not ask for: what a revision is, is its texts under the digest that they make, and not what this build's check asks for.
+/// A revision is answered as it was kept beside a manifest that its document does not ask for: `revision` answers the texts kept under the digest that they make, read and not checked, where a deployment that states the revision by that digest checks them too (deployments §3).
 ///
 /// Scenario: a revision of `refunds` that names `shop.pay@1` is kept in `shop` with that kind's manifest and then one of `shop.ship@1`, which its document does not name, under the digest that the three texts make; `revision` is asked for it by its workflow and its digest.
 ///
