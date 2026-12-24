@@ -52,7 +52,7 @@ pub enum Clause {
     Ready,
     /// A hand-out is kept with its record, and one made from a record other than the store's, below it or above it, or of an attempt that has ended, is refused and keeps nothing.
     HandOut,
-    /// A run that ended keeps its record, its attempts' keys and their marks, and none of what it went on from is read: every later write of the port is refused as ended, whatever else would refuse it, the engine's settlement of an attempt that the run never had among them, and a later write of `KeptRuns` too; but a worker's settlement of an attempt that was never handed out, one that the run never had among them, is refused as unknown.
+    /// A run that ended keeps its record, its attempts' keys and their marks, and none of what it went on from is read: every later write of the port is refused as ended, whatever else would refuse it, the engine's settlement of an attempt that the run never had among them, and a later write of `KeptRuns` too; but a worker's settlement of an attempt that was never handed out, one that the run never had and one that the engine settled with no hand-out among them, is refused as unknown.
     Ended,
     /// A run is kept in its space alone: one of the same id in another space is another run, whose attempts and timers of the same keys a write of the first leaves as they were; and the next ready instant of a space is of its own attempts alone.
     Spaces,
