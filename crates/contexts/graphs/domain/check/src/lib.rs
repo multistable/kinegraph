@@ -42,9 +42,10 @@
 //! what kinds §9 refuses of the four; and an effect's `retry`, `timeout_seconds` and configuration,
 //! as its manifest gives them (manifest §2, §3). It refuses a kind with a namespace whose manifest
 //! the lock file does not hold. It refuses a node of any other kind, of a process or a trigger, a
-//! wait's `until`, a message edge, and of an effect's node
+//! wait's `until`, a message edge, a call at the whole whose answer turns on an argument that
+//! this build does not type, as `forms/whole.rs` says, and of an effect's node
 //! `non_retryable_error_types`, `connection` and what a template's position holds,
-//! with a finding that says "This build does not check" and what: the kind with its version, or the field by its name; and so a reference, a
+//! with a finding that says "This build does not check" and what: the kind with its version, the call by its function, or the field by its name; and so a reference, a
 //! base, an anchor or `$schema` in a schema that a node states for a position of a port, and, in a
 //! port's schema that leaves a position to the node, a `$schema` that is not the one text of
 //! 2020-12, whatever draft it names. A position that takes a secret holds the read of one alone,

@@ -2,7 +2,7 @@
 
 ## Rules
 
-- **graphs uses access alone,** and reads from it a secret's name, as `SecretName` reads one. Held by the check `map`.
+- **graphs uses access alone,** and reads from it a secret's name, as `SecretName` reads one, and the longest that such a name may be, `Space::LONGEST`. That it uses access alone is held by the check `map`; what it reads from it, by a reader.
 - **Change this file with a change that adds a crate to the context or a rule of its own.**
 
 ## Map
