@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a rehearsal stops (scenario §1, §4, §6): a run that ends on the held clock, with the space and the event that it starts with, a start that is refused, the difference of `status`, and what this build does not carry out.
+//! How a rehearsal stops (scenario §1, §4, §6): a run that ends on the held clock, with the space and the event that it starts with, a start that is refused, the difference of `status`, what this build does not carry out, and how the record that it stops with is numbered.
 
 use kinegraph_rehearsal::{NotRehearsed, Uncarried, rehearse};
 use kinegraph_rehearsals::{Difference, Rehearsed};

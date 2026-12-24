@@ -28,17 +28,17 @@ pub(super) fn written(
         Command::Finish { key: _, ended } => Some(ended),
         Command::Run(_) | Command::SetTimer { key: _, at: _ } => None,
     });
-    let status = match (ended, before) {
-        (Some(Ended::Completed { output }), _) => Status::Completed {
+    let status = match ended {
+        Some(Ended::Completed { output }) => Status::Completed {
             output: output.clone(),
             ended_at: now,
         },
-        (Some(Ended::Failed { error }), _) => Status::Failed {
+        Some(Ended::Failed { error }) => Status::Failed {
             error: error.clone(),
             ended_at: now,
         },
-        (Some(Ended::Cancelled), _) => Status::Cancelled { ended_at: now },
-        (None, _) => went_on(&before.status),
+        Some(Ended::Cancelled) => Status::Cancelled { ended_at: now },
+        None => went_on(&before.status),
     };
     let jobs = state.jobs.iter().filter_map(|(key, job)| {
         let node = graph.node(&job.firing.node)?;

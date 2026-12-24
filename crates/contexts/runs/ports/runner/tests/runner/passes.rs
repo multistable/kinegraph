@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The machine's own steps pass the suite, whatever the run's id.
+//! The machine's own steps pass the suite, whatever the run's id, and the driver numbers its record from the start's write (record §1).
 
 use at_once::at_once;
 use kinegraph_runner::{Driver, cases, observed, suite};
