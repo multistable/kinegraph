@@ -46,4 +46,4 @@ pub use refusal::{
     CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, MalformedFound, Refusal,
     SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails,
 };
-pub use store::{StoreRefused, StoreUnreachable};
+pub use store::{MoveNotMade, StoreRefused, StoreUnreachable};
