@@ -86,7 +86,7 @@ Never says what these pages list as never said, and says what they say instead: 
 
 ## Laws
 
-runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 and T6 of the [types](types.md) page, S1 of the [starts](starts.md) page, R1 to R4 of the [record](record.md) page, E1 to E4 of the [Temporal runner](temporal.md) page, and X1 and X2 of the [errors](errors.md) page. L14 is the engine's as a whole, stated in the foundations. For its own calls it keeps H1 to H4 of the [API](api.md) page, as each context that takes a request does, and H5, since `follow` is runs' call.
+runs keeps L1 to L13 and L17 of the [foundations](foundations.md), with T3 and T6 of the [types](types.md) page, S1 of the [starts](starts.md) page, R1 to R4 of the [record](record.md) page, E1 to E4 of the [Temporal runner](temporal.md) page, J1 to J3 of the [local runner](local.md) page, and X1 and X2 of the [errors](errors.md) page. L14 is the engine's as a whole, stated in the foundations. For its own calls it keeps H1 to H4 of the [API](api.md) page, as each context that takes a request does, and H5, since `follow` is runs' call.
 
 ## Why
 
