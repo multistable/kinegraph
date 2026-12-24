@@ -79,6 +79,42 @@ fn a_revision_is_answered_with_its_document_and_its_manifests_as_kept() {
     );
 }
 
+/// A revision is answered as it was kept beside a manifest that its document does not ask for: what a revision is, is its texts under the digest that they make, and not what this build's check asks for.
+///
+/// Scenario: a revision of `refunds` that names `shop.pay@1` is kept in `shop` with that kind's manifest and then one of `shop.ship@1`, which its document does not name, under the digest that the three texts make; `revision` is asked for it by its workflow and its digest.
+///
+/// Expected behavior:
+/// - it answers the document and both manifests, in the order kept.
+#[test]
+fn a_revision_kept_with_a_manifest_that_its_document_does_not_ask_for_is_answered_as_kept() {
+    let adapter = Keeping::default();
+    let refunds = json!({
+        "kinegraph": 1,
+        "name": "refunds",
+        "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "pay", "kind": "shop.pay@1"}],
+        "edges": [{"from": "start", "to": "pay"}]
+    });
+    let ship = effect("shop.ship", "1");
+    let kept = kept(
+        "refunds",
+        &refunds.to_string(),
+        &[&pay().to_string(), &ship.to_string()],
+    );
+    deploy(&adapter, &shop(), std::slice::from_ref(&kept));
+    let body = RevisionBody {
+        workflow: kept.workflow.clone(),
+        revision: kept.digest.clone(),
+    };
+
+    assert_eq!(
+        at_once(revision(&adapter, &shop(), &body)).unwrap(),
+        Ok(RevisionReply {
+            document: object(refunds),
+            manifests: vec![object(pay()), object(ship)],
+        })
+    );
+}
+
 /// A revision kept is answered after another revision of its workflow has taken its place, since a revision kept is never dropped.
 ///
 /// Scenario: a revision of `refunds` that gives 1 is deployed in `shop`, then one that gives 2; `revision` is asked for the first.
@@ -137,7 +173,7 @@ fn a_revision_not_kept_for_its_workflow_under_its_digest_is_not_found() {
 
 /// Kept texts that are not read as the revision that they were kept as are a fault of the server's own, as they are wherever they are read; each case by one rule alone.
 ///
-/// Scenario: revisions of `refunds` that name `shop.pay@1` are kept in `shop`, each in an adapter of its own, under the digest that a reader keeping the last of two keys makes of their texts: a document that is a list; one that is no JSON; its document with `name` written twice, as `refunds` both times; its manifest no JSON; its manifest kept twice; its document and manifest under the digest of another manifest of `shop.pay@1`; and its manifest beside one of `shop.ship@1`, which its document does not name. `revision` is asked for each.
+/// Scenario: revisions of `refunds` that name `shop.pay@1` are kept in `shop`, each in an adapter of its own, under the digest that a reader keeping the last of two keys makes of their texts: a document that is a list; one that is no JSON; its document with `name` written twice, as `refunds` both times; its manifest no JSON; its manifest kept twice; and its document and manifest under the digest of another manifest of `shop.pay@1`. `revision` is asked for each.
 ///
 /// Expected behavior:
 /// - each is `Unreadable`.
@@ -164,11 +200,6 @@ fn kept_texts_not_read_as_the_revision_are_unreadable() {
             digest: kept("refunds", &refunds, &[&other.to_string()]).digest,
             ..kept("refunds", &refunds, &[&manifest])
         },
-        kept(
-            "refunds",
-            &refunds,
-            &[&manifest, &effect("shop.ship", "1").to_string()],
-        ),
     ];
 
     assert_eq!(
