@@ -1,36 +1,102 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tree: the leaves of a build, in their order (command line §8).
+//! The tree: the leaves of a build, in their order and in their groups, and the sentence of each first word that is no leaf's path (command line §8).
 //!
 //! Written again from `Tree` in `src/command/mod.rs` of the crate `munus-cli` of <https://github.com/multistable/munus> at 5788f814411d9ab7c18b1f502f3bcaed481468a1, as `ORIGIN.md` says.
 //!
-//! A path is found by its words, and the tree knows its longest path, so that a search for the path that an invocation's words spell is bounded by the tree and not by the words.
+//! A path is found by its words, and the tree knows its longest path, so that a search for the path that an invocation's words spell is bounded by the tree and not by the words. A tree is made only where each of its first words that is no leaf's path has its sentence, which the listing gives it (command line §7).
 
 use output::LeafDescription;
 
-/// The leaves of a build, in their order.
+/// The leaves of a build, in their order and in their groups.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tree {
     /// Each leaf, in the order of the tree.
     leaves: Vec<LeafDescription>,
+    /// How many leaves each group holds, in the order of the groups: the leaves of each stand together, in the order of the tree.
+    groups: Vec<usize>,
+    /// Each first word that is no leaf's path, with its sentence, in the order of the tree.
+    sentences: Vec<(String, String)>,
     /// How many words the longest path holds.
     longest: usize,
 }
 
+/// Why a tree is not made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotATree {
+    /// The first word, which is no leaf's path, has no sentence of its own.
+    Unsaid(String),
+}
+
+impl std::fmt::Display for NotATree {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unsaid(word) => write!(
+                formatter,
+                "the first word `{word}` is no leaf's path, and has no sentence of its own"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for NotATree {}
+
 impl Tree {
-    /// Returns the tree of `leaves`, in their order.
-    #[must_use]
-    pub fn new(leaves: Vec<LeafDescription>) -> Self {
+    /// Returns the tree of `groups`, each of its leaves in their order, the groups in theirs, with `sentences`, each first word that is no leaf's path with its sentence.
+    ///
+    /// # Errors
+    ///
+    /// [`NotATree::Unsaid`] where a first word that is no leaf's path has no sentence in `sentences`.
+    pub fn new(
+        groups: Vec<Vec<LeafDescription>>,
+        sentences: &[(&str, &str)],
+    ) -> Result<Self, NotATree> {
+        let sizes = groups.iter().map(Vec::len).collect();
+        let leaves: Vec<LeafDescription> = groups.into_iter().flatten().collect();
         let longest = (leaves.iter())
             .map(|leaf| leaf.leaf().path.split(' ').count())
             .max()
             .unwrap_or(0);
-        Self { leaves, longest }
+        let mut said = Vec::new();
+        for leaf in &leaves {
+            let path = leaf.leaf().path.as_str();
+            let first = path.split(' ').next().unwrap_or(path);
+            let whole = leaves.iter().any(|other| other.leaf().path == first);
+            if whole || said.iter().any(|(word, _)| word == first) {
+                continue;
+            }
+            let sentence = (sentences.iter())
+                .find_map(|(word, sentence)| (*word == first).then_some(*sentence));
+            let sentence = sentence.ok_or_else(|| NotATree::Unsaid(first.to_owned()))?;
+            said.push((first.to_owned(), sentence.to_owned()));
+        }
+        Ok(Self {
+            leaves,
+            groups: sizes,
+            sentences: said,
+            longest,
+        })
     }
 
     /// Returns each leaf, in the order of the tree.
     #[must_use]
     pub fn leaves(&self) -> &[LeafDescription] {
         &self.leaves
+    }
+
+    /// Returns each group's leaves, in the order of the groups.
+    pub(crate) fn groups(&self) -> impl Iterator<Item = &[LeafDescription]> {
+        let mut rest = self.leaves.as_slice();
+        self.groups.iter().map(move |size| {
+            let (group, after) = rest.split_at(*size.min(&rest.len()));
+            rest = after;
+            group
+        })
+    }
+
+    /// Returns the sentence of `word`, a first word that is no leaf's path, where it is one.
+    pub(crate) fn sentence(&self, word: &str) -> Option<&str> {
+        (self.sentences.iter())
+            .find_map(|(first, sentence)| (first == word).then_some(sentence.as_str()))
     }
 
     /// Returns the leaf whose path is `path`, where there is one.
@@ -46,9 +112,20 @@ impl Tree {
 
     /// Returns whether `words` are the first words of a path, and not all of it.
     pub(crate) fn opens(&self, words: &[&str]) -> bool {
-        self.leaves.iter().any(|leaf| {
-            let path: Vec<&str> = leaf.leaf().path.split(' ').collect();
-            path.len() > words.len() && path.iter().zip(words).all(|(word, given)| word == given)
+        self.opening(words).is_some()
+    }
+
+    /// Returns `words` as the tree writes them, one space apart, where they are the first words of a path, and not all of it.
+    pub(crate) fn opening(&self, words: &[&str]) -> Option<&str> {
+        self.leaves.iter().find_map(|leaf| {
+            let path = leaf.leaf().path.as_str();
+            let parts: Vec<&str> = path.split(' ').collect();
+            let opens = parts.len() > words.len()
+                && parts.iter().zip(words).all(|(word, given)| word == given);
+            let length = words.iter().map(|word| word.len()).sum::<usize>() + words.len();
+            opens
+                .then(|| path.get(..length.saturating_sub(1)))
+                .flatten()
         })
     }
 }

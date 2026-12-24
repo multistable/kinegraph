@@ -107,10 +107,14 @@ fn of_candidates_at_one_distance_the_first_in_the_tree_leads() {
 #[test]
 fn a_word_with_no_given_word_in_its_place_counts_its_length() {
     let empty = json!({"type": "object", "properties": {}});
-    let tree = Tree::new(vec![
-        leaf("serve now", "kinegraph serve now", &empty, &[]),
-        leaf("serve", "kinegraph serve", &empty, &[]),
-    ]);
+    let tree = Tree::new(
+        vec![vec![
+            leaf("serve now", "kinegraph serve now", &empty, &[]),
+            leaf("serve", "kinegraph serve", &empty, &[]),
+        ]],
+        &[],
+    )
+    .unwrap();
     let misread = read(&tree, &[OsString::from("sxrve")]).unwrap_err();
     assert_eq!(
         misread.next_actions()[0].command,
@@ -132,7 +136,11 @@ fn of_options_at_one_distance_the_first_in_the_leafs_order_are_named() {
         "cx": {"type": "string"},
         "dx": {"type": "string"},
     }});
-    let tree = Tree::new(vec![leaf("pick", "kinegraph pick", &options, &[])]);
+    let tree = Tree::new(
+        vec![vec![leaf("pick", "kinegraph pick", &options, &[])]],
+        &[],
+    )
+    .unwrap();
     let words = ["pick", "--xx"].map(OsString::from);
     let misread = read(&tree, &words).unwrap_err();
     assert_eq!(

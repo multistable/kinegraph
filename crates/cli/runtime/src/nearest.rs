@@ -73,6 +73,20 @@ pub(crate) fn nearest<'t>(tree: &'t Tree, given: &[&str]) -> Option<Candidate<'t
     least.map(|(_, candidate)| candidate)
 }
 
+/// Returns the leaf's path of `tree` nearest to `given`, the words of a name that `describe` was given, where the tree has a leaf: each word of a path against the given word in its place, and a word on either side with none in its place counting its length; of the paths at the least distance, the first byte by byte.
+pub(crate) fn nearest_path<'t>(tree: &'t Tree, given: &[&str]) -> Option<&'t str> {
+    (tree.leaves().iter())
+        .map(|leaf| {
+            let path = leaf.leaf().path.as_str();
+            let beyond: usize = (given.iter().skip(path.split(' ').count()))
+                .map(|word| word.chars().count())
+                .sum();
+            (apart(path, given) + beyond, path)
+        })
+        .min()
+        .map(|(_, path)| path)
+}
+
 /// Returns at most three of `options`, those nearest to `option`, the nearest first.
 pub(crate) fn closest(option: &str, options: &[String]) -> Vec<String> {
     let mut measured: Vec<(usize, &String)> = (options.iter())
