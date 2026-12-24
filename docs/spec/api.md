@@ -38,7 +38,7 @@ A request is judged in this order, and refused at the first check that it fails.
 | 2 | **Its route:** its method and its address name a call | `unknown_route` |
 | 3 | **Its space:** its principal has a role in the space that the address names | `not_found` |
 | 4 | **Its permission:** that role holds the permission that the call needs | `forbidden` |
-| 5 | **Its body:** its media type, then its length, then that it is a JSON object which holds what the call takes and nothing else | `unsupported_media_type`, `too_large`, `malformed` |
+| 5 | **Its body:** its media type, then its length, then that it is a JSON object which holds what the call takes and nothing else, its `protocol` read before the rest where the call carries one (worker §3) | `unsupported_media_type`, `too_large`, `malformed`, `version_unspoken` |
 | 6 | **What it asks,** as the call's own page judges it. What it names and is not in the space is `not_found` | the call's own |
 
 So a request with no good credential learns nothing, not even whether its address names a call. One for a space that is not its principal's is answered as it would be were the space empty, whatever its body holds. And nothing of a body is parsed or kept for a principal that may not make the call.
