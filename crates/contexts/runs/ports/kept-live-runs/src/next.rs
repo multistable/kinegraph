@@ -122,7 +122,7 @@ impl StepWrite {
         })
     }
 
-    /// Returns the step as it is, taking the occurrence numbered `taken` in place of its own: for the walk and the suite of this crate alone, so that an adapter makes no step.
+    /// Returns the step as it is, taking the occurrence numbered `taken` in place of its own: for the walk and the suite of this crate alone, so that no adapter is given a step whose `taken` nothing checked.
     #[must_use]
     pub(crate) fn taking(&self, taken: NonZeroU64) -> Self {
         Self {
