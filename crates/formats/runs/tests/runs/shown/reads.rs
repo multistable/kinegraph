@@ -121,6 +121,7 @@ fn with_newest(firing: &Firing, change: impl FnOnce(&mut Attempt)) -> Firing {
 /// - the same with that attempt ended at 09:30:01 and never handed out;
 /// - `refund` succeeded after a first attempt that failed and a second that ended;
 /// - the same with its first attempt open again, as a record never holds it;
+/// - the same with its first attempt handed out at 09:30:00.25 and not ended, as a record never holds it, beside its newest attempt, which ended;
 /// - `pause` pending with no work, and `refund` with work and no attempt.
 ///
 /// Expected behavior:
@@ -128,6 +129,7 @@ fn with_newest(firing: &Firing, change: impl FnOnce(&mut Attempt)) -> Firing {
 /// - with that attempt handed out, the job is handed out and nothing waits;
 /// - with that attempt ended and never handed out, the job is not handed out and nothing waits;
 /// - the succeeded firing's job is not handed out and nothing waits, its first attempt open or not;
+/// - with its first attempt handed out and not ended, its job is still not handed out, since its newest attempt ended, and nothing waits;
 /// - the pending firing and the firing with no attempt have no job handed out and nothing that waits.
 #[test]
 fn a_firing_s_job_is_handed_out_and_its_attempt_waits_by_its_newest_attempt_alone() {
@@ -141,6 +143,11 @@ fn a_firing_s_job_is_handed_out_and_its_attempt_waits_by_its_newest_attempt_alon
     let mut older_open = succeeded.clone();
     if let Some(work) = older_open.work.as_mut() {
         work.attempts[0].handed_out_at = None;
+        work.attempts[0].ended_at = None;
+    }
+    let mut older_out = succeeded.clone();
+    if let Some(work) = older_out.work.as_mut() {
+        work.attempts[0].handed_out_at = Some(values::instant("2026-12-22T09:30:00.25Z"));
         work.attempts[0].ended_at = None;
     }
     let no_attempt = Firing {
@@ -164,6 +171,7 @@ fn a_firing_s_job_is_handed_out_and_its_attempt_waits_by_its_newest_attempt_alon
             &ended,
             &succeeded,
             &older_open,
+            &older_out,
             &pending,
             &no_attempt
         ]
@@ -171,6 +179,7 @@ fn a_firing_s_job_is_handed_out_and_its_attempt_waits_by_its_newest_attempt_alon
         [
             (false, Some(1)),
             (true, None),
+            (false, None),
             (false, None),
             (false, None),
             (false, None),
