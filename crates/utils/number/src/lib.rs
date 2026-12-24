@@ -77,7 +77,8 @@ const LEAST_SIGNED: f64 = -9_223_372_036_854_775_808.0;
 )]
 #[must_use]
 pub fn whole_number_of(double: f64) -> Option<Whole> {
-    if double.fract() != 0.0 || !double.is_finite() {
+    // The fraction of a double that is not finite is NaN, which is not 0, so it is none here too.
+    if double.fract() != 0.0 {
         None
     } else if (0.0..PAST_UNSIGNED).contains(&double) {
         Some(Whole::Unsigned(double as u64))
