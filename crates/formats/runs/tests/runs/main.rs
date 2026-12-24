@@ -3,10 +3,9 @@
 
 #[cfg(test)]
 mod calls;
-/// What a client asks of runs: the members of its bodies, a wait, a count of jobs, labels and a key, as a server reads them, and the calls `start` and `read`.
+/// What a client asks of runs: the members of its bodies, a wait, labels and a key, as a server reads them, and the calls `start` and `read`.
 mod client {
     mod calls;
-    mod jobs;
     mod labels;
     #[cfg(test)]
     pub(crate) mod values;
@@ -36,7 +35,11 @@ mod shown {
 }
 mod states;
 mod statuses;
-mod written;
+/// What a worker asks of runs and what its calls write: how many jobs a `take` asks for, as a server reads it, and what each call writes.
+mod worker {
+    mod jobs;
+    mod written;
+}
 
 #[cfg(test)]
 use shown::record_values;
