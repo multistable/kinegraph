@@ -53,7 +53,7 @@ pub(super) fn stepped(
         &write.parts,
     )? {
         Written::Made => {}
-        Written::Moved => return Ok(Err(NotStepped::Moved)),
+        Written::OtherRecord => return Ok(Err(NotStepped::OtherRecord)),
         Written::Ended => return Ok(Err(NotStepped::Ended)),
     }
     for each in step.writes() {
@@ -196,7 +196,7 @@ pub(super) fn handed(
         &write.parts,
     )? {
         Written::Made => {}
-        Written::Moved => return Ok(Err(NotHandedOut::Moved)),
+        Written::OtherRecord => return Ok(Err(NotHandedOut::OtherRecord)),
         Written::Ended => return Ok(Err(NotHandedOut::Ended)),
     }
     writing

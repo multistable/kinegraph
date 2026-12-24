@@ -19,7 +19,7 @@ use self::ended::ended;
 use self::held::{answers, built, read, same};
 use self::ready::{ready, ready_of, refunds, waiting};
 use self::spaces::spaces;
-use self::steps::{moved, not_next};
+use self::steps::{not_next, other_record};
 use crate::walking::{AttemptStands, Kit, Walk, unknown_timer};
 use crate::{
     KeptLiveRuns, KeptTimer, LiveRun, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences,
@@ -42,7 +42,7 @@ pub enum Clause {
     /// A step that does not take the next occurrence, or takes one that is not recorded, is refused, and keeps nothing.
     NotNext,
     /// A step made from a record other than the one that the store holds, below it or above it, is refused, and keeps nothing: not its taking, and not an attempt that its commands write.
-    Moved,
+    OtherRecord,
     /// An attempt is settled once: a second settlement of it is refused.
     SettledOnce,
     /// A worker's settlement of an attempt that was never handed out is refused as unknown, also once the attempt has ended, and the engine's is recorded; a settlement of an attempt that no step asked for is refused as unknown.
@@ -89,7 +89,7 @@ pub async fn suite<A: KeptRuns + KeptLiveRuns>(
     numbers(adapter, space, &kit).await?;
     fired_once(adapter, space, &kit).await?;
     not_next(adapter, space, &kit).await?;
-    moved(adapter, space, &kit).await?;
+    other_record(adapter, space, &kit).await?;
     settled_once(adapter, space, &kit).await?;
     never_handed_out(adapter, space, &kit).await?;
     ready(adapter, space, &kit).await?;

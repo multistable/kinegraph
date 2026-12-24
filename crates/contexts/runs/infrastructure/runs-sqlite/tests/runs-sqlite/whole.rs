@@ -50,10 +50,10 @@ pub(crate) fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
-/// Makes `call` over an adapter of a connection of its own to the database at `path`, which SQLite stops at its first step, then at its second, and so on, until the call is made whole; holds that each that SQLite stopped answered `unavailable` and left every table as it was; and returns the answer of the call made whole.
+/// Makes `call` over an adapter of a connection of its own to the database at `path`, which SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until the call is made whole; holds that each that SQLite stopped answered `unavailable` and left every table as it was; and returns the answer of the call made whole.
 ///
-/// SQLite asks the progress handler once more as a commit's step returns, after the commit is made, so a stop asked for then would answer a commit that was made as interrupted, which no stop of the call itself does: that one ask, the first after SQLite's commit hook, is let pass, and every other may stop the call.
-fn stopped_at_each_step<T: PartialEq + Debug>(
+/// SQLite asks the progress handler once more as a commit's statement returns, after the commit is made, so a stop asked for then would answer a commit that was made as interrupted, which no stop of the call itself does: that one ask, the first after SQLite's commit hook, is let pass, and every other may stop the call.
+fn stopped_at_each_instruction<T: PartialEq + Debug>(
     path: &Path,
     call: impl Fn(&Tables) -> T,
     unavailable: &T,
@@ -70,12 +70,12 @@ fn stopped_at_each_step<T: PartialEq + Debug>(
             false
         }))
         .unwrap();
-        let steps = AtomicUsize::new(0);
+        let instructions = AtomicUsize::new(0);
         own.progress_handler(
             1,
             Some(move || {
                 let returning = committed.swap(false, Ordering::SeqCst);
-                !returning && steps.fetch_add(1, Ordering::SeqCst) + 1 == at
+                !returning && instructions.fetch_add(1, Ordering::SeqCst) + 1 == at
             }),
         )
         .unwrap();
@@ -83,7 +83,7 @@ fn stopped_at_each_step<T: PartialEq + Debug>(
         if answer != *unavailable {
             return answer;
         }
-        assert_eq!(every_row(path), before, "stopped at its step {at}");
+        assert_eq!(every_row(path), before, "stopped at its instruction {at}");
     }
 }
 
@@ -95,7 +95,7 @@ fn stopped_at_each_step<T: PartialEq + Debug>(
 /// - each call that SQLite stopped answers that it is unavailable, and every table holds what it held before it;
 /// - each is then made whole: the steps and the hand-out are kept, the settlement and the firing are each numbered 2, and `b` holds its two timers until the first fires.
 #[test]
-fn each_write_stopped_at_any_of_its_steps_keeps_nothing() {
+fn each_write_stopped_at_any_of_its_instructions_keeps_nothing() {
     let path = database("stopped");
     let tables = Tables::new(connection(&path, PATIENT));
     let kit = kit();
@@ -104,27 +104,29 @@ fn each_write_stopped_at_any_of_its_steps_keeps_nothing() {
     let unstepped = Some(Err(NotStepped::Unavailable));
 
     let first = a.step();
-    let stepped = stopped_at_each_step(&path, |own| at_once(own.step(&shop(), &first)), &unstepped);
+    let stepped =
+        stopped_at_each_instruction(&path, |own| at_once(own.step(&shop(), &first)), &unstepped);
     let hand_out = a.handing(&kit.worker, at(0));
-    let handed = stopped_at_each_step(
+    let handed = stopped_at_each_instruction(
         &path,
         |own| at_once(own.hand_out(&shop(), &hand_out)),
         &Some(Err(NotHandedOut::Unavailable)),
     );
     let key = a.attempt("refund").unwrap().key.clone();
     let settlement = kit.refunded.clone();
-    let settled = stopped_at_each_step(
+    let settled = stopped_at_each_instruction(
         &path,
         |own| at_once(own.record_settled(&shop(), &a.run, &key, &settlement, at(1))),
         &Some(Err(NotSettled::Unavailable)),
     );
     a.recorded(Occurrence::AttemptSettled { key, settlement }, at(1));
     let last = a.step();
-    let ended = stopped_at_each_step(&path, |own| at_once(own.step(&shop(), &last)), &unstepped);
+    let ended =
+        stopped_at_each_instruction(&path, |own| at_once(own.step(&shop(), &last)), &unstepped);
     let (mut b, start) = begin(&kit.two_waits, "b", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     let setting = b.step();
-    let set = stopped_at_each_step(
+    let set = stopped_at_each_instruction(
         &path,
         |own| at_once(own.step(&shop(), &setting)),
         &unstepped,
@@ -132,7 +134,7 @@ fn each_write_stopped_at_any_of_its_steps_keeps_nothing() {
     let Some(Ok(Timers { came, next: _ })) = at_once(tables.timers(at(3600))) else {
         panic!("the timers of `b` are not read");
     };
-    let fired = stopped_at_each_step(
+    let fired = stopped_at_each_instruction(
         &path,
         |own| at_once(own.record_fired(&shop(), &b.run, &came[0].key, at(30))),
         &Some(Err(NotFired::Unavailable)),
@@ -188,11 +190,11 @@ fn each_read_that_sqlite_interrupts_is_unavailable() {
         kept(&tables),
     );
     let stopped = (
-        stopped_at_each_step(&path, live, &Some(Err(NotRead::Unavailable))),
-        stopped_at_each_step(&path, occurrences, &Some(Err(NotRead::Unavailable))),
-        stopped_at_each_step(&path, timers, &Some(Err(NotRead::Unavailable))),
-        stopped_at_each_step(&path, ready, &Some(Err(NotRead::Unavailable))),
-        stopped_at_each_step(&path, kept, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_instruction(&path, live, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_instruction(&path, occurrences, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_instruction(&path, timers, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_instruction(&path, ready, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_instruction(&path, kept, &Some(Err(NotRead::Unavailable))),
     );
     assert_eq!(stopped, unstopped);
     let Some(Ok(given)) = &unstopped.3 else {

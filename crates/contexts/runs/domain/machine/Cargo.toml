@@ -20,7 +20,7 @@ workspace = true
 # the parts of a run's record, which the machine works out after each step;
 # `access` gives a run's space; `canonical` writes each key as the canonical form of the
 # list of its parts (machine §4); `jsonata` evaluates an expression that the graph gives
-# parsed, and says what it reads (document §4): its evaluator reads the wall clock as each evaluation starts,
+# parsed, and says what it reads (document §4): its evaluator reads a clock beneath it as each evaluation starts,
 # for `JSONata`'s functions of time, and it refuses every expression that names one that
 # reads it or draws at random, so what an expression gives depends on what it reads alone;
 # `pointer` writes where an expression stands in the document (errors §3.1, §3.3);
