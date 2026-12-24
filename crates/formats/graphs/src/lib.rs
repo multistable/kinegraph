@@ -21,8 +21,8 @@ pub use errors::{AnotherAttempt, EngineErrorType, FailsAnAttempt};
 pub use finding::{Finding, Location};
 pub use format::One;
 pub use guard::{
-    Affix, AgainstLiteral, Comparand, Guard, GuardExpression, Joined, Lang, Match, Membership,
-    Negated, Order, Predicate, Test,
+    Affix, AgainstLiteral, Comparand, Guard, Joined, Match, Membership, Negated, Order, Predicate,
+    Test,
 };
 pub use manifest::{
     ConnectionField, Effect, EffectPort, EffectPorts, Example, LockFile, Manifest, NodeKinds,
@@ -32,4 +32,4 @@ pub use names::{
     ErrorType, KindAndVersion, KindName, KindVersion, Name, TriggerKindName, WorkflowName,
 };
 pub use rule::{LOWER_WORDS_PATTERN, Rule};
-pub use value::{ConfigurationValue, Expression, Literal, Object, Value};
+pub use value::{Expression, Literal, Object, Value};
