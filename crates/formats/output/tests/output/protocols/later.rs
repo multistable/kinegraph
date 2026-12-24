@@ -146,36 +146,8 @@ fn faults_of(schema: &Value, sent: &[&str], whole: &[&str]) -> Vec<String> {
     faults(schema, "", &sets, &skipped, whole)
 }
 
-/// Every file of a reply, a line or an event that the crate generates reads each set of words with a later word, but what a page calls closed, and gives each sum a later case, but one whose cases leave no value for it: every sum has something that tells its cases apart, and a later build may add a case under a value of it that this build does not state, as versions §2 says of a tag's word and the page of each other sum says of its cases.
-///
-/// Scenario: each file of a reply, a line or an event that the crate generates is walked; then the line's schema is planted, one at a time, with a definition that reads, under `x`, a set of words by reference and one stated in place, a sum under the tag `open`, the same whose cases share `untrusted: true`, and a sum of two objects with no tag, each once as the rule says and once otherwise, a sum told apart by `ok`, `true` or `false`, and a set that the page calls closed, `Code`, read with a later word.
-///
-/// Expected behavior:
-/// - no file has a fault, and the line's codes and `answers` are each a `oneOf` of their words, seven and two;
-/// - each planted schema that the rule refuses has one fault, at `x`: a set read with no later word, a sum under a tag, one whose cases share a constant and one with no tag with no later case, and a closed set read open;
-/// - each planted schema that the rule takes has none, the sum told apart by `ok` among them, whose cases leave no value for a later case.
-#[test]
-fn each_reply_reads_a_later_word_and_a_later_case_and_nothing_else() {
-    for &(path, sent) in REPLIES.iter().chain(&CALLS) {
-        let schema = schema_at(path).unwrap();
-        let whole: Vec<&str> = (WHOLE.iter())
-            .filter(|(file, _)| *file == path)
-            .map(|(_, at)| *at)
-            .collect();
-        assert_eq!(
-            faults_of(&schema, sent, &whole),
-            Vec::<String>::new(),
-            "{path}"
-        );
-    }
-    let line = schema_at("contracts/schemas/line.v1.json").unwrap();
-    let count = |name: &str| {
-        (line.pointer(&format!("/$defs/{name}/oneOf")))
-            .and_then(Value::as_array)
-            .map(Vec::len)
-    };
-    assert_eq!((count("Code"), count("Answers")), (Some(7), Some(2)));
-
+/// Returns the definitions that the walk's test plants under `x`: those that the rule refuses, each with its fault, and those that it takes.
+fn plants() -> ([(Value, &'static str); 6], [Value; 6]) {
     let status = json!({"$ref": "#/$defs/Status"});
     let numbers = json!({"enum": [1, 2]});
     let later_number = json!({
@@ -227,7 +199,40 @@ fn each_reply_reads_a_later_word_and_a_later_case_and_nothing_else() {
         json!({"oneOf": [ok(true), ok(false)]}),
         json!({"$ref": "#/$defs/Code"}),
     ];
+    (refused, taken)
+}
 
+/// Every file of a reply, a line or an event that the crate generates reads each set of words with a later word, but what a page calls closed, and gives each sum a later case, but one whose cases leave no value for it: every sum has something that tells its cases apart, and a later build may add a case under a value of it that this build does not state, as versions §2 says of a tag's word and the page of each other sum says of its cases.
+///
+/// Scenario: each file of a reply, a line or an event that the crate generates is walked; then the line's schema is planted, one at a time, with a definition that reads, under `x`, a set of words by reference and one stated in place, a sum under the tag `open`, the same whose cases share `untrusted: true`, and a sum of two objects with no tag, each once as the rule says and once otherwise, a sum told apart by `ok`, `true` or `false`, and a set that the page calls closed, `Code`, read with a later word.
+///
+/// Expected behavior:
+/// - no file has a fault, and the line's codes and `answers` are each a `oneOf` of their words, seven and two;
+/// - each planted schema that the rule refuses has one fault, at `x`: a set read with no later word, a sum under a tag, one whose cases share a constant and one with no tag with no later case, and a closed set read open;
+/// - each planted schema that the rule takes has none, the sum told apart by `ok` among them, whose cases leave no value for a later case.
+#[test]
+fn each_reply_reads_a_later_word_and_a_later_case_and_nothing_else() {
+    for &(path, sent) in REPLIES.iter().chain(&CALLS) {
+        let schema = schema_at(path).unwrap();
+        let whole: Vec<&str> = (WHOLE.iter())
+            .filter(|(file, _)| *file == path)
+            .map(|(_, at)| *at)
+            .collect();
+        assert_eq!(
+            faults_of(&schema, sent, &whole),
+            Vec::<String>::new(),
+            "{path}"
+        );
+    }
+    let line = schema_at("contracts/schemas/line.v1.json").unwrap();
+    let count = |name: &str| {
+        (line.pointer(&format!("/$defs/{name}/oneOf")))
+            .and_then(Value::as_array)
+            .map(Vec::len)
+    };
+    assert_eq!((count("Code"), count("Answers")), (Some(7), Some(2)));
+
+    let (refused, taken) = plants();
     let planted = |x: Value| {
         let definition = json!({"properties": {"x": x}});
         faults_of(
