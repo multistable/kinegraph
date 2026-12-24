@@ -189,7 +189,7 @@ fn a_hand_out_of_no_attempt_that_waits_gives_the_record_as_it_stood() {
     );
     let mut ended = first.clone();
     for firing in &mut ended.firings {
-        if let Some(newest) = (firing.work.as_mut()).and_then(|work| work.attempts.last_mut()) {
+        if let Some(newest) = firing.newest_mut() {
             newest.ended_at = Some(hour(1));
         }
     }

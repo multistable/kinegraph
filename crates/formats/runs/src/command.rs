@@ -3,7 +3,7 @@
 //!
 //! A command is written as an object whose member `command` names it, beside its key (machine §4) and what it carries. A runner carries a command out once for its key, however often it is asked.
 //!
-//! A command's reader is the one that serde derives: a whole-number member written with a zero fraction, such as an `attempt` of `2.0`, is refused, where types §2.6 would take it as the whole number, since the machine alone makes a command and no code outside the tests reads one.
+//! A command's reader is the one that serde derives: a whole-number member written with a zero fraction, such as an `attempt` of `2.0`, is refused, where types §2.6 would take it as the whole number, since only the machine writes a command, and it writes each whole number with no fraction.
 
 use std::num::NonZeroU32;
 

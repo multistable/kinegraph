@@ -10,10 +10,9 @@ use kinegraph_output::{
 use serde_json::{Map, Value, json};
 
 use crate::doctor::checks::not_ready;
-use crate::line::aids::describe;
+use crate::line::aids::{Why, describe, whys};
 use crate::problems::written;
 use crate::schemas::{complaints_at, schema_at, with};
-use crate::tables::{quoted, table};
 
 /// The page that states the line, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
@@ -83,12 +82,7 @@ fn result() -> Value {
 /// - each of the last five fails.
 #[test]
 fn each_why_of_the_stores_table_passes_the_schema() {
-    let rows = table(CLI, "| Stage | `why` |").unwrap();
-    let tabled: Vec<String> = rows
-        .iter()
-        .skip(1)
-        .map(|cells| quoted(&cells[2]).remove(0))
-        .collect();
+    let tabled: Vec<String> = whys(CLI).unwrap().into_iter().map(|row| row.word).collect();
     let details = [
         json!({"why": "memory"}),
         json!({"why": "not_verified", "host": "db.example"}),
@@ -246,9 +240,6 @@ fn a_place_that_this_build_does_not_know_is_read_and_kept() {
     );
 }
 
-/// The kinds of store, which the last column of §5's table of a refused store names beside its keys.
-const KINDS: [&str; 3] = ["memory", "sqlite", "postgres"];
-
 /// Returns the schema of `store_refused`'s details, as the line's schema states them where `reason` is `store_refused`.
 fn store_details(schema: &Value) -> Option<&Value> {
     match schema {
@@ -263,16 +254,31 @@ fn store_details(schema: &Value) -> Option<&Value> {
     }
 }
 
-/// Returns the keys that a cell of the table's last column names: its quoted words that are keys, never a kind of store, a setting or a database's code.
-fn quoted_keys(cell: &str) -> Vec<String> {
-    quoted(cell)
-        .into_iter()
-        .filter(|word| {
-            word.chars()
-                .all(|letter| letter.is_ascii_lowercase() || letter == '_')
-        })
-        .filter(|word| !KINDS.contains(&word.as_str()))
-        .collect()
+/// Returns the description that the line's schema gives the case of `row`'s word: its stage, then where the row says that it is given, each link written as its text alone, as one sentence or more.
+fn described(row: &Why) -> String {
+    let stage = match row.stage.as_str() {
+        "reaching" => "Reaching it",
+        "holding" => "Holding it",
+        "reading" => "Reading it",
+        "any" => "At any stage",
+        "holding, or any" => "Holding it, or at any stage",
+        other => other,
+    };
+    let mut given = String::new();
+    let mut rest = row.given.as_str();
+    while let Some((before, after)) = rest.split_once('[') {
+        let Some((text, after)) = after.split_once("](") else {
+            break;
+        };
+        let Some((_, after)) = after.split_once(')') else {
+            break;
+        };
+        given.push_str(before);
+        given.push_str(text);
+        rest = after;
+    }
+    given.push_str(rest);
+    format!("{stage}: {given}.")
 }
 
 /// Returns whether the cell gives its first key always: it names no other key in its place, and says no "where" of it.
@@ -284,17 +290,18 @@ fn always(cell: &str, key: &str) -> bool {
     !cell.contains(" or `") && !said.contains("where")
 }
 
-/// The schema of `store_refused`'s details is §5's table of a refused store: its words are the table's `why` column in its order, each word's case states the keys that its row names beside it, and a key that a row always gives, in a cell that offers no choice of keys, is required. The keys of a row whose cell offers a choice, as `not_moved`'s does, are held by `each_why_of_the_stores_table_passes_the_schema`.
+/// The schema of `store_refused`'s details is §5's table of a refused store: its words are the table's `why` column in its order, each word's case is described by its row's stage and where the row says that it is given, and states the keys that its row names beside it, and a key that a row always gives, in a cell that offers no choice of keys, is required. The keys of a row whose cell offers a choice, as `not_moved`'s does, are held by `each_why_of_the_stores_table_passes_the_schema`.
 ///
-/// Scenario: the line's schema is read for the words of `store_refused`'s `why` and the case of each, and §5's table for its `why` column and the keys of its last column; then, of each row whose first key is always given, a line is given the row's details without that key.
+/// Scenario: the line's schema is read for the words of `store_refused`'s `why` and the case of each, and §5's table for its `why` column, its stages, where each row is given and the keys of its last column; then, of each row whose first key is always given, a line is given the row's details without that key.
 ///
 /// Expected behavior:
 /// - the schema's words, and the words of its cases, are the table's, in its order;
+/// - each case's description is its row's stage, then where its row is given, each link written as its text, as the row's own words;
 /// - each case states the keys of its row, and no other;
 /// - each line without a key that its row always gives fails: those of `not_verified`, `not_a_store` and `version`.
 #[test]
 fn the_store_refused_schema_is_section_5s_table() {
-    let rows = table(CLI, "| Stage | `why` |").unwrap();
+    let rows = whys(CLI).unwrap();
     let schema = schema_at(SCHEMA).unwrap();
     let details = store_details(&schema).unwrap();
     let words: Vec<&str> = (details.pointer("/properties/why/examples").unwrap())
@@ -319,18 +326,14 @@ fn the_store_refused_schema_is_section_5s_table() {
     };
     let mut lacking = Vec::new();
 
-    let tabled: Vec<String> = rows
-        .iter()
-        .skip(1)
-        .map(|cells| quoted(&cells[2]).remove(0))
-        .collect();
+    let tabled: Vec<&str> = rows.iter().map(|row| row.word.as_str()).collect();
     assert_eq!(words, tabled);
     assert_eq!(
         cases.iter().map(|(word, _)| *word).collect::<Vec<_>>(),
         tabled
     );
-    for (cells, (word, then)) in rows.iter().skip(1).zip(&cases) {
-        let mut named = quoted_keys(&cells[4]);
+    for (row, (word, then)) in rows.iter().zip(&cases) {
+        let mut named = row.keys.clone();
         let mut stated: Vec<String> = (then["properties"].as_object().unwrap().keys())
             .filter(|key| *key != "why")
             .cloned()
@@ -339,7 +342,8 @@ fn the_store_refused_schema_is_section_5s_table() {
         named.sort();
         stated.sort();
         assert_eq!(stated, named, "{word}");
-        let Some(first) = first.filter(|first| always(&cells[4], first)) else {
+        assert_eq!(then["description"], json!(described(row)), "{word}");
+        let Some(first) = first.filter(|first| always(&row.beside, first)) else {
             continue;
         };
         let mut without = json!({"why": word});

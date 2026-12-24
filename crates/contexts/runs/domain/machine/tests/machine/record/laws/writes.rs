@@ -3,7 +3,7 @@
 
 use graphs::{Name, WorkflowName};
 use kinegraph_machine::{Seen, Step, attempt_key, record_after, record_handed_out};
-use runs::record::{Attempt, Firing, Open, Record};
+use runs::record::{Attempt, Open, Record};
 use runs::{AttemptKey, Instant, Occurrence, State, Tag};
 
 use crate::laws::cases::{Case, steps};
@@ -40,18 +40,9 @@ pub(super) fn seen() -> Seen {
     }
 }
 
-/// Returns the firing of `firings` whose node and tag are `node` and `tag`.
-pub(super) fn find<'f>(firings: &'f [Firing], node: &Name, tag: &Tag) -> Option<&'f Firing> {
-    (firings.iter()).find(|firing| firing.node == *node && firing.tag == *tag)
-}
-
 /// Returns the newest attempt that the firing of `node` under `tag` in `record` holds, where it holds one.
 pub(super) fn newest<'r>(record: &'r Record, node: &Name, tag: &Tag) -> Option<&'r Attempt> {
-    find(&record.firings, node, tag)?
-        .work
-        .as_ref()?
-        .attempts
-        .last()
+    record.firing(node, tag)?.newest()
 }
 
 /// Returns each write of the record of `case`'s run, after each of its steps, worked out from the record before it, the first from the record that the run's start wrote; after each, every attempt that waits in the record is offered at the step's instant to the worker `w1` of the build `b1`, one job after another in the order of the run's open jobs, and the crate refuses those that are not yet ready; each of those is then handed out at its own `ready_at`, which comes before the next occurrence, so every attempt is handed out before a step settles it; and the next step's record is worked out from the record that the last hand-out gave.
