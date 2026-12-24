@@ -24,9 +24,9 @@
       }
     },
     "replicas": {
-      "description": "One: the server has sole use of its store, a file on a volume that one node mounts, and a second server would not start on it.",
+      "description": "The number of servers: 1, or 0 to stop the server while its volume is copied. A store is one server's at a time, and the server does not refuse a second, so no other number is taken.",
       "type": "integer",
-      "const": 1
+      "enum": [0, 1]
     },
     "store": {
       "description": "Where the server's store is kept: a SQLite file on a volume of its own, which an uninstall leaves.",

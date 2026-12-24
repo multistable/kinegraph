@@ -513,6 +513,30 @@ jobs:
           charts/kinegraph/ci/rollout.sh helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --set "access.credentials[1].name=upgrade" --set "access.credentials[1].role=viewer" --set "access.credentials[1].space=*" --set "access.credentials[1].sha256=$(printf '%064d' 1)" --wait --timeout 90s
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
           jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+      # The three lines of the chart's page that stop the server for a copy of its
+      # volume and start it again, with another list of credentials in place of
+      # another image: Helm, the release's one manager, gives `replicas` both times.
+      - name: Stop the server by an upgrade, wait until its pod is gone, and start it again, as the page says to before a copy
+        id: copy
+        run: |
+          helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set replicas=0 --wait --timeout 90s
+          kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
+          kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
+          left=$(jq '.items | length' "$RUNNER_TEMP/pods")
+          if [ "$left" != 0 ]; then
+            echo "$left pods of the release were there once the server was stopped, and not 0"
+            exit 1
+          fi
+          # A list given by `--set` is given whole: the first credential alone again.
+          helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set replicas=1 --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --wait --timeout 90s
+          kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
+          jq --raw-output --arg image "$IMAGE@$DIGEST" --from-file charts/kinegraph/ci/pod.jq "$RUNNER_TEMP/pods" > "$RUNNER_TEMP/wrong"
+          if [ -s "$RUNNER_TEMP/wrong" ]; then
+            sed 's/^/the pod started again is not as the chart says: /' "$RUNNER_TEMP/wrong"
+            exit 1
+          fi
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
       - name: Uninstall, hold that the claim is kept, install again and hold that it finds the same store, then remove the claim
         id: reinstall
         run: |
@@ -544,6 +568,7 @@ jobs:
           made: Its last lines are what `migrate` printed on the first start. A `found` there means that the claim was not empty. Nothing at all means that `migrate` was refused, which the step `Say what the cluster saw` shows.
           restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw (its type, the pod, its phase, and whether it is being deleted), or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
           upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw, or what `migrate` printed in the new pod.
+          copy: Its last lines say how many pods of the release were there once the upgrade to 0 had stopped the server and `kubectl wait` had waited for its pod, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
           reinstall: Its last lines say that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`, or what `migrate` printed after the install.
           READ
       - name: Say what the cluster saw

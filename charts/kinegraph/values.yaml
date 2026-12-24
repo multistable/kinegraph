@@ -9,8 +9,9 @@ image:
   repository: ""
   digest: ""
 
-# One server: it has sole use of its store, a file on a volume that one node
-# mounts, so the schema takes no other number.
+# The number of servers: 1, or 0 to stop the server while its volume is copied. A
+# store is one server's at a time, and the server does not refuse a second, so the
+# schema takes no other number.
 replicas: 1
 
 # The store's volume, mounted at `/data`: the server's settings keep the store in

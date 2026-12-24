@@ -34,7 +34,13 @@ Where `migrate` is refused, the pod does not start, and the line that it printed
 kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph
 ```
 
-**Before an upgrade, copy the store.** No upgrade moves a store back (versions §5). The program does not copy a store while it runs. So stop the server with `kubectl scale deployment kinegraph --namespace kinegraph --replicas 0`, copy the volume by your storage's own means, and upgrade.
+**Before an upgrade, copy the store.** No upgrade moves a store back (versions §5), and the program does not copy a store while it runs. So stop the server by an upgrade that gives `replicas` as 0, and wait until its pod is gone, since Helm's `--wait` does not wait for a pod that is stopping. Then copy the volume by your storage's own means, and upgrade with `replicas` at 1 again and what changes:
+
+```sh
+helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set replicas=0 --wait --timeout 90s
+kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
+helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set replicas=1 --set image.digest=sha256:<digest> --wait --timeout 90s
+```
 
 The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efbd6d0225760ed756fecdb49b23`, cut to what the program has today.
 
@@ -45,7 +51,7 @@ The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efb
 | Value | Why it is there | Who sets it |
 |---|---|---|
 | `image.repository`, `image.digest` | Where the cluster pulls the image from, and which image it is. Both are required. No tag is taken, since a tag can be pushed over. | whoever deploys |
-| `replicas` | The number of servers: 1, the one value that the schema takes. The server has sole use of its store while it runs ([local runner](../../docs/spec/local.md) §1), so the chart runs one. | nobody: it is there so that a 2 is refused with its reason |
+| `replicas` | The number of servers: 1, or 0 to stop the server while its volume is copied. The schema takes no other number: a store is one server's at a time ([local runner](../../docs/spec/local.md) §1), and the server does not refuse a second, so the chart runs one. | whoever copies the store |
 | `store.volume.size` | The size that the store's claim asks for, as Kubernetes writes a quantity. `1Gi` unless it is given. | whoever deploys |
 | `store.volume.storageClassName` | The storage class of the store's claim, or empty for the cluster's default. It must give a volume that one node mounts. | whoever runs the cluster |
 | `access.credentials` | The listed credentials that the server believes, and no other: each with its `name`, its `role`, the `space` that it is for or `"*"`, and the SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits. At least one is required: a server in production with none does not start. | whoever deploys |
@@ -95,4 +101,5 @@ In CI, the job `cluster` installs the chart in a new cluster, whose namespace re
 1. the first install, on an empty volume: `migrate` printed no `found`;
 2. the server started again by a rollout: `ci/rollout.jq` holds, of every pod that Kubernetes reported while it ran, that two that could run a server were never there at once: a pod counts from its first event until it is deleted or each of its containers has ended, and one that is being deleted and still runs counts; the new pod is held to `ci/pod.jq` once more, and `migrate` found the version that the first start left;
 3. an upgrade with another list of credentials, which starts a new pod: `ci/rollout.jq` holds the same of it, and `migrate` found the same version;
-4. an uninstall: the claim is still there; an install of the same name: `migrate` found the same version. The job then removes the claim.
+4. the three lines of "Before an upgrade, copy the store", with another list of credentials in place of another image: after the first, no pod of the release is there; the last starts a pod that `ci/pod.jq` passes, and its `migrate` found the same version;
+5. an uninstall: the claim is still there; an install of the same name: `migrate` found the same version. The job then removes the claim.

@@ -1,4 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
 # Two servers, which would share one store's file.
-# Helm says: at '/replicas': value must be 1
+# Helm says: at '/replicas': value must be one of 0, 1
 replicas: 2

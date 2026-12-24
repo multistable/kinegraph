@@ -6,9 +6,9 @@ metadata:
   labels:
     {{- include "kinegraph.labels" . | nindent 4 }}
 spec:
-  # One server: its store is one file on one volume, and a server has sole use of it
-  # while it runs. `Recreate` stops the pod before the next one starts, so a rollout
-  # never runs two.
+  # One server, or none while the volume is copied: a store is one server's at a
+  # time, and the server does not refuse a second. `Recreate` stops the pod before
+  # the next one starts, so a rollout never runs two.
   replicas: {{ .Values.replicas }}
   strategy:
     type: Recreate
