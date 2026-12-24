@@ -48,9 +48,9 @@ mod status;
 mod violation;
 
 pub use calls::{
-    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName, Read, ReadReply,
-    SecretRead, Settle, SettleReply, Settlement, Start, StartReply, StartVerdict, Take, TakeReply,
-    Unwritten, WaitSeconds, Work,
+    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName, NotWritten, Read,
+    ReadReply, SecretRead, Settle, SettleReply, Settlement, Start, StartReply, StartVerdict, Take,
+    TakeReply, Unwritten, WaitSeconds, Work,
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
@@ -59,6 +59,8 @@ pub use failure::{Failure, Made, NotMade};
 pub use found::Found;
 pub use instant::{GivenInstant, Instant, NotAnInstant, duration_of};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
+/// Exported again for a library that imports the formats alone.
+pub use number::{Whole, whole_number, whole_number_of};
 pub use occurrence::{Occurrence, Settled, Started};
 pub use phase::Phase;
 pub use pointer::Pointer;

@@ -76,8 +76,7 @@ impl Checked {
 }
 
 /// kinegraph's own kinds that this build does not check (kinds §1, starts §4, pack §1, agent).
-const UNCHECKED: [&str; 14] = [
-    "if_else",
+const UNCHECKED: [&str; 13] = [
     "map",
     "collect",
     "emit",

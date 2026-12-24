@@ -9,6 +9,19 @@ image:
   repository: ""
   digest: ""
 
+# The number of servers: 1, or 0 to stop the server while its volume is copied. A
+# store is one server's at a time, and the server does not refuse a second, so the
+# schema takes no other number.
+replicas: 1
+
+# The store's volume, mounted at `/data`: the server's settings keep the store in
+# `/data/kinegraph/store.db`. Its size, and its storage class, the cluster's
+# default where none is given. An uninstall leaves it.
+store:
+  volume:
+    size: 1Gi
+    storageClassName: ""
+
 # The listed credentials that the server believes, and no other: each with its
 # `name`, its `role`, the `space` that it is for or `"*"` for every space, and its
 # `sha256`, the SHA-256 of the credential as it is presented, in 64 lower-case

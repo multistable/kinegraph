@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# A store's volume of no size, which Kubernetes refuses with no reason of the chart's.
+# Helm says: at '/store/volume/size': '0Gi' does not match pattern
+store:
+  volume:
+    size: 0Gi

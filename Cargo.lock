@@ -742,6 +742,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-kept-live-runs"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-check",
+ "kinegraph-graphs",
+ "kinegraph-kept-runs",
+ "kinegraph-machine",
+ "kinegraph-runner",
+ "kinegraph-runs",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-kept-runs"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -788,6 +803,9 @@ version = "0.1.0-alpha.0"
 name = "kinegraph-number"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-json-strategies",
+ "proptest",
+ "serde",
  "serde_json",
 ]
 
@@ -800,6 +818,7 @@ dependencies = [
  "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-nesting",
+ "kinegraph-number",
  "kinegraph-own-members",
  "kinegraph-pointer",
  "kinegraph-rehearsals",
@@ -879,6 +898,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-number",
  "kinegraph-own-members",
  "kinegraph-pointer",
  "kinegraph-runs",
@@ -955,6 +975,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-found",
  "kinegraph-graphs",
+ "kinegraph-nesting",
  "kinegraph-number",
  "kinegraph-own-members",
  "kinegraph-pointer",

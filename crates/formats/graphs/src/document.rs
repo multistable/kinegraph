@@ -10,7 +10,7 @@ use serde_json::{Map, Value as Json};
 use access::ConnectionName;
 
 use crate::bounds::{LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, MOST_LABEL_CHARACTERS};
-use crate::{ConfigurationValue, Guard, KindAndVersion, Name, Object, One, Value, WorkflowName};
+use crate::{Guard, KindAndVersion, Name, Object, One, Value, WorkflowName};
 
 /// A workflow, as one file states it (document §1).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
@@ -76,7 +76,7 @@ pub struct Node {
     pub connection: Option<ConnectionName>,
     /// The node's configuration: what its kind takes, as the kind's manifest states it. A field holds an expression where the manifest marks it as taking one, and a guard where the kind takes one.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub with: Option<Object<ConfigurationValue>>,
+    pub with: Option<Object<Value>>,
 }
 
 /// How a node decides from the states of its in-edges whether to fire (foundations §2.2).

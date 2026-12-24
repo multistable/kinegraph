@@ -25,6 +25,16 @@ impl PartKind {
     pub const FIRINGS: Self = Self(Cow::Borrowed("firings"));
     /// A token (record §2.4).
     pub const TOKENS: Self = Self(Cow::Borrowed("tokens"));
+    /// A message (record §2.5), which no runner of this build writes.
+    pub const MESSAGES: Self = Self(Cow::Borrowed("messages"));
+    /// A receipt (record §2.5), which no runner of this build writes.
+    pub const RECEIPTS: Self = Self(Cow::Borrowed("receipts"));
+    /// A job that a process asked for (record §2.7), which no runner of this build writes.
+    pub const ASKED_JOBS: Self = Self(Cow::Borrowed("asked_jobs"));
+    /// An approval that a process asked for (record §2.7), which no runner of this build writes.
+    pub const ASKED_APPROVALS: Self = Self(Cow::Borrowed("asked_approvals"));
+    /// A summary of a turn (record §2.8), which no runner of this build writes.
+    pub const TURN_SUMMARIES: Self = Self(Cow::Borrowed("turn_summaries"));
 
     /// Returns the kind that `text` names, as a store reads one back: any text, since a later build may write a kind that this one does not name.
     ///

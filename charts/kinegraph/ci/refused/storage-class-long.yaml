@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# A storage class of a name longer than the 253 characters that Kubernetes takes.
+# Helm says: at '/store/volume/storageClassName': maxLength: got 254, want 253
+store:
+  volume:
+    storageClassName: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

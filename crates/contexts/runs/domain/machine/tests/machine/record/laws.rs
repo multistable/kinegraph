@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What every record of a generated run holds (record §1, §2, §7, §8), over the generated cases of the machine's laws, each run's record worked out after each of its steps from the record before it, and each attempt that waits handed out after that step, at the step's instant where it is ready then and at its own `ready_at` where it is not ([`writes`]).
 
+mod reply;
 mod writes;
 
 use super::Definitions;
@@ -375,7 +376,7 @@ fn no_attempt_is_handed_out_before_it_is_ready() {
         .unwrap();
 }
 
-/// What a record wrote of a token, of a firing's start and settling, and of an attempt never changes: when it was ready, the worker that took it and when, and all of it once it ended (law 3, R1).
+/// What a record wrote of a token, of a firing's start and settling, and of an attempt never changes: when it was ready, the worker that it was handed out to, and when, and all of it once it ended (law 3, R1).
 ///
 /// Scenario: 256 generated cases; each record is compared with the record before it.
 ///
