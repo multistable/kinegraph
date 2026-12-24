@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a worker refuses to start with, what it asks for, where it finds its jobs' secrets, and how it reads a job that is not in form; the twins of the Python package's `test_worker.py` that a worker serves.
+//! What a worker refuses to start with, how often it beats and asks again, where it finds its jobs' secrets, and how it reads a job that is not in form; the twins of the Python package's `test_worker.py` that a worker serves.
 //!
-//! What a program gives where it is asked for its manifests, which a process of its own shows, is in `tests/sdk/worker.rs`; the lock file itself in `tests/sdk/lock_files.rs`. Python's test of a field of `take` with no bounds has no twin: the bounds here are the module's, held to `Take`'s schema by `a_worker_asks_for_jobs_within_what_take_states`.
+//! What a program gives where it is asked for its manifests, which a process of its own shows, is in `tests/sdk/worker.rs`; the lock file itself in `tests/sdk/lock_files.rs`. Python's test of a field of `take` with no bounds has no twin: the bounds here are their types', `runs::MaxJobs` and `runs::WaitSeconds`, which that crate's tests hold to `Take`'s schema.
 
 use std::ffi::OsString;
 use std::future::pending;
@@ -90,31 +90,6 @@ fn a_worker_beats_within_its_page_and_waits_as_its_module_says() {
     assert_eq!(
         (pace.first_wait.as_secs(), pace.last_wait.as_secs()),
         (1, 30)
-    );
-}
-
-/// A worker asks for as many jobs, and holds a `take` for as long, as `take`'s schema lets it.
-///
-/// Scenario: the schema that schemars writes of `Take` is read for the least and the most of `max_jobs` and the most of `wait_seconds`.
-///
-/// Expected behavior:
-/// - the worker's fewest and most slots, and its hold, are those bounds.
-#[test]
-fn a_worker_asks_for_jobs_within_what_take_states() {
-    let schema = serde_json::to_value(schemars::schema_for!(runs::Take)).unwrap();
-    let field = |name: &str, bound: &str| schema["properties"][name][bound].as_u64();
-
-    assert_eq!(
-        (
-            field("max_jobs", "minimum"),
-            field("max_jobs", "maximum"),
-            field("wait_seconds", "maximum")
-        ),
-        (
-            Some(u64::from(runs::MaxJobs::FEWEST.jobs())),
-            Some(u64::from(runs::MaxJobs::MOST.jobs())),
-            Some(u64::from(runs::WaitSeconds::MOST.seconds()))
-        )
     );
 }
 
