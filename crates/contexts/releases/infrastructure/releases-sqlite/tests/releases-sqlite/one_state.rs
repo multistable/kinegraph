@@ -4,8 +4,6 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 use std::ops::RangeInclusive;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
 
 use access::Space;
 use at_once::at_once;
@@ -14,6 +12,7 @@ use kept_deployments::{KeptDeployments, NotKept};
 use kinegraph_releases_sqlite::Tables;
 
 use crate::files::{connection, database, over, revision};
+use crate::inside::{Inside, keep_inside};
 use crate::shared::PATIENT;
 
 /// The counts of SQLite's steps on a reader's connection after which another connection keeps a deployment: from a read's first step to past its last, as the reads of three revisions run them.
@@ -30,42 +29,23 @@ fn revisions() -> (Kept, [Kept; 2]) {
     )
 }
 
-/// What the other connection answered as it kept the second deployment, where it kept it: none until then.
-type Written = Arc<Mutex<Option<Result<NonZeroU32, NotKept>>>>;
-
 /// Returns an adapter to a new database of the test `name`'s own for the count `at`, in which the first deployment was kept in `space`, whose connection keeps the second deployment through another connection once it has run `at` of SQLite's steps; and where that keep's answer is put.
-fn reader(name: &str, at: usize, space: &Space) -> (Tables, Written) {
+fn reader(name: &str, at: usize, space: &Space) -> (Tables, Inside) {
     let path = database(&format!("{name}-{at}"));
     let (first, second) = revisions();
     at_once(Tables::new(connection(&path, PATIENT)).keep(space, &over(0, &[&first])))
         .unwrap()
         .unwrap();
     let mut own = connection(&path, PATIENT);
-    let (writer, space) = (Tables::new(connection(&path, PATIENT)), space.clone());
-    let written = Written::default();
-    let told = Arc::clone(&written);
-    let steps = AtomicUsize::new(0);
-    own.progress_handler(
-        1,
-        Some(move || {
-            if steps.fetch_add(1, Ordering::SeqCst) + 1 == at {
-                let second: Vec<&Kept> = second.iter().collect();
-                let kept = at_once(writer.keep(&space, &over(1, &second)));
-                *told.lock().unwrap_or_else(PoisonError::into_inner) = kept;
-            }
-            false
-        }),
-    )
-    .unwrap();
+    let second: Vec<&Kept> = second.iter().collect();
+    let written = keep_inside(
+        &mut own,
+        at,
+        Tables::new(connection(&path, PATIENT)),
+        space.clone(),
+        over(1, &second),
+    );
     (Tables::new(own), written)
-}
-
-/// Returns what the other connection answered as it kept the second deployment, or none where it never kept it.
-fn answered(written: &Written) -> Option<Result<NonZeroU32, NotKept>> {
-    written
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .take()
 }
 
 /// The answer of the other connection that kept the second deployment.
@@ -91,7 +71,7 @@ fn what_is_live_is_read_as_of_one_deployment() {
             let names: Vec<_> = (live.revisions.iter())
                 .map(|kept| kept.workflow.as_str().to_owned())
                 .collect();
-            (at, last, names.join(" "), answered(&written))
+            (at, last, names.join(" "), written.answered())
         })
         .collect();
 
@@ -142,7 +122,7 @@ fn the_revisions_asked_for_are_read_as_of_one_state() {
                 .iter()
                 .map(|kept| kept.workflow.as_str().to_owned())
                 .collect();
-            (at, names.join(" "), answered(&written))
+            (at, names.join(" "), written.answered())
         })
         .collect();
 
