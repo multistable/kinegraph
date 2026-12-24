@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs against its pages: what the worker's calls, a failure and a violation write, a request's wait, how many jobs a `take` asks for, a run's labels and a start's key as a server reads them, what a client's `start` and `read` write and how a server reads their bodies, a failure that the engine made, a firing's phases, a run's statuses, the edition, and the occurrences, the commands, the instants and the state that are read back as they are written, what the calls' schema states of their keys, ids, tags and instants, what a run's record and a start's refusal write, and a record's parts as a store keeps them.
+//! The published language of runs against its pages: what the worker's calls, a failure and a violation write, a request's wait, how many jobs a `take` asks for, a run's labels and a start's key as a server reads them, what a client's `start` and `read` write and how a server reads their bodies, `read`'s reply as a server writes it from the texts that its store keeps, a failure that the engine made, a firing's phases, a run's statuses, the edition, and the occurrences, the commands, the instants and the state that are read back as they are written, what the calls' schema states of their keys, ids, tags and instants, what a run's record and a start's refusal write, and a record's parts as a store keeps them.
 
 #[cfg(test)]
 mod calls;
-/// What a client asks of runs: the members of its bodies, a wait, labels and a key, as a server reads them, and the calls `start` and `read`.
+/// What a client asks of runs: the members of its bodies, a wait, labels and a key, as a server reads them, the calls `start` and `read`, and `read`'s reply written from kept texts.
 mod client {
     mod calls;
+    #[cfg(test)]
+    mod kept;
     mod labels;
     #[cfg(test)]
     pub(crate) mod values;

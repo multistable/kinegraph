@@ -3,7 +3,7 @@
   "title": "The values of kinegraph's chart",
   "type": "object",
   "additionalProperties": false,
-  "required": ["image", "access"],
+  "required": ["image", "replicas", "store", "access"],
   "properties": {
     "image": {
       "description": "The image, by its digest alone: a tag can be pushed over, a digest cannot.",
@@ -20,6 +20,38 @@
           "description": "The digest of the image's index, `sha256:<64 hex>`.",
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "replicas": {
+      "description": "The number of servers: 1, or 0 to stop the server while its volume is copied. A store is one server's at a time, and the server does not refuse a second, so no other number is taken.",
+      "type": "integer",
+      "enum": [0, 1]
+    },
+    "store": {
+      "description": "Where the server's store is kept: a SQLite file on a volume of its own, which an uninstall leaves.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["volume"],
+      "properties": {
+        "volume": {
+          "description": "The claim of the store's volume, mounted at `/data`.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["size", "storageClassName"],
+          "properties": {
+            "size": {
+              "description": "The size that the claim asks for, as Kubernetes writes a quantity, as `1Gi`, and more than nothing.",
+              "type": "string",
+              "pattern": "^([1-9][0-9]*(\\.[0-9]+)?|0\\.[0-9]*[1-9][0-9]*)(Ki|Mi|Gi|Ti|k|M|G|T)?$"
+            },
+            "storageClassName": {
+              "description": "The storage class of the claim, as Kubernetes names one, or empty: the claim then names none, and the cluster gives it its default.",
+              "type": "string",
+              "maxLength": 253,
+              "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$"
+            }
+          }
         }
       }
     },
