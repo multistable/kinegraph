@@ -12,6 +12,8 @@ use serde_json::Value;
 
 use crate::UNJUDGED;
 
+mod crates;
+
 /// The contexts' page, whose map block this holds to the map.
 pub(crate) const PAGE: &str = "docs/spec/contexts.md";
 
@@ -43,6 +45,9 @@ struct Map {
     strangers: Vec<[String; 2]>,
     /// Each row that imports the rows listed alone.
     imports_alone: BTreeMap<String, Vec<String>>,
+    /// Each crate, by its folder under `crates/`, that also imports the contexts listed, beside what its row's line allows, with where in the map's text the list stands.
+    #[serde(default)]
+    imports_also: BTreeMap<String, toml::Spanned<Vec<String>>>,
     /// Each layer that only the rows listed import.
     imported_only_by: BTreeMap<String, Vec<String>>,
 }
@@ -89,7 +94,12 @@ pub(crate) fn contexts() -> Result<Vec<String>, Unjudged> {
 
 /// Returns the map, or what is wrong with it and what to do: that it cannot be read, or is not of its form.
 fn read() -> Result<Map, Unjudged> {
-    toml::from_str(&file(FILE)?).map_err(|error| Unjudged {
+    parsed(&file(FILE)?)
+}
+
+/// Returns the map that `text` writes, or that it is not of its form and what to do.
+fn parsed(text: &str) -> Result<Map, Unjudged> {
+    toml::from_str(text).map_err(|error| Unjudged {
         what: format!("`{FILE}` is not the map's form: {error}"),
         fix: format!("Write `{FILE}` as its header says."),
     })
@@ -105,7 +115,8 @@ fn file(path: &str) -> Result<String, Unjudged> {
 
 /// Returns each fault of the tree against the map, or what cannot be read and what to do.
 fn faults(pathspecs: &[String]) -> Result<Vec<String>, Unjudged> {
-    let map = read()?;
+    let text = file(FILE)?;
+    let map = parsed(&text)?;
     let read = |program: &str, words: &[&str]| {
         let ran = Command::new(program)
             .args(words)
@@ -153,7 +164,7 @@ fn faults(pathspecs: &[String]) -> Result<Vec<String>, Unjudged> {
         .split('\0')
         .filter(|file| std::path::Path::new(file).exists())
         .collect();
-    let mut faults = map.crates(&metadata);
+    let mut faults = map.crates(&metadata, &text);
     faults.extend(map.python(&pyproject, &files));
     faults.extend(map.typescript(&files));
     faults.extend(map.page(&std::fs::read_to_string(PAGE).unwrap_or_default()));
@@ -161,49 +172,6 @@ fn faults(pathspecs: &[String]) -> Result<Vec<String>, Unjudged> {
 }
 
 impl Map {
-    /// Returns the faults of the workspace's crates under `crates/`: a crate at no place, and an import that the map refuses. A dependency of tests alone is not read.
-    fn crates(&self, metadata: &Value) -> Vec<String> {
-        let root = metadata["workspace_root"].as_str().unwrap_or_default();
-        let folder = |manifest: &str| {
-            let manifest = manifest
-                .strip_prefix(root)
-                .unwrap_or(manifest)
-                .trim_start_matches('/');
-            manifest
-                .strip_suffix("/Cargo.toml")
-                .unwrap_or(manifest)
-                .to_owned()
-        };
-        let mut faults = Vec::new();
-        for package in metadata["packages"].as_array().into_iter().flatten() {
-            let from = folder(package["manifest_path"].as_str().unwrap_or_default());
-            if !from.starts_with("crates/") {
-                continue;
-            }
-            let Some(at) = self.place(&from) else {
-                faults.push(format!("{from}: the crate stands at no place of the map, which is `crates/<row>/<crate>`, or `crates/contexts/<context>/<layer>/<crate>`"));
-                continue;
-            };
-            for dependency in package["dependencies"].as_array().into_iter().flatten() {
-                let to = dependency["path"]
-                    .as_str()
-                    .map(|path| folder(&format!("{path}/Cargo.toml")));
-                let to = to.filter(|_| dependency["kind"].as_str() != Some("dev"));
-                if let Some(why) = to
-                    .as_deref()
-                    .and_then(|to| self.place(to))
-                    .and_then(|to| self.refused(&at, &to))
-                {
-                    faults.push(format!(
-                        "{from}/Cargo.toml: it imports `{}`, and {why}",
-                        dependency["name"].as_str().unwrap_or_default()
-                    ));
-                }
-            }
-        }
-        faults
-    }
-
     /// Returns the place of the crate in `folder`, or nothing where it stands at none.
     fn place<'a>(&self, folder: &'a str) -> Option<Place<'a>> {
         let parts: Vec<&str> = folder.split('/').collect();
@@ -221,42 +189,6 @@ impl Map {
                 Some(Place { row, part: None })
             }
             _ => None,
-        }
-    }
-
-    /// Returns why the map refuses that `from` imports `to`, or nothing where it allows it.
-    fn refused(&self, from: &Place<'_>, to: &Place<'_>) -> Option<String> {
-        let rank = |list: &[String], name: &str| list.iter().position(|listed| listed == name);
-        if let Some(alone) = self
-            .imports_alone
-            .get(from.row)
-            .filter(|alone| !alone.iter().any(|row| row == to.row))
-        {
-            return Some(format!(
-                "`{}` imports `{}` alone",
-                from.row,
-                alone.join("`, `")
-            ));
-        }
-        let layer = to.part.map(|(_, layer)| layer);
-        if let Some(by) = layer
-            .and_then(|layer| self.imported_only_by.get(layer))
-            .filter(|by| !by.iter().any(|row| row == from.row))
-        {
-            return Some(format!(
-                "only `{}` imports `{}`",
-                by.join("`, `"),
-                layer.unwrap_or_default()
-            ));
-        }
-        match (from.part, to.part) {
-            (Some((context, above)), Some((same, below))) if context == same => {
-                (rank(&self.layers, below) < rank(&self.layers, above))
-                    .then(|| format!("the layer `{below}` is above `{above}`"))
-            }
-            (Some((above, _)), Some((below, _))) => self.order(above, below),
-            _ => (rank(&self.rows, to.row) < rank(&self.rows, from.row))
-                .then(|| format!("the row `{}` is above `{}`", to.row, from.row)),
         }
     }
 
