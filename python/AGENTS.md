@@ -32,7 +32,7 @@
 Reads from the [Rust library's hub](../crates/sdk/AGENTS.md):
 
 - **handler**: here the `async def` that does a kind's work. A `Worker` takes each decorated handler under `handlers`.
-- **not in form**: the library's own judging raises `NotInForm`, which the worker ends as **not served**, a reply not read.
+- **not in form**: the library's own judging raises `NotInForm`.
 - **not started**: here `NotStarted` of `server.py`, which `Worker.run` raises, but for a folder of secrets that cannot be named, as the Rust worker's head lists.
 
 Reads from the [Rust library's worker hub](../crates/sdk/sdk/src/worker/AGENTS.md):

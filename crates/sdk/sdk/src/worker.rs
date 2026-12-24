@@ -10,7 +10,7 @@
 //! - each attempt finds its secrets under the folder that `KINEGRAPH_SECRETS` named at the start, a relative path from the folder that the program ran in then, and each of their values, where it stands as it was given, is withheld from what it settles (worker §2);
 //! - a `take` that holds and is refused as `unavailable` is asked once more at once, holding nothing open, and holds again once the refusal's wait has passed (worker §5); that one refused as `unavailable` too is asked again as any refusal that may mend is, and across it the worker says once that it waits and once that the call is answered again;
 //! - a line that the worker says of an attempt names it by its run, its node and its tag's SHA-256, and nothing else of the job, and says a violation without its place (security §4); the lines go to the `log` facade, as warnings, so that a program that installs no logger writes none;
-//! - a stopped worker takes nothing more, drops the work of its attempts and settles nothing: the engine ends them as lost or timed out, and the node's `retry` tries them again (worker §4); it says so of every attempt that it took, whether or not the attempt's work was first polled, and a stop runs no step of a handler.
+//! - a stopped worker takes nothing more, drops the work of its attempts and settles nothing: the engine ends them as lost or timed out, and the node's `retry` tries them again (worker §4); it says so of every attempt that it was handed, whether or not the attempt's work was first polled, and a stop runs no step of a handler.
 //!
 //! This build leaves out a beat while a settlement is asked again, in both libraries: a `settle` refused for more than 90 seconds loses its attempt, against worker §4.
 //!

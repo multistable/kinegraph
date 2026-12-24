@@ -17,12 +17,14 @@ workspace = true
 # own bound on depth switched off (`unbounded_depth`); own-members makes each case of
 # a check of `doctor` refuse the members of the others, in `doctor`'s schema;
 # releases gives the refusal of a deployment, which `deployment_refused` holds, and
-# rehearsals gives a scenario and what a rehearsal gives, whose schemas `generated` writes.
+# rehearsals gives a scenario and what a rehearsal gives, whose schemas `generated` writes;
+# number reads a whole number written with a zero fraction as that number.
 [dependencies]
 access.workspace = true
 found.workspace = true
 graphs.workspace = true
 nesting.workspace = true
+number.workspace = true
 own-members.workspace = true
 pointer.workspace = true
 rehearsals.workspace = true

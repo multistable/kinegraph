@@ -55,6 +55,14 @@ pub(super) fn worker() -> Worker {
     }
 }
 
+/// Returns the worker `w2` of the build `b2`, a worker other than [`worker`].
+pub(super) fn other_worker() -> Worker {
+    Worker {
+        name: "w2".to_owned(),
+        build: "b2".to_owned(),
+    }
+}
+
 /// Returns the key of the job of `node` under the root tag in the run `r1`.
 pub(super) fn job(node: &str) -> JobKey {
     job_key(&RunId("r1".to_owned()), &Name(node.to_owned()), &root_tag())
