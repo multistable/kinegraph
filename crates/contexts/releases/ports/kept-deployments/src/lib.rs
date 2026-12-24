@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What keeps the deployments of each space: what releases asks of its store, to judge a deployment against what is live, to keep it, and to answer `workflows` and `revision` (deployments §1, §7; API §7.2).
+//! What keeps the deployments of each space: what releases asks of its store, to judge a deployment against what is live, to keep it, to answer `workflows` and `revision` (deployments §1, §7; API §7.2), and to give the live revision of one workflow, as a start reads it.
 //!
 //! A revision is kept as the texts of its document and its manifests, a [`Kept`], and read back as those texts, byte for byte: what keeps them judges nothing, so before a build uses the texts that it reads back, it holds them to the workflow and the digest that they were kept under, and it checks again a revision that a deployment states by its digest (deployments §3). Under a workflow and a digest an adapter answers only the texts that were kept under them; texts that make another revision are the store's fault, which `deploy` answers apart from any refusal, and `revision` as a fault of the server's own. A deployment is kept with the revisions that it made live, numbered in its space from 1 with no gap, over the number that it was judged against; where another was kept in the space since, it is [`NotKept::Moved`] and nothing of it is kept, so no deployment is kept over what it did not judge. Comparing that number with the space's last and keeping are one step: of deployments kept at once over one number, one is kept and each other is [`NotKept::Moved`], so no two deployments of a space share a number.
 //!
 //! Names are ordered as their bytes compare, never by a language's collation: `re-run` comes before `refunds`, since `-` is a lower byte than `f`.
 //!
-//! Of what deployments §5 says is kept of a deployment, this build keeps its number and what it made live. Who made it and when, its labels and its evidence are not kept: `deploy` takes no labels and no evidence in this build, and no call of it reads a deployment back by its number. So [`suite`] holds an adapter to what [`KeptDeployments::live`], [`KeptDeployments::revisions`] and [`KeptDeployments::workflows`] answer after each deployment, and to nothing else of the deployment itself.
+//! Of what deployments §5 says is kept of a deployment, this build keeps its number and what it made live. Who made it and when, its labels and its evidence are not kept: `deploy` takes no labels and no evidence in this build, and no call of it reads a deployment back by its number. So [`suite`] holds an adapter to what [`KeptDeployments::live`], [`KeptDeployments::revisions`], [`KeptDeployments::workflows`] and [`KeptDeployments::live_of`] answer after the deployments, and to nothing else of the deployment itself.
 //!
 //! Each adapter passes [`suite`], which it is handed empty. Three things an adapter holds in its own tests, since [`suite`] cannot: its [`NotRead::Unavailable`], since only it can make its store stop; its [`NotRead::Unreadable`], since only it can plant in its store what it cannot read; and, against its store with two connections, that of two keeps at once over one `after`, one is kept, since [`suite`] awaits each keep before the next, so an adapter that reads the last number and keeps in two steps passes it. `kinegraph-at-once` runs the suite, or a caller of the port, over an adapter that answers at once, with no runtime.
 
@@ -41,6 +41,13 @@ pub trait KeptDeployments {
         after: Option<&WorkflowName>,
         limit: NonZeroU8,
     ) -> impl Future<Output = Result<Vec<Workflow>, NotRead>> + Send;
+
+    /// Returns the digest of the live revision of `workflow` in `space`, or none where the space has no live revision of it: the digest that `live` and `workflows` give for that workflow at one instant.
+    fn live_of(
+        &self,
+        space: &Space,
+        workflow: &WorkflowName,
+    ) -> impl Future<Output = Result<Option<Digest>, NotRead>> + Send;
 
     /// Keeps `deployment` in `space`, all of it or none of it, and returns its number: the one after its `after`. Each revision that it made live is kept, where it is not yet, and is its workflow's live one; one kept already keeps the texts that it was first kept with. To keep it, a keep reads the number of the space's last deployment, and whether each revision that it made live is kept already.
     ///

@@ -15,10 +15,10 @@ use crate::shared::{HASTY, PATIENT};
 
 /// Each call that SQLite interrupts answers that it is unavailable, and access's port that the spaces are unavailable.
 ///
-/// Scenario: on a database in which one deployment of `orders` was kept in `shop`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first step; it is asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
+/// Scenario: on a database in which one deployment of `orders` was kept in `shop`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first step; it is asked what is live, the revision kept, the workflows, the live revision of `orders` and the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
-/// - each of the three reads of the port answers that it is unavailable, and the keep so too;
+/// - each of the four reads of the port answers that it is unavailable, and the keep so too;
 /// - the spaces are unavailable.
 #[test]
 fn each_call_that_sqlite_interrupts_is_unavailable() {
@@ -38,10 +38,12 @@ fn each_call_that_sqlite_interrupts_is_unavailable() {
             at_once(tables.live(&space)),
             at_once(tables.revisions(&space, &asked)),
             at_once(tables.workflows(&space, None, NonZeroU8::MAX)),
+            at_once(tables.live_of(&space, &made.workflow)),
             at_once(tables.spaces()),
             at_once(tables.keep(&space, &over(1, &[]))),
         ),
         (
+            Some(Err(NotRead::Unavailable)),
             Some(Err(NotRead::Unavailable)),
             Some(Err(NotRead::Unavailable)),
             Some(Err(NotRead::Unavailable)),
