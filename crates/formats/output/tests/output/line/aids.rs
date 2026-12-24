@@ -43,7 +43,7 @@ pub(crate) struct Why {
     /// The stage that gives it: `reaching`, `holding`, `reading`, `any`, or `holding, or any`.
     pub(crate) stage: String,
     /// Its word.
-    pub(crate) why: String,
+    pub(crate) word: String,
     /// Where it is given, as the page writes it.
     pub(crate) given: String,
     /// The keys beside it, as [`cell_keys`] reads them from its last cell.
@@ -63,7 +63,7 @@ pub(crate) fn whys(page: &str) -> Option<Vec<Why>> {
             };
             Some(Why {
                 stage: stage.clone(),
-                why: quoted(why).first()?.clone(),
+                word: quoted(why).first()?.clone(),
                 given: given.clone(),
                 keys: cell_keys(beside),
                 beside: beside.clone(),

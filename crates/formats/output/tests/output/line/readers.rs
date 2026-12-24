@@ -82,7 +82,7 @@ fn result() -> Value {
 /// - each of the last five fails.
 #[test]
 fn each_why_of_the_stores_table_passes_the_schema() {
-    let tabled: Vec<String> = whys(CLI).unwrap().into_iter().map(|row| row.why).collect();
+    let tabled: Vec<String> = whys(CLI).unwrap().into_iter().map(|row| row.word).collect();
     let details = [
         json!({"why": "memory"}),
         json!({"why": "not_verified", "host": "db.example"}),
@@ -326,7 +326,7 @@ fn the_store_refused_schema_is_section_5s_table() {
     };
     let mut lacking = Vec::new();
 
-    let tabled: Vec<&str> = rows.iter().map(|row| row.why.as_str()).collect();
+    let tabled: Vec<&str> = rows.iter().map(|row| row.word.as_str()).collect();
     assert_eq!(words, tabled);
     assert_eq!(
         cases.iter().map(|(word, _)| *word).collect::<Vec<_>>(),

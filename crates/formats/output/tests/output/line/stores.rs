@@ -120,8 +120,8 @@ fn tabled_reasons(page: &str) -> Option<Vec<(String, String, Vec<String>)>> {
 fn tabled_whys(page: &str) -> Option<Vec<(String, Vec<String>)>> {
     let mut tabled: Vec<(String, Vec<String>)> = whys(page)?
         .into_iter()
-        .filter(|row| !NOT_WRITTEN.contains(&row.why.as_str()))
-        .map(|row| (row.why, written_keys(row.keys)))
+        .filter(|row| !NOT_WRITTEN.contains(&row.word.as_str()))
+        .map(|row| (row.word, written_keys(row.keys)))
         .collect();
     tabled.sort();
     Some(tabled)
