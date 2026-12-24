@@ -42,7 +42,7 @@ Never says, with what it says instead:
 
 Nor does it say what the [principals](principals.md) page lists as never said, and it says what that page says instead.
 
-**Translates at:** **token**: runs' word; access says credential. **provider**: graphs' word for code whose kinds an outside system's catalogue defines; access says identity provider in full. **check**: graphs' word for what turns a document into a checked graph, or refuses it, and what refuses a manifest, a lock file or a scenario, each with findings; access's checks are those that a server makes of a credential, each by its name. **session**: the command line's word, said in full as **session, of a caller**, for the invocations that one `KINEGRAPH_SESSION` names; access's session is what a person has after signing in.
+**Translates at:** **token**: runs' word; access says credential. **provider**: graphs' word for code whose kinds an outside system's catalogue defines; access says identity provider in full. **check**: graphs' word for what turns a document into a checked graph, or refuses it, and what refuses a manifest or a lock file, each with findings; access's checks are those that a server makes of a credential, each by its name. **session**: the command line's word, said in full as **session, of a caller**, for the invocations that one `KINEGRAPH_SESSION` names; access's session is what a person has after signing in.
 
 ## Laws
 
