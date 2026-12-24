@@ -11,4 +11,6 @@
 /ui/tools/node_modules/
 /ui/packages/kit/node_modules/
 /.perch/node_modules/
+# The store that a server in development makes in the folder that it starts in.
+.kinegraph/
 __pycache__/

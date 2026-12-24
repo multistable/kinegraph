@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The built program run as a server, on a port that the system chooses: its lines read as they come, its calls written byte for byte, its signals sent as a person or an orchestrator sends them. It is killed when a test ends, so that none leaves a server behind.
+//! The built program run as a server, on a port that the system chooses, in a folder of its own, where a server in development makes its store: its lines read as they come, its calls written byte for byte, its signals sent as a person or an orchestrator sends them. It is killed when a test ends, so that none leaves a server behind.
 //!
 //! The form is that of the tests of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
+
+use crate::shared::folder;
 
 /// How long a test waits for the server to say something, to answer or to end, before it fails: well past a whole drain.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
@@ -46,6 +50,9 @@ impl Answer {
     }
 }
 
+/// How many servers the tests of this program have started, so that each starts in a folder of its own.
+static STARTED: AtomicUsize = AtomicUsize::new(0);
+
 /// A server that the built program runs.
 pub(crate) struct Running {
     /// The program's process.
@@ -55,12 +62,19 @@ pub(crate) struct Running {
 }
 
 impl Running {
-    /// Runs `kinegraph serve` followed by `words`, with no variable.
+    /// Runs `kinegraph serve` followed by `words`, with no variable, in an empty folder of its own.
     pub(crate) fn start(words: &[&str]) -> Self {
+        let started = STARTED.fetch_add(1, Ordering::Relaxed);
+        Self::start_in(&folder(&format!("running-{started}")), words)
+    }
+
+    /// Runs `kinegraph serve` followed by `words`, with no variable, in the folder `at`, from which a relative path of the settings is read.
+    pub(crate) fn start_in(at: &Path, words: &[&str]) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
             .arg("serve")
             .args(words)
             .env_clear()
+            .current_dir(at)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -92,7 +106,20 @@ impl Running {
     ///
     /// Where it listens on any other address: it would be open to other machines.
     pub(crate) fn ready_given(words: &[&str]) -> (Self, SocketAddr) {
-        let running = Self::start(words);
+        Self::listening(Self::start(words))
+    }
+
+    /// Runs `kinegraph serve` followed by `words` in the folder `at`, as [`Running::ready_given`] does.
+    ///
+    /// # Panics
+    ///
+    /// Where it listens on any other address than one of `127.0.0.1`.
+    pub(crate) fn ready_in(at: &Path, words: &[&str]) -> (Self, SocketAddr) {
+        Self::listening(Self::start_in(at, words))
+    }
+
+    /// Returns `running` with its address, once it says that it listens there.
+    fn listening(running: Self) -> (Self, SocketAddr) {
         let line = running.lines.recv_timeout(PATIENCE).unwrap();
         let ready: serde_json::Value = serde_json::from_str(&line).unwrap();
         assert_eq!(ready["event"], "server.ready");

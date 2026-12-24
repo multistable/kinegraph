@@ -28,7 +28,7 @@ fn migrated(data: &Path) -> Output {
 }
 
 /// Returns what the program says of `refusal`: one line on standard error, its reason, its details as JSON, and its fix.
-fn said(refusal: &ProgramRefusal) -> String {
+pub(crate) fn said(refusal: &ProgramRefusal) -> String {
     let reason = refusal.reason();
     format!(
         "kinegraph: {} {}: {}\n",
@@ -51,7 +51,7 @@ fn streams(ran: &Output) -> (String, String, Option<i32>) {
 const USER_VERSION: usize = 60;
 
 /// Returns the store's version that the file at `data` holds in its header.
-fn version(data: &Path) -> i32 {
+pub(crate) fn version(data: &Path) -> i32 {
     let file = fs::read(data).unwrap();
     i32::from_be_bytes(file[USER_VERSION..USER_VERSION + 4].try_into().unwrap())
 }
@@ -59,7 +59,7 @@ fn version(data: &Path) -> i32 {
 /// Writes `version` as the store's version of the file at `data`, in the four bytes of its header that SQLite's file format gives the user version, big-endian, at offset 60.
 ///
 /// It is called only once the program that made the file has ended, which closed its connection and so wrote back to the file all that its write-ahead log held: no newer copy of the header waits in a log. Where a `-wal` file is there all the same, it fails the test rather than write.
-fn written(data: &Path, version: i32) {
+pub(crate) fn written(data: &Path, version: i32) {
     let log = PathBuf::from(format!("{}-wal", data.display()));
     assert!(!log.exists(), "{} is there", log.display());
     let mut file = fs::read(data).unwrap();

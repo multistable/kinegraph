@@ -12,11 +12,11 @@ use hyper::{Method, Request, Response};
 use listen::{Answers, Cut, Phase, Phases, read_off};
 use output::{Reason, ReasonItem, Reasons, Refusal};
 use principals::{Gate, Mode, OwnAddresses};
+use releases_sqlite::Tables;
 use requests::{Admitted, Calls, Judge, Judged, WHOAMI, answer_whoami, json, problem};
 use settings::Settings;
 use ui_files::File;
 
-use crate::deployed::NothingDeployed;
 use crate::serve::BOUNDS;
 
 /// What a request of `GET` names among the routes that ask no credential.
@@ -80,18 +80,18 @@ pub(crate) struct Routes {
     phases: Phases,
     /// What judges every request but those of the open routes.
     judge: Judge<InSpace, Outside>,
-    /// What says in which spaces something was deployed.
-    deployed: NothingDeployed,
+    /// What says in which spaces something was deployed: releases' tables in the store.
+    deployed: Tables,
 }
 
 impl Routes {
-    /// Returns the routes of a server in `phases` whose gate is `gate`, which answers `described` where it is asked what the program says of itself.
-    pub(crate) fn new(described: String, phases: Phases, gate: Gate) -> Self {
+    /// Returns the routes of a server in `phases` whose gate is `gate`, which answers `described` where it is asked what the program says of itself, and reads from `deployed` the spaces in which something was deployed.
+    pub(crate) fn new(described: String, phases: Phases, gate: Gate, deployed: Tables) -> Self {
         Self {
             described: described.into(),
             phases,
             judge: Judge::new(calls(), gate, BOUNDS),
-            deployed: NothingDeployed,
+            deployed,
         }
     }
 
