@@ -11,8 +11,8 @@ package gives `Worker` and `NotServed`; `kinegraph.serving` holds the worker's l
 `NotServed` with it. `kinegraph.server` holds how a worker reaches its server, and the package
 gives `NotStarted`.
 
-The rest are models written from a schema: `kinegraph.describe` holds the answer of `describe`,
-`kinegraph.problem` a server's problem, `kinegraph.runs` the worker's calls, and
+The rest are models written from a schema: `kinegraph.describe` holds the description of the
+program, `kinegraph.problem` a server's problem, `kinegraph.runs` the worker's calls, and
 `kinegraph.graphs` a manifest and the lock file. `kinegraph.model` holds their base and its writer.
 """
 
