@@ -773,7 +773,7 @@
                 "properties": {
                   "why": {
                     "type": "string",
-                    "description": "The words that this build writes, of a set that a later build may add to: `memory`: Reaching it: `migrate` is asked to move a `memory` store. `not_verified`: Reaching it: the server does not verify a `postgres` database's certificate or its name. `not_a_store`: At any stage: the file that `store.data` names is there, and is not a SQLite database or is found damaged. `not_admitted`: At any stage: the store answers and refuses the server for a cause that no other word names. It holds `sqlstate` for a `postgres` store, or `path` for a `sqlite` one. `in_use`: Holding it, or at any stage: another server, or another program, holds the store. `other_runner`: Holding it: the server finds that the other runner has served the store. `not_made`: Reading it: the store is missing, and the system or the database refuses to make it. It holds `path` for a `sqlite` store, or `schema` for a `postgres` one. `version`: Reading it: the store is at a version that the build does not serve, or a server in production finds none.",
+                    "description": "The words that this build writes, of a set that a later build may add to: `memory`: Reaching it: `migrate` is asked to move a `memory` store. `not_verified`: Reaching it: the server does not verify a `postgres` database's certificate or its name. `not_a_store`: At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version a number below 0. `not_admitted`: At any stage: the store answers and refuses the server for a cause that no other word names. It holds `sqlstate` for a `postgres` store, or `path` for a `sqlite` one, with `setting` where the file does not keep a setting that the server gives its connection. `in_use`: Holding it, or at any stage: another server, or another program, holds the store. `other_runner`: Holding it: the server finds that the other runner has served the store. `not_made`: Reading it: the store is missing, and the system or the database refuses to make it. It holds `path` for a `sqlite` store, or `schema` for a `postgres` one. `version`: Reading it: the store is at a version that the build does not serve, or a server in production finds none. `not_moved`: Reading it: a move of the store to the next version was begun and was not made, so the store stays at the version before it. It holds `said` where the database refused the move, or `table` where a row of that table references no row once the move's statements have run.",
                     "examples": [
                       "memory",
                       "not_verified",
@@ -782,7 +782,8 @@
                       "in_use",
                       "other_runner",
                       "not_made",
-                      "version"
+                      "version",
+                      "not_moved"
                     ]
                   }
                 },
@@ -850,7 +851,7 @@
                         "why",
                         "path"
                       ],
-                      "description": "At any stage: the file that `store.data` names is there, and is not a SQLite database or is found damaged.",
+                      "description": "At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version a number below 0.",
                       "properties": {
                         "path": {
                           "type": "string",
@@ -883,15 +884,19 @@
                           ]
                         }
                       ],
-                      "description": "At any stage: the store answers and refuses the server for a cause that no other word names. It holds `sqlstate` for a `postgres` store, or `path` for a `sqlite` one.",
+                      "description": "At any stage: the store answers and refuses the server for a cause that no other word names. It holds `sqlstate` for a `postgres` store, or `path` for a `sqlite` one, with `setting` where the file does not keep a setting that the server gives its connection.",
                       "properties": {
-                        "path": {
+                        "setting": {
                           "type": "string",
-                          "description": "The file, as the system resolves it."
+                          "description": "The setting that the file does not keep, as SQLite names it."
                         },
                         "sqlstate": {
                           "type": "string",
                           "description": "The database's own code for its refusal."
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "The file, as the system resolves it."
                         }
                       },
                       "required": [
@@ -1011,6 +1016,58 @@
                           "description": "The version of the store that the build is at."
                         }
                       }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "why": {
+                          "const": "not_moved"
+                        }
+                      },
+                      "required": [
+                        "why"
+                      ]
+                    },
+                    "then": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "said"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "table"
+                          ]
+                        }
+                      ],
+                      "description": "Reading it: a move of the store to the next version was begun and was not made, so the store stays at the version before it. It holds `said` where the database refused the move, or `table` where a row of that table references no row once the move's statements have run.",
+                      "properties": {
+                        "table": {
+                          "type": "string",
+                          "description": "The table of the row that references no row, as the database names it."
+                        },
+                        "server_version": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "The version of the store that the build is at."
+                        },
+                        "store_version": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "The store's version: the one before the move that was not made."
+                        },
+                        "said": {
+                          "type": "string",
+                          "description": "What the database said as it refused, in its words."
+                        }
+                      },
+                      "required": [
+                        "why",
+                        "server_version",
+                        "store_version"
+                      ]
                     }
                   }
                 ]
