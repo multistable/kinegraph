@@ -15,7 +15,7 @@ use runs::{
     Attempt, AttemptKey, Command, Ended, Instant, Labels, Occurrence, RunId, TimerKey, TimerName,
 };
 
-/// The instant at which each run of these tests starts and takes its first step.
+/// The instant at which each run of these tests starts, and at which its first step is made.
 fn at() -> Instant {
     "2026-12-23T09:00:00Z".parse().unwrap()
 }
