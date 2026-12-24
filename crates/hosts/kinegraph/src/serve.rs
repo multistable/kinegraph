@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The server: it takes its store, listens, says where, and serves until a signal stops it.
 //!
-//! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken: in development it makes and moves a store that is older or not there, and in production it makes and moves nothing.
+//! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken: in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; a store that it refuses is left as it was.
 //!
 //! It starts in two steps, so that the line that says where it listens is written only once it does, and once it has taken the signals that stop it: a stop that is sent on that line is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once, unless it drains already. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
 //!
@@ -174,5 +174,53 @@ impl Listening {
             self.phases,
             stop,
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, ErrorKind};
+    use std::net::{Ipv4Addr, SocketAddr};
+
+    use output::{ListenRefused, ListenWhy, ProgramRefusal};
+
+    use super::{Unserved, unlistened};
+
+    /// Each cause that the command line names of an address that a server cannot listen on is `listen_refused` with its word, and any other is the system's refusal (command line §5).
+    ///
+    /// Scenario: the system's refusal of `127.0.0.1:80` is each of `AddrInUse`, `PermissionDenied`, `AddrNotAvailable` and `Other`, made from its kind alone.
+    ///
+    /// Expected behavior:
+    /// - the first three are `listen_refused` of `127.0.0.1:80`, with `in_use`, `not_permitted` and `not_assigned`;
+    /// - `Other` is the system's refusal of that address, with its kind.
+    #[test]
+    fn each_cause_of_an_address_refused_is_its_word_and_any_other_the_system_s() {
+        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, 80));
+        let said = |kind| match unlistened(address, io::Error::from(kind)) {
+            Unserved::Listen(ProgramRefusal::ListenRefused(ListenRefused { listen, why })) => {
+                Ok((listen, why))
+            }
+            Unserved::Refused(refused, error) => Err((refused, error.kind())),
+            Unserved::Listen(_) | Unserved::Unrun(_) => Err((address, ErrorKind::Unsupported)),
+        };
+
+        let causes = [
+            ErrorKind::AddrInUse,
+            ErrorKind::PermissionDenied,
+            ErrorKind::AddrNotAvailable,
+            ErrorKind::Other,
+        ]
+        .map(said);
+
+        let listen = address.to_string();
+        assert_eq!(
+            causes,
+            [
+                Ok((listen.clone(), ListenWhy::InUse)),
+                Ok((listen.clone(), ListenWhy::NotPermitted)),
+                Ok((listen, ListenWhy::NotAssigned)),
+                Err((address, ErrorKind::Other)),
+            ]
+        );
     }
 }

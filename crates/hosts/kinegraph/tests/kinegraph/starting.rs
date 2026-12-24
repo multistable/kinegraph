@@ -253,7 +253,7 @@ fn a_store_that_is_no_store_or_not_admitted_is_refused_before_listening() {
 
 /// `whoami` reads from the store the spaces in which something was deployed.
 ///
-/// Scenario: releases' tables are made in production's store and a deployment is kept there in `north`; `migrate` then moves the store to the program's version, and a server in production that lists the tests' credential as an admin in every space is started over it, and asked `whoami` with that credential.
+/// Scenario: releases' tables are made in production's store and a deployment is kept there in `north`; the store is then at the program's version, since releases' tables are the program's one move, and `migrate` finds it there and moves nothing; a server in production that lists the tests' credential as an admin in every space is started over it, and asked `whoami` with that credential.
 ///
 /// Expected behavior:
 /// - it is answered with the listed principal, its role in `north`, and its role in every space.
@@ -294,39 +294,32 @@ fn whoami_reads_the_deployed_spaces_from_the_store() {
     );
 }
 
-/// A server takes its store before it listens: where it cannot listen, a server in development leaves its store made and moved, and one in production leaves its store as it was; each says `listen_refused` and exits 4 (command line §8).
+/// A server takes its store before it listens: where it cannot listen, a server in development has made and moved its store, and says `listen_refused`; one in production that refuses its store says that refusal, and not that it cannot listen (command line §8).
 ///
-/// Scenario: a server listens on a port; a server in development in an empty folder is started on that port's address, then one in production over a store that `migrate` made, its version written as 2.
+/// Scenario: a server listens on a port; a server in development in an empty folder is started on that port's address, then one in production in an empty folder, with no store, on the same address.
 ///
 /// Expected behavior:
-/// - nothing on standard output each time, the refusal `listen_refused` of the address with `in_use` on standard error, and exit 4, `refused`;
-/// - development's store is made, at version 1; production's stays at version 2.
+/// - nothing on standard output each time, and exit 4, `refused`;
+/// - standard error is the refusal `listen_refused` of the address with `in_use` in development, and the refusal `version` of a server at 1 with no store's version in production;
+/// - development's store is made, at version 1; no file is made in production.
 #[test]
 fn a_server_that_cannot_listen_has_taken_its_store_first() {
     let (_running, address) = Running::ready_given(&DEVELOPMENT);
     let listen = address.to_string();
     let made = folder("starting-unlistened-development");
-    let kept = folder("starting-unlistened-production");
-    assert!(
-        migrated_in(&kept, &["--config", PRODUCTION])
-            .status
-            .success()
-    );
-    written(&production(&kept), 2);
+    let missing = folder("starting-unlistened-production");
 
     let in_development = refused_in(&made, &["--listen", &listen]);
-    let in_production = refused_in(&kept, &["--config", PRODUCTION, "--listen", &listen]);
+    let in_production = refused_in(&missing, &["--config", PRODUCTION, "--listen", &listen]);
 
-    let said = said(&ProgramRefusal::ListenRefused(ListenRefused {
+    let unlistened = said(&ProgramRefusal::ListenRefused(ListenRefused {
         listen,
         why: ListenWhy::InUse,
     }));
-    assert_eq!(in_development, (Vec::new(), said.clone(), Some(4)));
-    assert_eq!(in_production, (Vec::new(), said, Some(4)));
-    assert_eq!(
-        (version(&development(&made)), version(&production(&kept))),
-        (1, 2)
-    );
+    assert_eq!(in_development, (Vec::new(), unlistened, Some(4)));
+    assert_eq!(in_production, (Vec::new(), said(&unserved(None)), Some(4)));
+    assert_eq!(version(&development(&made)), 1);
+    assert!(!production(&missing).exists());
 }
 
 /// An address that no interface of this machine has is refused as `listen_refused`, `not_assigned`, and the start exits 4 (command line §5).
