@@ -72,7 +72,7 @@ fn a_double_with_a_fraction_is_no_whole_number() {
 /// Expected behavior:
 /// - 2^53, 2^63 and `1e19` are of no sign, −2^63 below zero, and `-0` is `0`;
 /// - 2^64 and the double below −2^63 stand past the range, and are none, as are the doubles that are not finite;
-/// - `u64::MAX`, `i64::MIN` and −2^63 + 1, written whole, are themselves, though the double of −2^63 + 1 is −2^63.
+/// - `u64::MAX`, `i64::MIN` and −2^63 + 1, written whole, are themselves.
 #[test]
 fn a_whole_number_is_read_within_64_bits_past_2_53_too() {
     for (double, expected) in [
@@ -127,12 +127,12 @@ struct Listed {
 
 /// A field that `read_whole` reads takes a whole number written with a zero fraction, and leaves the rest to its type: its range, its zero, and what is inside a list.
 ///
-/// Scenario: a count and an attempt are read written `2.0`, `2.5`, past the count's range, `0` for the attempt, null, and `[2.0]`, and an offset written `-2.0` and `-2.5`; then a list of counts is read written `[2]` and `[2.0]`.
+/// Scenario: a count and an attempt are read written `2.0` and `2.5`, the count past its range and written `[2.0]`, the attempt written `0.0`, null and left out, and an offset written `-2.0` and `-2.5`, else left out; then a list of counts is read written `[2]` and `[2.0]`.
 ///
 /// Expected behavior:
-/// - `2.0` is read as `2`, for the count and the attempt alike, `-2.0` as `-2` for the offset, and an attempt or an offset left out or null is none;
-/// - `2.5`, `1e10` for the count, `0.0` for the attempt, `-2.5` for the offset and `[2.0]` for the count are refused, as each type's own reader refuses them;
-/// - a list is read no deeper than itself: `[2]` is read, and `[2.0]` is refused, as a list of counts refuses `2.0`.
+/// - `2.0` is read as `2`, for the count and the attempt alike, `-2.0` as `-2` for the offset, and an attempt left out or null, or an offset left out, is none;
+/// - `2.5` for the count and the attempt, `1e10` and `[2.0]` for the count, `0.0` for the attempt and `-2.5` for the offset are refused;
+/// - a list of counts written `[2]` is read, and one written `[2.0]` is refused.
 #[test]
 fn a_field_read_whole_takes_a_zero_fraction_and_leaves_the_rest_to_its_type() {
     let read = |value: Value| serde_json::from_value::<Fields>(value).ok();
