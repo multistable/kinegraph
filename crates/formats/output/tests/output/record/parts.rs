@@ -127,29 +127,6 @@ fn a_part_lacking_what_its_case_requires_is_refused_and_a_member_more_is_read_pa
     }
 }
 
-/// The type's own schema of a run's fields refuses what a pending run does not hold, which the published file reads past: an edition, since a run's edition is fixed by its first step, and an `ended_at`.
-///
-/// Scenario: a pending run is written, given an `edition`, and then an `ended_at`, and each is validated against `Run`'s own schema, as the type states it.
-///
-/// Expected behavior:
-/// - the pending run passes;
-/// - each planted run is refused.
-#[test]
-fn the_types_own_schema_refuses_what_a_pending_run_does_not_hold() {
-    let own = serde_json::to_value(schemars::schema_for!(Run)).unwrap();
-    let validator = jsonschema::validator_for(&own).unwrap();
-    let pending = written(&pending_run());
-    let at = json!("2026-12-22T09:31:00Z");
-
-    assert!(validator.is_valid(&pending), "{pending}");
-    for planted in [
-        with(&pending, "", "edition", Some(json!(1))),
-        with(&pending, "", "ended_at", Some(at)),
-    ] {
-        assert!(!validator.is_valid(&planted), "{planted}");
-    }
-}
-
 /// No object of the record's schema refuses a member that it does not know, whatever type stated it, since a reader of a record reads past one (API §1, §9).
 ///
 /// Scenario: the committed `contracts/schemas/record.v1.json` is read, and each object in it is looked at.

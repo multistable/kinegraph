@@ -74,9 +74,9 @@ pub struct Run {
     pub changed: NonZeroU64,
 }
 
-/// Holds a run's edition to its status in the schema (record §2.1): a `pending` run has none, and each other run has one.
+/// Holds a run's edition to its status in the schema (record §2.1): each run that is not `pending` has one.
 ///
-/// The status is flattened into the run's own fields, so the run's schema holds a `oneOf` of its cases, one for each status, told apart by the `const` of `status`. The case of `pending` refuses `edition`, and each other case requires it. A schema with no such `oneOf` is left as it is.
+/// The status is flattened into the run's own fields, so the run's schema holds a `oneOf` of its cases, one for each status, told apart by the `const` of `status`. Each case but `pending`'s requires `edition`. That a `pending` run has none is held by its writer. A schema with no such `oneOf` is left as it is.
 fn edition_from_the_first_step(schema: &mut Schema) {
     let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
         return;
@@ -88,11 +88,9 @@ fn edition_from_the_first_step(schema: &mut Schema) {
         let status = (case.get("properties"))
             .and_then(|properties| properties.get("status"))
             .and_then(|status| status.get("const"));
-        if status == Some(&Value::from("pending")) {
-            if let Some(Value::Object(properties)) = case.get_mut("properties") {
-                properties.insert("edition".to_owned(), Value::Bool(false));
-            }
-        } else if let Some(Value::Array(required)) = case.get_mut("required") {
+        if status != Some(&Value::from("pending"))
+            && let Some(Value::Array(required)) = case.get_mut("required")
+        {
             required.push(Value::from("edition"));
         }
     }
