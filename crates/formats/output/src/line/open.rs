@@ -279,3 +279,38 @@ fn common(cases: &[Value]) -> (Map<String, Value>, Vec<Value>) {
     needed.retain(|name| cases.iter().all(|case| required(case).contains(name)));
     (properties, needed)
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::words;
+
+    /// A set gives its words where they are all texts or all whole numbers, and none where it mixes both, so that it stays closed.
+    ///
+    /// Scenario: three sets are read for their words: a `oneOf` of two texts, one of them described; an `enum` of two whole numbers; and a `oneOf` of a text and a whole number.
+    ///
+    /// Expected behavior:
+    /// - the set of texts gives its two texts, in order, the first with its description;
+    /// - the set of whole numbers gives its two numbers, in order;
+    /// - the set that mixes a text and a number gives no word.
+    #[test]
+    fn a_set_of_texts_or_of_numbers_gives_its_words_and_a_mixed_one_none() {
+        let texts = json!({"oneOf": [
+            {"const": "pending", "description": "not yet started"},
+            {"const": "running"},
+        ]});
+        let numbers = json!({"enum": [1, 2]});
+        let mixed = json!({"oneOf": [{"const": "pending"}, {"const": 1}]});
+
+        assert_eq!(
+            words(&texts),
+            vec![
+                (json!("pending"), Some("not yet started".to_owned())),
+                (json!("running"), None),
+            ]
+        );
+        assert_eq!(words(&numbers), vec![(json!(1), None), (json!(2), None)]);
+        assert_eq!(words(&mixed), vec![]);
+    }
+}
