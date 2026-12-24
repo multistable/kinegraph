@@ -297,7 +297,7 @@ fn sent(server: &Server, path: &str, body: &str) -> Replied {
                 answered: (),
                 principal: _,
                 body: _,
-            }) => unreachable!("no call outside a space"),
+            }) => problem(output::Refusal::UnknownRoute),
         }
     });
     replied(reply)

@@ -3,7 +3,7 @@
 //!
 //! Other languages read these files and never the Rust source, so a committed file that differs from its type would tell them something false. Writing and checking share one answer, [`Generated::stale`]: the example `schemas` writes the files, and CI and the tests ask whether one is stale.
 //!
-//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states; [`start_schema`] and [`read_schema`] give those of runs' calls `start` and `read`, as their files state them opened, so that whatever holds a call's body to its schema holds it to exactly what its file states.
+//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states. The schemas of runs' calls `start` and `read` are given so in `calls`, from `replies`.
 
 use std::borrow::Cow;
 
@@ -327,46 +327,6 @@ impl JsonSchema for Rehearsal {
 #[must_use]
 pub fn scenario_schema() -> Value {
     tightened::<Scenario>()
-}
-
-/// Returns the schema of runs' call `start` (API §7.1, starts §1 to §3), as JSON: the one from which `contracts/schemas/start.v1.json` is written, opened, its body under `$defs/Start` as its type gives it and its reply under `$defs/StartReply`, so that whatever holds a body to its schema holds it to exactly what the file states.
-///
-/// # Examples
-///
-/// ```
-/// use kinegraph_output::start_schema;
-///
-/// let schema = start_schema();
-/// assert_eq!(schema["$defs"]["Start"]["additionalProperties"], false);
-/// assert_eq!(schema["$defs"]["Start"]["required"], serde_json::json!(["workflow"]));
-/// ```
-#[must_use]
-pub fn start_schema() -> Value {
-    published("contracts/schemas/start.v1.json")
-}
-
-/// Returns the schema of runs' call `read` (API §6, §7.1), as JSON: the one from which `contracts/schemas/read.v1.json` is written, opened, its body under `$defs/Read` as its type gives it and its reply under `$defs/ReadReply`, so that whatever holds a body to its schema holds it to exactly what the file states.
-///
-/// # Examples
-///
-/// ```
-/// use kinegraph_output::read_schema;
-///
-/// let schema = read_schema();
-/// assert_eq!(schema["$defs"]["Read"]["additionalProperties"], false);
-/// assert_eq!(schema["$defs"]["Read"]["properties"]["after"]["maximum"], u64::MAX);
-/// ```
-#[must_use]
-pub fn read_schema() -> Value {
-    published("contracts/schemas/read.v1.json")
-}
-
-/// Returns the schema of the reply whose file is `path`, opened as [`generated`] writes it, as JSON; null where no reply's file is `path`, which each caller here names.
-fn published(path: &str) -> Value {
-    (replies().into_iter())
-        .find(|reply| reply.path == path)
-        .and_then(|reply| serde_json::from_str(&opened(&reply.schema, reply.sent)).ok())
-        .unwrap_or(Value::Null)
 }
 
 /// Returns the JSON Schema of `T`, of the 2020-12 draft, as a file holds it.

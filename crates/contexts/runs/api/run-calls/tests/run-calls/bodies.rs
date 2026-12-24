@@ -48,224 +48,228 @@ fn replied(call: Of, body: &Value) -> crate::Replied {
     }
 }
 
-/// Returns a label's text that JSON writes, with its quotes, in `bytes` bytes, of `a`s where `escaped` is false, and else of quotes, each written as two bytes, and one `a` where `bytes` is odd.
-fn text_of(bytes: usize, escaped: bool) -> String {
+/// How a label's text is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Written {
+    /// Of letters, each written as one byte.
+    Letters,
+    /// Of quotes, each escaped and written as two bytes, and one letter where the count is odd.
+    Quotes,
+}
+
+/// Returns a label's text that JSON writes, with its quotes, in `bytes` bytes, as `written`.
+fn text_of(bytes: usize, written: Written) -> String {
     let inside = bytes - 2;
-    if escaped {
-        format!("{}{}", "\"".repeat(inside / 2), "a".repeat(inside % 2))
-    } else {
-        "a".repeat(inside)
+    match written {
+        Written::Letters => "a".repeat(inside),
+        Written::Quotes => format!("{}{}", "\"".repeat(inside / 2), "a".repeat(inside % 2)),
     }
 }
 
 /// What a label's text past a value's bound is said to have expected.
 const WITHIN_THE_BOUND: &str = "text of at most 1048576 bytes, written as JSON with its quotes";
 
+/// Each body that a reader refuses and the schema states, as JSON text: its call, the body, and where it is refused with the kind found there.
+const REFUSED: &[(Of, &str, &str, &str)] = &[
+    (Of::Start, r#"{}"#, "/workflow", "missing"),
+    (Of::Start, r#"{"workflow": null}"#, "/workflow", "null"),
+    (Of::Start, r#"{"workflow": 1}"#, "/workflow", "number"),
+    (
+        Of::Start,
+        r#"{"workflow": "Orders"}"#,
+        "/workflow",
+        "string",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "x": 1}"#,
+        "/x",
+        "number",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "event": null}"#,
+        "/event",
+        "null",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "event": []}"#,
+        "/event",
+        "array",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "key": null}"#,
+        "/key",
+        "null",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "key": ""}"#,
+        "/key",
+        "string",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "key": 1}"#,
+        "/key",
+        "number",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": null}"#,
+        "/labels",
+        "null",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": []}"#,
+        "/labels",
+        "array",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": {"Team": "a"}}"#,
+        "/labels",
+        "object",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": {"team": 1}}"#,
+        "/labels/team",
+        "number",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "trigger": null}"#,
+        "/trigger",
+        "null",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "trigger": 1}"#,
+        "/trigger",
+        "number",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "trigger": "a.b"}"#,
+        "/trigger",
+        "string",
+    ),
+    (Of::Read, r#"{}"#, "/run", "missing"),
+    (Of::Read, r#"{"run": null}"#, "/run", "null"),
+    (Of::Read, r#"{"run": 1}"#, "/run", "number"),
+    (Of::Read, r#"{"run": "r", "x": 1}"#, "/x", "number"),
+    (Of::Read, r#"{"run": "r", "after": null}"#, "/after", "null"),
+    (Of::Read, r#"{"run": "r", "after": 0}"#, "/after", "number"),
+    (Of::Read, r#"{"run": "r", "after": -1}"#, "/after", "number"),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1.5}"#,
+        "/after",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": "1"}"#,
+        "/after",
+        "string",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 18446744073709551616}"#,
+        "/after",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1e20}"#,
+        "/after",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1, "wait_seconds": null}"#,
+        "/wait_seconds",
+        "null",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1, "wait_seconds": 61}"#,
+        "/wait_seconds",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1, "wait_seconds": -1}"#,
+        "/wait_seconds",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1, "wait_seconds": 1.5}"#,
+        "/wait_seconds",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1, "wait_seconds": "1"}"#,
+        "/wait_seconds",
+        "string",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "wait_seconds": 1}"#,
+        "/after",
+        "missing",
+    ),
+];
+
+/// Holds that `body` of `call` is refused by the reader, and replied to as `malformed` at `at`, finding `found`, with what `expected` says, or the bound's words where it says nothing.
+fn malformed_at(call: Of, body: &Value, at: &str, found: &str) {
+    let reply = replied(call, body);
+    let (reason, details) = reply.problem();
+    let words = expected_by_the_schema(call, body).unwrap_or_else(|| WITHIN_THE_BOUND.to_owned());
+    let shown = format!("{call:?} {at} {found}");
+
+    assert!(!is_read(call, body), "{shown}");
+    assert_eq!(
+        (reply.status, reason.as_str()),
+        (400, "malformed"),
+        "{shown}"
+    );
+    assert_eq!(
+        details,
+        json!({"at": at, "expected": words, "found": found}),
+        "{shown}"
+    );
+}
+
 /// Every body that the formats' reader of `start` or of `read` refuses is refused first, `malformed` at its place with what was found there: by its call's published schema, in the validator's words, and, of a label's text past a value's bound, by the run's labels' own judgment, in the words of a text's length.
 ///
-/// Scenario: for each refusal of the two readers, a body that holds it: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, its text that is no text, and its text one byte past 1,048,576 written as JSON, of letters and of escaped quotes; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, or past 2^64 − 1, written whole and as `1e20`; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Each is replied to by a server.
+/// Scenario: for each refusal of the two readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, and its text that is no text; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, or past 2^64 − 1, written whole and as `1e20`; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Beside them, a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes. Each is replied to by a server.
 ///
 /// Expected behavior:
 /// - the reader refuses each;
 /// - each is `malformed`, with status 400, at the place and with the kind found that the list says;
-/// - its `expected` is the validator's of the call's schema, and, of a label's text past the bound, the words of the bound, which the schema does not refuse.
+/// - its `expected` is the validator's of the call's schema, and, of a label's text past the bound, which the schema passes, the words of the bound.
 #[test]
 fn every_body_that_a_reader_refuses_is_malformed_at_its_place() {
-    let past =
-        |escaped| json!({"workflow": "orders", "labels": {"team": text_of(1_048_577, escaped)}});
-    let rows = [
-        (Of::Start, json!({}), "/workflow", "missing"),
-        (Of::Start, json!({"workflow": null}), "/workflow", "null"),
-        (Of::Start, json!({"workflow": 1}), "/workflow", "number"),
-        (
-            Of::Start,
-            json!({"workflow": "Orders"}),
-            "/workflow",
-            "string",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "x": 1}),
-            "/x",
-            "number",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "event": null}),
-            "/event",
-            "null",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "event": []}),
-            "/event",
-            "array",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "key": null}),
-            "/key",
-            "null",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "key": ""}),
-            "/key",
-            "string",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "key": 1}),
-            "/key",
-            "number",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "labels": null}),
-            "/labels",
-            "null",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "labels": []}),
-            "/labels",
-            "array",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "labels": {"Team": "a"}}),
-            "/labels",
-            "object",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "labels": {"team": 1}}),
-            "/labels/team",
-            "number",
-        ),
-        (Of::Start, past(false), "/labels/team", "string"),
-        (Of::Start, past(true), "/labels/team", "string"),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "trigger": null}),
-            "/trigger",
-            "null",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "trigger": 1}),
-            "/trigger",
-            "number",
-        ),
-        (
-            Of::Start,
-            json!({"workflow": "orders", "trigger": "a.b"}),
-            "/trigger",
-            "string",
-        ),
-        (Of::Read, json!({}), "/run", "missing"),
-        (Of::Read, json!({"run": null}), "/run", "null"),
-        (Of::Read, json!({"run": 1}), "/run", "number"),
-        (Of::Read, json!({"run": "r", "x": 1}), "/x", "number"),
-        (
-            Of::Read,
-            json!({"run": "r", "after": null}),
-            "/after",
-            "null",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "after": 0}),
-            "/after",
-            "number",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "after": -1}),
-            "/after",
-            "number",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "after": 1.5}),
-            "/after",
-            "number",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "after": "1"}),
-            "/after",
-            "string",
-        ),
-        (
-            Of::Read,
-            serde_json::from_str(r#"{"run": "r", "after": 18446744073709551616}"#).unwrap(),
-            "/after",
-            "number",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "after": 1e20}),
-            "/after",
-            "number",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "after": 1, "wait_seconds": null}),
-            "/wait_seconds",
-            "null",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "after": 1, "wait_seconds": 61}),
-            "/wait_seconds",
-            "number",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "after": 1, "wait_seconds": -1}),
-            "/wait_seconds",
-            "number",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "after": 1, "wait_seconds": 1.5}),
-            "/wait_seconds",
-            "number",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "after": 1, "wait_seconds": "1"}),
-            "/wait_seconds",
-            "string",
-        ),
-        (
-            Of::Read,
-            json!({"run": "r", "wait_seconds": 1}),
-            "/after",
-            "missing",
-        ),
-    ];
-    for (call, body, at, found) in rows {
-        let reply = replied(call, &body);
-        let (reason, details) = reply.problem();
-        let expected = expected_by_the_schema(call, &body);
-        let shown = format!("{call:?} {at} {found}");
-
-        assert!(!is_read(call, &body), "{shown}");
+    for &(call, body, at, found) in REFUSED {
+        let body: Value = serde_json::from_str(body).unwrap();
+        assert!(expected_by_the_schema(call, &body).is_some(), "{body}");
+        malformed_at(call, &body, at, found);
+    }
+    for written in [Written::Letters, Written::Quotes] {
+        let body = json!({"workflow": "orders", "labels": {"team": text_of(1_048_577, written)}});
         assert_eq!(
-            (reply.status, reason.as_str()),
-            (400, "malformed"),
-            "{shown}"
+            expected_by_the_schema(Of::Start, &body),
+            None,
+            "{written:?}"
         );
-        assert_eq!(
-            (&details["at"], &details["found"]),
-            (&json!(at), &json!(found)),
-            "{shown}"
-        );
-        let words = expected.unwrap_or_else(|| WITHIN_THE_BOUND.to_owned());
-        assert_eq!(details["expected"], json!(words), "{shown}");
-        assert_eq!(details.as_object().unwrap().len(), 3, "{shown}");
+        malformed_at(Of::Start, &body, "/labels/team", "string");
     }
 }
 
@@ -284,13 +288,17 @@ fn a_body_at_each_bound_is_read() {
     assert_eq!(expected_by_the_schema(Of::Read, &after), None);
     assert_eq!(replied(Of::Read, &after).problem().0, "not_found");
 
-    for escaped in [false, true] {
-        let body = json!({"workflow": "orders", "labels": {"team": text_of(1_048_576, escaped)}});
-        assert!(is_read(Of::Start, &body), "{escaped}");
-        assert_eq!(expected_by_the_schema(Of::Start, &body), None, "{escaped}");
+    for written in [Written::Letters, Written::Quotes] {
+        let body = json!({"workflow": "orders", "labels": {"team": text_of(1_048_576, written)}});
+        assert!(is_read(Of::Start, &body), "{written:?}");
+        assert_eq!(
+            expected_by_the_schema(Of::Start, &body),
+            None,
+            "{written:?}"
+        );
         let reply = replied(Of::Start, &body);
-        assert_eq!(reply.status, 200, "{escaped}");
-        assert_eq!(reply.json()["verdict"], "started", "{escaped}");
+        assert_eq!(reply.status, 200, "{written:?}");
+        assert_eq!(reply.json()["verdict"], "started", "{written:?}");
     }
 }
 
@@ -302,7 +310,7 @@ fn a_body_at_each_bound_is_read() {
 /// - it is `malformed` at `/labels/a`.
 #[test]
 fn of_two_texts_past_the_bound_the_first_name_is_refused() {
-    let past = text_of(1_048_577, false);
+    let past = text_of(1_048_577, Written::Letters);
     let body: Value = serde_json::from_str(&format!(
         r#"{{"workflow": "orders", "labels": {{"b": "{past}", "a": "{past}"}}}}"#
     ))
