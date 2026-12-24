@@ -21,8 +21,9 @@
         },
         "after": {
           "type": "integer",
-          "description": "A record's number. Given, the reply is the update after it: what changed after that number alone (record §7). Left out, the reply is the whole record.",
-          "minimum": 1
+          "maximum": 18446744073709551615,
+          "minimum": 1,
+          "description": "A record's number. Given, the reply is the update after it: what changed after that number alone (record §7). Left out, the reply is the whole record."
         },
         "wait_seconds": {
           "type": "integer",

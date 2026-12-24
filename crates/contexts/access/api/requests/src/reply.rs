@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A reply: one JSON object with status 200, or a problem (API §1, §4).
+//! A reply: one JSON object with status 200, or a problem (API §1, §4), `unavailable` among them with when to ask again (API §6).
 
 use http_body_util::Full;
 use hyper::body::Bytes;
-use hyper::header::{CONTENT_TYPE, HeaderValue, WWW_AUTHENTICATE};
+use hyper::header::{CONTENT_TYPE, HeaderValue, RETRY_AFTER, WWW_AUTHENTICATE};
 use hyper::{Response, StatusCode};
 use output::{Problem, Refusal};
 use serde::Serialize;
@@ -25,6 +25,26 @@ pub fn problem(refusal: Refusal) -> Response<Full<Bytes>> {
     if let Some(challenge) = challenge {
         headers.insert(WWW_AUTHENTICATE, HeaderValue::from_static(challenge));
     }
+    reply
+}
+
+/// Returns the reply that refuses as `unavailable` and says when to ask again: its problem, with the header `Retry-After` of `seconds` (API §4, §6).
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_requests::unavailable_retry_after;
+///
+/// let reply = unavailable_retry_after(15);
+/// assert_eq!(reply.status(), 503);
+/// assert_eq!(reply.headers()["retry-after"], "15");
+/// ```
+#[must_use]
+pub fn unavailable_retry_after(seconds: u32) -> Response<Full<Bytes>> {
+    let mut reply = problem(Refusal::Unavailable);
+    reply
+        .headers_mut()
+        .insert(RETRY_AFTER, HeaderValue::from(seconds));
     reply
 }
 
