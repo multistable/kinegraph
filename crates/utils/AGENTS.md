@@ -19,7 +19,7 @@
 - `crates/utils/at-once`: what runs a future that is ready when it is first asked, with no runtime: a port's suite, or a caller of a port, over an adapter that answers at once.
 - `crates/utils/found`: the kind of value found at a position: one of JSON's six, or missing, each written as its word.
 - `crates/utils/json-strategies`: the values that properties over JSON are checked over: values of every form (null, booleans, finite doubles, whole numbers of 64 bits, texts, lists and objects), nested three deep; pairs made equal by construction; pairs of two types that look alike; and a value changed at one position.
-- `crates/utils/listen`: the HTTP listener that holds every caller to its bounds, and the places of the requests that a server holds open.
+- `crates/utils/listen`: the HTTP listener that holds every caller to its bounds, and how many requests a server holds open.
 - `crates/utils/nesting`: how deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes; and `DEEPEST`, the bound on how deep what is read may nest.
 - `crates/utils/number`: what a double is as a JSON number, by types §2.6: whole where it has no fraction and its magnitude is at most 2^53, else the double, and none where it is not finite; and what whole number of 64 bits a JSON number is, and a field read so.
 - `crates/utils/own-members`: what makes each case of a schema's `oneOf` refuse a member that another case states and it does not.

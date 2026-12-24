@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What runs' calls `start` and `read` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a runner that carries out every run, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; and the places that a `read` that waits holds. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits.
+//! What runs' calls `start` and `read` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a runner that carries out every run, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits.
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
@@ -37,6 +37,8 @@ mod starts;
 use std::future::{Future, ready};
 #[cfg(test)]
 use std::net::{Ipv4Addr, SocketAddr};
+use std::pin::pin;
+use std::task::{Context as TaskContext, Poll, Waker};
 #[cfg(test)]
 use std::time::Duration;
 
@@ -110,7 +112,7 @@ impl Runner for Carried {
     }
 }
 
-/// What the answers are handed: the two ports' adapters in memory, the map of checked graphs and the waiters, a runner that carries out every run, a clock at [`AT`], the places of held requests, and who asks.
+/// What the answers are handed: the two ports' adapters in memory, the map of checked graphs and the waiters, a runner that carries out every run, a clock at [`AT`], the count of requests held open, and who asks.
 #[cfg(test)]
 struct Server {
     /// What keeps the runs: runs' adapter in memory.
@@ -125,7 +127,7 @@ struct Server {
     runner: Carried,
     /// The clock.
     clock: MovedClock,
-    /// The places of held requests.
+    /// How many requests are held open.
     holds: Holds,
     /// Who asks each call that a test answers itself: the development identity.
     principal: Principal,
@@ -215,6 +217,15 @@ impl Server {
     /// Returns the reply to `read` in `shop` with `body`, which it answers at once.
     fn read(&self, body: &Value) -> Replied {
         replied(at_once(self.answer_read(&shop(), body.as_object().unwrap())).unwrap())
+    }
+
+    /// Returns the reply to `read` in `shop` with `body` where it is answered at its first poll, and pending where it waits: what counted it as held open is dropped here.
+    fn read_once(&self, body: &Value) -> Poll<Replied> {
+        let space = shop();
+        let asked = pin!(self.answer_read(&space, body.as_object().unwrap()));
+        asked
+            .poll(&mut TaskContext::from_waker(Waker::noop()))
+            .map(replied)
     }
 
     /// Returns the `read` in `space` with `body`, not yet asked.

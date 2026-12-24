@@ -5,13 +5,14 @@ use serde_json::json;
 
 use crate::{Server, keeping_deployments, keeping_runs, sent};
 
-/// A start is replied to with its verdict and its run, as JSON with status 200: `started` where it made the run, and `duplicate`, with the same run, where its key names it.
+/// A start is replied to with its verdict and its run, as JSON with status 200: `started` where it made the run, and `duplicate`, with the same run, where its key names it; and the run is started by the principal that asked.
 ///
-/// Scenario: in `shop`, where `orders` is live, a client sends `start` of `orders` with the key `order-42`, twice.
+/// Scenario: in `shop`, where `orders` is live, a client sends `start` of `orders` with the key `order-42`, twice, as the development identity; then the run is read back.
 ///
 /// Expected behavior:
 /// - each reply has status 200 and is `application/json`, with `verdict` and `run` and nothing else;
-/// - the first is `started`, and the second `duplicate`, with the first's run.
+/// - the first is `started`, and the second `duplicate`, with the first's run;
+/// - the run's `started_by` is the development identity's name.
 #[test]
 fn a_start_is_replied_to_with_its_verdict_and_its_run() {
     let server = Server::shop(1);
@@ -26,6 +27,8 @@ fn a_start_is_replied_to_with_its_verdict_and_its_run() {
     assert!(run.is_string());
     assert_eq!(first.json(), json!({"verdict": "started", "run": run}));
     assert_eq!(second.json(), json!({"verdict": "duplicate", "run": run}));
+    let record = server.read(&json!({"run": run})).json();
+    assert_eq!(record["run"]["started_by"], server.principal.name());
 }
 
 /// A start that its judging refuses is `start_refused`, with the step that refused it.

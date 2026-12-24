@@ -31,7 +31,7 @@ pub fn start_schema() -> Value {
 ///
 /// let schema = read_schema();
 /// assert_eq!(schema["$defs"]["Read"]["additionalProperties"], false);
-/// assert_eq!(schema["$defs"]["Read"]["properties"]["after"]["maximum"], u64::MAX);
+/// assert_eq!(schema["$defs"]["Read"]["properties"]["after"]["maximum"], 9_007_199_254_740_992_u64);
 /// ```
 #[must_use]
 pub fn read_schema() -> Value {

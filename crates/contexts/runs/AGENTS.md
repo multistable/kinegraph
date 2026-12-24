@@ -17,7 +17,7 @@
 
 ## Map
 
-- [`api/run-calls`](api/run-calls/AGENTS.md): runs' calls `start` and `read` as a server is asked them.
+- [`api/run-calls`](api/run-calls/AGENTS.md): `start` and `read` as calls.
 - [`application/starting`](application/starting/AGENTS.md): what runs' calls `start` and `read` ask, a start judged and kept and a record read, held where the caller waits; the map of checked graphs that a start reads, and the waiters of held `read`s.
 - `ports/kept-runs`: the port by which runs keeps the runs of each space, a start with its key and a run's record as the texts of its parts, written in order; the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
 - `ports/kept-live-runs`: the port by which the local runner keeps what a live run goes on from, its occurrences, its open attempts and its timers, and writes the run's record with each step and each hand-out; and the suite that each adapter of it and of `ports/kept-runs` passes, and `walking`, its walk of the runners' fixture by the machine's own steps.

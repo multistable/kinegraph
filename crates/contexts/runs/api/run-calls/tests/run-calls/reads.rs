@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `read` replies (API §4, §6, §7.1): the bytes that the use case writes of a record, `not_found` and each fault of what keeps the runs; and the places of held requests, which a `read` that waits takes and gives back, and without which it is refused with when to ask again.
+//! What `read` replies (API §4, §6, §7.1): the bytes that the use case writes of a record, `not_found` and each fault of what keeps the runs; and a `read` that waits, counted among the requests held open, judged as every request is, and refused with when to ask again where as many are held open as there may be.
 
 use std::num::NonZeroU64;
 use std::pin::pin;
@@ -12,7 +12,7 @@ use kinegraph_runs::{Read, RunId};
 use serde_json::{Value, json};
 use starting::read;
 
-use crate::{Server, keeping_deployments, keeping_runs, replied, sent, shop};
+use crate::{Replied, Server, keeping_deployments, keeping_runs, replied, sent, shop};
 
 /// A read is replied to with the bytes that the use case writes of the record, as JSON with status 200.
 ///
@@ -104,28 +104,35 @@ fn waits(run: &str) -> Value {
     json!({"run": run, "after": 1, "wait_seconds": 30})
 }
 
-/// A `read` that waits holds a place from when it is asked until it is answered or dropped, and one that finds no place free is refused at once as `unavailable`, with `Retry-After: 15`, before anything of it is done.
+/// Holds that `reply` is `unavailable` with `Retry-After: 15`, given at once.
+fn refused_for_their_number(reply: Poll<Replied>) {
+    let Poll::Ready(reply) = reply else {
+        panic!("a read refused for the requests held open is answered at once");
+    };
+    assert_eq!(reply.status, 503);
+    assert_eq!(reply.problem(), ("unavailable".to_owned(), json!({})));
+    assert_eq!(reply.headers["retry-after"], "15");
+}
+
+/// A `read` that waits is counted among the requests held open from when it is asked until it is answered or dropped, and one that would be held open past as many as there may be is refused at once as `unavailable`, with `Retry-After: 15`, nothing of it waited for.
 ///
-/// Scenario: a server that holds one request open; in `shop`, `orders` is started; a `read` of its run that waits is polled; then a `read` that waits, of a run that was never started, is asked; the clock reaches the first one's end, and it is polled again; the second is asked again; then a third that waits is polled and dropped, and the second asked once more.
+/// Scenario: a server that holds one request open; in `shop`, `orders` is started; a `read` of its run that waits is polled; a second is polled; the clock reaches the first one's end, and the first is polled again; a second is polled again; then a third is polled and held, a second polled, the third dropped, and a second polled once more.
 ///
 /// Expected behavior:
-/// - the first is held, and the second is `unavailable`, with status 503 and `Retry-After: 15`: had it been read, it would be `not_found`;
-/// - once its time is up, the first is replied to with status 200, and the second, asked again, is `not_found`;
-/// - once the third is dropped, the second is `not_found` again.
+/// - the first is held open, and the second is `unavailable`, with status 503 and `Retry-After: 15`, at once;
+/// - once its time is up, the first is replied to with status 200, and the second is then held open;
+/// - while the third is held open the second is refused so, and once it is dropped the second is held open.
 #[test]
-fn a_read_that_waits_holds_a_place_until_it_is_answered_or_dropped() {
+fn a_read_that_waits_is_held_open_until_it_is_answered_or_dropped() {
     let server = Server::shop(1);
     let run = server.started();
     let began = server.clock.now();
-    let (space, held, never) = (shop(), waits(&run), waits("never-started"));
+    let (space, held) = (shop(), waits(&run));
     let mut context = Context::from_waker(Waker::noop());
     let mut first = pin!(server.answer_read(&space, held.as_object().unwrap()));
 
     assert!(first.as_mut().poll(&mut context).is_pending());
-    let refused = server.read(&never);
-    assert_eq!(refused.status, 503);
-    assert_eq!(refused.problem(), ("unavailable".to_owned(), json!({})));
-    assert_eq!(refused.headers["retry-after"], "15");
+    refused_for_their_number(server.read_once(&held));
 
     server
         .clock
@@ -134,24 +141,25 @@ fn a_read_that_waits_holds_a_place_until_it_is_answered_or_dropped() {
         panic!("the first read is answered once its time is up");
     };
     assert_eq!(replied(answered).status, 200);
-    assert_eq!(server.read(&never).problem().0, "not_found");
+    assert!(server.read_once(&held).is_pending());
 
     {
         let mut third = pin!(server.answer_read(&space, held.as_object().unwrap()));
         assert!(third.as_mut().poll(&mut context).is_pending());
-        assert_eq!(server.read(&never).status, 503);
+        refused_for_their_number(server.read_once(&held));
     }
-    assert_eq!(server.read(&never).problem().0, "not_found");
+    assert!(server.read_once(&held).is_pending());
 }
 
-/// A `read` that waits for nothing takes no place: one with no `wait_seconds`, or with 0, is answered while every place is held.
+/// A `read` is counted among the requests held open where it waits for a second or more, and one that waits for nothing is not: one with no `wait_seconds`, or with 0, is answered while as many are held open as there may be, and one of 1 is refused for their number.
 ///
-/// Scenario: a server that holds one request open; in `shop`, `orders` is started; a `read` of its run that waits is polled; then its run is read after 1 with no `wait_seconds`, and with 0.
+/// Scenario: a server that holds one request open; in `shop`, `orders` is started; a `read` of its run that waits is polled; then its run is read after 1 with no `wait_seconds`, with 0, and with 1.
 ///
 /// Expected behavior:
-/// - each of the two is replied to with status 200, numbered 1.
+/// - the first two are each replied to with status 200, numbered 1;
+/// - the third is `unavailable`, with status 503 and `Retry-After: 15`, at once.
 #[test]
-fn a_read_that_waits_for_nothing_takes_no_place() {
+fn a_read_is_held_open_where_it_waits_for_a_second_or_more() {
     let server = Server::shop(1);
     let run = server.started();
     let (space, held) = (shop(), waits(&run));
@@ -167,4 +175,50 @@ fn a_read_that_waits_for_nothing_takes_no_place() {
         assert_eq!(reply.status, 200, "{body}");
         assert_eq!(reply.json()["number"], 1, "{body}");
     }
+    refused_for_their_number(server.read_once(&json!({"run": run, "after": 1, "wait_seconds": 1})));
+}
+
+/// A `read` that waits is judged as every request is before the number of the requests held open refuses it (API §3, §6): of a run that is not in the space it is `not_found` however many are held open, and where what keeps the runs meets a fault, the fault's reply.
+///
+/// Scenario: of servers that may hold no request open, a `read` that waits is asked: of a run that was never started, of a server with no fault, of one whose runs' adapter is unavailable at every call, and of one where it is unreadable; and, of the server with no fault, of a run of `orders` started in `shop`. Then the same read of a run never started is asked of a server that may hold one open.
+///
+/// Expected behavior:
+/// - of the run never started, `not_found` with status 404, `unavailable` with 503 and no `Retry-After`, and `internal_error` with 500, each at once;
+/// - of the started run, `unavailable` with 503 and `Retry-After: 15`, at once;
+/// - of the server that may hold one open, `not_found`.
+#[test]
+fn a_read_that_waits_is_judged_before_the_requests_held_open_refuse_it() {
+    let server = |fault: Option<keeping_runs::Fault>, held| {
+        Server::over(
+            fault.map_or_else(keeping_runs::Keeping::default, keeping_runs::Keeping::with),
+            keeping_deployments::Keeping::default(),
+            held,
+        )
+    };
+    let never = waits("never-started");
+    for (server, status, reason) in [
+        (server(None, 0), 404, "not_found"),
+        (
+            server(Some(keeping_runs::Fault::Unavailable), 0),
+            503,
+            "unavailable",
+        ),
+        (
+            server(Some(keeping_runs::Fault::Unreadable), 0),
+            500,
+            "internal_error",
+        ),
+        (server(None, 1), 404, "not_found"),
+    ] {
+        let Poll::Ready(reply) = server.read_once(&never) else {
+            panic!("{reason} is answered at once");
+        };
+        assert_eq!(reply.status, status, "{reason}");
+        assert_eq!(reply.problem(), (reason.to_owned(), json!({})));
+        assert_eq!(reply.headers.get("retry-after"), None, "{reason}");
+    }
+
+    let full = Server::shop(0);
+    let run = full.started();
+    refused_for_their_number(full.read_once(&waits(&run)));
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call's body, once access's door has taken it as one JSON object within its bounds that names no key twice (API §1, §3): held to the definition of the body in its call's published schema by the one validator, then to the one rule of a body that the schema cannot state, and only then read by its type, in one place.
+//! A call's body, once access's judge has taken it as one JSON object within its bounds that names no key twice (API §1; §3, step 5): held to the definition of the body in its call's published schema by the one validator, then to the one rule of a body that the schema cannot state, and only then read by its type, in one place.
 //!
 //! Each schema is the one from which its call's file is written ([`output::start_schema`], [`output::read_schema`]), read once, and never a second statement of it. A body that it refuses is `malformed` with its first violation, in the validator's order and words (types §2.5): `at`, `expected` and `found`, so no text of a reader's comes to a caller. The rule that the schema cannot state is a label's text past a value's bound, counted in bytes as JSON writes the text, which [`Labels`] judges: a schema counts characters. A body that both pass and its type does not read is a fault of the program's own, `internal_error`, and is said at the level of an error with its call alone.
 

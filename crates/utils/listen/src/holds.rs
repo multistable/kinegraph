@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The places of the requests that a server holds open: at most as many at once as its user says, each held by a [`HeldOpen`] and given back when that is dropped.
+//! How many requests a server holds open: at most as many at once as its user says, each counted by a [`HeldOpen`] until that is dropped.
 //!
-//! What a request that finds no place free is answered, and which requests take one, is its user's to say.
+//! Which requests are counted, and what one is answered that would be counted past as many as there may be, is its user's to say.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// The places of the requests that a server holds open, at most as many at once as it was made with.
+/// How many requests a server holds open: at most as many at once as it was made with, each counted by a [`HeldOpen`] until that is dropped.
 #[derive(Debug)]
 pub struct Holds {
-    /// The most places held at once.
+    /// The most requests held open at once.
     most: usize,
-    /// How many are held now.
+    /// How many are held open now.
     held: AtomicUsize,
 }
 
-/// One place among [`Holds`], held until it is dropped.
+/// One request counted among [`Holds`] as held open, until it is dropped.
 #[derive(Debug)]
 pub struct HeldOpen<'h> {
-    /// The places that it is one of.
+    /// What counts it.
     holds: &'h Holds,
 }
 
 impl Holds {
-    /// Returns places of which at most `most` are held at once, none of them held.
+    /// Returns the count of requests held open, of which there may be at most `most` at once, with none counted.
     ///
     /// # Examples
     ///
@@ -44,7 +44,7 @@ impl Holds {
         }
     }
 
-    /// Returns a place, held until it is dropped, or none where as many are held as there may be. Two callers at once never hold more than that between them.
+    /// Counts one more request held open, and returns what counts it until it is dropped; none where as many are held open as there may be. Two callers at once never count more than that between them.
     #[must_use]
     pub fn hold(&self) -> Option<HeldOpen<'_>> {
         (self.held)
@@ -57,7 +57,7 @@ impl Holds {
 }
 
 impl Drop for HeldOpen<'_> {
-    /// Gives the place back.
+    /// Counts the request no more.
     fn drop(&mut self) {
         self.holds.held.fetch_sub(1, Ordering::AcqRel);
     }

@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The places of the requests that a server holds open: at most as many at once as they were made with, each given back when it is dropped, from one thread or from many.
+//! How many requests a server holds open: at most as many at once as it was made with, each counted until what counts it is dropped, from one thread or from many.
 
 use std::sync::Barrier;
 use std::thread;
 
 use kinegraph_listen::Holds;
 
-/// At most as many places are held at once as the places were made with, and a place that is dropped is held again.
+/// At most as many requests are held open at once as the count was made with, and once one is dropped another is held open.
 ///
-/// Scenario: places of which at most 2 are held; three are asked for; the first is dropped and one is asked for again; and places of which at most 0 are held are asked for one.
+/// Scenario: a count of at most 2 requests held open; three are counted; the first is dropped and one is counted again; and a count of at most 0 is asked to count one.
 ///
 /// Expected behavior:
-/// - the first two are held, and the third is not;
-/// - once the first is dropped, the next is held;
-/// - of none, none is held.
+/// - the first two are counted, and the third is not;
+/// - once the first is dropped, the next is counted;
+/// - of at most 0, none is counted.
 #[test]
-fn at_most_as_many_places_are_held_as_there_may_be() {
+fn at_most_as_many_requests_are_held_open_as_there_may_be() {
     let holds = Holds::new(2);
     let first = holds.hold();
     let second = holds.hold();
@@ -27,15 +27,15 @@ fn at_most_as_many_places_are_held_as_there_may_be() {
     assert!(Holds::new(0).hold().is_none());
 }
 
-/// Callers on many threads at once hold no more places between them than there may be, and once each has dropped its own every place is free again.
+/// Callers on many threads at once count no more requests held open between them than there may be, and once each has dropped its own none is counted.
 ///
-/// Scenario: places of which at most 3 are held; 16 threads each ask for one at once, and keep what they were given until every thread has asked; then each drops it, and all three are asked for.
+/// Scenario: a count of at most 3 requests held open; 16 threads each ask it to count one at once, and keep what they were given until every thread has asked; then each drops it, and three are counted.
 ///
 /// Expected behavior:
-/// - exactly three threads are given a place;
-/// - once they are dropped, three places are held again, and a fourth is not.
+/// - exactly three threads are counted;
+/// - once they are dropped, three are counted again, and a fourth is not.
 #[test]
-fn callers_at_once_hold_no_more_places_than_there_may_be() {
+fn callers_at_once_hold_no_more_requests_open_than_there_may_be() {
     let holds = Holds::new(3);
     let asked = Barrier::new(16);
     let given = thread::scope(|scope| {
