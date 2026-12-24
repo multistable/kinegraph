@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Values of every type of the worker's calls, each with what may be left out left out and each with every field given built once for the two crates whose tests write them: the runs crate asserts their JSON, and the output crate the schema's verdict on it.
+//! Values of every type of the worker's calls, each with what may be left out left out and each with every field given, built once for the two crates whose tests write them: the runs crate asserts their JSON, and the output crate the schema's verdict on it.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
