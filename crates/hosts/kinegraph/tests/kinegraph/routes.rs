@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The routes of a server that the built program runs: those that ask no credential, and those that the judge judges.
 
+use output::{ListenRefused, ListenWhy, ProgramRefusal};
 use serde_json::{Value, json};
 
+use crate::migrating::said;
 use crate::run;
 use crate::running::{PATIENCE, Running, call, sent};
 
@@ -144,13 +146,13 @@ fn whoami_answers_dev_from_the_servers_own_origin_alone() {
     );
 }
 
-/// An address that another program listens on is refused with what to do.
+/// An address that another program listens on is refused as `listen_refused`, `in_use`, with what to do, and the start exits with its class (command line §5).
 ///
 /// Scenario: a second server is started on the address of a running one.
 ///
 /// Expected behavior:
-/// - it writes nothing to standard output, and exits 1;
-/// - standard error is one line, which names the address and `--listen`.
+/// - it writes nothing to standard output, and exits 4, `refused`;
+/// - standard error is the refusal `listen_refused` of that address, with `in_use`.
 #[test]
 fn an_address_that_is_taken_is_refused_with_what_to_do() {
     let (_running, address) = Running::ready();
@@ -158,9 +160,10 @@ fn an_address_that_is_taken_is_refused_with_what_to_do() {
     let mut second = Running::start(&["--listen", &address.to_string()]);
     let ended = second.ended(PATIENCE).unwrap();
 
-    let said = format!(
-        "kinegraph: another program listens on {address}: stop it, or give another address with `--listen <address>:<port>`\n"
-    );
-    assert_eq!(ended.code(), Some(1));
-    assert_eq!(second.rest(), (Vec::new(), said));
+    let refusal = ProgramRefusal::ListenRefused(ListenRefused {
+        listen: address.to_string(),
+        why: ListenWhy::InUse,
+    });
+    assert_eq!(ended.code(), Some(4));
+    assert_eq!(second.rest(), (Vec::new(), said(&refusal)));
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program `kinegraph`.
 //!
-//! It takes three commands today. `kinegraph describe` prints what the program says of itself, as one line of JSON. `kinegraph serve` reads the server's settings, takes the store that they name as a server serves it as it starts, making and moving it in development where it is older or not there (versions §3), and serves the same over HTTP, with the web page that shows it, the reasons for which a request is refused, and `whoami`, which reads the spaces in which something was deployed from the store, until a signal stops it; a store that it does not serve is said as `migrate` says one, and exits with its class, before it listens. `kinegraph migrate` reads the same settings, and moves the store that they name forward by the program's moves, making it where it is missing; it prints the version that it left and the version that it found, none where it made the store, as one line of JSON, or says the store's refusal on one line, its reason, its details and its fix, and exits with its class: 4 where the store is refused, 7 where it does not answer (versions §3, command line §4 and §5). Settings that do not pass are refused, each refusal on a line of its own, and exit 6. A settings file that is not read is said on one line, and exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML (command line §4). Any other words are refused with the commands to give, and exit 2.
+//! It takes three commands today. `kinegraph describe` prints what the program says of itself, as one line of JSON. `kinegraph serve` reads the server's settings, takes the store that they name as a server serves it as it starts, making and moving it in development where it is older or not there (versions §3), and serves the same over HTTP, with the web page that shows it, the reasons for which a request is refused, and `whoami`, which reads the spaces in which something was deployed from the store, until a signal stops it; a store that it does not serve is said as `migrate` says one, and exits with its class, before it listens; and an address on which it cannot listen is said so too, as `listen_refused`, and exits 4. `kinegraph migrate` reads the same settings, and moves the store that they name forward by the program's moves, making it where it is missing; it prints the version that it left and the version that it found, none where it made the store, as one line of JSON, or says the store's refusal on one line, its reason, its details and its fix, and exits with its class: 4 where the store is refused, 7 where it does not answer (versions §3, command line §4 and §5). Settings that do not pass are refused, each refusal on a line of its own, and exit 6. A settings file that is not read is said on one line, and exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML (command line §4). Any other words are refused with the commands to give, and exit 2.
 
 mod asked;
 mod describe;
@@ -21,7 +21,7 @@ use output::{Code, ProgramReason};
 use settings::{Given, NotRead, Settings, Unread};
 
 use crate::asked::Asked;
-use crate::serve::Listening;
+use crate::serve::{Listening, Unserved};
 
 #[expect(
     clippy::disallowed_methods,
@@ -39,6 +39,9 @@ fn main() -> std::io::Result<ExitCode> {
                     Ok(listening) => {
                         writeln!(stdout, "{}", listening.ready())?;
                         listening.serve();
+                    }
+                    Err(Unserved::Listen(refusal)) => {
+                        return refused::refused(&mut stderr, &refusal);
                     }
                     Err(unserved) => {
                         writeln!(stderr, "kinegraph: {unserved}")?;

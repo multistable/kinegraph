@@ -16,7 +16,7 @@ use std::task::Poll;
 use std::time::Duration;
 
 use listen::{Bounds, Phases, Stop};
-use output::ProgramRefusal;
+use output::{ListenRefused, ListenWhy, ProgramRefusal};
 use releases_sqlite::Tables;
 use settings::Settings;
 use tokio::net::TcpListener;
@@ -25,6 +25,7 @@ use tokio::signal::unix::{Signal, SignalKind, signal};
 
 use crate::describe;
 use crate::migrate::MOVES;
+use crate::refused;
 use crate::route::{Routes, gate};
 
 /// The bounds that the server holds its callers to, each chosen so:
@@ -66,9 +67,9 @@ pub(crate) struct Listening {
 /// Why a server does not listen.
 #[derive(Debug)]
 pub(crate) enum Unserved {
-    /// Another program listens on the address.
-    Taken(SocketAddr),
-    /// The system refuses the address otherwise.
+    /// `listen_refused`: another program listens on the address, the system does not permit it, or no interface of this machine has it (command line §5).
+    Listen(ProgramRefusal),
+    /// The system refuses the address for a cause that `listen_refused` does not name.
     Refused(SocketAddr, io::Error),
     /// The system does not give what a server runs on.
     Unrun(io::Error),
@@ -77,10 +78,7 @@ pub(crate) enum Unserved {
 impl fmt::Display for Unserved {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Taken(address) => write!(
-                formatter,
-                "another program listens on {address}: stop it, or give another address with `--listen <address>:<port>`"
-            ),
+            Self::Listen(refusal) => write!(formatter, "{}", refused::said(refusal)),
             Self::Refused(address, error) => write!(
                 formatter,
                 "cannot listen on {address}: {error}: give another address with `--listen <address>:<port>`"
@@ -88,6 +86,22 @@ impl fmt::Display for Unserved {
             Self::Unrun(error) => write!(formatter, "cannot run a server: {error}"),
         }
     }
+}
+
+/// Returns why a server does not listen on `address`, where the system answered `error`: `listen_refused`, with the address as the settings give it and the word of its cause, for each of the three causes that the command line names (command line §5), and the system's refusal otherwise.
+fn unlistened(address: SocketAddr, error: io::Error) -> Unserved {
+    let causes = [
+        (ErrorKind::AddrInUse, ListenWhy::InUse),
+        (ErrorKind::PermissionDenied, ListenWhy::NotPermitted),
+        (ErrorKind::AddrNotAvailable, ListenWhy::NotAssigned),
+    ];
+    let Some((_, why)) = (causes.into_iter()).find(|(kind, _)| *kind == error.kind()) else {
+        return Unserved::Refused(address, error);
+    };
+    Unserved::Listen(ProgramRefusal::ListenRefused(ListenRefused {
+        listen: address.to_string(),
+        why,
+    }))
 }
 
 /// Returns releases' tables in the store that `settings` name, which a server in their mode serves as it starts (versions §3): reached, and made and moved where it is older or not there and the server is in development.
@@ -117,13 +131,7 @@ impl Listening {
             .map_err(Unserved::Unrun)?;
         let listener = runtime
             .block_on(TcpListener::bind(address))
-            .map_err(|error| {
-                if error.kind() == ErrorKind::AddrInUse {
-                    Unserved::Taken(address)
-                } else {
-                    Unserved::Refused(address, error)
-                }
-            })?;
+            .map_err(|error| unlistened(address, error))?;
         let address = listener.local_addr().map_err(Unserved::Unrun)?;
         let routes = Routes::new(described, phases.clone(), gate(settings, address), store);
         let signals = {

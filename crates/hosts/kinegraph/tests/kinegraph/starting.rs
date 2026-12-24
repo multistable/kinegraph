@@ -11,7 +11,7 @@ use std::process::{Command, Output};
 use access::Space;
 use at_once::at_once;
 use kept_deployments::{Deployment, KeptDeployments as _};
-use output::{ProgramRefusal, StoreRefused};
+use output::{ListenRefused, ListenWhy, ProgramRefusal, StoreRefused};
 use releases_sqlite::{MAKE_TABLES, Tables};
 use serde_json::{Value, json};
 use settings::Store;
@@ -292,4 +292,59 @@ fn whoami_reads_the_deployed_spaces_from_the_store() {
         serde_json::from_slice::<Value>(&answer.body).unwrap(),
         json!({"principal": "listed:ci", "spaces": [{"space": "north", "role": "admin"}], "every_space": "admin"})
     );
+}
+
+/// A server takes its store before it listens: where it cannot listen, a server in development leaves its store made and moved, and one in production leaves its store as it was; each says `listen_refused` and exits 4 (command line §8).
+///
+/// Scenario: a server listens on a port; a server in development in an empty folder is started on that port's address, then one in production over a store that `migrate` made, its version written as 2.
+///
+/// Expected behavior:
+/// - nothing on standard output each time, the refusal `listen_refused` of the address with `in_use` on standard error, and exit 4, `refused`;
+/// - development's store is made, at version 1; production's stays at version 2.
+#[test]
+fn a_server_that_cannot_listen_has_taken_its_store_first() {
+    let (_running, address) = Running::ready_given(&DEVELOPMENT);
+    let listen = address.to_string();
+    let made = folder("starting-unlistened-development");
+    let kept = folder("starting-unlistened-production");
+    assert!(
+        migrated_in(&kept, &["--config", PRODUCTION])
+            .status
+            .success()
+    );
+    written(&production(&kept), 2);
+
+    let in_development = refused_in(&made, &["--listen", &listen]);
+    let in_production = refused_in(&kept, &["--config", PRODUCTION, "--listen", &listen]);
+
+    let said = said(&ProgramRefusal::ListenRefused(ListenRefused {
+        listen,
+        why: ListenWhy::InUse,
+    }));
+    assert_eq!(in_development, (Vec::new(), said.clone(), Some(4)));
+    assert_eq!(in_production, (Vec::new(), said, Some(4)));
+    assert_eq!(
+        (version(&development(&made)), version(&production(&kept))),
+        (1, 2)
+    );
+}
+
+/// An address that no interface of this machine has is refused as `listen_refused`, `not_assigned`, and the start exits 4 (command line §5).
+///
+/// Scenario: `serve` is started in production, over a store that `migrate` made, on `192.0.2.1:0`, an address of the block kept for documentation, which no machine is given; a server in development listens on a loopback address alone.
+///
+/// Expected behavior:
+/// - nothing on standard output, the refusal `listen_refused` of that address with `not_assigned` on standard error, and exit 4, `refused`.
+#[test]
+fn an_address_that_no_interface_has_is_refused_as_not_assigned() {
+    let at = folder("starting-not-assigned");
+    assert!(migrated_in(&at, &["--config", PRODUCTION]).status.success());
+
+    let refused = refused_in(&at, &["--config", PRODUCTION, "--listen", "192.0.2.1:0"]);
+
+    let said = said(&ProgramRefusal::ListenRefused(ListenRefused {
+        listen: "192.0.2.1:0".to_owned(),
+        why: ListenWhy::NotAssigned,
+    }));
+    assert_eq!(refused, (Vec::new(), said, Some(4)));
 }

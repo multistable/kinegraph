@@ -17,7 +17,7 @@ pub(crate) fn refused(
 }
 
 /// Returns what the program says of `refusal` on standard error: its reason, its details as JSON, and its fix.
-fn said(refusal: &ProgramRefusal) -> String {
+pub(crate) fn said(refusal: &ProgramRefusal) -> String {
     let reason = refusal.reason();
     let details = Value::Object(refusal.details());
     format!("{} {details}: {}", reason.name(), reason.fix())
