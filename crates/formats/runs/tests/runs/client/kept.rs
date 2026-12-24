@@ -11,6 +11,11 @@ fn number(number: u64) -> NonZeroU64 {
     NonZeroU64::new(number).unwrap()
 }
 
+/// Returns a part of the kind named `kind`, as a store reads a kind back, whose text is `text`, changed at 2.
+fn of(kind: &str, text: &str) -> PartText {
+    part(PartKind::new(kind.to_owned()), text)
+}
+
 /// Returns a part of `kind` whose text is `text`, changed at 2.
 fn part(kind: PartKind, text: &str) -> PartText {
     PartText {
@@ -24,7 +29,7 @@ fn part(kind: PartKind, text: &str) -> PartText {
 
 /// Each part's text goes out as it was kept, in the list that its kind names: a member that this build does not know, and the spacing within the text, are passed on, and white space before and after it is not written; a part of each of the five lists that no runner of this build writes is written in its own list; a part of a kind that names no list is left out, and its text, which is no JSON, refuses nothing.
 ///
-/// Scenario: the reply at 2 is written from a part of kind `elsewhere` whose text is no JSON; a part of the run's own fields and a firing, each of whose texts holds a member `later` and a space after each colon and comma, the firing's with white space before and after it; and one part of each of `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, each with a text of its own.
+/// Scenario: the reply at 2 is written from parts whose kinds are named as a store reads them back, by the texts that name the reply's members: a part of kind `elsewhere` whose text is no JSON; a part of the run's own fields and a firing, each of whose texts holds a member `later` and a space after each colon and comma, the firing's with white space before and after it; and one part of each of `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, each with a text of its own.
 ///
 /// Expected behavior:
 /// - the reply holds the run's text and the firing's as they were kept, the firing's with no white space before or after it;
@@ -33,17 +38,14 @@ fn part(kind: PartKind, text: &str) -> PartText {
 #[test]
 fn a_text_goes_out_as_it_was_kept() {
     let kept = [
-        part(PartKind::new("elsewhere".to_owned()), "\u{feff}not { JSON"),
-        part(PartKind::RUN, r#"{"status": "running", "later": {"x": 1}}"#),
-        part(
-            PartKind::FIRINGS,
-            " \n{\"node\": \"pay\", \"later\": [1]}\t ",
-        ),
-        part(PartKind::MESSAGES, r#"{"id":"m1"}"#),
-        part(PartKind::RECEIPTS, r#"{"id":"r1"}"#),
-        part(PartKind::ASKED_JOBS, r#"{"id":"j1"}"#),
-        part(PartKind::ASKED_APPROVALS, r#"{"id":"a1"}"#),
-        part(PartKind::TURN_SUMMARIES, r#"{"id":"s1"}"#),
+        of("elsewhere", "\u{feff}not { JSON"),
+        of("run", r#"{"status": "running", "later": {"x": 1}}"#),
+        of("firings", " \n{\"node\": \"pay\", \"later\": [1]}\t "),
+        of("messages", r#"{"id":"m1"}"#),
+        of("receipts", r#"{"id":"r1"}"#),
+        of("asked_jobs", r#"{"id":"j1"}"#),
+        of("asked_approvals", r#"{"id":"a1"}"#),
+        of("turn_summaries", r#"{"id":"s1"}"#),
     ];
 
     assert_eq!(
