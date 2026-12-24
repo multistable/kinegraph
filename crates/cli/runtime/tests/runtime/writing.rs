@@ -8,7 +8,7 @@ use kinegraph_cli_runtime::{Printed, print};
 use crate::planted::words;
 
 /// A stream that refuses every write, as a pipe whose reader has gone does.
-struct Gone;
+pub(crate) struct Gone;
 
 impl Write for Gone {
     fn write(&mut self, _: &[u8]) -> io::Result<usize> {

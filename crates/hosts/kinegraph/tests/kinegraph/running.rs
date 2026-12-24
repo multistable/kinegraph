@@ -122,11 +122,19 @@ impl Running {
     fn listening(running: Self) -> (Self, SocketAddr) {
         let line = running.lines.recv_timeout(PATIENCE).unwrap();
         let ready: serde_json::Value = serde_json::from_str(&line).unwrap();
-        assert_eq!(ready["event"], "server.ready");
+        assert_eq!(
+            (&ready["event"], &ready["format_version"], &ready["command"]),
+            (&"ready".into(), &1.into(), &"kinegraph serve".into())
+        );
         let url = ready["url"].as_str().unwrap();
         let address: SocketAddr = url.strip_prefix("http://").unwrap().parse().unwrap();
         assert_eq!(address.ip(), Ipv4Addr::LOCALHOST);
         (running, address)
+    }
+
+    /// Returns the next line of the server's standard output, or none where it writes none within `time`.
+    pub(crate) fn line(&self, time: Duration) -> Option<String> {
+        self.lines.recv_timeout(time).ok()
     }
 
     /// Sends the server the signal `name`, as `kill -<name>` does.

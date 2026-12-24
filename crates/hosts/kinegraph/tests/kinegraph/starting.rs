@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `serve` takes its store before it listens, as a server serves it as it starts (versions §3, its table): in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; in either it serves a store at the server's version or the next, and refuses one newer than the next. A store that it does not serve is said as `migrate` says one, and the start exits with its class before it listens (command line §5, §8).
+//! `serve` takes its store before it listens, as a server serves it as it starts (versions §3, its table): in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; in either it serves a store at the server's version or the next, and refuses one newer than the next. A store that it does not serve is the line of its refusal, as `migrate`'s is, followed by the descriptions of `serve` and of the program, and the start exits with its class before it listens (command line §5, §8).
 //!
 //! The program has one move today, the one that makes releases' tables, so its version is 1, and a store that is older is one at version 0. Each start is in a folder of its own, from which the settings' relative paths are read: development's default `.kinegraph/dev.db`, and production's `production.db` in [`PRODUCTION`] and [`EVERY`].
 
@@ -16,7 +16,7 @@ use releases_sqlite::{MAKE_TABLES, Tables};
 use serde_json::{Value, json};
 use settings::Store;
 
-use crate::migrating::{said, version, written};
+use crate::migrating::{parts, said, version, written};
 use crate::running::{PATIENCE, Running, sent};
 use crate::settings::{LISTED, PRODUCTION};
 use crate::shared::folder;
@@ -58,12 +58,21 @@ fn served_and_stopped(at: &Path, words: &[&str]) -> bool {
     running.ended(PATIENCE).is_some()
 }
 
-/// Starts `kinegraph serve` followed by `words` in the folder `at`, where it is to end before it listens, and returns its standard output, its standard error and its exit.
-fn refused_in(at: &Path, words: &[&str]) -> (Vec<String>, String, Option<i32>) {
+/// Starts `kinegraph serve` followed by `words` in the folder `at`, where it is to end before it listens, and returns the parts of each line of its standard output that [`parts`] reads, its standard error and its exit.
+fn refused_in(at: &Path, words: &[&str]) -> (Vec<Value>, String, Option<i32>) {
     let mut running = Running::start_in(at, words);
     let ended = running.ended(PATIENCE).unwrap();
     let (lines, errors) = running.rest();
-    (lines, errors, ended.code())
+    (
+        lines.iter().map(|line| parts(line)).collect(),
+        errors,
+        ended.code(),
+    )
+}
+
+/// Returns what a start that `refusal` ends before it listens writes: the line of the refusal alone, nothing on standard error, and exit 4, `refused`.
+fn refusal(refusal: &ProgramRefusal) -> (Vec<Value>, String, Option<i32>) {
+    (vec![said("serve", refusal)], String::new(), Some(4))
 }
 
 /// Returns the refusal of a store at `store`, or at no version, by this program, at version 1.
@@ -149,8 +158,8 @@ fn a_server_in_either_mode_serves_a_store_at_the_next_version_and_moves_nothing(
 /// Scenario: `serve` is started in production in an empty folder; then over a store that `migrate` made, its version written as 0; then as 3.
 ///
 /// Expected behavior:
-/// - nothing on standard output each time, and exit 4, `refused`;
-/// - standard error is the refusal `version` of a server at 1: with no store's version, then with 0, then with 3;
+/// - nothing on standard error each time, and exit 4, `refused`;
+/// - standard output is the line of the refusal `version` of a server at 1: with no store's version, then with 0, then with 3;
 /// - no file is made where none was, and the store stays at 0, and at 3.
 #[test]
 fn a_production_server_refuses_a_store_that_is_missing_older_or_newer() {
@@ -170,7 +179,7 @@ fn a_production_server_refuses_a_store_that_is_missing_older_or_newer() {
 
     assert_eq!(
         refused,
-        [None, Some(0), Some(3)].map(|store| (Vec::new(), said(&unserved(store)), Some(4)))
+        [None, Some(0), Some(3)].map(|store| refusal(&unserved(store)))
     );
     assert!(!production(&missing).exists());
     assert_eq!(
@@ -184,7 +193,7 @@ fn a_production_server_refuses_a_store_that_is_missing_older_or_newer() {
 /// Scenario: `migrate` makes development's store, its version is written as 3, and `serve` is started over it.
 ///
 /// Expected behavior:
-/// - nothing on standard output, the refusal `version` of a server at 1 and a store at 3 on standard error, and exit 4, `refused`;
+/// - the line of the refusal `version` of a server at 1 and a store at 3, nothing on standard error, and exit 4, `refused`;
 /// - the store stays at 3.
 #[test]
 fn a_development_server_refuses_a_store_newer_than_the_next() {
@@ -194,7 +203,7 @@ fn a_development_server_refuses_a_store_newer_than_the_next() {
 
     let refused = refused_in(&at, &DEVELOPMENT);
 
-    assert_eq!(refused, (Vec::new(), said(&unserved(Some(3))), Some(4)));
+    assert_eq!(refused, refusal(&unserved(Some(3))));
     assert_eq!(version(&development(&at)), 3);
 }
 
@@ -203,8 +212,8 @@ fn a_development_server_refuses_a_store_newer_than_the_next() {
 /// Scenario: `serve` is started in development over a file that holds a line of text; then in production over a store that `migrate` made, which no one may write.
 ///
 /// Expected behavior:
-/// - nothing on standard output each time, and exit 4, `refused`;
-/// - standard error is `not_a_store` with the file's path, then `not_admitted` with the file's path and no setting;
+/// - nothing on standard error each time, and exit 4, `refused`;
+/// - standard output is the line of `not_a_store` with the file's path, then of `not_admitted` with the file's path and no setting;
 /// - the first file still holds its line.
 #[test]
 fn a_store_that_is_no_store_or_not_admitted_is_refused_before_listening() {
@@ -226,24 +235,16 @@ fn a_store_that_is_no_store_or_not_admitted_is_refused_before_listening() {
     fs::set_permissions(production(&closed), Permissions::from_mode(0o644)).unwrap();
     assert_eq!(
         no_store,
-        (
-            Vec::new(),
-            said(&ProgramRefusal::StoreRefused(StoreRefused::NotAStore {
-                path: path(development(&text)),
-            })),
-            Some(4)
-        )
+        refusal(&ProgramRefusal::StoreRefused(StoreRefused::NotAStore {
+            path: path(development(&text)),
+        }))
     );
     assert_eq!(
         not_admitted,
-        (
-            Vec::new(),
-            said(&ProgramRefusal::StoreRefused(StoreRefused::NotAdmitted {
-                path: path(production(&closed)),
-                setting: None,
-            })),
-            Some(4)
-        )
+        refusal(&ProgramRefusal::StoreRefused(StoreRefused::NotAdmitted {
+            path: path(production(&closed)),
+            setting: None,
+        }))
     );
     assert_eq!(
         fs::read_to_string(development(&text)).unwrap(),
@@ -299,8 +300,8 @@ fn whoami_reads_the_deployed_spaces_from_the_store() {
 /// Scenario: a server listens on a port; a server in development in an empty folder is started on that port's address, then one in production in an empty folder, with no store, on the same address.
 ///
 /// Expected behavior:
-/// - nothing on standard output each time, and exit 4, `refused`;
-/// - standard error is the refusal `listen_refused` of the address with `in_use` in development, and the refusal `version` of a server at 1 with no store's version in production;
+/// - nothing on standard error each time, and exit 4, `refused`;
+/// - standard output is the line of the refusal `listen_refused` of the address with `in_use` in development, and of the refusal `version` of a server at 1 with no store's version in production;
 /// - development's store is made, at version 1; no file is made in production.
 #[test]
 fn a_server_that_cannot_listen_has_taken_its_store_first() {
@@ -312,12 +313,12 @@ fn a_server_that_cannot_listen_has_taken_its_store_first() {
     let in_development = refused_in(&made, &["--listen", &listen]);
     let in_production = refused_in(&missing, &["--config", PRODUCTION, "--listen", &listen]);
 
-    let unlistened = said(&ProgramRefusal::ListenRefused(ListenRefused {
+    let unlistened = refusal(&ProgramRefusal::ListenRefused(ListenRefused {
         listen,
         why: ListenWhy::InUse,
     }));
-    assert_eq!(in_development, (Vec::new(), unlistened, Some(4)));
-    assert_eq!(in_production, (Vec::new(), said(&unserved(None)), Some(4)));
+    assert_eq!(in_development, unlistened);
+    assert_eq!(in_production, refusal(&unserved(None)));
     assert_eq!(version(&development(&made)), 1);
     assert!(!production(&missing).exists());
 }
@@ -327,7 +328,7 @@ fn a_server_that_cannot_listen_has_taken_its_store_first() {
 /// Scenario: `serve` is started in production, over a store that `migrate` made, on `192.0.2.1:0`, an address of the block kept for documentation, which no machine is given; a server in development listens on a loopback address alone.
 ///
 /// Expected behavior:
-/// - nothing on standard output, the refusal `listen_refused` of that address with `not_assigned` on standard error, and exit 4, `refused`.
+/// - the line of the refusal `listen_refused` of that address with `not_assigned`, nothing on standard error, and exit 4, `refused`.
 #[test]
 fn an_address_that_no_interface_has_is_refused_as_not_assigned() {
     let at = folder("starting-not-assigned");
@@ -335,9 +336,9 @@ fn an_address_that_no_interface_has_is_refused_as_not_assigned() {
 
     let refused = refused_in(&at, &["--config", PRODUCTION, "--listen", "192.0.2.1:0"]);
 
-    let said = said(&ProgramRefusal::ListenRefused(ListenRefused {
+    let not_assigned = refusal(&ProgramRefusal::ListenRefused(ListenRefused {
         listen: "192.0.2.1:0".to_owned(),
         why: ListenWhy::NotAssigned,
     }));
-    assert_eq!(refused, (Vec::new(), said, Some(4)));
+    assert_eq!(refused, not_assigned);
 }

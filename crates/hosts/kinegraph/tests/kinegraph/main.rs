@@ -25,6 +25,10 @@ mod stops;
 
 use std::process::{Command, Output};
 
+use output::{Layer, ProgramRefusal, SettingRefusal, SettingsRefused};
+
+use crate::migrating::{parts, said};
+
 /// Runs the program with `words` and no variable, and returns its two streams and its exit.
 fn run(words: &[&str]) -> std::io::Result<Output> {
     Command::new(env!("CARGO_BIN_EXE_kinegraph"))
@@ -33,22 +37,36 @@ fn run(words: &[&str]) -> std::io::Result<Output> {
         .output()
 }
 
-/// A value of `--listen` that is no address with a port is refused as the setting's, on standard error, until the settings' refusals are lines.
+/// A value of `--listen` that is no address with a port is refused as the setting's: the line of `settings_refused`, with what it ran with.
 ///
 /// Scenario: the program is run with `serve` and `--listen` given a port alone, an address alone, and a name.
 ///
 /// Expected behavior:
-/// - standard output is empty each time;
-/// - standard error says the refusal of `listen` from the option, with what to give;
+/// - standard error is empty each time;
+/// - standard output is the line of `settings_refused`, of `listen` from the option alone, with what to give, and `args` holding the value as it was given, followed by the descriptions of `serve` and of the program;
 /// - the program exits 6, `invalid_input` (command line §4).
 #[test]
 fn a_value_of_listen_that_is_no_address_with_a_port_is_refused_as_the_settings() {
-    const LISTEN: &str = "kinegraph: `listen` (option): Give `--listen` an IP address and a port, as `127.0.0.1:5463` or `[::1]:5463`.\n";
+    let change = "Give `--listen` an IP address and a port, as `127.0.0.1:5463` or `[::1]:5463`.";
     for value in ["5463", "127.0.0.1", "localhost:5463"] {
         let ran = run(&["serve", "--listen", value]).unwrap();
 
-        assert_eq!(String::from_utf8(ran.stdout).unwrap(), "", "{value}");
-        assert_eq!(String::from_utf8(ran.stderr).unwrap(), LISTEN, "{value}");
+        let line: serde_json::Value = serde_json::from_slice(&ran.stdout).unwrap();
+        let refusal = ProgramRefusal::SettingsRefused(SettingsRefused {
+            count: 1,
+            settings: vec![SettingRefusal::new(
+                "listen",
+                Layer::Option,
+                change.to_owned(),
+            )],
+        });
+        assert_eq!(String::from_utf8(ran.stderr).unwrap(), "", "{value}");
+        assert_eq!(parts(&line.to_string()), said("serve", &refusal), "{value}");
+        assert_eq!(
+            line["args"],
+            serde_json::json!({"listen": value}),
+            "{value}"
+        );
         assert_eq!(ran.status.code(), Some(6), "{value}");
     }
 }

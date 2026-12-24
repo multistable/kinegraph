@@ -5,7 +5,9 @@
 //!
 //! The tree answers three things of its own. [`describe`] gives what `describe` answers for a name: the program's description, which the caller hands it, or the description of the leaf whose path it is, and [`description_line`] its line; [`listing_line`] gives the listing of the tree's first words, in its groups, or of the leaves under the first words of paths; and [`version_line`] the program's version. A leaf's arguments in a line are cut by [`carried`].
 //!
-//! [`print()`] writes a line on the stream that it is handed, with its one line feed, and gives the exit class that the program ends with: the line's, even where the system refuses the write (command line §4). It writes to no stream of its own: the stream is the caller's.
+//! A leaf that ran says its result by [`result_line`], with no next action, and a refusal of its own, of its settings, its store or where it listens, by [`refusal_line`], followed by its description and the program's; a leaf that stays opens its events with [`ready_event`].
+//!
+//! [`print()`] writes a line on the stream that it is handed, with its one line feed, and gives the exit class that the program ends with: the line's, even where the system refuses the write (command line §4); [`print_event`] writes an event so, and gives what the system said of the write. Neither writes to a stream of its own: the stream is the caller's.
 //!
 //! # Examples
 //!
@@ -49,6 +51,7 @@ mod listing;
 mod misread;
 mod nearest;
 mod parameters;
+mod ran;
 mod tree;
 mod words;
 mod write;
@@ -58,6 +61,7 @@ pub use described::{describe, description_line};
 pub use listing::{listing_line, version_line};
 pub use misread::Misread;
 pub use output::PROGRAM;
+pub use ran::{ready_event, refusal_line, result_line};
 pub use tree::{NotATree, Tree};
 pub use words::{Asked, Invocation, read};
-pub use write::{Printed, print};
+pub use write::{Printed, print, print_event};

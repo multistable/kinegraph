@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program `kinegraph`.
 //!
-//! It reads its words against its tree ([`leaves`]), as command line §5 says, and answers each invocation with a line on standard output (command line §1, §2): a refusal of the words, the listing where it is given no word but `--human` or `--verbose`, its version for `--version`, and what `describe` answers, the program's description or the description of the leaf whose path it is given, which `<path> --help` and `--help` are answered with too. Each exits with the line's class (command line §4). Its leaves are three today. `kinegraph serve` reads the server's settings, takes the store that they name as a server serves it as it starts, making and moving it in development where it is older or not there (versions §3), and serves the same over HTTP, with the web page that shows it, the reasons for which a request is refused, and `whoami`, which reads the spaces in which something was deployed from the store, until a signal stops it; a store that it does not serve is said as `migrate` says one, and exits with its class, before it listens; an address on which another program listens, which the system does not permit, or which no interface of this machine has, is said as `listen_refused`, and exits 4; any other failure to listen is said on one line, and exits 1. `kinegraph migrate` reads the same settings, and moves the store that they name forward by the program's moves, making it where it is missing; it prints the version that it left and the version that it found, none where it made the store, as one JSON object, or says the store's refusal on one line, its reason, its details and its fix, and exits with its class: 4 where the store is refused, 7 where it does not answer (versions §3, command line §4 and §5). Settings that do not pass are refused, each refusal on a line of its own, and exit 6. A settings file that is not read is said on one line, and exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML (command line §4). `kinegraph describe` is answered from the tree. A fault of the program's own, where a line is not made, is said on standard error, and exits 1.
+//! It reads its words against its tree ([`leaves`]), as command line §5 says, and answers each invocation with a line on standard output (command line §1, §2): a refusal of the words, the listing where it is given no word but `--human` or `--verbose`, its version for `--version`, and what `describe` answers, the program's description or the description of the leaf whose path it is given, which `<path> --help` and `--help` are answered with too. Each exits with the line's class (command line §4). Its leaves are three today. `kinegraph serve` reads the server's settings, takes the store that they name as a server serves it as it starts, making and moving it in development where it is older or not there (versions §3), and serves the same over HTTP, with the web page that shows it, the reasons for which a request is refused, and `whoami`, which reads the spaces in which something was deployed from the store, until a signal stops it. It writes its events: `ready`, with where it listens, a `heartbeat` after each 15 seconds in which nothing else was written, and `end`, once a signal stops it, and exits 0. A store that it does not serve, or an address on which another program listens, which the system does not permit, or which no interface of this machine has, is the line of its refusal, before it listens; any other failure to listen or to run is said on one line on standard error, and exits 1, since no reason names it. `kinegraph migrate` reads the same settings, and moves the store that they name forward by the program's moves, making it where it is missing; its result is the version that it left and the version that it found, none where it made the store, or the line of the store's refusal, which exits 4 where the store is refused and 7 where it does not answer (versions §3, command line §4 and §5). Settings that the two do not take are the line of their refusal too: `settings_refused`, with every setting that does not pass, which exits 6, or the file's, which exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML. A refusal of a leaf's own is followed by the leaf's description, then by the program's. `kinegraph describe` is answered from the tree. A fault of the program's own, where a line is not made, is said on standard error, and exits 1.
 
 mod describe;
 mod leaves;
 mod migrate;
-mod refused;
 mod route;
 mod serve;
 #[cfg(test)]
@@ -20,9 +19,11 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use cli_runtime::{Asked, Printed, Tree};
-use output::{Code, LeafDescription, Line, PROGRAM, ProgramReason};
+use output::{
+    End, Ended, Event, Heartbeat, LeafDescription, Line, PROGRAM, ProgramRefusal, Unwritten,
+};
 use serde_json::{Map, Value};
-use settings::{Given, NotRead, Settings, Unread};
+use settings::{Given, NotRead, Settings};
 
 use crate::leaves::{CONFIG, Leaf};
 use crate::serve::{Listening, Unserved};
@@ -91,8 +92,8 @@ fn run(
             let name = args.get("name").and_then(Value::as_str);
             described(tree, name, stdout, stderr)
         }
-        Some(Leaf::Serve) => serve(&options(), stdout, stderr),
-        Some(Leaf::Migrate) => migrate(&options(), stdout, stderr),
+        Some(Leaf::Serve) => serve(leaf, args, &options(), stdout, stderr),
+        Some(Leaf::Migrate) => migrate(leaf, args, &options(), stdout, stderr),
         None => faulted(
             stderr,
             "the tree holds a leaf that the program does not run",
@@ -139,78 +140,87 @@ fn faulted(stderr: &mut impl Write, fault: impl Display) -> std::io::Result<Exit
     Ok(ExitCode::FAILURE)
 }
 
-/// Starts a server with the settings that `options` give, and returns the exit that the program ends with once it stops or does not start.
+/// Starts `leaf`, the server, with `args` and the settings that `options` give, and returns the exit that the program ends with once it stops or does not start: its events where it starts, `ready`, a `heartbeat` after each 15 seconds in which nothing else was written, and `end` once a signal stops it; the line of its refusal where its settings, its store or the address refuse it; and one line on `stderr` for a failure that no reason names.
 fn serve(
+    leaf: &LeafDescription,
+    args: &Map<String, Value>,
     options: &[(&'static str, String)],
     stdout: &mut impl Write,
     stderr: &mut impl Write,
 ) -> std::io::Result<ExitCode> {
+    let refused = |refusal: ProgramRefusal| cli_runtime::refusal_line(leaf, args, &refusal);
     let settings = match read(options) {
         Ok(settings) => settings,
-        Err(not_read) => return unread(stderr, not_read),
+        Err(not_read) => return printed(refused(not_read.into()), stdout, stderr),
     };
     let store = match serve::store(&settings) {
         Ok(store) => store,
-        Err(refusal) => return refused::refused(stderr, &refusal),
+        Err(refusal) => return printed(refused(refusal), stdout, stderr),
     };
-    match Listening::start(&settings, store) {
-        Ok(listening) => {
-            writeln!(stdout, "{}", listening.ready())?;
-            listening.serve();
-            Ok(ExitCode::SUCCESS)
-        }
-        Err(Unserved::Listen(refusal)) => refused::refused(stderr, &refusal),
-        Err(unserved) => faulted(stderr, unserved),
+    let listening = match Listening::start(&settings, store) {
+        Ok(listening) => listening,
+        Err(Unserved::Listen(refusal)) => return printed(refused(refusal), stdout, stderr),
+        Err(Unserved::Failed(failed)) => return faulted(stderr, failed),
+    };
+    let ready = cli_runtime::ready_event(leaf, listening.readied());
+    if let Err(unwritten) = told(&ready, stdout, stderr) {
+        return faulted(stderr, unwritten);
     }
+    let heartbeat = Event::Heartbeat(Heartbeat { untrusted: false });
+    listening.serve(|| {
+        if let Err(unwritten) = told(&heartbeat, stdout, stderr) {
+            warned(stderr, unwritten);
+        }
+    });
+    let end = End::new(Ended::Well, Vec::new()).map(Event::End);
+    match end.map(|end| told(&end, stdout, stderr)) {
+        Ok(Ok(())) => {}
+        Ok(Err(unwritten)) => warned(stderr, unwritten),
+        Err(unmade) => warned(stderr, unmade),
+    }
+    Ok(ExitCode::SUCCESS)
 }
 
-/// Moves the store that the settings that `options` give name, and returns the exit that the program ends with.
+/// Writes `event` on `stdout`, and says on `stderr` where the system refuses the write: a leaf that stays goes on then, since its exit is the authority (command line §1).
+///
+/// # Errors
+///
+/// [`Unwritten`] where the event is not made into its text, which is a fault of the program: nothing is written then.
+fn told(event: &Event, stdout: &mut impl Write, stderr: &mut impl Write) -> Result<(), Unwritten> {
+    if let Err(error) = cli_runtime::print_event(event, stdout)? {
+        warned(stderr, format!("the event was not written: {error}"));
+    }
+    Ok(())
+}
+
+/// Says `warning` on `stderr`, where the system lets it be written: nothing else can be done where it does not.
+fn warned(stderr: &mut impl Write, warning: impl Display) {
+    let _written = writeln!(stderr, "{PROGRAM}: {warning}");
+}
+
+/// Moves the store that the settings that `options` give name, as `leaf` with `args`, and returns the exit that the program ends with: the line of its result, or of its refusal.
 fn migrate(
+    leaf: &LeafDescription,
+    args: &Map<String, Value>,
     options: &[(&'static str, String)],
     stdout: &mut impl Write,
     stderr: &mut impl Write,
 ) -> std::io::Result<ExitCode> {
-    let settings = match read(options) {
-        Ok(settings) => settings,
-        Err(not_read) => return unread(stderr, not_read),
-    };
-    match migrate::migrated(&settings).map(|migrated| serde_json::to_string(&migrated)) {
-        Ok(Ok(line)) => {
-            writeln!(stdout, "{line}")?;
-            Ok(ExitCode::SUCCESS)
-        }
-        Ok(Err(fault)) => faulted(stderr, fault),
-        Err(refusal) => refused::refused(stderr, &refusal),
+    let migrated = read(options)
+        .map_err(ProgramRefusal::from)
+        .and_then(|settings| migrate::migrated(&settings));
+    match migrated {
+        Ok(migrated) => printed(
+            cli_runtime::result_line(leaf, args, &migrated),
+            stdout,
+            stderr,
+        ),
+        Err(refusal) => printed(
+            cli_runtime::refusal_line(leaf, args, &refusal),
+            stdout,
+            stderr,
+        ),
     }
-}
-
-/// Says on `stderr` why the settings were not read, and returns the exit class of it: the file's, or that of settings that do not pass, each refusal on a line of its own.
-fn unread(stderr: &mut impl Write, not_read: NotRead) -> std::io::Result<ExitCode> {
-    match not_read {
-        NotRead::File(unread) => {
-            writeln!(stderr, "kinegraph: {unread}")?;
-            Ok(ExitCode::from(class(&unread)))
-        }
-        NotRead::Refused(refusals) => {
-            for refusal in refusals {
-                writeln!(stderr, "kinegraph: {refusal}")?;
-            }
-            Ok(ExitCode::from(Code::InvalidInput.exit_class()))
-        }
-    }
-}
-
-/// Returns the exit class of a settings file that is not read: that of its reason's code (command line §4, §5).
-const fn class(unread: &Unread) -> u8 {
-    let reason = match unread {
-        Unread::NoFile(_) => ProgramReason::NoFile,
-        Unread::ReadRefused(_) => ProgramReason::ReadRefused,
-        Unread::Unreadable {
-            details: _,
-            said: _,
-        } => ProgramReason::FileUnreadable,
-    };
-    reason.code().exit_class()
 }
 
 /// Returns the server's settings that `options` give, with the process's variables, a relative path read from the folder that the program was started in, which is asked for only then.

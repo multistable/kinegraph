@@ -4,7 +4,7 @@
 use output::{ListenRefused, ListenWhy, ProgramRefusal};
 use serde_json::{Value, json};
 
-use crate::migrating::said;
+use crate::migrating::{parts, said};
 use crate::run;
 use crate::running::{PATIENCE, Running, call, sent};
 
@@ -153,8 +153,8 @@ fn whoami_answers_dev_from_the_servers_own_origin_alone() {
 /// Scenario: a second server is started on the address of a running one.
 ///
 /// Expected behavior:
-/// - it writes nothing to standard output, and exits 4, `refused`;
-/// - standard error is the refusal `listen_refused` of that address, with `in_use`.
+/// - it writes nothing to standard error, and exits 4, `refused`;
+/// - standard output is the line of the refusal `listen_refused` of that address, with `in_use`, followed by the descriptions of `serve` and of the program.
 #[test]
 fn an_address_that_is_taken_is_refused_with_what_to_do() {
     let (_running, address) = Running::ready();
@@ -167,5 +167,10 @@ fn an_address_that_is_taken_is_refused_with_what_to_do() {
         why: ListenWhy::InUse,
     });
     assert_eq!(ended.code(), Some(4));
-    assert_eq!(second.rest(), (Vec::new(), said(&refusal)));
+    let (lines, errors) = second.rest();
+    let lines: Vec<_> = lines.iter().map(|line| parts(line)).collect();
+    assert_eq!(
+        (lines, errors),
+        (vec![said("serve", &refusal)], String::new())
+    );
 }

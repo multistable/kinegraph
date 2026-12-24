@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `migrate` moves the store that the settings name forward by the program's moves, making it where it is missing, and prints the versions that it left and found; or says the store's refusal, and exits with its class (versions §3, command line §5).
+//! `migrate` moves the store that the settings name forward by the program's moves, making it where it is missing, and its line's result is the versions that it left and found; or its line is the store's refusal, followed by the descriptions of `migrate` and of the program, and it exits with its class (versions §3, command line §2, §5).
 //!
 //! The program has one move today, the one that makes releases' tables, so a store that is older is one at version 0. `not_moved` with `table` is held in `kinegraph-store`'s own tests: a file at version 0 that holds a row that references no row reaches it through the program too, but planting that row takes SQLite's library, which these tests do not name.
 
@@ -7,7 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 
-use output::{ProgramRefusal, StoreRefused};
+use output::{NoFile, ProgramRefusal, StoreRefused};
+use serde_json::{Value, json};
 
 use crate::shared::folder;
 
@@ -27,15 +28,50 @@ fn migrated(data: &Path) -> Output {
     migrate(data).output().unwrap()
 }
 
-/// Returns what the program says of `refusal`: one line on standard error, its reason, its details as JSON, and its fix.
-pub(crate) fn said(refusal: &ProgramRefusal) -> String {
-    let reason = refusal.reason();
+/// Returns the line of `migrate` whose result is `result`, written as JSON, run with nothing: the line's version, `ok`, the command, `args` as `{}`, the result, and no next action, byte for byte.
+fn result(result: &str) -> String {
     format!(
-        "kinegraph: {} {}: {}\n",
-        reason.name(),
-        serde_json::Value::Object(refusal.details()),
-        reason.fix()
+        "{{\"format_version\":1,\"ok\":true,\"command\":\"kinegraph migrate\",\"args\":{{}},\"result\":{result},\"next_actions\":[]}}\n"
     )
+}
+
+/// Returns what the line of `refusal`, a refusal of the leaf of `path`'s own, says that these tests read: `ok`, its command, its reason, its details, its fix, and the commands of its next actions, the leaf's description and then the program's.
+pub(crate) fn said(path: &str, refusal: &ProgramRefusal) -> Value {
+    let reason = refusal.reason();
+    json!({
+        "ok": false,
+        "command": format!("kinegraph {path}"),
+        "reason": reason.name(),
+        "details": refusal.details(),
+        "fix": reason.fix(),
+        "next": [format!("kinegraph describe {path}"), "kinegraph describe"],
+    })
+}
+
+/// Returns the parts of the line `line` that [`said`] gives.
+pub(crate) fn parts(line: &str) -> Value {
+    let line: Value = serde_json::from_str(line).unwrap();
+    let next: Vec<&Value> = (line["next_actions"].as_array().unwrap().iter())
+        .map(|action| &action["command"])
+        .collect();
+    json!({
+        "ok": line["ok"],
+        "command": line["command"],
+        "reason": line["error"]["reason"],
+        "details": line["error"]["details"],
+        "fix": line["fix"],
+        "next": next,
+    })
+}
+
+/// Returns what `migrate` wrote of `ran`, which `refusal` refused: the parts that [`said`] gives of each line, its standard error and its exit, beside what they are to be, the line of `refusal` alone, nothing on standard error, and `exit`.
+fn refused(ran: &Output, refusal: &ProgramRefusal, exit: i32) -> [(Value, String, Option<i32>); 2] {
+    let (out, err, code) = streams(ran);
+    let lines: Vec<Value> = out.lines().map(parts).collect();
+    [
+        (Value::from(lines), err, code),
+        (json!([said("migrate", refusal)]), String::new(), Some(exit)),
+    ]
 }
 
 /// Returns the two streams of `ran`, as text, and its exit.
@@ -72,8 +108,8 @@ pub(crate) fn written(data: &Path, version: i32) {
 /// Scenario: `migrate` is run on a store whose file is in a folder that is not there; then again.
 ///
 /// Expected behavior:
-/// - the first prints `{"left":1}`, with no `found`, says nothing on standard error, and exits 0;
-/// - the second prints `{"left":1,"found":1}`, and exits 0;
+/// - the first prints the line whose result is `{"left":1}`, with no `found`, byte for byte, says nothing on standard error, and exits 0;
+/// - the second prints the line whose result is `{"left":1,"found":1}`, and exits 0;
 /// - the file holds version 1.
 #[test]
 fn a_missing_store_is_made_and_found_by_the_next() {
@@ -82,14 +118,17 @@ fn a_missing_store_is_made_and_found_by_the_next() {
     let first = streams(&migrated(&data));
     let again = streams(&migrated(&data));
 
-    assert_eq!(first, ("{\"left\":1}\n".to_owned(), String::new(), Some(0)));
     assert_eq!(
-        again,
+        first,
         (
-            "{\"left\":1,\"found\":1}\n".to_owned(),
+            "{\"format_version\":1,\"ok\":true,\"command\":\"kinegraph migrate\",\"args\":{},\"result\":{\"left\":1},\"next_actions\":[]}\n".to_owned(),
             String::new(),
             Some(0)
         )
+    );
+    assert_eq!(
+        again,
+        (result(r#"{"left":1,"found":1}"#), String::new(), Some(0))
     );
     assert_eq!(version(&data), 1);
 }
@@ -99,7 +138,7 @@ fn a_missing_store_is_made_and_found_by_the_next() {
 /// Scenario: `migrate` is run on an empty file, which SQLite reads as a database at version 0.
 ///
 /// Expected behavior:
-/// - it prints `{"left":1,"found":0}`, and exits 0;
+/// - its line's result is `{"left":1,"found":0}`, and it exits 0;
 /// - the file holds version 1.
 #[test]
 fn an_older_store_is_moved_and_says_the_version_found() {
@@ -110,11 +149,7 @@ fn an_older_store_is_moved_and_says_the_version_found() {
 
     assert_eq!(
         ran,
-        (
-            "{\"left\":1,\"found\":0}\n".to_owned(),
-            String::new(),
-            Some(0)
-        )
+        (result(r#"{"left":1,"found":0}"#), String::new(), Some(0))
     );
     assert_eq!(version(&data), 1);
 }
@@ -124,8 +159,8 @@ fn an_older_store_is_moved_and_says_the_version_found() {
 /// Scenario: a store made by `migrate` is given version 2 in its file's header, once the program has ended; `migrate` is run on it.
 ///
 /// Expected behavior:
-/// - nothing on standard output, and exit 4, `refused`;
-/// - standard error is the refusal `store_refused` with `version`, the build at 1 and the store at 2;
+/// - nothing on standard error, and exit 4, `refused`;
+/// - standard output is the line of the refusal `store_refused` with `version`, the build at 1 and the store at 2, followed by the descriptions of `migrate` and of the program;
 /// - the file still holds version 2.
 #[test]
 fn a_newer_store_is_refused_as_its_version() {
@@ -133,13 +168,14 @@ fn a_newer_store_is_refused_as_its_version() {
     migrated(&data);
     written(&data, 2);
 
-    let ran = streams(&migrated(&data));
+    let ran = migrated(&data);
 
     let refusal = ProgramRefusal::StoreRefused(StoreRefused::Version {
         server_version: 1,
         store_version: Some(2),
     });
-    assert_eq!(ran, (String::new(), said(&refusal), Some(4)));
+    let [ran, expected] = refused(&ran, &refusal, 4);
+    assert_eq!(ran, expected);
     assert_eq!(version(&data), 2);
 }
 
@@ -148,8 +184,8 @@ fn a_newer_store_is_refused_as_its_version() {
 /// Scenario: `migrate` is run on a `memory` store, which names no file.
 ///
 /// Expected behavior:
-/// - nothing on standard output, and exit 4;
-/// - standard error is the refusal `store_refused` with `memory`.
+/// - nothing on standard error, and exit 4;
+/// - standard output is the line of the refusal `store_refused` with `memory`, with what it ran with, `{}`, byte for byte.
 #[test]
 fn a_store_in_memory_is_refused() {
     let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
@@ -160,7 +196,17 @@ fn a_store_in_memory_is_refused() {
         .unwrap();
 
     let refusal = ProgramRefusal::StoreRefused(StoreRefused::Memory);
-    assert_eq!(streams(&ran), (String::new(), said(&refusal), Some(4)));
+    let [read, expected] = refused(&ran, &refusal, 4);
+    assert_eq!(read, expected);
+    let line: Value = serde_json::from_slice(&ran.stdout).unwrap();
+    assert_eq!(
+        (
+            &line["args"],
+            &line["error"]["code"],
+            &line["error"]["details"]
+        ),
+        (&json!({}), &json!("refused"), &json!({"why": "memory"}))
+    );
 }
 
 /// A file that is not a SQLite database is refused as no store, with its path, and left as it is.
@@ -168,8 +214,8 @@ fn a_store_in_memory_is_refused() {
 /// Scenario: `migrate` is run on a file that holds a line of text.
 ///
 /// Expected behavior:
-/// - nothing on standard output, and exit 4;
-/// - standard error is the refusal `store_refused` with `not_a_store` and the file's path;
+/// - nothing on standard error, and exit 4;
+/// - standard output is the line of the refusal `store_refused` with `not_a_store` and the file's path;
 /// - the file still holds its line.
 #[test]
 fn a_file_that_is_no_database_is_refused_as_no_store() {
@@ -178,12 +224,13 @@ fn a_file_that_is_no_database_is_refused_as_no_store() {
         "not a database, but a line of text that runs well past a header's hundred bytes, and on\n";
     fs::write(&data, line).unwrap();
 
-    let ran = streams(&migrated(&data));
+    let ran = migrated(&data);
 
     let refusal = ProgramRefusal::StoreRefused(StoreRefused::NotAStore {
         path: data.display().to_string(),
     });
-    assert_eq!(ran, (String::new(), said(&refusal), Some(4)));
+    let [ran, expected] = refused(&ran, &refusal, 4);
+    assert_eq!(ran, expected);
     assert_eq!(fs::read_to_string(&data).unwrap(), line);
 }
 
@@ -192,9 +239,9 @@ fn a_file_that_is_no_database_is_refused_as_no_store() {
 /// Scenario: two `migrate`s are started at once on a store whose file is missing, and both are waited for; then a third is run on it.
 ///
 /// Expected behavior:
-/// - each exits 0, says nothing on standard error, and prints that it left 1;
-/// - exactly one prints no `found` or `found` 0, the one that made the first move, and the other prints `found` 1;
-/// - the third finds the store at 1 and leaves it there: it prints `{"left":1,"found":1}`, and exits 0.
+/// - each exits 0, says nothing on standard error, and its line's result is that it left 1;
+/// - exactly one gives no `found` or `found` 0, the one that made the first move, and the other gives `found` 1;
+/// - the third finds the store at 1 and leaves it there: its result is `{"left":1,"found":1}`, and it exits 0.
 #[test]
 fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
     let data = folder("at-once").join("kinegraph").join("store.db");
@@ -209,28 +256,20 @@ fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
     let both = [start(), start()].map(|child| streams(&child.wait_with_output().unwrap()));
     let third = streams(&migrated(&data));
 
+    let given =
+        |out: &str| -> Value { serde_json::from_str::<Value>(out).unwrap()["result"].clone() };
     for (out, err, code) in &both {
-        assert!(out.starts_with("{\"left\":1"), "{both:?}");
+        assert_eq!(given(out)["left"], 1, "{both:?}");
         assert_eq!((err.as_str(), *code), ("", Some(0)), "{both:?}");
     }
     let mut found: Vec<_> = (both.iter())
-        .map(|(out, _, _)| {
-            let result: serde_json::Value = serde_json::from_str(out).unwrap();
-            result
-                .get("found")
-                .and_then(serde_json::Value::as_u64)
-                .unwrap_or(0)
-        })
+        .map(|(out, _, _)| given(out).get("found").and_then(Value::as_u64).unwrap_or(0))
         .collect();
     found.sort_unstable();
     assert_eq!(found, [0, 1], "{both:?}");
     assert_eq!(
         third,
-        (
-            "{\"left\":1,\"found\":1}\n".to_owned(),
-            String::new(),
-            Some(0)
-        )
+        (result(r#"{"left":1,"found":1}"#), String::new(), Some(0))
     );
 }
 
@@ -239,8 +278,8 @@ fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
 /// Scenario: a store made by `migrate`, which holds releases' tables, is given version 0 in its file's header, once the program has ended; `migrate` is run on it, and the move that makes the tables meets them there.
 ///
 /// Expected behavior:
-/// - nothing on standard output, and exit 4;
-/// - standard error is the refusal `store_refused` with `not_moved`, the build at 1 and the store at 0, and what SQLite said, that a table already exists;
+/// - nothing on standard error, and exit 4;
+/// - standard output is one line, the refusal `store_refused` with `not_moved`, the build at 1 and the store at 0, and what SQLite said, that a table already exists;
 /// - the file still holds version 0.
 #[test]
 fn a_move_whose_table_is_there_already_is_not_moved() {
@@ -250,22 +289,35 @@ fn a_move_whose_table_is_there_already_is_not_moved() {
 
     let (out, err, code) = streams(&migrated(&data));
 
-    let opens = r#"kinegraph: store_refused {"why":"not_moved","server_version":1,"store_version":0,"said":""#;
-    assert_eq!((out.as_str(), code), ("", Some(4)));
-    assert!(err.starts_with(opens), "{err}");
-    assert!(err.contains("already exists"), "{err}");
-    assert_eq!(err.lines().count(), 1, "{err}");
+    let line = parts(&out);
+    let details = &line["details"];
+    assert_eq!((err.as_str(), code), ("", Some(4)));
+    assert_eq!(out.lines().count(), 1, "{out}");
+    assert_eq!(line["reason"], "store_refused", "{out}");
+    assert_eq!(
+        (
+            &details["why"],
+            &details["server_version"],
+            &details["store_version"]
+        ),
+        (&json!("not_moved"), &json!(1), &json!(0)),
+        "{out}"
+    );
+    assert!(
+        details["said"].as_str().unwrap().contains("already exists"),
+        "{out}"
+    );
     assert_eq!(version(&data), 0);
 }
 
-/// Settings that are not read are refused by `migrate` as a start refuses them, and no store is reached: a settings file that is not there exits 3 with its path, and a setting that does not pass exits 6 with its refusal.
+/// Settings that are not read are refused by `migrate` as a start refuses them, and no store is reached: a settings file that is not there is `no_file` with its path, and exits 3, and a setting that does not pass is `settings_refused` with its refusal, and exits 6.
 ///
 /// Scenario: `migrate` is run with `--config` naming a file that is not there, then with `--listen x`, each on a `sqlite` store whose file is missing.
 ///
 /// Expected behavior:
-/// - nothing on standard output each time, and one line on standard error;
-/// - the first exits 3, `not_found`, and its line names the file's path;
-/// - the second exits 6, `invalid_input`, and its line names `listen`;
+/// - nothing on standard error each time, and the line of the refusal on standard output, followed by the descriptions of `migrate` and of the program;
+/// - the first is `no_file` with the file's path, and exits 3, `not_found`;
+/// - the second is `settings_refused`, of one setting, `listen` from the option, and exits 6, `invalid_input`;
 /// - the store's file is not made.
 #[test]
 fn settings_that_are_not_read_are_refused_as_a_start_refuses_them() {
@@ -279,19 +331,25 @@ fn settings_that_are_not_read_are_refused_as_a_start_refuses_them() {
         .unwrap();
     let no_listen = migrate(&data).args(["--listen", "x"]).output().unwrap();
 
-    let (out, err, code) = streams(&no_file);
-    assert_eq!(
-        (out.as_str(), err.lines().count(), code),
-        ("", 1, Some(3)),
-        "{err}"
-    );
-    assert!(err.contains(&format!("`{}`", missing.display())), "{err}");
+    let path = missing.display().to_string();
+    let [no_file, expected] = refused(&no_file, &ProgramRefusal::NoFile(NoFile { path }), 3);
+    assert_eq!(no_file, expected);
     let (out, err, code) = streams(&no_listen);
+    let line = parts(&out);
+    assert_eq!((err.as_str(), code), ("", Some(6)), "{out}");
     assert_eq!(
-        (out.as_str(), err.lines().count(), code),
-        ("", 1, Some(6)),
-        "{err}"
+        (&line["reason"], &line["details"]["count"], &line["next"]),
+        (
+            &json!("settings_refused"),
+            &json!(1),
+            &json!(["kinegraph describe migrate", "kinegraph describe"])
+        ),
+        "{out}"
     );
-    assert!(err.contains("listen"), "{err}");
+    let setting = &line["details"]["settings"][0];
+    assert_eq!(
+        (&setting["setting"], &setting["layer"]),
+        (&json!("listen"), &json!("option"))
+    );
     assert!(!data.exists());
 }

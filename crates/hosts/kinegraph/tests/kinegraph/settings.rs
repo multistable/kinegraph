@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `serve` reads its settings first, and does not start on settings that do not pass (settings §4, principals §6): it says every refusal, and exits with its class (command line §4).
+//! `serve` reads its settings first, and does not start on settings that do not pass (settings §4, principals §6): its line is the refusal, with every setting that does not pass, and it exits with its class (command line §4, §5).
 
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
@@ -10,6 +10,7 @@ use access::Role;
 use serde_json::{Value, json};
 use settings::{Given, Mode, Store};
 
+use crate::migrating::parts;
 use crate::running::{Running, sent};
 use crate::shared::folder;
 use crate::starting::migrated_in;
@@ -40,13 +41,23 @@ fn served(words: &[&str], variables: &[(&str, &str)]) -> Output {
         .unwrap()
 }
 
+/// Returns the parts of the one line that `ran` wrote that [`parts`] reads, where it wrote nothing on standard error; it fails the test otherwise.
+fn line(ran: &Output) -> Value {
+    let (out, err) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert_eq!((out.lines().count(), err.as_ref()), (1, ""), "{out}");
+    parts(&out)
+}
+
 /// A server in production that lists no credential does not start: it would believe no one.
 ///
 /// Scenario: `serve` is given `--mode production`, a `sqlite` store by its variables, and no settings file.
 ///
 /// Expected behavior:
-/// - nothing on standard output, and exit 6, `invalid_input`;
-/// - standard error is one line, the refusal of `mode` from the option, with the change that lists a credential.
+/// - nothing on standard error, and exit 6, `invalid_input`;
+/// - standard output is the line of `settings_refused`, of one setting, `mode` from the option, with the change that lists a credential.
 #[test]
 fn a_production_server_with_no_credential_does_not_start() {
     let store = [
@@ -56,22 +67,28 @@ fn a_production_server_with_no_credential_does_not_start() {
 
     let ran = served(&["--mode", "production", "--listen", "127.0.0.1:0"], &store);
 
-    assert_eq!(String::from_utf8(ran.stdout).unwrap(), "");
     assert_eq!(
-        String::from_utf8(ran.stderr).unwrap(),
-        "kinegraph: `mode` (option): List a credential in `access.credentials`: in production a server believes the credentials that its settings list and no other, so with none it would refuse every request.\n"
+        (&line(&ran)["reason"], &line(&ran)["details"]),
+        (
+            &json!("settings_refused"),
+            &json!({"count": 1, "settings": [{
+                "setting": "mode",
+                "layer": "option",
+                "change": "List a credential in `access.credentials`: in production a server believes the credentials that its settings list and no other, so with none it would refuse every request.",
+            }]})
+        )
     );
     assert_eq!(ran.status.code(), Some(6));
 }
 
-/// Settings with several faults are refused with every one of them, each on a line of its own; a settings file that is not there is said with its path.
+/// Settings with several faults are refused with every one of them, in one line; a settings file that is not there is refused with its path.
 ///
 /// Scenario: `serve` is given a file with a key that no setting names and a credential with a role that is none of the four, `--listen` with no port, and `KINEGRAPH_ADDRESS` with a path; then a file that is not there.
 ///
 /// Expected behavior:
-/// - nothing on standard output each time;
-/// - first, four lines on standard error, in the order of the file's keys and then of the settings: the key, `listen` from the option, `address` from the variable, and the credential, and exit 6, `invalid_input`;
-/// - then one line, which names the file's path, and exit 3, `not_found`.
+/// - nothing on standard error each time, and one line on standard output, followed by the descriptions of `serve` and of the program;
+/// - first, `settings_refused` of four settings, in the order of the file's keys and then of the settings: the key, `listen` from the option, `address` from the variable, and the credential, and exit 6, `invalid_input`;
+/// - then `no_file`, with the file's path, and exit 3, `not_found`.
 #[test]
 fn settings_with_several_faults_are_refused_with_every_one() {
     let address = [("KINEGRAPH_ADDRESS", "https://kinegraph.example.com/")];
@@ -80,24 +97,31 @@ fn settings_with_several_faults_are_refused_with_every_one() {
     let faults = served(&["--config", FAULTS, "--listen", "127.0.0.1"], &address);
     let nothing = served(&["--config", missing], &[]);
 
-    let errors = String::from_utf8(faults.stderr).unwrap();
-    let refused: Vec<_> = (errors.lines())
-        .map(|line| line.split(": ").take(2).collect::<Vec<_>>().join(": "))
+    let refused = line(&faults);
+    let settings: Vec<_> = (refused["details"]["settings"].as_array().unwrap().iter())
+        .map(|setting| format!("{} ({})", setting["setting"], setting["layer"]))
         .collect();
     assert_eq!(
-        refused,
+        (&refused["reason"], &refused["details"]["count"]),
+        (&json!("settings_refused"), &json!(4))
+    );
+    assert_eq!(
+        settings,
         [
-            "kinegraph: `moed` (file)",
-            "kinegraph: `listen` (option)",
-            "kinegraph: `address` (variable)",
-            "kinegraph: `access.credentials` (file)",
+            r#""moed" ("file")"#,
+            r#""listen" ("option")"#,
+            r#""address" ("variable")"#,
+            r#""access.credentials" ("file")"#,
         ]
     );
     assert_eq!(
-        String::from_utf8(nothing.stderr).unwrap(),
-        format!("kinegraph: no file is at `{missing}`\n")
+        (&line(&nothing)["reason"], &line(&nothing)["details"]),
+        (&json!("no_file"), &json!({"path": missing}))
     );
-    assert_eq!((faults.stdout.len(), nothing.stdout.len()), (0, 0));
+    assert_eq!(
+        refused["next"],
+        json!(["kinegraph describe serve", "kinegraph describe"])
+    );
     assert_eq!(
         (faults.status.code(), nothing.status.code()),
         (Some(6), Some(3))
@@ -141,13 +165,13 @@ fn a_production_server_believes_its_listed_credentials_alone() {
     assert_eq!(problem["details"]["check"], "listed");
 }
 
-/// A settings file that is not read is said with its path, and the start exits with the class of why: a file that is not there, `not_found`, one that the system refuses to read, `refused`, and one that is not what a start takes, `invalid_input`. A relative path is read from the folder that the program was started in, and where that folder is gone, the file is not there, said with its path as it was written.
+/// A settings file that is not read is the line of why, with its path, and the start exits with its class: a file that is not there, `no_file`, `not_found`; one that the system refuses to read, `read_refused`, `refused`; and one that is not what a start takes, `file_unreadable`, `invalid_input`, with the place where it stops being TOML and nothing of what the reader of TOML says. A relative path is read from the folder that the program was started in, and where that folder is gone, the file is not there, said with its path as it was written.
 ///
 /// Scenario: `serve` is given a file whose second line gives a key no value, then a file that no one may read, which is let be read again once it has been tried; then a shell makes a folder, goes into it, removes it, and starts `serve --config settings.toml` there.
 ///
 /// Expected behavior:
-/// - nothing on standard output each time, and one line on standard error that names the file's path;
-/// - exit 6, `invalid_input`, then 4, `refused`, then 3, `not_found`, with `settings.toml` as it was written.
+/// - nothing on standard error each time, and one line on standard output, whose details name the file's path;
+/// - `file_unreadable` with `not_toml` at line 2, column 10, and exit 6, `invalid_input`; then `read_refused` with what the system said, and 4, `refused`; then `no_file`, and 3, `not_found`, with `settings.toml` as it was written.
 #[test]
 fn a_file_that_is_not_read_exits_with_its_class() {
     let folder =
@@ -178,17 +202,26 @@ fn a_file_that_is_not_read_exits_with_its_class() {
         .output()
         .unwrap();
 
-    for (ran, path, class) in [
-        (unreadable, not_toml.to_str().unwrap(), 6),
-        (refused, closed.to_str().unwrap(), 4),
-        (nothing, "settings.toml", 3),
-    ] {
-        let errors = String::from_utf8(ran.stderr).unwrap();
-        assert_eq!(ran.stdout.len(), 0, "{path}");
-        assert_eq!(errors.lines().count(), 1, "{errors}");
-        assert!(errors.contains(&format!("`{path}`")), "{errors}");
-        assert_eq!(ran.status.code(), Some(class), "{errors}");
-    }
+    let said = [&unreadable, &refused, &nothing].map(line);
+    assert_eq!(
+        said.each_ref().map(|said| said["reason"].clone()),
+        ["file_unreadable", "read_refused", "no_file"].map(Value::from)
+    );
+    assert_eq!(
+        said[0]["details"],
+        json!({"why": "not_toml", "path": not_toml, "line": 2, "column": 10})
+    );
+    assert_eq!(said[1]["details"]["path"], json!(closed));
+    assert!(
+        said[1]["details"]["why"]
+            .as_str()
+            .is_some_and(|why| !why.is_empty())
+    );
+    assert_eq!(said[2]["details"], json!({"path": "settings.toml"}));
+    assert_eq!(
+        [unreadable, refused, nothing].map(|ran| ran.status.code()),
+        [Some(6), Some(4), Some(3)]
+    );
 }
 
 /// The settings that the chart writes are read as the program reads its settings, and pass: a server in production that the chart starts does not refuse them.

@@ -1,11 +1,37 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a server that the built program runs stops: at once on Ctrl-C, and after a drain on `SIGTERM`.
+//! What a server that the built program runs writes while it serves, and how it stops: at once on Ctrl-C, and after a drain on `SIGTERM`, writing `end` either way (command line §1).
 
 use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
 use std::time::Duration;
 
 use crate::running::{PATIENCE, Running, call, opened, within};
+
+/// The last event of a server that a signal stopped: it ended well, and nothing follows.
+const END: &str = r#"{"event":"end","ok":true,"next_actions":[]}"#;
+
+/// A server says that it is there after 15 seconds in which it wrote nothing else.
+///
+/// Scenario: a server is started, and its standard output is read after `ready`, while no one calls it; then it is sent `SIGINT`.
+///
+/// Expected behavior:
+/// - nothing is written in the 14 seconds after `ready`;
+/// - then `heartbeat`, alone;
+/// - the program ends with 0, and its last line is `end`.
+#[test]
+fn a_server_says_that_it_is_there_after_15_seconds_of_nothing_else() {
+    let (mut running, _address) = Running::ready();
+
+    let early = running.line(Duration::from_secs(14));
+    let beat = running.line(PATIENCE);
+    running.signal("INT");
+    let ended = running.ended(PATIENCE);
+
+    assert_eq!(early, None);
+    assert_eq!(beat.as_deref(), Some(r#"{"event":"heartbeat"}"#));
+    assert_eq!(ended.and_then(|status| status.code()), Some(0));
+    assert_eq!(running.rest().0.last().map(String::as_str), Some(END));
+}
 
 /// A server stopped by Ctrl-C ends at once, and drops a call in the middle.
 ///
@@ -14,7 +40,7 @@ use crate::running::{PATIENCE, Running, call, opened, within};
 /// Expected behavior:
 /// - the program ends with 0 within 4 s, sooner than a drain would;
 /// - the caller's connection is closed with no answer;
-/// - the program wrote no more than its first line.
+/// - the program wrote nothing after `ready` but `end`, and nothing on standard error.
 #[test]
 fn an_interrupted_server_ends_at_once() {
     let (mut running, address) = Running::ready();
@@ -30,7 +56,7 @@ fn an_interrupted_server_ends_at_once() {
     assert_eq!(ended.and_then(|status| status.code()), Some(0));
     assert!(closed.is_ok(), "the half call was reset: {closed:?}");
     assert_eq!(answer, b"");
-    assert_eq!(running.rest(), (Vec::new(), String::new()));
+    assert_eq!(running.rest(), (vec![END.to_owned()], String::new()));
 }
 
 /// A server stopped by `SIGTERM` says that it is not ready while it serves on, then takes no more calls, lets one in flight end, and ends.
@@ -41,7 +67,7 @@ fn an_interrupted_server_ends_at_once() {
 /// - `/readyz` is answered 200 before the signal and comes to be answered 503 after it, while the other two are still answered 200;
 /// - the program has not ended after the four seconds, and takes the late call's connection;
 /// - the late call is answered 200, though new connections are refused by then;
-/// - the program then ends with 0.
+/// - the program then ends with 0, its last line `end`.
 #[test]
 fn a_terminated_server_fails_readiness_and_serves_on_before_it_ends() {
     let (mut running, address) = Running::ready();
@@ -65,4 +91,5 @@ fn a_terminated_server_fails_readiness_and_serves_on_before_it_ends() {
     assert!(refused, "the address was still taking connections");
     assert!(answer.starts_with("HTTP/1.1 200 "), "{answer}");
     assert_eq!(ended.and_then(|status| status.code()), Some(0));
+    assert_eq!(running.rest().0.last().map(String::as_str), Some(END));
 }
