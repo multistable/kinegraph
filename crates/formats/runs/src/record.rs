@@ -23,7 +23,7 @@ pub use firing::{Attempt, Firing, OutsideWork, Phase, Worker};
 pub use parts::{NotARecord, PartKind, PartText, RecordWrite};
 
 /// A run's whole record, as the machine works it out (record §1, §2): its number, and each of its parts as it stands. What `read` answers is a `ReadReply`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Record {
     /// The record's number: that of the last write that changed it (record §1).
     pub number: NonZeroU64,

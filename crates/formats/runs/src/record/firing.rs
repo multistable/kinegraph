@@ -90,7 +90,7 @@ pub enum Phase {
 }
 
 /// The work of a firing that is done outside the machine (record §2.2).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct OutsideWork {
     /// The firing's configuration, as it was resolved when the firing started. Each position that a secret fills holds null (law 17).
     pub config: Map<String, Value>,
