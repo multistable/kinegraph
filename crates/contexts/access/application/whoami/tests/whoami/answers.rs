@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 
 use access::{Role, Whoami};
 use at_once::at_once;
-use deployed_spaces::Unavailable;
+use deployed_spaces::NotRead;
 use kinegraph_whoami::whoami;
 use principals::{Principal, Spaces};
 
@@ -66,19 +66,29 @@ fn a_credential_for_every_space_is_answered_with_what_was_deployed() {
     assert_eq!(deployed.asked.load(Ordering::Relaxed), 2);
 }
 
-/// A credential for every space is not answered where the port does not answer.
+/// A credential for every space and the development identity are not answered where the port does not say the spaces, and why is the port's.
 ///
-/// Scenario: `whoami` is asked for an admin's credential for every space, with a port that answers that it is unavailable.
+/// Scenario: `whoami` is asked for an admin's credential for every space and for the development identity, each with a port that answers that it is unavailable, and with one that answers that what it holds is unreadable.
 ///
 /// Expected behavior:
-/// - `Unavailable`.
+/// - the admin's credential and the development identity are each answered with what its port answered: `Unavailable`, then `Unreadable`.
 #[test]
-fn a_port_that_does_not_answer_leaves_whoami_unanswered() {
-    let deployed = Answering::new(Err(Unavailable));
-    let admin = Principal::listed("root", Role::Admin, Spaces::Every);
+fn a_port_that_does_not_say_the_spaces_leaves_whoami_unanswered() {
+    let asking = [
+        Principal::listed("root", Role::Admin, Spaces::Every),
+        Principal::development(),
+    ];
 
-    assert_eq!(
-        at_once(whoami(&admin, &deployed)).unwrap(),
-        Err(Unavailable)
-    );
+    for not_read in [NotRead::Unavailable, NotRead::Unreadable] {
+        for principal in &asking {
+            let deployed = Answering::new(Err(not_read));
+
+            assert_eq!(
+                at_once(whoami(principal, &deployed)).unwrap(),
+                Err(not_read),
+                "{}",
+                principal.name()
+            );
+        }
+    }
 }

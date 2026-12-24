@@ -17,6 +17,7 @@
 //! after it each read it, or steps on from it by an index, and `reads.rs` what else a read
 //! names.
 
+use graphs::Rule;
 use jsonata::{Call, Expression, Function, Gives, Step, TakesContext, Type, Types, Whole};
 use pointer::Pointer;
 
@@ -32,20 +33,21 @@ pub(super) enum Alone {
     Node,
 }
 
-/// Returns the finding of a read that steps on by `next` from what is no source `alone`: none
-/// where `next` is a key.
-pub(super) fn stops(alone: Alone, next: Option<&Step>) -> Option<String> {
+/// Returns the rule and the sentence of the finding of a read that steps on by `next` from what
+/// is no source `alone`: none where `next` is a key.
+pub(super) fn stops(alone: Alone, next: Option<&Step>) -> Option<(Rule, String)> {
     let alone = match alone {
         Alone::Steps => "\"steps\" alone is no source: a read names a node's id at once after it",
         Alone::Node => {
             "A node is no source alone: a read names one of its fields at once after its id"
         }
     };
-    match next {
-        Some(Step::Key(_)) => None,
-        Some(Step::Index(_)) => Some(format!("{alone}, and this one writes an index there.")),
-        None => Some(format!("{alone}, and this one names none.")),
-    }
+    let message = match next {
+        Some(Step::Key(_)) => return None,
+        Some(Step::Index(_)) => format!("{alone}, and this one writes an index there."),
+        None => format!("{alone}, and this one names none."),
+    };
+    Some((Rule::NoSource, message))
 }
 
 /// Adds a finding at `at` of each place at which `expression` takes a value whole, and of each
@@ -53,11 +55,11 @@ pub(super) fn stops(alone: Alone, next: Option<&Step>) -> Option<String> {
 /// own name.
 pub(crate) fn judge(findings: &mut Findings, at: &Pointer, expression: &Expression) {
     for place in expression.whole() {
-        findings.add(at.clone(), taken(place).to_owned());
+        findings.add(at.clone(), Rule::NoSource, taken(place).to_owned());
     }
     for call in expression.calls() {
-        if let Some(message) = called(&call) {
-            findings.add(at.clone(), message);
+        if let Some((rule, message)) = called(&call) {
+            findings.add(at.clone(), rule, message);
         }
     }
 }
@@ -88,35 +90,41 @@ const fn taken(place: Whole) -> &'static str {
     }
 }
 
-/// Returns the finding of `call`, which stands at the whole of what an expression is given,
-/// where its function takes that whole for its first argument, may take it, or is not one of
-/// `JSONata`'s written by its own name; none where it is one that takes it not.
-fn called(call: &Call) -> Option<String> {
+/// Returns the rule and the sentence of the finding of `call`, which stands at the whole of what
+/// an expression is given, where its function takes that whole for its first argument, may take
+/// it, which this build does not check, or is not one of `JSONata`'s written by its own name;
+/// none where it is one that takes it not.
+fn called(call: &Call) -> Option<(Rule, String)> {
     let Function::Own(signature) = call.function() else {
-        return Some(
-            "A call at the whole of what an expression is given names one of JSONata's \
-             functions by its own name, which the expression binds to nothing, and this one \
-             does not: the check follows no other name or expression to its function."
-                .to_owned(),
-        );
+        let message = "A call at the whole of what an expression is given names one of JSONata's \
+                       functions by its own name, which the expression binds to nothing, and \
+                       this one does not: the check follows no other name or expression to its \
+                       function.";
+        return Some((Rule::NoSource, message.to_owned()));
     };
     let written: Vec<Types> = call.given().iter().map(holds).collect();
     let name = signature.name();
     match signature.takes_context(&written) {
         TakesContext::No => None,
-        TakesContext::Yes => Some(format!(
-            "A call at the whole of what an expression is given writes each argument that its \
+        TakesContext::Yes => Some((
+            Rule::NoSource,
+            format!(
+                "A call at the whole of what an expression is given writes each argument that its \
              function requires, each where its parameter stands, so that it does not take that \
              whole for its first argument, and this call of ${name} takes it (types §2.4)."
+            ),
         )),
-        TakesContext::Undecided => Some(format!(
-            "This build does not check whether this call of ${name} takes the whole of what \
+        TakesContext::Undecided => Some((
+            Rule::NotChecked,
+            format!(
+                "This build does not check whether this call of ${name} takes the whole of what \
              the expression is given for its first argument, which the types of its arguments \
              decide (types §2.4). Written as a step after a value, as in \
              input.text.${name}(…), the call never takes the whole: it works on that value, or \
              on its first argument where the arguments written fit its function's places from \
              the first; and a read in its arguments starts within that value, so a source is \
              read there after $$."
+            ),
         )),
     }
 }

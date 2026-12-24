@@ -3,7 +3,7 @@
 //! ports, and `output` to the schema of its port, where each position that `x-stated-by` leaves
 //! to a node takes what the example's own `with` states there (manifest §4, §7, 10).
 
-use graphs::{Example, KindName, KindVersion, Literal, Name, Object};
+use graphs::{Example, KindName, KindVersion, Literal, Name, Object, Rule};
 use serde_json::{Value, json};
 
 use super::{checked, lock_file, refund, refused, refused_with};
@@ -104,25 +104,38 @@ fn an_example_is_held_to_config_and_to_the_schema_of_its_port() {
     let minimum =
         "The kind's \"config\" takes a number of at least 1 here, and this value is a number.";
     let findings = refused_with(&format!("{with}/cents"), Some(json!(0)));
-    assert_eq!(findings, [found(&format!("{with}/cents"), minimum)]);
+    assert_eq!(
+        findings,
+        [found(&format!("{with}/cents"), Rule::DoesNotPass, minimum)]
+    );
     let missing = "This object does not hold \"order_id\", and the kind's \"config\" takes this \
                    key, which is required here.";
     let extra = "The kind's \"config\" takes no key of this name here, and this value is a number.";
     let findings = refused_with(&with, Some(json!({"cents": 500, "x": 1})));
-    let expected = [found(&with, missing), found(&format!("{with}/x"), extra)];
+    let expected = [
+        found(&with, Rule::DoesNotPass, missing),
+        found(&format!("{with}/x"), Rule::DoesNotPass, extra),
+    ];
     assert_eq!(findings, expected);
     let unheld = "This object does not hold \"refund_id\", and the schema of \"main\" takes this \
                   key, which is required here.";
     let findings = refused_with(&output, Some(json!({})));
-    assert_eq!(findings, [found(&output, unheld)]);
+    assert_eq!(findings, [found(&output, Rule::DoesNotPass, unheld)]);
     let number = "The schema of \"main\" takes text here, and this value is a number.";
     let findings = refused_with(&format!("{output}/refund_id"), Some(json!(5)));
-    assert_eq!(findings, [found(&format!("{output}/refund_id"), number)]);
+    assert_eq!(
+        findings,
+        [found(
+            &format!("{output}/refund_id"),
+            Rule::DoesNotPass,
+            number
+        )]
+    );
     let both = changed(lock_file(), &format!("{with}/cents"), Some(json!(0)));
     let both = changed(both, &output, Some(json!({})));
     let expected = [
-        found(&format!("{with}/cents"), minimum),
-        found(&output, unheld),
+        found(&format!("{with}/cents"), Rule::DoesNotPass, minimum),
+        found(&output, Rule::DoesNotPass, unheld),
     ];
     assert_eq!(refused(&both), expected);
     let open = changed(lock_file(), "/kinds/0/config/additionalProperties", None);
@@ -130,7 +143,10 @@ fn an_example_is_held_to_config_and_to_the_schema_of_its_port() {
     let message = "\"config\" is the schema of an exact object, which says \"type\": \"object\" \
                    and \"additionalProperties\": false, with no \"patternProperties\", and this \
                    schema does not.";
-    assert_eq!(refused(&open), [found("/kinds/0/config", message)]);
+    assert_eq!(
+        refused(&open),
+        [found("/kinds/0/config", Rule::SchemaNotTaken, message)]
+    );
 }
 
 /// An example names one of the kind's own ports, and an effect's one port is `main`; where it
@@ -149,13 +165,16 @@ fn an_example_names_a_port_that_the_kind_states() {
     let message = "An example names a port of the kind's, and the kind states no \"other\".";
     let other = changed(lock_file(), &port, Some(json!("other")));
     let other = changed(other, &format!("{EXAMPLE}/output"), Some(json!(5)));
-    assert_eq!(refused(&other), [found(&port, message)]);
+    assert_eq!(
+        refused(&other),
+        [found(&port, Rule::UnknownReference, message)]
+    );
     let other = changed(other, &format!("{EXAMPLE}/with/cents"), Some(json!(0)));
     let minimum =
         "The kind's \"config\" takes a number of at least 1 here, and this value is a number.";
     let expected = [
-        found(&format!("{EXAMPLE}/with/cents"), minimum),
-        found(&port, message),
+        found(&format!("{EXAMPLE}/with/cents"), Rule::DoesNotPass, minimum),
+        found(&port, Rule::UnknownReference, message),
     ];
     assert_eq!(refused(&other), expected);
 }
@@ -184,28 +203,34 @@ fn a_position_left_to_a_node_takes_what_the_example_s_with_states() {
     let text = stated_by(Some(json!({"type": "string"})), &output);
     let message = "The schema of \"main\" takes text here, and this value is a number.";
     let at = format!("{EXAMPLE}/output/data");
-    assert_eq!(refused(&text), [found(&at, message)]);
+    assert_eq!(refused(&text), [found(&at, Rule::DoesNotPass, message)]);
     assert!(checked(&stated_by(None, &output)).is_ok());
     let referred = stated_by(Some(json!({"$ref": "#"})), &output);
     let message = "This build does not check \"$ref\" in a schema that a node states for a \
                    position of a port, since it would be resolved against the port's whole \
                    schema.";
     let at = format!("{EXAMPLE}/with/data_schema/$ref");
-    assert_eq!(refused(&referred), [found(&at, message)]);
+    assert_eq!(refused(&referred), [found(&at, Rule::NotChecked, message)]);
     let number = stated_by(Some(json!(5)), &output);
     let message = "The kind's \"config\" takes an object here, and this value is a number.";
     let at = format!("{EXAMPLE}/with/data_schema");
-    assert_eq!(refused(&number), [found(&at, message)]);
+    assert_eq!(refused(&number), [found(&at, Rule::DoesNotPass, message)]);
     let unread = "The stated schema is a schema of its draft, and the draft's own schema refuses \
                   it here.";
     let type_at = format!("{EXAMPLE}/with/data_schema/type");
     let five = stated_by(Some(json!({"type": 5})), &output);
-    assert_eq!(refused(&five), [found(&type_at, unread)]);
+    assert_eq!(
+        refused(&five),
+        [found(&type_at, Rule::SchemaUnread, unread)]
+    );
     let five = stated_by(Some(json!({"type": 5})), &json!(5));
     let message = "The schema of \"main\" takes an object here, and this value is a number.";
     let at = format!("{EXAMPLE}/output");
     assert_eq!(
         refused(&five),
-        [found(&type_at, unread), found(&at, message)]
+        [
+            found(&type_at, Rule::SchemaUnread, unread),
+            found(&at, Rule::DoesNotPass, message)
+        ]
     );
 }

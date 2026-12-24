@@ -4,6 +4,7 @@
 
 - **access uses no other context:** it is at the bottom of the map. Held by the check `map`.
 - **access keeps no list of spaces.** A space is there for every principal that has a role in it (principals §1), and what was deployed in one is releases' to know: access asks it through the port of `ports/deployed-spaces`, whose adapter a host hands it. Held by a reader.
+- **Where the port does not say the spaces, it says why, and `whoami` answers that why:** `unavailable` where what keeps the deployments did not serve the call, and `internal_error` where it answered and what it holds of them cannot be read back (API §4). Held by `whoami_says_why_the_deployments_were_not_read`.
 - **The names that a reply or a refusal writes,** a space's, a role's, a permission's and a check's, are the types of `crates/formats/access`, and stand nowhere else. Held by a reader.
 - **Change this file in the change that adds a crate to the context, or a rule of its own.**
 

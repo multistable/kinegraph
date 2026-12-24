@@ -7,6 +7,7 @@ mod syntax;
 
 use std::collections::BTreeMap;
 
+use graphs::{Finding, Location, Rule};
 use jsonc_parser::ast::{Array, Object, Value as Tree};
 use jsonc_parser::common::Ranged;
 use jsonc_parser::{CollectOptions, ParseOptions};
@@ -14,7 +15,6 @@ use pointer::{Pointer, Step, array_index};
 use serde_json::{Map, Value};
 
 use self::lines::Lines;
-use crate::findings::{Finding, Location};
 use crate::scan;
 
 /// JSON as RFC 8259 writes it: every allowance of the parser is off.
@@ -107,11 +107,12 @@ impl Parsed {
 /// time.
 pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
     let mut lines = Lines::new(text);
-    let mut refusal = |offset: usize, message: String| {
+    let mut refusal = |offset: usize, (rule, message): (Rule, String)| {
         let (line, column) = lines.at(offset);
         vec![Finding {
             at: Pointer::root(),
             location: located(file, line, column),
+            rule,
             message,
         }]
     };
@@ -130,7 +131,8 @@ pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
         (None, Ok(parsed)) => parsed.value,
     };
     let Some(tree) = tree else {
-        return Err(refusal(0, "The file holds no value.".to_owned()));
+        let message = "The file holds no value.".to_owned();
+        return Err(refusal(0, (Rule::NotJson, message)));
     };
     let mut walk = Walk {
         lines: Lines::new(text),
@@ -200,10 +202,8 @@ impl Walk<'_> {
         if let Some(number) = written.parse::<f64>().ok().and_then(number::json) {
             return Value::Number(number);
         }
-        self.wrong(
-            from,
-            format!("The number {written} is too large for any double to hold."),
-        );
+        let message = format!("The number {written} is too large for any double to hold.");
+        self.wrong(from, Rule::OutOfBounds, message);
         Value::Null
     }
 
@@ -237,7 +237,7 @@ impl Walk<'_> {
                     "The key {named} is named a second time in this object, and an object \
                      names each key once."
                 );
-                self.wrong(from, message);
+                self.wrong(from, Rule::StatedTwice, message);
             }
             let (value, at) = self.value(property.value, from);
             self.steps.pop();
@@ -247,12 +247,13 @@ impl Walk<'_> {
         (Value::Object(members), Within::Members(written))
     }
 
-    /// Adds a finding of the value that the walk is at, written at `offset`.
-    fn wrong(&mut self, offset: usize, message: String) {
+    /// Adds a finding of the value that the walk is at, written at `offset`, by `rule`.
+    fn wrong(&mut self, offset: usize, rule: Rule, message: String) {
         let (line, column) = self.lines.at(offset);
         self.findings.push(Finding {
             at: Pointer::of(&self.steps),
             location: located(self.file, line, column),
+            rule,
             message,
         });
     }

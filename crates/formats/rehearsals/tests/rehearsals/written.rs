@@ -176,15 +176,15 @@ fn a_refusal_writes_what_the_first_item_that_is_not_met_finds_in_the_page_s_orde
         values::refusals().map(|refusal| written(&refusal)),
         [
             json!({"reasons": [{"reason": "file_refused", "findings": [
-                {"at": "/stand_ins/refund", "message": "The key \"refund\" is named a second time in this object."},
-                {"at": "/expect/status", "message": "The key \"status\" is named a second time in this object."}
+                {"at": "/stand_ins/refund", "rule": "stated_twice", "message": "The key \"refund\" is named a second time in this object."},
+                {"at": "/expect/status", "rule": "stated_twice", "message": "The key \"status\" is named a second time in this object."}
             ]}]}),
             json!({"reasons": [
                 {"reason": "malformed", "violation": {"at": "/stand_in", "expected": "no key of this name", "found": "object"}}
             ]}),
             json!({"reasons": [{"reason": "document_unreadable", "at": "/document"}]}),
             json!({"reasons": [{"reason": "document_refused", "at": "/document", "findings": [
-                {"at": "/nodes/0/kind", "message": "The kind `shop.refnud@1` is not in the lock file."}
+                {"at": "/nodes/0/kind", "rule": "no_manifest", "message": "The kind `shop.refnud@1` is not in the lock file."}
             ]}]}),
             json!({"reasons": [
                 {"reason": "unknown_trigger", "at": "/trigger"},

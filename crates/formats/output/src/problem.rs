@@ -101,8 +101,8 @@ impl Serialize for Details<'_> {
     }
 }
 
-/// A reason's name, as a problem and the list of reasons write it. [`is_a_reasons_name`](crate::problem_read::is_a_reasons_name) reads the same form, for a problem that is read.
-pub(crate) const REASON_PATTERN: &str = "^[a-z]+(_[a-z]+)*$";
+/// A reason's name, as a problem and the list of reasons write it: lower-case words joined by `_`, the form of a finding's rule too. [`is_a_reasons_name`](crate::problem_read::is_a_reasons_name) reads the same form, for a problem that is read.
+pub(crate) const REASON_PATTERN: &str = graphs::LOWER_WORDS_PATTERN;
 
 impl JsonSchema for Problem {
     fn schema_name() -> Cow<'static, str> {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A number is taken as the double nearest to it (types §2.6), and one that no finite double holds is refused where it is written (document §7).
 
+use graphs::Rule;
 use kinegraph_check::parse;
 use serde_json::{Value, json};
 
@@ -74,12 +75,14 @@ fn a_number_that_no_double_holds_is_refused_where_it_is_written() {
                 "/a/1",
                 1,
                 11,
+                Rule::OutOfBounds,
                 "The number 1.4e+9999 is too large for any double to hold."
             ),
             finding(
                 "/a/2",
                 1,
                 22,
+                Rule::OutOfBounds,
                 "The number -1e400 is too large for any double to hold."
             ),
         ]
@@ -95,5 +98,8 @@ fn a_number_that_no_double_holds_is_refused_where_it_is_written() {
 #[test]
 fn a_member_whose_number_no_double_holds_is_refused_at_its_key() {
     let message = "The number 1e999 is too large for any double to hold.";
-    assert_eq!(refused(r#"{"a": 1e999}"#), [finding("/a", 1, 2, message)]);
+    assert_eq!(
+        refused(r#"{"a": 1e999}"#),
+        [finding("/a", 1, 2, Rule::OutOfBounds, message)]
+    );
 }

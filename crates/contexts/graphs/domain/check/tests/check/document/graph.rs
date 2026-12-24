@@ -5,7 +5,7 @@
 //! its form, and a schema as the document writes it, with the validator that the check read it
 //! with; and that a document with a finding gives no graph.
 
-use graphs::{Join, Name, OnError};
+use graphs::{Join, Name, OnError, Rule};
 use kinegraph_check::{Graph, Node, Shape, Trigger};
 use serde_json::{Value, json};
 use validator::Unmet;
@@ -192,7 +192,10 @@ fn a_document_with_a_finding_gives_no_graph_though_every_field_was_read() {
     let message = "Another edge leaves the port \"main\" of \"hold\" for \"done\", and no two \
                    edges share all three.";
     let checked = checked(&changed(document(), "/edges/5", Some(again)));
-    assert_eq!(checked.map(|_| ()), Err(vec![found("/edges/5", message)]));
+    assert_eq!(
+        checked.map(|_| ()),
+        Err(vec![found("/edges/5", Rule::StatedTwice, message)])
+    );
 }
 
 /// A node's in-edges, and its out-edges by port, come in the document's order, each with the

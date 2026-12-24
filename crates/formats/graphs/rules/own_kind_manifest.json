@@ -1,0 +1,12 @@
+{
+  "given": {
+    "lock_file": "{\"lock\": 1, \"kinds\": [{\"manifest\": 1, \"kind\": \"transform\", \"version\": \"1\", \"shape\": \"process\"}]}"
+  },
+  "found": [
+    {
+      "rule": "own_kind_manifest",
+      "of": "lock_file",
+      "at": "/kinds/0/kind"
+    }
+  ]
+}
