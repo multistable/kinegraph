@@ -236,7 +236,7 @@ The check validates each example against the manifest that holds it: `with` agai
 
 **A manifest's *digest* is the SHA-256 of its canonical form** (document §1). Like a document's, the form is of the manifest as it was worked out: no schema in it is rewritten.
 
-**A deployment carries the manifests of the kinds that its documents name and that are not kinegraph's own.** A revision of a workflow is its document together with those manifests, each by its digest. A run keeps its revision, and so the manifests that it started with. A change to a manifest alone makes a new revision of each workflow that names the kind. No worker is refused for the build that it runs (worker §1). So it is for whoever deploys to deploy a revision only once no worker that carries one of its kinds still runs a build older than the build that gave that kind's manifest.
+**A deployment carries the manifests of the kinds that its documents name and that are not kinegraph's own.** A revision of a workflow is its document together with those manifests, each by its digest. A run keeps its revision, and so the manifests that it started with. A change to a manifest alone makes a new revision of each workflow that names the kind. No worker is refused for the build that it runs (worker §1). So it is for whoever deploys to deploy a revision only once no worker that carries one of its kinds still runs a build whose manifest of that kind is older than the one that the revision holds.
 
 So a manifest has one home, the repository, and a change to it is seen where a change to the code is seen. No server keeps a list of kinds.
 
