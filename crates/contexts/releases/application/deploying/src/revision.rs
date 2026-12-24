@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `revision`: one revision of a workflow, by its digest, read whole as it was kept (deployments §1, API §7.2); and [`kept_under`], the one lookup of a revision kept under a digest, which `checked_graph` calls too.
+//! `revision`: one revision of a workflow, by its digest, read whole as it was kept (deployments §1, API §7.2); and [`kept_under`], the lookup of one revision kept under a digest.
 
 use std::collections::BTreeSet;
 
