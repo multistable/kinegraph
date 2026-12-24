@@ -11,7 +11,8 @@ use output::{MoveNotMade, StoreRefused};
 use settings::Store;
 use sqlite::{Connection, forward, make, open, version, write};
 
-use crate::shared::{HASTY, PATIENT, folder, journaled};
+use crate::journals::journaled;
+use crate::shared::{HASTY, PATIENT, folder};
 
 /// The two moves of these tests: the first makes a table and another that references it, the second makes a third.
 const MOVES: [&str; 2] = [

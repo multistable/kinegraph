@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The files that the tests of SQLite's crate and of the store's share, of a database in the rollback journal: one at a version, one with the journal that a writer leaves which stopped inside a transaction, and what a folder holds. It stands once, here, and the store's tests include it by its path, naming SQLite's crate `kinegraph_sqlite`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use kinegraph_sqlite::Connection;
+
+/// Returns what `folder` holds: the name and the bytes of each file in it, in the order of their names.
+pub(crate) fn listing(folder: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut held: Vec<(String, Vec<u8>)> = (fs::read_dir(folder).unwrap())
+        .map(|entry| {
+            let entry = entry.unwrap();
+            let bytes = fs::read(entry.path()).unwrap_or_default();
+            (entry.file_name().to_string_lossy().into_owned(), bytes)
+        })
+        .collect();
+    held.sort();
+    held
+}
+
+/// Makes the file at `path`, with its folders, as SQLite makes a database where nothing asks it for the write-ahead log: in the rollback journal, at `version`.
+pub(crate) fn journaled(path: &Path, version: u32) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let connection = Connection::open(path).unwrap();
+    connection
+        .pragma_update(None, "user_version", version)
+        .unwrap();
+}
+
+/// Makes the file at `path`, in the rollback journal at `version`, with the journal beside it that a writer leaves which stopped inside a transaction: the file holds pages that the transaction wrote, among them one that writes the version 7, and the journal holds what they were. The writer's file and journal are copied to `path` while its transaction is open, so that no connection holds a lock on `path`, as none does once a writer is stopped.
+pub(crate) fn hot(path: &Path, version: u32) {
+    let writer = path.with_extension("writer");
+    journaled(&writer, version);
+    let connection = Connection::open(&writer).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TABLE written (x BLOB);
+             PRAGMA cache_size = 1;
+             BEGIN IMMEDIATE;
+             PRAGMA user_version = 7;
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 400)
+             INSERT INTO written SELECT randomblob(1000) FROM n;",
+        )
+        .unwrap();
+    let journal = |file: &Path| PathBuf::from(format!("{}-journal", file.display()));
+    assert!(journal(&writer).exists());
+    fs::copy(&writer, path).unwrap();
+    fs::copy(journal(&writer), journal(path)).unwrap();
+    drop(connection);
+    fs::remove_file(&writer).unwrap();
+}

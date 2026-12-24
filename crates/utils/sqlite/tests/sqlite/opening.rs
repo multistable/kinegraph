@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use kinegraph_sqlite::{Connection, Fault, make, memory, open, version, version_in};
 
-use crate::files::{PATIENT, folder, hot, journaled, listing};
+use crate::files::{PATIENT, folder};
+use crate::journals::{hot, journaled, listing};
 
 /// Returns the journal of the database that `connection` reaches, as SQLite names it.
 #[cfg(test)]

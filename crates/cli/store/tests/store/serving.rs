@@ -9,7 +9,8 @@ use output::StoreRefused;
 use settings::{Mode, Store};
 use sqlite::{Connection, forward, make, open, version};
 
-use crate::shared::{PATIENT, folder, hot, journaled, listing};
+use crate::journals::{hot, journaled, listing};
+use crate::shared::{PATIENT, folder};
 
 /// The two moves of these tests, each making a table.
 const MOVES: [&str; 2] = [

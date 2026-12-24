@@ -4,6 +4,9 @@
 extern crate sqlite as kinegraph_sqlite;
 
 #[cfg(test)]
+#[path = "../../../../utils/sqlite/tests/sqlite/journals.rs"]
+mod journals;
+#[cfg(test)]
 mod migrating;
 #[cfg(test)]
 mod refusals;
