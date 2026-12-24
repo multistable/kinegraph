@@ -123,13 +123,13 @@ fn a_later_line_still_holds_its_tags_and_what_every_case_holds() {
     assert_eq!(complaints_at(SCHEMA, &one), Ok(Vec::new()), "{one}");
 }
 
-/// A line of a rehearsal that a later build of version 1 writes passes the schema, since scenario §6 names what this build does not write yet and does not call these sets closed: a rehearsal that stopped as `waiting`, with a record that holds a run, and a refusal of a scenario for a reason that this build does not know. A difference is a sum with no tag, which stands as its types give it: it has no word that a later build could add, and a difference of another shape is a field given another type, which raises the version (command line §3 item 3), so a difference of an entry of `receipts`, which this build does not write, fails.
+/// A line of a rehearsal that a later build of version 1 writes passes the schema, since scenario §6 names what this build does not write yet and does not call these sets closed: a rehearsal that stopped as `waiting`, with a record that holds a run, a refusal of a scenario for a reason that this build does not know, and a difference of an entry of `receipts`, which a later build writes with its first message edge. A difference is told apart by its `at`, so one of this build's expectations that is not in form is still refused.
 ///
-/// Scenario: a line of `not_passed` is given a scenario that stopped as `waiting`, with the record of the ended rehearsal of the test; a line of `scenario_refused` is given a scenario refused as `scenario_too_large`, with a key of its own; and a difference of `/expect/receipts/0` is judged by the definition `Difference` of the line's schema.
+/// Scenario: a line of `not_passed` is given a scenario that stopped as `waiting`, with the record of the ended rehearsal of the test; a line of `scenario_refused` is given a scenario refused as `scenario_too_large`, with a key of its own; a difference of `/expect/receipts/0` with a `found` and one with none, a difference of `/expect/status` whose `expected` is a number, and one of `/expect/tokens/0` whose `expected` is a text, are judged by the definition `Difference` of the line's schema.
 ///
 /// Expected behavior:
-/// - each line passes;
-/// - the difference of `receipts` fails.
+/// - each line passes, and so does each difference of `receipts`;
+/// - the differences of `status` and of `tokens` that are not in form fail.
 #[test]
 fn a_later_rehearsal_passes_the_schema() {
     let not_passed = refusal(&ProgramRefusal::NotPassed(NotPassed {
@@ -146,8 +146,8 @@ fn a_later_rehearsal_passes_the_schema() {
     let too_large = json!([{"reasons": [{"reason": "scenario_too_large", "bytes": 1_048_577}]}]);
     let receipts = json!({
         "at": "/expect/receipts/0",
-        "expected": {"edge": "e", "receipt": "delivered"},
-        "found": "refused",
+        "expected": {"edge": "tell_desk", "receipt": "delivered"},
+        "found": "dropped",
     });
 
     let later = [
@@ -160,13 +160,21 @@ fn a_later_rehearsal_passes_the_schema() {
         ),
     ];
 
+    let none_found = with(&receipts, "", "found", None);
+    let status = json!({"at": "/expect/status", "expected": 1, "found": "failed"});
+    let token = json!({"at": "/expect/tokens/0", "expected": "refund"});
+
     for line in later {
         assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
-    assert_ne!(
-        complaints_of_at(SCHEMA, "Difference", &receipts),
-        Ok(Vec::new())
-    );
+    for difference in [receipts, none_found] {
+        let complaints = complaints_of_at(SCHEMA, "Difference", &difference);
+        assert_eq!(complaints, Ok(Vec::new()), "{difference}");
+    }
+    for difference in [status, token] {
+        let complaints = complaints_of_at(SCHEMA, "Difference", &difference);
+        assert_ne!(complaints, Ok(Vec::new()), "{difference}");
+    }
 }
 
 /// What the page calls closed stays closed in the line's schema: a code, a value of `answers`, the code that a reason of this build's table has, and the line's version (command line §3 items 3 and 4).

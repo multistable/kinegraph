@@ -1017,7 +1017,7 @@
           "properties": {
             "at": {
               "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
+              "const": "/expect/status",
               "description": "`/expect/status`."
             },
             "expected": {
@@ -1057,7 +1057,7 @@
           "properties": {
             "at": {
               "type": "string",
-              "pattern": "^(/([^~/]|~[01])*)*$",
+              "pattern": "^/expect/tokens/(0|[1-9][0-9]*)$",
               "description": "The entry, under `/expect/tokens`."
             },
             "expected": {
@@ -1073,9 +1073,37 @@
             "at",
             "expected"
           ]
+        },
+        {
+          "type": "object",
+          "title": "DifferenceLater",
+          "description": "Of a case that a later build adds: a difference of an expectation that this build does not state, such as an entry of `receipts`, whose `at` is neither `/expect/status` nor an entry under `/expect/tokens`.",
+          "properties": {
+            "at": {
+              "type": "string",
+              "not": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "/expect/status"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^/expect/tokens/(0|[1-9][0-9]*)$"
+                  }
+                ]
+              }
+            },
+            "expected": {},
+            "found": {}
+          },
+          "required": [
+            "at",
+            "expected"
+          ]
         }
       ],
-      "description": "A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind, where something was found."
+      "description": "A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind, where something was found. Its cases are told apart by `at`: `/expect/status`, or an entry under `/expect/tokens`. A difference whose `at` is neither is of an expectation that a later build adds, such as an entry of `receipts`, with any `expected` and any `found`."
     },
     "Status": {
       "oneOf": [

@@ -8,9 +8,9 @@ use own_members::own_members_only;
 use pointer::Pointer;
 use runs::record::Record;
 use runs::{StartRefusal, Status};
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 use crate::{ExpectedToken, ScenarioName};
@@ -51,10 +51,10 @@ pub enum Rehearsed {
     },
 }
 
-/// A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind, where something was found.
+/// A way in which what happened is not what was expected (scenario §6), by the expectation that it is of: each holds `at`, a JSON Pointer (RFC 6901) to the expectation in the scenario, `expected`, what the scenario holds there, and `found`, of that expectation's own kind, where something was found. Its cases are told apart by `at`: `/expect/status`, or an entry under `/expect/tokens`. A difference whose `at` is neither is of an expectation that a later build adds, such as an entry of `receipts`, with any `expected` and any `found`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(untagged)]
-#[schemars(deny_unknown_fields)]
+#[schemars(deny_unknown_fields, transform = told_apart_by_at)]
 pub enum Difference {
     /// Of `status`: the run stopped with another status.
     Status {
@@ -75,6 +75,44 @@ pub enum Difference {
         #[serde(skip_serializing_if = "Option::is_none")]
         found: Option<FoundToken>,
     },
+}
+
+/// The `at` of a difference of `status`.
+const STATUS_AT: &str = "/expect/status";
+
+/// The form of the `at` of a difference of an entry of `tokens`: the entry's index under `/expect/tokens` (RFC 6901).
+const TOKEN_AT: &str = "^/expect/tokens/(0|[1-9][0-9]*)$";
+
+/// States the `at` of each case of a difference in its own form, which tells the cases apart, and adds the case of an expectation that a later build adds: an `at` of neither form, with any `expected` and any `found`, so that a difference of this build's expectation that is not in form is still refused.
+fn told_apart_by_at(schema: &mut Schema) {
+    let forms = [
+        json!({"type": "string", "const": STATUS_AT}),
+        json!({"type": "string", "pattern": TOKEN_AT}),
+    ];
+    let Some(Value::Array(cases)) = schema.get_mut("anyOf") else {
+        return;
+    };
+    for (case, form) in cases.iter_mut().zip(&forms) {
+        if let Some(Value::Object(at)) = case.pointer_mut("/properties/at") {
+            let said = at.remove("description");
+            at.clear();
+            at.extend(form.as_object().cloned().unwrap_or_default());
+            if let Some(said) = said {
+                at.insert("description".to_owned(), said);
+            }
+        }
+    }
+    cases.push(json!({
+        "type": "object",
+        "title": "DifferenceLater",
+        "description": "Of a case that a later build adds: a difference of an expectation that this build does not state, such as an entry of `receipts`, whose `at` is neither `/expect/status` nor an entry under `/expect/tokens`.",
+        "properties": {
+            "at": {"type": "string", "not": {"anyOf": forms}},
+            "expected": {},
+            "found": {},
+        },
+        "required": ["at", "expected"],
+    }));
 }
 
 /// A token found in the stead of an entry of `tokens` (scenario §6): its port, and what its payload holds at each of the entry's pointers.
