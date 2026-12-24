@@ -5,7 +5,7 @@
 
 mod reading;
 
-use kinegraph_number::{MOST_WHOLE, json, whole};
+use kinegraph_number::{MOST_WHOLE, exact_whole, json};
 
 /// Returns how `double` is written as a JSON number, none where it is none.
 fn written(double: f64) -> Option<String> {
@@ -29,7 +29,7 @@ fn a_double_with_no_fraction_within_2_53_is_a_whole_number() {
         (MOST_WHOLE, most),
         (-MOST_WHOLE, -most),
     ] {
-        assert_eq!(whole(double), Some(expected), "{double}");
+        assert_eq!(exact_whole(double), Some(expected), "{double}");
         assert_eq!(written(double), Some(expected.to_string()), "{double}");
     }
 }
@@ -40,7 +40,7 @@ fn a_double_with_no_fraction_within_2_53_is_a_whole_number() {
 /// Scenario: 0.5, −2.5, 2^53 + 2 and its negative, and the largest finite double.
 ///
 /// Expected behavior:
-/// - none is a whole number;
+/// - none is a whole number that a double holds exactly;
 /// - each is written as the double, with its fraction or its exponent.
 #[test]
 fn a_double_with_a_fraction_or_past_2_53_is_the_double_itself() {
@@ -51,7 +51,7 @@ fn a_double_with_a_fraction_or_past_2_53_is_the_double_itself() {
         (-(MOST_WHOLE + 2.0), "-9007199254740994.0"),
         (f64::MAX, "1.7976931348623157e+308"),
     ] {
-        assert_eq!(whole(double), None, "{double}");
+        assert_eq!(exact_whole(double), None, "{double}");
         assert_eq!(written(double).as_deref(), Some(expected), "{double}");
     }
 }
@@ -65,7 +65,7 @@ fn a_double_with_a_fraction_or_past_2_53_is_the_double_itself() {
 #[test]
 fn a_double_that_is_not_finite_is_no_json_number() {
     for double in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        assert_eq!(whole(double), None, "{double}");
+        assert_eq!(exact_whole(double), None, "{double}");
         assert_eq!(json(double), None, "{double}");
     }
 }
