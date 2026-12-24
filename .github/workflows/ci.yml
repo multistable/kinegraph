@@ -469,10 +469,10 @@ jobs:
           answers/kinegraph describe > answers/program
           "$RUNNER_TEMP/installed/bin/kinegraph" describe > answers/wheel
           curl --fail --silent --show-error --max-time 20 "http://$address:5463/v1/describe" > answers/pod
-          jq --exit-status '.name == "kinegraph"' answers/program
+          jq --exit-status '.ok and .result.program.name == "kinegraph"' answers/program
           sha256sum answers/program answers/wheel answers/pod
           cmp answers/program answers/wheel
-          cmp answers/program answers/pod
+          cmp <(jq --compact-output .result.program answers/program) <(jq --compact-output . answers/pod)
       - name: Load the page from the pod, in the runner's Chrome, and compare what it shows with what the program says
         id: browser
         run: |
