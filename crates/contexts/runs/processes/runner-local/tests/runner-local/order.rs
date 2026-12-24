@@ -22,40 +22,44 @@ fn number(number: u64) -> NonZeroU64 {
     NonZeroU64::new(number).unwrap()
 }
 
-/// Two runs whose occurrences are recorded at once go on one step at a time, in turn, each in the order of its occurrences.
+/// Two runs whose occurrences are recorded at once go on one step at a time, in turn, each in the order of its occurrences, and a run that the runner is asked again to carry out is in the queue once.
 ///
-/// Scenario: two runs of the two waits are started before the task first goes on; then the clock is moved a minute on, so that both timers of each come at once and the task records the four firings, in the order of their instants.
+/// Scenario: two runs of the two waits are started before the task first goes on, and each is stepped once; then the clock is moved a minute on, so that both timers of each come at once, and the runner is asked twice to carry out the run stepped first, before the task records the four firings, in the order of their instants.
 ///
 /// Expected behavior:
 /// - the steps that the tables keep take, in their order, one run's `started`, the other's, the one run's second occurrence, the other's, the one run's third and the other's: a run's next step waits behind the other run's.
 #[test]
 fn two_runs_whose_occurrences_come_at_once_go_on_in_turn() {
     let server = Server::new();
-    let (first, second) = on_one_thread(async {
+    let steps = || -> Vec<(RunId, NonZeroU64)> {
+        (server.store.written().into_iter())
+            .filter(|written| written.method == "step")
+            .map(|written| (written.run, written.taken.unwrap()))
+            .collect()
+    };
+    let (one, other) = on_one_thread(async {
         let (runner, _task) = server.going();
         let two_waits = case("two_waits");
         let first = server.start(&runner, &two_waits).await;
         let second = server.start(&runner, &two_waits).await;
         let _ = runner.idle().await.unwrap();
+        let (one, other) = if steps()[0].0 == first {
+            (first, second)
+        } else {
+            (second, first)
+        };
         server.move_to(server.now().later_by(Duration::from_secs(60)));
+        for _ in 0..2 {
+            runner.carry_out(&shop(), &one).await.unwrap();
+        }
         let _ = runner.idle().await.unwrap();
-        (first, second)
+        (one, other)
     });
-    let steps: Vec<(RunId, NonZeroU64)> = (server.store.written().into_iter())
-        .filter(|written| written.method == "step")
-        .map(|written| (written.run, written.taken.unwrap()))
-        .take(6)
-        .collect();
-    let (one, other) = if steps[0].0 == first {
-        (first, second)
-    } else {
-        (second, first)
-    };
     let expected: Vec<(RunId, NonZeroU64)> = [1, 2, 3]
         .into_iter()
         .flat_map(|at| [(one.clone(), number(at)), (other.clone(), number(at))])
         .collect();
-    assert_eq!(steps, expected);
+    assert_eq!(steps().into_iter().take(6).collect::<Vec<_>>(), expected);
 }
 
 /// A run that the runner is asked to carry out again is in the queue once, and each of its occurrences is taken by one step.
