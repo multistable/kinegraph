@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-deploying"
-description = "The use cases that answer what releases' calls ask: to deploy, and to read what was deployed."
+description = "The use cases that answer what releases' calls ask, to deploy and to read what was deployed, and what a start asks of releases."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,20 +12,20 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `access` gives a space's name; `deployments` reads and holds a revision as it was kept;
-# `graphs` a workflow's name; `kept-deployments` is the port that the use cases ask;
-# `releases` the calls' bodies and replies.
+# `access` gives a space's name; `check` the graph that `checked_graph` answers, and in the
+# tests the digests of the revisions kept (deployments §1); `deployments` reads, holds and
+# checks a revision as it was kept; `graphs` a workflow's name; `kept-deployments` is the port
+# that the use cases ask; `releases` the calls' bodies and replies.
 [dependencies]
 access.workspace = true
+check.workspace = true
 deployments.workspace = true
 graphs.workspace = true
 kept-deployments.workspace = true
 releases.workspace = true
 
-# `at-once` runs the use cases in their tests, over the port's adapter in memory; `check`
-# works out the digests of the revisions that they keep (deployments §1), and `serde_json`
-# writes their texts.
+# `at-once` runs the use cases in their tests, over the port's adapter in memory, and
+# `serde_json` writes the texts of the revisions that they keep.
 [dev-dependencies]
 at-once.workspace = true
-check.workspace = true
 serde_json.workspace = true

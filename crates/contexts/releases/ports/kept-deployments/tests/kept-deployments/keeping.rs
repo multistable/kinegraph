@@ -61,6 +61,14 @@ pub(crate) enum Fault {
     ListHyphenSkipped,
     /// It lists from the start where `after` names no workflow of the space.
     AfterUnknown,
+    /// It answers the live revision of a workflow by the digest of the revision of it kept last.
+    LiveOfLastKept,
+    /// It answers the live revision of a workflow by that of the first live workflow whose name begins with the one asked.
+    LiveOfBeginning,
+    /// It answers the live revision of a workflow by that of the first space, in the order of their names, in which the workflow has one.
+    LiveOfAnySpace,
+    /// It answers that no workflow has a live revision.
+    LiveOfNone,
 }
 
 /// What it keeps of a space.
@@ -280,6 +288,40 @@ impl KeptDeployments for Keeping {
                     revision: Some(digest),
                 })
                 .collect()
+        }))
+    }
+
+    fn live_of(
+        &self,
+        space: &Space,
+        workflow: &WorkflowName,
+    ) -> impl Future<Output = Result<Option<Digest>, NotRead>> + Send {
+        let name = workflow.as_str();
+        if self.has(Fault::LiveOfAnySpace) {
+            let spaces = self.spaces.lock().unwrap();
+            return ready(Ok((spaces.values().flat_map(|kept| &kept.live))
+                .find(|(live, _)| live == name)
+                .map(|(_, digest)| digest.clone())));
+        }
+        ready(self.reading(space, |kept| {
+            if self.has(Fault::LiveOfNone) {
+                return None;
+            }
+            if self.has(Fault::LiveOfLastKept) {
+                return (kept.revisions.iter().rev())
+                    .find(|revision| revision.workflow.as_str() == name)
+                    .map(|revision| revision.digest.clone());
+            }
+            let beginning = self.has(Fault::LiveOfBeginning);
+            (self.ordered(kept, &[]).into_iter())
+                .find(|(live, _)| {
+                    if beginning {
+                        live.starts_with(name)
+                    } else {
+                        live == name
+                    }
+                })
+                .map(|(_, digest)| digest)
         }))
     }
 

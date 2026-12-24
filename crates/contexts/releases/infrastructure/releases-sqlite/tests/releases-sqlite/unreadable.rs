@@ -62,8 +62,8 @@ impl From<NotKept> for Answer {
     }
 }
 
-/// Returns what the adapter answers, on a database in which one deployment of `orders` was kept in `shop` and `written` was then run by another tool: what is live, the revision kept, the workflows, the spaces, and a keep over the deployment kept.
-fn answers_after(name: &str, written: &str) -> [Answer; 5] {
+/// Returns what the adapter answers, on a database in which one deployment of `orders` was kept in `shop` and `written` was then run by another tool: what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, and a keep over the deployment kept.
+fn answers_after(name: &str, written: &str) -> [Answer; 6] {
     let path = database(name);
     let tables = Tables::new(connection(&path, PATIENT));
     let space: Space = "shop".parse().unwrap();
@@ -77,6 +77,7 @@ fn answers_after(name: &str, written: &str) -> [Answer; 5] {
         answered(at_once(tables.live(&space))),
         answered(at_once(tables.revisions(&space, &asked))),
         answered(at_once(tables.workflows(&space, None, NonZeroU8::MAX))),
+        answered(at_once(tables.live_of(&space, &made.workflow))),
         answered(at_once(tables.spaces())),
         answered(at_once(tables.keep(&space, &over(1, &[])))),
     ]
@@ -84,17 +85,17 @@ fn answers_after(name: &str, written: &str) -> [Answer; 5] {
 
 /// A row that no deployment writes is answered as unreadable by each call that reads it, access's port among them, and by no other call.
 ///
-/// Scenario: on ten databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a value of another type than its column's, a workflow's name that is a BLOB in a table of live revisions made again with no types; a table of live revisions made again without its column of digests; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the spaces, and to keep a deployment over the one kept.
+/// Scenario: on ten databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a value of another type than its column's, a workflow's name that is a BLOB in a table of live revisions made again with no types; a table of live revisions made again without its column of digests; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
 /// - the text that is not UTF-8: what is live and the revision are unreadable;
-/// - the BLOB: what is live and the workflows are unreadable;
-/// - the column that is gone: what is live and the workflows are unreadable;
-/// - the digest: what is live and the workflows are unreadable;
-/// - the live revision of no revision kept: what is live is unreadable, since it cannot give it, and the workflows list it as it stands, since they read its name and its digest alone;
+/// - the BLOB: what is live and the workflows are unreadable, and the live revision of `orders` is answered, since no row of it is kept;
+/// - the column that is gone: what is live, the workflows and the live revision of `orders` are unreadable;
+/// - the digest: what is live, the workflows and the live revision of `orders` are unreadable;
+/// - the live revision of no revision kept: what is live is unreadable, since it cannot give it, and the workflows list it as it stands, and the live revision of `orders` gives its digest, since they read its name and its digest alone;
 /// - the space's name: the spaces are unreadable;
 /// - the number: what is live and the keep are unreadable;
-/// - the workflow's name: what is live and the workflows are unreadable;
+/// - the workflow's name: what is live and the workflows are unreadable, and the live revision of `orders`, another workflow, is answered;
 /// - each of the manifests' places: what is live and the revision are unreadable;
 /// - every other call answers, and none panics.
 #[test]
@@ -104,60 +105,60 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
         (
             "not-utf-8",
             "UPDATE releases_revisions SET document = CAST(x'ff' AS TEXT);",
-            [Not, Not, Read, Read, Read],
+            [Not, Not, Read, Read, Read, Read],
         ),
         (
             "blob",
             "DROP TABLE releases_live; CREATE TABLE releases_live (space, workflow, digest);
              INSERT INTO releases_live VALUES ('shop', x'ff00', 'sha256:0101010101010101010101010101010101010101010101010101010101010101');",
-            [Not, Read, Not, Read, Read],
+            [Not, Read, Not, Read, Read, Read],
         ),
         (
             "column",
             "PRAGMA foreign_keys = OFF; DROP TABLE releases_live;
              CREATE TABLE releases_live (space TEXT NOT NULL, workflow TEXT NOT NULL, PRIMARY KEY (space, workflow)) STRICT;
              INSERT INTO releases_live VALUES ('shop', 'orders');",
-            [Not, Read, Not, Read, Read],
+            [Not, Read, Not, Not, Read, Read],
         ),
         (
             "digest",
             "PRAGMA ignore_check_constraints = ON; PRAGMA foreign_keys = OFF;
              UPDATE releases_live SET digest = 'sha256:none';",
-            [Not, Read, Not, Read, Read],
+            [Not, Read, Not, Not, Read, Read],
         ),
         (
             "live-of-none",
             "PRAGMA foreign_keys = OFF;
              UPDATE releases_live SET digest = 'sha256:2222222222222222222222222222222222222222222222222222222222222222';",
-            [Not, Read, Read, Read, Read],
+            [Not, Read, Read, Read, Read, Read],
         ),
         (
             "space",
             "INSERT INTO releases_deployments (space, number) VALUES ('Not A Space', 1);",
-            [Read, Read, Read, Not, Read],
+            [Read, Read, Read, Read, Not, Read],
         ),
         (
             "number",
             "PRAGMA ignore_check_constraints = ON;
              INSERT INTO releases_deployments (space, number) VALUES ('shop', 4294967296);",
-            [Not, Read, Read, Read, Not],
+            [Not, Read, Read, Read, Read, Not],
         ),
         (
             "workflow",
             "INSERT INTO releases_revisions VALUES ('shop', 'Orders Two!', 'sha256:2222222222222222222222222222222222222222222222222222222222222222', '{}');
              INSERT INTO releases_live VALUES ('shop', 'Orders Two!', 'sha256:2222222222222222222222222222222222222222222222222222222222222222');",
-            [Not, Read, Not, Read, Read],
+            [Not, Read, Not, Read, Read, Read],
         ),
         (
             "gap",
             "INSERT INTO releases_manifests VALUES ('shop', 'orders', 'sha256:0101010101010101010101010101010101010101010101010101010101010101', 5, '{}');",
-            [Not, Not, Read, Read, Read],
+            [Not, Not, Read, Read, Read, Read],
         ),
         (
             "first-gone",
             "INSERT INTO releases_manifests VALUES ('shop', 'orders', 'sha256:0101010101010101010101010101010101010101010101010101010101010101', 1, '{}');
              DELETE FROM releases_manifests WHERE place = 0;",
-            [Not, Not, Read, Read, Read],
+            [Not, Not, Read, Read, Read, Read],
         ),
     ];
 
@@ -202,10 +203,10 @@ fn a_column_that_is_gone_is_unreadable_each_time_it_is_asked() {
 
 /// Each call over a table that another tool dropped answers that what is kept cannot be read, and access's port that the spaces cannot be read.
 ///
-/// Scenario: on a new database, another connection drops releases' four tables, and the adapter is asked what is live, a revision, the workflows and the spaces, and to keep a deployment.
+/// Scenario: on a new database, another connection drops releases' four tables, and the adapter is asked what is live, a revision, the workflows, the live revision of `orders` and the spaces, and to keep a deployment.
 ///
 /// Expected behavior:
-/// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
+/// - each of the four reads of the port answers that what is kept cannot be read, and the keep so too;
 /// - the spaces cannot be read.
 #[test]
 fn each_call_over_a_table_that_is_gone_is_unreadable() {
@@ -227,10 +228,12 @@ fn each_call_over_a_table_that_is_gone_is_unreadable() {
             at_once(tables.live(&space)),
             at_once(tables.revisions(&space, &asked)),
             at_once(tables.workflows(&space, Some(&after), NonZeroU8::MAX)),
+            at_once(tables.live_of(&space, &after)),
             at_once(tables.spaces()),
             at_once(tables.keep(&space, &over(0, &[&made]))),
         ),
         (
+            Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
@@ -242,10 +245,10 @@ fn each_call_over_a_table_that_is_gone_is_unreadable() {
 
 /// Each call over a database whose pages past the first are damaged answers that what is kept cannot be read, and access's port that the spaces cannot be read.
 ///
-/// Scenario: a database keeps one deployment, and every connection to it is closed, so that no write-ahead log is left; every byte past its first page of 4096 bytes is overwritten with `0xff`; then an adapter is opened on it and asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
+/// Scenario: a database keeps one deployment, and every connection to it is closed, so that no write-ahead log is left; every byte past its first page of 4096 bytes is overwritten with `0xff`; then an adapter is opened on it and asked what is live, the revision kept, the workflows, the live revision of `orders` and the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
-/// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
+/// - each of the four reads of the port answers that what is kept cannot be read, and the keep so too;
 /// - the spaces cannot be read.
 #[test]
 fn each_call_over_a_damaged_page_is_unreadable() {
@@ -273,10 +276,12 @@ fn each_call_over_a_damaged_page_is_unreadable() {
             at_once(tables.live(&space)),
             at_once(tables.revisions(&space, &asked)),
             at_once(tables.workflows(&space, None, NonZeroU8::MAX)),
+            at_once(tables.live_of(&space, &made.workflow)),
             at_once(tables.spaces()),
             at_once(tables.keep(&space, &over(1, &[]))),
         ),
         (
+            Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
@@ -288,10 +293,10 @@ fn each_call_over_a_damaged_page_is_unreadable() {
 
 /// Each call over a file that is no database answers that what is kept cannot be read, and access's port that the spaces cannot be read.
 ///
-/// Scenario: an adapter keeps one deployment; another connection moves the write-ahead log into the file and empties it, so that the adapter reads the file itself; the file's first 100 bytes, its header, are overwritten with 0; then the adapter, open throughout, is asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
+/// Scenario: an adapter keeps one deployment; another connection moves the write-ahead log into the file and empties it, so that the adapter reads the file itself; the file's first 100 bytes, its header, are overwritten with 0; then the adapter, open throughout, is asked what is live, the revision kept, the workflows, the live revision of `orders` and the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
-/// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
+/// - each of the four reads of the port answers that what is kept cannot be read, and the keep so too;
 /// - the spaces cannot be read.
 #[test]
 fn each_call_over_a_file_that_is_no_database_is_unreadable() {
@@ -317,10 +322,12 @@ fn each_call_over_a_file_that_is_no_database_is_unreadable() {
             at_once(tables.live(&space)),
             at_once(tables.revisions(&space, &asked)),
             at_once(tables.workflows(&space, None, NonZeroU8::MAX)),
+            at_once(tables.live_of(&space, &made.workflow)),
             at_once(tables.spaces()),
             at_once(tables.keep(&space, &over(1, &[]))),
         ),
         (
+            Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),

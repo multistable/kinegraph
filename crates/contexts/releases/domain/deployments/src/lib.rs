@@ -7,7 +7,7 @@
 //!
 //! [`deploy`] judges what a deployment is [`Given`] by the first two stages of deployments §3, the workflows [`Stated`] by a document or by the digest of a revision [`Kept`], and refuses it with every reason of the first stage that finds one, as `releases`' refusal; or makes what passed through [`make`]. Where the texts given back for a revision kept are not the revision that they were kept as, one stated or a live one that a revision stated replaces, it makes nothing and says so apart from any refusal, as [`Unmade::KeptAstray`]: the store's fault, not the deployment's. The deployment's number and its keeping are the store's.
 //!
-//! [`Kept::revision`] reads a revision's kept texts as the [`KeptRevision`] that they are, held to its workflow and its digest and not checked: the one way in which kept texts are read. A revision stated by its digest is read so before it is checked again, what differs from a live revision that a deployment replaces is read so, and so is a revision that is asked for as it was kept; texts that it does not read are astray wherever they are read.
+//! [`Kept::revision`] reads a revision's kept texts as the [`KeptRevision`] that they are, held to its workflow and its digest and not checked: the one way in which kept texts are read. [`Kept::checked`] is the one check of a kept revision, beside the manifests that it was kept with, which a revision stated by its digest and one that a start reads both pass. A revision stated by its digest is read so before it is checked again, what differs from a live revision that a deployment replaces is read so, and so is a revision that is asked for as it was kept; texts that it does not read are astray wherever they are read.
 //!
 //! Everything here takes values and gives values: no clock, no store and no network.
 
@@ -19,7 +19,7 @@ mod make;
 mod revision;
 
 pub use deploy::{Given, Kept, Stated, Unmade, deploy};
-pub use kept_revision::KeptRevision;
+pub use kept_revision::{KeptRevision, Unchecked};
 pub use live::Live;
 pub use make::{Made, make};
 pub use revision::{NotItsDocument, Revision};
