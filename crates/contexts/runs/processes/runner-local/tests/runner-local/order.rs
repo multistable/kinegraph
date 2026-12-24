@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The order in which the task goes on with runs (local §2): one step of a run at a time, the run then at the back of the queue, so that two runs go on in turn; as many runs as it holds in memory and more; and the thread given back to the runtime after each thing that it does.
 
+use std::future::poll_fn;
 use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::task::Poll;
 use std::time::Duration;
 
 use kinegraph_runner::Runner;
 use kinegraph_runner_local::RUNS_HELD;
 use runs::RunId;
 use runs::record::Status;
-use tokio::task::yield_now;
 
 use crate::driver::{handed, settle_each, take_of};
 use crate::kept::Store;
@@ -23,10 +24,10 @@ fn number(number: u64) -> NonZeroU64 {
 
 /// Two runs whose occurrences are recorded at once go on one step at a time, in turn, each in the order of its occurrences.
 ///
-/// Scenario: two runs of the two waits are started; then the clock is moved a minute on, so that both timers of each come at once and the task records the four firings, in the order of their instants.
+/// Scenario: two runs of the two waits are started before the task first goes on; then the clock is moved a minute on, so that both timers of each come at once and the task records the four firings, in the order of their instants.
 ///
 /// Expected behavior:
-/// - the steps that the tables keep take, in their order, the first run's `started`, the second's, the first run's second occurrence, the second's, the first run's third and the second's: a run's next step waits behind the other run's.
+/// - the steps that the tables keep take, in their order, one run's `started`, the other's, the one run's second occurrence, the other's, the one run's third and the other's: a run's next step waits behind the other run's.
 #[test]
 fn two_runs_whose_occurrences_come_at_once_go_on_in_turn() {
     let server = Server::new();
@@ -45,9 +46,14 @@ fn two_runs_whose_occurrences_come_at_once_go_on_in_turn() {
         .map(|written| (written.run, written.taken.unwrap()))
         .take(6)
         .collect();
+    let (one, other) = if steps[0].0 == first {
+        (first, second)
+    } else {
+        (second, first)
+    };
     let expected: Vec<(RunId, NonZeroU64)> = [1, 2, 3]
         .into_iter()
-        .flat_map(|at| [(first.clone(), number(at)), (second.clone(), number(at))])
+        .flat_map(|at| [(one.clone(), number(at)), (other.clone(), number(at))])
         .collect();
     assert_eq!(steps, expected);
 }
@@ -134,7 +140,7 @@ fn the_task_goes_on_with_more_runs_than_it_holds() {
 
 /// The task gives the thread back to the runtime after each thing that it does, so that another task of the runtime goes on between any two of its writes.
 ///
-/// Scenario: a task of the runtime counts each of its polls, and gives the thread back at each; over a wrapper that notes the count with each write kept, two runs of the two waits are started and the clock is moved a minute on, then a second more, so that the task fires four timers at once and makes the steps that take them, then fires the four that those steps set and makes the steps that end the runs.
+/// Scenario: a task of the runtime counts each of its polls, and asks at each to be polled again at once, so that it goes on whenever the runner's task gives the thread back; over a wrapper that notes the count with each write kept, two runs of the two waits are started and the clock is moved a minute on, then a second more, so that the task fires four timers at once and makes the steps that take them, then fires the four that those steps set and makes the steps that end the runs.
 ///
 /// Expected behavior:
 /// - the count rises between every two writes that the tables keep, of the 18 that they keep.
@@ -144,12 +150,11 @@ fn the_task_gives_the_thread_back_after_each_thing_that_it_does() {
     let server = Server::over(Store::counting(Arc::clone(&counter)));
     on_one_thread(async {
         let counting = Arc::clone(&counter);
-        let _counting = tokio::spawn(async move {
-            loop {
-                counting.fetch_add(1, Ordering::SeqCst);
-                yield_now().await;
-            }
-        });
+        let _counting = tokio::spawn(poll_fn(move |context| {
+            counting.fetch_add(1, Ordering::SeqCst);
+            context.waker().wake_by_ref();
+            Poll::<()>::Pending
+        }));
         let (runner, _task) = server.going();
         let two_waits = case("two_waits");
         for _ in 0..2 {

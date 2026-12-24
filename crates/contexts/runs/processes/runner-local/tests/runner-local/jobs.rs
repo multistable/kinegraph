@@ -32,7 +32,7 @@ fn is_trace(trace: &str) -> bool {
                 .all(|digit| matches!(digit, '0'..='9' | 'a'..='f'))
             && part.chars().any(|digit| digit != '0')
     };
-    matches!(parts.as_slice(), ["00", id, parent, "00"] if hex(*id, 32) && hex(*parent, 16))
+    matches!(parts.as_slice(), ["00", id, parent, "00"] if hex(id, 32) && hex(parent, 16))
 }
 
 /// A job holds its attempt as the step that asked for it wrote it, names no connection, has its deadline `timeout_seconds` after its hand-out, and has a trace made at its hand-out, which another hand-out does not share.

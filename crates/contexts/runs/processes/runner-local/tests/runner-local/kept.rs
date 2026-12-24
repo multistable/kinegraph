@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use access::Space;
 use at_once::at_once;
-use graphs::{KindAndVersion, WorkflowName};
+use graphs::{Digest, KindAndVersion, WorkflowName};
 use kept_live_runs::{
     HandOut, KeptAttempt, KeptLiveRuns, LiveRun, NotFired, NotHandedOut, NotRead, NotSettled,
     NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers, Write,
@@ -26,7 +26,7 @@ fn held<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// An answer that the wrapper gives at a call in place of the tables', or a change that it makes to theirs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Plant {
     /// A step's refusal, with nothing of the step kept.
     Stepped(NotStepped),
@@ -42,6 +42,13 @@ pub(crate) enum Plant {
     PartsUnread(kept_runs::NotRead),
     /// A record's parts whose first part's text is a list, so that they are read as no record.
     PartsDamaged,
+    /// A record's parts in whose texts the digest `was` is written `named`, so that the record names another revision.
+    RevisionNamed {
+        /// The digest of the revision that the record names.
+        was: Digest,
+        /// The digest that it names in its place.
+        named: Digest,
+    },
     /// A run's occurrences without the start's `started`, its first.
     StartedDropped,
 }
@@ -298,6 +305,16 @@ impl KeptRuns for Store {
                     kept.map(|mut kept| {
                         if let Some(first) = kept.parts.first_mut() {
                             first.text = "[]".to_owned();
+                        }
+                        kept
+                    })
+                })
+            }),
+            Some(Plant::RevisionNamed { was, named }) => read.map(|read| {
+                read.map(|kept| {
+                    kept.map(|mut kept| {
+                        for part in &mut kept.parts {
+                            part.text = part.text.replace(was.as_str(), named.as_str());
                         }
                         kept
                     })

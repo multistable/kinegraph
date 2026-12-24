@@ -92,6 +92,9 @@ pub(crate) async fn go_on(
         let Some(reply) = reply else {
             drop(asked);
             let wake = runner.idle().await.map_err(|_| Unfinished)?;
+            if !is_live(&server.record(run)) {
+                break;
+            }
             moves += 1;
             match wake {
                 Some(wake) if moves < MOVES => server.move_to(wake),

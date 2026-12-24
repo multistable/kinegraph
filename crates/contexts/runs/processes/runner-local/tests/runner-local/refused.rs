@@ -54,8 +54,8 @@ fn a_step_refused_as_ended_drops_the_run() {
     });
     assert_eq!(wake, None);
     assert_eq!(server.store.calls("step"), 1);
-    assert!(server.store.written().is_empty());
-    assert!(jobs.is_empty());
+    assert_eq!(server.store.written(), []);
+    assert_eq!(jobs, []);
 }
 
 /// A hand-out that the store refuses is left out of the reply, and the attempt is handed out by a later `take`.

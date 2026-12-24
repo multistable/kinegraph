@@ -14,7 +14,7 @@ use crate::keeping_deployments::Keeping;
 use crate::kept::Plant;
 use crate::moved::MovedClock;
 use crate::said::{listen, said_with};
-use crate::{Server, case, deploy, on_one_thread, revision, shop};
+use crate::{Server, case, deploy, on_one_thread, revision, shop, workflow_of};
 
 /// What makes a step of the run unmade on the second server.
 #[derive(Clone, Copy, Debug)]
@@ -27,14 +27,14 @@ enum Fault {
     Unkept,
     /// The texts kept under the run's revision's digest are another workflow's.
     NotItsRevision,
-    /// The texts kept under the run's revision's digest are its document with no manifest, which this build's check refuses.
+    /// The run's record names a revision that this build's check refuses, as one that an earlier build kept: its document with no manifest.
     Refused,
     /// The run's occurrences are read without its `started`, so that the machine is handed its second occurrence first.
     Unapplied,
 }
 
 impl Fault {
-    /// Returns the words that end the server's line of the case, of a run whose revision's digest is `digest`; of a refused revision, those before the rules' names.
+    /// Returns the words that end the server's line of the case; of a refused revision, whose digest is `digest`, those before the rules' names.
     fn said(self, digest: &str) -> String {
         let said = match self {
             Self::Unreadable => "the store cannot read back what it holds of the run",
@@ -52,10 +52,17 @@ impl Fault {
     }
 }
 
+/// Returns the revision of the thin workflow whose refund fails twice as an earlier build may have kept it, which this build's check refuses: its document with no manifest.
+fn refused() -> Kept {
+    let thin = case("thin_retried");
+    crate::kept_texts::kept(&workflow_of(&thin), thin.document, &[])
+}
+
 /// Returns the server that starts over `before`'s store with `fault`, its clock where `before`'s stands.
 fn with(before: &Server, fault: Fault) -> Server {
     let deployments = Arc::new(Keeping::default());
     let thin = revision(&case("thin_retried"));
+    let was = thin.digest.clone();
     match fault {
         Fault::Unkept => {}
         Fault::NotItsRevision => {
@@ -66,13 +73,7 @@ fn with(before: &Server, fault: Fault) -> Server {
             };
             deploy(&deployments, &shop(), &[astray]);
         }
-        Fault::Refused => {
-            let refused = Kept {
-                manifests: Vec::new(),
-                ..thin
-            };
-            deploy(&deployments, &shop(), &[refused]);
-        }
+        Fault::Refused => deploy(&deployments, &shop(), &[refused()]),
         Fault::Unreadable | Fault::NotARecord | Fault::Unapplied => {
             deploy(&deployments, &shop(), &[thin]);
         }
@@ -92,14 +93,20 @@ fn with(before: &Server, fault: Fault) -> Server {
         ),
         Fault::NotARecord => server.store.plant("parts", 1, Plant::PartsDamaged),
         Fault::Unapplied => server.store.plant("occurrences", 1, Plant::StartedDropped),
-        Fault::Unkept | Fault::NotItsRevision | Fault::Refused => {}
+        Fault::Refused => {
+            let named = refused().digest;
+            server
+                .store
+                .plant("parts", 1, Plant::RevisionNamed { was, named });
+        }
+        Fault::Unkept | Fault::NotItsRevision => {}
     }
     server
 }
 
 /// A run whose step cannot be made is not stepped and none of its attempts is handed out; the server says so once, at `error`, naming the run, the space and the case and nothing that the run holds; and a server that starts again goes on with the run.
 ///
-/// Scenario: a run of the thin workflow whose refund fails twice is started, its first attempt is handed out and settled as failed, and the clock is moved two seconds on, so that its second attempt may start; a second server starts over the store with each fault in turn: the store cannot read back the run's record; the record holds a part that this build cannot read; no revision is kept under the run's revision's digest; the texts under it are another workflow's, or its document with no manifest, which this build's check refuses; or the machine is handed the run's second occurrence with no state. A worker takes from it; then a third server starts over the store with no fault, and a worker takes from it.
+/// Scenario: a run of the thin workflow whose refund fails twice is started, its first attempt is handed out and settled as failed, and the clock is moved two seconds on, so that its second attempt may start; a second server starts over the store with each fault in turn: the store cannot read back the run's record; the record holds a part that this build cannot read; no revision is kept under the run's revision's digest; the texts under it are another workflow's; the record names a revision that this build's check refuses, its document with no manifest, as one that an earlier build kept; or the machine is handed the run's second occurrence with no state. A worker takes from it; then a third server starts over the store with no fault, and a worker takes from it.
 ///
 /// Expected behavior:
 /// - the second server keeps no write of the run, and its worker is handed nothing;
@@ -140,7 +147,7 @@ fn a_run_whose_step_cannot_be_made_is_set_aside_until_a_server_starts() {
         let (level, line) = &said[0];
         assert_eq!(*level, Level::Error, "{fault:?}");
         assert!(line.contains("of the space shop"), "{fault:?}: {line}");
-        let said = fault.said(first.record(&run).run.revision.as_str());
+        let said = fault.said(refused().digest.as_str());
         match fault {
             Fault::Refused => {
                 let (_, rules) = line.split_once(&said).unwrap_or_default();
