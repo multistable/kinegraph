@@ -82,10 +82,10 @@ fn a_part_of_a_kind_that_this_build_does_not_read_is_refused_by_its_kind() {
 
 /// A part whose text does not read as its kind is refused as unreadable of its kind, a status or a phase that this build does not know among them.
 ///
-/// Scenario: the parts of a running run's record are read back, each time with one fault: the pending firing's text holds no `tag`; it is not JSON; the run's status is `paused`, which this build does not know; the pending firing's phase is `held`, which it does not know; the token's text is the list of its members, in their order, and no object.
+/// Scenario: the parts of a running run's record are read back, each time with one fault: the pending firing's text holds no `tag`; it is not JSON; the run's status is `paused`, which this build does not know; the pending firing's phase is `held`, which it does not know; the token's text is the list of its members, in their order, and no object; the token's text names `at` twice, the second time at 09:31.
 ///
 /// Expected behavior:
-/// - the firing's faults are `Unreadable` of `firings`, the status's is `Unreadable` of `run`, and the token's is `Unreadable` of `tokens`.
+/// - the firing's faults are `Unreadable` of `firings`, the status's is `Unreadable` of `run`, and each of the token's is `Unreadable` of `tokens`.
 #[test]
 fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
     let mut not_json = record().parts();
@@ -101,6 +101,9 @@ fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
         2
     ])
     .to_string();
+    let mut twice = record().parts();
+    twice[3].text.pop();
+    twice[3].text.push_str(r#","at":"2026-12-22T09:31:00Z"}"#);
     let faults = [
         edited(1, |firing| {
             firing.remove("tag");
@@ -113,6 +116,7 @@ fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
             firing.insert("phase".to_owned(), json!("held"));
         }),
         listed,
+        twice,
     ];
 
     assert_eq!(
@@ -122,6 +126,7 @@ fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
             Err(NotARecord::Unreadable(PartKind::FIRINGS)),
             Err(NotARecord::Unreadable(PartKind::RUN)),
             Err(NotARecord::Unreadable(PartKind::FIRINGS)),
+            Err(NotARecord::Unreadable(PartKind::TOKENS)),
             Err(NotARecord::Unreadable(PartKind::TOKENS)),
         ]
     );
@@ -294,4 +299,34 @@ fn a_part_named_otherwise_than_its_text_is_misplaced() {
     parts[0].name = "run".to_owned();
 
     assert_eq!(read(&parts), Err(NotARecord::Misplaced(PartKind::RUN)));
+}
+
+/// A part kept under a `changed` that is not its text's is misplaced: the two are one number, said twice.
+///
+/// Scenario: the parts of a running run's record are read back with the token kept as changed at 1, where its text says 2: a number below the record's, so that only the two numbers differ.
+///
+/// Expected behavior:
+/// - it is `Misplaced` of `tokens`.
+#[test]
+fn a_part_kept_under_another_changed_than_its_text_s_is_misplaced() {
+    let mut parts = record().parts();
+    parts[3].changed = NonZeroU64::MIN;
+
+    assert_eq!(read(&parts), Err(NotARecord::Misplaced(PartKind::TOKENS)));
+}
+
+/// A part that changed after the record's number is misplaced: a record's number is that of the last write that changed it (record §1).
+///
+/// Scenario: the parts of a running run's record, numbered 3, are read back with the token changed at 4, in its text and as it is kept.
+///
+/// Expected behavior:
+/// - it is `Misplaced` of `tokens`.
+#[test]
+fn a_part_that_changed_after_the_record_s_number_is_misplaced() {
+    let mut parts = edited(3, |token| {
+        token.insert("changed".to_owned(), json!(4));
+    });
+    parts[3].changed = NonZeroU64::new(4).unwrap();
+
+    assert_eq!(read(&parts), Err(NotARecord::Misplaced(PartKind::TOKENS)));
 }

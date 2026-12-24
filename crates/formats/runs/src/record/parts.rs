@@ -12,9 +12,9 @@ use std::num::NonZeroU64;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
 
 use super::{Firing, Record, Run, Status, Token};
+use crate::calls::one_object;
 
 /// The kind of a record's part: the name of the list in which `read` writes it (API §7.1), or `run` for the run's own fields.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -119,11 +119,11 @@ impl Record {
 }
 
 impl Record {
-    /// Returns the record numbered `number` whose parts are `parts`, the parts of one record as a store keeps them, in any order: its firings and its tokens stand in the order of their places, and a member of a part's text that no case holds is read past. Each part is held to the name and the place under which [`Record::parts`] writes what was read from its text; parts that are left out and leave no gap, such as a firing or the last tokens, read as a smaller record.
+    /// Returns the record numbered `number` whose parts are `parts`, the parts of one record as a store keeps them, in any order: its firings and its tokens stand in the order of their places, and a member of a part's text that no case holds is read past. Each part is held to what [`Record::parts`] writes of it beside its text, from what was read from the text: its name, its place and its `changed`. What it cannot tell: parts that are left out and leave no gap, such as a firing or the last tokens, read as a smaller record; and a part of another run's record that stands where its own text says reads as a part of this one, since a part names no run.
     ///
     /// # Errors
     ///
-    /// [`NotARecord::UnknownKind`] of a part of a kind that this build does not read, [`NotARecord::Unreadable`] of a part whose text does not read as its kind, [`NotARecord::Misplaced`] of a part that does not stand where its text is written, and [`NotARecord::NotOneRun`] where no part is of the run's own fields, or more than one. Where the parts hold more than one fault, which is named is not stated.
+    /// [`NotARecord::UnknownKind`], [`NotARecord::Unreadable`], [`NotARecord::Misplaced`] and [`NotARecord::NotOneRun`], each where its own doc says. Where the parts hold more than one fault, which is named is not stated.
     pub fn from_parts(number: NonZeroU64, parts: &[PartText]) -> Result<Self, NotARecord> {
         let mut ordered: Vec<&PartText> = parts.iter().collect();
         ordered.sort_by(|one, other| one.order().cmp(&other.order()));
@@ -153,6 +153,9 @@ impl Record {
         {
             return Err(NotARecord::Misplaced(twice.kind.clone()));
         }
+        if let Some(later) = ordered.iter().find(|part| part.changed > number) {
+            return Err(NotARecord::Misplaced(later.kind.clone()));
+        }
         let record = Self {
             number,
             run: run.ok_or(NotARecord::NotOneRun)?,
@@ -164,8 +167,8 @@ impl Record {
             let given = (of.iter()).filter(|part| part.kind == *kind);
             let made = (written.iter()).filter(|part| part.kind == *kind);
             given
-                .map(|part| (&part.name, &part.place))
-                .eq(made.map(|part| (&part.name, &part.place)))
+                .map(|part| (&part.name, &part.place, part.changed))
+                .eq(made.map(|part| (&part.name, &part.place, part.changed)))
         };
         match [PartKind::RUN, PartKind::FIRINGS, PartKind::TOKENS]
             .into_iter()
@@ -182,19 +185,19 @@ impl Record {
 pub enum NotARecord {
     /// A part of a kind that this build does not read: of a kind that a later build writes, or of one that this build names and no type of it holds.
     UnknownKind(PartKind),
-    /// A part whose text does not read as a part of its kind: no JSON object, a member of the wrong form, a status or a phase that this build does not know, or a run past `pending` with no edition, which it holds from its first step (record §2.1). Within the object, a member is read as the crate's head says that a reader which serde derives here reads one.
+    /// A part whose text is no JSON object or does not read as its kind's type, a status or a phase that this build does not know among them; and a run past `pending` with no edition, which it holds from its first step (record §2.1). Within the object, a member is read as the crate's head says that a reader which serde derives here reads one, and a firing's work as its reader beside [`Firing`] says.
     Unreadable(PartKind),
-    /// A part whose name or place is not the one that its text is written under, or two parts of a kind at one place.
+    /// A part that is not kept as [`Record::parts`] writes it beside its text, by its name, its place or its `changed`; a part that changed after the record's number, which is that of the last write that changed the record (record §1); or two parts of a kind at one place.
     Misplaced(PartKind),
     /// No part of the run's own fields, or more than one.
     NotOneRun,
 }
 
-/// Returns the text of `part` read as a part of its kind: as one JSON object, then as the kind's type; or [`NotARecord::Unreadable`] of its kind.
+/// Returns the text of `part` read as a part of its kind: judged one JSON object by [`one_object`], then read as the kind's type from the text itself; or [`NotARecord::Unreadable`] of its kind.
 fn read<T: DeserializeOwned>(part: &PartText) -> Result<T, NotARecord> {
-    let unreadable = |_| NotARecord::Unreadable(part.kind.clone());
-    let object: Map<String, Value> = serde_json::from_str(&part.text).map_err(unreadable)?;
-    serde_json::from_value(Value::Object(object)).map_err(unreadable)
+    let unreadable = NotARecord::Unreadable(part.kind.clone());
+    let object = one_object(&part.text).map_err(|_| unreadable.clone())?;
+    serde_json::from_str(object.get()).map_err(|_| unreadable)
 }
 
 impl RecordWrite {
