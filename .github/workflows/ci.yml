@@ -530,7 +530,7 @@ jobs:
             exit 1
           fi
           # A list given by `--set` is given whole: the first credential alone again.
-          helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set replicas=1 --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --wait --timeout 90s
+          helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reset-then-reuse-values --set replicas=1 --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --wait --timeout 90s
           kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
           jq --raw-output --arg image "$IMAGE@$DIGEST" --from-file charts/kinegraph/ci/pod.jq "$RUNNER_TEMP/pods" > "$RUNNER_TEMP/wrong"
           if [ -s "$RUNNER_TEMP/wrong" ]; then
@@ -543,18 +543,20 @@ jobs:
         id: reinstall
         run: |
           helm get values kinegraph --namespace kinegraph --output yaml > "$RUNNER_TEMP/values.yaml"
-          helm uninstall kinegraph --namespace kinegraph --wait --cascade foreground --timeout 90s
+          helm uninstall kinegraph --namespace kinegraph
+          kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
           kubectl get persistentvolumeclaim kinegraph --namespace kinegraph
           kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
           left=$(jq '.items | length' "$RUNNER_TEMP/pods")
           if [ "$left" != 0 ]; then
-            echo "$left pods of the release were there once the uninstall had returned, and not 0"
+            echo "$left pods of the release were there once the uninstall and the wait for its pod had returned, and not 0"
             exit 1
           fi
           helm install kinegraph charts/kinegraph --namespace kinegraph --values "$RUNNER_TEMP/values.yaml" --wait --timeout 90s
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
           jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
-          helm uninstall kinegraph --namespace kinegraph --wait --cascade foreground --timeout 90s
+          helm uninstall kinegraph --namespace kinegraph
+          kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
           kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph --wait --timeout 90s
       - name: Say what to read
         if: failure()
@@ -576,8 +578,8 @@ jobs:
           made: Its last lines are what `migrate` printed on the first start. A `found` there means that the claim was not empty. Nothing at all means that `kubectl logs` found no pod or no container `migrate`: its error stands above jq's. A refused `migrate` turns the step `chart` red, not this one.
           restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw (its type, the pod, its phase, and whether it is being deleted), or that the pod before the rollout was not deleted within 90 seconds, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
           upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw, or that the pod before the rollout was not deleted within 90 seconds, or what `migrate` printed in the new pod.
-          copy: Its last lines say how many pods of the release were there once the upgrade to 0 had stopped the server and `kubectl wait` had waited for its pod, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
-          reinstall: Its last lines say that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`, or how many pods of the release were there once the uninstall had returned, or what `migrate` printed after the install.
+          copy: Its last lines say that `kubectl wait` timed out on the pod that the upgrade to 0 stopped, or how many pods of the release were there once the wait had returned, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
+          reinstall: Its last lines say that `kubectl wait` timed out on the pod that an uninstall stopped, or that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`, or how many pods of the release were there once the uninstall and the wait had returned, or what `migrate` printed after the install.
           READ
       - name: Say what the cluster saw
         if: failure()

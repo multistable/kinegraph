@@ -31,7 +31,8 @@ spec:
       enableServiceLinks: false
       # With the containers' own below, the `restricted` profile's, as the image's
       # user 65532. The store's volume is given the group 65532, which may write it,
-      # where its owner is not that already.
+      # where its root folder does not have that group and the permissions that
+      # Kubernetes expects of it (`OnRootMismatch`).
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532

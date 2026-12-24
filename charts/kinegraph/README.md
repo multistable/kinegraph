@@ -31,22 +31,25 @@ Where `migrate` is refused, the pod does not start. Kubernetes runs `migrate` ag
 **The volume outlives the release.** An uninstall leaves the claim `kinegraph`, and `helm install` of the same name finds the store on it. Uninstall with:
 
 ```sh
-helm uninstall kinegraph --namespace kinegraph --wait --cascade foreground --timeout 90s
+helm uninstall kinegraph --namespace kinegraph
+kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
 ```
 
-It returns once the pod is gone: without `--cascade foreground`, Helm deletes in the background, and returns while the server still stops. Install the same name again only once that line has returned, so that the next server does not start beside the one that stops. To remove the store, remove the claim:
+The first line does not wait for the server to stop, and the second waits until its pod is gone. Install the same name again only once the second has returned, so that the next server does not start beside the one that stops. To remove the store, remove the claim:
 
 ```sh
 kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph
 ```
 
-**Before an upgrade, copy the store.** No upgrade moves a store back (versions §5), and the program does not copy a store while it runs. So stop the server by an upgrade that gives `replicas` as 0, and wait until its pod is gone, since Helm's `--wait` does not wait for a pod that is stopping. Then copy the volume by your storage's own means, and upgrade with `replicas` at 1 again and what changes:
+**Before an upgrade, copy the store.** No upgrade moves a store back (versions §5), and the program does not copy a store while it runs. So stop the server by an upgrade that gives `replicas` as 0, with the chart that the release runs now, and wait until its pod is gone, as the second line does. Then copy the volume by your storage's own means, and upgrade with the new chart, with `replicas` at 1 again and what changes:
 
 ```sh
-helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set replicas=0 --wait --timeout 90s
+helm upgrade kinegraph <the chart that runs now> --namespace kinegraph --reuse-values --set replicas=0 --wait --timeout 90s
 kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
-helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set replicas=1 --set image.digest=sha256:<digest> --wait --timeout 90s
+helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reset-then-reuse-values --set replicas=1 --set image.digest=sha256:<digest> --wait --timeout 90s
 ```
+
+`--reuse-values` keeps the values that the release ran with, the chart's own among them, so it is right only with the chart that runs. `--reset-then-reuse-values` takes the new chart's values and lays the release's own over them.
 
 The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efbd6d0225760ed756fecdb49b23`, cut to what the program has today.
 
@@ -107,5 +110,5 @@ In CI, the job `cluster` installs the chart in a new cluster, whose namespace re
 1. the first install, on an empty volume: `migrate` printed no `found`;
 2. the server started again by a rollout: `ci/rollout.jq` holds, of every pod that Kubernetes reported while it ran, that two that could run a server were never there at once: a pod counts from its first event until it is deleted or each of its containers has ended, and one that is being deleted and still runs counts; the new pod is held to `ci/pod.jq` once more, and `migrate` found the version that the first start left;
 3. an upgrade with another list of credentials, which starts a new pod: `ci/rollout.jq` holds the same of it, and `migrate` found the same version;
-4. the three lines of "Before an upgrade, copy the store", with another list of credentials in place of another image: after the first, no pod of the release is there; the last starts a pod that `ci/pod.jq` passes, and its `migrate` found the same version;
-5. an uninstall: the claim is still there, and no pod of the release; an install of the same name: `migrate` found the same version. The job then removes the claim.
+4. the three lines of "Before an upgrade, copy the store", with another list of credentials in place of another image: after the first two, the upgrade to 0 and the wait, no pod of the release is there; the last starts a pod that `ci/pod.jq` passes, and its `migrate` found the same version;
+5. an uninstall and the wait for its pod: the claim is still there, and no pod of the release; an install of the same name: `migrate` found the same version. The job then removes the claim.
