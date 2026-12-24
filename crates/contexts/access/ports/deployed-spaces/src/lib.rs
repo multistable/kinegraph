@@ -19,9 +19,9 @@ pub trait DeployedSpaces {
 /// Why the spaces are not known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotRead {
-    /// What keeps the deployments did not serve the call. Asking again may be answered.
+    /// What keeps the deployments did not serve the call, for any cause but the one that [`NotRead::Unreadable`] names: it did not answer, it answered that it cannot for now, or it failed the call. Nothing is known of what it holds, and asking again may be answered.
     Unavailable,
-    /// What keeps the deployments answered, and what it holds of the spaces cannot be read back as it was kept. Asking again is answered the same until what it holds is mended.
+    /// What keeps the deployments answered, and what it holds of the spaces cannot be read back as it was kept: a kept value, or its own structure, such as a table that is gone or a damaged page. Asking again is answered the same until what it holds is mended.
     Unreadable,
 }
 
