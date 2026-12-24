@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The wall's clock (local §2, §6): [`Clock`], which runs reads for the instant of a start and of each occurrence and waits on for an instant to come, and the suite that each clock's tests run, [`suite`], by a [`Driver`] of their own, held to two clauses.
+//! [`Clock`], through which runs reads the server's clock (local §2, §6) for the instant of a start and of each occurrence and waits on it for an instant to come, and the suite that each clock's tests run, [`suite`], by a [`Driver`] of their own, held to two clauses. The suite calls *the wall* what the server's clock shows as its driver reads it from outside the clock that it judges.
 //!
 //! [`Clause::Now`] bites for a clock that reads the wall alone: for a clock that a test moves, the wall is where the test moved it, so the clause holds of it by its making. [`Clause::Until`] bites for both.
 
@@ -12,12 +12,12 @@ use std::time::Duration;
 
 use runs::Instant;
 
-/// The wall's clock, which runs reads for the instant of a start and of each occurrence (local §2), and waits on for an instant to come (local §2, §6): one value, which the host gives; a test gives a clock that it moves.
+/// That through which runs reads the server's clock for the instant of a start and of each occurrence (local §2), and waits on it for an instant to come (local §2, §6): one value, which the host gives; a test gives a clock that it moves.
 pub trait Clock {
-    /// Returns the wall's instant now, an instant as types §2.6 writes one. It is the wall's, and no count from the program's start, so the time while no server ran counts (local §6); it may go back, as the wall may.
+    /// Returns the instant that the server's clock shows now, an instant as types §2.6 writes one. It is a date and a time of day, and no count from the program's start, so the time while no server ran counts (local §6); it may go back, as a server's clock may.
     fn now(&self) -> Instant;
 
-    /// Returns a future that ends once [`Clock::now`] has reached `at`, never before it: on its first poll where `at` has come, and otherwise at an instant at or after `at`, as late as the implementer says. Its caller reads `now` again once it ends, since the wall may go back.
+    /// Returns a future that ends once [`Clock::now`] has reached `at`, never before it: on its first poll where `at` has come, and otherwise at an instant at or after `at`, as late as the implementer says. Its caller reads `now` again once it ends, since the clock may go back.
     fn until(&self, at: Instant) -> impl Future<Output = ()> + Send;
 }
 
@@ -60,7 +60,7 @@ const FAR: Duration = Duration::from_hours(1);
 
 /// Holds the driver's clock to [`Clause::Now`] and then to [`Clause::Until`], and returns the first clause that it breaks. Each poll that the suite makes of the two waits that it holds open is made with a waker of its own, which records that it was woken; the wall that the suite judges a poll by is the driver's, read after the poll. A wait need not be pending at a poll, since a right clock on a host that stalls may end it with the wall past its instant.
 ///
-/// The suite polls the wait of an instant one second on once, and asks then for a wait of an instant an hour on and polls it; polls the first once more once the driver has let the clock come to half of that second, and asks then for a wait of the driver's first read of the wall, which is past; polls the first again once the driver has let the clock come to the last instant before its own, and then the wait of an hour on, so that the last poll before the clock comes to the first wait's instant is of the other wait; and polls the wait of an hour on again once the driver has let the clock come there. It then awaits the first wait's wake, where it has not ended, and polls it. The first wait is polled at once and at the half second, though over a clock that the test moves its poll at the last instant before its own refuses whatever those two would: under a wall that passes on its own, that poll comes with the wall at or past the instant, so it lets any end pass, and those two are what refuse an early end there. It does not refuse a wait that sleeps once for longer than its second and reads the wall no more.
+/// The suite asks first for a wait of the clock's own `now`, which ends on its first poll; then asks for a wait of an instant one second on and polls it once, and asks then for a wait of an instant an hour on and polls it; polls the wait of one second on once more once the driver has let the clock come to half of that second, and asks then for a wait of the driver's first read of the wall, which is past; polls the wait of one second on again once the driver has let the clock come to the last instant before that wait's own, and then the wait of an hour on, so that the last poll before the clock comes to the instant of the wait of one second on is of the other wait; and polls the wait of an hour on again once the driver has let the clock come there. It then awaits the wake of the wait of one second on, where it has not ended, and polls it. The wait of one second on is polled at once and at the half second, though over a clock that the test moves its poll at the last instant before that wait's own refuses whatever those two would: under a wall that passes on its own, that poll comes with the wall at or past the instant, so it lets any end pass, and those two are what refuse an early end there. It does not refuse a wait that sleeps once for longer than its second and reads the wall no more.
 ///
 /// # Errors
 ///

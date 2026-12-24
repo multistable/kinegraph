@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::attempts::{whole, whole_refused};
 use crate::findings::{Findings, Object, Refused};
-use crate::forms::{self, Form, NO_EXPRESSION, form, grouped, guard, optional, path_text};
+use crate::forms::{self, grouped, guard, optional, path_text};
 use crate::graph::{Case, Choice, DurationSeconds, Mode, Shape, Transform, Trigger, Wait};
 use crate::read::{self, Reading, Schema};
 
@@ -368,20 +368,12 @@ fn wait(
     }
     let duration = duration?;
     let at = at.key("duration_seconds");
-    let seconds = match form(duration) {
-        Form::Expression => {
-            let text = duration.get("$expr").and_then(Value::as_str)?;
-            let expression = forms::expression(findings, &at, text).ok()?;
-            return until
-                .is_none()
-                .then_some(DurationSeconds::Expression(expression));
-        }
-        Form::NoExpression => {
-            findings.add(at, Rule::WrongForm, NO_EXPRESSION.to_owned());
-            return None;
-        }
-        Form::Literal => whole(duration, LEAST_WAIT_SECONDS, MOST_WAIT_SECONDS),
-    };
+    if let Some(expression) = forms::expression_of(findings, &at, duration).ok()? {
+        return until
+            .is_none()
+            .then_some(DurationSeconds::Expression(expression));
+    }
+    let seconds = whole(duration, LEAST_WAIT_SECONDS, MOST_WAIT_SECONDS);
     let Some(seconds) = seconds else {
         let meant = duration.as_str().and_then(path_text);
         let rule = if meant.is_some() {

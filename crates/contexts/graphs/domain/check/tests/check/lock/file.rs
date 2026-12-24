@@ -46,8 +46,9 @@ fn a_lock_file_holds_each_manifest_by_its_kind_and_version_in_any_order() {
 /// A lock file is an object of `lock`, the number 1, and `kinds`, a list of manifests, and of
 /// no other field.
 ///
-/// Scenario: a lock file that is a list; one with a field `x`; one whose `lock` is 2, `1.0`, or
-/// left out; one whose `kinds` is left out or an object; and one whose first manifest is a text.
+/// Scenario: a lock file that is a list; one with a field `x`; one whose `lock` is 2, `"1"`,
+/// `1.0`, or left out; one whose `kinds` is left out or an object; and one whose first
+/// manifest is a text.
 ///
 /// Expected behavior:
 /// - each is refused with its one finding, at the value or field that is wrong, or at the lock
@@ -63,10 +64,12 @@ fn a_lock_file_is_an_object_of_lock_1_and_a_list_of_kinds() {
         [found("/x", Rule::FieldNotTaken, message)]
     );
     let message = "This format is at version 1, and the lock file states another.";
-    assert_eq!(
-        refused_with("/lock", Some(json!(2))),
-        [found("/lock", Rule::WrongFormatVersion, message)]
-    );
+    for version in [json!(2), json!("1")] {
+        assert_eq!(
+            refused_with("/lock", Some(version)),
+            [found("/lock", Rule::WrongFormatVersion, message)]
+        );
+    }
     assert!(taken_with("/lock", Some(json!(1.0))));
     let message = "A lock file states \"lock\", and this one does not.";
     assert_eq!(

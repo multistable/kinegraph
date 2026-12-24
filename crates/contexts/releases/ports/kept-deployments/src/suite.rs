@@ -48,8 +48,8 @@ pub enum Broken {
     Unavailable(Clause),
     /// It answered that what it keeps cannot be read, though the suite kept only what can be.
     Unreadable(Clause),
-    /// It answered otherwise than the clause says; or a text of the suite's own is no workflow's name, which the suite finds before it asks the adapter anything by that text.
-    Answered(Clause),
+    /// What it gave is not equal to what the clause says, each text byte for byte; or a text of the suite's own is no workflow's name, which the suite finds before it asks the adapter anything by that text.
+    Unequal(Clause),
 }
 
 /// Holds an adapter to each clause of the port, in order, and returns why it does not pass at the first clause where it does not: how the adapter breaks it, or that the suite cannot make a workflow's name of its own there.
@@ -58,14 +58,14 @@ pub enum Broken {
 ///
 /// # Errors
 ///
-/// Returns [`Broken`] at the first clause that the adapter breaks, or at the first whose workflows' names the suite cannot make. The suite makes its own workflows' names from texts by [`WorkflowName::written`]: were one of those texts no workflow's name, it would return [`Broken::Answered`] at the first clause that holds the name.
+/// Returns [`Broken`] at the first clause that the adapter breaks, or at the first whose workflows' names the suite cannot make. The suite makes its own workflows' names from texts by [`WorkflowName::written`]: were one of those texts no workflow's name, it would return [`Broken::Unequal`] at the first clause that holds the name.
 pub async fn suite(
     adapter: &impl KeptDeployments,
     space: &Space,
     other: &Space,
 ) -> Result<(), Broken> {
     let Some(kept) = Revisions::new() else {
-        return Err(Broken::Answered(Clause::Empty));
+        return Err(Broken::Unequal(Clause::Empty));
     };
     empty(adapter, space, &kept, Clause::Empty).await?;
     numbered(adapter, space, &kept).await?;
@@ -252,7 +252,7 @@ async fn workflows(
     ];
     for (after, limit, expected) in lists {
         let after = (after.map(WorkflowName::written))
-            .map(|name| name.ok_or(Broken::Answered(Clause::Workflows)))
+            .map(|name| name.ok_or(Broken::Unequal(Clause::Workflows)))
             .transpose()?;
         let listed = read(
             adapter.workflows(space, after.as_ref(), limit).await,
@@ -321,7 +321,7 @@ async fn live_of(
         (other, "orders"),
         (other, "refunds"),
     ] {
-        let name = WorkflowName::written(name).ok_or(Broken::Answered(clause))?;
+        let name = WorkflowName::written(name).ok_or(Broken::Unequal(clause))?;
         elsewhere.push(read(adapter.live_of(in_space, &name).await, clause)?);
     }
     same(
@@ -357,7 +357,7 @@ fn same<T: PartialEq>(read: &T, expected: &T, clause: Clause) -> Result<(), Brok
     if read == expected {
         Ok(())
     } else {
-        Err(Broken::Answered(clause))
+        Err(Broken::Unequal(clause))
     }
 }
 

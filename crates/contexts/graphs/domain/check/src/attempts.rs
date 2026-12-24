@@ -112,9 +112,9 @@ pub(crate) fn whole(value: &Value, least: u32, most: u32) -> Option<u32> {
 }
 
 /// Returns the rule of `value`, which a field of whole numbers within bounds refuses: out of its
-/// bounds where it is a whole number, and of another form where it is none. It tests the
-/// fraction itself, since a number of no fraction past 64 bits, of which [`whole_number`] gives
-/// none, is still an integer (types §2.6), and so outside its bounds.
+/// bounds where it is a number of no fraction, an integer (types §2.6), and of another form
+/// where it is anything else. It tests the fraction itself, since [`whole_number`] gives none
+/// past 64 bits, where a number of no fraction is still an integer, and so outside its bounds.
 pub(crate) fn whole_refused(value: &Value) -> Rule {
     let whole = value.as_f64().is_some_and(|number| number.fract() == 0.0);
     if whole {
