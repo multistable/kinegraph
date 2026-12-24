@@ -30,11 +30,7 @@ pub(super) async fn ready<A: KeptRuns + KeptLiveRuns>(
     }
     let worker = Some(&made.worker);
     let (hand_out, record) = built(retried.hand_out("refund", worker, first), clause)?;
-    answers(
-        adapter.hand_out(space, &retried.run, &hand_out).await,
-        &Ok(()),
-        clause,
-    )?;
+    answers(adapter.hand_out(space, &hand_out).await, &Ok(()), clause)?;
     retried.handed_out(record);
     settles(adapter, &mut retried, ("refund", &made.busy), third, clause).await?;
     stepped(adapter, &mut retried, clause).await?;

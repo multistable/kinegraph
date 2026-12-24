@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the local runner keeps of each live run in its store, beside what [`KeptRuns`](kept_runs::KeptRuns) keeps of every run (local §1): the run's occurrences, each with its instant, and each attempt and each timer that is open; and the two writes of the run's record that this runner alone makes, a step's and a hand-out's (local §3, §4; record §1).
 //!
-//! Every write of a live run's record that the local runner makes is a [`NextWrite`], made from the record numbered `from`: its number is `from` and it holds no part, or its number is `from + 1` and every part that it holds was changed at that number. [`NextWrite::after`] and [`HandOut::new`] alone make one, so an adapter reads what it is handed and never holds whether it is the next. The store keeps a call that carries one whole only where it still holds the record numbered `from`, and otherwise keeps nothing of it: not the record, not the taking of an occurrence, not a command's write and not a mark ([`NotStepped::Moved`], [`NotHandedOut::Moved`]). So a write that arrives late is refused here, where [`KeptRuns::write`](kept_runs::KeptRuns::write) answers it as made; on every write that the law lets through the two agree, since each part that it carries was changed after every part that the store holds.
+//! Every write of a live run's record that the local runner makes is a [`NextWrite`], made from two records of one run, the one before and the one after, and naming that run: its number is the first's, `from`, and it holds no part, or its number is `from + 1` and it holds a part, and every part that it holds was changed at that number. [`NextWrite::after`] makes one; a step's write, [`StepWrite::new`], holds one and only attempts of its run; and [`HandOut::new`] makes a hand-out's from the record before it, by the machine's own function, so that its attempt, its instant and its write are one. An adapter reads what it is handed, takes the run from the write, and never holds whether the write is the next or of that run. The store keeps a call that carries one whole only where it still holds the record numbered `from`, and otherwise keeps nothing of it: not the record, not the taking of an occurrence, not a command's write and not a mark ([`NotStepped::Moved`], [`NotHandedOut::Moved`]). So a write that arrives late is refused here, where [`KeptRuns::write`](kept_runs::KeptRuns::write) answers it as made; on every write that the law lets through the two agree, since each part that it carries was changed after every part that the store holds.
 //!
 //! The store reads no clock: every instant is its caller's, read as the run's order reaches the call. It numbers a run's occurrences in the order in which it records them, never by their instants, with no gap and no repeat, also where two recordings of one run meet; the start's `started` is occurrence 1, at the instant at which the start was taken, which `KeptRuns` keeps. A runner starts from the record that the start wrote ([`record_at_start`](machine::record_at_start)), never from none: the run's first step is a write after record 1. The local runner makes no [`KeptRuns::write`](kept_runs::KeptRuns::write) of a live run: its writes are [`KeptLiveRuns::step`] and [`KeptLiveRuns::hand_out`]. [`KeptLiveRuns::live`] and [`KeptLiveRuns::timers`] have no bound in this build, since no page gives one; [`KeptLiveRuns::ready_attempts`] gives at most a take's [`MaxJobs`]. A call that names a run that the space does not keep answers by its own refusal: a step [`NotStepped::NotNext`], a settlement [`NotSettled::Unknown`], a timer's firing [`NotFired::NotSet`], and a hand-out [`NotHandedOut::NotReady`]. A call judges first whether the space keeps the run and then whether a write ended it: a run that ended answers the call's `Ended`, whatever else the call would be refused for, which the suite's clauses `Empty` and `Ended` hold. Where this port's rows and the record's number both refuse a call, an adapter may answer either refusal: the suite arranges no such call.
 //!
@@ -32,15 +32,14 @@ pub trait KeptLiveRuns {
         run: &RunId,
     ) -> impl Future<Output = Result<Occurrences, NotRead>> + Send;
 
-    /// Makes one step of the run `run` of `space` whole, or nothing of it (local §3, J1): takes the occurrence `step.taken`, carries out each write of `step.writes` in their order, and writes the run's record by `step.record`. Where the record's write ends the run, the run is ended, the start's `started` is taken away with its instant, and its occurrences, its timers and the text of each of its attempts are removed; each attempt's key and its marks stay while the record is kept (local §5).
+    /// Makes one step of the run of `space` that `step.record()` names whole, or nothing of it (local §3, J1): takes the occurrence `step.taken()`, carries out each write of `step.writes()` in their order, and writes the run's record by `step.record()`. Where the record's write ends the run, the run is ended, the start's `started` is taken away with its instant, and its occurrences, its timers and the text of each of its attempts are removed; each attempt's key and its marks stay while the record is kept (local §5).
     ///
     /// # Errors
     ///
-    /// In this order: [`NotStepped::Ended`] where the run has ended; [`NotStepped::NotNext`] where `step.taken` is not the number after the last that was taken, or no occurrence of it is recorded, a run that the space does not keep among them; [`NotStepped::Moved`] where the store does not hold the record numbered `step.record`'s `from`; and [`NotStepped::Unavailable`] and [`NotStepped::Unreadable`]. In each, nothing of the step is kept.
+    /// In this order: [`NotStepped::Ended`] where the run has ended; [`NotStepped::NotNext`] where `step.taken()` is not the number after the last that was taken, or no occurrence of it is recorded, a run that the space does not keep among them; [`NotStepped::Moved`] where the store does not hold the record that `step.record()` was made from; and [`NotStepped::Unavailable`] and [`NotStepped::Unreadable`]. In each, nothing of the step is kept.
     fn step(
         &self,
         space: &Space,
-        run: &RunId,
         step: &StepWrite,
     ) -> impl Future<Output = Result<(), NotStepped>> + Send;
 
@@ -90,15 +89,14 @@ pub trait KeptLiveRuns {
         key: &AttemptKey,
     ) -> impl Future<Output = Result<Option<KeptAttempt>, NotRead>> + Send;
 
-    /// Hands out the attempt `hand_out.attempt()` of the run `run` of `space` at `hand_out.at()`, and writes the run's record by `hand_out.record()`, in one transaction, before the reply leaves (local §4, worker §4). The worker that it was handed out to, where it was handed out to one, is in the record's write alone, in the attempt's part (record §2.3): no call of this port reads it back. One call hands out one attempt.
+    /// Hands out the attempt `hand_out.attempt()` of the run of `space` that `hand_out.record()` names, at `hand_out.at()`, and writes the run's record by `hand_out.record()`, in one transaction, before the reply leaves (local §4, worker §4). The worker that it was handed out to, where it was handed out to one, is in the record's write alone, in the attempt's part (record §2.3): no call of this port reads it back. One call hands out one attempt.
     ///
     /// # Errors
     ///
-    /// In this order: [`NotHandedOut::Ended`] where the run has ended; [`NotHandedOut::NotReady`] where the attempt was handed out already or has ended, or the run holds no such attempt, a run that the space does not keep among them (worker §4: an attempt is handed out at most once); [`NotHandedOut::Moved`] where the store does not hold the record numbered `hand_out.record()`'s `from`; and [`NotHandedOut::Unavailable`] and [`NotHandedOut::Unreadable`]. In each, nothing of the hand-out is kept.
+    /// In this order: [`NotHandedOut::Ended`] where the run has ended; [`NotHandedOut::NotReady`] where the attempt was handed out already or has ended, or the run holds no such attempt, a run that the space does not keep among them (worker §4: an attempt is handed out at most once); [`NotHandedOut::Moved`] where the store does not hold the record that `hand_out.record()` was made from; and [`NotHandedOut::Unavailable`] and [`NotHandedOut::Unreadable`]. In each, nothing of the hand-out is kept.
     fn hand_out(
         &self,
         space: &Space,
-        run: &RunId,
         hand_out: &HandOut,
     ) -> impl Future<Output = Result<(), NotHandedOut>> + Send;
 }
@@ -244,7 +242,7 @@ pub enum NotFired {
 pub enum NotHandedOut {
     /// The run has ended.
     Ended,
-    /// The attempt was handed out already, or has ended, or the run holds no such attempt.
+    /// The attempt was handed out already, or has ended, or the run holds no such attempt. Since [`HandOut::new`] makes no hand-out of an attempt that its record says was handed out, "handed out already" is reached alone only from a store whose rows and record disagree.
     NotReady,
     /// The store does not hold the record that the hand-out's write was made from.
     Moved,

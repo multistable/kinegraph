@@ -8,9 +8,7 @@ use access::Space;
 use check::Graph;
 use graphs::Name;
 use kept_runs::KeptStart;
-use machine::{
-    Seen, apply, judge_start, record_after, record_at_start, record_handed_out, root_tag, timer_key,
-};
+use machine::{Seen, apply, judge_start, record_after, record_at_start, root_tag, timer_key};
 use runs::record::{PartText, Record, RecordWrite, Worker};
 use runs::{
     Attempt, AttemptKey, Command, Error, Failure, Instant, Labels, Occurrence, RunId, Settled,
@@ -249,12 +247,8 @@ impl<'a> Walk<'a> {
             &step,
             &self.seen,
         );
-        let record = self.next_write(&after)?;
-        let written = StepWrite {
-            taken: next.number,
-            writes: writes(&step.commands),
-            record,
-        };
+        let record = NextWrite::after(&self.record, &after)?;
+        let written = StepWrite::new(next.number, writes(&step.commands), record)?;
         let stepped = Stepped {
             state: step.state,
             record: after,
@@ -285,20 +279,19 @@ impl<'a> Walk<'a> {
         at: Instant,
     ) -> Option<(HandOut, Record)> {
         let key = self.attempt(node)?.key.clone();
-        let after = record_handed_out(&self.record, &key, worker, at);
-        let hand_out = HandOut::new(key, at, self.next_write(&after)?)?;
-        Some((hand_out, after))
+        HandOut::new(&self.record, key, worker, at)
+    }
+
+    /// Returns the step that takes the next occurrence made from the record above the run's, to the record above the one that the step gives: each number, and each part's `changed`, one greater.
+    pub(super) fn raised_step(&self) -> Option<StepWrite> {
+        let (step, stepped) = self.next_step()?;
+        let record = NextWrite::after(&raised(&self.record)?, &raised(&stepped.record)?)?;
+        StepWrite::new(step.taken(), step.writes().to_vec(), record)
     }
 
     /// Notes that the store kept a hand-out, whose record is `record`.
     pub(super) fn handed_out(&mut self, record: Record) {
         self.record = record;
-    }
-
-    /// Returns the write of `after` that is the next after the run's record.
-    fn next_write(&self, after: &Record) -> Option<NextWrite> {
-        let from = self.record.number;
-        NextWrite::after(from, RecordWrite::of(after, Some(from)))
     }
 
     /// Returns the newest attempt that a step asked for at `node`.
@@ -384,21 +377,6 @@ impl<'a> Walk<'a> {
         })
     }
 
-    /// Returns a step that takes `taken` and writes the record as it stands, with no part and no write.
-    pub(super) fn idle_step(&self, taken: u64) -> Option<StepWrite> {
-        let from = self.record.number;
-        let unchanged = RecordWrite {
-            number: from,
-            parts: Vec::new(),
-            ends: false,
-        };
-        Some(StepWrite {
-            taken: NonZeroU64::new(taken)?,
-            writes: Vec::new(),
-            record: NextWrite::after(from, unchanged)?,
-        })
-    }
-
     /// Returns a write of the record past the one that the store holds: the run's own fields again, changed at the next number.
     pub(super) fn past(&self) -> Option<RecordWrite> {
         let number = self.record.number.checked_add(1)?;
@@ -444,33 +422,21 @@ fn writes(commands: &[Command]) -> Vec<Write> {
 
 /// Returns a step that takes `taken` in place of the occurrence that `step` takes, with its writes and its record's.
 pub(super) fn taking(step: &StepWrite, taken: u64) -> Option<StepWrite> {
-    Some(StepWrite {
-        taken: NonZeroU64::new(taken)?,
-        ..step.clone()
-    })
+    Some(step.taking(NonZeroU64::new(taken)?))
 }
 
-/// Returns `step` made from the record after the one that it was made from: its number, and each part's `changed`, one greater.
-pub(super) fn raised(step: &StepWrite) -> Option<StepWrite> {
-    let record = step.record.record();
-    let number = record.number.checked_add(1)?;
-    let parts = (record.parts.iter())
-        .map(|part| {
-            Some(PartText {
-                changed: part.changed.checked_add(1)?,
-                ..part.clone()
-            })
-        })
-        .collect::<Option<_>>()?;
-    let write = RecordWrite {
-        number,
-        parts,
-        ends: record.ends,
-    };
-    Some(StepWrite {
-        record: NextWrite::after(step.record.made_from().checked_add(1)?, write)?,
-        ..step.clone()
-    })
+/// Returns `record` raised by one: its number, and the `changed` of each of its parts, one greater.
+fn raised(record: &Record) -> Option<Record> {
+    let mut raised = record.clone();
+    raised.number = record.number.checked_add(1)?;
+    raised.run.changed = record.run.changed.checked_add(1)?;
+    for firing in &mut raised.firings {
+        firing.changed = firing.changed.checked_add(1)?;
+    }
+    for token in &mut raised.tokens {
+        token.changed = token.changed.checked_add(1)?;
+    }
+    Some(raised)
 }
 
 /// Returns an attempt's key that no step of the suite asks for.

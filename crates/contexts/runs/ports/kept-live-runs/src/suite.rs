@@ -16,7 +16,7 @@ use runs::{MaxJobs, Occurrence, RunId, Settled};
 use self::attempts::{hand_out, never_handed_out, settled_once};
 use self::ended::ended;
 use self::held::{answers, built, read, same};
-use self::made::{Ended, Made, Walk, raised, taking, unknown_timer};
+use self::made::{Ended, Made, Walk, taking, unknown_timer};
 use self::ready::{ready, ready_of, refunds, waiting};
 use crate::{
     KeptLiveRuns, KeptTimer, LiveRun, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences,
@@ -108,7 +108,7 @@ async fn stepped(
     clause: Clause,
 ) -> Result<(), Broken> {
     let (step, stepped) = built(walk.next_step(), clause)?;
-    let answer = adapter.step(&walk.space, &walk.run, &step).await;
+    let answer = adapter.step(&walk.space, &step).await;
     answers(answer, &Ok(()), clause)?;
     walk.took(stepped);
     Ok(())
@@ -221,7 +221,7 @@ async fn empty(adapter: &impl KeptLiveRuns, space: &Space, made: &Made) -> Resul
     same(&read_all, &none, clause)?;
     let run = ghost.run.clone();
     answers(
-        adapter.step(space, &run, &step).await,
+        adapter.step(space, &step).await,
         &Err(NotStepped::NotNext),
         clause,
     )?;
@@ -231,7 +231,7 @@ async fn empty(adapter: &impl KeptLiveRuns, space: &Space, made: &Made) -> Resul
     let fired = adapter.record_fired(space, &run, &never, at);
     answers(fired.await, &Err(NotFired::NotSet), clause)?;
     let (hand_out, _) = built(ghost.hand_out("refund", None, at), clause)?;
-    let handed = adapter.hand_out(space, &run, &hand_out).await;
+    let handed = adapter.hand_out(space, &hand_out).await;
     answers(handed, &Err(NotHandedOut::NotReady), clause)?;
     same(&read(adapter.live().await, clause)?, &Vec::new(), clause)
 }
@@ -373,7 +373,7 @@ async fn not_next<A: KeptRuns + KeptLiveRuns>(
     let (next, _) = built(walk.next_step(), clause)?;
     for taken in [1, 3] {
         let wrong = built(taking(&next, taken), clause)?;
-        let answer = adapter.step(space, &walk.run, &wrong).await;
+        let answer = adapter.step(space, &wrong).await;
         answers(answer, &Err(NotStepped::NotNext), clause)?;
         holds(adapter, &walk, clause).await?;
         let timers = timers_of(adapter, &walk.run, made.at(5, 120), clause).await?;
@@ -396,7 +396,7 @@ async fn moved<A: KeptRuns + KeptLiveRuns>(
     stepped(adapter, &mut walk, clause).await?;
     let mut stale = walk.clone();
     let (hand_out, record) = built(walk.hand_out("refund", None, at), clause)?;
-    let handed = adapter.hand_out(space, &walk.run, &hand_out).await;
+    let handed = adapter.hand_out(space, &hand_out).await;
     answers(handed, &Ok(()), clause)?;
     walk.handed_out(record);
     let refunded = ("refund", &made.refunded);
@@ -404,10 +404,9 @@ async fn moved<A: KeptRuns + KeptLiveRuns>(
     let settled = made_last(&walk, clause)?;
     stale.recorded(settled.occurrence, settled.at);
     let (below, _) = built(stale.next_step(), clause)?;
-    let (next, _) = built(walk.next_step(), clause)?;
-    let above = built(raised(&next), clause)?;
+    let above = built(walk.raised_step(), clause)?;
     for wrong in [below, above] {
-        let answer = adapter.step(space, &walk.run, &wrong).await;
+        let answer = adapter.step(space, &wrong).await;
         answers(answer, &Err(NotStepped::Moved), clause)?;
         holds(adapter, &walk, clause).await?;
         let live = live_of(adapter, &[&walk.run], clause).await?;

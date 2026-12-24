@@ -249,8 +249,8 @@ impl Keeping {
 
     /// Takes `step`'s occurrence and carries out its writes in `run`.
     fn take(&self, run: &mut Run, step: &StepWrite) {
-        run.taken = step.taken.get();
-        for write in &step.writes {
+        run.taken = step.taken().get();
+        for write in step.writes() {
             match write {
                 Write::Attempt(attempt) => {
                     if !self.has(Fault::AttemptDropped) {
@@ -286,13 +286,13 @@ impl Keeping {
         if run.ended {
             return Err(NotStepped::Ended);
         }
-        let taken = step.taken.get();
+        let taken = step.taken().get();
         let recorded = (taken == 1 && run.start.is_some()) || run.occurrences.contains_key(&taken);
         let next = self.has(Fault::AnyNumber) || taken == run.taken + 1;
         if !(recorded && next) {
             return Err(NotStepped::NotNext);
         }
-        match self.held(run, &step.record) {
+        match self.held(run, step.record()) {
             Held::Yes => {}
             Held::AsMade => return Ok(()),
             Held::Moved => {
@@ -304,9 +304,9 @@ impl Keeping {
         }
         let mut after = run.clone();
         self.take(&mut after, step);
-        self.wrote(&mut after, step.record.record())
+        self.wrote(&mut after, step.record().record())
             .map_err(|_| NotStepped::Ended)?;
-        if step.record.record().ends {
+        if step.record().record().ends {
             self.end(&mut after);
         }
         *run = after;

@@ -22,11 +22,7 @@ pub(super) async fn ended<A: KeptRuns + KeptLiveRuns>(
     stepped(adapter, &mut walk, clause).await?;
     let worker = Some(&made.worker);
     let (hand_out, record) = built(walk.hand_out("refund", worker, at), clause)?;
-    answers(
-        adapter.hand_out(space, &walk.run, &hand_out).await,
-        &Ok(()),
-        clause,
-    )?;
+    answers(adapter.hand_out(space, &hand_out).await, &Ok(()), clause)?;
     walk.handed_out(record);
     settles(
         adapter,
@@ -36,22 +32,23 @@ pub(super) async fn ended<A: KeptRuns + KeptLiveRuns>(
         clause,
     )
     .await?;
-    stepped(adapter, &mut walk, clause).await?;
-    after_the_end(adapter, &walk, &hand_out, made).await
+    let (end, last) = built(walk.next_step(), clause)?;
+    answers(adapter.step(space, &end).await, &Ok(()), clause)?;
+    walk.took(last);
+    after_the_end(adapter, &walk, (&end, &hand_out), made).await
 }
 
-/// Holds every call of the port after `walk`'s run ended, and a later write of `KeptRuns`, to [`Clause::Ended`].
+/// Holds every call of the port after `walk`'s run ended, the step that ended it and a hand-out made before it among them, and a later write of `KeptRuns`, to [`Clause::Ended`].
 async fn after_the_end<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     walk: &Walk<'_>,
-    hand_out: &crate::HandOut,
+    (end, hand_out): (&crate::StepWrite, &crate::HandOut),
     made: &Made,
 ) -> Result<(), Broken> {
     let clause = Clause::Ended;
     let (space, run, later) = (&walk.space, &walk.run, made.at(11, 2));
-    let further = built(walk.idle_step(3), clause)?;
     answers(
-        adapter.step(space, run, &further).await,
+        adapter.step(space, end).await,
         &Err(NotStepped::Ended),
         clause,
     )?;
@@ -64,7 +61,7 @@ async fn after_the_end<A: KeptRuns + KeptLiveRuns>(
     let never = unknown_timer();
     let fired = adapter.record_fired(space, run, &never, later);
     answers(fired.await, &Err(NotFired::Ended), clause)?;
-    let handed = adapter.hand_out(space, run, hand_out).await;
+    let handed = adapter.hand_out(space, hand_out).await;
     answers(handed, &Err(NotHandedOut::Ended), clause)?;
     same(
         &live_of(adapter, &[run], clause).await?,

@@ -23,11 +23,7 @@ pub(super) async fn settled_once<A: KeptRuns + KeptLiveRuns>(
     stepped(adapter, &mut walk, clause).await?;
     let worker = Some(&made.worker);
     let (hand_out, record) = built(walk.hand_out("refund", worker, at), clause)?;
-    answers(
-        adapter.hand_out(space, &walk.run, &hand_out).await,
-        &Ok(()),
-        clause,
-    )?;
+    answers(adapter.hand_out(space, &hand_out).await, &Ok(()), clause)?;
     walk.handed_out(record);
     settles(
         adapter,
@@ -107,11 +103,7 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     let stale = walk.clone();
     let worker = Some(&made.worker);
     let (refund, record) = built(walk.hand_out("refund", worker, at), clause)?;
-    answers(
-        adapter.hand_out(space, &walk.run, &refund).await,
-        &Ok(()),
-        clause,
-    )?;
+    answers(adapter.hand_out(space, &refund).await, &Ok(()), clause)?;
     walk.handed_out(record);
     holds(adapter, &walk, clause).await?;
     let again_alone = waiting(&walk, &["again"], clause)?;
@@ -129,7 +121,7 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     )?;
 
     let (again, _) = built(stale.hand_out("again", None, at), clause)?;
-    let answer = adapter.hand_out(space, &walk.run, &again).await;
+    let answer = adapter.hand_out(space, &again).await;
     answers(answer, &Err(NotHandedOut::Moved), clause)?;
     holds(adapter, &walk, clause).await?;
     same(
@@ -153,7 +145,7 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     )
     .await?;
     let (again, _) = built(walk.hand_out("again", None, made.at(10, 2)), clause)?;
-    let answer = adapter.hand_out(space, &walk.run, &again).await;
+    let answer = adapter.hand_out(space, &again).await;
     answers(answer, &Err(NotHandedOut::NotReady), clause)?;
     holds(adapter, &walk, clause).await?;
 
@@ -161,11 +153,7 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     started(adapter, &second, clause).await?;
     stepped(adapter, &mut second, clause).await?;
     let (refund, record) = built(second.hand_out("refund", None, at), clause)?;
-    answers(
-        adapter.hand_out(space, &second.run, &refund).await,
-        &Ok(()),
-        clause,
-    )?;
+    answers(adapter.hand_out(space, &refund).await, &Ok(()), clause)?;
     second.handed_out(record);
     holds(adapter, &second, clause).await
 }

@@ -74,7 +74,6 @@ impl KeptLiveRuns for Keeping {
     fn step(
         &self,
         space: &Space,
-        run: &RunId,
         step: &StepWrite,
     ) -> impl Future<Output = Result<(), NotStepped>> + Send {
         if let Some(not) = self.unserved(Call::Writes) {
@@ -84,6 +83,7 @@ impl KeptLiveRuns for Keeping {
             }));
         }
         let mut kept = self.kept.lock().unwrap();
+        let run = step.record().run();
         let answer = match kept.runs.get_mut(&(space.clone(), run.clone())) {
             None => Err(NotStepped::NotNext),
             Some(run) => self.stepped(run, step),
@@ -243,7 +243,6 @@ impl KeptLiveRuns for Keeping {
     fn hand_out(
         &self,
         space: &Space,
-        run: &RunId,
         hand_out: &HandOut,
     ) -> impl Future<Output = Result<(), NotHandedOut>> + Send {
         if let Some(not) = self.unserved(Call::Writes) {
@@ -253,6 +252,7 @@ impl KeptLiveRuns for Keeping {
             }));
         }
         let mut kept = self.kept.lock().unwrap();
+        let run = hand_out.record().run();
         let answer = match kept.runs.get_mut(&(space.clone(), run.clone())) {
             None => Err(NotHandedOut::NotReady),
             Some(run) => self.handed(run, hand_out),
