@@ -58,7 +58,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | call | the program, on the [API](api.md) page | a named request to one context. A worker makes three |
 | change | releases | one difference that a deployment makes, or that a plan shows it would: a workflow added, retired or changed, with what differs in it. Never a change to a running run |
 | change | the repository, in [`AGENTS.md`](../../AGENTS.md) | what a pull request makes to the tree, which `cargo xtask verify` judges and a reader reads |
-| check | graphs | what turns a document into a checked graph, or refuses it, and what refuses a manifest, a lock file or a scenario, each with findings |
+| check | graphs | what turns a document into a checked graph, or refuses it, and what refuses a manifest or a lock file, each with findings |
 | check | access, on the [principals](principals.md) page | one of the things that a server verifies of a credential, each by its name: those of a signed credential, and `listed` |
 | check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change to a member owes: a section of `members.toml` |
 | check | the program, on the [command line](cli.md) page | **check, of `doctor`**: one thing that `doctor` looks at, by its `id` (command line §8) |
@@ -86,7 +86,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | failure | releases | not said of a deployment that is not made: a **refusal** |
 | failure | rehearsals | not said of a scenario: a rehearsal reports a **difference**, never a failed run |
 | failure | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
-| finding | graphs | what the check reports of a document, a manifest, a lock file or a scenario that it refuses: where, and what is wrong, in the form that the [types](types.md) page states (§3) |
+| finding | graphs | what the check reports of a document, a manifest or a lock file that it refuses, or of a scenario's file that it cannot parse: where, and what is wrong, in the form that the [types](types.md) page states (§3) |
 | finding | the repository, in [`AGENTS.md`](../../AGENTS.md) | the report of one fault in the tree, which `verify` makes, and so does a reader |
 | held | runs | of a firing whose job ran out of attempts, and which waits for a person: a **held firing** |
 | held | the program, on the [API](api.md) page | of a request or a stream that a server keeps open, which the setting `held` bounds (§6) |
@@ -130,7 +130,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | record | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | the one line that a read leaves as a comment on the pull request, the newest of which `land` reads |
 | refusal | releases | a deployment that is not made, with why |
 | refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict, which is never raised, and which the record keeps unless the run has ended (foundations §2.5) |
-| refusal | graphs | the plain sense: the check refuses a document, a manifest, a lock file or a scenario, with findings |
+| refusal | graphs | the plain sense: the check refuses a document, a manifest or a lock file, with findings |
 | refusal | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
 | refusal | the program, on the [API](api.md) page | a request that is not done, whose body is a **problem** |
 | refusal | the program, on the [command line](cli.md) page | a line whose `ok` is `false`: the program did not do what was asked, or judged a no |
