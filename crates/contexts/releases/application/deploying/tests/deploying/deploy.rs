@@ -194,16 +194,16 @@ fn a_deployment_changes_what_it_states_and_one_of_what_is_live_changes_nothing()
     );
 }
 
-/// A revision stated by its digest is made live again as the texts that were kept under it, byte for byte.
+/// A revision stated by its digest is made live again as the texts that were kept under it, byte for byte: they are what `deploy` hands on to keep.
 ///
-/// Scenario: a revision of `refunds` that names `shop.pay@1` is kept in `shop` with its texts written across lines that end in a carriage return and a line feed; a deployment then states another revision of `refunds` by its document, and the next states the first by its digest.
+/// Scenario: over an adapter that keeps the texts given last of a revision made live again, so that what is live is what `deploy` handed on, a revision of `refunds` that names `shop.pay@1` is kept in `shop` with its texts written across lines that end in a carriage return and a line feed; a deployment then states another revision of `refunds` by its document, and the next states the first by its digest.
 ///
 /// Expected behavior:
 /// - the last is numbered 3, and changes `refunds` to the first revision;
-/// - `refunds`' live revision is the first, as the texts that were kept, byte for byte.
+/// - `refunds`' live revision is the first, as the texts that were kept, byte for byte, their carriage returns among them.
 #[test]
 fn a_revision_stated_by_its_digest_is_made_live_again_as_it_was_kept() {
-    let adapter = Keeping::default();
+    let adapter = Keeping::with(Fault::Replaced);
     let text = |value: &Value| format!("{value:#}").replace('\n', "\r\n");
     let first = kept(
         "refunds",
