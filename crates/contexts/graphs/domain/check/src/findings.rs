@@ -76,6 +76,13 @@ impl Object {
     }
 }
 
+/// Returns the rule and the sentence of the finding of a name of the node `id`, which the
+/// document does not hold: at an edge's end (document §7, 3), and where a read names it.
+pub(crate) fn no_node(id: &str) -> (Rule, String) {
+    let message = format!("The document holds no node {}.", Value::from(id));
+    (Rule::UnknownReference, message)
+}
+
 impl Findings {
     /// Adds a finding of the value at `at`, by `rule`, and returns the refusal that it makes.
     pub(crate) fn add(&mut self, at: Pointer, rule: Rule, message: String) -> Refused {

@@ -28,7 +28,7 @@ use pointer::Pointer;
 use serde_json::Value;
 
 use crate::check::{ReadEdge, ReadNode};
-use crate::findings::Findings;
+use crate::findings::{Findings, no_node};
 use crate::kinds::{Checked, Core, Ports};
 
 /// Adds a finding of each fault of structure in `nodes` and `edges`, each where it was read as
@@ -126,8 +126,8 @@ fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEd
         let Some(id) = id.as_ref().filter(|id| !ids.contains_key(id)) else {
             continue;
         };
-        let message = format!("The document holds no node {}.", quoted(id));
-        findings.add(edge.at.key(end), Rule::UnknownReference, message);
+        let (rule, message) = no_node(&id.0);
+        findings.add(edge.at.key(end), rule, message);
     }
     let Some(from) = edge.from.as_ref().and_then(|from| ids.get(from)) else {
         return;
