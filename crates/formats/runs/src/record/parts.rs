@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A record's parts as a store keeps them (record §7), and a write of a record as its runner sends one.
 //!
-//! A store keeps each part as the text that was written of it, a [`PartText`], with its kind, what names it among the parts of its kind, where it stands among them, and the number of the write that last changed it. It reads no member of a text and knows no kind by name, so a member that a later build adds to a part, and a kind of part that a later build writes, cost a store nothing: what it was given, it gives back. [`Record::parts`] makes the texts of a record.
+//! A store keeps each part as the text that was written of it, a [`PartText`], with its kind, what names it among the parts of its kind, where it stands among them, and the number of the write that last changed it. It reads no member of a text and knows no kind by name, so a member that a later build adds to a part, and a kind of part that a later build writes, cost a store nothing: what it was given, it gives back. [`Record::parts`] makes the texts of a record, and [`Record::from_parts`] reads a record back from them.
 //!
 //! A part's name and its place are texts that a store compares byte by byte, and nothing reads a part out of them. The run's own fields are the one part of their kind, and both are empty. A firing's are its node, a space and its tag: no node's id holds a space (document §2), so the firings of one node stand together, in the byte order of their tags. A token's name is its id, and its place its position in the order in which the machine took the tokens, written in twenty digits: a token never changes (law 3), and a run's tokens only grow, so a token's place never moves.
 //!
@@ -11,8 +11,9 @@ use std::borrow::Cow;
 use std::num::NonZeroU64;
 
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
-use super::{Record, Status};
+use super::{Firing, Record, Run, Status, Token};
 
 /// The kind of a record's part: the name of the list in which `read` writes it (API §7.1), or `run` for the run's own fields.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -114,6 +115,56 @@ impl Record {
         parts.extend(tokens);
         parts
     }
+}
+
+impl Record {
+    /// Returns the record numbered `number` whose parts are `parts`: the parts of one record as a store keeps them, one to a kind and a place, in any order. Its firings and its tokens stand in the order of their places, and a member of a part's text that no case holds is read past.
+    ///
+    /// # Errors
+    ///
+    /// [`NotARecord`] where `parts` are not the parts of a record that this build reads: a part of a kind that it does not read, a part whose text does not read as its kind, or no part of the run's own fields, or more than one. Where the parts hold more than one fault, which is named is not stated.
+    pub fn from_parts(number: NonZeroU64, parts: &[PartText]) -> Result<Self, NotARecord> {
+        let mut ordered: Vec<&PartText> = parts.iter().collect();
+        ordered.sort_by(|one, other| one.order().cmp(&other.order()));
+        let mut run = None;
+        let mut firings = Vec::new();
+        let mut tokens = Vec::new();
+        for part in ordered {
+            if part.kind == PartKind::RUN {
+                if run.replace(read::<Run>(part)?).is_some() {
+                    return Err(NotARecord::NotOneRun);
+                }
+            } else if part.kind == PartKind::FIRINGS {
+                firings.push(read::<Firing>(part)?);
+            } else if part.kind == PartKind::TOKENS {
+                tokens.push(read::<Token>(part)?);
+            } else {
+                return Err(NotARecord::UnknownKind(part.kind.clone()));
+            }
+        }
+        Ok(Self {
+            number,
+            run: run.ok_or(NotARecord::NotOneRun)?,
+            firings,
+            tokens,
+        })
+    }
+}
+
+/// Why parts are not read back as a record (record §7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotARecord {
+    /// A part of a kind that this build does not read: of a kind that a later build writes, or of one that this build names and no type of it holds.
+    UnknownKind(PartKind),
+    /// A part whose text does not read as a part of its kind: no JSON object, a member of the wrong form, or a status or a phase that this build does not know.
+    Unreadable(PartKind),
+    /// No part of the run's own fields, or more than one.
+    NotOneRun,
+}
+
+/// Returns the text of `part` read as a part of its kind, or [`NotARecord::Unreadable`] of its kind.
+fn read<T: DeserializeOwned>(part: &PartText) -> Result<T, NotARecord> {
+    serde_json::from_str(&part.text).map_err(|_| NotARecord::Unreadable(part.kind.clone()))
 }
 
 impl RecordWrite {

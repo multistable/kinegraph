@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 use std::num::{NonZeroU32, NonZeroU64};
 
 use schemars::{JsonSchema, Schema};
-use serde::Serialize;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
 use graphs::Name;
@@ -14,7 +15,7 @@ use own_members::own_members_only;
 use crate::{Error, Failure, Instant, SecretRead, Tag};
 
 /// A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[schemars(transform = work_whole)]
 pub struct Firing {
     /// The firing's node.
@@ -25,7 +26,7 @@ pub struct Firing {
     #[serde(flatten)]
     pub phase: Phase,
     /// For a firing whose work is done outside the machine, once its configuration was resolved: that configuration, the secrets that it reads, and the attempts at its work. Which firings hold it is the record page's rule (§2.2), kept by what writes a record.
-    #[serde(flatten)]
+    #[serde(flatten, deserialize_with = "work_read_whole")]
     pub work: Option<OutsideWork>,
     /// The record's number at the write that last changed the firing.
     pub changed: NonZeroU64,
@@ -45,7 +46,7 @@ impl Firing {
 }
 
 /// A firing's phase (foundations §2.3), with what the phase holds: the instants at which the firing started and settled, the ports that a firing that succeeded made active, and the error of one that failed. It is written under the member `phase`.
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "phase", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]
 pub enum Phase {
@@ -89,7 +90,7 @@ pub enum Phase {
 }
 
 /// The work of a firing that is done outside the machine (record §2.2).
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct OutsideWork {
     /// The firing's configuration, as it was resolved when the firing started. Each position that a secret fills holds null (law 17).
     pub config: Map<String, Value>,
@@ -100,7 +101,7 @@ pub struct OutsideWork {
 }
 
 /// An attempt at a firing's work, as a record holds it (record §2.3). Its schema says that `worker` comes only with `handed_out_at`; `handed_out_at` may come with no `worker`, as at the server's own work, which no worker is handed (local §4).
-#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[schemars(transform = worker_handed_out)]
 pub struct Attempt {
     /// The attempt's number, from 1.
@@ -122,7 +123,7 @@ pub struct Attempt {
 }
 
 /// The worker that an attempt was handed out to (record §2.3): the name and the build that it gave with its `take` (worker §3), which the engine shows and reads for nothing else.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Worker {
     /// The worker's name.
     pub name: String,
@@ -140,6 +141,25 @@ fn worker_handed_out(schema: &mut Schema) {
 
 /// The members of a firing's [`OutsideWork`], which a firing holds all together or not at all.
 const WORK: [&str; 3] = ["config", "secrets", "attempts"];
+
+/// Reads a firing's work as its writer writes it, whole or not at all: none where the firing holds none of its three members, the work where it holds all three and each reads as its type, and a fault where it holds some and not all, or one whose value does not read, `null` among them, since each member's key decides and not its value; the derive's own reading of a flattened option would give none for any such fault.
+fn work_read_whole<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<OutsideWork>, D::Error> {
+    let mut members = Map::<String, Value>::deserialize(deserializer)?;
+    let [config, secrets, attempts] = WORK.map(|member| members.remove(member));
+    match (config, secrets, attempts) {
+        (None, None, None) => Ok(None),
+        (Some(config), Some(secrets), Some(attempts)) => Ok(Some(OutsideWork {
+            config: serde_json::from_value(config).map_err(D::Error::custom)?,
+            secrets: serde_json::from_value(secrets).map_err(D::Error::custom)?,
+            attempts: serde_json::from_value(attempts).map_err(D::Error::custom)?,
+        })),
+        _ => Err(D::Error::custom(
+            "a firing's work holds some of its members and not all",
+        )),
+    }
+}
 
 /// Makes the schema of a firing require each member of its work where it holds one, since its work is written whole or left out.
 fn work_whole(schema: &mut Schema) {
