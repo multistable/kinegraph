@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What the local runner keeps of each live run in its store, beside what [`KeptRuns`](kept_runs::KeptRuns) keeps of every run (local §1): the run's occurrences, each with its instant, and each attempt and each timer that is open; and the two writes of the run's record that this runner alone makes, a step's and a hand-out's (local §3, §4; record §1).
+//!
+//! Every write of a live run's record that the local runner makes is a [`NextWrite`], made from the record numbered `from`: its number is `from` and it holds no part, or its number is `from + 1` and every part that it holds was changed at that number. [`NextWrite::after`] and [`HandOut::new`] alone make one, so an adapter reads what it is handed and never holds whether it is the next. The store keeps a call that carries one whole only where it still holds the record numbered `from`, and otherwise keeps nothing of it: not the record, not the taking of an occurrence, not a command's write and not a mark ([`NotStepped::Moved`], [`NotHandedOut::Moved`]). So a write that arrives late is refused here, where [`KeptRuns::write`](kept_runs::KeptRuns::write) answers it as made; on every write that the law lets through the two agree, since each part that it carries was changed after every part that the store holds.
+//!
+//! The store reads no clock: every instant is its caller's, read as the run's order reaches the call. It numbers a run's occurrences in the order in which it records them, never by their instants, with no gap and no repeat, also where two recordings of one run meet; the start's `started` is occurrence 1, at the instant at which the start was taken, which `KeptRuns` keeps. A runner starts from the record that the start wrote ([`record_at_start`](machine::record_at_start)), never from none: the run's first step is a write after record 1. The local runner makes no [`KeptRuns::write`](kept_runs::KeptRuns::write) of a live run: its writes are [`KeptLiveRuns::step`] and [`KeptLiveRuns::hand_out`]. [`KeptLiveRuns::live`] and [`KeptLiveRuns::timers`] have no bound in this build, since no page gives one. A call that names a run that the space does not keep answers by its own refusal: a step [`NotStepped::NotNext`], a settlement [`NotSettled::Unknown`], a timer's firing [`NotFired::NotSet`], and a hand-out [`NotHandedOut::NotReady`].
+//!
+//! One adapter crate gives this port and [`KeptRuns`](kept_runs::KeptRuns) over one connection, each in a module of its own; the module of this port writes no table of the other's, and writes a record through the other's function over an open transaction, which takes the number that the write was made from and says whether the store held it. Each adapter passes [`suite`], which it is handed empty and as an adapter of both ports. An adapter holds in its own tests what [`suite`] cannot: its `Unavailable` and its `Unreadable`, since only it can make its store stop or plant in it what it cannot read; against its store with two connections, two hand-outs of one attempt, two recordings of one run, two steps of one run over one occurrence, a settlement and a hand-out of one attempt, and a read during a step that writes what it reads; a step stopped at each of its statements, which leaves nothing (local J1); and that a run that ended keeps no occurrence, no timer and no attempt's text. The port's own tests keep in memory with an adapter of their own, apart from the one that `KeptRuns`' tests give its callers, since this one keeps what a runner goes on from and checks a write's number under the lock that holds this port's rows.
+
+mod next;
+mod suite;
+
+use std::future::Future;
+use std::num::NonZeroU64;
+
+use access::Space;
+use graphs::Digest;
+use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, TimerKey};
+
+pub use next::{HandOut, NextWrite, StepWrite, Write};
+pub use suite::{Broken, Clause, suite};
+
+/// What the local runner keeps of each live run in its store, beside what `KeptRuns` keeps of every run (local §1).
+pub trait KeptLiveRuns {
+    /// Returns each live run of the store, in every space, in the order of their spaces and then of their ids, each compared byte by byte: its space, its id, the digest of its revision, and the number of the last occurrence that was taken, none where none was (local §6). A run whose record is `pending` is live.
+    fn live(&self) -> impl Future<Output = Result<Vec<LiveRun>, NotRead>> + Send;
+
+    /// Returns the occurrences that the store holds for the live run `run` of `space`, in the order of their numbers, each with its instant, and the number of the last that was taken (local §2). Occurrence 1 is the start's `started`, at the instant at which the start was taken. In this build, which writes no snapshot, they are every occurrence from 1. None where no live run of that id is kept in `space`.
+    fn occurrences(
+        &self,
+        space: &Space,
+        run: &RunId,
+    ) -> impl Future<Output = Result<Occurrences, NotRead>> + Send;
+
+    /// Makes one step of the run `run` of `space` whole, or nothing of it (local §3, J1): takes the occurrence `step.taken`, carries out each write of `step.writes` in their order, and writes the run's record by `step.record`. Where the record's write ends the run, the run is ended, the start's `started` is taken away with its instant, and its occurrences, its timers and the text of each of its attempts are removed; each attempt's key and its marks stay while the record is kept (local §5).
+    ///
+    /// # Errors
+    ///
+    /// In this order: [`NotStepped::Ended`] where the run has ended; [`NotStepped::NotNext`] where `step.taken` is not the number after the last that was taken, or no occurrence of it is recorded, a run that the space does not keep among them; [`NotStepped::Moved`] where the store does not hold the record numbered `step.record`'s `from`; and [`NotStepped::Unavailable`] and [`NotStepped::Unreadable`]. In each, nothing of the step is kept.
+    fn step(
+        &self,
+        space: &Space,
+        run: &RunId,
+        step: &StepWrite,
+    ) -> impl Future<Output = Result<(), NotStepped>> + Send;
+
+    /// Records the settlement `settled` of the attempt `key` of the run `run` of `space` as the run's next occurrence, at `now`, and ends the attempt, in one transaction (local §4; worker §4: an attempt ends once). A worker's settlement, [`Settled::Given`], is recorded only for an attempt that was handed out; the engine's, [`Settled::Made`], needs no hand-out. Returns the occurrence's number: the last that the run was given, plus one.
+    ///
+    /// # Errors
+    ///
+    /// In this order: [`NotSettled::Unknown`] where the run holds no attempt `key`, a run that the space does not keep among them, or `settled` is a worker's and the attempt was never handed out (worker §3); [`NotSettled::Ended`] where the run, or the attempt, has ended (worker §4); and [`NotSettled::Unavailable`] and [`NotSettled::Unreadable`]. In each, nothing is recorded.
+    fn record_settled(
+        &self,
+        space: &Space,
+        run: &RunId,
+        key: &AttemptKey,
+        settled: &Settled,
+        now: Instant,
+    ) -> impl Future<Output = Result<NonZeroU64, NotSettled>> + Send;
+
+    /// Records that the timer `key` of the run `run` of `space` fired, as the run's next occurrence, at `now`, and removes the timer, in one transaction: a timer fires once. Returns the occurrence's number: the last that the run was given, plus one.
+    ///
+    /// # Errors
+    ///
+    /// In this order: [`NotFired::Ended`] where the run has ended; [`NotFired::NotSet`] where no timer `key` of the run is set, since it fired already or was never set, a run that the space does not keep among them; and [`NotFired::Unavailable`] and [`NotFired::Unreadable`]. In each, nothing is recorded.
+    fn record_fired(
+        &self,
+        space: &Space,
+        run: &RunId,
+        key: &TimerKey,
+        now: Instant,
+    ) -> impl Future<Output = Result<NonZeroU64, NotFired>> + Send;
+
+    /// Returns each timer of the store, in every space, whose instant came at or before `until`, in the order of their instants and then of their keys, compared byte by byte; and the instant of the first timer after `until`, none where none is set (local §6: each timer whose instant came fires).
+    fn timers(&self, until: Instant) -> impl Future<Output = Result<Timers, NotRead>> + Send;
+
+    /// Returns the attempt `key` of `space` as the store holds it: its run, when it was handed out, whether it has ended, and its text while its run is live. None where the store holds no attempt of that key.
+    fn attempt(
+        &self,
+        space: &Space,
+        key: &AttemptKey,
+    ) -> impl Future<Output = Result<Option<KeptAttempt>, NotRead>> + Send;
+
+    /// Hands out the attempt `hand_out.attempt()` of the run `run` of `space` at `hand_out.at()`, and writes the run's record by `hand_out.record()`, in one transaction, before the reply leaves (local §4, worker §4). The worker that took it, where one did, is in the record's write alone, in the attempt's part (record §2.3): no call of this port reads it back. One call hands out one attempt.
+    ///
+    /// # Errors
+    ///
+    /// In this order: [`NotHandedOut::Ended`] where the run has ended; [`NotHandedOut::NotReady`] where the attempt was handed out already or has ended, or the run holds no such attempt, a run that the space does not keep among them (worker §4: an attempt is handed out at most once); [`NotHandedOut::Moved`] where the store does not hold the record numbered `hand_out.record()`'s `from`; and [`NotHandedOut::Unavailable`] and [`NotHandedOut::Unreadable`]. In each, nothing of the hand-out is kept.
+    fn hand_out(
+        &self,
+        space: &Space,
+        run: &RunId,
+        hand_out: &HandOut,
+    ) -> impl Future<Output = Result<(), NotHandedOut>> + Send;
+}
+
+/// A live run of the store (local §6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LiveRun {
+    /// The run's space.
+    pub space: Space,
+    /// The run's id.
+    pub run: RunId,
+    /// The digest of the revision that the run runs.
+    pub revision: Digest,
+    /// The number of the last occurrence that was taken, none where none was.
+    pub taken: Option<NonZeroU64>,
+}
+
+/// The occurrences that the store holds for a live run (local §2).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Occurrences {
+    /// The number of the last that was taken, none where none was.
+    pub taken: Option<NonZeroU64>,
+    /// Each, in the order of their numbers.
+    pub recorded: Vec<Recorded>,
+}
+
+/// An occurrence as the store recorded it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Recorded {
+    /// Its number among the run's occurrences.
+    pub number: NonZeroU64,
+    /// The instant at which it was recorded, which its caller gave.
+    pub at: Instant,
+    /// The occurrence.
+    pub occurrence: Occurrence,
+}
+
+/// The timers whose instant came, and the instant of the next.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Timers {
+    /// Each timer whose instant came, in the order of their instants and then of their keys.
+    pub came: Vec<KeptTimer>,
+    /// The instant of the first timer after the one asked for, none where none is set.
+    pub next: Option<Instant>,
+}
+
+/// A timer of a live run, as the store keeps it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeptTimer {
+    /// The run's space.
+    pub space: Space,
+    /// The run's id.
+    pub run: RunId,
+    /// The timer's key.
+    pub key: TimerKey,
+    /// The instant at which it fires.
+    pub at: Instant,
+}
+
+/// An attempt as the store keeps it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct KeptAttempt {
+    /// The attempt's run.
+    pub run: RunId,
+    /// The instant at which it was handed out, none where it was not.
+    pub handed_out_at: Option<Instant>,
+    /// Whether it has ended.
+    pub ended: bool,
+    /// Its text, as the step that asked for it wrote it; none once its run has ended.
+    pub attempt: Option<Attempt>,
+}
+
+/// Why nothing is read of what is kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotRead {
+    /// The store did not serve the call, for any cause but the one that [`NotRead::Unreadable`] names. Nothing is known of what it holds.
+    Unavailable,
+    /// The store answered, and what it holds cannot be read back as it was kept. Asking again is answered the same until what it holds is mended.
+    Unreadable,
+}
+
+/// Why a step is not kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotStepped {
+    /// The run has ended (local §5).
+    Ended,
+    /// The occurrence that the step takes is not the next to take, or is not recorded (local §2: occurrences are taken one at a time, in the order of their numbers).
+    NotNext,
+    /// The store does not hold the record that the step's write was made from.
+    Moved,
+    /// The store did not serve the call, as [`NotRead::Unavailable`] says of a read: nothing is known of what was kept.
+    Unavailable,
+    /// What the store holds, of what the call reads, cannot be read back, as [`NotRead::Unreadable`] says of a read.
+    Unreadable,
+}
+
+/// Why a settlement is not recorded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotSettled {
+    /// The run holds no such attempt, or a worker settled an attempt that was never handed out (worker §3: `unknown`).
+    Unknown,
+    /// The run has ended, or the attempt has (worker §4: `ended`).
+    Ended,
+    /// The store did not serve the call, as [`NotRead::Unavailable`] says of a read: nothing is known of what was kept.
+    Unavailable,
+    /// What the store holds, of what the call reads, cannot be read back, as [`NotRead::Unreadable`] says of a read.
+    Unreadable,
+}
+
+/// Why a timer's firing is not recorded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotFired {
+    /// The run has ended.
+    Ended,
+    /// No such timer of the run is set: it fired already, or was never set.
+    NotSet,
+    /// The store did not serve the call, as [`NotRead::Unavailable`] says of a read: nothing is known of what was kept.
+    Unavailable,
+    /// What the store holds, of what the call reads, cannot be read back, as [`NotRead::Unreadable`] says of a read.
+    Unreadable,
+}
+
+/// Why an attempt is not handed out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotHandedOut {
+    /// The run has ended.
+    Ended,
+    /// The attempt was handed out already, or has ended, or the run holds no such attempt.
+    NotReady,
+    /// The store does not hold the record that the hand-out's write was made from.
+    Moved,
+    /// The store did not serve the call, as [`NotRead::Unavailable`] says of a read: nothing is known of what was kept.
+    Unavailable,
+    /// What the store holds, of what the call reads, cannot be read back, as [`NotRead::Unreadable`] says of a read.
+    Unreadable,
+}

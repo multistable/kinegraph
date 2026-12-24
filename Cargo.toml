@@ -17,6 +17,7 @@ members = [
     "crates/contexts/releases/infrastructure/releases-sqlite",
     "crates/contexts/releases/ports/kept-deployments",
     "crates/contexts/runs/domain/machine",
+    "crates/contexts/runs/ports/kept-live-runs",
     "crates/contexts/runs/ports/kept-runs",
     "crates/contexts/runs/ports/runner",
     "crates/formats/access",
@@ -82,6 +83,7 @@ graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
 kept-deployments = { package = "kinegraph-kept-deployments", path = "crates/contexts/releases/ports/kept-deployments" }
+kept-runs = { package = "kinegraph-kept-runs", path = "crates/contexts/runs/ports/kept-runs" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 machine = { package = "kinegraph-machine", path = "crates/contexts/runs/domain/machine" }
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }

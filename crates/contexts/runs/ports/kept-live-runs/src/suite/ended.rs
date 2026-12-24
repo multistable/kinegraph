@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The clause of a run that ended: it keeps its record and its attempts' marks, and nothing that it went on from, and refuses every later call.
+
+use access::Space;
+use kept_runs::KeptRuns;
+
+use super::held::{answers, built, read, same};
+use super::made::{Ended, Made, Walk, unknown_timer};
+use super::{Broken, Clause, live_of, settles, started, stepped};
+use crate::{KeptLiveRuns, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences};
+
+/// Holds a run of the thin workflow that ended, and every call after its end, to [`Clause::Ended`].
+pub(super) async fn ended<A: KeptRuns + KeptLiveRuns>(
+    adapter: &A,
+    space: &Space,
+    made: &Made,
+) -> Result<(), Broken> {
+    let clause = Clause::Ended;
+    let at = made.at(10, 0);
+    let mut walk = built(Walk::start(&made.thin, space, "end", at), clause)?;
+    started(adapter, &walk, clause).await?;
+    stepped(adapter, &mut walk, clause).await?;
+    let worker = Some(&made.worker);
+    let (hand_out, record) = built(walk.hand_out("refund", worker, at), clause)?;
+    answers(
+        adapter.hand_out(space, &walk.run, &hand_out).await,
+        &Ok(()),
+        clause,
+    )?;
+    walk.handed_out(record);
+    settles(
+        adapter,
+        &mut walk,
+        ("refund", &made.refunded),
+        made.at(10, 1),
+        clause,
+    )
+    .await?;
+    stepped(adapter, &mut walk, clause).await?;
+    after_the_end(adapter, &walk, &hand_out, made).await
+}
+
+/// Holds every call of the port after `walk`'s run ended, and a later write of `KeptRuns`, to [`Clause::Ended`].
+async fn after_the_end<A: KeptRuns + KeptLiveRuns>(
+    adapter: &A,
+    walk: &Walk<'_>,
+    hand_out: &crate::HandOut,
+    made: &Made,
+) -> Result<(), Broken> {
+    let clause = Clause::Ended;
+    let (space, run, later) = (&walk.space, &walk.run, made.at(10, 2));
+    let further = built(walk.idle_step(3), clause)?;
+    answers(
+        adapter.step(space, run, &further).await,
+        &Err(NotStepped::Ended),
+        clause,
+    )?;
+    let key = built(walk.attempt("refund"), clause)?.key.clone();
+    let settled = adapter.record_settled(space, run, &key, &made.refunded, later);
+    answers(settled.await, &Err(NotSettled::Ended), clause)?;
+    let never = unknown_timer();
+    let fired = adapter.record_fired(space, run, &never, later);
+    answers(fired.await, &Err(NotFired::Ended), clause)?;
+    let handed = adapter.hand_out(space, run, hand_out).await;
+    answers(handed, &Err(NotHandedOut::Ended), clause)?;
+    same(
+        &live_of(adapter, &[run], clause).await?,
+        &Vec::new(),
+        clause,
+    )?;
+    let occurrences = read(adapter.occurrences(space, run).await, clause)?;
+    same(&occurrences, &Occurrences::default(), clause)?;
+    let parts = read(adapter.parts(space, run, None).await, clause)?;
+    same(&parts, &Some(walk.parts()), clause)?;
+    let past = built(walk.past(), clause)?;
+    let written = adapter.write(space, run, &past).await;
+    answers(written, &Err(kept_runs::NotKept::Ended), clause)?;
+    let kept = read(adapter.attempt(space, &key).await, clause)?;
+    let at = made.at(10, 0);
+    same(
+        &kept,
+        &walk.kept_attempt("refund", Some(at), Ended::Run),
+        clause,
+    )
+}
