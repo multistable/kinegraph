@@ -32,13 +32,13 @@ fn the_version_one_is_read_from_one_and_one_point_zero_alone() {
     }
 }
 
-/// An object states version 1, another whole number, or no version, and each is told apart before anything else of it is read.
+/// An object states the protocol's version 1, another whole number, or none, told apart by its `protocol` alone, whatever else it holds.
 ///
-/// Scenario: objects whose `protocol` holds each form of 1, other whole numbers, the most and the least of them that are read whole, numbers with a fraction and what is no number, and one with no `protocol`, are read for the version that they state; each holds a member `note` that no body takes beside it.
+/// Scenario: objects whose `protocol` holds each form of 1, other whole numbers, the most and the least whole numbers that serde_json reads as an integer, numbers with a fraction and what is no number, and one with no `protocol`, are read for the version that they state; each holds a member `note` that no body takes beside it.
 ///
 /// Expected behavior:
 /// - each form of 1 states `One`, as [`One`] reads it;
-/// - `2`, `0`, `-1`, `2.0`, `1e30`, and the most and the least that a JSON number is read as whole, each state an unspoken version;
+/// - `2`, `0`, `-1`, `2.0`, `1e30`, and the most and the least that serde_json reads as an integer, each state an unspoken version;
 /// - a number with a fraction, a text, a boolean, null, a list, an object and a missing member state none.
 #[test]
 fn an_object_states_one_another_whole_number_or_none() {
