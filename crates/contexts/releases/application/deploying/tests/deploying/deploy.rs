@@ -19,21 +19,7 @@ use releases::{
 use serde_json::{Value, json};
 
 use crate::keeping::{Fault, Keeping};
-use crate::{deploy, document, effect, kept, named, object, pay, shop};
-
-/// Returns the document of the workflow `name` whose transform gives `value`, and which then pays by `shop.pay@1`.
-fn paying(name: &str, value: &Value) -> Value {
-    json!({
-        "kinegraph": 1,
-        "name": name,
-        "nodes": [
-            {"id": "start", "kind": "on_start@1"},
-            {"id": "make", "kind": "transform@1", "with": {"value": value}},
-            {"id": "pay", "kind": "shop.pay@1"}
-        ],
-        "edges": [{"from": "start", "to": "make"}, {"from": "make", "to": "pay"}]
-    })
-}
+use crate::{deploy, document, effect, kept, named, object, pay, paying, shop};
 
 /// Returns a workflow stated by `document`.
 fn by_document(document: &Value) -> StatedWorkflow {
@@ -110,11 +96,14 @@ fn a_first_deployment_adds_each_workflow_and_is_numbered_1() {
     let adapter = Keeping::default();
     let orders = document("orders", &json!(1));
     let refunds = paying("refunds", &json!(1.0));
-    let stated = body(vec![by_document(&refunds), by_document(&orders)], &[pay()]);
+    let stated = body(
+        vec![by_document(&refunds), by_document(&orders)],
+        &[pay("Pay an order.")],
+    );
 
     let reply = deployed(&adapter, &stated);
 
-    let refunds_revision = named(&refunds, &[pay()]);
+    let refunds_revision = named(&refunds, &[pay("Pay an order.")]);
     assert_eq!(
         reply,
         Ok(DeployReply {
@@ -142,7 +131,7 @@ fn a_first_deployment_adds_each_workflow_and_is_numbered_1() {
             (
                 "refunds".to_owned(),
                 written(&refunds),
-                vec![written(&pay())]
+                vec![written(&pay("Pay an order."))]
             ),
         ]
     );
@@ -159,7 +148,7 @@ fn a_first_deployment_adds_each_workflow_and_is_numbered_1() {
         at_once(revision(&adapter, &shop(), &asked)).unwrap(),
         Ok(RevisionReply {
             document: object(paying("refunds", &json!(1))),
-            manifests: vec![object(pay())],
+            manifests: vec![object(pay("Pay an order."))],
         })
     );
 }
@@ -227,12 +216,15 @@ fn a_revision_stated_by_its_digest_is_made_live_again_as_it_was_kept() {
     let first = kept(
         "refunds",
         &text(&paying("refunds", &json!(1))),
-        &[&text(&pay())],
+        &[&text(&pay("Pay an order."))],
     );
     deploy(&adapter, &shop(), std::slice::from_ref(&first));
     deployed(
         &adapter,
-        &body(vec![by_document(&paying("refunds", &json!(2)))], &[pay()]),
+        &body(
+            vec![by_document(&paying("refunds", &json!(2)))],
+            &[pay("Pay an order.")],
+        ),
     )
     .unwrap();
 
@@ -458,10 +450,13 @@ fn texts_kept_that_are_not_the_revision_make_no_deployment() {
     let own = kept(
         "refunds",
         &refunds.to_string(),
-        &[pay().to_string().as_str()],
+        &[pay("Pay an order.").to_string().as_str()],
     );
     let more = Kept {
-        manifests: vec![pay().to_string(), effect("shop.ship", "1").to_string()],
+        manifests: vec![
+            pay("Pay an order.").to_string(),
+            effect("shop.ship", "1", "Pay an order.").to_string(),
+        ],
         ..own
     };
     let cases = [

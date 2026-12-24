@@ -37,7 +37,7 @@ use pointer::Pointer;
 use serde_json::Value;
 use validator::Draft;
 
-use super::{Form, NO_EXPRESSION, expressed, form, path_text, reads};
+use super::{Form, expressed, form, no_expression, path_text, reads};
 use crate::findings::{Findings, Refused};
 use crate::graph::Formed;
 
@@ -311,7 +311,7 @@ pub(crate) fn formed(
             Err(findings.add(at.clone(), Rule::WrongForm, SECRET.to_owned()))
         }
         (Takes::Literal(_) | Takes::Expression | Takes::Secret, Form::NoExpression) => {
-            Err(findings.add(at.clone(), Rule::WrongForm, NO_EXPRESSION.to_owned()))
+            Err(no_expression(findings, at))
         }
         (Takes::Literal(because), Form::Expression) => Err(if let Some(way) = unread {
             findings.add(at.clone(), Rule::NotChecked, unread_takes(way))

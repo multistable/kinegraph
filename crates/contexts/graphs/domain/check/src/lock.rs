@@ -28,14 +28,13 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
 use graphs::{Digest, Example, Finding, KindAndVersion, KindName, KindVersion, Rule};
-use number::{Whole, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use self::effect::Schemas;
 use crate::check::list;
 use crate::digest::digest;
-use crate::findings::{Findings, Object};
+use crate::findings::{Findings, Format, Object};
 use crate::parse::Parsed;
 
 /// A kind's name and its version: what a lock file holds a manifest by, and a graph its
@@ -294,14 +293,7 @@ fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
     let object = findings
         .object(&at, value, Object::LockFile, &LOCK_FILE)
         .ok()?;
-    let version = findings
-        .required(&at, object, Object::LockFile, "lock")
-        .ok()
-        .map(|version| version.as_number().and_then(whole_number));
-    if version.is_some_and(|version| version != Some(Whole::Unsigned(1))) {
-        let message = "This format is at version 1, and the lock file states another.";
-        findings.add(at.key("lock"), Rule::WrongFormatVersion, message.to_owned());
-    }
+    findings.version(&at, object, Format::LockFile);
     let kinds = findings
         .required(&at, object, Object::LockFile, "kinds")
         .ok()?;

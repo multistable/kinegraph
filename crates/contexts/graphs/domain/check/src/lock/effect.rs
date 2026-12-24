@@ -6,7 +6,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use graphs::{EngineErrorType, ErrorType, Rule};
-use number::{Whole, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -14,7 +13,7 @@ use super::example::{self, Holding};
 use super::schemas;
 use crate::attempts;
 use crate::check::list;
-use crate::findings::{Findings, Object};
+use crate::findings::{Findings, Format, Object};
 use crate::forms::takes::{self, Takes};
 use crate::read::{self, Reading, Schema};
 
@@ -87,18 +86,7 @@ pub(super) fn judge(
     namespace: Option<&str>,
 ) -> Schemas {
     findings.takes(at, object, Object::Effect, &EFFECT);
-    let format = findings
-        .required(at, object, Object::Effect, "manifest")
-        .ok()
-        .map(|format| format.as_number().and_then(whole_number));
-    if format.is_some_and(|format| format != Some(Whole::Unsigned(1))) {
-        let message = "This format is at version 1, and the manifest states another.";
-        findings.add(
-            at.key("manifest"),
-            Rule::WrongFormatVersion,
-            message.to_owned(),
-        );
-    }
+    findings.version(at, object, Format::EffectManifest);
     if let Ok(description) = findings.required(at, object, Object::Effect, "description") {
         findings.text(&at.key("description"), description).ok();
     }

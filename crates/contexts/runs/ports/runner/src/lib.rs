@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What runs asks of a runner (foundations §5): to carry out a run whose start was written, and the suite that each runner's tests run, by which two runners give the same run (foundations §3, L13); and the wall's clock that runs reads and waits on, [`Clock`], with its suite and a clock that the test moves.
+//! What runs asks of a runner (foundations §5): to carry out a run whose start was written, and the suite that each runner's tests run, by which two runners give the same run (foundations §3, L13); and [`Clock`], through which runs reads the server's clock and waits on it, with its suite and a clock that the test moves.
 //!
 //! A start is written before it is carried out: with its `started`, in one transaction of the server's store, under either runner (local §2, Temporal runner §2). [`Runner::carry_out`] is what follows the write. The local runner and the Temporal runner each implement it, from `processes`, and the host hands runs' application the one that its settings name.
 //!

@@ -16,7 +16,7 @@ use predicate::{Bounds, Comparand, Pattern, Predicate, Refusal, Test};
 use serde_json::{Map, Value};
 
 use super::takes::{self, Because, Takes};
-use super::{Form, NO_EXPRESSION, bounds, expressed, form, grouped, refused};
+use super::{bounds, expression_of, grouped, refused};
 use crate::findings::{Findings, Object, Refused};
 use crate::graph::Guard;
 
@@ -128,12 +128,8 @@ pub(crate) fn guard(
         let message = "A guard is an expression or a predicate, and this value is neither.";
         return Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()));
     };
-    match form(value) {
-        Form::Expression => return expressed(findings, at, value).map(Guard::Expression),
-        Form::NoExpression => {
-            return Err(findings.add(at.clone(), Rule::WrongForm, NO_EXPRESSION.to_owned()));
-        }
-        Form::Literal => {}
+    if let Some(expression) = expression_of(findings, at, value)? {
+        return Ok(Guard::Expression(expression));
     }
     if object.contains_key("op") {
         return predicate(findings, at, object).map(Guard::Predicate);
