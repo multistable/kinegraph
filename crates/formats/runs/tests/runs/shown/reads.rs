@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a record finds of its own parts: a firing by its node and its tag (record §2.2), the newest attempt at a firing's work (record §2.3), to read and to change, whether a firing's job is handed out and which of its attempts waits (record §2.6, worker §4), and whether a run waits for a job.
 
+use std::num::NonZeroU32;
+
 use graphs::Name;
 use kinegraph_runs::record::{Attempt, Firing, OutsideWork, Run};
 use kinegraph_runs::{JobKey, Tag};
@@ -119,6 +121,7 @@ fn with_newest(firing: &Firing, change: impl FnOnce(&mut Attempt)) -> Firing {
 /// - `refund` running with its first attempt open, ready and not handed out;
 /// - the same with that attempt handed out at 09:30:00.25 and not ended;
 /// - the same with that attempt ended at 09:30:01 and never handed out;
+/// - the same with that attempt handed out and not ended, beside a second that waits, as a record never holds it;
 /// - `refund` succeeded after a first attempt that failed and a second that ended;
 /// - the same with its first attempt open again, as a record never holds it;
 /// - the same with its first attempt handed out at 09:30:00.25 and not ended, as a record never holds it, beside its newest attempt, which ended;
@@ -128,6 +131,7 @@ fn with_newest(firing: &Firing, change: impl FnOnce(&mut Attempt)) -> Firing {
 /// - the running firing's job is not handed out, and its first attempt waits;
 /// - with that attempt handed out, the job is handed out and nothing waits;
 /// - with that attempt ended and never handed out, the job is not handed out and nothing waits;
+/// - with that attempt handed out beside a second that waits, its job is not handed out, and its second attempt waits;
 /// - the succeeded firing's job is not handed out and nothing waits, its first attempt open or not;
 /// - with its first attempt handed out and not ended, its job is still not handed out, since its newest attempt ended, and nothing waits;
 /// - the pending firing and the firing with no attempt have no job handed out and nothing that waits.
@@ -140,6 +144,17 @@ fn a_firing_s_job_is_handed_out_and_its_attempt_waits_by_its_newest_attempt_alon
     let ended = with_newest(&running, |newest| {
         newest.ended_at = Some(values::instant("2026-12-22T09:30:01Z"));
     });
+    let mut out_beside_waiting = out.clone();
+    if let Some(work) = out_beside_waiting.work.as_mut() {
+        let waits = Attempt {
+            attempt: NonZeroU32::new(2).unwrap(),
+            worker: None,
+            handed_out_at: None,
+            ended_at: None,
+            ..work.attempts[0].clone()
+        };
+        work.attempts.push(waits);
+    }
     let mut older_open = succeeded.clone();
     if let Some(work) = older_open.work.as_mut() {
         work.attempts[0].handed_out_at = None;
@@ -169,6 +184,7 @@ fn a_firing_s_job_is_handed_out_and_its_attempt_waits_by_its_newest_attempt_alon
             &running,
             &out,
             &ended,
+            &out_beside_waiting,
             &succeeded,
             &older_open,
             &older_out,
@@ -180,6 +196,7 @@ fn a_firing_s_job_is_handed_out_and_its_attempt_waits_by_its_newest_attempt_alon
             (false, Some(1)),
             (true, None),
             (false, None),
+            (false, Some(2)),
             (false, None),
             (false, None),
             (false, None),
