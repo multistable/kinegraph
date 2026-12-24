@@ -13,6 +13,7 @@ use kinegraph_output::{
 };
 use serde_json::{Value, json};
 
+use crate::doctor::checks::not_ready;
 use crate::tables::quoted;
 
 /// The page that states the program's reasons, as the repository holds it.
@@ -97,6 +98,7 @@ fn after(refusal: Option<&ProgramRefusal>) -> Option<ProgramRefusal> {
             | ProgramRefusal::ServerUnreachable(_)
             | ProgramRefusal::ServerUnverified(_)
             | ProgramRefusal::LeafTimedOut(_)
+            | ProgramRefusal::NotReady(_)
             | ProgramRefusal::UnchangedRetry(_)
             | ProgramRefusal::ReplyUnread(_)
             | ProgramRefusal::DocumentRefused(_)
@@ -143,7 +145,8 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
         ProgramRefusal::ServerUnverified(_) => ProgramRefusal::LeafTimedOut(LeafTimedOut {
             timeout_seconds: 30,
         }),
-        ProgramRefusal::LeafTimedOut(_) => ProgramRefusal::UnchangedRetry(
+        ProgramRefusal::LeafTimedOut(_) => ProgramRefusal::NotReady(not_ready()),
+        ProgramRefusal::NotReady(_) => ProgramRefusal::UnchangedRetry(
             UnchangedRetry::of(ProgramReason::InvalidArgument).unwrap(),
         ),
         ProgramRefusal::UnchangedRetry(_) => {
@@ -170,14 +173,14 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
     Some(next)
 }
 
-/// Each refusal writes its reason's keys alone, and with every key that it can write, each key that its reason's row gives; every reason but `not_ready` has a case.
+/// Each refusal writes its reason's keys alone, and with every key that it can write, each key that its reason's row gives; every reason has a case.
 ///
 /// Scenario: a refusal of every case, each with every key that it can write, has its details written, and each key is compared with the keys that its reason states.
 ///
 /// Expected behavior:
 /// - no refusal writes a key that its reason does not state, but `store_refused`, whose keys beside `why` the stores' test holds;
 /// - each writes every key that its reason states, in any order (command line §13), but `sqlstate`, which only a `postgres` database gives;
-/// - the reasons of the cases are every reason in the type's order, `not_ready` left out.
+/// - the reasons of the cases are every reason, in the type's order.
 #[test]
 fn each_program_refusal_writes_its_reasons_keys_alone() {
     let refusals = every_refusal();
@@ -199,9 +202,7 @@ fn each_program_refusal_writes_its_reasons_keys_alone() {
         }
     }
     let reasons: Vec<ProgramReason> = refusals.iter().map(ProgramRefusal::reason).collect();
-    let mut every = ProgramReason::ALL.to_vec();
-    every.retain(|reason| *reason != ProgramReason::NotReady);
-    assert_eq!(reasons, every);
+    assert_eq!(reasons, ProgramReason::ALL);
 }
 
 /// Refusals write their details as the line's `error` holds them.

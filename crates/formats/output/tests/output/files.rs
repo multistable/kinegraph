@@ -55,7 +55,7 @@ fn a_planted_schema_is_stale() {
 /// Scenario: each file that the crate generates is compared with the one at its path in the repository.
 ///
 /// Expected behavior:
-/// - there are sixteen: the schemas of `describe`, of a document, of a manifest, of the line, of a lock file, of a problem, of the list of reasons, of the call `read`, of a run's record, of what a rehearsal gives with a scenario's refusal, of a scenario, of the call `start`, of what `whoami` answers and of the worker's calls, each under `contracts/schemas/`, the list of reasons itself, and the list of the rules of the check's findings;
+/// - there are nineteen: the schemas of `describe`'s program, of `doctor`'s checks, of a document, of a manifest, of a leaf's description, of the line, of a lock file, of a problem, of the list of reasons, of the call `read`, of a run's record, of what a rehearsal gives with a scenario's refusal, of the program's own results, of a scenario, of the call `start`, of what `whoami` answers and of the worker's calls, each under `contracts/schemas/`, the list of reasons itself, and the list of the rules of the check's findings;
 /// - no committed file is stale.
 #[test]
 fn every_committed_file_is_what_its_type_says() {
@@ -67,8 +67,10 @@ fn every_committed_file_is_what_its_type_says() {
         paths,
         [
             "contracts/schemas/describe.v1.json",
+            "contracts/schemas/doctor.v1.json",
             "contracts/schemas/document.v1.json",
             "contracts/schemas/manifest.v1.json",
+            "contracts/schemas/leaf.v1.json",
             "contracts/schemas/line.v1.json",
             "contracts/schemas/lock.v1.json",
             "contracts/schemas/problem.v1.json",
@@ -76,6 +78,7 @@ fn every_committed_file_is_what_its_type_says() {
             "contracts/schemas/read.v1.json",
             "contracts/schemas/record.v1.json",
             "contracts/schemas/rehearsal.v1.json",
+            "contracts/schemas/results.v1.json",
             "contracts/schemas/scenario.v1.json",
             "contracts/schemas/start.v1.json",
             "contracts/schemas/whoami.v1.json",
@@ -344,4 +347,32 @@ fn no_case_of_a_generated_schema_takes_another_case_s_member() {
         .collect();
     let case = definition("DeploymentGivenReason").key("oneOf").index(0);
     assert_eq!(taking, [(case, "finding".to_owned())]);
+}
+
+/// Returns the names of the definitions of `schema` that end in a digit.
+fn numbered(schema: &serde_json::Value) -> Vec<String> {
+    let definitions = schema.get("$defs").and_then(serde_json::Value::as_object);
+    definitions.map_or_default(|definitions| {
+        (definitions.keys())
+            .filter(|name| name.ends_with(|letter: char| letter.is_ascii_digit()))
+            .cloned()
+            .collect()
+    })
+}
+
+/// No definition of a published schema carries a number: the generator numbers a type whose name another type already took in the same file, so a number is a name that no page gives, and a definition that a reader takes by its name means something else.
+///
+/// Scenario: the definitions of every file that the crate generates are read; then a schema with the definitions `Check` and `Check2` is read.
+///
+/// Expected behavior:
+/// - no definition's name ends in a digit;
+/// - of the planted schema, `Check2` is named.
+#[test]
+fn no_published_definition_carries_a_number() {
+    for file in generated() {
+        let schema: serde_json::Value = serde_json::from_str(&file.text).unwrap();
+        assert_eq!(numbered(&schema), Vec::<String>::new(), "{}", file.path);
+    }
+    let planted = serde_json::json!({"$defs": {"Check": {}, "Check2": {}}});
+    assert_eq!(numbered(&planted), ["Check2"]);
 }

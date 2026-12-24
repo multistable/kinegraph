@@ -1,6 +1,6 @@
 {
   "type": "object",
-  "description": "The one JSON object that the program prints for an invocation (command line §2): a result, where `ok` is `true`, or a refusal, where it is `false`.",
+  "description": "The one JSON object that the program prints for an invocation (command line §2): a result, where `ok` is `true`, or a refusal, where it is `false`. Its published schema is the contract of a reader of version 1: it takes what a later build of version 1 may add (command line §3).",
   "properties": {
     "format_version": {
       "const": 1,
@@ -124,6 +124,254 @@
   "title": "Line",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "Event": {
+      "type": "object",
+      "description": "One JSON object that a leaf that stays writes, on a line of its own (command line §1 item 5): `ready` first, `end` last, and `heartbeat` between.",
+      "properties": {
+        "event": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `ready`: the line's version and command, the server and the space that the leaf asked, and what a caller needs to go on, which the leaf's description states. `heartbeat`: nothing else was written for 15 seconds. `end`: how the leaf ended, and what may follow.",
+          "examples": [
+            "ready",
+            "heartbeat",
+            "end"
+          ]
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "ready"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "description": "`ready`: the line's version and command, the server and the space that the leaf asked, and what a caller needs to go on, which the leaf's description states.",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Of `serve`: the address at which it listens."
+              },
+              "format_version": {
+                "const": 1,
+                "description": "The line's version."
+              },
+              "command": {
+                "type": "string",
+                "description": "The program's name and the leaf's path."
+              },
+              "server": {
+                "$ref": "#/$defs/ServerAsked"
+              },
+              "space": {
+                "$ref": "#/$defs/SpaceAsked"
+              },
+              "untrusted": {
+                "const": true,
+                "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+              }
+            },
+            "required": [
+              "event",
+              "format_version",
+              "command"
+            ],
+            "if": {
+              "properties": {
+                "command": {
+                  "const": "kinegraph serve"
+                }
+              },
+              "required": [
+                "command"
+              ]
+            },
+            "then": {
+              "required": [
+                "url"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "heartbeat"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "description": "`heartbeat`: nothing else was written for 15 seconds.",
+            "properties": {
+              "untrusted": {
+                "const": true,
+                "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+              }
+            },
+            "required": [
+              "event"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "end"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "description": "`end`: how the leaf ended, and what may follow.",
+            "properties": {
+              "next_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NextAction"
+                },
+                "description": "Invocations that may follow, the most useful first."
+              },
+              "ok": {
+                "type": "boolean",
+                "description": "Whether the leaf ended well."
+              },
+              "untrusted": {
+                "const": true,
+                "description": "Present where the leaf's events hold content that a run, a delivery or an upkeep carried."
+              },
+              "error": {
+                "$ref": "#/$defs/LineError"
+              },
+              "fix": {
+                "type": "string",
+                "description": "What to do next, as an instruction, the same each time for a reason."
+              }
+            },
+            "required": [
+              "event",
+              "ok",
+              "next_actions"
+            ],
+            "oneOf": [
+              {
+                "description": "It ended well.",
+                "properties": {
+                  "ok": {
+                    "const": true
+                  },
+                  "next_actions": {
+                    "type": "array"
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "error"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "fix"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "description": "It ended badly, and holds at least one next action.",
+                "properties": {
+                  "ok": {
+                    "const": false
+                  },
+                  "next_actions": {
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "error",
+                  "fix"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ServerAsked": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Its address, as the program parsed it."
+        },
+        "source": {
+          "$ref": "#/$defs/Source",
+          "description": "The place that gave it."
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "description": "The server that a leaf asked, or tried to."
+    },
+    "Source": {
+      "type": "string",
+      "description": "The place of command line §6's table that gave the server. The words that this build writes, of a set that a later build may add to: `option` `variable` `default`",
+      "examples": [
+        "option",
+        "variable",
+        "default"
+      ]
+    },
+    "SpaceAsked": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/Space",
+          "description": "Its name."
+        },
+        "source": {
+          "$ref": "#/$defs/Named",
+          "description": "The place that named it."
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "description": "The space that a leaf asked about, or tried to."
+    },
+    "Space": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
+    },
+    "Named": {
+      "type": "string",
+      "description": "The place of command line §6's table that named the space: there is no default. The words that this build writes, of a set that a later build may add to: `option` `variable`",
+      "examples": [
+        "option",
+        "variable"
+      ]
+    },
     "LineError": {
       "type": "object",
       "description": "Why the invocation is refused.",
@@ -520,8 +768,8 @@
                 "const": "caller"
               },
               "details": {
-                "type": "object",
                 "description": "The details of `store_refused`: why the store is refused, with the keys beside it (command line §5).",
+                "type": "object",
                 "properties": {
                   "why": {
                     "type": "string",
@@ -933,7 +1181,7 @@
                 "const": "caller"
               },
               "details": {
-                "type": "object"
+                "$ref": "#/$defs/Checks"
               }
             },
             "required": [
@@ -1843,8 +2091,8 @@
       "description": "The details of `read_refused` and of `write_refused`: a file that the system refuses to read or to write."
     },
     "FileUnreadable": {
-      "type": "object",
       "description": "The details of `file_unreadable`: why the file is not read, with the keys beside it.",
+      "type": "object",
       "properties": {
         "why": {
           "type": "string",
@@ -2100,6 +2348,265 @@
       ],
       "description": "The details of `leaf_timed_out`."
     },
+    "Checks": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "description": "How many checks there are.",
+          "minimum": 0
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DoctorCheck"
+          },
+          "description": "The checks, in the order of the table."
+        }
+      },
+      "required": [
+        "count",
+        "checks"
+      ],
+      "description": "`doctor`'s checks: every check of the table, in its order, with how many there are."
+    },
+    "DoctorCheck": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/CheckId",
+          "description": "Which check."
+        },
+        "outcome": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `passed`: It passed. `failed`: It failed. `not_run`: It was not run.",
+          "examples": [
+            "passed",
+            "failed",
+            "not_run"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "outcome"
+      ],
+      "description": "One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "passed"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "description": "It passed.",
+            "properties": {
+              "found": {
+                "description": "What it read, where its row names keys for it and it read them.",
+                "$ref": "#/$defs/DoctorFound"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "description": "It failed.",
+            "properties": {
+              "found": {
+                "description": "What it read, where its row names keys for it and it read them.",
+                "$ref": "#/$defs/DoctorFound"
+              },
+              "fix": {
+                "type": "string",
+                "description": "What to do."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Where a leaf or a call that it asked refused: that refusal's reason, whose fix is then the check's."
+              },
+              "next": {
+                "description": "A next action, where a leaf shows the fault whole.",
+                "$ref": "#/$defs/NextAction"
+              }
+            },
+            "required": [
+              "outcome",
+              "fix"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "not_run"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "description": "It was not run.",
+            "properties": {
+              "why": {
+                "$ref": "#/$defs/NotRun",
+                "description": "Why not."
+              }
+            },
+            "required": [
+              "outcome",
+              "why"
+            ]
+          }
+        }
+      ]
+    },
+    "CheckId": {
+      "type": "string",
+      "description": "Which check, by its `id` in §8's table. The words that this build writes, of a set that a later build may add to: `settings`: The settings that `--config` names. `server`: The server, which answers `GET /v1/describe`. `store`: The server's store, by `GET /readyz`. `build`: The program's version beside the server's. `credential`: The credential that the program presents. `space`: The principal's role in the space that is named.",
+      "examples": [
+        "settings",
+        "server",
+        "store",
+        "build",
+        "credential",
+        "space"
+      ]
+    },
+    "DoctorFound": {
+      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "program": {
+              "type": "string",
+              "description": "The program's version."
+            },
+            "server": {
+              "type": "string",
+              "description": "The server's version."
+            }
+          },
+          "required": [
+            "program",
+            "server"
+          ],
+          "description": "Of `build`: the two versions."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "principal": {
+              "type": "string",
+              "description": "The principal's name."
+            }
+          },
+          "required": [
+            "principal"
+          ],
+          "description": "Of `credential`: the principal, as `whoami` names it."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "role": {
+              "$ref": "#/$defs/RoleOrDev",
+              "description": "The role, as `whoami` writes it, which is `dev` of the development identity."
+            }
+          },
+          "required": [
+            "role"
+          ],
+          "description": "Of `space`: the principal's role in the space."
+        },
+        {
+          "type": "object",
+          "description": "Of a case that a later build of version 1 adds: the members that every case holds.",
+          "properties": {},
+          "required": []
+        }
+      ]
+    },
+    "RoleOrDev": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Role",
+          "description": "A role that a credential gives."
+        },
+        {
+          "$ref": "#/$defs/Dev",
+          "description": "`dev`, of the development identity."
+        }
+      ],
+      "description": "What a principal holds in a space, as `whoami` writes it where a role goes."
+    },
+    "Role": {
+      "type": "string",
+      "description": "A named set of permissions. A credential gives at most one in a space (principals §3). The words that this build writes, of a set that a later build may add to: `viewer`: Watches: reads what the space keeps, and asks what a deployment would change. `operator`: Also acts on runs: starts, messages, stops, answers and labels them. `admin`: Also changes what is live, and deletes the records of runs that have ended. `worker`: Does a space's work: takes jobs and hands in a provider's events, and reads nothing.",
+      "examples": [
+        "viewer",
+        "operator",
+        "admin",
+        "worker"
+      ]
+    },
+    "Dev": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "dev",
+          "description": "`dev`."
+        }
+      ],
+      "description": "The development identity, which has every permission in every space, written `dev`."
+    },
+    "NextAction": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "The invocation."
+        },
+        "description": {
+          "type": "string",
+          "description": "What it does, in one sentence."
+        }
+      },
+      "required": [
+        "command",
+        "description"
+      ],
+      "description": "An invocation that may follow, written so that it runs as it is."
+    },
+    "NotRun": {
+      "type": "string",
+      "description": "Why a check was not run. The words that this build writes, of a set that a later build may add to: `not_given`: What it runs on was not given. `not_reached`: A check that it rests on did not pass, whether that check failed or was not run itself.",
+      "examples": [
+        "not_given",
+        "not_reached"
+      ]
+    },
     "UnchangedRetry": {
       "type": "object",
       "properties": {
@@ -2248,8 +2755,8 @@
       "description": "The refusal of a scenario (scenario §6): what the first of the page's items that the scenario does not meet finds, as the page holds a scenario to them in their order. So a refusal holds the reasons of one item, or those of items 3 to 5, which are read together. Of item 1 it holds one: `file_refused`, with the check's findings of the file, or `malformed`, with the one violation that describes the scenario as a value. Of item 2 it holds one: `document_unreadable` or `document_refused`. Of items 3 to 5 it holds each thing, in the order of the scenario's fields (§1): within an object that the page states, in the order of its fields; a list's entries in the list's order; and stand-ins in the order of their nodes' ids, compared byte by byte. `no_trigger` stands where `trigger` would."
     },
     "Unfit": {
-      "type": "object",
       "description": "One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`. The schema of each reason refuses a member that only another reason holds, so that a `file_refused` with an `at` does not pass.",
+      "type": "object",
       "properties": {
         "reason": {
           "type": "string",
@@ -2728,8 +3235,8 @@
       "description": "The details of `not_passed`."
     },
     "Rehearsed": {
-      "type": "object",
       "description": "What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found. The schema of each way refuses a member that only another way holds, so that a `refused` result with a `record` does not pass.",
+      "type": "object",
       "properties": {
         "stopped": {
           "type": "string",
@@ -3907,89 +4414,21 @@
       "description": "The details of `forbidden`."
     },
     "Permission": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "read",
-          "description": "Read what the space keeps."
-        },
-        {
-          "type": "string",
-          "const": "plan",
-          "description": "Ask what a deployment would change."
-        },
-        {
-          "type": "string",
-          "const": "start",
-          "description": "Start a run by a workflow's name."
-        },
-        {
-          "type": "string",
-          "const": "message",
-          "description": "Send a message to a run."
-        },
-        {
-          "type": "string",
-          "const": "stop",
-          "description": "Ask a run to stop."
-        },
-        {
-          "type": "string",
-          "const": "answer",
-          "description": "Answer an approval or a held firing."
-        },
-        {
-          "type": "string",
-          "const": "label",
-          "description": "Put a label on a run."
-        },
-        {
-          "type": "string",
-          "const": "deploy",
-          "description": "Make a deployment."
-        },
-        {
-          "type": "string",
-          "const": "delete",
-          "description": "Delete the record of a run that has ended."
-        },
-        {
-          "type": "string",
-          "const": "work",
-          "description": "Take jobs, beat and settle."
-        },
-        {
-          "type": "string",
-          "const": "hand_in",
-          "description": "Hand in a provider's events."
-        }
-      ],
-      "description": "Leave to do one act (principals §3)."
-    },
-    "Role": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "viewer",
-          "description": "Watches: reads what the space keeps, and asks what a deployment would change."
-        },
-        {
-          "type": "string",
-          "const": "operator",
-          "description": "Also acts on runs: starts, messages, stops, answers and labels them."
-        },
-        {
-          "type": "string",
-          "const": "admin",
-          "description": "Also changes what is live, and deletes the records of runs that have ended."
-        },
-        {
-          "type": "string",
-          "const": "worker",
-          "description": "Does a space's work: takes jobs and hands in a provider's events, and reads nothing."
-        }
-      ],
-      "description": "A named set of permissions. A credential gives at most one in a space (principals §3)."
+      "type": "string",
+      "description": "Leave to do one act (principals §3). The words that this build writes, of a set that a later build may add to: `read`: Read what the space keeps. `plan`: Ask what a deployment would change. `start`: Start a run by a workflow's name. `message`: Send a message to a run. `stop`: Ask a run to stop. `answer`: Answer an approval or a held firing. `label`: Put a label on a run. `deploy`: Make a deployment. `delete`: Delete the record of a run that has ended. `work`: Take jobs, beat and settle. `hand_in`: Hand in a provider's events.",
+      "examples": [
+        "read",
+        "plan",
+        "start",
+        "message",
+        "stop",
+        "answer",
+        "label",
+        "deploy",
+        "delete",
+        "work",
+        "hand_in"
+      ]
     },
     "TooLargeDetails": {
       "type": "object",
@@ -4490,83 +4929,6 @@
         }
       ],
       "description": "Who can clear a refusal for a reason."
-    },
-    "ServerAsked": {
-      "type": "object",
-      "properties": {
-        "value": {
-          "type": "string",
-          "description": "Its address, as the program parsed it."
-        },
-        "source": {
-          "$ref": "#/$defs/Source",
-          "description": "The place that gave it."
-        }
-      },
-      "required": [
-        "value",
-        "source"
-      ],
-      "description": "The server that a leaf asked, or tried to."
-    },
-    "Source": {
-      "type": "string",
-      "description": "The place of command line §6's table that gave the server. The words that this build writes, of a set that a later build may add to: `option` `variable` `default`",
-      "examples": [
-        "option",
-        "variable",
-        "default"
-      ]
-    },
-    "SpaceAsked": {
-      "type": "object",
-      "properties": {
-        "value": {
-          "$ref": "#/$defs/Space",
-          "description": "Its name."
-        },
-        "source": {
-          "$ref": "#/$defs/Named",
-          "description": "The place that named it."
-        }
-      },
-      "required": [
-        "value",
-        "source"
-      ],
-      "description": "The space that a leaf asked about, or tried to."
-    },
-    "Space": {
-      "type": "string",
-      "maxLength": 63,
-      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
-      "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
-    },
-    "Named": {
-      "type": "string",
-      "description": "The place of command line §6's table that named the space: there is no default. The words that this build writes, of a set that a later build may add to: `option` `variable`",
-      "examples": [
-        "option",
-        "variable"
-      ]
-    },
-    "NextAction": {
-      "type": "object",
-      "properties": {
-        "command": {
-          "type": "string",
-          "description": "The invocation."
-        },
-        "description": {
-          "type": "string",
-          "description": "What it does, in one sentence."
-        }
-      },
-      "required": [
-        "command",
-        "description"
-      ],
-      "description": "An invocation that may follow, written so that it runs as it is."
     }
   }
 }

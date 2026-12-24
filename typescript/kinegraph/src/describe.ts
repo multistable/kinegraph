@@ -10,7 +10,7 @@ export type Context = "intake" | "rehearsals" | "runs" | "releases" | "graphs" |
 /**
  * What the program says of itself.
  */
-export interface Description {
+export interface Program {
   /**
    * The program's name.
    */
