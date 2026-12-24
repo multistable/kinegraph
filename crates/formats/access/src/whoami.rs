@@ -39,7 +39,7 @@ pub enum Whoami {
     },
 }
 
-/// What `whoami` answers: the principal, and its role in each space that its credential is for.
+/// What `whoami` answers: the principal, and its role in each space that its credential is for. Its cases are told apart by the principal, the development identity's or another, and by whether `every_space` is there.
 #[derive(Serialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(rename = "Whoami")]
@@ -47,14 +47,16 @@ enum Written<'a> {
     /// A credential for some spaces: its role in each, and no `every_space`.
     #[schemars(extend("not" = {"required": ["every_space"]}))]
     Spaces {
-        /// The principal's name.
+        /// The principal's name, which is not the development identity's.
+        #[schemars(extend("not" = {"$ref": "#/$defs/Dev"}))]
         principal: &'a str,
         /// Each space that the credential is for, with the role that it gives there.
         spaces: Vec<RoleInSpace<'a>>,
     },
     /// A credential for every space: each space in which something was deployed, with the role that the credential gives in every space.
     EverySpace {
-        /// The principal's name.
+        /// The principal's name, which is not the development identity's.
+        #[schemars(extend("not" = {"$ref": "#/$defs/Dev"}))]
         principal: &'a str,
         /// Each space in which something was deployed, with that role.
         spaces: Vec<RoleInSpace<'a>>,

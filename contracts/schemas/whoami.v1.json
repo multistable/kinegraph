@@ -5,7 +5,10 @@
       "properties": {
         "principal": {
           "type": "string",
-          "description": "The principal's name."
+          "description": "The principal's name, which is not the development identity's.",
+          "not": {
+            "$ref": "#/$defs/Dev"
+          }
         },
         "spaces": {
           "type": "array",
@@ -31,7 +34,10 @@
       "properties": {
         "principal": {
           "type": "string",
-          "description": "The principal's name."
+          "description": "The principal's name, which is not the development identity's.",
+          "not": {
+            "$ref": "#/$defs/Dev"
+          }
         },
         "spaces": {
           "type": "array",
@@ -87,7 +93,7 @@
       "description": "The development identity: each space in which something was deployed, with `dev` where a role goes."
     }
   ],
-  "description": "What `whoami` answers: the principal, and its role in each space that its credential is for.",
+  "description": "What `whoami` answers: the principal, and its role in each space that its credential is for. Its cases are told apart by the principal, the development identity's or another, and by whether `every_space` is there.",
   "title": "Whoami",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
