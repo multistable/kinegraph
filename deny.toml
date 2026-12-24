@@ -43,9 +43,9 @@ multiple-versions = "allow"
 deny = [
     { crate = "rusqlite", wrappers = ["kinegraph-sqlite"], reason = "SQLite's library is named by `kinegraph-sqlite` alone" },
     { crate = "libsqlite3-sys", wrappers = ["rusqlite"], reason = "SQLite's library is named by `kinegraph-sqlite` alone, through `rusqlite`" },
-    { crate = "tokio-postgres", reason = "Postgres is reached through its adapter alone" },
-    { crate = "temporalio-client", reason = "Temporal is reached through its runner and the SDK's adapter alone" },
-    { crate = "temporalio-sdk", reason = "Temporal is reached through its runner and the SDK's adapter alone" },
+    { crate = "tokio-postgres", reason = "No crate may name Postgres's library yet; the change that adds its adapter names it here as the wrapper" },
+    { crate = "temporalio-client", reason = "No crate may name Temporal's library yet; the change that adds its runner or the SDK's adapter names it here as the wrapper" },
+    { crate = "temporalio-sdk", reason = "No crate may name Temporal's library yet; the change that adds its runner or the SDK's adapter names it here as the wrapper" },
 ]
 
 [sources]
