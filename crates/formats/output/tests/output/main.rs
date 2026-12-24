@@ -37,8 +37,9 @@ mod malformed;
 mod line {
     mod codes;
     mod events;
+    mod later;
     mod lines;
-    mod readers;
+    pub(crate) mod readers;
     mod reasons;
     mod refusals;
     mod stores;
@@ -56,6 +57,11 @@ mod numbers {
 }
 mod pages;
 mod problem_reads;
+/// Every file of a protocol, against what a reader of a later build reads past.
+#[cfg(test)]
+mod protocols {
+    mod read_past;
+}
 #[cfg(test)]
 mod problems;
 mod reasons;

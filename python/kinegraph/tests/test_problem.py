@@ -4,7 +4,6 @@
 import json
 from pathlib import Path
 
-import jsonschema
 import pytest
 from generated import Checked, checked
 from pydantic import ValidationError
@@ -279,34 +278,36 @@ def test_a_refusal_that_the_pages_do_not_allow_is_refused(refusal: dict[str, obj
         problem.DeploymentRefusal.model_validate(refusal)
 
 
-def test_a_member_that_a_reason_s_schema_refuses_is_kept_and_written_back() -> None:
-    """A member that a reason's schema refuses is read with the reason and written back with it.
+def test_a_member_that_a_reason_does_not_hold_is_read_past() -> None:
+    """A member that a reason does not hold, though another reason does, is read past.
 
-    The generator writes such a member as one that may hold any value, so the model keeps what
-    a value holds there, though no server writes it.
+    The published schema states no member as refused, since a later server may add one to a
+    reason (API §9), so the model reads the reason and leaves the member out.
 
     Scenario: a `name_twice` that holds a `kind`, which `manifest_unasked` and `manifest_refused`
-    state and it does not, is read through `DeploymentRefusal` and written back.
+    state and it does not, is judged by the published schema, then read through
+    `DeploymentRefusal` and written back.
 
     Expected behavior:
-    - it is read, and its reason holds the `kind`;
-    - what `written()` gives holds the `kind`;
-    - the published schema refuses what was written.
+    - the published schema takes it;
+    - it is read as a `name_twice`;
+    - what `written()` gives is the refusal without the `kind`.
     """
     refusal = {
         "stage": "given",
         "reasons": [{"reason": "name_twice", "workflows": ["refund"], "kind": "shop.refund@1"}],
     }
 
+    validate(refusal, definition("problem.v1.json", "DeploymentRefusal"))
     read = problem.DeploymentRefusal.model_validate(refusal).root
     [reason] = read.reasons
     written = json.loads(read.written())
 
     assert isinstance(reason, problem.DeploymentNameTwice)
-    assert reason.kind == "shop.refund@1"
-    assert written == refusal
-    with pytest.raises(jsonschema.ValidationError):
-        validate(written, definition("problem.v1.json", "DeploymentRefusal"))
+    assert written == {
+        "stage": "given",
+        "reasons": [{"reason": "name_twice", "workflows": ["refund"]}],
+    }
 
 
 def test_a_status_written_with_a_zero_fraction_is_read_as_that_number() -> None:

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The details of the program's own refusals, each under the keys that its reason's row gives (command line §5), and the words that this build writes of the `why` of three of them.
+//! The details of the program's own refusals, each under the keys that its reason's row gives (command line §5), and the words that this build writes of four of their sets: the `why` of `credential_unusable`, `listen_refused` and `server_unreachable`, each with `ALL` and `name`, and `credential_unusable`'s `source`, with the same. `file_unreadable`'s `why` is the tag of its cases, which `FileUnreadable::WHYS` lists.
 //!
 //! A details type writes the keys of its reason alone: held by `each_program_refusal_writes_its_reasons_keys_alone`. A key that the page gives "where" something holds is left out where it does not. A text that the caller gave is cut to the bound of a line by the program that makes the details (command line §10), not here. The details of `store_refused` and `store_unreachable` are [`StoreRefused`](crate::StoreRefused) and [`StoreUnreachable`](crate::StoreUnreachable), and those of `read_refused` and `write_refused` share one type, since each says what the system said of a file.
 
@@ -81,6 +81,20 @@ pub enum CredentialSource {
     Variable,
     /// The file that `KINEGRAPH_CREDENTIAL_FILE` names.
     File,
+}
+
+impl CredentialSource {
+    /// Every case, in the order of `credential_unusable`'s row.
+    pub const ALL: [Self; 2] = [Self::Variable, Self::File];
+
+    /// Returns the case's name, as the details write it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Variable => "variable",
+            Self::File => "file",
+        }
+    }
 }
 
 /// Why what is to hold the credential holds none that can be sent: one of the causes that `credential_unusable`'s row gives.
@@ -196,6 +210,21 @@ pub enum ListenWhy {
     NotPermitted,
     /// No interface of this machine has the address.
     NotAssigned,
+}
+
+impl ListenWhy {
+    /// Every case, in the order of `listen_refused`'s row.
+    pub const ALL: [Self; 3] = [Self::InUse, Self::NotPermitted, Self::NotAssigned];
+
+    /// Returns the case's name, as the details write it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::InUse => "in_use",
+            Self::NotPermitted => "not_permitted",
+            Self::NotAssigned => "not_assigned",
+        }
+    }
 }
 
 /// The details of `server_unreachable`.

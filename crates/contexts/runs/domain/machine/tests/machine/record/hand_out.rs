@@ -9,18 +9,10 @@ use runs::record::{Attempt, Open, Record, Worker};
 use runs::{AttemptKey, Instant};
 use serde_json::{Value, json};
 
-use super::{Definitions, firing, hour, job, number, recorded, records, seen};
+use super::{Definitions, firing, hour, job, number, recorded, records, seen, worker};
 use crate::effects::refund as refund_manifest;
 use crate::settlements::{Again, failure, refunds};
 use crate::{graph_beside, settled};
-
-/// Returns the worker `w1` of the build `b1`.
-fn worker() -> Worker {
-    Worker {
-        name: "w1".to_owned(),
-        build: "b1".to_owned(),
-    }
-}
 
 /// Returns the key of attempt `number` at `refund`'s job in the run `r1`.
 fn refund(number: u32) -> AttemptKey {
