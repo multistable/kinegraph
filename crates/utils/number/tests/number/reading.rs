@@ -20,7 +20,7 @@ fn paired(one: &Value, other: &Value) -> Vec<(Option<Whole>, Option<Whole>)> {
             .flat_map(|(one, other)| paired(one, other))
             .collect(),
         (Value::Object(ones), Value::Object(others)) => (ones.iter())
-            .flat_map(|(key, one)| others.get(key).map(|other| paired(one, other)))
+            .filter_map(|(key, one)| others.get(key).map(|other| paired(one, other)))
             .flatten()
             .collect(),
         _ => Vec::new(),

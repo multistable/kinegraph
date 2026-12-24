@@ -139,7 +139,37 @@ fn number_at(value: &Value, at: &str) -> f64 {
 #[test]
 fn each_reader_reads_a_zero_fraction_as_the_whole_number_or_says_why_it_does_not() {
     let space: Space = "team-a".parse().unwrap();
-    let following: [(&str, Value, &str, Reader); 8] = [
+    for (reader, value, at, read) in following(&space) {
+        assert!(
+            value.pointer(at).is_some_and(Value::is_u64),
+            "{reader}: {at}"
+        );
+        let whole = number_at(&value, at);
+        let as_written = read(&value);
+        assert!(as_written.is_some(), "{reader}: {value}");
+        assert_eq!(read(&with(&value, at, whole)), as_written, "{reader}");
+        assert_eq!(read(&with(&value, at, whole + 0.5)), None, "{reader}");
+    }
+    for (reader, value, at, read) in stricter() {
+        assert!(
+            value.pointer(at).is_some_and(Value::is_u64),
+            "{reader}: {at}"
+        );
+        assert!(read(&value).is_some(), "{reader}: {value}");
+        assert_eq!(
+            read(&with(&value, at, number_at(&value, at))),
+            None,
+            "{reader}"
+        );
+    }
+}
+
+/// A reader, a value that it reads, the place of a whole number in it, and how the value is read.
+type Row = (&'static str, Value, &'static str, Reader);
+
+/// Returns the readers that follow types §2.6, a job's in `space`, each with a value that it reads and the place of a whole number in it.
+fn following(space: &Space) -> [Row; 8] {
+    [
         ("a line's `attempts`", refusal(), "/error/attempts", line),
         (
             "a problem's `status`",
@@ -149,7 +179,7 @@ fn each_reader_reads_a_zero_fraction_as_the_whole_number_or_says_why_it_does_not
         ),
         (
             "a job's `attempt` in `take`'s reply",
-            written(&take_reply(&space)),
+            written(&take_reply(space)),
             "/jobs/0/attempt",
             read::<TakeReply>,
         ),
@@ -173,20 +203,12 @@ fn each_reader_reads_a_zero_fraction_as_the_whole_number_or_says_why_it_does_not
             "/scenario",
             read::<Scenario>,
         ),
-    ];
-    for (reader, value, at, read) in following {
-        assert!(
-            value.pointer(at).is_some_and(Value::is_u64),
-            "{reader}: {at}"
-        );
-        let whole = number_at(&value, at);
-        let as_written = read(&value);
-        assert!(as_written.is_some(), "{reader}: {value}");
-        assert_eq!(read(&with(&value, at, whole)), as_written, "{reader}");
-        assert_eq!(read(&with(&value, at, whole + 0.5)), None, "{reader}");
-    }
+    ]
+}
 
-    let stricter: [(&str, Value, &str, Reader); 5] = [
+/// Returns the readers that are stricter, each named at its head with its reason, with a value that it reads and the place of a whole number in it.
+fn stricter() -> [Row; 5] {
+    [
         (
             "a line's `format_version`",
             refusal(),
@@ -212,17 +234,5 @@ fn each_reader_reads_a_zero_fraction_as_the_whole_number_or_says_why_it_does_not
             "/jobs/0/attempt",
             read::<State>,
         ),
-    ];
-    for (reader, value, at, read) in stricter {
-        assert!(
-            value.pointer(at).is_some_and(Value::is_u64),
-            "{reader}: {at}"
-        );
-        assert!(read(&value).is_some(), "{reader}: {value}");
-        assert_eq!(
-            read(&with(&value, at, number_at(&value, at))),
-            None,
-            "{reader}"
-        );
-    }
+    ]
 }
