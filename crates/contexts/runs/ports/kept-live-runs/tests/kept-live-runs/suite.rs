@@ -66,6 +66,7 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
         (Fault::AnyCount, Clause::Ready),
         (Fault::AnyKind, Clause::Ready),
         (Fault::ReadyEnded, Clause::Ready),
+        (Fault::NextOfEnded, Clause::Ready),
         (Fault::FromIgnored, Clause::HandOut),
         (Fault::MarkIgnored, Clause::HandOut),
         (Fault::HandOutButKept, Clause::HandOut),

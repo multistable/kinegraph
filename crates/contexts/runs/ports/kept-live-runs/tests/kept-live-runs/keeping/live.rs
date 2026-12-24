@@ -202,8 +202,8 @@ impl KeptLiveRuns for Keeping {
             return ready(Err(not));
         }
         let kept = self.kept.lock().unwrap();
-        let open: Vec<(&Space, ReadyAttempt)> = (kept.runs.iter())
-            .filter(|(_, run)| !run.ended)
+        let open: Vec<(&Space, bool, ReadyAttempt)> = (kept.runs.iter())
+            .filter(|(_, run)| !run.ended || self.has(Fault::NextOfEnded))
             .flat_map(|((held, id), run)| {
                 (run.attempts.values()).filter_map(move |row| {
                     let attempt = row.attempt.as_ref()?;
@@ -216,20 +216,20 @@ impl KeptLiveRuns for Keeping {
                             run: id.clone(),
                             attempt: attempt.clone(),
                         };
-                        (held, ready)
+                        (held, run.ended, ready)
                     })
                 })
             })
             .collect();
         let every_space = self.has(Fault::AnySpace) || self.has(Fault::NextAnySpace);
         let next = (open.iter())
-            .filter(|(held, _)| *held == space || every_space)
-            .map(|(_, ready)| ready.attempt.not_before)
+            .filter(|(held, _, _)| *held == space || every_space)
+            .map(|(_, _, ready)| ready.attempt.not_before)
             .filter(|at| *at > now && !self.has(Fault::NoNext))
             .min();
         let mut attempts: Vec<ReadyAttempt> = (open.into_iter())
-            .filter(|(held, _)| *held == space || self.has(Fault::AnySpace))
-            .map(|(_, ready)| ready)
+            .filter(|(held, ended, _)| !ended && (*held == space || self.has(Fault::AnySpace)))
+            .map(|(_, _, ready)| ready)
             .filter(|ready| ready.attempt.not_before <= now || self.has(Fault::Early))
             .collect();
         if self.has(Fault::ByKey) {

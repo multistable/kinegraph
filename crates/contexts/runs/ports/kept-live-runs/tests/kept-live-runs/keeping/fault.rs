@@ -78,6 +78,8 @@ pub(crate) enum Fault {
     AboveHandedOut,
     /// It gives an attempt that the engine ended with no hand-out as ready.
     ReadyEnded,
+    /// It gives the next ready instant among the waiting attempts of runs that ended too.
+    NextOfEnded,
     /// It gives the next ready instant among the attempts of every space.
     NextAnySpace,
     /// It finds an attempt by its key in any space.

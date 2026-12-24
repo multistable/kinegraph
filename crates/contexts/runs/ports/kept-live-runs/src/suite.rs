@@ -48,7 +48,7 @@ pub enum Clause {
     SettledOnce,
     /// A worker's settlement of an attempt that was never handed out is refused as unknown, also once the attempt has ended, and the engine's is recorded; a settlement of an attempt that no step asked for is refused as unknown.
     NeverHandedOut,
-    /// The ready read gives, of the kinds asked for, the attempts of live runs that are neither handed out nor ended and whose ready instant came, by their ready instants and then their keys, at most as many as asked for; and the next ready instant. An attempt that the engine ended with no hand-out is not ready.
+    /// The ready read gives, of the kinds asked for, the attempts of live runs that are neither handed out nor ended and whose ready instant came, by their ready instants and then their keys, at most as many as asked for; and the next ready instant, among the attempts of live runs alone. An attempt that the engine ended with no hand-out is not ready.
     Ready,
     /// A hand-out is kept with its record, and one made from a record other than the store's, below it or above it, or of an attempt that has ended, is refused and keeps nothing.
     HandOut,

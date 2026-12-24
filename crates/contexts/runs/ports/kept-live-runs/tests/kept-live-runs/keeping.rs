@@ -189,13 +189,13 @@ impl Keeping {
         NonZeroU64::new(last).unwrap()
     }
 
-    /// Writes `write` of `run`, kept at `place`, by `KeptRuns`' rule, and ends the run where a write that is made ends it, unless the fault leaves it unmarked.
+    /// Writes `write` of `run`, kept at `place`, by `KeptRuns`' rule, and ends the run where a write that is made ends it.
     fn wrote(&self, place: Place<'_>, run: &mut Run, write: &RecordWrite) -> Result<(), NotKept> {
         let made = write.number > place.number();
         place.write(write)?;
         if made && write.ends {
             run.start = None;
-            run.ended = !self.has(Fault::EndUnmarked);
+            run.ended = true;
         }
         Ok(())
     }
@@ -265,6 +265,7 @@ impl Keeping {
         self.wrote(place, &mut after, step.record().record())
             .map_err(|_| NotStepped::Ended)?;
         if step.record().record().ends {
+            after.ended = !self.has(Fault::EndUnmarked);
             self.end(&mut after);
         }
         *run = after;

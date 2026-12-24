@@ -73,7 +73,7 @@ pub trait KeptLiveRuns {
     /// Returns each timer of the store, in every space, whose instant came at or before `until`, in the order of their instants and then of their keys, compared byte by byte; and the instant of the first timer after `until`, none where none is set (local §6: each timer whose instant came fires).
     fn timers(&self, until: Instant) -> impl Future<Output = Result<Timers, NotRead>> + Send;
 
-    /// Returns at most `at_most` attempts of `space` that a worker carrying `kinds` may be handed at `now` (local §4, worker §4): those of a live run that are neither handed out nor ended, of a kind and version among `kinds`, whose ready instant, the attempt's `not_before`, which its record writes as `ready_at` (record §2.3), is at or before `now`. They come in the order of their ready instants, and within one instant of their keys, compared byte by byte. `next` is the earliest ready instant after `now` among the attempts of those kinds that are neither handed out nor ended, none where there is none.
+    /// Returns at most `at_most` attempts of `space` that a worker carrying `kinds` may be handed at `now` (local §4, worker §4): those of a live run that are neither handed out nor ended, of a kind and version among `kinds`, whose ready instant, the attempt's `not_before`, which its record writes as `ready_at` (record §2.3), is at or before `now`. They come in the order of their ready instants, and within one instant of their keys, compared byte by byte. `next` is the earliest ready instant after `now` among the attempts of a live run of those kinds that are neither handed out nor ended, none where there is none.
     fn ready_attempts(
         &self,
         space: &Space,
