@@ -20,8 +20,8 @@ Before the server starts, the pod's init container `migrate` runs `kinegraph mig
 kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate
 ```
 
-- On the first install, on an empty volume, it prints `{"left":<version>}`, with no `found`: the store was made there.
-- Each time the server starts again, after `kubectl rollout restart deployment kinegraph --namespace kinegraph`, it prints `{"left":<version>,"found":<version>}`: the store is the one that the volume kept.
+- On the first install, on an empty volume, the line's `result` is `{"left":<version>}`, with no `found`: the store was made there.
+- Each time the server starts again, after `kubectl rollout restart deployment kinegraph --namespace kinegraph`, the line's `result` is `{"left":<version>,"found":<version>}`: the store is the one that the volume kept.
 - After an upgrade that starts a new pod, it prints the version that it found and the one that it left. `found` is the version before the upgrade, and `left` the image's.
 
 Where `migrate` is refused, the pod does not start. Kubernetes runs `migrate` again, waiting longer each time, and `kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph` shows the pod's status as `Init:Error`, then as `Init:CrashLoopBackOff`. The line that `migrate` printed names the reason and the fix, and the `kubectl logs` line above shows it.
