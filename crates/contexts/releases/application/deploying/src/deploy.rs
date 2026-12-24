@@ -18,7 +18,7 @@ pub enum NotDeployed {
     Refused(Refusal),
     /// What keeps the deployments did not serve the call.
     Unavailable,
-    /// What keeps the deployments cannot read back what it holds, or gave back texts that the domain's `deploy` answers as [`Unmade::KeptAstray`], which says which texts those are; or a text that the use case wrote of a stated object is not read back by the check's parse: a fault of the server's own.
+    /// What keeps the deployments cannot read back what it holds, or gave back texts that the domain's `deploy` answers as [`Unmade::KeptAstray`], which says which texts those are; or a text that the use case wrote of a stated object is not read back by the check's parse, or is not found by its digest for a revision that the deployment makes live: a fault of the server's own.
     Unreadable,
 }
 
@@ -28,7 +28,7 @@ pub enum NotDeployed {
 ///
 /// # Errors
 ///
-/// [`NotDeployed::Refused`] as the first two stages refuse it; [`NotDeployed::Unavailable`] and [`NotDeployed::Unreadable`] as `kept` answers; and [`NotDeployed::Unreadable`] where the domain's `deploy` answers [`Unmade::KeptAstray`], or a text written of a stated object is not read back.
+/// [`NotDeployed::Refused`] as the first two stages refuse it; [`NotDeployed::Unavailable`] and [`NotDeployed::Unreadable`] as `kept` answers; and [`NotDeployed::Unreadable`] where the domain's `deploy` answers [`Unmade::KeptAstray`], or a text written of a stated object is not read back, or is not found for a revision made live.
 pub async fn deploy(
     kept: &impl KeptDeployments,
     space: &Space,
