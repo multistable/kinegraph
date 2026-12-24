@@ -296,12 +296,13 @@ fn typed_whys() -> [(&'static str, Vec<String>); 4] {
 
 /// The words of `why` that this build writes are those that their sentence of §5 names, in its order, and a case that the type writes is the one that it names.
 ///
-/// Scenario: the sentences of `docs/spec/cli.md` §5 that name the cases of `why` of `credential_unusable`, `file_unreadable` and `server_unreachable`, and the cell of `listen_refused`'s row that names its own, are read, compared with the types, and planted with a case more; then a case of each type is written.
+/// Scenario: the sentences of `docs/spec/cli.md` §5 that name the cases of `why` of `credential_unusable`, `file_unreadable` and `server_unreachable`, and the cell of `listen_refused`'s row that names its own, are read, compared with the types, and planted with a case more; then a case of each type is written, and every case of `ListenWhy`, `CredentialSource`, `CredentialWhy` and `UnreachableWhy` alone.
 ///
 /// Expected behavior:
 /// - each sentence quotes the type's cases, in order, and nothing else;
 /// - each planted sentence differs;
-/// - a case writes its name as `why`, and each case of a file that is not read writes the name that the type lists for it.
+/// - a case writes its name as `why`, and each case of a file that is not read writes the name that the type lists for it;
+/// - every case of the four types writes its `name()`, so the words that the page is held to are those that the program writes.
 #[test]
 fn the_words_of_why_that_this_build_writes_are_section_5s() {
     for (opening, names) in typed_whys() {
@@ -321,6 +322,19 @@ fn the_words_of_why_that_this_build_writes_are_section_5s() {
     })
     .unwrap();
     assert_eq!(written["why"], CredentialWhy::ControlCharacter.name());
+    let named = |written: Value, name: &str| assert_eq!(written, json!(name), "{name}");
+    for why in ListenWhy::ALL {
+        named(serde_json::to_value(why).unwrap(), why.name());
+    }
+    for source in CredentialSource::ALL {
+        named(serde_json::to_value(source).unwrap(), source.name());
+    }
+    for why in CredentialWhy::ALL {
+        named(serde_json::to_value(why).unwrap(), why.name());
+    }
+    for why in UnreachableWhy::ALL {
+        named(serde_json::to_value(why).unwrap(), why.name());
+    }
     let path = String::new;
     let unreadable = [
         FileUnreadable::Folder { path: path() },
