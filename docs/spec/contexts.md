@@ -157,6 +157,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | token | runs | of a model: what a model's service counts of what the model was given and of what it gave back, in a turn's `model` and a firing's `turn_totals` (worker §3, record §2.2). Both senses stay inside runs, since a result and the record name the members `input_tokens` and `output_tokens`. A page of runs says which it means where both stand |
 | token | the program, on the [agent](agent.md) page | of a model, as runs says it: what a turn's `input_tokens` and `output_tokens` count, and what a bound on tokens bounds |
 | token | access | not said of what a caller presents: a **credential** |
+| token | the program, on the [pack](pack.md) page | **token, of a bearer**: what `bearer` holds, the read of a secret whose value a request carries after the word `Bearer`, as HTTP names it (pack §5) |
 | tool | the program, on the [agent](agent.md) page | a kind that an agent's node names, so that its model may ask for work of that kind |
 | tool | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a program that judges the repository: the tool behind `cargo xtask`, and each pinned tool |
 | tool | the [API](api.md), [bounds](bounds.md), [security](security.md), [scenario](scenario.md) and [Temporal runner](temporal.md) pages | the plain sense: a program that someone uses for a task, such as one that reads a problem, one that finds a file, or one of Temporal's own |
