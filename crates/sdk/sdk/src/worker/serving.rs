@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use graphs::{KindAndVersion, One};
 use output::{Class, Context};
-use runs::{Take, TakeReply, WaitSeconds, Work};
+use runs::{MaxJobs, Take, TakeReply, WaitSeconds, Work};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -22,12 +22,6 @@ use tokio::task::{JoinError, JoinSet};
 use super::Carried;
 use super::attempting::{Attempt, named};
 use crate::{Refused, Server};
-
-/// The fewest attempts that a worker holds at once: the least `max_jobs` that `take` asks for.
-pub(super) const FEWEST_JOBS: u8 = 1;
-
-/// The most attempts that a worker holds at once: the most `max_jobs` that `take` asks for.
-pub(super) const MOST_JOBS: u8 = 100;
 
 /// How often a worker beats for an attempt, and how long it waits before it asks a refused call again: the first wait, which doubles at each refusal, and the last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,7 +70,7 @@ impl Serving {
     pub(super) fn new(
         told: Server,
         carried: Vec<(KindAndVersion, Arc<dyn Carried>)>,
-        max_jobs: u8,
+        max_jobs: MaxJobs,
         secrets: Option<PathBuf>,
         pace: Pace,
     ) -> Self {
@@ -127,13 +121,14 @@ impl Serving {
                     return refused;
                 }
             }
-            let free = usize::from(self.take.max_jobs).saturating_sub(attempts.len());
-            if free == 0 {
+            let free = usize::from(self.take.max_jobs.jobs()).saturating_sub(attempts.len());
+            // Where no slot is free, the worker asks nothing until an attempt ends.
+            let Some(free) = u8::try_from(free).ok().and_then(MaxJobs::new) else {
                 if let Some(refused) = attempts.join_next().await.and_then(refusal) {
                     return refused;
                 }
                 continue;
-            }
+            };
             if let Some(until) =
                 rest_until.filter(|until| !quick && tokio::time::Instant::now() < *until)
             {
@@ -152,7 +147,7 @@ impl Serving {
             };
             quick = false;
             let body = Take {
-                max_jobs: u8::try_from(free).unwrap_or(self.take.max_jobs),
+                max_jobs: free,
                 wait_seconds: Some(hold),
                 ..self.take.clone()
             };

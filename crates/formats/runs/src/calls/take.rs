@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `take`: a worker asks for jobs of the kinds that it carries, and is answered with the attempts that it is handed (worker §3, API §7.1).
 //!
-//! The bounds that API §7.1 sets, at least one kind and 1 to 100 jobs, are stated by the schema alone: a [`Take`] out of them is made and written as it is. A wait of 60 seconds at most is its type's, [`WaitSeconds`], which `read` takes too.
+//! Of the bounds that API §7.1 sets, 1 to 100 jobs is its type's, [`MaxJobs`], and at least one kind is stated by the schema alone: a [`Take`] of no kind is made and written as it is. A wait of 60 seconds at most is its type's, [`WaitSeconds`], which `read` takes too.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use graphs::{KindAndVersion, One};
 
-use crate::{Job, WaitSeconds};
+use crate::{Job, MaxJobs, WaitSeconds};
 
 /// The body of `take`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -24,8 +24,7 @@ pub struct Take {
     #[schemars(length(min = 1))]
     pub kinds: Vec<KindAndVersion>,
     /// How many jobs the worker will take.
-    #[schemars(range(min = 1, max = 100))]
-    pub max_jobs: u8,
+    pub max_jobs: MaxJobs,
     /// How long the worker will wait for a job, in seconds. Left out, it waits for none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wait_seconds: Option<WaitSeconds>,

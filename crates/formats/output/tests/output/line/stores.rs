@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program's own reasons of a store against the command line's tables, and what each writes.
 
-use kinegraph_output::{ProgramReason, ProgramRefusal, StoreRefused, StoreUnreachable};
+use kinegraph_output::{
+    MoveNotMade, ProgramReason, ProgramRefusal, StoreRefused, StoreUnreachable,
+};
 use serde_json::{Value, json};
 
 use crate::tables::{quoted, table};
@@ -31,7 +33,7 @@ fn written(details: &impl serde::Serialize) -> Vec<String> {
     written.keys().cloned().collect()
 }
 
-/// Returns a case of each `why` that this build writes, each with every key that it can write.
+/// Returns a case of each `why` that this build writes, each with every key that it can write: `not_moved` twice, once with each of its two keys of which one is written.
 fn every_why() -> Vec<StoreRefused> {
     std::iter::successors(after_why(None), |refused| after_why(Some(refused))).collect()
 }
@@ -42,8 +44,14 @@ fn after_why(refused: Option<&StoreRefused>) -> Option<StoreRefused> {
     match refused {
         None => Some(StoreRefused::Memory),
         Some(StoreRefused::Memory) => Some(StoreRefused::NotAStore { path }),
-        Some(StoreRefused::NotAStore { path: _ }) => Some(StoreRefused::NotAdmitted { path }),
-        Some(StoreRefused::NotAdmitted { path: _ }) => Some(StoreRefused::InUse),
+        Some(StoreRefused::NotAStore { path: _ }) => Some(StoreRefused::NotAdmitted {
+            path,
+            setting: Some("journal_mode"),
+        }),
+        Some(StoreRefused::NotAdmitted {
+            path: _,
+            setting: _,
+        }) => Some(StoreRefused::InUse),
         Some(StoreRefused::InUse) => Some(StoreRefused::NotMade { path }),
         Some(StoreRefused::NotMade { path: _ }) => Some(StoreRefused::Version {
             server_version: 2,
@@ -52,6 +60,28 @@ fn after_why(refused: Option<&StoreRefused>) -> Option<StoreRefused> {
         Some(StoreRefused::Version {
             server_version: _,
             store_version: _,
+        }) => Some(StoreRefused::NotMoved {
+            server_version: 1,
+            store_version: 0,
+            cause: MoveNotMade::Failed {
+                said: "table releases_deployments already exists".to_owned(),
+            },
+        }),
+        Some(StoreRefused::NotMoved {
+            server_version: _,
+            store_version: _,
+            cause: MoveNotMade::Failed { said: _ },
+        }) => Some(StoreRefused::NotMoved {
+            server_version: 2,
+            store_version: 1,
+            cause: MoveNotMade::Dangling {
+                table: "releases_live".to_owned(),
+            },
+        }),
+        Some(StoreRefused::NotMoved {
+            server_version: _,
+            store_version: _,
+            cause: MoveNotMade::Dangling { table: _ },
         }) => None,
     }
 }
@@ -137,18 +167,23 @@ fn typed_reasons() -> Vec<(String, String, Vec<String>)> {
     typed
 }
 
-/// Returns each `why` as the type writes it, its name and the keys beside it, in the order of their names.
+/// Returns each `why` as the type writes it, its name and the keys beside it, in the order of their names: the keys of two cases of one `why` are one list, each key once, in the order in which the cases write them.
 fn typed_whys() -> Vec<(String, Vec<String>)> {
-    let mut typed: Vec<_> = every_why()
-        .iter()
-        .map(|refused| {
-            let beside = written(refused)
-                .into_iter()
-                .filter(|key| key != "why")
-                .collect();
-            (why(refused), beside)
-        })
-        .collect();
+    let mut typed: Vec<(String, Vec<String>)> = Vec::new();
+    for refused in every_why() {
+        let name = why(&refused);
+        let beside = written(&refused).into_iter().filter(|key| key != "why");
+        match typed.iter_mut().find(|(named, _)| *named == name) {
+            Some((_, keys)) => {
+                for key in beside {
+                    if !keys.contains(&key) {
+                        keys.push(key);
+                    }
+                }
+            }
+            None => typed.push((name, beside.collect())),
+        }
+    }
     typed.sort();
     typed
 }
@@ -217,19 +252,25 @@ fn a_planted_table_of_a_store_differs() {
     }
 }
 
-/// The details of each refusal are written as the line's `error` holds them, a store's version left out where there is no store.
+/// The details of each refusal are written as the line's `error` holds them, a store's version left out where there is no store, a setting where none is why, and of a move not made only the key that says why.
 ///
-/// Scenario: the details of each `why`, of `version` with no store's version, and of `store_unreachable` are written as JSON.
+/// Scenario: the details of each `why`, of `not_admitted` with no setting, of `version` with no store's version, and of `store_unreachable` are written as JSON.
 ///
 /// Expected behavior:
 /// - each writes exactly the object below.
 #[test]
 fn each_refusal_writes_its_details() {
     let mut written: Vec<Value> = (every_why().iter())
-        .chain([&StoreRefused::Version {
-            server_version: 2,
-            store_version: None,
-        }])
+        .chain([
+            &StoreRefused::NotAdmitted {
+                path: "/srv/kinegraph/store.db".to_owned(),
+                setting: None,
+            },
+            &StoreRefused::Version {
+                server_version: 2,
+                store_version: None,
+            },
+        ])
         .map(|refused| serde_json::to_value(refused).unwrap())
         .collect();
     written.push(
@@ -244,10 +285,13 @@ fn each_refusal_writes_its_details() {
         [
             json!({"why": "memory"}),
             json!({"why": "not_a_store", "path": "/srv/kinegraph/store.db"}),
-            json!({"why": "not_admitted", "path": "/srv/kinegraph/store.db"}),
+            json!({"why": "not_admitted", "path": "/srv/kinegraph/store.db", "setting": "journal_mode"}),
             json!({"why": "in_use"}),
             json!({"why": "not_made", "path": "/srv/kinegraph/store.db"}),
             json!({"why": "version", "server_version": 2, "store_version": 4}),
+            json!({"why": "not_moved", "server_version": 1, "store_version": 0, "said": "table releases_deployments already exists"}),
+            json!({"why": "not_moved", "server_version": 2, "store_version": 1, "table": "releases_live"}),
+            json!({"why": "not_admitted", "path": "/srv/kinegraph/store.db"}),
             json!({"why": "version", "server_version": 2}),
             json!({"why": "disk I/O error"}),
         ]
