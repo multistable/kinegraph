@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How long a request asks the server to hold it: `wait_seconds`, which `take` and `read` take, from 0 to 60 (API §6).
 //!
-//! One type states the bound for both calls, so that it is stated once. A [`WaitSeconds`] is made only within the bound, and read only within it: a body that asks for more is refused, as the server refuses it (`malformed`, API §4). Its schema is written in place, in each call's own, as the plain integer that the bound makes it.
+//! One type states the bound for both calls, so that it is stated once. A [`WaitSeconds`] is made only within the bound, and read only within it: a body that asks for more is refused, as the server refuses it (`malformed`, API §4). It is read as the whole number where it is written with a zero fraction, as `60.0` is (types §2.6), and the bound is then the type's to judge. Its schema is written in place, in each call's own, as the plain integer that the bound makes it.
 
 use std::borrow::Cow;
 
@@ -50,9 +50,9 @@ impl WaitSeconds {
 }
 
 impl<'de> Deserialize<'de> for WaitSeconds {
-    /// Reads a wait from its seconds, and refuses one that is longer than [`WaitSeconds::MOST`].
+    /// Reads a wait from its seconds, written whole or with a zero fraction, and refuses one that is longer than [`WaitSeconds::MOST`].
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Self::new(u8::deserialize(deserializer)?).ok_or_else(|| {
+        Self::new(number::read_whole(deserializer)?).ok_or_else(|| {
             D::Error::custom(format_args!("a wait longer than {} seconds", Self::MOST.0))
         })
     }

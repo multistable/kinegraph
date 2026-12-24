@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: Apache-2.0
+//! How each reader of the formats reads a whole number written with a zero fraction: as that number, by types §2.6, where "`1` and `1.0` are the same value"; or refused, where a reader is stricter and its head says why.
+
+use access::Space;
+use kinegraph_output::{Line, ProblemRead};
+use kinegraph_runs::{Command, MaxJobs, Read, State, TakeReply, WaitSeconds};
+use rehearsals::Scenario;
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+use crate::client_values::reads;
+use crate::rehearsal_values::bare_scenario;
+use crate::worker_values::{JOB, take_reply, written};
+
+/// How a reader is given a value: the text of a line, or the value itself.
+type Reader = fn(&Value) -> Option<String>;
+
+/// Returns what serde reads `value` as, written as its debug text, or none where it is refused.
+fn read<T: DeserializeOwned + std::fmt::Debug>(value: &Value) -> Option<String> {
+    serde_json::from_value::<T>(value.clone())
+        .ok()
+        .map(|read| format!("{read:?}"))
+}
+
+/// Returns the line that `value` writes, as the line's reader reads it, or none where it is refused.
+fn line(value: &Value) -> Option<String> {
+    Line::read(&value.to_string())
+        .ok()
+        .map(|read| format!("{read:?}"))
+}
+
+/// Returns a refusal of `usage`, as command line §2 writes one, met twice in a session.
+fn refusal() -> Value {
+    json!({
+        "format_version": 1,
+        "ok": false,
+        "command": "kinegraph chek",
+        "error": {
+            "code": "usage",
+            "reason": "unknown_leaf",
+            "answers": "caller",
+            "message": "The invocation names no leaf of the tree.",
+            "details": {"words": "chek"},
+            "attempts": 2
+        },
+        "fix": "Name a leaf of the tree.",
+        "next_actions": [{"command": "kinegraph describe", "description": "Describe the program."}]
+    })
+}
+
+/// Returns a problem of a reason that a later version could add, `gone`.
+fn problem() -> Value {
+    json!({
+        "type": "/v1/reasons/gone",
+        "status": 410,
+        "title": "It is gone.",
+        "code": "not_found",
+        "reason": "gone",
+        "details": {},
+        "fix": "Ask for another.",
+    })
+}
+
+/// Returns the command that asks for the first attempt at `refund`'s work, as machine §3 writes it.
+fn command() -> Value {
+    json!({
+        "command": "run",
+        "key": r#"[["run-1",["refund",[]]],1]"#,
+        "job": JOB,
+        "attempt": 1,
+        "node": "refund",
+        "tag": "[]",
+        "kind": "shop.refund",
+        "version": "1",
+        "config": {"order": "A-1"},
+        "secrets": [],
+        "timeout_seconds": 60,
+        "not_before": "2026-12-21T09:30:00Z",
+    })
+}
+
+/// Returns a state of a run that holds one open job at its second attempt, as this build writes it.
+fn state() -> Value {
+    json!({
+        "edition": 1,
+        "revision": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "run": "run-1",
+        "space": "shop",
+        "started_at": "2026-12-21T09:30:00Z",
+        "trigger": "on_order",
+        "input": {"order": "A-1"},
+        "firings": [],
+        "tokens": [],
+        "taken": [],
+        "jobs": [{
+            "key": JOB,
+            "node": "refund",
+            "tag": "[]",
+            "attempt": 2,
+            "config": {"amount": 12.5},
+            "secrets": []
+        }],
+        "timers": [],
+        "status": "running"
+    })
+}
+
+/// Returns `value` with the number at `at`, a JSON Pointer, put back as `written`.
+fn with(value: &Value, at: &str, written: f64) -> Value {
+    let mut value = value.clone();
+    if let Some(place) = value.pointer_mut(at) {
+        *place = Value::from(written);
+    }
+    value
+}
+
+/// Returns the whole number that `value` holds at `at`, as a double.
+fn number_at(value: &Value, at: &str) -> f64 {
+    value
+        .pointer(at)
+        .and_then(Value::as_u64)
+        .map_or(f64::NAN, |number| {
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "each number of the table is small"
+            )]
+            let number = number as f64;
+            number
+        })
+}
+
+/// Each reader of the formats reads a whole number written with a zero fraction as that number, and the three that are stricter refuse it.
+///
+/// Scenario: each reader is given a value that it reads, with the whole number at one place written `n`, `n.0` and `n.5`: a line's `attempts`, a problem's `status`, a job's `attempt` in `take`'s reply, `read`'s `after` and `wait_seconds`, a count of jobs and a wait alone, and a scenario's version; then a line's `format_version`, a command's `attempt` and `timeout_seconds`, and a state's `edition` and an open job's `attempt`.
+///
+/// Expected behavior:
+/// - each of the first reads `n.0` as it reads `n`, and refuses `n.5`;
+/// - each of the stricter reads `n` and refuses `n.0`.
+#[test]
+fn each_reader_reads_a_zero_fraction_as_the_whole_number_or_says_why_it_does_not() {
+    let space: Space = "team-a".parse().unwrap();
+    let following: [(&str, Value, &str, Reader); 8] = [
+        ("a line's `attempts`", refusal(), "/error/attempts", line),
+        (
+            "a problem's `status`",
+            problem(),
+            "/status",
+            read::<ProblemRead>,
+        ),
+        (
+            "a job's `attempt` in `take`'s reply",
+            written(&take_reply(&space)),
+            "/jobs/0/attempt",
+            read::<TakeReply>,
+        ),
+        (
+            "`read`'s `after`",
+            written(&reads()[2]),
+            "/after",
+            read::<Read>,
+        ),
+        (
+            "`read`'s `wait_seconds`",
+            written(&reads()[2]),
+            "/wait_seconds",
+            read::<Read>,
+        ),
+        ("a count of jobs", json!(100), "", read::<MaxJobs>),
+        ("a wait", json!(60), "", read::<WaitSeconds>),
+        (
+            "a scenario's version",
+            written(&bare_scenario()),
+            "/scenario",
+            read::<Scenario>,
+        ),
+    ];
+    for (reader, value, at, read) in following {
+        assert!(
+            value.pointer(at).is_some_and(Value::is_u64),
+            "{reader}: {at}"
+        );
+        let whole = number_at(&value, at);
+        let as_written = read(&value);
+        assert!(as_written.is_some(), "{reader}: {value}");
+        assert_eq!(read(&with(&value, at, whole)), as_written, "{reader}");
+        assert_eq!(read(&with(&value, at, whole + 0.5)), None, "{reader}");
+    }
+
+    let stricter: [(&str, Value, &str, Reader); 5] = [
+        (
+            "a line's `format_version`",
+            refusal(),
+            "/format_version",
+            line,
+        ),
+        (
+            "a command's `attempt`",
+            command(),
+            "/attempt",
+            read::<Command>,
+        ),
+        (
+            "a command's `timeout_seconds`",
+            command(),
+            "/timeout_seconds",
+            read::<Command>,
+        ),
+        ("a state's `edition`", state(), "/edition", read::<State>),
+        (
+            "an open job's `attempt`",
+            state(),
+            "/jobs/0/attempt",
+            read::<State>,
+        ),
+    ];
+    for (reader, value, at, read) in stricter {
+        assert!(
+            value.pointer(at).is_some_and(Value::is_u64),
+            "{reader}: {at}"
+        );
+        assert!(read(&value).is_some(), "{reader}: {value}");
+        assert_eq!(
+            read(&with(&value, at, number_at(&value, at))),
+            None,
+            "{reader}"
+        );
+    }
+}

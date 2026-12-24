@@ -2,6 +2,8 @@
 //! What a step asks its runner for (machine §3): of the commands, the three that are here so far: an attempt at a firing's work, a timer, and the run's end. Each other comes with the step that asks for it.
 //!
 //! A command is written as an object whose member `command` names it, beside its key (machine §4) and what it carries. A runner carries a command out once for its key, however often it is asked.
+//!
+//! A command is read only where its value is one that this build writes, as a state is, since a runner carries out what a step of this build asked for; so a whole-number member written with a zero fraction, such as an `attempt` of `2.0`, is refused, as serde derives its reader, where types §2.6 would take it as the whole number.
 
 use std::num::NonZeroU32;
 
