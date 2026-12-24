@@ -5,7 +5,7 @@ use std::num::NonZeroU8;
 
 use access::{Check, Permission, Role};
 use found::Found;
-use graphs::WorkflowName;
+use graphs::{Unspoken, WorkflowName};
 use kinegraph_output::{
     CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, MalformedFound, Problem, Reason,
     Refusal, SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails,
@@ -66,9 +66,7 @@ fn refusal(reason: Reason) -> Option<Refusal> {
             expected: "an integer from 1 to 100".to_owned(),
             found: MalformedFound::Kind(Found::String),
         }),
-        Reason::VersionUnspoken => {
-            Refusal::VersionUnspoken(VersionUnspokenDetails { speaks: vec![1] })
-        }
+        Reason::VersionUnspoken => Refusal::VersionUnspoken(VersionUnspokenDetails::from(Unspoken)),
         Reason::RunLive => Refusal::RunLive,
         Reason::NotOpen => Refusal::NotOpen,
         Reason::MethodNotAllowed => Refusal::MethodNotAllowed,
