@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A database is opened on a file that is there, on a file made where it is missing, or in memory, with its settings; a file's version is read with nothing of it changed; and what is no database, is missing or is refused is said by its fault.
+//! A database is opened on a file that is there, on a file made where it is missing, or in memory, with its settings; a file's version is read with no setting given it; and what is no database, is missing or is refused is said by its fault.
 
 use std::fs;
 use std::path::Path;
@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use kinegraph_sqlite::{Connection, Fault, make, memory, open, version, version_in};
 
-use crate::files::{PATIENT, folder};
+use crate::files::{PATIENT, folder, hot, journaled, listing};
 
 /// Returns the journal of the database that `connection` reaches, as SQLite names it.
 #[cfg(test)]
@@ -92,24 +92,22 @@ fn a_file_that_is_no_database_is_said_to_be_none() {
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
 }
 
-/// `version_in` reads the version of a file that is there and leaves the file as it was, its journal among them; it makes no file where none is, and says a file that is no database to be none.
+/// `version_in` reads the version of a file that is there through a connection that is given no setting: a file stays in the journal that it was in, and its folder holds what it held, but for what SQLite does of itself as it opens a database, which rolls back a journal that a stopped writer left. It makes no file where none is, says a file that is no database to be none, and refuses a file that may not be written.
 ///
-/// Scenario: a file kept with the rollback journal at version 5 is read; then an empty file; then a file in the write-ahead log at version 0, made by `make`; then a path where no file is; then a file that holds a line of text.
+/// Scenario: in one folder, a file in the rollback journal at version 5, an empty file, a file in the write-ahead log at version 0 that its last connection closed, a path where no file is, and a file that holds a line of text are read; in another, a file in the rollback journal at version 1 with the journal beside it that a writer left which stopped inside a transaction that wrote the version 7; in a third, a file in the rollback journal that no one may write.
 ///
 /// Expected behavior:
-/// - the first is at 5, and its bytes are the same after, its journal still `delete`;
-/// - the empty file is at 0 and stays empty;
-/// - the third is at 0;
-/// - the path where no file is is `Missing`, and no file is made;
-/// - the file of text is `NotADatabase`, and still holds its line.
+/// - the first folder's five read as 5, 0, 0, `Missing` and `NotADatabase`, and the folder holds the same files after, each with the same bytes;
+/// - the file whose writer stopped reads as 1, and its journal is gone, rolled back;
+/// - the file that no one may write is `Refused`.
+#[cfg(unix)]
 #[test]
-fn the_version_of_a_file_is_read_and_the_file_left_as_it_was() {
+fn a_file_s_version_is_read_with_no_setting_given_it() {
+    use std::os::unix::fs::PermissionsExt;
+
     let at = folder("version-in");
-    let journaled = at.join("journaled.db");
-    let kept = Connection::open(&journaled).unwrap();
-    kept.pragma_update(None, "user_version", 5).unwrap();
-    drop(kept);
-    let before = fs::read(&journaled).unwrap();
+    let journaled_at_5 = at.join("journaled.db");
+    journaled(&journaled_at_5, 5);
     let empty = at.join("empty.db");
     fs::write(&empty, b"").unwrap();
     let logged = at.join("logged.db");
@@ -121,9 +119,19 @@ fn the_version_of_a_file_is_read_and_the_file_left_as_it_was() {
         "a line of text, and no database at all, long enough to hold a header\n",
     )
     .unwrap();
+    let stopped = folder("version-in-stopped").join("kept.db");
+    hot(&stopped, 1);
+    let closed = folder("version-in-closed").join("kept.db");
+    journaled(&closed, 0);
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o444)).unwrap();
+    let before = listing(&at);
 
-    let read = [&journaled, &empty, &logged, &missing, &text].map(|path| version_in(path, PATIENT));
+    let read =
+        [&journaled_at_5, &empty, &logged, &missing, &text].map(|path| version_in(path, PATIENT));
+    let rolled_back = version_in(&stopped, PATIENT);
+    let refused = version_in(&closed, PATIENT);
 
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o644)).unwrap();
     assert_eq!(
         read,
         [
@@ -134,15 +142,16 @@ fn the_version_of_a_file_is_read_and_the_file_left_as_it_was() {
             Err(Fault::NotADatabase)
         ]
     );
-    assert_eq!(fs::read(&journaled).unwrap(), before);
-    assert_eq!(journal(&Connection::open(&journaled).unwrap()), "delete");
-    assert_eq!(fs::read(&empty).unwrap(), Vec::<u8>::new());
-    assert!(!missing.exists());
-    assert!(
-        fs::read_to_string(&text)
-            .unwrap()
-            .starts_with("a line of text")
+    assert_eq!(listing(&at), before);
+    assert_eq!(rolled_back, Ok(1));
+    assert_eq!(
+        listing(stopped.parent().unwrap())
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect::<Vec<_>>(),
+        ["kept.db"]
     );
+    assert_eq!(refused, Err(Fault::Refused));
 }
 
 /// A file whose folder cannot be made is unmade.

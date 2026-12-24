@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A server's store, as its settings name it (settings §2): reached, its version read, and moved forward by the moves that a host hands it (versions §3), or refused with the reason that the command line gives (command line §5).
 //!
-//! [`migrate`] is what `kinegraph migrate` does of a store. A `memory` store is refused, since no other invocation reaches it. A `sqlite` store newer than the moves is refused as its version is read, through a connection that writes nothing, so that it is left as it was. Any other is opened where its file is there, and made where it is missing, with the folders above it; then each move past its version is made, as [`sqlite::forward`] makes them, and the opened connection is given back, with the version that was found, where there was a store, and the version that was left.
+//! [`migrate`] is what `kinegraph migrate` does of a store. A `memory` store is refused, since no other invocation reaches it. A `sqlite` store newer than the moves is refused as its version is read, through a connection that is given no setting, so that it stays in the journal that it was in. Any other is opened where its file is there, and made where it is missing, with the folders above it; then each move past its version is made, as [`sqlite::forward`] makes them, and the opened connection is given back, with the version that was found, where there was a store, and the version that was left.
 //!
-//! [`served`] is what `kinegraph serve` does of its store as it starts, before it listens: the store that a server serves, by the table of versions §3. A store at the build's version, or at the next, is served as it stands, and nothing is moved, in either mode. One that is older, or not there, is made and moved as `migrate` makes and moves it, by a server in development, and refused as `version` by one in production, which makes and moves nothing. One newer than the next is refused as `version` in either mode. A store that a server refuses is refused as its version is read, through a connection that writes nothing, so that nothing of it changes; one that it serves or moves is then opened with its settings, and its version read again. A `memory` store, which a server in development alone may have (settings §4), is made anew at each start and moved by every move, and has no version to read.
+//! [`served`] is what `kinegraph serve` does of its store as it starts, before it listens: the store that a server serves, by the table of versions §3. A store at the build's version, or at the next, is served as it stands, and nothing is moved, in either mode. One that is older, or not there, is made and moved as `migrate` makes and moves it, by a server in development, and refused as `version` by one in production, which makes and moves nothing. One newer than the next is refused as `version` in either mode. A store that a server refuses is refused as its version is read, through a connection that is given no setting, so that it stays in the journal that it was in; one that it serves or moves is then opened with its settings, and its version read again. A `memory` store, which a server in development alone may have (settings §4), is made anew at each start and moved by every move, and has no version to read.
 //!
 //! The moves are the host's: one list, in their one order, each the text of its statements, and a store's version is how many of them it holds. So the version of the store that the build is at is the count of the moves.
 //!
@@ -51,7 +51,7 @@ pub struct Opened {
 
 /// Reaches the store that `store` names, makes it where it is missing, moves it forward by `moves` to the count of them, and returns it opened, with the version found and the version left (versions §3).
 ///
-/// A store newer than the count of `moves` is refused as its version is read, through a connection that writes nothing, and left as it was. A connection to its file waits `busy` for a lock that another holds. Each move past the store's version is made whole or not at all, and two that move one store at once make each move once, as [`sqlite::forward`] says; a store at the count of `moves` is left as it is.
+/// A store newer than the count of `moves` is refused as its version is read, through a connection that is given no setting, so that it stays in the journal that it was in. A connection to its file waits `busy` for a lock that another holds. Each move past the store's version is made whole or not at all, and two that move one store at once make each move once, as [`sqlite::forward`] says; a store at the count of `moves` is left as it is.
 ///
 /// # Errors
 ///
@@ -84,7 +84,7 @@ pub fn migrate(store: &Store, moves: &[&str], busy: Duration) -> Result<Opened, 
 /// - A store newer than the next is refused, in either mode.
 /// - A `memory` store is made anew, and moved by every move: it has no version to read, and no version is found.
 ///
-/// The version of a `sqlite` store is read first through a connection that writes nothing, so that a store refused is left as it was, its journal among them. A store that is served or moved is then opened with its settings, as [`migrate`] opens it, and its version is read again, which is judged by the same table. A connection to its file waits `busy` for a lock that another holds.
+/// The version of a `sqlite` store is read first, through a connection that is given no setting, so that a store refused stays in the journal that it was in. A store that is served or moved is then opened with its settings, as [`migrate`] opens it, and its version is read again, which is judged by the same table. A connection to its file waits `busy` for a lock that another holds.
 ///
 /// # Errors
 ///

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Opening a database: on a file that is there, on a file that is made where it is missing, or in memory, each connection with its settings given and read back; and reading the version of a file that is there, through a connection that writes nothing.
+//! Opening a database: on a file that is there, on a file that is made where it is missing, or in memory, each connection with its settings given and read back; and reading the version of a file that is there, through a connection that is given no setting.
 
 use std::fs;
 use std::path::Path;
@@ -24,22 +24,14 @@ pub fn open(path: &Path, busy: Duration) -> Result<Connection, Fault> {
     Ok(connection)
 }
 
-/// Returns the version of the SQLite database in the file at `path`, which is there, as [`version`] reads it, through a connection that may only read the file and is given no setting that writes it: the file is left as it was, its journal among them, so that a database that is not to be opened is refused with nothing of it changed. The connection waits `busy` for a lock that another holds, as [`open`] says, and is closed once the version is read.
+/// Returns the version of the SQLite database in the file at `path`, which is there, as [`version`] reads it, through a connection that is opened as [`open`] opens one and given the busy time alone. No setting is written, so a database that is not to be opened is refused in the journal that it was in. Nothing of it changes but what SQLite does of itself as it opens and closes any database: a journal that a stopped writer left is rolled back, and a log is written into its file and removed where this connection is the last to close.
 ///
 /// # Errors
 ///
-/// [`Fault::Missing`] where no file is at `path`. [`Fault::NotADatabase`] where the file is no SQLite database, or is damaged; [`Fault::Refused`] where the system refuses its reading; [`Fault::Busy`] where another connection holds it locked for longer than `busy`; otherwise as [`version`] fails.
+/// [`Fault::Missing`] where no file is at `path`, and none is made. [`Fault::NotADatabase`] where the file is no SQLite database, or what is read of it is damaged; [`Fault::Refused`] where the system refuses its reading or its writing; [`Fault::Busy`] where another connection holds it locked for longer than `busy`; otherwise as [`version`] fails.
 pub fn version_in(path: &Path, busy: Duration) -> Result<u32, Fault> {
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let connection = Connection::open_with_flags(path, flags).map_err(|error| {
-        if error.sqlite_error_code() == Some(ErrorCode::CannotOpen)
-            && matches!(path.try_exists(), Ok(false))
-        {
-            Fault::Missing
-        } else {
-            fault(&error)
-        }
-    })?;
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let connection = opened(path, flags, Fault::Missing)?;
     connection
         .busy_timeout(busy)
         .map_err(|error| fault(&error))?;

@@ -4,12 +4,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use kinegraph_store::{Opened, StoreRefusal, served};
+use kinegraph_store::{Opened, StoreRefusal, migrate, served};
 use output::StoreRefused;
 use settings::{Mode, Store};
 use sqlite::{Connection, forward, make, open, version};
 
-use crate::shared::{PATIENT, folder};
+use crate::shared::{PATIENT, folder, hot, journaled, listing};
 
 /// The two moves of these tests, each making a table.
 const MOVES: [&str; 2] = [
@@ -32,15 +32,6 @@ fn store(name: &str) -> (PathBuf, Store) {
 fn moved(path: &Path, count: usize) {
     let mut connection = make(path, PATIENT).unwrap();
     forward(&mut connection, &MOVES[..count]).unwrap();
-}
-
-/// Makes the file at `path`, with its folders, as SQLite makes a database where nothing asks it for the write-ahead log: in the rollback journal, at `version`.
-pub(crate) fn journaled(path: &Path, version: u32) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let connection = Connection::open(path).unwrap();
-    connection
-        .pragma_update(None, "user_version", version)
-        .unwrap();
 }
 
 /// Returns the versions that a store was found and left at, or its refusal.
@@ -198,40 +189,100 @@ fn a_store_that_does_not_keep_its_journal_is_not_admitted_with_the_setting() {
     );
 }
 
-/// A store that a server refuses is left as it was: its version is read through a connection that writes nothing, so that no setting of the store's connections is written into it, its journal among them.
+/// A store that a server refuses stays in the journal that it was in, and its folder holds what it held: its version is read through a connection that is given no setting, and a file that the system does not let be written is refused as such before its version is judged.
 ///
-/// Scenario: a server in production is started over an empty file, which SQLite reads as a database at version 0, then over a file kept in the rollback journal at version 0; a server in development over a file kept in the rollback journal at version 5, newer than the next.
+/// Scenario: a server in production is started over an empty file, which SQLite reads as a database at version 0, then over a file in the rollback journal at version 0, then over a file in the write-ahead log at version 0 that its last connection closed, then over a file in the rollback journal at version 0 that no one may write; a server in development over a file in the rollback journal at version 5, newer than the next.
 ///
 /// Expected behavior:
-/// - each is `version`, with the store's version: 0, 0, then 5;
-/// - the bytes of each file are the same after as before.
+/// - each is `version`, with the store's version: 0, 0, 0, then 5; the file that no one may write is `not_admitted`, with its path and no setting;
+/// - each store's folder holds the same files after as before, each with the same bytes: no journal is changed, and no log is left beside the file in the write-ahead log.
+#[cfg(unix)]
 #[test]
 fn a_store_that_a_server_refuses_is_left_as_it_was() {
+    use std::os::unix::fs::PermissionsExt;
+
     let (empty, empty_store) = store("refused-empty");
     fs::create_dir_all(empty.parent().unwrap()).unwrap();
     fs::write(&empty, b"").unwrap();
     let (older, older_store) = store("refused-older");
     journaled(&older, 0);
+    let (logged, logged_store) = store("refused-logged");
+    moved(&logged, 0);
+    let (closed, closed_store) = store("refused-closed");
+    journaled(&closed, 0);
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o444)).unwrap();
     let (newer, newer_store) = store("refused-newer");
     journaled(&newer, 5);
-    let before = [&empty, &older, &newer].map(|path| fs::read(path).unwrap());
+    let files = [&empty, &older, &logged, &closed, &newer];
+    let before = files.map(|path| listing(path.parent().unwrap()));
 
     let refused = [
         (&empty_store, Mode::Production),
         (&older_store, Mode::Production),
+        (&logged_store, Mode::Production),
+        (&closed_store, Mode::Production),
         (&newer_store, Mode::Development),
     ]
     .map(|(store, mode)| versions(served(store, &MOVES, mode, PATIENT)));
 
+    let after = files.map(|path| listing(path.parent().unwrap()));
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o644)).unwrap();
     let unserved = |store_version| {
         Err(StoreRefusal::Refused(StoreRefused::Version {
             server_version: 2,
             store_version: Some(store_version),
         }))
     };
-    assert_eq!(refused, [unserved(0), unserved(0), unserved(5)]);
+    let not_admitted = Err(StoreRefusal::Refused(StoreRefused::NotAdmitted {
+        path: closed.display().to_string(),
+        setting: None,
+    }));
     assert_eq!(
-        [&empty, &older, &newer].map(|path| fs::read(path).unwrap()),
-        before
+        refused,
+        [
+            unserved(0),
+            unserved(0),
+            unserved(0),
+            not_admitted,
+            unserved(5)
+        ]
     );
+    assert_eq!(after, before);
+}
+
+/// A store whose writer stopped inside a transaction is rolled back as its version is first read, as any opening of it does, and then served or moved by that version.
+///
+/// Scenario: each of three stores in the rollback journal holds pages that a transaction wrote, which wrote the version 7, and the journal that the writer left beside it; a server in production is started over one at version 2, a server in development over one at version 0, and `migrate` is run over one at version 0.
+///
+/// Expected behavior:
+/// - the server in production serves its store at 2, found at 2;
+/// - the server in development and `migrate` each move theirs from 0 to 2;
+/// - no journal is left beside any of the three.
+#[test]
+fn a_store_whose_writer_stopped_inside_a_transaction_is_judged_by_its_version() {
+    let (production, production_store) = store("hot-production");
+    hot(&production, 2);
+    let (development, development_store) = store("hot-development");
+    hot(&development, 0);
+    let (migrated, migrated_store) = store("hot-migrated");
+    hot(&migrated, 0);
+
+    let started = [
+        versions(served(&production_store, &MOVES, Mode::Production, PATIENT)),
+        versions(served(
+            &development_store,
+            &MOVES,
+            Mode::Development,
+            PATIENT,
+        )),
+        versions(migrate(&migrated_store, &MOVES, PATIENT)),
+    ];
+
+    assert_eq!(
+        started,
+        [Ok((Some(2), 2)), Ok((Some(0), 2)), Ok((Some(0), 2))]
+    );
+    let journals = [&production, &development, &migrated]
+        .map(|path| PathBuf::from(format!("{}-journal", path.display())).exists());
+    assert_eq!(journals, [false; 3]);
 }
