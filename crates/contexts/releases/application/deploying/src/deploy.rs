@@ -34,7 +34,7 @@ pub async fn deploy(
     space: &Space,
     body: &Deploy,
 ) -> Result<DeployReply, NotDeployed> {
-    let (given, written) = given(body).ok_or(NotDeployed::Unreadable)?;
+    let (given, texts) = given(body).ok_or(NotDeployed::Unreadable)?;
     let asked: BTreeSet<(WorkflowName, Digest)> = (given.stated.iter())
         .filter_map(|stated| match stated {
             Stated::Revision { workflow, revision } => {
@@ -58,7 +58,7 @@ pub async fn deploy(
         let deployment = Deployment {
             after: live.last,
             live: (made.revisions().iter())
-                .map(|revision| keeping(revision, &found, &written))
+                .map(|revision| keeping(revision, &found, &texts))
                 .collect::<Option<_>>()
                 .ok_or(NotDeployed::Unreadable)?,
         };
@@ -76,11 +76,24 @@ pub async fn deploy(
     }
 }
 
-/// Returns what `body` gives a deployment, each document and manifest written as text and read by the check's parse; and the text of each manifest, by its digest. None where the parse does not read a text so written.
-fn given(body: &Deploy) -> Option<(Given, BTreeMap<Digest, String>)> {
+/// The texts that the use case wrote of the objects that a body states, each by the digest of the value that the check's parse read of it: the documents' apart from the manifests', since a revision finds its document's by its graph's digest and each manifest's by that manifest's.
+struct Texts {
+    /// The text of each document stated, by the digest of its value.
+    documents: BTreeMap<Digest, String>,
+    /// The text of each manifest given, by its digest.
+    manifests: BTreeMap<Digest, String>,
+}
+
+/// Returns what `body` gives a deployment, each document and manifest written as text and read by the check's parse; and the texts so written. None where the parse does not read a text so written.
+fn given(body: &Deploy) -> Option<(Given, Texts)> {
+    let mut documents = BTreeMap::new();
     let stated = (body.workflows.iter())
         .map(|stated| match stated {
-            StatedWorkflow::Document { document } => Some(Stated::Document(written(document)?.1)),
+            StatedWorkflow::Document { document } => {
+                let (text, parsed) = written(document)?;
+                documents.insert(digest(parsed.value()), text);
+                Some(Stated::Document(parsed))
+            }
             StatedWorkflow::Revision { name, revision } => Some(Stated::Revision {
                 workflow: name.clone(),
                 revision: revision.clone(),
@@ -90,9 +103,12 @@ fn given(body: &Deploy) -> Option<(Given, BTreeMap<Digest, String>)> {
     let manifests: Vec<(String, Parsed)> = (body.manifests.iter().flatten())
         .map(written)
         .collect::<Option<_>>()?;
-    let texts = (manifests.iter())
-        .map(|(text, parsed)| (digest(parsed.value()), text.clone()))
-        .collect();
+    let texts = Texts {
+        documents,
+        manifests: (manifests.iter())
+            .map(|(text, parsed)| (digest(parsed.value()), text.clone()))
+            .collect(),
+    };
     Some((
         Given {
             stated,
@@ -109,12 +125,8 @@ fn written(object: &Map<String, Value>) -> Option<(String, Parsed)> {
     Some((text, parsed))
 }
 
-/// Returns `revision` as it is to be kept: as the texts that were kept under it, where it was stated by its digest and `found` holds it; or as its document written as text, with the text of each manifest of the kinds that it names from `manifests`, by its digest. None where a manifest's text is not there.
-fn keeping(
-    revision: &Revision,
-    found: &[Kept],
-    manifests: &BTreeMap<Digest, String>,
-) -> Option<Kept> {
+/// Returns `revision` as it is to be kept: as the texts that were kept under it, where it was stated by its digest and `found` holds it; or as the text written of its document, with the text written of each manifest of the kinds that it names, each from `texts` by its digest. None where a text is not there.
+fn keeping(revision: &Revision, found: &[Kept], texts: &Texts) -> Option<Kept> {
     if let Some(kept) = (found.iter())
         .find(|kept| kept.workflow == *revision.workflow() && kept.digest == *revision.digest())
     {
@@ -123,9 +135,9 @@ fn keeping(
     Some(Kept {
         workflow: revision.workflow().clone(),
         digest: revision.digest().clone(),
-        document: serde_json::to_string(revision.document()).ok()?,
+        document: texts.documents.get(revision.graph().digest())?.clone(),
         manifests: (revision.graph().manifests().iter())
-            .map(|manifest| manifests.get(manifest.digest()).cloned())
+            .map(|manifest| texts.manifests.get(manifest.digest()).cloned())
             .collect::<Option<_>>()?,
     })
 }

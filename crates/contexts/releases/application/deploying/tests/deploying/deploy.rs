@@ -96,18 +96,19 @@ fn live(adapter: &impl KeptDeployments) -> LiveKept {
     at_once(adapter.live(&shop())).unwrap().unwrap()
 }
 
-/// A first deployment adds each workflow that it states, is numbered 1, and keeps each revision as texts that read back as what it stated.
+/// A first deployment adds each workflow that it states, is numbered 1, and keeps each revision made from a document as the text written of the object stated.
 ///
-/// Scenario: in an empty `shop`, a deployment states a document of `orders`, and one of `refunds` that names `shop.pay@1` with that kind's manifest; `refunds`' revision is then asked for.
+/// Scenario: in an empty `shop`, a deployment states a document of `orders`, and one of `refunds` that names `shop.pay@1`, whose transform gives a whole number written as a double, `1.0`, with that kind's manifest; what is live is then read, and `refunds`' revision is asked for.
 ///
 /// Expected behavior:
 /// - it is numbered 1, and adds `orders` and then `refunds`, each with the digest of deployments §1 of what states it;
-/// - `refunds`' revision is answered as its document and its manifest.
+/// - the text live for `refunds` is the text written of the object stated, `1.0` and all, and not one written again from what the check's parse read;
+/// - `refunds`' revision is answered as its document and its manifest, each as the check's parse reads its text, which reads `1.0` as the whole number 1.
 #[test]
 fn a_first_deployment_adds_each_workflow_and_is_numbered_1() {
     let adapter = Keeping::default();
     let orders = document("orders", &json!(1));
-    let refunds = paying("refunds", &json!(1));
+    let refunds = paying("refunds", &json!(1.0));
     let stated = body(vec![by_document(&refunds), by_document(&orders)], &[pay()]);
 
     let reply = deployed(&adapter, &stated);
@@ -123,6 +124,14 @@ fn a_first_deployment_adds_each_workflow_and_is_numbered_1() {
             ],
         })
     );
+    let kept_refunds = (live(&adapter).revisions.into_iter())
+        .find(|kept| kept.workflow.as_str() == "refunds")
+        .map(|kept| kept.document);
+    assert_eq!(
+        kept_refunds,
+        Some(serde_json::to_string(&object(refunds.clone())).unwrap())
+    );
+    assert!(kept_refunds.unwrap().contains(r#""value":1.0"#));
     let asked = RevisionBody {
         workflow: WorkflowName::written("refunds").unwrap(),
         revision: refunds_revision,
@@ -130,7 +139,7 @@ fn a_first_deployment_adds_each_workflow_and_is_numbered_1() {
     assert_eq!(
         at_once(revision(&adapter, &shop(), &asked)).unwrap(),
         Ok(RevisionReply {
-            document: object(refunds),
+            document: object(paying("refunds", &json!(1))),
             manifests: vec![object(pay())],
         })
     );
