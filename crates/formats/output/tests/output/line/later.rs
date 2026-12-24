@@ -32,7 +32,7 @@ fn not_passed() -> Value {
 
 /// A line of a later build of version 1 passes the schema where the record that a rehearsal carries, or a carried deployment's refusal, holds a word that this build does not write: no page calls these sets closed, and a record and a deployment's refusal grow with what first writes a new word (record §2, deployments §8, versions §2).
 ///
-/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record is given, one at a time, a run of the edition 2, of the status `pending`, written by `runner`, with a timer open named `sleep`, and with an `approval` open; and a firing of the phase `held`. A line that carries a `deployment_refused` problem is given the stage `later`, then a reason `name_lost`.
+/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record is given, one at a time, a run of the edition 2, of the status `pending`, written by `runner`, with a timer open named `sleep`, and with an `approval` open, which holds what every entry that is open holds, its `node`, `tag` and `key`; and a firing of the phase `held`. A line that carries a `deployment_refused` problem is given the stage `later`, then a reason `name_lost`.
 ///
 /// Expected behavior:
 /// - the line as this build writes it passes;
@@ -44,7 +44,7 @@ fn a_later_record_and_a_later_deployment_refusal_pass_the_schema() {
     let run = format!("{record}/run");
     let mut timer = written(&record_values::running_run())["open"][1].clone();
     timer["name"] = json!("sleep");
-    let approval = json!({"open": "approval", "node": "approve", "tag": "t1"});
+    let approval = json!({"open": "approval", "node": "approve", "tag": "t1", "key": "k1"});
     let deployment = carried(Reason::DeploymentRefused);
 
     let later = [
@@ -72,6 +72,44 @@ fn a_later_record_and_a_later_deployment_refusal_pass_the_schema() {
     for line in later {
         assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
+}
+
+/// A later line still holds what no build of version 1 leaves out: the tag of each sum that the line's schema opens, and what every case of a sum holds, so a deployment's refusal of any stage holds a reason (deployments §3) and what is open names its node; and an edition is a whole number, never below 0. A later stage with one reason of any form passes.
+///
+/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record has, one at a time, the `status` of its run taken out, the `phase` of a firing taken out, an entry `approval` open with no `node`, and an edition -1. A line that carries a `deployment_refused` problem has its `stage` taken out, and is given the stage `later` with no `reasons`, with `reasons` empty, and with one reason that this build does not know.
+///
+/// Expected behavior:
+/// - each line that leaves something out, or holds an edition below 0, fails;
+/// - the later stage with one reason passes.
+#[test]
+fn a_later_line_still_holds_its_tags_and_what_every_case_holds() {
+    let line = not_passed();
+    let record = "/error/details/scenarios/0/record";
+    let run = format!("{record}/run");
+    let deployment = carried(Reason::DeploymentRefused);
+    let later = with(&deployment, "/error/details", "stage", Some(json!("later")));
+    let unnamed = json!({"open": "approval", "tag": "t1", "key": "k1"});
+
+    let refused = [
+        with(&line, &run, "status", None),
+        with(&line, &format!("{record}/firings/0"), "phase", None),
+        with(&line, &run, "open", Some(json!([unnamed]))),
+        with(&line, &run, "edition", Some(json!(-1))),
+        with(&deployment, "/error/details", "stage", None),
+        with(&later, "/error/details", "reasons", None),
+        with(&later, "/error/details", "reasons", Some(json!([]))),
+    ];
+
+    for line in refused {
+        assert_ne!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
+    }
+    let one = with(
+        &later,
+        "/error/details",
+        "reasons",
+        Some(json!([{"later": 1}])),
+    );
+    assert_eq!(complaints_at(SCHEMA, &one), Ok(Vec::new()), "{one}");
 }
 
 /// A line of a rehearsal that a later build of version 1 writes passes the schema, since scenario §6 names what this build does not write yet and does not call these sets closed: a rehearsal that stopped as `waiting`, with a record that holds a run, a refusal of a scenario for a reason that this build does not know, and a difference of an entry of `receipts`.

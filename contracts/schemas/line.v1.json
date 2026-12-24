@@ -136,6 +136,9 @@
             "heartbeat",
             "end"
           ]
+        },
+        "untrusted": {
+          "const": true
         }
       },
       "required": [
@@ -2102,10 +2105,14 @@
             "not_utf8",
             "not_toml"
           ]
+        },
+        "path": {
+          "type": "string"
         }
       },
       "required": [
-        "why"
+        "why",
+        "path"
       ],
       "allOf": [
         {
@@ -3182,10 +3189,18 @@
             "unanswered",
             "refused"
           ]
+        },
+        "scenario": {
+          "$ref": "#/$defs/ScenarioName"
+        },
+        "differences": {
+          "type": "array"
         }
       },
       "required": [
-        "stopped"
+        "stopped",
+        "scenario",
+        "differences"
       ],
       "allOf": [
         {
@@ -3574,6 +3589,7 @@
     },
     "Edition": {
       "type": "integer",
+      "minimum": 0,
       "description": "The edition of the engine's rules that a run keeps (versions §2), written as its number. The words that this build writes, of a set that a later build may add to: `1`",
       "examples": [
         1
@@ -3656,10 +3672,20 @@
             "job",
             "timer"
           ]
-        }
+        },
+        "node": {
+          "$ref": "#/$defs/Name"
+        },
+        "tag": {
+          "$ref": "#/$defs/Tag"
+        },
+        "key": {}
       },
       "required": [
-        "open"
+        "open",
+        "node",
+        "tag",
+        "key"
       ],
       "allOf": [
         {
@@ -4498,10 +4524,15 @@
             "alone",
             "together"
           ]
+        },
+        "reasons": {
+          "type": "array",
+          "minItems": 1
         }
       },
       "required": [
-        "stage"
+        "stage",
+        "reasons"
       ],
       "allOf": [
         {
@@ -4609,10 +4640,17 @@
             "manifest_unasked",
             "manifest_refused"
           ]
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowName"
+          }
         }
       },
       "required": [
-        "reason"
+        "reason",
+        "workflows"
       ],
       "allOf": [
         {
@@ -4764,10 +4802,18 @@
             "document_refused",
             "placeholder"
           ]
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowName"
+          },
+          "maxItems": 1
         }
       },
       "required": [
-        "reason"
+        "reason",
+        "workflows"
       ],
       "allOf": [
         {
@@ -4852,10 +4898,18 @@
             "call_cycle",
             "slug_twice"
           ]
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowName"
+          },
+          "minItems": 1
         }
       },
       "required": [
-        "reason"
+        "reason",
+        "workflows"
       ],
       "allOf": [
         {

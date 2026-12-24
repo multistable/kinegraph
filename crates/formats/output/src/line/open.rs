@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The line's schema as the contract of a reader in another language: it takes every line that a build of version 1 may write (command line §3).
 //!
-//! A later build of version 1 may add a word to a set that the page does not call closed, and that never raises the version (command line §3 item 3). So every set of words that the line's schema reaches is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are: a set of words is a text, or a whole number where its words are numbers, as an edition is, with the words that this build writes as its `examples`; a sum under a tag takes a tag that this build does not know, with any members; and a sum of cases with no tag, such as a rehearsal's differences, gains the case of one that a later build adds. A sum is found by its shape, not by its name, so a set that another formats crate adds is open in the line as soon as the line reaches it. The members that no object of a protocol's files refuses are taken out before, for every such file, by `read_past`. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
+//! A later build of version 1 may add a word to a set that the page does not call closed, and that never raises the version (command line §3 item 3). So every set of words that the line's schema reaches is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are: a set of words is a text, or a whole number never below 0 where its words are numbers, as an edition is, with the words that this build writes as its `examples`; a sum under a tag takes a tag that this build does not know, and still requires its tag; and a sum of cases with no tag, such as a rehearsal's differences, gains the case of one that a later build adds. Both sums keep one rule, [`common`]'s: a later case holds what every case holds, each member with the keywords that every case states of it alike, and required where every case requires it. A sum is found by its shape, not by its name, so a set that another formats crate adds is open in the line as soon as the line reaches it. The members that no object of a protocol's files refuses are taken out before, for every such file, by `read_past`. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
 
 use serde_json::{Map, Value, json};
 
@@ -60,8 +60,16 @@ fn cases(schema: &Value) -> Option<&Vec<Value>> {
     (schema.get("oneOf").or_else(|| schema.get("anyOf"))).and_then(Value::as_array)
 }
 
-/// Returns the words that a schema of a set of words states, each with its description: a `oneOf` or an `anyOf` of constants, each a text or a whole number, or an `enum` of them. A schema that is no set of words gives none.
+/// Returns the words that a schema of a set of words states, each with its description: a `oneOf` or an `anyOf` of constants, or an `enum`, all texts or all whole numbers. A schema that is no set of words gives none, and so does a set that mixes texts and numbers, which then stays closed, since neither form takes all its words.
 fn words(schema: &Value) -> Vec<(Value, Option<String>)> {
+    let found = stated_words(schema);
+    let texts = found.iter().all(|(word, _)| word.is_string());
+    let numbers = found.iter().all(|(word, _)| word.is_u64());
+    if texts || numbers { found } else { Vec::new() }
+}
+
+/// Returns the constants that a `oneOf`, an `anyOf` or an `enum` of `schema` states, each a text or a whole number, with each one's description; none where a case is no such constant.
+fn stated_words(schema: &Value) -> Vec<(Value, Option<String>)> {
     let word = |value: &Value| value.is_string() || value.is_u64();
     if let Some(cases) = cases(schema) {
         let consts: Option<Vec<(Value, Option<String>)>> = cases
@@ -80,7 +88,7 @@ fn words(schema: &Value) -> Vec<(Value, Option<String>)> {
         .map_or_default(|words| words.iter().map(|one| (one.clone(), None)).collect())
 }
 
-/// Returns a set of words as a text, or as a whole number where its words are numbers, with its words as `examples` and each word's sense in its description, which names the word once: before its sense, where the sense does not open with it already.
+/// Returns a set of words as a text, or as a whole number where its words are numbers, never below 0, since that is the form of the set's words and a later build may add any whole number, with its words as `examples` and each word's sense in its description, which names the word once: before its sense, where the sense does not open with it already.
 fn open_words(schema: &Value) -> Value {
     let words = words(schema);
     let senses: Vec<String> = words
@@ -102,10 +110,12 @@ fn open_words(schema: &Value) -> Value {
         opening.map_or_else(String::new, |opening| format!("{opening} ")),
         senses.join(" ")
     );
-    let numbers = words.iter().all(|(word, _)| word.is_u64());
-    let kind = if numbers { "integer" } else { "string" };
     let examples: Vec<&Value> = words.iter().map(|(word, _)| word).collect();
-    json!({"type": kind, "description": description, "examples": examples})
+    if words.iter().all(|(word, _)| word.is_u64()) {
+        json!({"type": "integer", "minimum": 0, "description": description, "examples": examples})
+    } else {
+        json!({"type": "string", "description": description, "examples": examples})
+    }
 }
 
 /// Returns the members that every case of `schema` states as one constant, each with the constants that the cases give it.
@@ -151,7 +161,7 @@ fn is_sum(schema: &Value) -> bool {
     objects && constants(schema).is_empty()
 }
 
-/// Returns a sum under `tag` as one object whose `tag` is a text, with the members that the object states beside its cases: each case that this build knows is stated where `tag` holds its word, and a word that it does not know takes any members.
+/// Returns a sum under `tag` as one object whose `tag` is a text, which it requires, with the members that the object states beside its cases and what [`common`] says every case holds: each case that this build knows is stated where `tag` holds its word, and a word that it does not know takes any other members.
 fn open_tag(schema: &Value, tag: &str) -> Value {
     let mut known = Vec::new();
     let mut stated = Vec::new();
@@ -176,25 +186,32 @@ fn open_tag(schema: &Value, tag: &str) -> Value {
         }));
     }
     let words = open_words(&json!({"oneOf": known}));
+    let (held, needed) =
+        cases(schema).map_or_else(|| (Map::new(), Vec::new()), |cases| common(cases));
     let mut open = schema.as_object().cloned().unwrap_or_default();
     open.remove("oneOf");
     open.remove("anyOf");
     open.insert("type".to_owned(), json!("object"));
     let properties = open.entry("properties").or_insert_with(|| json!({}));
     if let Value::Object(properties) = properties {
+        for (name, member) in held {
+            properties.entry(name).or_insert(member);
+        }
         properties.insert(tag.to_owned(), words);
     }
     let required = open.entry("required").or_insert_with(|| json!([]));
-    if let Value::Array(required) = required
-        && !required.contains(&json!(tag))
-    {
-        required.push(json!(tag));
+    if let Value::Array(required) = required {
+        for name in needed.into_iter().chain([json!(tag)]) {
+            if !required.contains(&name) {
+                required.push(name);
+            }
+        }
     }
     open.insert("allOf".to_owned(), Value::Array(stated));
     Value::Object(open)
 }
 
-/// Adds to a sum of cases with no tag the case of one that a later build adds: an object with the members that every case holds, each as every case states it where they agree and as any value where they do not, of which those that every case requires are required. The cases become an `anyOf`, since a value of a known case passes the added one too.
+/// Adds to a sum of cases with no tag the case of one that a later build adds, an object that holds what [`common`] says every case holds. The cases become an `anyOf`, since a value of a known case passes the added one too.
 fn open_sum(schema: &mut Value) {
     let Value::Object(object) = schema else {
         return;
@@ -203,33 +220,7 @@ fn open_sum(schema: &mut Value) {
     else {
         return;
     };
-    let unsaid = |member: &Value| {
-        let mut member = member.clone();
-        if let Value::Object(keywords) = &mut member {
-            keywords.remove("description");
-        }
-        member
-    };
-    let members = |case: &Value| case.get("properties").and_then(Value::as_object).cloned();
-    let required = |case: &Value| {
-        (case.get("required").and_then(Value::as_array)).map_or_default(Clone::clone)
-    };
-    let first = cases.first().and_then(members).unwrap_or_default();
-    let mut properties = Map::new();
-    for (name, stated) in &first {
-        let each: Vec<Option<Value>> = (cases.iter())
-            .map(|case| members(case).and_then(|members| members.get(name).map(unsaid)))
-            .collect();
-        if each.iter().all(Option::is_some) {
-            let agreed = each.iter().all(|one| *one == Some(unsaid(stated)));
-            properties.insert(
-                name.clone(),
-                if agreed { unsaid(stated) } else { json!({}) },
-            );
-        }
-    }
-    let mut needed = cases.first().map_or_default(required);
-    needed.retain(|name| cases.iter().all(|case| required(case).contains(name)));
+    let (properties, needed) = common(&cases);
     let later = json!({
         "type": "object",
         "description": "Of a case that a later build of version 1 adds: the members that every case holds.",
@@ -239,4 +230,52 @@ fn open_sum(schema: &mut Value) {
     let mut all = cases;
     all.push(later);
     object.insert("anyOf".to_owned(), Value::Array(all));
+}
+
+/// Returns what every one of `cases` holds, which a case that a later build adds holds too: each member that every case states, with the keywords of it that every case states alike, its description aside, or as any value where they agree on none; and the members that every case requires.
+fn common(cases: &[Value]) -> (Map<String, Value>, Vec<Value>) {
+    let members = |case: &Value| case.get("properties").and_then(Value::as_object).cloned();
+    let required = |case: &Value| {
+        (case.get("required").and_then(Value::as_array)).map_or_default(Clone::clone)
+    };
+    let first = cases.first().and_then(members).unwrap_or_default();
+    let mut properties = Map::new();
+    for (name, stated) in &first {
+        let each: Option<Vec<Value>> = (cases.iter())
+            .map(|case| members(case).and_then(|members| members.get(name).cloned()))
+            .collect();
+        let Some(each) = each else {
+            continue;
+        };
+        let alike = match stated {
+            Value::Object(keywords) => {
+                let shared = keywords.iter().filter(|(keyword, value)| {
+                    *keyword != "description"
+                        && each
+                            .iter()
+                            .all(|one| one.get(keyword.as_str()) == Some(value))
+                });
+                Value::Object(
+                    shared
+                        .map(|(keyword, value)| (keyword.clone(), value.clone()))
+                        .collect(),
+                )
+            }
+            Value::Null
+            | Value::Bool(_)
+            | Value::Number(_)
+            | Value::String(_)
+            | Value::Array(_) => {
+                if each.iter().all(|one| one == stated) {
+                    stated.clone()
+                } else {
+                    json!({})
+                }
+            }
+        };
+        properties.insert(name.clone(), alike);
+    }
+    let mut needed = cases.first().map_or_default(required);
+    needed.retain(|name| cases.iter().all(|case| required(case).contains(name)));
+    (properties, needed)
 }
