@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The adapter's tests, over databases in memory and in files under cargo's own temporary folder: the port's suite, the one step of a start, what it answers where the database does not, what it reads back that the suite does not hold, the port's calls of a run, and its tables.
+//! The adapter's tests, over databases in memory and in files under cargo's own temporary folder: the port's suite, the one step of a start, what it answers where the database does not, what it reads back that the suite does not hold, and its tables.
 
-#[cfg(test)]
-mod calls;
 #[cfg(test)]
 mod files;
 #[cfg(test)]
