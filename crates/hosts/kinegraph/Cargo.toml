@@ -12,6 +12,8 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# `store` reaches the store that the settings name and moves it, as `migrate`
+# does, by the moves that `releases-sqlite` and each other adapter give.
 # `http-body-util` gives the body of an answer that is bytes and no text, as a
 # file of the web page may be. Of tokio, beside the workspace's `net`, `rt` and
 # `time`, for what it runs on: `signal`, for what stops the server.
@@ -23,9 +25,11 @@ hyper = { version = "1.12.0", default-features = false, features = ["http1", "se
 listen.workspace = true
 output.workspace = true
 principals.workspace = true
+releases-sqlite.workspace = true
 requests.workspace = true
 serde_json.workspace = true
 settings.workspace = true
+store.workspace = true
 tokio = { workspace = true, features = ["signal"] }
 ui-files.workspace = true
 

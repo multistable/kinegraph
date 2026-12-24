@@ -5,8 +5,6 @@ use std::collections::BTreeMap;
 
 use releases::Change;
 
-use crate::differs::differs;
-use crate::live::Compared;
 use crate::{Live, Revision, Unmade};
 
 /// What a deployment makes (deployments §5): what is live after it, the revisions that it made live, and its changes.
@@ -48,7 +46,7 @@ impl Made {
 ///
 /// # Errors
 ///
-/// [`Unmade::KeptAstray`] where a live revision that a revision stated takes the place of was read back from what was kept, and its texts cannot be read for what differs or make another digest than the one that it was kept under (deployments §1); never [`Unmade::Refused`]. A live revision that no revision stated replaces is not read.
+/// [`Unmade::KeptAstray`] where a live revision that a revision stated takes the place of was read back from what was kept, and [`Kept::revision`](crate::Kept::revision) does not read its texts (deployments §1); never [`Unmade::Refused`]. A live revision that no revision stated replaces is not read.
 pub fn make(live: &Live, stated: impl IntoIterator<Item = Revision>) -> Result<Made, Unmade> {
     let mut after = live.clone();
     let mut revisions = Vec::new();
@@ -68,7 +66,7 @@ pub fn make(live: &Live, stated: impl IntoIterator<Item = Revision>) -> Result<M
             Some(before) => changes.push(Change::Changed {
                 workflow,
                 revision: digest,
-                differs: differs(&before.compared()?, &Compared::of(revision)),
+                differs: before.differs(revision)?,
             }),
         }
         revisions.push(revision.clone());
