@@ -7,7 +7,7 @@ use kinegraph_deployments::{Kept, Live, Revision, Unmade, make};
 use releases::{Change, Differs};
 use serde_json::{Value, json};
 
-use crate::{document, effect, kept_written, pay, paying, revision};
+use crate::{document, effect, kept_written, parsed, pay, paying, revision};
 
 /// Returns `value` written across lines, as a file is.
 fn across_lines(value: &Value) -> String {
@@ -77,8 +77,8 @@ fn a_live_revision_is_read_and_not_checked_again() {
         "document": check::digest(&document).as_str(),
         "kinds": {"shop.pay@1": check::digest(&manifest).as_str()}
     }));
-    let parsed = check::parse(&document.to_string(), None).unwrap();
-    let parsed_manifest = check::parse(&manifest.to_string(), None).unwrap();
+    let parsed_manifest = parsed(&manifest);
+    let parsed = parsed(&document);
     let stated = revision(&paying("refunds", &json!(2)), &[pay("Pay an order.")]);
 
     let live = Live::read([&kept_written(&document, &[manifest], across_lines)]);

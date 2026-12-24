@@ -1,9 +1,76 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a test keeps a revision: the digest of deployments §1 that a document and its manifests make, worked out apart from the crate, and the revision kept under it. It stands once, here, and deploying's tests include it by its path, naming this crate `kinegraph_deployments`.
+//! How a test writes a revision's texts and keeps it: the documents and manifests that the tests write, the graph that the check makes of them, the digest of deployments §1 that a document and its manifests make, worked out apart from the crate, and the revision kept under it. It stands once, here, and deploying's tests include it by its path, naming this crate `kinegraph_deployments`.
 
-use graphs::{Digest, WorkflowName};
+use check::{Graph, LockFile, Parsed, check, check_manifest, parse};
+use graphs::{Digest, Finding, WorkflowName};
 use kinegraph_deployments::Kept;
 use serde_json::{Map, Value, json};
+
+/// Returns the manifest of the effect `kind` at `version`, of no configuration, described by `description`.
+pub(crate) fn effect(kind: &str, version: &str, description: &str) -> Value {
+    json!({
+        "manifest": 1,
+        "kind": kind,
+        "version": version,
+        "shape": "effect",
+        "description": description,
+        "config": {"type": "object", "additionalProperties": false},
+        "ports": {"main": {"schema": {"type": "object"}}}
+    })
+}
+
+/// Returns the manifest of the effect `shop.pay@1`, of no configuration, described by `description`.
+pub(crate) fn pay(description: &str) -> Value {
+    effect("shop.pay", "1", description)
+}
+
+/// Returns the document of the workflow `name`: a start, then a transform `make` that gives `value`.
+pub(crate) fn document(name: &str, value: &Value) -> Value {
+    json!({
+        "kinegraph": 1,
+        "name": name,
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "make", "kind": "transform@1", "with": {"value": value}}
+        ],
+        "edges": [{"from": "start", "to": "make"}]
+    })
+}
+
+/// Returns the [`document`] of the workflow `name` with a node `pay` of `shop.pay@1` after `make`.
+pub(crate) fn paying(name: &str, value: &Value) -> Value {
+    let mut paying = document(name, value);
+    paying["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id": "pay", "kind": "shop.pay@1"}));
+    paying["edges"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"from": "make", "to": "pay"}));
+    paying
+}
+
+/// Returns the document of `refunds`: a start, then a node `pay` of `shop.pay@1`.
+pub(crate) fn refunds() -> Value {
+    json!({
+        "kinegraph": 1,
+        "name": "refunds",
+        "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "pay", "kind": "shop.pay@1"}],
+        "edges": [{"from": "start", "to": "pay"}]
+    })
+}
+
+/// Returns `value`, written out and parsed by the check.
+pub(crate) fn parsed(value: &Value) -> Parsed {
+    parse(&value.to_string(), None).unwrap()
+}
+
+/// Returns what the check gives of `document` beside a lock file of `manifests`, each of which it takes, each written out and parsed apart from the crates under test: the graph, or the check's findings.
+pub(crate) fn checked(document: &Value, manifests: &[Value]) -> Result<Graph, Vec<Finding>> {
+    let taken = (manifests.iter()).map(|manifest| check_manifest(&parsed(manifest)).unwrap());
+    check(&parsed(document), &LockFile::of(taken).unwrap())
+}
 
 /// Returns the digest of deployments §1 of a revision whose document is `document` and whose manifests are `manifests`, worked out apart from the crate: the digest of an object of `document`'s digest and of each manifest's, by the kind and the version that it states, as a node writes them.
 pub(crate) fn named(document: &Value, manifests: &[Value]) -> Digest {

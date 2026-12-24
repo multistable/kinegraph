@@ -9,7 +9,7 @@ use serde_json::json;
 use access::Space;
 
 use crate::keeping::{Fault, Keeping};
-use crate::{deploy, document, effect, kept, object, pay, shop};
+use crate::{deploy, document, effect, kept, object, pay, refunds, shop};
 
 /// A revision is answered as it was kept: its document, and its manifests in the order kept, each read from its text as it was written, across lines and with characters past ASCII.
 ///
@@ -35,9 +35,12 @@ fn a_revision_is_answered_with_its_document_and_its_manifests_as_kept() {
             {"from": "pay", "to": "mail"}
         ]
     });
-    let other = effect("shop.mail", "2");
+    let other = effect("shop.mail", "2", "Pay an order.");
     let text = format!("{refunds:#}").replace('\n', "\r\n");
-    let manifests = [format!("{:#}\n", pay()), format!("{other:#}\n")];
+    let manifests = [
+        format!("{:#}\n", pay("Pay an order.")),
+        format!("{other:#}\n"),
+    ];
     let kept = kept("refunds", &text, &[&manifests[0], &manifests[1]]);
     deploy(&adapter, &shop(), std::slice::from_ref(&kept));
     let body = RevisionBody {
@@ -51,12 +54,12 @@ fn a_revision_is_answered_with_its_document_and_its_manifests_as_kept() {
         answered,
         Ok(RevisionReply {
             document: object(refunds),
-            manifests: vec![object(pay()), object(other)],
+            manifests: vec![object(pay("Pay an order.")), object(other)],
         })
     );
 }
 
-/// A revision is answered as it was kept beside a manifest that its document does not ask for: what a revision is, is its texts under the digest that they make, and not what this build's check asks for.
+/// A revision is answered as it was kept beside a manifest that its document does not ask for: `revision` answers the texts kept under the digest that they make, read and not checked, where a deployment that states the revision by that digest checks them too (deployments §3).
 ///
 /// Scenario: a revision of `refunds` that names `shop.pay@1` is kept in `shop` with that kind's manifest and then one of `shop.ship@1`, which its document does not name, under the digest that the three texts make; `revision` is asked for it by its workflow and its digest.
 ///
@@ -65,17 +68,12 @@ fn a_revision_is_answered_with_its_document_and_its_manifests_as_kept() {
 #[test]
 fn a_revision_kept_with_a_manifest_that_its_document_does_not_ask_for_is_answered_as_kept() {
     let adapter = Keeping::default();
-    let refunds = json!({
-        "kinegraph": 1,
-        "name": "refunds",
-        "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "pay", "kind": "shop.pay@1"}],
-        "edges": [{"from": "start", "to": "pay"}]
-    });
-    let ship = effect("shop.ship", "1");
+    let refunds = refunds();
+    let ship = effect("shop.ship", "1", "Pay an order.");
     let kept = kept(
         "refunds",
         &refunds.to_string(),
-        &[&pay().to_string(), &ship.to_string()],
+        &[&pay("Pay an order.").to_string(), &ship.to_string()],
     );
     deploy(&adapter, &shop(), std::slice::from_ref(&kept));
     let body = RevisionBody {
@@ -87,7 +85,7 @@ fn a_revision_kept_with_a_manifest_that_its_document_does_not_ask_for_is_answere
         at_once(revision(&adapter, &shop(), &body)).unwrap(),
         Ok(RevisionReply {
             document: object(refunds),
-            manifests: vec![object(pay()), object(ship)],
+            manifests: vec![object(pay("Pay an order.")), object(ship)],
         })
     );
 }
@@ -156,16 +154,10 @@ fn a_revision_not_kept_for_its_workflow_under_its_digest_is_not_found() {
 /// - each is `Unreadable`.
 #[test]
 fn kept_texts_not_read_as_the_revision_are_unreadable() {
-    let refunds = json!({
-        "kinegraph": 1,
-        "name": "refunds",
-        "nodes": [{"id": "start", "kind": "on_start@1"}, {"id": "pay", "kind": "shop.pay@1"}],
-        "edges": [{"from": "start", "to": "pay"}]
-    })
-    .to_string();
-    let manifest = pay().to_string();
+    let refunds = refunds().to_string();
+    let manifest = pay("Pay an order.").to_string();
     let name_twice = refunds.replacen('{', r#"{"name": "refunds", "#, 1);
-    let mut other = pay();
+    let mut other = pay("Pay an order.");
     other["description"] = json!("Pay an order, once.");
     let revisions = [
         kept("refunds", "[1]", &[]),
