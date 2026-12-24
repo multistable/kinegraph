@@ -10,7 +10,7 @@ use access::Role;
 use serde_json::{Value, json};
 use settings::{Given, Mode, Store};
 
-use crate::migrating::parts;
+use crate::lines::line;
 use crate::running::{Running, sent};
 use crate::shared::folder;
 use crate::starting::migrated_in;
@@ -39,16 +39,6 @@ fn served(words: &[&str], variables: &[(&str, &str)]) -> Output {
         .envs(variables.iter().copied())
         .output()
         .unwrap()
-}
-
-/// Returns the parts of the one line that `ran` wrote that [`parts`] reads, where it wrote nothing on standard error; it fails the test otherwise.
-fn line(ran: &Output) -> Value {
-    let (out, err) = (
-        String::from_utf8_lossy(&ran.stdout),
-        String::from_utf8_lossy(&ran.stderr),
-    );
-    assert_eq!((out.lines().count(), err.as_ref()), (1, ""), "{out}");
-    parts(&out)
 }
 
 /// A server in production that lists no credential does not start: it would believe no one.

@@ -1,24 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The one writer: a line on the stream that it is handed, with its one line feed, and the exit class that the program ends with, the line's even where the system refuses the write (command line §1, §4).
 
-use std::io::{self, Write};
+use std::io;
 
 use kinegraph_cli_runtime::{Printed, print};
 
 use crate::planted::words;
-
-/// A stream that refuses every write, as a pipe whose reader has gone does.
-pub(crate) struct Gone;
-
-impl Write for Gone {
-    fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-        Err(io::ErrorKind::BrokenPipe.into())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
+use crate::streams::Gone;
 
 /// A refusal of the reader's is written as one line, the text of its line with one line feed, and gives its code's exit class, whether or not the stream takes it.
 ///

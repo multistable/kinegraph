@@ -10,6 +10,7 @@ use std::process::{Child, Command, Output, Stdio};
 use output::{NoFile, ProgramRefusal, StoreRefused};
 use serde_json::{Value, json};
 
+use crate::lines::{parts, said};
 use crate::shared::folder;
 
 /// Returns `kinegraph migrate` in development, with no option and the variables of a `sqlite` store in the file at `data` alone.
@@ -33,35 +34,6 @@ fn result(result: &str) -> String {
     format!(
         "{{\"format_version\":1,\"ok\":true,\"command\":\"kinegraph migrate\",\"args\":{{}},\"result\":{result},\"next_actions\":[]}}\n"
     )
-}
-
-/// Returns what the line of `refusal`, a refusal of the leaf of `path`'s own, says that these tests read: `ok`, its command, its reason, its details, its fix, and the commands of its next actions, the leaf's description and then the program's.
-pub(crate) fn said(path: &str, refusal: &ProgramRefusal) -> Value {
-    let reason = refusal.reason();
-    json!({
-        "ok": false,
-        "command": format!("kinegraph {path}"),
-        "reason": reason.name(),
-        "details": refusal.details(),
-        "fix": reason.fix(),
-        "next": [format!("kinegraph describe {path}"), "kinegraph describe"],
-    })
-}
-
-/// Returns the parts of the line `line` that [`said`] gives.
-pub(crate) fn parts(line: &str) -> Value {
-    let line: Value = serde_json::from_str(line).unwrap();
-    let next: Vec<&Value> = (line["next_actions"].as_array().unwrap().iter())
-        .map(|action| &action["command"])
-        .collect();
-    json!({
-        "ok": line["ok"],
-        "command": line["command"],
-        "reason": line["error"]["reason"],
-        "details": line["error"]["details"],
-        "fix": line["fix"],
-        "next": next,
-    })
 }
 
 /// Returns what `migrate` wrote of `ran`, which `refusal` refused: the parts that [`said`] gives of each line, its standard error and its exit, beside what they are to be, the line of `refusal` alone, nothing on standard error, and `exit`.
@@ -152,6 +124,34 @@ fn an_older_store_is_moved_and_says_the_version_found() {
         (result(r#"{"left":1,"found":0}"#), String::new(), Some(0))
     );
     assert_eq!(version(&data), 1);
+}
+
+/// A result carries what `migrate` ran with: the settings file that `--config` named, as it was given.
+///
+/// Scenario: in a folder that holds a settings file that names a `sqlite` store in `store.db`, `migrate` is run with `--config settings.toml` and no variable.
+///
+/// Expected behavior:
+/// - its line is the result `{"left":1}` with `args` as `{"config":"settings.toml"}`, byte for byte, nothing on standard error, and exit 0;
+/// - the store is made in the folder.
+#[test]
+fn a_result_carries_the_settings_file_that_it_ran_with() {
+    let at = folder("configured");
+    fs::write(
+        at.join("settings.toml"),
+        "[store]\nkind = \"sqlite\"\ndata = \"store.db\"\n",
+    )
+    .unwrap();
+
+    let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+        .args(["migrate", "--config", "settings.toml"])
+        .env_clear()
+        .current_dir(&at)
+        .output()
+        .unwrap();
+
+    let line = "{\"format_version\":1,\"ok\":true,\"command\":\"kinegraph migrate\",\"args\":{\"config\":\"settings.toml\"},\"result\":{\"left\":1},\"next_actions\":[]}\n";
+    assert_eq!(streams(&ran), (line.to_owned(), String::new(), Some(0)));
+    assert_eq!(version(&at.join("store.db")), 1);
 }
 
 /// A store that is newer than its build is refused as `version`, and left as it is.

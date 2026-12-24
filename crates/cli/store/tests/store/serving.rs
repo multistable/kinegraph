@@ -184,7 +184,7 @@ fn a_store_that_does_not_keep_its_journal_is_not_admitted_with_the_setting() {
 /// Scenario: a server in production is started over an empty file, which SQLite reads as a database at version 0, then over a file in the rollback journal at version 0, then over a file in the write-ahead log at version 0 that its last connection closed, then over a file in the rollback journal at version 0 that no one may write; a server in development over a file in the rollback journal at version 5, newer than the next.
 ///
 /// Expected behavior:
-/// - each is `version`, with the store's version: 0, 0, 0, then 5; the file that no one may write is `not_admitted`, with its path and no setting;
+/// - each is `version`, with the store's version: 0, 0, 0, then 5; the file that no one may write is `not_admitted`, with its path, cut as a line carries it, and no setting;
 /// - each store's folder holds the same files after as before, each with the same bytes: no journal is changed, and no log is left beside the file in the write-ahead log.
 #[cfg(unix)]
 #[test]
@@ -224,7 +224,7 @@ fn a_store_that_a_server_refuses_is_left_as_it_was() {
         }))
     };
     let not_admitted = Err(StoreRefusal::Refused(StoreRefused::NotAdmitted {
-        path: closed.display().to_string(),
+        path: cli_runtime::cut(&closed.display().to_string()),
         setting: None,
     }));
     assert_eq!(

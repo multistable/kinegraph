@@ -2,7 +2,11 @@
 //! The built program, run as its caller runs it.
 
 #[cfg(test)]
+mod bounds;
+#[cfg(test)]
 mod describing;
+#[cfg(test)]
+mod lines;
 #[cfg(test)]
 mod migrating;
 #[cfg(test)]
@@ -27,7 +31,7 @@ use std::process::{Command, Output};
 
 use output::{Layer, ProgramRefusal, SettingRefusal, SettingsRefused};
 
-use crate::migrating::{parts, said};
+use crate::lines::{parts, said};
 
 /// Runs the program with `words` and no variable, and returns its two streams and its exit.
 fn run(words: &[&str]) -> std::io::Result<Output> {

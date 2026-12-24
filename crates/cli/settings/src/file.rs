@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The file that `--config` names: read as TOML, and walked strictly, so that a key that no setting names is refused (settings §1).
+//!
+//! A key and a path are texts that the caller gave, so each is cut where a refusal holds it, as a line carries such a text (command line §10).
 
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -23,9 +25,9 @@ pub enum Unread {
     Unreadable(FileUnreadable),
 }
 
-/// Returns a path as the line writes it.
+/// Returns a path as the line writes it: cut as a text that the caller gave (command line §10).
 fn written_as(path: &Path) -> String {
-    path.to_string_lossy().into_owned()
+    cli_runtime::cut(&path.to_string_lossy())
 }
 
 /// The value that the file writes for each setting, by its name.
@@ -148,12 +150,12 @@ fn walk(
                 "Write `{name}` with no quotes, as keys joined by dots or under its table: quoted, a key with a dot is one key, which no setting has."
             ),
             Key::Other => {
-                let written = as_written(within, &key);
+                let written = cli_runtime::cut(&as_written(within, &key));
                 format!("Remove `{written}`: this server reads no setting by that name.")
             }
         };
         refusals.push(SettingRefusal::new(
-            &as_written(within, &key),
+            &cli_runtime::cut(&as_written(within, &key)),
             Layer::File,
             change,
         ));

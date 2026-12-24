@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of the runtime: the reader of an invocation's words, what the tree answers itself, what a leaf that ran says, and the one writer of the line and of events, over a tree planted for them.
+//! The tests of the runtime: the reader of an invocation's words, what the tree answers itself, what a leaf that ran says, and the one writer of the line and of events, over a tree planted for them and on the streams of `streams`.
 
 #[cfg(test)]
 mod answering;
@@ -11,5 +11,7 @@ mod ran;
 mod reading;
 #[cfg(test)]
 mod refusing;
+#[cfg(test)]
+mod streams;
 #[cfg(test)]
 mod writing;

@@ -199,6 +199,11 @@ fn of_none<'t>(tree: &'t Tree, words: &[&str]) -> Result<Invocation<'t>, Misread
     Ok(Invocation { asked, switches })
 }
 
+/// Returns the line's `command` of the leaf of `path`: the program's name and the path.
+pub(crate) fn command(path: &str) -> String {
+    format!("{PROGRAM} {path}")
+}
+
 /// Reads `words`, whose word at `end` ends `leaf`'s path: `--help` of it, or a run with its arguments, or a refusal.
 fn of_leaf<'t>(
     leaf: &'t LeafDescription,
@@ -206,7 +211,7 @@ fn of_leaf<'t>(
     end: usize,
 ) -> Result<Invocation<'t>, Misread> {
     let path = leaf.leaf().path.as_str();
-    let command = format!("{PROGRAM} {path}");
+    let command = command(path);
     let (mut switches, mut misfit) = (Switches::default(), None);
     let before = words.get(..end).unwrap_or_default();
     for word in before.iter().copied().filter(|word| is_option(word)) {

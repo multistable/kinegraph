@@ -16,7 +16,8 @@ use releases_sqlite::{MAKE_TABLES, Tables};
 use serde_json::{Value, json};
 use settings::Store;
 
-use crate::migrating::{parts, said, version, written};
+use crate::lines::{parts, said};
+use crate::migrating::{version, written};
 use crate::running::{PATIENCE, Running, sent};
 use crate::settings::{LISTED, PRODUCTION};
 use crate::shared::folder;
