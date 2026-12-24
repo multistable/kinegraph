@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A line as a reader takes it: its version first, and of a version that it does not know nothing else; a field that it does not know read past (command line §3).
 //!
-//! The nesting is counted first, outside texts, so that a line is never read deeper than its bound (bounds §1), and it is then read with the JSON reader's own bound switched off, which is lower. A reason that this build does not know is kept by its name (command line §3, item 4). A line that is not of the form of §2 is refused: a result with an `error` or a `fix`, a refusal with a `result` or no next action, a code or a place that is none of its set.
+//! The nesting is counted first, outside texts, so that a line is never read deeper than its bound (bounds §1), and it is then read with the JSON reader's own bound switched off, which is lower. A reason that this build does not know is kept by its name (command line §3, item 4). A line that is not of the form of §2 is refused: a result with an `error` or a `fix`, a refusal with a `result` or no next action, a code that is none of its set. A place of `server` or of `space` that this build does not know is read and kept by its word.
 
 use std::num::NonZeroU32;
 

@@ -11,7 +11,7 @@ use kinegraph_runs::state::TokenId;
 use kinegraph_runs::{
     Attempt, AttemptKey, Command, Edition, Ended, Error, Failure, FinishKey, Firing, Found,
     Instant, JobKey, Made, Occurrence, OpenJob, OpenTimer, Pointer, Reached, RunId, SecretRead,
-    Settled, Settlement, State, Status, Tag, Taken, TimerKey, TimerName, Token, Violation,
+    Settled, Settlement, Started, State, Status, Tag, Taken, TimerKey, TimerName, Token, Violation,
 };
 use proptest::collection::{btree_map, btree_set, vec};
 use proptest::option::of;
@@ -143,12 +143,14 @@ fn occurrences() -> impl Strategy<Value = Occurrence> {
         values(),
         named_as_a_space(),
     )
-        .prop_map(|(run, trigger, event, input, space)| Occurrence::Started {
-            run: RunId(run),
-            trigger: Name(trigger),
-            event,
-            input,
-            space,
+        .prop_map(|(run, trigger, event, input, space)| {
+            Occurrence::Started(Started {
+                run: RunId(run),
+                trigger: Name(trigger),
+                event,
+                input,
+                space,
+            })
         });
     let settlements = prop_oneof![
         values().prop_map(|result| Settled::Given(Settlement::Result(result))),

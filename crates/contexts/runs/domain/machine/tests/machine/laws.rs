@@ -8,7 +8,7 @@ use std::time::Duration;
 use kinegraph_machine::{Step, attempt_key, ending, move_phase};
 use proptest::test_runner::{Config as ProptestConfig, TestRunner};
 use proptest::{prop_assert, prop_assert_eq, prop_assert_ne};
-use runs::{Command, Ended, Instant, Occurrence, RunId, State, Status};
+use runs::{Command, Ended, Instant, Occurrence, RunId, Started, State, Status};
 
 use crate::step_at;
 use cases::{cases, steps};
@@ -130,13 +130,13 @@ fn a_duplicate_changes_nothing() {
                     Occurrence::TimerFired { key } => state.timers.contains_key(key),
                     Occurrence::AttemptSettled { key, settlement: _ } => (state.jobs.iter())
                         .any(|(job, open)| attempt_key(job, open.attempt) == *key),
-                    Occurrence::Started {
+                    Occurrence::Started(Started {
                         run: _,
                         trigger: _,
                         event: _,
                         input: _,
                         space: _,
-                    } => false,
+                    }) => false,
                 });
                 if open {
                     continue;

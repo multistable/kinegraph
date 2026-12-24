@@ -60,6 +60,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | check | graphs | what turns a document into a checked graph, or refuses it |
 | check | access, on the [principals](principals.md) page | one of the things that a server verifies of a credential, each by its name: those of a signed credential, and `listed` |
 | check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change to a member owes: a section of `members.toml` |
+| check | the program, on the [command line](cli.md) page | **check, of `doctor`**: one thing that `doctor` looks at, by its `id` (command line §8) |
 | code | the program, on the [command line](cli.md) page | a refusal's kind: one of seven, which sets the exit class |
 | code | the program, on the [API](api.md) page | how a problem writes a reason's class: which of six kinds the reason is |
 | command | runs | something the machine asks a runner to do |
@@ -97,6 +98,8 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | key | intake | **key, of a subscription**: the name of one subscription, made from its space, kind, connection and configuration, so that upkeep that asks for it twice keeps one |
 | key | graphs | a name in a JSON object, which a path reads |
 | key | access | an identity provider's key, which signs a credential |
+| label | graphs | a node's `label`: a short name for people (document §2) |
+| label | runs | **a run's label**, said whole where both stand: a name with a text, which a run carries and by which runs are found (starts §1) |
 | layer | the workspace, in [`crates/AGENTS.md`](../../crates/AGENTS.md) | one of a context's six folders, from `api` down to `domain` |
 | layer | the program, on the [settings](settings.md) page | one of the five places that a setting's value comes from |
 | live | releases | of a revision: the one that a new run of its workflow starts from |

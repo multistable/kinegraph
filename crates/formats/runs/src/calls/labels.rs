@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A run's labels (starts §1): names, each with a text for its value, which a start may carry and runs keeps with the run's record.
+//!
+//! A label's name is written as a space's name is (principals §1), and its text is held to a value's bound (bounds §1): no more than 1,048,576 bytes, counted as JSON writes the text, with its quotes. Nothing else bounds a run's labels, neither how many a run has nor a length of their own (bounds §4). A [`LabelName`] and [`Labels`] are each made only within those forms, and read only within them, so a body that holds another is refused, as the server refuses it (`malformed`, API §4). The machine never reads a label (starts §1).
+
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+use std::str::FromStr;
+
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
+
+use access::Space;
+
+/// The name of a run's label: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most, as a space's name is written (principals §1).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
+pub struct LabelName(String);
+
+impl LabelName {
+    /// Returns the name, as it was read.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::LabelName;
+    ///
+    /// let name: LabelName = "team-a_2".parse()?;
+    /// assert_eq!(name.as_str(), "team-a_2");
+    /// assert!("Team".parse::<LabelName>().is_err());
+    /// # Ok::<(), kinegraph_runs::NotALabelName>(())
+    /// ```
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for LabelName {
+    type Err = NotALabelName;
+
+    /// Reads a label's name, and refuses a text that is not written as a space's name is.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        match text.parse::<Space>() {
+            Ok(_) => Ok(Self(text.to_owned())),
+            Err(_) => Err(NotALabelName),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for LabelName {
+    /// Reads a label's name as it is written, through [`LabelName::from_str`], so a text that it refuses is refused.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse()
+            .map_err(|NotALabelName| D::Error::custom("not a label's name"))
+    }
+}
+
+impl JsonSchema for LabelName {
+    fn schema_name() -> Cow<'static, str> {
+        "LabelName".into()
+    }
+
+    /// States a label's name as a space's name is stated, by the same pattern and length.
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let mut schema = Space::json_schema(generator);
+        schema.insert(
+            "description".to_owned(),
+            "The name of a run's label, written as a space's name is (principals §1).".into(),
+        );
+        schema
+    }
+}
+
+/// A text that is not a label's name, as starts §1 writes one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotALabelName;
+
+/// A run's labels: each name with its text, in the order of the names, compared byte by byte (starts §1).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct Labels(BTreeMap<LabelName, String>);
+
+impl Labels {
+    /// The most bytes that a label's text may take, counted as JSON writes the text, with its quotes: a value's bound (bounds §1).
+    pub const MOST_TEXT_BYTES: usize = 1_048_576;
+
+    /// Returns the labels of `labels`, or none where a text is past [`Labels::MOST_TEXT_BYTES`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    ///
+    /// use kinegraph_runs::Labels;
+    ///
+    /// let labels = Labels::new(BTreeMap::from([("team".parse()?, "billing".to_owned())]));
+    /// assert_eq!(labels.map(|labels| labels.as_map().len()), Some(1));
+    /// # Ok::<(), kinegraph_runs::NotALabelName>(())
+    /// ```
+    #[must_use]
+    pub fn new(labels: BTreeMap<LabelName, String>) -> Option<Self> {
+        labels
+            .values()
+            .all(|text| within(text))
+            .then_some(Self(labels))
+    }
+
+    /// Returns each name with its text, in the order of the names.
+    #[must_use]
+    pub fn as_map(&self) -> &BTreeMap<LabelName, String> {
+        &self.0
+    }
+
+    /// Returns whether there is no label.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// Returns whether `text`, written as JSON with its quotes, takes [`Labels::MOST_TEXT_BYTES`] at most.
+fn within(text: &str) -> bool {
+    serde_json::to_string(text).is_ok_and(|written| written.len() <= Labels::MOST_TEXT_BYTES)
+}
+
+impl<'de> Deserialize<'de> for Labels {
+    /// Reads labels as an object of names with their texts, and refuses a name that is not a label's or a text past a value's bound.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::new(BTreeMap::deserialize(deserializer)?)
+            .ok_or_else(|| D::Error::custom("a label's text past a value's bound"))
+    }
+}
+
+impl JsonSchema for Labels {
+    fn schema_name() -> Cow<'static, str> {
+        "Labels".into()
+    }
+
+    /// States labels as an object of label names, each with a text. The bound of a text, counted in bytes, is said and not stated, since a schema counts characters.
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "object",
+            "description": "A run's labels: each name with its text (starts §1). A text takes 1,048,576 bytes at most, written as JSON with its quotes, which is a value's bound (bounds §1).",
+            "propertyNames": generator.subschema_for::<LabelName>(),
+            "additionalProperties": {"type": "string"},
+        })
+    }
+}
