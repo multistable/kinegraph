@@ -10,7 +10,8 @@ use serde_json::{Value, json};
 
 use crate::client_values::reads;
 use crate::rehearsal_values::bare_scenario;
-use crate::worker_values::{JOB, take_reply, written};
+use crate::values::written;
+use crate::worker_values::{JOB, take_reply};
 
 /// How a reader is given a value: the text of a line, or the value itself.
 type Reader = fn(&Value) -> Option<String>;

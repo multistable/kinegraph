@@ -8,7 +8,7 @@ use pointer::Pointer;
 use serde_json::{Value, json};
 
 use super::record_values::{self as values, JOB};
-use crate::worker::values::written;
+use crate::literals::written;
 
 /// The run's own fields of a running run write each member that record §2.1 names and this build has, its status as `running`, and what is open as a job and a timer, each told apart by `open`.
 ///

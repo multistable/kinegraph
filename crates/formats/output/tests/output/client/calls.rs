@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use crate::client_values as values;
 use crate::schemas::{complaints_at, complaints_of_at, with};
-use crate::worker_values::written;
+use crate::values::written;
 
 /// Where the crate writes the schema of `start`.
 const START: &str = "contracts/schemas/start.v1.json";

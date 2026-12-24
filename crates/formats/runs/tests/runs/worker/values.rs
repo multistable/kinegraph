@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Values of every type of the worker's calls, each with what may be left out left out and each with every field given, and how a value is written as JSON, built once for the two crates whose tests write them: the runs crate asserts their JSON, and the output crate the schema's verdict on it.
+//! Values of every type of the worker's calls, each with what may be left out left out and each with every field given built once for the two crates whose tests write them: the runs crate asserts their JSON, and the output crate the schema's verdict on it.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
@@ -16,11 +16,6 @@ use serde_json::{Map, json};
 
 /// The key of the job that the values name: the work of `refund`'s firing under the root tag. The literals of the commands and of the state name it too.
 pub(crate) const JOB: &str = r#"["run-1",["refund",[]]]"#;
-
-/// Returns what a value writes as JSON, or null where it cannot be written.
-pub(crate) fn written<T: serde::Serialize>(value: &T) -> serde_json::Value {
-    serde_json::to_value(value).unwrap_or(serde_json::Value::Null)
-}
 
 /// Returns the first attempt's number.
 fn first() -> NonZeroU32 {
