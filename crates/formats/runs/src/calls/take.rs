@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `take`: a worker asks for jobs of the kinds that it carries, and is answered with the attempts that it is handed (worker §3, API §7.1).
 //!
-//! Of the bounds that API §7.1 sets, 1 to 100 jobs is its type's, [`MaxJobs`], and a wait of 60 seconds at most is its type's, [`WaitSeconds`], which `read` takes too. API §7.1 asks that at least one of `kinds` and `namespaces` hold something; this build states no `namespaces` (providers §4), so a take names one kind at least: a [`Take`] of no kind is made and written as it is, and refused where it is read.
+//! 1 to 100 jobs, which API §7.1 sets, is its type's, [`MaxJobs`], and a wait of 60 seconds at most, which API §6 sets, is its type's, [`WaitSeconds`], which `read` takes too. API §7.1 asks that at least one of `kinds` and `namespaces` hold something; this build states no `namespaces` (providers §4), so a take names one kind at least: a [`Take`] of no kind is made and written as it is, and refused where it is read.
 
 use schemars::JsonSchema;
 use serde::de::Error as _;
