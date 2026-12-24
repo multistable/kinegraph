@@ -55,11 +55,11 @@ A run's *content* is its input, its payloads, the configurations of its firings 
 
 ## 4. What a log line holds
 
-A server writes its log on its standard error, one JSON object a line.
+The program writes its log on its standard error, one JSON object a line, whichever leaf runs: a server's log is `serve`'s ([command line](cli.md) §1).
 
 **A log line holds names, and never content.** It may hold:
 
-- the instant, a level, and what happened, as a text that holds no content;
+- the instant, a level, which is `error`, `warn`, `info` or `debug` ([command line](cli.md) §1), and what happened, as a text that holds no content;
 - names that the engine made, that a document's author wrote, or that the settings trust: a space, a workflow, a trigger's slug, a revision's digest, a run's id, a node's id, a port, a kind, a deployment's number, and a principal's name, which an identity provider that the settings trust gave, or the settings themselves. A name is written once the server has found what it names. Until then, what a request names is its sender's text, and a request that is refused before then is written without it: a space in which its principal has no role (API §3), a space and a slug at the door that no live trigger has (starts §4.3), and anything else that it names and that is not in the space;
 - the route that a request named. Of a call that is its context and the call's name (API §1). Of any other route it is the method and the address as the API page writes them (API §2, §7.4, §7.5), with each part in braces left as it is written there. The door is written by its address alone, whatever method its trigger takes. A request whose address names no route is written with none;
 - a key of the machine's or a tag (machine §4), written as its SHA-256 in lower-case hexadecimal, as an id that is given to Temporal is written (Temporal runner §4). Either may hold an id that came from outside the run, so neither is written as it is;
