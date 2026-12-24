@@ -56,7 +56,7 @@ impl std::fmt::Display for NotATree {
 impl std::error::Error for NotATree {}
 
 impl Tree {
-    /// Returns the tree of `groups`, each of its leaves in their order, the groups in theirs, with `sentences`, each first word that is no leaf's path with its sentence.
+    /// Returns the tree of `groups`, each of its leaves in their order, the groups in theirs, with the sentence that `sentences` gives each first word of its paths that is no leaf's path, and no other of `sentences`.
     ///
     /// # Errors
     ///
