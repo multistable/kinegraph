@@ -8,6 +8,7 @@
 - **A start says every refusal that it finds,** not the first alone (settings §4), and judges a rule only over settings that were read. Held by `settings_with_several_faults_are_refused_with_every_one`.
 - **A refusal names its setting as the file writes it, and the layer that gave it,** says the change to make, and never repeats the value that it refuses. Held by a reader.
 - **What SQLite meets on a store is refused in one place, `store::refusal`, as the command line's reason and `why` for it** (command line §5); `migrate` answers nothing else of it. Held, that each fault has its refusal, by `each_fault_is_the_command_line_s_refusal_of_it`; that `migrate` answers nothing else, by a reader.
+- **A crate of the row but `settings` and `store` is the package `kinegraph-cli-<folder>`, keyed `cli-<folder>` in the workspace,** since a folder here may bear a context's name, which the formats crates take. Held by a reader.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 
 ## Map
