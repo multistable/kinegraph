@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs against its pages: what the worker's calls, a failure and a violation write, a request's wait, a run's labels and a start's key as a server reads them, what a client's `start` and `read` write and how a server reads their bodies, a failure that the engine made, a firing's phases, a run's statuses, the edition, and the occurrences, the commands, the instants and the state that are read back as they are written, what the calls' schema states of their keys, ids, tags and instants, what a run's record and a start's refusal write, and a record's parts as a store keeps them.
+//! The published language of runs against its pages: what the worker's calls, a failure and a violation write, a request's wait, how many jobs a `take` asks for, a run's labels and a start's key as a server reads them, what a client's `start` and `read` write and how a server reads their bodies, a failure that the engine made, a firing's phases, a run's statuses, the edition, and the occurrences, the commands, the instants and the state that are read back as they are written, what the calls' schema states of their keys, ids, tags and instants, what a run's record and a start's refusal write, and a record's parts as a store keeps them.
 
 #[cfg(test)]
 mod calls;
@@ -35,7 +35,11 @@ mod shown {
 }
 mod states;
 mod statuses;
-mod written;
+/// What a worker asks of runs and what its calls write: how many jobs a `take` asks for, as a server reads it, and what each call writes.
+mod worker {
+    mod jobs;
+    mod written;
+}
 
 #[cfg(test)]
 use shown::record_values;
