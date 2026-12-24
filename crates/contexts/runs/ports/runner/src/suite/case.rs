@@ -37,11 +37,17 @@ impl Case {
         settlements.get(place).or_else(|| settlements.last())
     }
 
-    /// Returns the graph that the check makes of the case's document, beside a lock file that holds its manifests; none where the check refuses either.
+    /// Returns the graph that [`graph_of`] gives of the case's document and its manifests.
     #[must_use]
     pub fn graph(&self) -> Option<Graph> {
-        let lock = format!(r#"{{"lock": 1, "kinds": [{}]}}"#, self.manifests.join(", "));
-        let lock = check::check_lock_file(&check::parse(&lock, None).ok()?).ok()?;
-        check::check(&check::parse(self.document, None).ok()?, &lock).ok()
+        graph_of(self.document, self.manifests)
     }
+}
+
+/// Returns the graph that the check makes of `document`, beside a lock file that holds `manifests`; none where the check refuses either.
+#[must_use]
+pub fn graph_of(document: &str, manifests: &[&str]) -> Option<Graph> {
+    let lock = format!(r#"{{"lock": 1, "kinds": [{}]}}"#, manifests.join(", "));
+    let lock = check::check_lock_file(&check::parse(&lock, None).ok()?).ok()?;
+    check::check(&check::parse(document, None).ok()?, &lock).ok()
 }

@@ -9,7 +9,7 @@ use check::Graph;
 use graphs::{EngineErrorType, Name};
 use kept_runs::KeptStart;
 use machine::{Seen, apply, judge_start, record_after, record_at_start, root_tag, timer_key};
-use runner::Case;
+use runner::graph_of;
 use runs::record::{PartText, Record, RecordWrite, Worker};
 use runs::{
     Attempt, AttemptKey, Command, Error, Failure, Instant, Labels, Occurrence, RunId, Settled,
@@ -74,11 +74,6 @@ impl Made {
         let cases = runner::cases();
         let case = |name: &str| cases.iter().find(|case| case.name == name);
         let (thin_big, two_waits) = (case("thin_big")?, case("two_waits")?);
-        let both = Case {
-            name: "both",
-            document: BOTH,
-            ..thin_big.clone()
-        };
         let busy = case("thin_retried")?.settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?;
         let refunded = thin_big
             .settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?
@@ -103,7 +98,7 @@ impl Made {
                 event: two_waits.event.clone(),
             },
             both: Walked {
-                graph: both.graph()?,
+                graph: graph_of(BOTH, thin_big.manifests)?,
                 event: json!({}),
             },
             refunded,
