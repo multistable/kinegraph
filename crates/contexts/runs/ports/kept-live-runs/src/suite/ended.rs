@@ -5,8 +5,8 @@ use access::Space;
 use kept_runs::KeptRuns;
 
 use super::held::{answers, built, read, same};
-use super::made::{AttemptStands, Made, Walk, unknown_attempt, unknown_timer};
 use super::{Broken, Clause, fires, live_of, settles, started, stepped, timers_of};
+use crate::walking::{AttemptStands, Made, Walk, unknown_attempt, unknown_timer};
 use crate::{KeptLiveRuns, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences};
 
 /// Holds a run of the thin workflow that ended, and every call after its end, to [`Clause::Ended`].

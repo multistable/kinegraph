@@ -6,9 +6,9 @@ use kept_runs::KeptRuns;
 use runs::MaxJobs;
 
 use super::held::{answers, built, read, same};
-use super::made::{AttemptStands, Made, Walk};
 use super::ready::{ready_of, refunds, waiting};
 use super::{Broken, Clause, fires, holds, live_of, settles, started, stepped, timers_of};
+use crate::walking::{AttemptStands, Made, Walk};
 use crate::{KeptLiveRuns, ReadyAttempts};
 
 /// Holds one run's id of the suite's own document started in both spaces, the other space read before the run's attempts are ready, both stepped, and the first's attempt handed out and settled and its timer fired, to [`Clause::Spaces`].

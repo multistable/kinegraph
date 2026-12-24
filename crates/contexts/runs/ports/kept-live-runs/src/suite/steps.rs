@@ -6,9 +6,9 @@ use kept_runs::KeptRuns;
 use runs::Occurrence;
 
 use super::held::{answers, built, read, same};
-use super::made::{Made, Walk, taking};
 use super::ready::ready_of;
 use super::{Broken, Clause, fires, holds, live_of, settles, started, stepped, timers_of};
+use crate::walking::{Made, Walk, taking};
 use crate::{KeptLiveRuns, NotStepped, Write};
 
 /// Holds steps of two waits that take the occurrence taken already, one past the next, and the next where it is not recorded, to [`Clause::NotNext`].

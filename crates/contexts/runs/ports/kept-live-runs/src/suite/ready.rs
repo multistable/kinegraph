@@ -7,8 +7,8 @@ use kept_runs::KeptRuns;
 use runs::{Instant, MaxJobs, RunId};
 
 use super::held::{answers, built, read, same};
-use super::made::{Made, Walk};
 use super::{Broken, Clause, settles, started, stepped};
+use crate::walking::{Made, Walk};
 use crate::{KeptLiveRuns, ReadyAttempt, ReadyAttempts};
 
 /// Holds the ready read to [`Clause::Ready`], over two runs of the suite's own document and one of the thin workflow whose first attempt was retried.

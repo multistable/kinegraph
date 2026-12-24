@@ -5,9 +5,9 @@ use access::Space;
 use kept_runs::KeptRuns;
 
 use super::held::{answers, built, read, same};
-use super::made::{AttemptStands, Made, Walk, unknown_attempt};
 use super::ready::{ready_of, waiting};
 use super::{Broken, Clause, holds, settles, started, stepped};
+use crate::walking::{AttemptStands, Made, Walk, unknown_attempt};
 use crate::{KeptLiveRuns, NotHandedOut, NotSettled};
 
 /// Holds a second settlement, a worker's and then the engine's, of an attempt that was settled, to [`Clause::SettledOnce`].

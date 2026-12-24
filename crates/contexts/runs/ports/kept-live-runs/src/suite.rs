@@ -6,7 +6,6 @@
 mod attempts;
 mod ended;
 mod held;
-mod made;
 mod ready;
 mod spaces;
 mod steps;
@@ -18,10 +17,10 @@ use runs::{MaxJobs, Occurrence, RunId, Settled};
 use self::attempts::{hand_out, never_handed_out, settled_once};
 use self::ended::ended;
 use self::held::{answers, built, read, same};
-use self::made::{AttemptStands, Made, Walk, unknown_timer};
 use self::ready::{ready, ready_of, refunds, waiting};
 use self::spaces::spaces;
 use self::steps::{moved, not_next};
+use crate::walking::{AttemptStands, Made, Walk, unknown_timer};
 use crate::{
     KeptLiveRuns, KeptTimer, LiveRun, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences,
     ReadyAttempts, Timers,
