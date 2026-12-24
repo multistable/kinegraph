@@ -17,6 +17,7 @@ mod workflows;
 
 pub use checked_graph::{NotChecked, checked_graph};
 pub use deploy::{NotDeployed, deploy};
-pub use live_revision::{NotRead, live_revision};
+pub use kept_deployments::NotRead;
+pub use live_revision::live_revision;
 pub use revision::{NotAnswered, revision};
 pub use workflows::{NotListed, workflows};
