@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Reads what the program says of itself by the client's model, and prints the model.
 
-`read.py <file>` reads the answer of `describe` that `<file>` holds. The release runs it by the
-Python that the client's built wheel is installed in; the checks of every change read it with the
-client's source, so a change that renames or removes what it names is refused where it is made.
+`read.py <file>` reads the description of the program that `<file>` holds, what `kinegraph
+describe` gives under `program`. The release runs it by the Python that the client's built wheel
+is installed in; the checks of every change read it with the client's source, so a change that
+renames or removes what it names is refused where it is made.
 """
 
 import sys

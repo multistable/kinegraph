@@ -31,13 +31,13 @@ pub use doctor::{
 pub use generated::{Generated, generated, scenario_schema};
 pub use line::{
     Code, CredentialSource, CredentialUnusable, CredentialWhy, DocumentRefused, End, Ended, Event,
-    EventName, FileRefused, FileUnreadable, Heartbeat, InvalidArgument, InvalidVariable,
-    InvalidWord, LaterPlace, Layer, LeafResult, LeafTimedOut, Line, LineError, LineReason,
-    ListenRefused, ListenWhy, Named, NextAction, NoFile, NotALine, NotPassed, Out, ProgramReason,
-    ProgramRefusal, Ran, Readied, Ready, Refused, ReplyUnread, Said, ScenarioRefused, ServeReady,
-    ServerAsked, ServerUnreachable, ServerUnverified, SettingRefusal, SettingsRefused, Source,
-    SpaceAsked, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy,
-    Unwritten, Version,
+    EventName, FileRefused, FileUnreadable, FirstWord, Group, Heartbeat, InvalidArgument,
+    InvalidVariable, InvalidWord, LaterPlace, Layer, LeafItem, LeafResult, LeafTimedOut, Line,
+    LineError, LineReason, ListenRefused, ListenWhy, Listing, Migrated, Named, NextAction, NoFile,
+    NotALine, NotPassed, Out, ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused,
+    ReplyUnread, Said, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
+    ServerUnverified, SettingRefusal, SettingsRefused, Source, SpaceAsked, UnchangedRetry,
+    Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy, Unwritten, Version,
 };
 pub use problem::Problem;
 pub use problem_read::ProblemRead;

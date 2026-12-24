@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The model of the answer of `describe`: what it reads, and that it is what its schema says."""
+"""The model of the description of the program: what it reads, and what its schema says."""
 
 from pathlib import Path
 

@@ -18,10 +18,11 @@ mod client_values;
 mod connection_texts;
 mod contexts;
 mod deployment;
-/// What `describe` gives, against command line §7.
+/// What `describe` gives, and the listing, against command line §7.
 #[cfg(test)]
 mod described {
     mod leaves;
+    mod listing;
 }
 /// `doctor`'s checks, against command line §8.
 #[cfg(test)]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The type of the answer of `describe`. `tsc` judges it: a line below that should be an error and is none fails there.
+// The type of the description of the program. `tsc` judges it: a line below that should be an error and is none fails there.
 import { expect, test } from "vitest";
 
 import type { Context, Program } from "../src/describe.ts";

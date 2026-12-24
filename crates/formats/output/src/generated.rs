@@ -19,7 +19,10 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, js
 use serde_json::{Map, Value, json};
 
 use crate::open::opened;
-use crate::{Described, LeafDescription, Line, NoneFailed, Problem, Program, Reasons, Version};
+use crate::{
+    Described, LeafDescription, Line, Listing, Migrated, NoneFailed, Problem, Program, Reasons,
+    Version,
+};
 
 /// A file that is written from a type.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -223,9 +226,11 @@ impl JsonSchema for Results {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
-            "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5). A result is judged by the definition of its own; any of them passes this one.",
+            "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); and `Migrated`, what `migrate` gives (versions §3). A result is judged by the definition of its own; any of them passes this one.",
             "anyOf": [
                 generator.subschema_for::<Version>(),
+                generator.subschema_for::<Listing>(),
+                generator.subschema_for::<Migrated>(),
             ],
         })
     }

@@ -14,20 +14,22 @@ const REASONS: &str = include_str!("../../../../../contracts/reasons.json");
 /// The committed schema of the answer of `whoami`.
 const WHOAMI: &str = include_str!("../../../../../contracts/schemas/whoami.v1.json");
 
-/// Each route that asks no credential gives its status, its type and its body; the description is the very bytes that the command prints, and the reasons are those that the repository commits.
+/// Each route that asks no credential gives its status, its type and its body; the description is the very bytes that `describe` prints under `program`, and the reasons are those that the repository commits.
 ///
-/// Scenario: a running server is asked for `/`, `/livez`, `/readyz`, `/v1/describe`, `/v1/reasons` and `/v1/reasons/forbidden`; the command `describe` is run beside it.
+/// Scenario: a running server is asked for `/`, `/livez`, `/readyz`, `/v1/describe`, `/v1/reasons` and `/v1/reasons/forbidden`; the leaf `describe` is run beside it.
 ///
 /// Expected behavior:
 /// - `/` is the embedded index, as HTML;
 /// - `/livez` and `/readyz` are answered 200 with an empty object;
-/// - `/v1/describe` is the bytes of the command's standard output, as JSON;
+/// - `/v1/describe` is the bytes of the program's description in the line of `describe`, ended by one line feed, as JSON;
 /// - `/v1/reasons` is the committed list, and `/v1/reasons/forbidden` its item for `forbidden`.
 #[test]
 fn each_route_gives_what_it_is_asked_for() {
     let (_running, address) = Running::ready();
     let index = ui_files::file("index.html").unwrap().bytes.to_vec();
-    let described = run(&["describe"]).unwrap().stdout;
+    let line: Value = serde_json::from_slice(&run(&["describe"]).unwrap().stdout).unwrap();
+    let described =
+        (serde_json::to_string(&line["result"]["program"]).unwrap() + "\n").into_bytes();
     let routes = [
         ("/", "text/html; charset=utf-8", index),
         ("/livez", "application/json", b"{}".to_vec()),

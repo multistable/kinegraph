@@ -629,7 +629,7 @@ jobs:
           python3 -I packaging/package.py sums --check sums/SHA256SUMS artefacts/*
           mkdir unpacked
           tar --extract --gzip --file artefacts/kinegraph-*-x86_64-unknown-linux-musl.tar.gz --directory unpacked
-          unpacked/*/kinegraph describe > said.json
+          unpacked/*/kinegraph describe | jq --compact-output .result.program > said.json
           cat said.json
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
