@@ -192,7 +192,7 @@ Each page that keeps a table headed `| Not said | Said |` is a context's own pag
 | Not a context | Where it belongs |
 |---|---|
 | workers | the far side of an attempt, so runs |
-| history and timelines | the reading side of a run, so runs |
+| a run's record, read by its instants | the reading side of a run, so runs |
 | approvals | a wait that a person ends: the request, the answer and its expiry are runs' words |
 | the catalogue of kinds | part of what a graph may say, so graphs |
 | packs and providers | what the engine runs, not a language of it: a pack is a row of its own, and a provider is code outside the server, whose kinds have manifests, as every kind that is not kinegraph's own has |
