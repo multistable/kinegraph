@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The map of checked graphs: a revision's graph is checked from its kept texts once, and read from the map after, in any space whose revision has its digest, as many as the map was made to keep, the least recently read dropped; a graph that is not checked is not kept.
+//! The map of checked graphs: a space's revision is checked from its kept texts at its first start there, and read from the map after, as many as the map was made to hold, the least recently read dropped; a graph that is not checked is not held.
 
 use std::num::NonZeroUsize;
 
@@ -14,38 +14,31 @@ use crate::{Server, shop};
 
 /// Returns how many times the server asked what keeps the deployments for a revision's texts.
 fn texts_read(server: &Server) -> u32 {
-    server
-        .deployments
-        .calls
-        .counted()
-        .get("revisions")
-        .copied()
-        .unwrap_or_default()
+    server.deployments.calls.of("revisions")
 }
 
-/// A revision's graph is checked from its kept texts at its first start, and read from the map at each start after, in its space and in another whose revision has its digest.
+/// A space's revision is checked from its kept texts at its first start there, and read from the map at each start after; a space that keeps the same texts checks them for itself, since what one space checked answers no start of another's.
 ///
-/// Scenario: `orders` is live in `shop` and, by the same texts, in `depot`; it is started twice in `shop` and once in `depot`.
+/// Scenario: `orders` is live in `shop` and, by the same texts, in `depot`; it is started twice in `shop`, then twice in `depot`.
 ///
 /// Expected behavior:
 /// - each is `started`;
-/// - the live revision is read at each start, and the revision's texts at the first alone.
+/// - the live revision is read at each start, and the revision's texts at the first start in each space alone.
 #[test]
-fn a_revision_s_graph_is_checked_once_and_read_from_the_map_after() {
+fn a_space_s_revision_is_checked_at_its_first_start_there_and_read_from_the_map_after() {
     let (server, orders) = Server::shop();
     let depot: Space = "depot".parse().unwrap();
     server.deployments.deploy(&depot, &[orders]);
     let body = json!({"workflow": "orders"});
-    let verdicts = [
-        server.start(&shop(), body.clone()),
-        server.start(&shop(), body.clone()),
-        server.start(&depot, body),
-    ]
-    .map(|start| start.unwrap().verdict);
+    let mut texts = Vec::new();
+    for space in [shop(), shop(), depot.clone(), depot] {
+        let verdict = server.start(&space, body.clone()).unwrap().verdict;
+        assert_eq!(verdict, StartVerdict::Started, "{space:?}");
+        texts.push(texts_read(&server));
+    }
 
-    assert_eq!(verdicts, [StartVerdict::Started; 3]);
-    assert_eq!(server.deployments.calls.counted()["live_of"], 3);
-    assert_eq!(texts_read(&server), 1);
+    assert_eq!(server.deployments.calls.of("live_of"), 4);
+    assert_eq!(texts, [1, 1, 2, 2]);
 }
 
 /// The map keeps as many graphs as it was made to, and drops the one read least recently to keep another; by default it keeps [`CHECKED_GRAPHS`], 256.

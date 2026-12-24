@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! [`Waiters`]: the held `read`s that wait for a run's record to pass a number, and what a runner tells of each write that moved a record (API §6).
+//! [`Waiters`]: the held `read`s that wait, each for its run's record to pass a number (API §6), by their run, and what wakes them: a write of the run told by [`Waiters::moved`].
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -11,7 +11,7 @@ use std::task::{Context, Poll, Waker};
 use access::Space;
 use runs::RunId;
 
-/// The held `read`s that wait, each for a run's record to pass a number. A runner tells it of each write that moved a record, by [`Waiters::moved`], and it wakes each that the write passed; one value serves runs' `read` and the runner.
+/// The held `read`s that wait, each for its run's record to pass a number, by their space and their run. [`Waiters::moved`] is told of a write that moved a record, and wakes each held `read` of that run that the write passed.
 #[derive(Debug, Default)]
 pub struct Waiters {
     /// The waiters, and the number that the next is given.
@@ -23,17 +23,13 @@ pub struct Waiters {
 struct Held {
     /// The number that the next waiter is given.
     next: u64,
-    /// Each waiter that has not ended and was not dropped, by its number.
-    waiting: BTreeMap<u64, Waiting>,
+    /// Each waiter that has not ended and was not dropped, by its space and its run, and then by its number.
+    waiting: BTreeMap<(Space, RunId), BTreeMap<u64, Waiting>>,
 }
 
 /// A held `read` that waits.
 #[derive(Debug)]
 struct Waiting {
-    /// The space of its run.
-    space: Space,
-    /// Its run.
-    run: RunId,
     /// The number that the record is to pass.
     after: NonZeroU64,
     /// Whether a write has passed it.
@@ -43,33 +39,33 @@ struct Waiting {
 }
 
 impl Waiters {
-    /// Tells the waiters that the record of `run` in `space` was written at `number`, and wakes each that waits for that record to pass a number below it. It is called synchronously, after a write is kept, and never blocks: it marks each waiter that the write passed, under a lock that it holds for nothing else, and wakes it once the lock is let go; the held `read` reads the record again in its own task.
+    /// Is told that the record of `run` in `space` was written at `number`, and wakes each held `read` of that run whose `after` is below it, once. It does not await: it takes the one lock that every held `read`'s poll and drop take, reads the waiters of that run alone, marks each that the write passed, and wakes them once it has let the lock go; each held `read` then reads the record again in its own task.
     pub fn moved(&self, space: &Space, run: &RunId, number: NonZeroU64) {
-        let woken: Vec<Waker> = (self.held().waiting.values_mut())
-            .filter(|waiting| {
-                !waiting.passed
-                    && waiting.after < number
-                    && waiting.run == *run
-                    && waiting.space == *space
-            })
-            .filter_map(|waiting| {
-                waiting.passed = true;
-                waiting.waker.take()
-            })
-            .collect();
+        let woken: Vec<Waker> = {
+            let mut held = self.held();
+            let Some(waiting) = held.waiting.get_mut(&(space.clone(), run.clone())) else {
+                return;
+            };
+            (waiting.values_mut())
+                .filter(|waiting| !waiting.passed && waiting.after < number)
+                .filter_map(|waiting| {
+                    waiting.passed = true;
+                    waiting.waker.take()
+                })
+                .collect()
+        };
         woken.into_iter().for_each(Waker::wake);
     }
 
-    /// Returns a waiter, registered at once, that ends once a write of the record of `run` in `space` past `after` is told; it takes itself out when it ends or is dropped.
+    /// Returns a waiter, registered at once, that ends once a write of the record of `run` in `space` past `after` is told; it takes itself out when it is dropped.
     pub(crate) fn wait(&self, space: &Space, run: &RunId, after: NonZeroU64) -> Waiter<'_> {
         let mut held = self.held();
         held.next += 1;
         let number = held.next;
-        held.waiting.insert(
+        let of = (space.clone(), run.clone());
+        (held.waiting.entry(of.clone()).or_default()).insert(
             number,
             Waiting {
-                space: space.clone(),
-                run: run.clone(),
                 after,
                 passed: false,
                 waker: None,
@@ -77,6 +73,7 @@ impl Waiters {
         );
         Waiter {
             waiters: self,
+            of,
             number,
         }
     }
@@ -91,6 +88,8 @@ impl Waiters {
 pub(crate) struct Waiter<'a> {
     /// The waiters that it is registered with.
     waiters: &'a Waiters,
+    /// The space and the run that it waits on.
+    of: (Space, RunId),
     /// Its number among them.
     number: u64,
 }
@@ -100,7 +99,8 @@ impl Future for Waiter<'_> {
 
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<()> {
         let mut held = self.waiters.held();
-        match held.waiting.get_mut(&self.number) {
+        let waiting = (held.waiting.get_mut(&self.of)).and_then(|of| of.get_mut(&self.number));
+        match waiting {
             Some(waiting) if !waiting.passed => {
                 waiting.waker = Some(context.waker().clone());
                 Poll::Pending
@@ -112,6 +112,12 @@ impl Future for Waiter<'_> {
 
 impl Drop for Waiter<'_> {
     fn drop(&mut self) {
-        self.waiters.held().waiting.remove(&self.number);
+        let mut held = self.waiters.held();
+        if let Some(of) = held.waiting.get_mut(&self.of) {
+            of.remove(&self.number);
+            if of.is_empty() {
+                held.waiting.remove(&self.of);
+            }
+        }
     }
 }

@@ -13,12 +13,14 @@ use access::Space;
 use at_once::at_once;
 use graphs::WorkflowName;
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
+use kinegraph_runner::Clock;
 use kinegraph_runs::record::{PartKind, RecordWrite};
 use kinegraph_runs::{Read, RunId, StartKey};
 use kinegraph_starting::{NotReplied, Waiters, read};
 use serde_json::{Value, json};
 
-use crate::{AT, Server, instant, shop};
+use crate::planted::RunsFault;
+use crate::{Server, shop};
 
 /// A waker that says whether it was woken.
 #[derive(Default)]
@@ -137,6 +139,7 @@ fn a_held_read_whose_time_is_up_is_answered_with_nothing_new() {
     let (server, _) = Server::shop();
     let run = server.started();
     let body = held(&run, 1);
+    let began = server.clock.moved.now();
     let space = shop();
     let mut read = pin!(server.read(&space, &body));
     let flag = Arc::new(Flag::default());
@@ -144,12 +147,14 @@ fn a_held_read_whose_time_is_up_is_answered_with_nothing_new() {
     assert_eq!(polled(read.as_mut(), &flag), None);
     server
         .clock
-        .move_to(instant(AT).later_by(Duration::from_secs(29)));
+        .moved
+        .move_to(began.later_by(Duration::from_secs(29)));
     assert!(!flag.woken());
     assert_eq!(polled(read.as_mut(), &flag), None);
     server
         .clock
-        .move_to(instant(AT).later_by(Duration::from_secs(30)));
+        .moved
+        .move_to(began.later_by(Duration::from_secs(30)));
     assert!(flag.woken());
     let reply = polled(read.as_mut(), &flag).unwrap();
     assert_eq!(reply["number"], json!(1));
@@ -177,7 +182,7 @@ fn a_read_that_asks_no_wait_is_answered_at_once() {
     assert_eq!(server.runs.calls.counted()["parts"], 2);
 }
 
-/// What keeps the runs, over runs' tables, that, at the first read, answers the record as it stood and then has it written again and the waiters told, as a runner that writes between a held read's waiter and its first read does.
+/// What keeps the runs, over the adapter in memory, that, at the first read, answers the record as it stood and then has it written again and the waiters told, as a write made between a held read's waiter and its first read would.
 struct Racing<'a> {
     /// What it reads and writes through.
     server: &'a Server,
@@ -284,4 +289,46 @@ fn a_held_read_that_is_dropped_takes_its_waiter_out() {
         .waiters
         .moved(&shop(), &run, NonZeroU64::new(2).unwrap());
     assert!(!flag.woken());
+}
+
+/// A held read answers what its second read gives, never its first read's record: where its run is gone from its space when it is woken it is `NotFound`, and where what keeps the runs then answers nothing, `Unavailable` or `Unreadable`.
+///
+/// Scenario: in `shop`, `orders` is started; for each fault in turn, its run is read after 1, held for as long as 30 seconds, and polled; what keeps the runs is then planted to answer each read as of no run, as unavailable and as unreadable, and the waiters are told of a write of the run numbered 2.
+///
+/// Expected behavior:
+/// - each is not answered when first polled;
+/// - once woken, each is answered as the list in the test says.
+#[test]
+fn a_held_read_answers_what_its_second_read_gives() {
+    let faults = [
+        (RunsFault::Gone, NotReplied::NotFound),
+        (
+            RunsFault::Reads(NotRead::Unavailable),
+            NotReplied::Unavailable,
+        ),
+        (
+            RunsFault::Reads(NotRead::Unreadable),
+            NotReplied::Unreadable,
+        ),
+    ];
+    for (fault, answered) in faults {
+        let (server, _) = Server::shop();
+        let run = server.started();
+        let body = held(&run, 1);
+        let space = shop();
+        let mut read = pin!(server.read(&space, &body));
+        let waker = Waker::from(Arc::new(Flag::default()));
+        let mut context = Context::from_waker(&waker);
+
+        assert!(read.as_mut().poll(&mut context).is_pending(), "{fault:?}");
+        server.runs.plant(fault);
+        server
+            .waiters
+            .moved(&shop(), &run, NonZeroU64::new(2).unwrap());
+        assert_eq!(
+            read.as_mut().poll(&mut context),
+            Poll::Ready(Err(answered)),
+            "{fault:?}"
+        );
+    }
 }

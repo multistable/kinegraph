@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the use cases are run over: runs' and releases' tables in a SQLite database in memory, each in a thin wrapper that can be told one fault and counts the calls of each method, and a runner that can be told to answer that it did not reach what it carries runs on.
+//! What the tests add to the ports' adapters in memory and to the clock that the test moves, each included by its path: a wrapper of each adapter that counts the calls of each method and plants a fault from a later call on, with the faults that neither adapter gives; a clock that goes on by a millisecond at each `now` and counts them; and a runner that can be told to answer that it did not reach what it carries runs on.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::{Future, ready};
 use std::num::{NonZeroU8, NonZeroU32, NonZeroU64};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use access::Space;
 use at_once::at_once;
@@ -12,11 +13,13 @@ use graphs::{Digest, WorkflowName};
 use kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept as NotDeployed};
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
 use kinegraph_deployments::Kept;
-use kinegraph_runner::{Runner, Unavailable};
+use kinegraph_runner::{Clock, Runner, Unavailable};
 use kinegraph_runs::record::RecordWrite;
-use kinegraph_runs::{RunId, StartKey};
+use kinegraph_runs::{Instant, RunId, StartKey};
 use releases::Workflow;
-use sqlite::{forward, memory};
+
+use crate::moved::MovedClock;
+use crate::{keeping_deployments, keeping_runs};
 
 /// Returns what `held` holds. A test that panicked while it held it left nothing half written, so what it left is read as it stands.
 fn held<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -37,51 +40,53 @@ impl Calls {
     pub(crate) fn counted(&self) -> BTreeMap<&'static str, u32> {
         held(&self.0).clone()
     }
+
+    /// Returns how many times `method` was called.
+    pub(crate) fn of(&self, method: &str) -> u32 {
+        held(&self.0).get(method).copied().unwrap_or_default()
+    }
 }
 
-/// A fault that the wrapper of runs' tables plants.
+/// A fault that the wrapper of runs' adapter plants, from the call after it is told it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RunsFault {
-    /// It answers that it is unavailable, at every call.
-    Unavailable,
-    /// It answers that what it keeps cannot be read, at every call.
-    Unreadable,
-    /// It answers that it is unavailable at every start, and reads as the tables do.
-    StartUnavailable,
-    /// It answers that what a start reads cannot be read, at every start, and reads as the tables do.
-    StartUnreadable,
+    /// Each read answers this: what the adapter's own fault of every call answers, given from a later call on, once something is kept.
+    Reads(NotRead),
+    /// Each read answers that no run of the id is kept, as where the run is gone from its space.
+    Gone,
     /// It answers a start as one whose run is not kept, which the port never answers a start.
     StartNoRun,
-    /// It finds no run by a key, and keeps a start as the tables do, which finds the run that its key names as it keeps it.
+    /// It answers a start as one whose run ended, which the port never answers a start.
+    StartEnded,
+    /// It finds no run by a key, and keeps a start as the adapter does, which finds the run that its key names as it keeps it.
     KeyUnfound,
     /// It gives each part's text back as a JSON array, from which no reply is written.
     NoObjects,
 }
 
-/// runs' tables in a database in memory, with one fault where it is told one.
-#[derive(Debug)]
+/// runs' adapter in memory, which counts its calls and plants a fault where it is told one.
 pub(crate) struct Runs {
-    /// The tables.
-    tables: runs_sqlite::Tables,
+    /// The adapter.
+    adapter: keeping_runs::Keeping,
     /// The fault that it plants, where it was told one.
     fault: Mutex<Option<RunsFault>>,
+    /// The instant of each start that it was handed, in the order handed.
+    starts_at: Mutex<Vec<Instant>>,
     /// How many times each method was called.
     pub(crate) calls: Calls,
 }
 
-impl Default for Runs {
-    fn default() -> Self {
-        let mut connection = memory().unwrap();
-        forward(&mut connection, &[runs_sqlite::MAKE_TABLES]).unwrap();
+impl Runs {
+    /// Returns the wrapper of `adapter`, with no fault of its own.
+    pub(crate) fn over(adapter: keeping_runs::Keeping) -> Self {
         Self {
-            tables: runs_sqlite::Tables::new(connection),
+            adapter,
             fault: Mutex::new(None),
+            starts_at: Mutex::new(Vec::new()),
             calls: Calls::default(),
         }
     }
-}
 
-impl Runs {
     /// Plants `fault`, from the next call on.
     pub(crate) fn plant(&self, fault: RunsFault) {
         *held(&self.fault) = Some(fault);
@@ -92,15 +97,30 @@ impl Runs {
         *held(&self.fault) == Some(fault)
     }
 
-    /// Returns what every read answers, where it plants a fault of every call.
-    fn refused(&self) -> Option<NotRead> {
-        if self.has(RunsFault::Unavailable) {
-            Some(NotRead::Unavailable)
-        } else if self.has(RunsFault::Unreadable) {
-            Some(NotRead::Unreadable)
-        } else {
-            None
+    /// Returns what each read answers, where it plants that.
+    fn read_fault(&self) -> Option<Result<Option<KeptParts>, NotRead>> {
+        match *held(&self.fault) {
+            Some(RunsFault::Reads(not_read)) => Some(Err(not_read)),
+            Some(RunsFault::Gone) => Some(Ok(None)),
+            Some(
+                RunsFault::StartNoRun
+                | RunsFault::StartEnded
+                | RunsFault::KeyUnfound
+                | RunsFault::NoObjects,
+            )
+            | None => None,
         }
+    }
+
+    /// Returns the instant of each start that it was handed, in the order handed.
+    pub(crate) fn starts_at(&self) -> Vec<Instant> {
+        held(&self.starts_at).clone()
+    }
+}
+
+impl Default for Runs {
+    fn default() -> Self {
+        Self::over(keeping_runs::Keeping::default())
     }
 }
 
@@ -112,12 +132,10 @@ impl KeptRuns for Runs {
         key: &StartKey,
     ) -> impl Future<Output = Result<Option<RunId>, NotRead>> + Send {
         self.calls.count("named");
-        ready(if let Some(refused) = self.refused() {
-            Err(refused)
-        } else if self.has(RunsFault::KeyUnfound) {
+        ready(if self.has(RunsFault::KeyUnfound) {
             Ok(None)
         } else {
-            at_once(self.tables.named(space, workflow, key)).unwrap()
+            at_once(self.adapter.named(space, workflow, key)).unwrap()
         })
     }
 
@@ -127,17 +145,14 @@ impl KeptRuns for Runs {
         start: &KeptStart,
     ) -> impl Future<Output = Result<Keep, NotKept>> + Send {
         self.calls.count("start");
-        ready(
-            if self.has(RunsFault::Unavailable) || self.has(RunsFault::StartUnavailable) {
-                Err(NotKept::Unavailable)
-            } else if self.has(RunsFault::Unreadable) || self.has(RunsFault::StartUnreadable) {
-                Err(NotKept::Unreadable)
-            } else if self.has(RunsFault::StartNoRun) {
-                Err(NotKept::NoRun)
-            } else {
-                at_once(self.tables.start(space, start)).unwrap()
-            },
-        )
+        held(&self.starts_at).push(start.at);
+        ready(if self.has(RunsFault::StartNoRun) {
+            Err(NotKept::NoRun)
+        } else if self.has(RunsFault::StartEnded) {
+            Err(NotKept::Ended)
+        } else {
+            at_once(self.adapter.start(space, start)).unwrap()
+        })
     }
 
     fn parts(
@@ -147,10 +162,8 @@ impl KeptRuns for Runs {
         after: Option<NonZeroU64>,
     ) -> impl Future<Output = Result<Option<KeptParts>, NotRead>> + Send {
         self.calls.count("parts");
-        ready(if let Some(refused) = self.refused() {
-            Err(refused)
-        } else {
-            let mut kept = at_once(self.tables.parts(space, run, after)).unwrap();
+        ready(self.read_fault().unwrap_or_else(|| {
+            let mut kept = at_once(self.adapter.parts(space, run, after)).unwrap();
             if self.has(RunsFault::NoObjects)
                 && let Ok(Some(kept)) = &mut kept
             {
@@ -159,7 +172,7 @@ impl KeptRuns for Runs {
                 }
             }
             kept
-        })
+        }))
     }
 
     fn write(
@@ -169,18 +182,14 @@ impl KeptRuns for Runs {
         write: &RecordWrite,
     ) -> impl Future<Output = Result<(), NotKept>> + Send {
         self.calls.count("write");
-        ready(at_once(self.tables.write(space, run, write)).unwrap())
+        ready(at_once(self.adapter.write(space, run, write)).unwrap())
     }
 }
 
-/// A fault that the wrapper of releases' tables plants.
+/// A fault that the wrapper of the deployments' adapter plants, from the call after it is told it; neither is one that the adapter gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DeploymentsFault {
-    /// It answers that it is unavailable, at every call.
-    Unavailable,
-    /// It answers that what it keeps cannot be read, at every call.
-    Unreadable,
-    /// It answers that it is unavailable when a revision's texts are asked for, and reads a live revision as the tables do.
+    /// It answers that it is unavailable when a revision's texts are asked for, and reads a live revision as the adapter does.
     RevisionsUnavailable,
     /// It answers each workflow's live revision by a digest under which no revision is kept.
     LiveUnkept,
@@ -188,30 +197,26 @@ pub(crate) enum DeploymentsFault {
     NotJson,
 }
 
-/// releases' tables in a database in memory, with one fault where it is told one.
-#[derive(Debug)]
+/// The deployments' adapter in memory, which counts its calls and plants a fault where it is told one.
 pub(crate) struct Deployments {
-    /// The tables.
-    tables: releases_sqlite::Tables,
+    /// The adapter.
+    adapter: keeping_deployments::Keeping,
     /// The fault that it plants, where it was told one.
     fault: Mutex<Option<DeploymentsFault>>,
     /// How many times each method was called.
     pub(crate) calls: Calls,
 }
 
-impl Default for Deployments {
-    fn default() -> Self {
-        let mut connection = memory().unwrap();
-        forward(&mut connection, &[releases_sqlite::MAKE_TABLES]).unwrap();
+impl Deployments {
+    /// Returns the wrapper of `adapter`, with no fault of its own.
+    pub(crate) fn over(adapter: keeping_deployments::Keeping) -> Self {
         Self {
-            tables: releases_sqlite::Tables::new(connection),
+            adapter,
             fault: Mutex::new(None),
             calls: Calls::default(),
         }
     }
-}
 
-impl Deployments {
     /// Plants `fault`, from the next call on.
     pub(crate) fn plant(&self, fault: DeploymentsFault) {
         *held(&self.fault) = Some(fault);
@@ -227,27 +232,22 @@ impl Deployments {
         *held(&self.fault) == Some(fault)
     }
 
-    /// Returns what every call answers, where it plants a fault of every call.
-    fn refused(&self) -> Option<kept_deployments::NotRead> {
-        if self.has(DeploymentsFault::Unavailable) {
-            Some(kept_deployments::NotRead::Unavailable)
-        } else if self.has(DeploymentsFault::Unreadable) {
-            Some(kept_deployments::NotRead::Unreadable)
-        } else {
-            None
-        }
-    }
-
-    /// Keeps in `space`, through the tables and uncounted, a deployment over the space's last that makes `revisions` live, as they are and unchecked.
+    /// Keeps in `space`, through the adapter and uncounted, a deployment over the space's last that makes `revisions` live, as they are and unchecked.
     pub(crate) fn deploy(&self, space: &Space, revisions: &[Kept]) {
-        let after = at_once(self.tables.live(space)).unwrap().unwrap().last;
+        let after = at_once(self.adapter.live(space)).unwrap().unwrap().last;
         let deployment = Deployment {
             after,
             live: revisions.to_vec(),
         };
-        at_once(self.tables.keep(space, &deployment))
+        at_once(self.adapter.keep(space, &deployment))
             .unwrap()
             .unwrap();
+    }
+}
+
+impl Default for Deployments {
+    fn default() -> Self {
+        Self::over(keeping_deployments::Keeping::default())
     }
 }
 
@@ -257,10 +257,7 @@ impl KeptDeployments for Deployments {
         space: &Space,
     ) -> impl Future<Output = Result<LiveKept, kept_deployments::NotRead>> + Send {
         self.calls.count("live");
-        ready(
-            self.refused()
-                .map_or_else(|| at_once(self.tables.live(space)).unwrap(), Err),
-        )
+        ready(at_once(self.adapter.live(space)).unwrap())
     }
 
     fn revisions(
@@ -269,12 +266,10 @@ impl KeptDeployments for Deployments {
         asked: &BTreeSet<(WorkflowName, Digest)>,
     ) -> impl Future<Output = Result<Vec<Kept>, kept_deployments::NotRead>> + Send {
         self.calls.count("revisions");
-        ready(if let Some(refused) = self.refused() {
-            Err(refused)
-        } else if self.has(DeploymentsFault::RevisionsUnavailable) {
+        ready(if self.has(DeploymentsFault::RevisionsUnavailable) {
             Err(kept_deployments::NotRead::Unavailable)
         } else {
-            let mut kept = at_once(self.tables.revisions(space, asked)).unwrap();
+            let mut kept = at_once(self.adapter.revisions(space, asked)).unwrap();
             if self.has(DeploymentsFault::NotJson)
                 && let Ok(kept) = &mut kept
             {
@@ -293,10 +288,7 @@ impl KeptDeployments for Deployments {
         limit: NonZeroU8,
     ) -> impl Future<Output = Result<Vec<Workflow>, kept_deployments::NotRead>> + Send {
         self.calls.count("workflows");
-        ready(self.refused().map_or_else(
-            || at_once(self.tables.workflows(space, after, limit)).unwrap(),
-            Err,
-        ))
+        ready(at_once(self.adapter.workflows(space, after, limit)).unwrap())
     }
 
     fn live_of(
@@ -305,12 +297,10 @@ impl KeptDeployments for Deployments {
         workflow: &WorkflowName,
     ) -> impl Future<Output = Result<Option<Digest>, kept_deployments::NotRead>> + Send {
         self.calls.count("live_of");
-        ready(if let Some(refused) = self.refused() {
-            Err(refused)
-        } else if self.has(DeploymentsFault::LiveUnkept) {
+        ready(if self.has(DeploymentsFault::LiveUnkept) {
             Ok(Some(check::digest(&serde_json::json!("kept nowhere"))))
         } else {
-            at_once(self.tables.live_of(space, workflow)).unwrap()
+            at_once(self.adapter.live_of(space, workflow)).unwrap()
         })
     }
 
@@ -320,7 +310,43 @@ impl KeptDeployments for Deployments {
         deployment: &Deployment,
     ) -> impl Future<Output = Result<NonZeroU32, NotDeployed>> + Send {
         self.calls.count("keep");
-        ready(at_once(self.tables.keep(space, deployment)).unwrap())
+        ready(at_once(self.adapter.keep(space, deployment)).unwrap())
+    }
+}
+
+/// The clock that the test moves, which goes on by a millisecond after each `now` that it answers, so that two reads of it give two instants, and counts them.
+pub(crate) struct Ticking {
+    /// The clock.
+    pub(crate) moved: MovedClock,
+    /// How many times `now` was asked.
+    nows: Mutex<u32>,
+}
+
+impl Ticking {
+    /// Returns the clock at `at`.
+    pub(crate) const fn new(at: Instant) -> Self {
+        Self {
+            moved: MovedClock::new(at),
+            nows: Mutex::new(0),
+        }
+    }
+
+    /// Returns how many times `now` was asked.
+    pub(crate) fn nows(&self) -> u32 {
+        *held(&self.nows)
+    }
+}
+
+impl Clock for Ticking {
+    fn now(&self) -> Instant {
+        *held(&self.nows) += 1;
+        let now = self.moved.now();
+        self.moved.move_to(now.later_by(Duration::from_millis(1)));
+        now
+    }
+
+    fn until(&self, at: Instant) -> impl Future<Output = ()> + Send {
+        self.moved.until(at)
     }
 }
 

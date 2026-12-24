@@ -19,13 +19,13 @@ pub enum NotReplied {
     NotFound,
     /// What keeps the runs did not serve the call, as its [`NotRead::Unavailable`] says.
     Unavailable,
-    /// What keeps the runs holds what cannot be read back as it was kept, as its [`NotRead::Unreadable`] says, or a part's text from which no reply is written, which is no text that a runner wrote.
+    /// What keeps the runs holds what cannot be read back as it was kept, as its [`NotRead::Unreadable`] says, or a part's text from which no reply is written.
     Unreadable,
 }
 
 /// Returns the reply of runs' `read` to `body` in `space`, as the text that it is written as: the record of `body.run` that `kept` keeps where `after` is left out, and the update after `after` where it is given (record §7), each written from the kept texts by [`ReadReply::written_from`].
 ///
-/// A `read` whose `wait_seconds` is more than 0, which comes with `after` alone, is held (API §6): its waiter is registered with `waiters` before the record is read, so that no write told between the two is missed. Where the record's number is then past `after`, the update is answered at once. Where it is not, the read waits until `waiters` is told of a write of the run past `after`, or until `clock` reaches the instant `wait_seconds` after the one that it gave as the read began, whichever is first, and then reads again and answers what changed then, which may be nothing. It reads the clock once.
+/// A `read` whose `wait_seconds` is more than 0, which comes with `after` alone, is held (API §6): its waiter is registered with `waiters` before the record is read, so that no write told between the two is missed. Where the record's number is then past `after`, the update is answered at once. Where it is not, the read waits until `waiters` is told of a write of the run past `after`, or until `clock` reaches the instant `wait_seconds` after the one that it gave as the read began, whichever is first, and then reads again and answers what changed then, which may be nothing. It reads the clock once, so a clock that goes back holds it that much longer; dropped, it ends at once.
 ///
 /// # Errors
 ///

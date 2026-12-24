@@ -5,7 +5,8 @@ use access::Space;
 use kinegraph_starting::NotReplied;
 use serde_json::{Value, json};
 
-use crate::planted::RunsFault;
+use crate::keeping_runs::{Fault, Keeping};
+use crate::planted::{Runs, RunsFault};
 use crate::{Server, shop};
 
 /// Returns the seven lists of a record, each empty.
@@ -95,29 +96,37 @@ fn a_run_not_kept_in_the_space_is_not_found() {
 
 /// What keeps the runs answers a read as its fault says, whether or not the read asks to wait: one that did not serve the call is `Unavailable`, and one whose holding cannot be read back, or that gives a part's text from which no reply is written, is `Unreadable`.
 ///
-/// Scenario: in `shop`, `orders` is started; over what keeps the runs planted, in turn, with each fault, its run is read: unavailable and unreadable at every call, each with no `after` and with a wait of 30 seconds after 1; and each part's text given back as a JSON array, with no `after`.
+/// Scenario: a run is read with no `after` and with a wait of 30 seconds after 1, over the adapter in memory unavailable, and unreadable, at every call; and in `shop`, `orders` is started and its run read with no `after`, over what keeps the runs planted to give each part's text back as a JSON array.
 ///
 /// Expected behavior:
 /// - each is answered at once, as the list in the test says.
 #[test]
 fn a_fault_of_what_keeps_the_runs_answers_the_read_as_unavailable_or_unreadable() {
+    let run = "01a29d16-16ba-7dd3-bce3-196a4c5ea485";
+    for (fault, answered) in [
+        (Fault::Unavailable, NotReplied::Unavailable),
+        (Fault::Unreadable, NotReplied::Unreadable),
+    ] {
+        let server = Server {
+            runs: Runs::over(Keeping::with(fault)),
+            ..Server::default()
+        };
+        for body in [
+            json!({"run": run}),
+            json!({"run": run, "after": 1, "wait_seconds": 30}),
+        ] {
+            assert_eq!(
+                server.read_now(&shop(), body.clone()),
+                Err(answered),
+                "{fault:?} {body}"
+            );
+        }
+    }
     let (server, _) = Server::shop();
     let run = server.started();
-    let whole = json!({"run": run});
-    let held = json!({"run": run, "after": 1, "wait_seconds": 30});
-    let faults = [
-        (RunsFault::Unavailable, &whole, NotReplied::Unavailable),
-        (RunsFault::Unavailable, &held, NotReplied::Unavailable),
-        (RunsFault::Unreadable, &whole, NotReplied::Unreadable),
-        (RunsFault::Unreadable, &held, NotReplied::Unreadable),
-        (RunsFault::NoObjects, &whole, NotReplied::Unreadable),
-    ];
-    for (fault, body, answered) in faults {
-        server.runs.plant(fault);
-        assert_eq!(
-            server.read_now(&shop(), body.clone()),
-            Err(answered),
-            "{fault:?} {body}"
-        );
-    }
+    server.runs.plant(RunsFault::NoObjects);
+    assert_eq!(
+        server.read_now(&shop(), json!({"run": run})),
+        Err(NotReplied::Unreadable)
+    );
 }

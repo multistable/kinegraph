@@ -105,7 +105,6 @@ releases-sqlite = { package = "kinegraph-releases-sqlite", path = "crates/contex
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 runner = { package = "kinegraph-runner", path = "crates/contexts/runs/ports/runner" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
-runs-sqlite = { package = "kinegraph-runs-sqlite", path = "crates/contexts/runs/infrastructure/runs-sqlite" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
 sqlite = { package = "kinegraph-sqlite", path = "crates/utils/sqlite" }
 store = { package = "kinegraph-store", path = "crates/cli/store" }

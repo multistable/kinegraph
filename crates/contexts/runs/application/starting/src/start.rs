@@ -22,7 +22,7 @@ pub enum NotStarted {
     Refused(StartRefusal),
     /// What keeps the runs or the deployments did not serve the call; or the workflow's live revision is one that this build's check refuses, which a newer build deployed (starts §2), and a server of that build takes the same start. Where it is answered after the start was handed to what keeps the runs, whether the start was kept is not known.
     Unavailable,
-    /// What keeps the runs or the deployments holds what cannot be read back as it was kept: a value, a row, or a live revision under whose digest no revision is kept.
+    /// What keeps the runs or the deployments holds what cannot be read back as it was kept, or answers what it never answers: a value or a row that cannot be read back; a live revision under whose digest no revision is kept, or whose texts are not the revision kept; or a start's keep answered as of a run that is not kept, or of one that ended.
     Unreadable,
 }
 

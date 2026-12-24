@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-starting"
-description = "The use cases that answer runs' calls `start` and `read`, the map of checked graphs that a start and a runner read, and the waiters of a held `read`."
+description = "The use cases that answer runs' calls `start` and `read`, the map of checked graphs that a start reads, and the waiters of a held `read`."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -35,15 +35,11 @@ runs.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 
-# `at-once` runs the use cases in their tests, with no runtime, over the two stores' adapters
-# in a SQLite database in memory, which `sqlite` opens and moves, each in a thin wrapper that
-# plants a fault, and over the runner port's clock that the test moves, included by its path.
-# The deployments' tests' texts, included by their path too, write a revision and keep it
-# through `deployments`; `releases` names what the deployments' adapter lists.
+# `at-once` runs the use cases in their tests, with no runtime, over the adapters in memory of
+# the two ports and the runner port's clock that the test moves, each included by its path.
+# The deployments' adapter and the texts that its tests write keep a revision through
+# `deployments`, and the adapter lists what `releases` names.
 [dev-dependencies]
 at-once.workspace = true
 deployments.workspace = true
 releases.workspace = true
-releases-sqlite.workspace = true
-runs-sqlite.workspace = true
-sqlite.workspace = true

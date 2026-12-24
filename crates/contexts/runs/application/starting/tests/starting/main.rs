@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What runs' `start` and `read` answer (API §6, §7.1; starts §2, §3; record §7), over runs' and releases' tables in a SQLite database in memory, each in a thin wrapper that plants a fault, a runner that the test tells how to answer, and the runner port's clock that the test moves: a start judged in the order of the page and kept whole with its record, one refused or answered with the run that its key names, and what each store's fault gives; a record read whole or after a number, and a held read, answered at once, when a write past its number is told, or when its time is up; and the map of checked graphs, which checks a revision once.
+//! What runs' `start` and `read` answer (API §6, §7.1; starts §2, §3; record §7), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each in a thin wrapper that counts its calls and plants a fault, a runner that the test tells how to answer, and the runner port's clock that the test moves, which goes on by a millisecond at each `now`: a start judged in the order of the page and kept whole with its record, one refused or answered with the run that its key names, and what each port's fault gives; a record read whole or after a number, and a held read, answered at once, when a write past its number is told, or when its time is up; and the map of checked graphs, which holds a revision's graph once a space has checked it.
 
+extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
+extern crate graphs as kinegraph_graphs;
+extern crate kept_deployments as kinegraph_kept_deployments;
+extern crate kept_runs as kinegraph_kept_runs;
+extern crate releases as kinegraph_releases;
 extern crate runner as kinegraph_runner;
 extern crate runs as kinegraph_runs;
 
@@ -9,6 +14,12 @@ extern crate runs as kinegraph_runs;
 mod checked_graphs;
 #[cfg(test)]
 mod held;
+#[cfg(test)]
+#[path = "../../../../../releases/ports/kept-deployments/tests/kept-deployments/keeping.rs"]
+mod keeping_deployments;
+#[cfg(test)]
+#[path = "../../../../ports/kept-runs/tests/kept-runs/keeping.rs"]
+mod keeping_runs;
 #[cfg(test)]
 #[path = "../../../../../releases/domain/deployments/tests/deployments/kept_texts.rs"]
 #[expect(
@@ -49,11 +60,9 @@ use serde_json::{Value, json};
 #[cfg(test)]
 use crate::kept_texts::{document, kept};
 #[cfg(test)]
-use crate::moved::MovedClock;
-#[cfg(test)]
-use crate::planted::{Deployments, Runs, Told};
+use crate::planted::{Deployments, Runs, Ticking, Told};
 
-/// The instant at which a server's clock stands until a test moves it.
+/// The instant at which a server's clock stands until a test moves it or asks it the time.
 #[cfg(test)]
 const AT: &str = "2026-12-22T09:30:00.25Z";
 
@@ -61,7 +70,7 @@ const AT: &str = "2026-12-22T09:30:00.25Z";
 #[cfg(test)]
 const PRINCIPAL: &str = "ci-bot";
 
-/// What a server holds, as a host hands it to the use cases: what keeps the runs and the deployments, each with no fault until a test plants one, the map of checked graphs and the waiters, a runner that carries every run out until it is told otherwise, and a clock at [`AT`].
+/// What the use cases are handed: what keeps the runs and the deployments, each with no fault until a test plants one, the map of checked graphs and the waiters, a runner that carries every run out until it is told otherwise, and a clock at [`AT`].
 #[cfg(test)]
 struct Server {
     /// runs' tables.
@@ -75,7 +84,7 @@ struct Server {
     /// The runner.
     runner: Told,
     /// The clock.
-    clock: MovedClock,
+    clock: Ticking,
 }
 
 #[cfg(test)]
@@ -87,7 +96,7 @@ impl Default for Server {
             graphs: CheckedGraphs::default(),
             waiters: Waiters::default(),
             runner: Told::default(),
-            clock: MovedClock::new(instant(AT)),
+            clock: Ticking::new(instant(AT)),
         }
     }
 }
@@ -156,7 +165,7 @@ fn instant(text: &str) -> Instant {
     text.parse().unwrap()
 }
 
-/// What `start` and `read` give is a future that can be sent to another thread, over ports whose adapters can be shared between threads, as a host's runtime runs a request's on any of its threads.
+/// What `start` and `read` give is a future that can be sent to another thread, over ports whose adapters can be shared between threads.
 ///
 /// Scenario: a `start` and a `read`, each over the server's adapters, are handed to a function that takes a value that can be sent.
 ///
