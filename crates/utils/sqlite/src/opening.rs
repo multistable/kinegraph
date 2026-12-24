@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Opening a database: on a file that is there, on a file that is made where it is missing, or in memory, each connection with its settings given and read back.
+//! Opening a database: on a file that is there, on a file that is made where it is missing, or in memory, each connection with its settings given and read back; and reading the version of a file that is there, through a connection that writes nothing.
 
 use std::fs;
 use std::path::Path;
@@ -8,6 +8,7 @@ use std::time::Duration;
 use rusqlite::{Connection, ErrorCode, MAIN_DB, OpenFlags};
 
 use crate::fault::{Fault, fault, held};
+use crate::moving::version;
 
 /// Opens the SQLite database in the file at `path`, which is there, with its settings; a connection waits `busy` for a lock that another holds.
 ///
@@ -21,6 +22,28 @@ pub fn open(path: &Path, busy: Duration) -> Result<Connection, Fault> {
     let connection = opened(path, flags, Fault::Missing)?;
     settle(&connection, busy)?;
     Ok(connection)
+}
+
+/// Returns the version of the SQLite database in the file at `path`, which is there, as [`version`] reads it, through a connection that may only read the file and is given no setting that writes it: the file is left as it was, its journal among them, so that a database that is not to be opened is refused with nothing of it changed. The connection waits `busy` for a lock that another holds, as [`open`] says, and is closed once the version is read.
+///
+/// # Errors
+///
+/// [`Fault::Missing`] where no file is at `path`. [`Fault::NotADatabase`] where the file is no SQLite database, or is damaged; [`Fault::Refused`] where the system refuses its reading; [`Fault::Busy`] where another connection holds it locked for longer than `busy`; otherwise as [`version`] fails.
+pub fn version_in(path: &Path, busy: Duration) -> Result<u32, Fault> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let connection = Connection::open_with_flags(path, flags).map_err(|error| {
+        if error.sqlite_error_code() == Some(ErrorCode::CannotOpen)
+            && matches!(path.try_exists(), Ok(false))
+        {
+            Fault::Missing
+        } else {
+            fault(&error)
+        }
+    })?;
+    connection
+        .busy_timeout(busy)
+        .map_err(|error| fault(&error))?;
+    version(&connection)
 }
 
 /// Opens the SQLite database in the file at `path`, with its settings, and makes the file where it is missing, with the folders above it; a connection waits `busy` for a lock that another holds, as [`open`] says.

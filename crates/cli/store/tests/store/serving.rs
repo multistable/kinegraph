@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The store that a server serves as it starts, by the table of versions §3, row by row, in each mode, over a build of two moves or fewer.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use kinegraph_store::{Opened, StoreRefusal, served};
@@ -31,6 +32,15 @@ fn store(name: &str) -> (PathBuf, Store) {
 fn moved(path: &Path, count: usize) {
     let mut connection = make(path, PATIENT).unwrap();
     forward(&mut connection, &MOVES[..count]).unwrap();
+}
+
+/// Makes the file at `path`, with its folders, as SQLite makes a database where nothing asks it for the write-ahead log: in the rollback journal, at `version`.
+pub(crate) fn journaled(path: &Path, version: u32) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let connection = Connection::open(path).unwrap();
+    connection
+        .pragma_update(None, "user_version", version)
+        .unwrap();
 }
 
 /// Returns the versions that a store was found and left at, or its refusal.
@@ -185,5 +195,43 @@ fn a_store_that_does_not_keep_its_journal_is_not_admitted_with_the_setting() {
             path: String::new(),
             setting: Some("journal_mode"),
         }))
+    );
+}
+
+/// A store that a server refuses is left as it was: its version is read through a connection that writes nothing, so that no setting of the store's connections is written into it, its journal among them.
+///
+/// Scenario: a server in production is started over an empty file, which SQLite reads as a database at version 0, then over a file kept in the rollback journal at version 0; a server in development over a file kept in the rollback journal at version 5, newer than the next.
+///
+/// Expected behavior:
+/// - each is `version`, with the store's version: 0, 0, then 5;
+/// - the bytes of each file are the same after as before.
+#[test]
+fn a_store_that_a_server_refuses_is_left_as_it_was() {
+    let (empty, empty_store) = store("refused-empty");
+    fs::create_dir_all(empty.parent().unwrap()).unwrap();
+    fs::write(&empty, b"").unwrap();
+    let (older, older_store) = store("refused-older");
+    journaled(&older, 0);
+    let (newer, newer_store) = store("refused-newer");
+    journaled(&newer, 5);
+    let before = [&empty, &older, &newer].map(|path| fs::read(path).unwrap());
+
+    let refused = [
+        (&empty_store, Mode::Production),
+        (&older_store, Mode::Production),
+        (&newer_store, Mode::Development),
+    ]
+    .map(|(store, mode)| versions(served(store, &MOVES, mode, PATIENT)));
+
+    let unserved = |store_version| {
+        Err(StoreRefusal::Refused(StoreRefused::Version {
+            server_version: 2,
+            store_version: Some(store_version),
+        }))
+    };
+    assert_eq!(refused, [unserved(0), unserved(0), unserved(5)]);
+    assert_eq!(
+        [&empty, &older, &newer].map(|path| fs::read(path).unwrap()),
+        before
     );
 }
