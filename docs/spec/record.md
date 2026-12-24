@@ -63,7 +63,7 @@ A firing that was skipped, or that failed because of what came before it, is the
 
 ### 2.3 Of an attempt
 
-A firing's `attempts` are those at its job, and for a process that takes turns those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does. A job that a process asked for keeps all of its own (§2.7), and what each turn that settled did, its summary says (§2.8).
+A firing's `attempts` are those at its job, in the order of their numbers, and for a process that takes turns those at its newest turn alone. So a process that takes turns for months keeps no more of them than an effect does. A job that a process asked for keeps all of its own (§2.7), and what each turn that settled did, its summary says (§2.8).
 
 | Field | What it is |
 |---|---|
