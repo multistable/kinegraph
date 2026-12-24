@@ -83,7 +83,7 @@ const STATUS_AT: &str = "/expect/status";
 /// The form of the `at` of a difference of an entry of `tokens`: the entry's index under `/expect/tokens` (RFC 6901).
 const TOKEN_AT: &str = "^/expect/tokens/(0|[1-9][0-9]*)$";
 
-/// States the `at` of each case of a difference in its own form, which tells the cases apart, and adds the case of an expectation that a later build adds: an `at` of neither form, with any `expected` and any `found`, so that a difference of this build's expectation that is not in form is still refused.
+/// States the `at` of each case of a difference in its own form, which tells the cases apart, and adds the case of an expectation that a later build adds: an `at` that is a JSON Pointer, as every case's is, of neither form, with any `expected` and any `found`, so that a difference of this build's expectation that is not in form is still refused.
 fn told_apart_by_at(schema: &mut Schema) {
     let forms = [
         json!({"type": "string", "const": STATUS_AT}),
@@ -92,6 +92,15 @@ fn told_apart_by_at(schema: &mut Schema) {
     let Some(Value::Array(cases)) = schema.get_mut("anyOf") else {
         return;
     };
+    let mut pointer = cases
+        .first()
+        .and_then(|case| case.pointer("/properties/at"))
+        .cloned()
+        .unwrap_or_else(|| json!({"type": "string"}));
+    if let Value::Object(pointer) = &mut pointer {
+        pointer.remove("description");
+        pointer.insert("not".to_owned(), json!({"anyOf": forms}));
+    }
     for (case, form) in cases.iter_mut().zip(&forms) {
         if let Some(Value::Object(at)) = case.pointer_mut("/properties/at") {
             let said = at.remove("description");
@@ -105,9 +114,9 @@ fn told_apart_by_at(schema: &mut Schema) {
     cases.push(json!({
         "type": "object",
         "title": "DifferenceLater",
-        "description": "Of a case that a later build adds: a difference of an expectation that this build does not state, such as an entry of `receipts`, whose `at` is neither `/expect/status` nor an entry under `/expect/tokens`.",
+        "description": "Of a case that a later build adds: a difference of an expectation that this build does not state, such as an entry of `receipts`, whose `at` is a JSON Pointer that is neither `/expect/status` nor an entry under `/expect/tokens`.",
         "properties": {
-            "at": {"type": "string", "not": {"anyOf": forms}},
+            "at": pointer,
             "expected": {},
             "found": {},
         },

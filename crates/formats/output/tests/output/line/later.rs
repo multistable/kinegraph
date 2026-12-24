@@ -125,11 +125,11 @@ fn a_later_line_still_holds_its_tags_and_what_every_case_holds() {
 
 /// A line of a rehearsal that a later build of version 1 writes passes the schema, since scenario §6 names what this build does not write yet and does not call these sets closed: a rehearsal that stopped as `waiting`, with a record that holds a run, a refusal of a scenario for a reason that this build does not know, and a difference of an entry of `receipts`, which a later build writes with its first message edge. A difference is told apart by its `at`, so one of this build's expectations that is not in form is still refused.
 ///
-/// Scenario: a line of `not_passed` is given a scenario that stopped as `waiting`, with the record of the ended rehearsal of the test; a line of `scenario_refused` is given a scenario refused as `scenario_too_large`, with a key of its own; a difference of `/expect/receipts/0` with a `found` and one with none, a difference of `/expect/status` whose `expected` is a number, and one of `/expect/tokens/0` whose `expected` is a text, are judged by the definition `Difference` of the line's schema.
+/// Scenario: a line of `not_passed` is given a scenario that stopped as `waiting`, with the record of the ended rehearsal of the test; a line of `scenario_refused` is given a scenario refused as `scenario_too_large`, with a key of its own; a difference of `/expect/receipts/0` with a `found` and one with none, a difference of `/expect/status` whose `expected` is a number, one of `/expect/tokens/0` whose `expected` is a text, and two whose `at` is no JSON Pointer, a plain text and one with the escape `~2`, are judged by the definition `Difference` of the line's schema.
 ///
 /// Expected behavior:
 /// - each line passes, and so does each difference of `receipts`;
-/// - the differences of `status` and of `tokens` that are not in form fail.
+/// - the differences of `status` and of `tokens` that are not in form fail, and so do those whose `at` is no pointer.
 #[test]
 fn a_later_rehearsal_passes_the_schema() {
     let not_passed = refusal(&ProgramRefusal::NotPassed(NotPassed {
@@ -163,6 +163,8 @@ fn a_later_rehearsal_passes_the_schema() {
     let none_found = with(&receipts, "", "found", None);
     let status = json!({"at": "/expect/status", "expected": 1, "found": "failed"});
     let token = json!({"at": "/expect/tokens/0", "expected": "refund"});
+    let no_pointer = json!({"at": "no pointer at all", "expected": 1});
+    let bad_escape = json!({"at": "/expect/x~2", "expected": 1});
 
     for line in later {
         assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
@@ -171,7 +173,7 @@ fn a_later_rehearsal_passes_the_schema() {
         let complaints = complaints_of_at(SCHEMA, "Difference", &difference);
         assert_eq!(complaints, Ok(Vec::new()), "{difference}");
     }
-    for difference in [status, token] {
+    for difference in [status, token, no_pointer, bad_escape] {
         let complaints = complaints_of_at(SCHEMA, "Difference", &difference);
         assert_ne!(complaints, Ok(Vec::new()), "{difference}");
     }

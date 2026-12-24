@@ -4492,10 +4492,11 @@
         {
           "type": "object",
           "title": "DifferenceLater",
-          "description": "Of a case that a later build adds: a difference of an expectation that this build does not state, such as an entry of `receipts`, whose `at` is neither `/expect/status` nor an entry under `/expect/tokens`.",
+          "description": "Of a case that a later build adds: a difference of an expectation that this build does not state, such as an entry of `receipts`, whose `at` is a JSON Pointer that is neither `/expect/status` nor an entry under `/expect/tokens`.",
           "properties": {
             "at": {
               "type": "string",
+              "pattern": "^(/([^~/]|~[01])*)*$",
               "not": {
                 "anyOf": [
                   {
