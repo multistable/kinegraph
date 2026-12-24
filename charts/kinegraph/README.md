@@ -49,7 +49,7 @@ kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io
 helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reset-then-reuse-values --set replicas=1 --set image.digest=sha256:<digest> --wait --timeout 90s
 ```
 
-`--reuse-values` keeps the values that the release ran with, the chart's own among them, so it is right only with the chart that runs. `--reset-then-reuse-values` takes the new chart's values and lays the release's own over them.
+`--reuse-values` reuses the last release's values, so it is right only with the chart that runs. `--reset-then-reuse-values` takes the new chart's values and lays the release's own over them.
 
 The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efbd6d0225760ed756fecdb49b23`, cut to what the program has today.
 
