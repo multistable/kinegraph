@@ -12,8 +12,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `access` gives a space's name; `graphs` a digest and a node's name; `runs` a run's id,
-# an occurrence, an attempt, a timer's key, an instant, and a record's write. The suite
+# `access` gives a space's name; `graphs` a digest, a kind and its version, and a node's
+# name; `runs` a run's id, an occurrence, an attempt, a timer's key, an instant, the
+# count of jobs that a take asks for, and a record's write. The suite
 # is handed an adapter of `kept-runs` too, since it starts its runs through it; it runs
 # the documents and the settlements of the runners' fixture, which `runner` holds, as a
 # normal dependency because the suite is the port's public code; and it makes every

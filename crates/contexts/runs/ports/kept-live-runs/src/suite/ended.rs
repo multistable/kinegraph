@@ -16,7 +16,7 @@ pub(super) async fn ended<A: KeptRuns + KeptLiveRuns>(
     made: &Made,
 ) -> Result<(), Broken> {
     let clause = Clause::Ended;
-    let at = made.at(10, 0);
+    let at = made.at(11, 0);
     let mut walk = built(Walk::start(&made.thin, space, "end", at), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
@@ -32,7 +32,7 @@ pub(super) async fn ended<A: KeptRuns + KeptLiveRuns>(
         adapter,
         &mut walk,
         ("refund", &made.refunded),
-        made.at(10, 1),
+        made.at(11, 1),
         clause,
     )
     .await?;
@@ -48,7 +48,7 @@ async fn after_the_end<A: KeptRuns + KeptLiveRuns>(
     made: &Made,
 ) -> Result<(), Broken> {
     let clause = Clause::Ended;
-    let (space, run, later) = (&walk.space, &walk.run, made.at(10, 2));
+    let (space, run, later) = (&walk.space, &walk.run, made.at(11, 2));
     let further = built(walk.idle_step(3), clause)?;
     answers(
         adapter.step(space, run, &further).await,
@@ -76,7 +76,7 @@ async fn after_the_end<A: KeptRuns + KeptLiveRuns>(
     let written = adapter.write(space, run, &past).await;
     answers(written, &Err(kept_runs::NotKept::Ended), clause)?;
     let kept = read(adapter.attempt(space, &key).await, clause)?;
-    let at = made.at(10, 0);
+    let at = made.at(11, 0);
     same(
         &kept,
         &walk.kept_attempt("refund", Some(at), Ended::Run),

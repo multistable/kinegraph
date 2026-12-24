@@ -53,6 +53,8 @@ pub(super) struct Made {
     pub(super) both: Walked,
     /// A worker's refund that succeeded, as the fixture's case `thin_big` settles its first attempt.
     pub(super) refunded: Settled,
+    /// A worker's refund that failed as `shop.busy`, retryable, as the fixture's case `thin_retried` settles its first attempt.
+    pub(super) busy: Settled,
     /// The engine's failure of an attempt that no worker took in time, `attempt.no_worker`.
     pub(super) no_worker: Settled,
     /// The worker that takes the attempts that the suite hands out to one.
@@ -75,6 +77,7 @@ impl Made {
         let cases = runner::cases();
         let case = |name: &str| cases.iter().find(|case| case.name == name);
         let (thin_big, two_waits) = (case("thin_big")?, case("two_waits")?);
+        let busy = case("thin_retried")?.settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?;
         let refunded = thin_big
             .settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?
             .clone();
@@ -102,6 +105,7 @@ impl Made {
                 event: json!({}),
             },
             refunded,
+            busy: busy.clone(),
             no_worker: Settled::Made(no_worker),
             worker: Worker {
                 name: "refunds-1".to_owned(),

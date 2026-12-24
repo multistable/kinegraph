@@ -3,7 +3,7 @@
 //!
 //! Every write of a live run's record that the local runner makes is a [`NextWrite`], made from the record numbered `from`: its number is `from` and it holds no part, or its number is `from + 1` and every part that it holds was changed at that number. [`NextWrite::after`] and [`HandOut::new`] alone make one, so an adapter reads what it is handed and never holds whether it is the next. The store keeps a call that carries one whole only where it still holds the record numbered `from`, and otherwise keeps nothing of it: not the record, not the taking of an occurrence, not a command's write and not a mark ([`NotStepped::Moved`], [`NotHandedOut::Moved`]). So a write that arrives late is refused here, where [`KeptRuns::write`](kept_runs::KeptRuns::write) answers it as made; on every write that the law lets through the two agree, since each part that it carries was changed after every part that the store holds.
 //!
-//! The store reads no clock: every instant is its caller's, read as the run's order reaches the call. It numbers a run's occurrences in the order in which it records them, never by their instants, with no gap and no repeat, also where two recordings of one run meet; the start's `started` is occurrence 1, at the instant at which the start was taken, which `KeptRuns` keeps. A runner starts from the record that the start wrote ([`record_at_start`](machine::record_at_start)), never from none: the run's first step is a write after record 1. The local runner makes no [`KeptRuns::write`](kept_runs::KeptRuns::write) of a live run: its writes are [`KeptLiveRuns::step`] and [`KeptLiveRuns::hand_out`]. [`KeptLiveRuns::live`] and [`KeptLiveRuns::timers`] have no bound in this build, since no page gives one. A call that names a run that the space does not keep answers by its own refusal: a step [`NotStepped::NotNext`], a settlement [`NotSettled::Unknown`], a timer's firing [`NotFired::NotSet`], and a hand-out [`NotHandedOut::NotReady`].
+//! The store reads no clock: every instant is its caller's, read as the run's order reaches the call. It numbers a run's occurrences in the order in which it records them, never by their instants, with no gap and no repeat, also where two recordings of one run meet; the start's `started` is occurrence 1, at the instant at which the start was taken, which `KeptRuns` keeps. A runner starts from the record that the start wrote ([`record_at_start`](machine::record_at_start)), never from none: the run's first step is a write after record 1. The local runner makes no [`KeptRuns::write`](kept_runs::KeptRuns::write) of a live run: its writes are [`KeptLiveRuns::step`] and [`KeptLiveRuns::hand_out`]. [`KeptLiveRuns::live`] and [`KeptLiveRuns::timers`] have no bound in this build, since no page gives one; [`KeptLiveRuns::ready_attempts`] gives at most a take's [`MaxJobs`]. A call that names a run that the space does not keep answers by its own refusal: a step [`NotStepped::NotNext`], a settlement [`NotSettled::Unknown`], a timer's firing [`NotFired::NotSet`], and a hand-out [`NotHandedOut::NotReady`].
 //!
 //! One adapter crate gives this port and [`KeptRuns`](kept_runs::KeptRuns) over one connection, each in a module of its own; the module of this port writes no table of the other's, and writes a record through the other's function over an open transaction, which takes the number that the write was made from and says whether it made the write, and where not, whether the run had ended or the store held another number. Each adapter passes [`suite`], which it is handed empty and as an adapter of both ports. An adapter holds in its own tests what [`suite`] cannot: its `Unavailable` and its `Unreadable`, since only it can make its store stop or plant in it what it cannot read; against its store with two connections, two hand-outs of one attempt, two recordings of one run, two steps of one run over one occurrence, a settlement and a hand-out of one attempt, and a read during a step that writes what it reads; a step stopped at each of its statements, which leaves nothing (local J1); and that a run that ended keeps no occurrence, no timer and no attempt's text. The port's own tests keep in memory with an adapter of their own, apart from the one that `KeptRuns`' tests give its callers, since this one keeps what a runner goes on from and checks a write's number under the lock that holds this port's rows.
 
@@ -14,8 +14,8 @@ use std::future::Future;
 use std::num::NonZeroU64;
 
 use access::Space;
-use graphs::Digest;
-use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, TimerKey};
+use graphs::{Digest, KindAndVersion};
+use runs::{Attempt, AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, TimerKey};
 
 pub use next::{HandOut, NextWrite, StepWrite, Write};
 pub use suite::{Broken, Clause, suite};
@@ -73,6 +73,15 @@ pub trait KeptLiveRuns {
 
     /// Returns each timer of the store, in every space, whose instant came at or before `until`, in the order of their instants and then of their keys, compared byte by byte; and the instant of the first timer after `until`, none where none is set (local §6: each timer whose instant came fires).
     fn timers(&self, until: Instant) -> impl Future<Output = Result<Timers, NotRead>> + Send;
+
+    /// Returns at most `at_most` attempts of `space` that a worker carrying `kinds` may be handed at `now` (local §4, worker §4): those of a live run that are neither handed out nor ended, of a kind and version among `kinds`, whose ready instant, the attempt's `not_before`, which its record writes as `ready_at` (record §2.3), is at or before `now`. They come in the order of their ready instants, and within one instant of their keys, compared byte by byte. `next` is the earliest ready instant after `now` among the attempts of those kinds that are neither handed out nor ended, none where there is none.
+    fn ready_attempts(
+        &self,
+        space: &Space,
+        kinds: &[KindAndVersion],
+        now: Instant,
+        at_most: MaxJobs,
+    ) -> impl Future<Output = Result<ReadyAttempts, NotRead>> + Send;
 
     /// Returns the attempt `key` of `space` as the store holds it: its run, when it was handed out, whether it has ended, and its text while its run is live. None where the store holds no attempt of that key.
     fn attempt(
@@ -134,6 +143,24 @@ pub struct Timers {
     pub came: Vec<KeptTimer>,
     /// The instant of the first timer after the one asked for, none where none is set.
     pub next: Option<Instant>,
+}
+
+/// The attempts that a worker may be handed, and the instant at which the next is ready.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ReadyAttempts {
+    /// Each attempt that is ready, in the order of their ready instants and then of their keys.
+    pub attempts: Vec<ReadyAttempt>,
+    /// The earliest ready instant after the one asked for, none where no attempt of the kinds asked for is ready later.
+    pub next: Option<Instant>,
+}
+
+/// An attempt that a worker may be handed, with its run.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReadyAttempt {
+    /// The attempt's run.
+    pub run: RunId,
+    /// The attempt, as the step that asked for it wrote it.
+    pub attempt: Attempt,
 }
 
 /// A timer of a live run, as the store keeps it.

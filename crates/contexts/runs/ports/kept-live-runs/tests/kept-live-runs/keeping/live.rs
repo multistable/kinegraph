@@ -5,11 +5,12 @@ use std::future::{Future, ready};
 use std::num::NonZeroU64;
 
 use access::Space;
+use graphs::KindAndVersion;
 use kinegraph_kept_live_runs::{
     HandOut, KeptAttempt, KeptLiveRuns, KeptTimer, LiveRun, NotFired, NotHandedOut, NotRead,
-    NotSettled, NotStepped, Occurrences, Recorded, StepWrite, Timers,
+    NotSettled, NotStepped, Occurrences, ReadyAttempt, ReadyAttempts, Recorded, StepWrite, Timers,
 };
-use runs::{AttemptKey, Instant, Occurrence, RunId, Settled, TimerKey};
+use runs::{AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, TimerKey};
 
 use super::{Call, Fault, Keeping, Kept, Occurred};
 
@@ -168,6 +169,53 @@ impl KeptLiveRuns for Keeping {
         let next = (set.iter()).map(|timer| timer.at).find(|at| *at > until);
         let came = set.into_iter().filter(|timer| timer.at <= until).collect();
         ready(Ok(Timers { came, next }))
+    }
+
+    fn ready_attempts(
+        &self,
+        space: &Space,
+        kinds: &[KindAndVersion],
+        now: Instant,
+        at_most: MaxJobs,
+    ) -> impl Future<Output = Result<ReadyAttempts, NotRead>> + Send {
+        if let Some(not) = self.unserved(Call::Reads) {
+            return ready(Err(not));
+        }
+        let kept = self.kept.lock().unwrap();
+        let open: Vec<ReadyAttempt> = (kept.runs.iter())
+            .filter(|((held, _), run)| (held == space || self.has(Fault::AnySpace)) && !run.ended)
+            .flat_map(|((_, id), run)| {
+                (run.attempts.values()).filter_map(|row| {
+                    let attempt = row.attempt.as_ref()?;
+                    let waits = row.handed_out_at.is_none() || self.has(Fault::HandedOutReady);
+                    let kind = KindAndVersion::of(&attempt.kind, &attempt.version);
+                    let asked = self.has(Fault::AnyKind) || kinds.contains(&kind);
+                    (waits && !row.ended && asked).then(|| ReadyAttempt {
+                        run: id.clone(),
+                        attempt: attempt.clone(),
+                    })
+                })
+            })
+            .collect();
+        let next = (open.iter())
+            .map(|ready| ready.attempt.not_before)
+            .filter(|at| *at > now && !self.has(Fault::NoNext))
+            .min();
+        let mut attempts: Vec<ReadyAttempt> = (open.into_iter())
+            .filter(|ready| ready.attempt.not_before <= now || self.has(Fault::Early))
+            .collect();
+        if self.has(Fault::ByKey) {
+            attempts.sort_by(|one, other| one.attempt.key.cmp(&other.attempt.key));
+        } else {
+            attempts.sort_by(|one, other| {
+                (one.attempt.not_before, &one.attempt.key)
+                    .cmp(&(other.attempt.not_before, &other.attempt.key))
+            });
+        }
+        if !self.has(Fault::AnyCount) {
+            attempts.truncate(usize::from(at_most.jobs()));
+        }
+        ready(Ok(ReadyAttempts { attempts, next }))
     }
 
     fn attempt(

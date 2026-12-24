@@ -50,6 +50,18 @@ pub(crate) enum Fault {
     AnySettlement,
     /// It keeps a timer that fired.
     TimerKept,
+    /// It orders the ready attempts by their keys alone.
+    ByKey,
+    /// It answers no next ready instant.
+    NoNext,
+    /// It gives an attempt as ready before its ready instant.
+    Early,
+    /// It gives every ready attempt, however few were asked for.
+    AnyCount,
+    /// It gives a ready attempt of any kind, whatever kinds were asked for.
+    AnyKind,
+    /// It gives an attempt that was handed out as ready.
+    HandedOutReady,
     /// It hands an attempt out whatever record the hand-out was made from.
     FromIgnored,
     /// It hands out an attempt that has ended.
@@ -62,6 +74,8 @@ pub(crate) enum Fault {
     EndUnmarked,
     /// It reads a run's occurrences by its id alone, whatever its space.
     OneSpace,
+    /// It gives the ready attempts of every space.
+    AnySpace,
 }
 
 /// What it keeps of an attempt.

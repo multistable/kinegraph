@@ -6,6 +6,7 @@ use kept_runs::KeptRuns;
 
 use super::held::{answers, built, read, same};
 use super::made::{Ended, Made, Walk, unknown_attempt};
+use super::ready::{ready_of, waiting};
 use super::{Broken, Clause, holds, settles, started, stepped};
 use crate::{KeptLiveRuns, NotHandedOut, NotSettled};
 
@@ -16,7 +17,7 @@ pub(super) async fn settled_once<A: KeptRuns + KeptLiveRuns>(
     made: &Made,
 ) -> Result<(), Broken> {
     let clause = Clause::SettledOnce;
-    let at = made.at(6, 0);
+    let at = made.at(7, 0);
     let mut walk = built(Walk::start(&made.thin, space, "once", at), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
@@ -32,13 +33,13 @@ pub(super) async fn settled_once<A: KeptRuns + KeptLiveRuns>(
         adapter,
         &mut walk,
         ("refund", &made.refunded),
-        made.at(6, 1),
+        made.at(7, 1),
         clause,
     )
     .await?;
     let key = built(walk.attempt("refund"), clause)?.key.clone();
     for settled in [&made.refunded, &made.no_worker] {
-        let answer = adapter.record_settled(space, &walk.run, &key, settled, made.at(6, 2));
+        let answer = adapter.record_settled(space, &walk.run, &key, settled, made.at(7, 2));
         answers(answer.await, &Err(NotSettled::Ended), clause)?;
     }
     holds(adapter, &walk, clause).await?;
@@ -57,14 +58,19 @@ pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
     made: &Made,
 ) -> Result<(), Broken> {
     let clause = Clause::NeverHandedOut;
-    let at = made.at(7, 0);
+    let at = made.at(8, 0);
     let mut walk = built(Walk::start(&made.thin, space, "never", at), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
     let key = built(walk.attempt("refund"), clause)?.key.clone();
-    let given = adapter.record_settled(space, &walk.run, &key, &made.refunded, made.at(7, 1));
+    let given = adapter.record_settled(space, &walk.run, &key, &made.refunded, made.at(8, 1));
     answers(given.await, &Err(NotSettled::Unknown), clause)?;
     holds(adapter, &walk, clause).await?;
+    same(
+        &ready_of(adapter, &walk, made.at(8, 1), clause).await?,
+        &waiting(&walk, &["refund"], clause)?,
+        clause,
+    )?;
     let kept = read(adapter.attempt(space, &key).await, clause)?;
     same(
         &kept,
@@ -75,7 +81,7 @@ pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
         adapter,
         &mut walk,
         ("refund", &made.no_worker),
-        made.at(7, 2),
+        made.at(8, 2),
         clause,
     )
     .await?;
@@ -94,7 +100,7 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     made: &Made,
 ) -> Result<(), Broken> {
     let clause = Clause::HandOut;
-    let at = made.at(9, 0);
+    let at = made.at(10, 0);
     let mut walk = built(Walk::start(&made.both, space, "hand", at), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
@@ -108,6 +114,12 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     )?;
     walk.handed_out(record);
     holds(adapter, &walk, clause).await?;
+    let again_alone = waiting(&walk, &["again"], clause)?;
+    same(
+        &ready_of(adapter, &walk, at, clause).await?,
+        &again_alone,
+        clause,
+    )?;
     let key = |node| built(walk.attempt(node), clause).map(|attempt| attempt.key.clone());
     let kept = read(adapter.attempt(space, &key("refund")?).await, clause)?;
     same(
@@ -120,6 +132,11 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     let answer = adapter.hand_out(space, &walk.run, &again).await;
     answers(answer, &Err(NotHandedOut::Moved), clause)?;
     holds(adapter, &walk, clause).await?;
+    same(
+        &ready_of(adapter, &walk, at, clause).await?,
+        &again_alone,
+        clause,
+    )?;
     let kept = read(adapter.attempt(space, &key("again")?).await, clause)?;
     same(
         &kept,
@@ -131,11 +148,11 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
         adapter,
         &mut walk,
         ("again", &made.no_worker),
-        made.at(9, 1),
+        made.at(10, 1),
         clause,
     )
     .await?;
-    let (again, _) = built(walk.hand_out("again", None, made.at(9, 2)), clause)?;
+    let (again, _) = built(walk.hand_out("again", None, made.at(10, 2)), clause)?;
     let answer = adapter.hand_out(space, &walk.run, &again).await;
     answers(answer, &Err(NotHandedOut::NotReady), clause)?;
     holds(adapter, &walk, clause).await?;

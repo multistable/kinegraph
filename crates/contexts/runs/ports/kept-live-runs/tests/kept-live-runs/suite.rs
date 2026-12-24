@@ -55,12 +55,19 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
         (Fault::AsMade, Clause::Moved),
         (Fault::SettledTwice, Clause::SettledOnce),
         (Fault::AnySettlement, Clause::NeverHandedOut),
+        (Fault::ByKey, Clause::Ready),
+        (Fault::NoNext, Clause::Ready),
+        (Fault::Early, Clause::Ready),
+        (Fault::AnyCount, Clause::Ready),
+        (Fault::AnyKind, Clause::Ready),
         (Fault::FromIgnored, Clause::HandOut),
         (Fault::MarkIgnored, Clause::HandOut),
         (Fault::HandOutButKept, Clause::HandOut),
+        (Fault::HandedOutReady, Clause::HandOut),
         (Fault::KeyDropped, Clause::Ended),
         (Fault::EndUnmarked, Clause::Ended),
         (Fault::OneSpace, Clause::Spaces),
+        (Fault::AnySpace, Clause::Spaces),
     ];
 
     for (fault, clause) in faults {

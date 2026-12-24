@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite that each adapter of the port passes: a live run's occurrences are numbered in the order recorded, with the start's `started` first, and taken one at a time; a step, and a hand-out, is kept whole only where the store holds the record that its write was made from; a settlement and a timer's firing count once, and a worker's settlement only of an attempt that was handed out; a run that ended keeps nothing that a run goes on from, and refuses every later call; and what is kept in one space is not in another.
+//! The suite that each adapter of the port passes: a live run's occurrences are numbered in the order recorded, with the start's `started` first, and taken one at a time; a step, and a hand-out, is kept whole only where the store holds the record that its write was made from; a settlement and a timer's firing count once, and a worker's settlement only of an attempt that was handed out; the ready read gives the attempts whose ready instant came, in its order and as many as asked for; a run that ended keeps nothing that a run goes on from, and refuses every later call; and what is kept in one space is not in another.
 //!
 //! It walks its runs as a runner does: each started through `KeptRuns`, from the record that the start writes, and each write made by the machine's own steps and records, from the documents and settlements of the runners' fixture and from one document of its own. Its instants are its own, a day apart from one clause to the next, and it reads no clock. Since the store holds every run that an earlier clause left, a clause reads, of what spans runs, the runs that it made alone.
 
@@ -7,18 +7,20 @@ mod attempts;
 mod ended;
 mod held;
 mod made;
+mod ready;
 
 use access::Space;
 use kept_runs::{Keep, KeptRuns};
-use runs::{Occurrence, RunId, Settled};
+use runs::{MaxJobs, Occurrence, RunId, Settled};
 
 use self::attempts::{hand_out, never_handed_out, settled_once};
 use self::ended::ended;
 use self::held::{answers, built, read, same};
 use self::made::{Ended, Made, Walk, raised, taking, unknown_timer};
+use self::ready::{ready, ready_of, refunds, waiting};
 use crate::{
     KeptLiveRuns, KeptTimer, LiveRun, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences,
-    Timers,
+    ReadyAttempts, Timers,
 };
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.
@@ -42,6 +44,8 @@ pub enum Clause {
     SettledOnce,
     /// A worker's settlement of an attempt that was never handed out is refused, and the engine's is recorded; a settlement of an attempt that no step asked for is refused.
     NeverHandedOut,
+    /// The ready read gives, of the kinds asked for, the attempts of live runs that are neither handed out nor ended and whose ready instant came, by their ready instants and then their keys, at most as many as asked for; and the next ready instant.
+    Ready,
     /// A hand-out is kept with its record, and one made from a record other than the store's, or of an attempt that has ended, is refused and keeps nothing.
     HandOut,
     /// A run that ended keeps its record, its attempts' keys and their marks, and nothing that it went on from: every later call of the port is refused, and a later write of `KeptRuns` too.
@@ -63,7 +67,7 @@ pub enum Broken {
 
 /// Holds an adapter of both ports to each clause, in order, and returns why it does not pass at the first clause where it does not.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite starts fourteen runs in `space` and one in `other`, of the thin workflow at an order of 500 cents, of two waits, and of its own document, and steps them, settles their attempts, fires their timers and hands their attempts out.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite starts seventeen runs in `space` and one in `other`, of the thin workflow at an order of 500 cents, of two waits, and of its own document, and steps them, settles their attempts, fires their timers, reads which of their attempts are ready, and hands them out.
 ///
 /// # Errors
 ///
@@ -85,6 +89,7 @@ pub async fn suite<A: KeptRuns + KeptLiveRuns>(
     moved(adapter, space, &made).await?;
     settled_once(adapter, space, &made).await?;
     never_handed_out(adapter, space, &made).await?;
+    ready(adapter, space, &made).await?;
     hand_out(adapter, space, &made).await?;
     ended(adapter, space, &made).await?;
     spaces(adapter, space, other, &made).await
@@ -199,12 +204,21 @@ async fn empty(adapter: &impl KeptLiveRuns, space: &Space, made: &Made) -> Resul
         read(adapter.occurrences(space, &ghost.run).await, clause)?,
         read(adapter.timers(made.at(1000, 0)).await, clause)?,
         read(adapter.attempt(space, &key).await, clause)?,
+        read(
+            adapter
+                .ready_attempts(space, &refunds(clause)?, made.at(1000, 0), MaxJobs::MOST)
+                .await,
+            clause,
+        )?,
     );
-    same(
-        &read_all,
-        &(Vec::new(), Occurrences::default(), Timers::default(), None),
-        clause,
-    )?;
+    let none = (
+        Vec::new(),
+        Occurrences::default(),
+        Timers::default(),
+        None,
+        ReadyAttempts::default(),
+    );
+    same(&read_all, &none, clause)?;
     let run = ghost.run.clone();
     answers(
         adapter.step(space, &run, &step).await,
@@ -256,6 +270,11 @@ async fn step<A: KeptRuns + KeptLiveRuns>(
     same(
         &kept,
         &thin.kept_attempt("refund", None, Ended::Open),
+        clause,
+    )?;
+    same(
+        &ready_of(adapter, &thin, at, clause).await?,
+        &waiting(&thin, &["refund"], clause)?,
         clause,
     )?;
 
@@ -311,19 +330,19 @@ async fn fired_once<A: KeptRuns + KeptLiveRuns>(
 ) -> Result<(), Broken> {
     let clause = Clause::FiredOnce;
     let mut walk = built(
-        Walk::start(&made.two_waits, space, "fired", made.at(8, 0)),
+        Walk::start(&made.two_waits, space, "fired", made.at(4, 0)),
         clause,
     )?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
-    fires(adapter, &mut walk, "early", made.at(8, 30), clause).await?;
+    fires(adapter, &mut walk, "early", made.at(4, 30), clause).await?;
     for key in [walk.timer("early"), unknown_timer()] {
-        let answer = adapter.record_fired(space, &walk.run, &key, made.at(8, 31));
+        let answer = adapter.record_fired(space, &walk.run, &key, made.at(4, 31));
         answers(answer.await, &Err(NotFired::NotSet), clause)?;
     }
     holds(adapter, &walk, clause).await?;
     let late = built(walk.kept_timer(&walk.timer("late")), clause)?;
-    let came = timers_of(adapter, &walk.run, made.at(8, 30), clause).await?;
+    let came = timers_of(adapter, &walk.run, made.at(4, 30), clause).await?;
     same(
         &came,
         &Timers {
@@ -332,7 +351,7 @@ async fn fired_once<A: KeptRuns + KeptLiveRuns>(
         },
         clause,
     )?;
-    let left = timers_of(adapter, &walk.run, made.at(8, 120), clause).await?;
+    let left = timers_of(adapter, &walk.run, made.at(4, 120), clause).await?;
     same(&left.came, &vec![late], clause)
 }
 
@@ -344,20 +363,20 @@ async fn not_next<A: KeptRuns + KeptLiveRuns>(
 ) -> Result<(), Broken> {
     let clause = Clause::NotNext;
     let mut walk = built(
-        Walk::start(&made.two_waits, space, "not-next", made.at(4, 0)),
+        Walk::start(&made.two_waits, space, "not-next", made.at(5, 0)),
         clause,
     )?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
-    fires(adapter, &mut walk, "early", made.at(4, 30), clause).await?;
-    fires(adapter, &mut walk, "late", made.at(4, 60), clause).await?;
+    fires(adapter, &mut walk, "early", made.at(5, 30), clause).await?;
+    fires(adapter, &mut walk, "late", made.at(5, 60), clause).await?;
     let (next, _) = built(walk.next_step(), clause)?;
     for taken in [1, 3] {
         let wrong = built(taking(&next, taken), clause)?;
         let answer = adapter.step(space, &walk.run, &wrong).await;
         answers(answer, &Err(NotStepped::NotNext), clause)?;
         holds(adapter, &walk, clause).await?;
-        let timers = timers_of(adapter, &walk.run, made.at(4, 120), clause).await?;
+        let timers = timers_of(adapter, &walk.run, made.at(5, 120), clause).await?;
         same(&timers.came, &Vec::new(), clause)?;
     }
     stepped(adapter, &mut walk, clause).await?;
@@ -371,7 +390,7 @@ async fn moved<A: KeptRuns + KeptLiveRuns>(
     made: &Made,
 ) -> Result<(), Broken> {
     let clause = Clause::Moved;
-    let at = made.at(5, 0);
+    let at = made.at(6, 0);
     let mut walk = built(Walk::start(&made.thin, space, "moved", at), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
@@ -381,7 +400,7 @@ async fn moved<A: KeptRuns + KeptLiveRuns>(
     answers(handed, &Ok(()), clause)?;
     walk.handed_out(record);
     let refunded = ("refund", &made.refunded);
-    settles(adapter, &mut walk, refunded, made.at(5, 1), clause).await?;
+    settles(adapter, &mut walk, refunded, made.at(6, 1), clause).await?;
     let settled = made_last(&walk, clause)?;
     stale.recorded(settled.occurrence, settled.at);
     let (below, _) = built(stale.next_step(), clause)?;
@@ -410,7 +429,7 @@ async fn spaces<A: KeptRuns + KeptLiveRuns>(
     made: &Made,
 ) -> Result<(), Broken> {
     let clause = Clause::Spaces;
-    let at = made.at(11, 0);
+    let at = made.at(12, 0);
     let mut here = built(Walk::start(&made.thin, space, "spaces", at), clause)?;
     let there = built(Walk::start(&made.thin, other, "spaces", at), clause)?;
     started(adapter, &here, clause).await?;
@@ -418,6 +437,15 @@ async fn spaces<A: KeptRuns + KeptLiveRuns>(
     stepped(adapter, &mut here, clause).await?;
     holds(adapter, &here, clause).await?;
     holds(adapter, &there, clause).await?;
+    let ready = (
+        ready_of(adapter, &here, at, clause).await?,
+        ready_of(adapter, &there, at, clause).await?,
+    );
+    same(
+        &ready,
+        &(waiting(&here, &["refund"], clause)?, Vec::new()),
+        clause,
+    )?;
     let mut expected = vec![here.live(), there.live()];
     expected.sort_by(|one, other| one.space.cmp(&other.space));
     same(
