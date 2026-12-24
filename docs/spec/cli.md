@@ -65,8 +65,8 @@ A line whose `ok` is `true` holds `result`, and neither `error` nor `fix`. A lin
 
 1. Every line holds `format_version`, a whole number in its plain spelling, with no sign, fraction or exponent. It is `1`.
 2. **A reader ignores a field that it does not know.** A release may add a field to the line, to an event, to `error`, to a next action, to a result or to a description, and adding one never raises the number.
-3. **A reader refuses a line whose `format_version` it does not know,** and reads no other field of it. The number is raised only for a change that a reader of the older one would misread: a field removed or renamed, a field given another type, or a value taken from a set that this page calls closed. A leaf that stays says its version once, in its `ready` event, and a reader that does not know it reads none of the leaf's events.
-4. The reasons may grow. A reader that meets a reason that it does not know still has the `code`, the `fix` and the exit class. The seven codes, the eight exit classes and the two values of `answers` are closed.
+3. **A reader refuses a line whose `format_version` it does not know,** and reads no other field of it. The number is raised only for a change that a reader of the older one would misread: a field removed or renamed, a field given another type, or a value taken from a set that this page calls closed, or added to one. A leaf that stays says its version once, in its `ready` event, and a reader that does not know it reads none of the leaf's events.
+4. The reasons may grow. A reader that meets a reason that it does not know still has the `code`, the `fix`, the exit class and, where the line holds it, `answers`. The seven codes, the eight exit classes and the two values of `answers` are closed.
 
 So the line changes as a protocol does, by adding alone ([versions](versions.md) §2), and the versions page lists it with what else carries a version (§1).
 
