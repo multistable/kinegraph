@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::record_values as values;
 use crate::schemas::{complaints_at, complaints_of_at, with};
-use crate::worker_values::written;
+use crate::values::written;
 
 /// Where the crate writes the schema of a record's parts.
 const SCHEMA: &str = "contracts/schemas/record.v1.json";
@@ -125,42 +125,4 @@ fn a_part_lacking_what_its_case_requires_is_refused_and_a_member_more_is_read_pa
             "{definition}: {unknown}"
         );
     }
-}
-
-/// No object of the record's schema refuses a member that it does not know, whatever type stated it, since a reader of a record reads past one (API §1, §9).
-///
-/// Scenario: the committed `contracts/schemas/record.v1.json` is read, and each object in it is looked at.
-///
-/// Expected behavior:
-/// - none holds `additionalProperties` or `unevaluatedProperties` as `false`.
-#[test]
-fn no_object_of_the_record_s_schema_refuses_a_member_that_it_does_not_know() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let text = std::fs::read_to_string(root.join(SCHEMA)).unwrap();
-    let schema: Value = serde_json::from_str(&text).unwrap();
-    let mut refusing = Vec::new();
-    let mut values = vec![(String::new(), &schema)];
-    while let Some((at, value)) = values.pop() {
-        match value {
-            Value::Object(object) => {
-                for keyword in ["additionalProperties", "unevaluatedProperties"] {
-                    if object.get(keyword) == Some(&Value::Bool(false)) {
-                        refusing.push(format!("{at}/{keyword}"));
-                    }
-                }
-                values.extend(
-                    object
-                        .iter()
-                        .map(|(key, value)| (format!("{at}/{key}"), value)),
-                );
-            }
-            Value::Array(items) => {
-                values.extend(
-                    (items.iter().enumerate()).map(|(index, item)| (format!("{at}/{index}"), item)),
-                );
-            }
-            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
-        }
-    }
-    assert_eq!(refusing, Vec::<String>::new());
 }

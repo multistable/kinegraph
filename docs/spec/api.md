@@ -77,6 +77,8 @@ A problem holds no sentence that is written for the one refusal. What differs fr
 | `transient` | may make the same request again |
 | `generic` | met a fault of the server's own |
 
+These classes, and the two values of a reason's `answers` (below), are closed: a reason that a later server adds has one of each (§9).
+
 **The reasons** are one list. `GET /v1/reasons` answers `items`: each item holds `reason`, the reason's name; `status`; `code`, its class; `title`; `details`, the keys of its details as a list; `answers`, who can clear it, `caller` or `server` ([command line](cli.md) §2); and `fix`. `GET /v1/reasons/{reason}` answers one item. A name that is no reason names no route, and the request is judged as any other that names none (§3). A reason's name is lower-case words joined by underscores.
 
 | Reason | Status | Class | Answers | A request is refused so where | `details` |
@@ -284,7 +286,7 @@ A client that got no reply, or `unavailable`, cannot tell whether its request wa
 
 The address says the version, `/v1`, and a request carries no other. The worker's and the provider's calls carry `protocol`, which is their pages' own.
 
-From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a member of a reply, a reason, a rule of a finding, a name of an event in a stream. A client reads past a member that it does not know, takes a reason that it does not know by its class, takes a finding whose rule it does not know by its `at` and its `message`, and ignores an event of a stream whose name it does not know. Before that release, anything of it may change. The [versions](versions.md) page says what every other version promises.
+From the first release on, `/v1` changes by adding alone: a call, a member that a body may leave out, a word that a member of a body may take, a member of a reply, a reason, a rule of a finding, a name of an event in a stream, an edition, and a word of any other set in a reply that its page does not call closed (versions §2). A client reads past a member that it does not know, takes a reason that it does not know by its class, takes a finding whose rule it does not know by its `at` and its `message`, ignores an event of a stream whose name it does not know, shows an edition that it does not know and decides nothing by it, and takes any other word that it does not know as versions §2 and the set's page say. Before that release, anything of it may change. The [versions](versions.md) page says what every other version promises.
 
 ## 10. Laws
 

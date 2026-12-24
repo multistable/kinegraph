@@ -4,11 +4,12 @@
 use std::num::NonZeroU32;
 
 use kinegraph_output::{
-    Answers, Code, Line, LineReason, Named, NextAction, NoFile, ProblemRead, ProgramReason,
-    ProgramRefusal, Ran, Reason, Refused, Said, ServerAsked, Source, SpaceAsked, Unmade,
+    Answers, Code, Line, LineReason, Named, NoFile, ProblemRead, ProgramReason, ProgramRefusal,
+    Ran, Reason, Refused, Said, ServerAsked, Source, SpaceAsked, Unmade,
 };
 use serde_json::{Map, Value, json};
 
+use crate::line::aids::{describe, keys};
 use crate::line::refusals::every_refusal;
 use crate::problems::{NOT_YET, written as problem};
 use crate::schemas::{complaints_at, with};
@@ -19,14 +20,6 @@ const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 
 /// Where the crate writes the schema of the line.
 const SCHEMA: &str = "contracts/schemas/line.v1.json";
-
-/// Returns the next action that describes the program.
-fn describe() -> NextAction {
-    NextAction {
-        command: "kinegraph describe".to_owned(),
-        description: "Describe the program: its version, and every leaf of its tree.".to_owned(),
-    }
-}
 
 /// Returns a result's line with every field that a result can hold.
 fn every_result_field() -> Line {
@@ -74,13 +67,6 @@ fn every_refusal_field() -> Line {
         value: "team-a".parse().unwrap(),
         source: Named::Option,
     })
-}
-
-/// Returns the keys of an object, in their order.
-fn keys(value: &Value) -> Vec<String> {
-    value
-        .as_object()
-        .map_or_else(Vec::new, |object| object.keys().cloned().collect())
 }
 
 /// Returns the names of the fields that the table of `page` whose header opens with `header` lists, in its order, or none where it has no such table.

@@ -151,7 +151,7 @@ fn a_revision_is_asked_by_its_digest_and_answered_whole() {
 /// Expected behavior:
 /// - each text is the expected one, its members in the order written here;
 /// - each is `stage`, the stage's name, and `reasons`, one item with `reason`, its name in deployments §8, and `workflows`;
-/// - beside them, `manifest_unasked` writes `kind`, `manifest_refused` `kind` and `finding`, `document_refused` `finding`, and the finding its `at` and its `message`;
+/// - beside them, `manifest_unasked` writes `kind`, `manifest_refused` `kind` and `finding`, `document_refused` `finding`, and the finding its `at`, its `rule` and its `message`;
 /// - the two with what they leave out write an empty `workflows`, and no `kind`.
 #[test]
 fn a_refusal_writes_its_stage_and_each_reason_as_the_page_names_them() {
