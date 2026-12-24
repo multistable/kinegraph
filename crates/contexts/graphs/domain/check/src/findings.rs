@@ -5,6 +5,7 @@
 //! §7, 1; manifest §7, 1).
 
 use graphs::{Finding, Name, Rule};
+use number::{Whole, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -54,6 +55,29 @@ pub(crate) enum Object {
     Example,
 }
 
+/// A format that states its version, which is `1`, by one field (document §1, manifest §1, §5).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Format {
+    /// A document, by `kinegraph`.
+    Document,
+    /// A lock file, by `lock`.
+    LockFile,
+    /// An effect's manifest, by `manifest`.
+    EffectManifest,
+}
+
+impl Format {
+    /// Returns the field that states the version, the object that states it, and the noun by
+    /// which a finding names it.
+    fn stated(self) -> (&'static str, Object, &'static str) {
+        match self {
+            Self::Document => ("kinegraph", Object::Document, "document"),
+            Self::LockFile => ("lock", Object::LockFile, "lock file"),
+            Self::EffectManifest => ("manifest", Object::Effect, "manifest"),
+        }
+    }
+}
+
 impl Object {
     /// Returns the object's name, as a sentence opens with it.
     fn named(self) -> String {
@@ -74,6 +98,13 @@ impl Object {
             Self::Example => "An example".to_owned(),
         }
     }
+}
+
+/// Returns the rule and the sentence of the finding of a name of the node `id`, which the
+/// document does not hold: at an edge's end (document §7, 3), and where a read names it.
+pub(crate) fn no_node(id: &str) -> (Rule, String) {
+    let message = format!("The document holds no node {}.", Value::from(id));
+    (Rule::UnknownReference, message)
 }
 
 impl Findings {
@@ -167,6 +198,20 @@ impl Findings {
             let message = format!("{named} states {quoted}, and this one does not.");
             self.add(at.clone(), Rule::FieldNotStated, message)
         })
+    }
+
+    /// Adds a finding at `object`, at `at`, where it does not state the version of its `format`,
+    /// and at the version where it states one that is not `1`, read as the whole number that
+    /// it is (types §2.6).
+    pub(crate) fn version(&mut self, at: &Pointer, object: &Map<String, Value>, format: Format) {
+        let (key, what, noun) = format.stated();
+        let Ok(version) = self.required(at, object, what, key) else {
+            return;
+        };
+        if version.as_number().and_then(whole_number) != Some(Whole::Unsigned(1)) {
+            let message = format!("This format is at version 1, and the {noun} states another.");
+            self.add(at.key(key), Rule::WrongFormatVersion, message);
+        }
     }
 
     /// Returns `value` as text; refused, with a finding, where it is none.

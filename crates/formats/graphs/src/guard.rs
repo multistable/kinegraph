@@ -9,7 +9,7 @@ use serde_json::Number;
 
 use crate::{Expression, Literal};
 
-/// A node's, an edge's or a case's guard (document §4).
+/// A node's, an edge's or a message edge's guard (document §4). A case's guard stands under `with`, as a value.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum Guard {
