@@ -2,7 +2,7 @@
 
 Signed off by the maintainer on 2026-12-19: "I approved, the design system looks great".
 
-The sign-off covers the canvas as drawn: `canvas.json`, its eighteen boards (`S00-Overview` to `S13-Words` draw the system, and `S14-RunLight` to `S17-ListDark` are specimens), and the stylesheet that they link, `ds/kinegraph/kinegraph.css`. Every file is kept here byte for byte as signed off.
+The sign-off covers the canvas as drawn: `canvas.json`, its eighteen boards (`S00-Overview` to `S13-Words` draw the system, and `S14-RunLight` to `S17-ListDark` are specimens), and the stylesheet that they link, `ds/kinegraph/kinegraph.css`. Every file is kept here byte for byte as signed off, but `S13-Words`, changed since on the maintainer's word, as "Changed since the sign-off" says.
 
 ## The 11 departures
 
@@ -38,3 +38,7 @@ The Overview board (`S00-Overview`) says that the design rules go into `rules/<a
 The boards `S01-Rules` and `S05-Motion` name one held read, answered within 60 s, as the way a run page keeps up with its record, and `S01-Rules` gives a run's read as the one read that waits for change. Both are older than the stream of a run's updates, and are kept as signed off: [DS-MOTION-002](../../foundations/motion.md) and [DS-COND-004](../../patterns/conditions.md) state the rules as they stand. The maintainer's word on keeping both, on 2026-12-20: "approved".
 
 The board `S13-Words` gives "a reader that keeps up with a run" as words of API §6. The page holds them only where it says why there is a stream. The board is of the same age, and is kept as signed off.
+
+## Changed since the sign-off
+
+The board `S13-Words` listed `if_else` among the kinds, and kinegraph carries no kind of that name ([kinds](../../../../docs/spec/kinds.md) §1). `if_else` is taken off that row, and nothing else of the board is changed. The maintainer's word on taking it off, on 2026-12-24: "I agree".
