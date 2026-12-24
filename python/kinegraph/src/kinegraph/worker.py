@@ -29,8 +29,8 @@ Laws:
   and nothing else of the job, and says a violation without its place (security §4);
 - a stopped worker takes nothing more, cancels the work of its attempts and settles nothing: the
   engine ends them as lost or timed out, and the node's `retry` tries them again (worker §4); it
-  says so of every attempt that it took, whether or not the attempt's task had begun, and a stop
-  runs no step of a handler.
+  says so of every attempt that it was handed, whether or not the attempt's task had begun, and
+  a stop runs no step of a handler.
 
 This build leaves out a beat while a settlement is asked again, in both libraries: a `settle`
 refused for more than 90 seconds loses its attempt, against worker §4.

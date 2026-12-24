@@ -89,7 +89,7 @@ What the worker page says of an attempt (§4) is kept by Temporal's own limits:
 | an attempt is handed out | Temporal records that a worker started the activity |
 | a worker beats at least every 30 seconds, and an attempt with no beat for 90 seconds is lost | the worker's library sends the activity's heartbeat. Temporal ends an activity with none for 90 seconds, and the runner settles the attempt as `attempt.lost` |
 | an attempt ends by its deadline | Temporal ends an activity that has run for the attempt's `timeout_seconds` (worker §4), and the runner settles the attempt as `attempt.timed_out` |
-| an attempt that no worker takes waits that long | Temporal ends an activity that no worker started in the attempt's `timeout_seconds` (worker §4), and the runner settles the attempt as `attempt.no_worker` |
+| an attempt that no worker is handed waits that long | Temporal ends an activity that no worker started in the attempt's `timeout_seconds` (worker §4), and the runner settles the attempt as `attempt.no_worker` |
 | a cancelled attempt is told `stop` at its next beat | the worker is told at its next heartbeat that the activity is cancelled |
 
 **What a worker gives back.** The activity's result is the `result` of a `settle` (worker §3). A failure is an application failure of Temporal's: its type is the error's `type`, its message the `message`, and its one detail the `details`; it is marked as not to be tried again where `retryable` is false, and its delay before a next try is `retry_after_seconds`.
