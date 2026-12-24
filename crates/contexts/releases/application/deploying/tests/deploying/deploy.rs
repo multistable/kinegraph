@@ -13,7 +13,8 @@ use graphs::{Digest, WorkflowName};
 use kept_deployments::{Deployment, KeptDeployments, LiveKept, NotKept, NotRead};
 use kinegraph_deploying::{NotDeployed, revision};
 use releases::{
-    Change, Deploy, DeployReply, Refusal, RevisionBody, RevisionReply, StatedWorkflow, Workflow,
+    Change, Deploy, DeployReply, GivenReason, Refusal, RevisionBody, RevisionReply, StatedWorkflow,
+    Workflow,
 };
 use serde_json::{Value, json};
 
@@ -316,6 +317,45 @@ impl KeptDeployments for Racing {
             deploy(&self.inner, space, std::slice::from_ref(&self.other));
         }
         self.inner.keep(space, deployment)
+    }
+}
+
+/// A workflow stated by a digest that names no revision kept for it is refused at `given` as `digest_unknown`, and nothing is kept: a text that is no digest, a digest that names nothing kept, and one that names a revision kept for another workflow.
+///
+/// Scenario: in `shop`, where a revision of `refunds` is live, three deployments each state `orders` alone: by `not a digest`, by a digest written as deployments §1 writes one that nothing keeps, and by the digest of `refunds`' revision.
+///
+/// Expected behavior:
+/// - each is refused at `given` with `digest_unknown` of `orders`, and nothing else;
+/// - what is live after each is as it was before them.
+#[test]
+fn a_digest_that_names_no_revision_of_its_workflow_is_digest_unknown() {
+    let adapter = Keeping::default();
+    let refunds = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
+    deploy(&adapter, &shop(), std::slice::from_ref(&refunds));
+    let before = live(&adapter);
+    let nothing = named(&document("orders", &json!(9)), &[]);
+    let stated_by = |revision: &str| {
+        body(
+            vec![StatedWorkflow::Revision {
+                name: WorkflowName::written("orders").unwrap(),
+                revision: revision.to_owned(),
+            }],
+            &[],
+        )
+    };
+    let unknown = Err(NotDeployed::Refused(Refusal::Given {
+        reasons: vec![GivenReason::DigestUnknown {
+            workflows: vec![WorkflowName::written("orders").unwrap()],
+        }],
+    }));
+
+    for revision in ["not a digest", nothing.as_str(), refunds.digest.as_str()] {
+        assert_eq!(
+            deployed(&adapter, &stated_by(revision)),
+            unknown,
+            "{revision}"
+        );
+        assert_eq!(live(&adapter), before, "{revision}");
     }
 }
 
