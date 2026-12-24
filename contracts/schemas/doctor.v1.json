@@ -50,14 +50,23 @@
       "type": "object",
       "properties": {
         "id": {
-          "$ref": "#/$defs/CheckId",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckId"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "Which check."
         }
       },
       "required": [
         "id"
       ],
-      "oneOf": [
+      "description": "One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -118,7 +127,15 @@
               "const": "not_run"
             },
             "why": {
-              "$ref": "#/$defs/NotRun",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NotRun"
+                },
+                {
+                  "type": "string",
+                  "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                }
+              ],
               "description": "Why not."
             },
             "found": false,
@@ -131,9 +148,34 @@
             "why"
           ],
           "description": "It was not run."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "not_run"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            },
+            "found": {},
+            "fix": {},
+            "reason": {},
+            "next": {},
+            "why": {}
+          },
+          "required": [
+            "outcome"
+          ],
+          "title": "DoctorCheckLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
-      ],
-      "description": "One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential."
+      ]
     },
     "CheckId": {
       "oneOf": [
@@ -222,7 +264,15 @@
     "RoleOrDev": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Role",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Role"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "A role that a credential gives."
         },
         {
@@ -258,13 +308,8 @@
       "description": "A named set of permissions. A credential gives at most one in a space (principals §3)."
     },
     "Dev": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "dev",
-          "description": "`dev`."
-        }
-      ],
+      "type": "string",
+      "const": "dev",
       "description": "The development identity, which has every permission in every space, written `dev`."
     },
     "NextAction": {

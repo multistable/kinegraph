@@ -107,6 +107,35 @@
             "differences"
           ],
           "description": "The start was refused (starts §2), so there is no run and no record. The rehearsal compared nothing."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "stopped": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "ended",
+                  "unanswered",
+                  "refused"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            },
+            "scenario": {
+              "$ref": "#/$defs/ScenarioName"
+            },
+            "differences": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "stopped",
+            "scenario",
+            "differences"
+          ],
+          "title": "RehearsedLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
       ]
     },
@@ -165,11 +194,28 @@
           "description": "The digest of the revision that the run started from (deployments §1)."
         },
         "edition": {
-          "description": "The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`.",
-          "$ref": "#/$defs/Edition"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Edition"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "description": "A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
+          "description": "The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`."
         },
         "written_by": {
-          "$ref": "#/$defs/WrittenBy",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WrittenBy"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "Who wrote the status (record §3)."
         },
         "trigger": {
@@ -313,6 +359,29 @@
             "edition"
           ],
           "description": "The run was asked to stop, and stopped."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "pending",
+                  "running",
+                  "completed",
+                  "failed",
+                  "cancelled"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "title": "RunLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
       ]
     },
@@ -468,7 +537,15 @@
               "description": "The timer's key."
             },
             "name": {
-              "$ref": "#/$defs/TimerName",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TimerName"
+                },
+                {
+                  "type": "string",
+                  "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                }
+              ],
               "description": "The timer's name, which says what it is for."
             },
             "at": {
@@ -485,6 +562,36 @@
             "at"
           ],
           "description": "A timer that a firing set."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "open": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "job",
+                  "timer"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            },
+            "node": {
+              "$ref": "#/$defs/Name"
+            },
+            "tag": {
+              "$ref": "#/$defs/Tag"
+            },
+            "key": {}
+          },
+          "required": [
+            "open",
+            "node",
+            "tag",
+            "key"
+          ],
+          "title": "OpenLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
       ]
     },
@@ -710,6 +817,31 @@
             "ended_at"
           ],
           "description": "It was cancelled, whether it had started or not (foundations §2.4)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "pending",
+                  "running",
+                  "succeeded",
+                  "failed",
+                  "skipped",
+                  "upstream_failed",
+                  "cancelled"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            }
+          },
+          "required": [
+            "phase"
+          ],
+          "title": "FiringLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
       ]
     },
@@ -889,11 +1021,27 @@
               "description": "`/expect/status`."
             },
             "expected": {
-              "$ref": "#/$defs/Status",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Status"
+                },
+                {
+                  "type": "string",
+                  "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                }
+              ],
               "description": "The status that the scenario expects."
             },
             "found": {
-              "$ref": "#/$defs/Status",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Status"
+                },
+                {
+                  "type": "string",
+                  "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                }
+              ],
               "description": "The run's status."
             }
           },
@@ -1005,7 +1153,15 @@
       "type": "object",
       "properties": {
         "step": {
-          "$ref": "#/$defs/StartStep",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StartStep"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "The step that refused the start."
         },
         "violation": {
@@ -1052,7 +1208,15 @@
           "description": "What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."
         },
         "found": {
-          "$ref": "#/$defs/Found",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Found"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."
         }
       },
@@ -1388,6 +1552,37 @@
             "at"
           ],
           "description": "Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, holds details that do not pass, or says of another attempt what the row of its error type does not (scenario §2, errors §5)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "file_refused",
+                  "malformed",
+                  "document_unreadable",
+                  "document_refused",
+                  "trigger_not_named",
+                  "unknown_trigger",
+                  "unknown_node",
+                  "stand_in_not_taken",
+                  "stand_in_of_another_shape",
+                  "unknown_port",
+                  "unknown_edge",
+                  "payload_refused",
+                  "error_refused"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "title": "UnfitLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
       ]
     },

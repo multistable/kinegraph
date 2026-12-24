@@ -41,7 +41,15 @@
           "description": "Each space in which something was deployed, with that role."
         },
         "every_space": {
-          "$ref": "#/$defs/Role",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Role"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "The role that the credential gives in every space."
         }
       },
@@ -91,7 +99,15 @@
           "description": "The space."
         },
         "role": {
-          "$ref": "#/$defs/Role",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Role"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "The role that the credential gives there."
         }
       },
@@ -133,13 +149,8 @@
       "description": "A named set of permissions. A credential gives at most one in a space (principals §3)."
     },
     "Dev": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "dev",
-          "description": "`dev`."
-        }
-      ],
+      "type": "string",
+      "const": "dev",
       "description": "The development identity, which has every permission in every space, written `dev`."
     },
     "DevInSpace": {

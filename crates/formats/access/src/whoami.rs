@@ -145,12 +145,26 @@ impl JsonSchema for RoleOrDev {
     }
 }
 
-/// The development identity, which has every permission in every space, written `dev`.
-#[derive(Serialize, JsonSchema)]
+/// The development identity, which has every permission in every space, written `dev`. Its schema states it as one constant and not as a set of one word: it is the one name of a principal, written where a role is written, which is no role (principals §2.4, API §7), and no page says of it that a later build may add a word, as versions §2 says of a set.
+#[derive(Serialize)]
 enum Dev {
     /// `dev`.
     #[serde(rename = "dev")]
     Dev,
+}
+
+impl JsonSchema for Dev {
+    fn schema_name() -> Cow<'static, str> {
+        Cow::Borrowed("Dev")
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        schemars::json_schema!({
+            "type": "string",
+            "const": "dev",
+            "description": "The development identity, which has every permission in every space, written `dev`.",
+        })
+    }
 }
 
 impl Serialize for Whoami {

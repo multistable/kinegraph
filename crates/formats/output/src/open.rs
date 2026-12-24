@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The line's schema as the contract of a reader in another language: it takes every line that a build of version 1 may write (command line §3).
+//! A published schema of what a server or the program writes, as the contract of a reader in another language: it takes every reply, line and event that a build of its version may write (versions §2).
 //!
-//! A later build of version 1 may add a word to a set that the page does not call closed, and that never raises the version (command line §3 item 3). So every set of words that the line's schema reaches is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are: a set of words is a text, or a whole number never below 0 where its words are numbers, as an edition is, with the words that this build writes as its `examples`; a sum under a tag takes a tag that this build does not know, and still requires its tag; and a sum of cases with no tag, such as a rehearsal's differences, gains the case of one that a later build adds. Both sums keep one rule, [`common`]'s, of what a later case holds of what every case holds. A sum is found by its shape, not by its name, so a set that another formats crate adds is open in the line as soon as the line reaches it. The members that no object of a protocol's files refuses are taken out before, for every such file, by `read_past`. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
+//! A later build may add a word to any set that its page does not call closed, and that never raises the version (versions §2, API §9, command line §3 item 3). So every set of words that a reader reads is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are. A set keeps this build's words where it is stated, so that a writer in any language writes with them alone, and a reader takes a later one beside them:
+//!
+//! - where a reader reads a set of words, a definition or one stated in place, it takes this build's words or a later one: a text, or a whole number never below 0 where the set's words are numbers, as an edition is;
+//! - a sum under a tag keeps its cases and takes a later one, which holds what [`common`] says every case holds, whose tag is a text that none of its cases holds, and which still requires its tag, so that a case of this build that is not in form is still refused.
+//!
+//! A set is what a type states as a set, a `oneOf`, an `anyOf` or an `enum` of words, even of one word, as an edition's is; a constant is what a type states as one `const`, as a line's `format_version`, a sum's tag in each case and the development identity's name are, and is no set. So whether a word may grow is decided where its type is written, and the transform guesses nothing.
+//!
+//! Nothing else is opened. A sum with no tag, such as a rehearsal's differences, stands as its types give it: it has no word that a later build could add, and a case of a new shape in it is a field given another type, which raises the version (command line §3 item 3), so no build of version 1 writes one; and a schema that took one could no longer refuse a case of this build that is not in form, since only a tag tells a later case from such a one. A set or a sum is found by its shape, not by its name, so a set that a formats crate adds is open in each reply that reaches it. What a client, a worker or a provider sends is left as it is, with what it alone reaches, since the build that receives it refuses a word that it does not take (versions §2). The members that no object of a reply refuses are taken out before, for every such file, by `read_past`. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
+
+use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
 
-/// The definitions of the line's schema that the page calls closed, each with the page's sentence. The others that the page calls closed are no set of definitions in the line's schema: `format_version` is one constant (command line §3 item 3); the exit classes are written by no line; a leaf's `effect` (command line §7) stands in a description, which the line's `result` holds as a value of any form; and the code and the `answers` that a reason of this build's table gives it are each one constant, where `reason` holds that reason.
-pub(crate) const CLOSED: [(&str, &str); 2] = [
+/// The definitions of the published schemas that a page calls closed, each with the page's sentence. The others that the pages call closed are no definition of a schema: `format_version` is one constant (command line §3 item 3), and the exit classes are written by no reply, line or event.
+pub(crate) const CLOSED: [(&str, &str); 4] = [
     (
         "Code",
         "The seven codes, the eight exit classes and the two values of `answers` are closed (command line §3 item 4).",
@@ -15,44 +24,194 @@ pub(crate) const CLOSED: [(&str, &str); 2] = [
         "Answers",
         "who can clear the refusal, `caller` or `server`; the set is closed (command line §2).",
     ),
+    (
+        "Class",
+        "These classes, and the two values of a reason's `answers` (below), are closed (API §4).",
+    ),
+    (
+        "Effect",
+        "what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed (command line §7).",
+    ),
 ];
 
-/// Returns the line's schema `text` as the contract of a reader of version 1: every set of words, but those of [`CLOSED`], is opened.
-pub(crate) fn opened(text: &str) -> String {
+/// The description of the case that a sum takes of a later build.
+const LATER_CASE: &str = "Of a case that a later build adds: the members that every case holds.";
+
+/// Returns the schema `text` as the contract of a reader of its version: every set of words that a reader reads, but those of [`CLOSED`], is opened. `sent` names the definitions of what a client, a worker or a provider sends, which stay as they are, with what they alone reach.
+pub(crate) fn opened(text: &str, sent: &[&str]) -> String {
     let Ok(Value::Object(mut schema)) = serde_json::from_str::<Value>(text) else {
         return text.to_owned();
     };
-    let definitions = schema.remove("$defs");
+    let mut definitions = match schema.remove("$defs") {
+        Some(Value::Object(definitions)) => definitions,
+        Some(_) | None => Map::new(),
+    };
     let mut root = Value::Object(schema);
-    open(&mut root);
-    if let (Value::Object(root), Some(Value::Object(mut definitions))) = (&mut root, definitions) {
-        for (name, definition) in &mut definitions {
-            if !CLOSED.iter().any(|(closed, _)| closed == name) {
-                open(definition);
-            }
+    let read = reader_reads(&root, &definitions, sent);
+    let sets = sets(&definitions);
+    open(&mut root, &sets, None);
+    for (name, definition) in &mut definitions {
+        if read.contains(name) && words(definition).is_empty() {
+            open(definition, &sets, Some(name));
         }
+    }
+    if let Value::Object(root) = &mut root
+        && !definitions.is_empty()
+    {
         root.insert("$defs".to_owned(), Value::Object(definitions));
     }
     format!("{root:#}\n")
 }
 
-/// Opens every set of words in `schema`, from the innermost out: a set of words, a sum under a tag and a sum with no tag, each found by its shape.
-fn open(schema: &mut Value) {
+/// Returns the names of the definitions that a reader reads: those that the root reaches, and those that stand alone, which no schema of the file refers to, each with what it reaches; but none of `sent`, and nothing that only they reach.
+fn reader_reads(root: &Value, definitions: &Map<String, Value>, sent: &[&str]) -> BTreeSet<String> {
+    let mut referred = BTreeSet::new();
+    let mut next: Vec<&Value> = vec![root];
+    next.extend(definitions.values());
+    while let Some(value) = next.pop() {
+        if let Some(name) = referred_name(value) {
+            referred.insert(name.to_owned());
+        }
+        next.extend(children(value));
+    }
+    let alone = (definitions.iter())
+        .filter(|(name, _)| !referred.contains(name.as_str()) && !sent.contains(&name.as_str()));
+    let mut found: BTreeSet<String> = alone.map(|(name, _)| name.clone()).collect();
+    let mut next: Vec<&Value> = vec![root];
+    next.extend(found.iter().filter_map(|name| definitions.get(name)));
+    while let Some(value) = next.pop() {
+        if let Some(name) = referred_name(value)
+            && !sent.contains(&name)
+            && found.insert(name.to_owned())
+            && let Some(definition) = definitions.get(name)
+        {
+            next.push(definition);
+        }
+        next.extend(children(value));
+    }
+    found
+}
+
+/// Returns the name of the definition that `value` refers to, where it is a reference to one of its file's definitions.
+fn referred_name(value: &Value) -> Option<&str> {
+    (value.get("$ref").and_then(Value::as_str)).and_then(|to| to.strip_prefix("#/$defs/"))
+}
+
+/// Returns the values that `value` holds: an object's members or a list's items.
+fn children(value: &Value) -> Vec<&Value> {
+    match value {
+        Value::Object(object) => object.values().collect(),
+        Value::Array(items) => items.iter().collect(),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Vec::new(),
+    }
+}
+
+/// Returns each definition that is a set of words, but those of [`CLOSED`], by its name, with the later word that a reader takes beside it.
+fn sets(definitions: &Map<String, Value>) -> Map<String, Value> {
+    let open = (definitions.iter())
+        .filter(|(name, _)| !CLOSED.iter().any(|(closed, _)| closed == name))
+        .filter_map(|(name, definition)| {
+            let words = words(definition);
+            (!words.is_empty()).then(|| (name.clone(), later_word(&words)))
+        });
+    open.collect()
+}
+
+/// Opens every set of words in `schema`, from the innermost out: a reference to a set of `sets`, a set of words stated in place and a sum under a tag, each found by its shape. `named` is the name of the definition that `schema` is, where it is one, which a later case of the sum that it is takes in its title. What a `not` or an `if` states is left as it is: a word or a case there is one that the schema refuses or asks after, not one that a reader reads, and to open it would refuse more.
+fn open(schema: &mut Value, sets: &Map<String, Value>, named: Option<&str>) {
     match schema {
-        Value::Object(object) => object.values_mut().for_each(open),
+        Value::Object(object) => {
+            let read = (object.iter_mut())
+                .filter(|(keyword, _)| !matches!(keyword.as_str(), "not" | "if"));
+            read.for_each(|(_, member)| open(member, sets, None));
+        }
         Value::Array(items) => {
-            items.iter_mut().for_each(open);
+            for item in items.iter_mut() {
+                open(item, sets, None);
+            }
             return;
         }
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => return,
     }
-    if !words(schema).is_empty() {
-        *schema = open_words(schema);
+    let later = referred_name(schema)
+        .and_then(|name| sets.get(name))
+        .cloned();
+    let stated = words(schema);
+    if let Some(later) = later {
+        *schema = or_later(schema, &later);
+    } else if !stated.is_empty() {
+        *schema = or_later(schema, &later_word(&stated));
     } else if let Some(tag) = tag(schema) {
-        *schema = open_tag(schema, &tag);
-    } else if is_sum(schema) {
-        open_sum(schema);
+        add_later_case(schema, &tag, named);
     }
+}
+
+/// Returns `set`, a set of words or a reference to one, as this build's words or `later`, with the set's description, where it has one, said of both.
+fn or_later(set: &Value, later: &Value) -> Value {
+    let mut set = set.clone();
+    let said = set
+        .as_object_mut()
+        .and_then(|set| set.remove("description"));
+    let mut open = Map::new();
+    open.insert("anyOf".to_owned(), json!([set, later]));
+    if let Some(said) = said {
+        open.insert("description".to_owned(), said);
+    }
+    Value::Object(open)
+}
+
+/// Returns the later word of a set whose words are `words`: a text, or a whole number never below 0 where its words are numbers, since that is the form of its words and a later build may add any whole number.
+fn later_word(words: &[(Value, Option<String>)]) -> Value {
+    if words.iter().all(|(word, _)| word.is_u64()) {
+        json!({
+            "type": "integer",
+            "minimum": 0,
+            "description": "A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2).",
+        })
+    } else {
+        json!({
+            "type": "string",
+            "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2).",
+        })
+    }
+}
+
+/// Adds to a sum under `tag` the case of one that a later build adds, an object that holds what [`common`] says every case holds, whose tag is a text that none of the cases holds, and which requires the tag. The cases become an `anyOf`, as a later case is told from the others by its tag alone. A sum that is a definition `named` gives its later case the title of the name and `Later`, by which a model in another language names the case, as it names the others by theirs; a sum stated in place gives none.
+fn add_later_case(schema: &mut Value, tag: &str, named: Option<&str>) {
+    let Value::Object(object) = schema else {
+        return;
+    };
+    let Some(Value::Array(cases)) = object.remove("oneOf").or_else(|| object.remove("anyOf"))
+    else {
+        return;
+    };
+    let (mut properties, mut needed) = common(&cases);
+    let known: Vec<Value> = (cases.iter())
+        .filter_map(|case| case.pointer(&format!("/properties/{tag}/const")).cloned())
+        .collect();
+    properties.insert(
+        tag.to_owned(),
+        json!({
+            "type": "string",
+            "not": {"enum": known},
+            "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2).",
+        }),
+    );
+    let tag = json!(tag);
+    if !needed.contains(&tag) {
+        needed.push(tag);
+    }
+    let mut later = Map::new();
+    later.insert("type".to_owned(), json!("object"));
+    later.insert("properties".to_owned(), Value::Object(properties));
+    later.insert("required".to_owned(), Value::Array(needed));
+    if let Some(named) = named {
+        later.insert("title".to_owned(), json!(format!("{named}Later")));
+    }
+    later.insert("description".to_owned(), json!(LATER_CASE));
+    let mut all = cases;
+    all.push(Value::Object(later));
+    object.insert("anyOf".to_owned(), Value::Array(all));
 }
 
 /// Returns the cases of `schema`: its `oneOf`, or its `anyOf`, where it has one.
@@ -88,36 +247,6 @@ fn stated_words(schema: &Value) -> Vec<(Value, Option<String>)> {
         .map_or_default(|words| words.iter().map(|one| (one.clone(), None)).collect())
 }
 
-/// Returns a set of words as a text, or as a whole number where its words are numbers, never below 0, since that is the form of the set's words and a later build may add any whole number, with its words as `examples` and each word's sense in its description, which names the word once: before its sense, where the sense does not open with it already.
-fn open_words(schema: &Value) -> Value {
-    let words = words(schema);
-    let senses: Vec<String> = words
-        .iter()
-        .map(|(word, said)| {
-            let named = word
-                .as_str()
-                .map_or_else(|| format!("`{word}`"), |word| format!("`{word}`"));
-            match said {
-                Some(said) if said.starts_with(&named) => said.clone(),
-                Some(said) => format!("{named}: {said}"),
-                None => named,
-            }
-        })
-        .collect();
-    let opening = schema.get("description").and_then(Value::as_str);
-    let description = format!(
-        "{}The words that this build writes, of a set that a later build may add to: {}",
-        opening.map_or_else(String::new, |opening| format!("{opening} ")),
-        senses.join(" ")
-    );
-    let examples: Vec<&Value> = words.iter().map(|(word, _)| word).collect();
-    if words.iter().all(|(word, _)| word.is_u64()) {
-        json!({"type": "integer", "minimum": 0, "description": description, "examples": examples})
-    } else {
-        json!({"type": "string", "description": description, "examples": examples})
-    }
-}
-
 /// Returns the members that every case of `schema` states as one constant, each with the constants that the cases give it.
 fn constants(schema: &Value) -> Vec<(String, Vec<Value>)> {
     let Some(cases) = cases(schema) else {
@@ -137,7 +266,7 @@ fn constants(schema: &Value) -> Vec<(String, Vec<Value>)> {
         .collect()
 }
 
-/// Returns the tag of a sum under a tag: the one member that every case states as one text, a word of its own in each case. A sum whose cases state a member as a constant of another form, as a line's `ok` is `true` or `false`, has no tag, and is no open sum.
+/// Returns the tag of a sum under a tag: the one member that every case states as one text, a word of its own in each case. A sum whose cases state a member as a constant of another form, as a line's `ok` is `true` or `false`, has no tag, and stays as it is.
 fn tag(schema: &Value) -> Option<String> {
     let texts: Vec<String> = constants(schema)
         .into_iter()
@@ -148,88 +277,6 @@ fn tag(schema: &Value) -> Option<String> {
         [tag] => Some(tag.clone()),
         [] | [_, _, ..] => None,
     }
-}
-
-/// Returns whether `schema` is a sum of cases with no tag: two cases or more, each an object that states its members, and no member that every case states as a constant.
-fn is_sum(schema: &Value) -> bool {
-    let objects = cases(schema).is_some_and(|cases| {
-        cases.len() > 1
-            && cases
-                .iter()
-                .all(|case| case.get("properties").is_some_and(Value::is_object))
-    });
-    objects && constants(schema).is_empty()
-}
-
-/// Returns a sum under `tag` as one object whose `tag` is a text, with the members that the object states beside its cases and what [`common`] says every case holds, which requires the tag where every case requires it: each case that this build knows is stated where `tag` holds its word, and a word that it does not know takes any other members.
-fn open_tag(schema: &Value, tag: &str) -> Value {
-    let mut known = Vec::new();
-    let mut stated = Vec::new();
-    for case in cases(schema).into_iter().flatten() {
-        let Some(word) =
-            (case.pointer(&format!("/properties/{tag}/const"))).and_then(Value::as_str)
-        else {
-            continue;
-        };
-        let mut then = case.clone();
-        if let Some(Value::Object(properties)) = then.get_mut("properties") {
-            properties.remove(tag);
-        }
-        if let Value::Object(object) = &mut then {
-            object.remove("type");
-        }
-        let said = case.get("description").and_then(Value::as_str);
-        known.push(json!({"const": word, "description": said}));
-        stated.push(json!({
-            "if": {"properties": {tag: {"const": word}}, "required": [tag]},
-            "then": then,
-        }));
-    }
-    let words = open_words(&json!({"oneOf": known}));
-    let (held, needed) =
-        cases(schema).map_or_else(|| (Map::new(), Vec::new()), |cases| common(cases));
-    let mut open = schema.as_object().cloned().unwrap_or_default();
-    open.remove("oneOf");
-    open.remove("anyOf");
-    open.insert("type".to_owned(), json!("object"));
-    let properties = open.entry("properties").or_insert_with(|| json!({}));
-    if let Value::Object(properties) = properties {
-        for (name, member) in held {
-            properties.entry(name).or_insert(member);
-        }
-        properties.insert(tag.to_owned(), words);
-    }
-    let required = open.entry("required").or_insert_with(|| json!([]));
-    if let Value::Array(required) = required {
-        for name in needed {
-            if !required.contains(&name) {
-                required.push(name);
-            }
-        }
-    }
-    open.insert("allOf".to_owned(), Value::Array(stated));
-    Value::Object(open)
-}
-
-/// Adds to a sum of cases with no tag the case of one that a later build adds, an object that holds what [`common`] says every case holds. The cases become an `anyOf`, since a value of a known case passes the added one too.
-fn open_sum(schema: &mut Value) {
-    let Value::Object(object) = schema else {
-        return;
-    };
-    let Some(Value::Array(cases)) = object.remove("oneOf").or_else(|| object.remove("anyOf"))
-    else {
-        return;
-    };
-    let (properties, needed) = common(&cases);
-    let later = json!({
-        "type": "object",
-        "description": "Of a case that a later build of version 1 adds: the members that every case holds.",
-        "properties": properties,
-        "required": needed,
-    });
-    let mut all = cases;
-    all.push(later);
-    object.insert("anyOf".to_owned(), Value::Array(all));
 }
 
 /// Returns what every one of `cases` holds, which a case that a later build adds holds too: each member that every case states, with its form, the keywords of it that every case states alike, or as any value where they agree on none; and the members that every case requires. A member's description is no part of its form, and nor is how many items a list holds (`minItems`, `maxItems`): a later case is not held to a count that only the known cases share. A count that a page states of every case is stated on the type itself, as a deployment refusal's `reasons` is.
@@ -282,9 +329,107 @@ fn common(cases: &[Value]) -> (Map<String, Value>, Vec<Value>) {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Map, Value, json};
 
-    use super::words;
+    use super::{LATER_CASE, later_word, opened, words};
+    use crate::generated::replies;
+
+    /// Returns the two later words: a text's and a whole number's.
+    fn later_words() -> [Value; 2] {
+        [
+            later_word(&[(json!("word"), None)]),
+            later_word(&[(json!(1), None)]),
+        ]
+    }
+
+    /// Returns whether `schema` is a sum's later case.
+    fn is_later_case(schema: &Value) -> bool {
+        schema.get("description") == Some(&json!(LATER_CASE))
+    }
+
+    /// Returns `schema` with its opening undone: each set of words that a reader reads as this build's words alone, with the description that the opening said of both, and each sum without its later case.
+    fn undone(schema: &Value) -> Value {
+        match schema {
+            Value::Array(items) => Value::Array(items.iter().map(undone).collect()),
+            Value::Object(object) => {
+                let mut object: Map<String, Value> = (object.iter())
+                    .map(|(keyword, member)| (keyword.clone(), undone(member)))
+                    .collect();
+                let cases = object.get("anyOf").and_then(Value::as_array);
+                let set = cases.and_then(|cases| match cases.as_slice() {
+                    [Value::Object(set), later] if later_words().contains(later) => {
+                        Some(set.clone())
+                    }
+                    _ => None,
+                });
+                if let Some(mut set) = set {
+                    object.remove("anyOf");
+                    set.extend(object);
+                    return Value::Object(set);
+                }
+                if let Some(Value::Array(cases)) = object.get_mut("anyOf")
+                    && cases.last().is_some_and(is_later_case)
+                {
+                    cases.pop();
+                }
+                Value::Object(object)
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => schema.clone(),
+        }
+    }
+
+    /// Returns `schema` with the cases of each sum written as an `anyOf`, as the opening writes those of a sum that takes a later case.
+    fn as_any_of(schema: &Value) -> Value {
+        match schema {
+            Value::Array(items) => Value::Array(items.iter().map(as_any_of).collect()),
+            Value::Object(object) => Value::Object(
+                (object.iter())
+                    .map(|(keyword, member)| {
+                        let keyword = if keyword == "oneOf" { "anyOf" } else { keyword };
+                        (keyword.to_owned(), as_any_of(member))
+                    })
+                    .collect(),
+            ),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => schema.clone(),
+        }
+    }
+
+    /// Returns how many later words and later cases `schema` holds.
+    fn laters(schema: &Value) -> usize {
+        let here = usize::from(later_words().contains(schema) || is_later_case(schema));
+        let inside: usize = match schema {
+            Value::Array(items) => items.iter().map(laters).sum(),
+            Value::Object(object) => object.values().map(laters).sum(),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => 0,
+        };
+        here + inside
+    }
+
+    /// Each file of a reply, a line or an event is, once its opening is undone, the schema that its types give: the opening adds a later word beside each set of words that a reader reads and a later case to each sum, and changes nothing else.
+    ///
+    /// Scenario: the schema that its types give each file of a reply, a line or an event is opened as the generator opens it; then the opening is undone, each set's later word and each sum's later case taken out.
+    ///
+    /// Expected behavior:
+    /// - each file is the schema that its types give, the cases of a sum written as an `anyOf` in both;
+    /// - each file holds a later word or a later case, but `reasons.v1.json` and `results.v1.json`, which hold no set that a reader reads but closed ones.
+    #[test]
+    fn a_reply_s_file_with_its_opening_undone_is_the_schema_that_its_types_give() {
+        for reply in replies() {
+            let given: Value = serde_json::from_str(&reply.schema).unwrap();
+            let open: Value = serde_json::from_str(&opened(&reply.schema, reply.sent)).unwrap();
+            let none = ["reasons.v1.json", "results.v1.json"]
+                .iter()
+                .any(|file| reply.path.ends_with(file));
+
+            assert_eq!(
+                as_any_of(&undone(&open)),
+                as_any_of(&given),
+                "{}",
+                reply.path
+            );
+            assert_eq!(laters(&open) == 0, none, "{}", reply.path);
+        }
+    }
 
     /// A set gives its words where they are all texts or all whole numbers, and none where it mixes both, so that it stays closed.
     ///

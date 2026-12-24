@@ -52,7 +52,7 @@ pub struct InvalidArgument {
     pub argument: String,
     /// What it is to be, as a phrase.
     pub expected: String,
-    /// Where it takes one of a closed set: the members of the set.
+    /// Where the argument takes one of the words that the leaf's description lists for it: those words.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub valid: Option<Vec<String>>,
 }

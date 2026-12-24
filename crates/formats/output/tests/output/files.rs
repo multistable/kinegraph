@@ -69,13 +69,13 @@ fn every_committed_file_is_what_its_type_says() {
             "contracts/schemas/describe.v1.json",
             "contracts/schemas/doctor.v1.json",
             "contracts/schemas/document.v1.json",
-            "contracts/schemas/manifest.v1.json",
             "contracts/schemas/leaf.v1.json",
             "contracts/schemas/line.v1.json",
             "contracts/schemas/lock.v1.json",
+            "contracts/schemas/manifest.v1.json",
             "contracts/schemas/problem.v1.json",
-            "contracts/schemas/reasons.v1.json",
             "contracts/schemas/read.v1.json",
+            "contracts/schemas/reasons.v1.json",
             "contracts/schemas/record.v1.json",
             "contracts/schemas/rehearsal.v1.json",
             "contracts/schemas/results.v1.json",
@@ -223,7 +223,7 @@ fn a_scenario_is_read_against_the_schema_that_its_file_states() {
     assert_eq!(scenario_schema(), committed);
 }
 
-/// What a closed set's cases take of each other's members: the pointer of each `oneOf` judged, with each case, by its pointer, and each member that the case takes though another case holds it and the case does not.
+/// What a set's cases take of each other's members: the pointer of each `oneOf` or `anyOf` judged, with each case, by its pointer, and each member that the case takes though another case holds it and the case does not.
 type Taken = Vec<(Pointer, Vec<(Pointer, String)>)>;
 
 /// Returns the members that `case` holds: those that its `properties` give a schema other than `false`.
@@ -246,12 +246,34 @@ fn refuses(case: &serde_json::Value, member: &str) -> bool {
         || case.get("additionalProperties") == Some(&serde_json::Value::Bool(false))
 }
 
-/// Returns, from `at` down, each `oneOf` that lists at least two cases holding members under different names, by the pointer of the schema that it stands in, with each of its cases that takes a member that another case holds and it does not: the case's pointer and the member.
+/// Returns the cases of the set that `object` states, with the keyword that lists them: those of a `oneOf`, or those of an `anyOf` whose last case is the one that the opening adds for a later build and of which a case refuses a member, that case left out, as it holds only what every case holds. The cases of a protocol's file refuse no member, and are not judged.
+fn known_cases(
+    object: &serde_json::Map<String, serde_json::Value>,
+) -> Option<(&'static str, &[serde_json::Value])> {
+    let later = |case: &serde_json::Value| {
+        (case.get("description").and_then(serde_json::Value::as_str))
+            .is_some_and(|said| said.starts_with("Of a case that a later build adds"))
+    };
+    if let Some(serde_json::Value::Array(cases)) = object.get("oneOf") {
+        return Some(("oneOf", cases));
+    }
+    let cases = object.get("anyOf").and_then(serde_json::Value::as_array)?;
+    let (last, known) = cases.split_last()?;
+    let refusing = (known.iter()).any(|case| {
+        let members = case
+            .get("properties")
+            .and_then(serde_json::Value::as_object);
+        (members.into_iter().flatten()).any(|(member, _)| refuses(case, member))
+    });
+    (later(last) && refusing).then_some(("anyOf", known))
+}
+
+/// Returns, from `at` down, each `oneOf`, and each `anyOf` of a sum that takes a later build's case, that lists at least two cases holding members under different names, by the pointer of the schema that it stands in, with each of its cases that takes a member that another case holds and it does not: the case's pointer and the member.
 fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
     match schema {
         serde_json::Value::Object(object) => {
             let mut found = Vec::new();
-            if let Some(serde_json::Value::Array(cases)) = object.get("oneOf") {
+            if let Some((keyword, cases)) = known_cases(object) {
                 let every: Vec<Vec<&str>> = cases.iter().map(held).collect();
                 let mut holding = every.iter().filter(|own| !own.is_empty());
                 let first = holding.next();
@@ -263,7 +285,7 @@ fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
                             .flatten()
                             .filter(|member| !own.contains(member));
                         for member in others {
-                            let pair = (at.key("oneOf").index(index), (*member).to_owned());
+                            let pair = (at.key(keyword).index(index), (*member).to_owned());
                             if !refuses(case, member) && !takes.contains(&pair) {
                                 takes.push(pair);
                             }
@@ -289,7 +311,7 @@ fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
     }
 }
 
-/// No case of a closed set in a generated schema takes a member that another case holds and it does not: a set written as a `oneOf` of its cases refuses, in each case, every member that another case holds and it does not, as `own_members_only` or `deny_unknown_fields` makes it do. A set written as `anyOf` is not walked.
+/// No case of a set in a generated schema takes a member that another case holds and it does not: a set written as a `oneOf` of its cases, or as the `anyOf` of a sum that takes a later build's case, refuses, in each of this build's cases, every member that another case holds and it does not, as `own_members_only` or `deny_unknown_fields` makes it do. The later case holds only what every case holds, and is not judged; any other `anyOf` is not walked.
 ///
 /// A case holds a member where its `properties` give the member a schema other than `false`: a member given `false` is one that the case refuses, so a set whose cases are already closed is still seen as one whose cases differ. A case refuses a member where its `properties` give it `false`, or where it states `additionalProperties: false`. A case with no `properties` of its own, a `$ref` or an `allOf`, is held to this like any other. A file is a schema where it states `$schema`.
 ///
@@ -334,7 +356,7 @@ fn no_case_of_a_generated_schema_takes_another_case_s_member() {
         .find(|(path, _)| *path == "contracts/schemas/doctor.v1.json")
         .unwrap();
     let mut planted = doctor.clone();
-    let first = "/$defs/DoctorCheck/oneOf/0/properties";
+    let first = "/$defs/DoctorCheck/anyOf/0/properties";
     let properties = planted.pointer_mut(first).unwrap().as_object_mut().unwrap();
     assert_eq!(
         properties.remove("fix"),
@@ -344,7 +366,7 @@ fn no_case_of_a_generated_schema_takes_another_case_s_member() {
         .into_iter()
         .flat_map(|(_, takes)| takes)
         .collect();
-    let case = definition("DoctorCheck").key("oneOf").index(0);
+    let case = definition("DoctorCheck").key("anyOf").index(0);
     assert_eq!(taking, [(case, "fix".to_owned())]);
 }
 

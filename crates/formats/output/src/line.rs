@@ -5,7 +5,6 @@ mod asked;
 mod code;
 mod details;
 mod event;
-mod open;
 mod printed;
 mod program_reason;
 mod read;
@@ -26,7 +25,6 @@ pub use details::{
     UnreachableWhy,
 };
 pub use event::{End, Ended, Event, EventName, Heartbeat, Readied, Ready, ServeReady};
-pub(crate) use open::opened;
 pub use printed::{Line, Unmade};
 pub use program_reason::ProgramReason;
 pub use read::NotALine;
