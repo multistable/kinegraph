@@ -15,7 +15,7 @@ A lower context never calls a higher one: it imports nothing of it. When a highe
 When a lower context seems to need a higher one's answer, one of these holds:
 
 - **The decision belongs to the higher context.** Move it there.
-- **A view needs both.** The command line or the UI puts the view together from each context's API. Neither context composes the other.
+- **A view needs both.** The command line puts the view together from each context's API, and a screen shows what a call answers and puts nothing together (contexts §2). Neither context composes the other.
 - **The answer is the lower context's own, and it needs one fact that a higher context keeps.** The lower context states the fact as a port of its own ([layers](layers.md): a forbidden import earns one). The higher context implements the port in its `infrastructure`, and a host hands the adapter down, as it hands any adapter. So access answers who is asking, and asks its port in which spaces something was deployed. The lower context still imports nothing of the higher one.
 - **The map is wrong.** That is a change of the map, in a pull request of its own, never an exception added for one call.
 

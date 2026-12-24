@@ -30,7 +30,7 @@ access
 `cargo xtask map` holds this block to `contexts` and `strangers` in [`crates/map.toml`](../../crates/map.toml): the order from the top, and which contexts share a line. What the rest of this page says of the map is prose, and a reader holds it.
 
 - **releases sits below runs.** Starting a run by its workflow's name needs the live revision, and so does a call, which finds its callee's live revision when it fires.
-- **So releases shows neither runs nor rehearsals.** A deployment's plan is shown with the results of its scenarios and the runs in flight, and the command line and the UI put that view together from each context's API.
+- **So releases shows neither runs nor rehearsals.** A deployment's plan is shown with the results of its scenarios and the runs in flight. The command line puts the results together: it rehearses a folder before it asks `plan` or `deploy`, and sends them as the deployment's evidence, which releases keeps and does not read. The runs in flight are runs' to give. A screen shows what a call answers, and puts nothing together.
 - **intake learns what to listen for from releases.** A trigger is a node of a graph. intake reads the changes that releases makes live, and keeps one registration for each live trigger.
 - **Two contexts build their model on another's.** runs on graphs, since running a graph is its whole work; and rehearsals on runs, since a rehearsal drives the same machine. Each uses the lower context as the map allows; the page says so because the dependence is more than a call.
 
