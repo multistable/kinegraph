@@ -6,7 +6,7 @@ use std::future::{Future, ready};
 use std::num::NonZeroU32;
 
 use access::Space;
-use graphs::ErrorType;
+use graphs::EngineErrorType;
 use kinegraph_runner::{Case, Driver, Ran, Unfinished};
 use machine::{Seen, apply, judge_start, record_after, record_at_start};
 use runs::record::{Phase, Record, Status};
@@ -85,7 +85,7 @@ impl Machine {
         if self.plant == Plant::Stopped {
             return Err(Unfinished);
         }
-        let graph = graph(case);
+        let graph = case.graph().unwrap();
         let digest: graphs::Digest = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
         let space: Space = "shop".parse().unwrap();
         let at: Instant = "2026-12-23T09:00:00Z".parse().unwrap();
@@ -153,7 +153,7 @@ impl Machine {
             (Plant::Made, Settled::Given(Settlement::Failure(_))) => Settled::Made(
                 Made::new(Failure {
                     error: Error {
-                        error_type: ErrorType("attempt.lost".to_owned()),
+                        error_type: EngineErrorType::AttemptLost.error_type(),
                         message: "No beat came.".to_owned(),
                         details: None,
                     },
@@ -232,14 +232,4 @@ impl Machine {
             commands,
         }
     }
-}
-
-/// Returns the graph that the check makes of `case`'s document, beside a lock file that holds its manifests.
-fn graph(case: &Case) -> check::Graph {
-    let manifests: Vec<Value> = (case.manifests.iter())
-        .map(|manifest| serde_json::from_str(manifest).unwrap())
-        .collect();
-    let lock = serde_json::json!({"lock": 1, "kinds": manifests}).to_string();
-    let lock = check::check_lock_file(&check::parse(&lock, None).unwrap()).unwrap();
-    check::check(&check::parse(case.document, None).unwrap(), &lock).unwrap()
 }

@@ -105,9 +105,7 @@ pub(super) fn records(graph: &Graph, occurrences: &[Occurrence], seen: &Seen) ->
 
 /// Returns the firing of `node` under the root tag in `record`.
 pub(super) fn firing<'r>(record: &'r Record, node: &str) -> &'r Firing {
-    (record.firings.iter())
-        .find(|firing| firing.node.0 == node && firing.tag == root_tag())
-        .unwrap()
+    record.firing(&Name(node.to_owned()), &root_tag()).unwrap()
 }
 
 /// Returns the ports named `names`.
