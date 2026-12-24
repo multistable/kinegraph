@@ -12,7 +12,7 @@ The published language is `formats`, one crate for each context, in the same ord
 
 A lower context never calls a higher one: it imports nothing of it. When a higher context must learn what happened below, it reads it: intake reads the changes that releases makes live, and keeps its registrations from them. Releases does not tell intake.
 
-When a lower context seems to need a higher one's answer, one of these holds:
+When a lower context seems to need a higher one's reply, one of these holds:
 
 - **The decision belongs to the higher context.** Move it there.
 - **A view needs both.** A reader asks each context for its part and lays the replies side by side: a screen computes nothing from them, and the command line composes only where a leaf's row says so (contexts §2, command line §8). Neither context composes the other.
