@@ -79,7 +79,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | event | graphs | **event, of a trigger**: what is delivered to a trigger, and starts a run. graphs says what type it has, and intake delivers it |
 | event | runs | **event, of a process**: what one turn takes: the process's start, a message of its own, one of its timers, or the end of a job or of an approval that it asked for |
 | event | runs | not said of what the machine takes: an **occurrence** |
-| event | the program, on the [API](api.md) page | not said of what a reader that keeps up with a run is told, as in "event stream": an **update**, which a reader asks for, or is sent in a stream. Of a stream, event is the word of its format, for the record, an update or the end that is sent in it (API §6) |
+| event | the program, on the [API](api.md) page | not said of what a reader that keeps up with a run is told, as in "event stream": what is said instead is the API page's (§11) |
 | event | the program, on the [command line](cli.md) page | **event, of a leaf that stays**: one JSON object that such a leaf writes, on a line of its own (command line §1) |
 | failure | runs | the value that an attempt settles with where its work did not succeed: an error, and whether another attempt could help. The attempt is a **failed attempt** |
 | failure | graphs | not said of a document that is not right: the check reports **findings** |
