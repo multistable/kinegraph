@@ -389,9 +389,20 @@
           ],
           "additionalProperties": false,
           "description": "One leaf, by `kinegraph describe <path>`."
+        },
+        {
+          "type": "object",
+          "title": "DescribedLater",
+          "description": "Of a case that a later build adds: what `describe` gives of a name of another kind, under the one key that names that kind (command line §7).",
+          "properties": {
+            "program": false,
+            "leaf": false
+          },
+          "minProperties": 1,
+          "maxProperties": 1
         }
       ],
-      "description": "What `describe` gives: the program, or one leaf, under the name of what it describes."
+      "description": "What `describe` gives: the program, or one leaf, under the name of what it describes. Its cases are told apart by their one key, `program` or `leaf`: an object of one member of another name is what a later build gives of a name of another kind (command line §7)."
     },
     "Program": {
       "type": "object",

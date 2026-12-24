@@ -41,14 +41,21 @@ impl LeafResult for Version {
     const SCHEMA: &'static str = "results.v1.json#/$defs/Version";
 }
 
-/// What the program lists where it is given no word but `--human` or `--verbose`, or positional words that, all of them, spell the first words of paths (command line §7).
+/// What the program lists where it is given no word but `--human` or `--verbose`, or positional words that, all of them, spell the first words of paths (command line §7). Its cases are told apart by their one key, `groups` or `leaves`: an object of one member of another name is a listing that a later build gives.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(transform = listing_later)]
 pub enum Listing {
     /// Where no word is given: the groups of the tree, in the order of command line §8.
     Groups(Vec<Group>),
     /// Where the first words of paths are given: each leaf whose path opens with them, in the order of the tree.
     Leaves(Vec<LeafItem>),
+}
+
+/// Adds to the listing the case of one that a later build gives: an object of one member, named neither `groups` nor `leaves`.
+fn listing_later(schema: &mut schemars::Schema) {
+    let said = "Of a case that a later build adds: a listing of another kind, under the one key that names that kind (command line §7).";
+    crate::open::add_one_key_later(schema, "ListingLater", said);
 }
 
 /// A group of the tree: its first words, in the order of the tree.
