@@ -63,7 +63,11 @@ fn the_record_is_written_only_from_the_number_that_the_store_holds() {
 
     assert_eq!(
         answers,
-        [Ok(Written::OtherRecord), Ok(Written::Made), Ok(Written::Made)]
+        [
+            Ok(Written::OtherRecord),
+            Ok(Written::Made),
+            Ok(Written::Made)
+        ]
     );
     assert_eq!(
         parts(&mut connection, &space, &run, None),
