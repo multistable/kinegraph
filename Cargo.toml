@@ -80,6 +80,7 @@ access = { package = "kinegraph-access", path = "crates/formats/access" }
 at-once = { package = "kinegraph-at-once", path = "crates/utils/at-once" }
 canonical = { package = "kinegraph-canonical", path = "crates/mechanisms/canonical" }
 check = { package = "kinegraph-check", path = "crates/contexts/graphs/domain/check" }
+cli-runtime = { package = "kinegraph-cli-runtime", path = "crates/cli/runtime" }
 deploying = { package = "kinegraph-deploying", path = "crates/contexts/releases/application/deploying" }
 deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contexts/access/ports/deployed-spaces" }
 deployments = { package = "kinegraph-deployments", path = "crates/contexts/releases/domain/deployments" }

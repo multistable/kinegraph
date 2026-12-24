@@ -68,6 +68,18 @@ function address([line]: unknown[]): string {
   throw new Error(`the server's line gives no address: ${String(line)}`);
 }
 
+/** Returns the program's description that the line of `describe` holds under `result`. */
+function described(line: string): unknown {
+  const said: unknown = JSON.parse(line);
+  if (typeof said === "object" && said !== null && "result" in said) {
+    const { result } = said;
+    if (typeof result === "object" && result !== null && "program" in result) {
+      return result.program;
+    }
+  }
+  throw new Error(`the line of describe holds no program: ${line}`);
+}
+
 /** Returns what the page shows after the word `term`: the text of each element that `within` names there. */
 function shown(page: Page, term: string, within = ""): Promise<string[]> {
   return page.locator(`dt:text-is("${term}") + dd ${within}`).allInnerTexts();
@@ -80,10 +92,10 @@ function shown(page: Page, term: string, within = ""): Promise<string[]> {
  *
  * Expected behavior:
  * - the page names four things: the name, the version, the licence and the contexts;
- * - what it shows of them, put together again as one line of JSON, equals what the command prints, byte for byte.
+ * - what it shows of them, put together again as JSON, equals the program's description in the line that the command prints, byte for byte.
  */
 test("the page shows what the program's command prints", async () => {
-  const described = execFileSync(program, ["describe"], { encoding: "utf8" });
+  const printed = execFileSync(program, ["describe"], { encoding: "utf8" });
   const page = await browser.newPage();
 
   await page.goto(url);
@@ -99,7 +111,9 @@ test("the page shows what the program's command prints", async () => {
     "Licence",
     "Contexts",
   ]);
-  expect(`${JSON.stringify({ name, version, licence, contexts })}\n`).toBe(described);
+  expect(JSON.stringify({ name, version, licence, contexts })).toBe(
+    JSON.stringify(described(printed)),
+  );
 });
 
 /**

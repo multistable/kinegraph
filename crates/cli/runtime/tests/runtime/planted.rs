@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A tree planted for the tests, and how they read words against it.
 //!
-//! It holds a leaf of each form that the reader tells apart: `serve`, whose options take one value each; `migrate`, a second leaf of one word; `describe`, whose one positional argument takes every word left; and under the first word `runs`, which is no leaf's path, `runs start`, which needs a positional argument and takes a switch and a list, and `runs find`; and `check`, whose template writes a switch before its positional argument.
+//! It holds a leaf of each form that the reader tells apart, in four groups: `serve`, whose options take one value each, and `migrate`, a second leaf of one word; `describe`, whose one positional argument takes every word left; under the first word `runs`, which is no leaf's path and has a sentence of its own, `runs start`, which needs a positional argument and takes a switch and a list, and `runs find`; and `check`, whose template writes a switch before its positional argument.
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
@@ -66,7 +66,7 @@ fn tree() -> Tree {
         "wait": {"type": "boolean"},
         "started_from": {"type": "string"},
     }});
-    Tree::new(vec![
+    let serving = vec![
         LeafDescription::new(serve).unwrap(),
         leaf(
             "migrate",
@@ -74,12 +74,14 @@ fn tree() -> Tree {
             &strings(&["config"]),
             &[],
         ),
-        leaf(
-            "describe",
-            "kinegraph describe [<name>...]",
-            &strings(&["name"]),
-            &["kinegraph describe serve"],
-        ),
+    ];
+    let describing = vec![leaf(
+        "describe",
+        "kinegraph describe [<name>...]",
+        &strings(&["name"]),
+        &["kinegraph describe serve"],
+    )];
+    let running = vec![
         leaf(
             "runs start",
             "kinegraph runs start <workflow> [--label <label>] [--wait] [--started-from <instant>]",
@@ -92,20 +94,28 @@ fn tree() -> Tree {
             &strings(&["workflow"]),
             &[],
         ),
-        leaf(
-            "check",
-            "kinegraph check [--strict] <document>",
-            &json!({"type": "object", "required": ["document"], "properties": {
-                "strict": {"type": "boolean"},
-                "document": {"type": "string"},
-            }}),
-            &[],
-        ),
-    ])
+    ];
+    let checking = vec![leaf(
+        "check",
+        "kinegraph check [--strict] <document>",
+        &json!({"type": "object", "required": ["document"], "properties": {
+            "strict": {"type": "boolean"},
+            "document": {"type": "string"},
+        }}),
+        &[],
+    )];
+    Tree::new(
+        vec![serving, describing, running, checking],
+        &[(RUNS.0, RUNS.1)],
+    )
+    .unwrap()
 }
 
+/// The first word `runs`, which is no leaf's path, and its sentence in the tree.
+pub(crate) const RUNS: (&str, &str) = ("runs", "Start runs, and find them.");
+
 /// The planted tree, made once.
-static TREE: LazyLock<Tree> = LazyLock::new(tree);
+pub(crate) static TREE: LazyLock<Tree> = LazyLock::new(tree);
 
 /// Returns what the words of `line`, parted by spaces, ask of the planted tree.
 pub(crate) fn words(line: &str) -> Result<Invocation<'static>, Misread> {

@@ -124,7 +124,7 @@ impl Listening {
     pub(crate) fn start(settings: &Settings, store: Tables) -> Result<Self, Unserved> {
         let address = settings.listen();
         let phases = Phases::new();
-        let described = describe::line().map_err(|error| Unserved::Unrun(error.into()))?;
+        let described = describe::body().map_err(|error| Unserved::Unrun(error.into()))?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
