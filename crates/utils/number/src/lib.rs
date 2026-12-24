@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: a whole number where it has no fraction and its magnitude is at most 2^53, [`MOST_WHOLE`], so that `100` is written `100` and never `100.0`, and `-0` is `0`; else the double itself, where it is finite. Either is one value with the double, as the canonical form writes it.
 //!
-//! A double that is not finite is no JSON number, and [`json`] gives none: what that means is its reader's to say, as an expression's failure or a number that no double holds. The crate knows no failure of any reader: `read_whole` fails only as the type that it reads fails.
+//! A double that is not finite is no JSON number, and [`json`] gives none: what that means is its reader's to say, as an expression's failure or a number that no double holds. The crate knows no failure of any reader: `read_whole` refuses only what the type that it reads refuses once a number of no fraction is written whole, though not always in that type's words.
 //!
 //! A JSON number is read as the whole number that it is, by types §2.6, where "`1` and `1.0` are the same value": [`whole_number`] gives the whole number of 64 bits, with a sign or with none, that a number written whole or a double of no fraction is, past 2^53 too, where [`whole`] stops, since a double of no fraction is a whole value however large it is; and [`read_whole`] reads a field so, leaving its range and its zero to its type's own reader.
 //!
@@ -112,8 +112,15 @@ pub fn whole_number(number: &Number) -> Option<Whole> {
 ///
 /// # Errors
 ///
-/// Fails where `T`'s reader refuses the value, with that reader's own words, or where the value is
-/// not read at all, where `T`'s reader fails too.
+/// Fails where `T`'s reader refuses the value, or where the value is not read as a JSON value at
+/// all. The error is not always the one that `T`'s reader would give alone:
+/// - a number of no fraction is refused as the whole number that it is, so `0.0` for a type of
+///   no zero is refused as an "invalid value: integer `0`";
+/// - where the deserializer places an error, as `serde_json::from_str` does, it is placed where
+///   the value ends;
+/// - the value is read whole before `T`'s reader sees it, so a list nested past `serde_json`'s
+///   limit of depth fails with "recursion limit exceeded", where `T`'s reader may have refused
+///   the list at once.
 pub fn read_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(
     deserializer: D,
 ) -> Result<T, D::Error> {
