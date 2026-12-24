@@ -13,7 +13,8 @@
 # - The Deployment's strategy is `Recreate`, the claim's one access mode is
 #   `ReadWriteOnce`, and the claim carries `helm.sh/resource-policy: keep`: so a
 #   rollout stops the pod before the next one starts, one node mounts the store, and
-#   an uninstall leaves it.
+#   an uninstall leaves it. A class of the name `true` is written as that text, and
+#   not read as YAML's boolean.
 # - Rendered with two lists of credentials, the Deployment carries the settings'
 #   checksum both times, and the two differ: so a pod whose settings change is
 #   started again.
@@ -98,6 +99,10 @@ fi
 modes=$(sed -n '/^  accessModes:$/,/^  [^ ]/s/^    - //p' <<< "$claim" | xargs)
 if [ "$modes" != ReadWriteOnce ]; then
   finding templates/persistentvolumeclaim.yaml "the claim's access modes are '$modes', and not 'ReadWriteOnce' alone"
+fi
+if ! helm template kinegraph "$chart" --values "$values" --set-string store.volume.storageClassName=true \
+  --show-only templates/persistentvolumeclaim.yaml | grep --quiet --line-regexp '  storageClassName: "true"'; then
+  finding templates/persistentvolumeclaim.yaml "a storage class named 'true' is not written as that text"
 fi
 if ! grep --quiet --line-regexp '    helm.sh/resource-policy: keep' <<< "$claim"; then
   finding templates/persistentvolumeclaim.yaml "the claim does not carry 'helm.sh/resource-policy: keep', so an uninstall removes the store"
