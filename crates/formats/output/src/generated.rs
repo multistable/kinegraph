@@ -19,7 +19,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, js
 use serde_json::{Map, Value, json};
 
 use crate::line::opened;
-use crate::{Description, Line, Problem, Reasons};
+use crate::{Described, LeafDescription, Line, NoneFailed, Problem, Program, Reasons, Version};
 
 /// A file that is written from a type.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,7 +44,11 @@ pub fn generated() -> Vec<Generated> {
     vec![
         Generated {
             path: "contracts/schemas/describe.v1.json",
-            text: schema::<Description>(),
+            text: schema::<Program>(),
+        },
+        Generated {
+            path: "contracts/schemas/doctor.v1.json",
+            text: schema::<NoneFailed>(),
         },
         Generated {
             path: "contracts/schemas/document.v1.json",
@@ -53,6 +57,10 @@ pub fn generated() -> Vec<Generated> {
         Generated {
             path: "contracts/schemas/manifest.v1.json",
             text: schema::<Manifest>(),
+        },
+        Generated {
+            path: "contracts/schemas/leaf.v1.json",
+            text: schema::<LeafParts>(),
         },
         Generated {
             path: "contracts/schemas/line.v1.json",
@@ -81,6 +89,10 @@ pub fn generated() -> Vec<Generated> {
         Generated {
             path: "contracts/schemas/rehearsal.v1.json",
             text: read_past(&schema::<Rehearsal>(), &[]),
+        },
+        Generated {
+            path: "contracts/schemas/results.v1.json",
+            text: schema::<Results>(),
         },
         Generated {
             path: "contracts/schemas/scenario.v1.json",
@@ -128,6 +140,43 @@ impl JsonSchema for WorkerCalls {
         // Stated under `$defs` alone, after the calls: a failure's details are no call's body, so the root does not take them.
         let _ = generator.subschema_for::<SecretNotFound>();
         calls
+    }
+}
+
+/// A leaf's description, which one file states, with what `describe` gives under `$defs`: the program or one leaf (command line §7).
+struct LeafParts;
+
+impl JsonSchema for LeafParts {
+    fn schema_name() -> Cow<'static, str> {
+        "LeafParts".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let leaf = json_schema!({
+            "description": "A leaf's description, as `kinegraph describe <path>` gives it under `leaf` (command line §7). Under `$defs`, `Described` is what `describe` gives: the program under `program`, or one leaf under `leaf`.",
+            "allOf": [generator.subschema_for::<LeafDescription>()],
+        });
+        // Stated under `$defs` alone: what `describe` gives is no leaf's description, so the root does not take it.
+        let _ = generator.subschema_for::<Described>();
+        leaf
+    }
+}
+
+/// The results of the program's own leaves that no other file states, each under `$defs`, where a reader takes the one that it reads.
+struct Results;
+
+impl JsonSchema for Results {
+    fn schema_name() -> Cow<'static, str> {
+        "Results".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5). A result is judged by the definition of its own; any of them passes this one.",
+            "anyOf": [
+                generator.subschema_for::<Version>(),
+            ],
+        })
     }
 }
 

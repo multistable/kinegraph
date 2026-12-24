@@ -60,6 +60,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | check | graphs | what turns a document into a checked graph, or refuses it |
 | check | access, on the [principals](principals.md) page | one of the things that a server verifies of a credential, each by its name: those of a signed credential, and `listed` |
 | check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change to a member owes: a section of `members.toml` |
+| check | the program, on the [command line](cli.md) page | **check, of `doctor`**: one thing that `doctor` looks at, by its `id` (command line §8) |
 | code | the program, on the [command line](cli.md) page | a refusal's kind: one of seven, which sets the exit class |
 | code | the program, on the [API](api.md) page | how a problem writes a reason's class: which of six kinds the reason is |
 | command | runs | something the machine asks a runner to do |
