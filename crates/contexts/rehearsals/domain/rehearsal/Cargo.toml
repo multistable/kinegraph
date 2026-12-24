@@ -49,8 +49,12 @@ runs.workspace = true
 serde_json.workspace = true
 validator.workspace = true
 
-# `canonical` writes a rehearsal's result in its canonical form, which law N1 compares; and
-# proptest generates the documents and the scenarios that law N2 is checked over.
+# `canonical` writes what a rehearsal gives in its canonical form, which law N1 compares;
+# proptest generates the documents and the scenarios that law N2 is checked over; and
+# `runner` gives the runners' suite with its cases, the thin workflow and the manifest of
+# `shop.refund` among them, which `at-once` runs over the rehearsal with no runtime.
 [dev-dependencies]
+at-once.workspace = true
 canonical.workspace = true
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+runner.workspace = true
