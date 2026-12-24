@@ -6,7 +6,7 @@
 use std::num::NonZeroU32;
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use graphs::One;
 
@@ -22,6 +22,32 @@ pub struct Beat {
     pub key: JobKey,
     /// The attempt's number, as the worker was handed it.
     pub attempt: NonZeroU32,
+}
+
+/// The body of `beat`, as it is written.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    protocol: One,
+    key: JobKey,
+    #[serde(deserialize_with = "number::read_whole")]
+    attempt: NonZeroU32,
+}
+
+impl<'de> Deserialize<'de> for Beat {
+    /// Reads a body from an object alone, with each member that the call takes in the form that its schema states and no other member, the attempt's number written whole or with a zero fraction (types §2.6).
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let Written {
+            protocol,
+            key,
+            attempt,
+        } = super::object(deserializer)?;
+        Ok(Self {
+            protocol,
+            key,
+            attempt,
+        })
+    }
 }
 
 /// What `beat` answers.
