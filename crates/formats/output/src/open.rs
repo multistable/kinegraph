@@ -344,9 +344,15 @@ mod tests {
         ]
     }
 
-    /// Returns whether `schema` is a sum's later case.
-    fn is_later_case(schema: &Value) -> bool {
+    /// Returns whether `schema` is the later case that the opening gives a sum under a tag.
+    fn is_opened_case(schema: &Value) -> bool {
         schema.get("description") == Some(&json!(LATER_CASE))
+    }
+
+    /// Returns whether `schema` is a sum's later case: the opening's, or one that a type states, each of whose descriptions opens as the output tests' predicate reads it.
+    fn is_later_case(schema: &Value) -> bool {
+        (schema.get("description").and_then(Value::as_str))
+            .is_some_and(|said| said.starts_with("Of a case that a later build adds"))
     }
 
     /// Returns `schema` with its opening undone: each set of words that a reader reads as this build's words alone, with the description that the opening said of both, and each sum without its later case.
@@ -370,7 +376,7 @@ mod tests {
                     return Value::Object(set);
                 }
                 if let Some(Value::Array(cases)) = object.get_mut("anyOf")
-                    && cases.last().is_some_and(is_later_case)
+                    && cases.last().is_some_and(is_opened_case)
                 {
                     cases.pop();
                 }
@@ -396,7 +402,7 @@ mod tests {
         }
     }
 
-    /// Returns how many later words and later cases `schema` holds.
+    /// Returns how many later words and later cases `schema` holds, the opening's and those that its types state.
     fn laters(schema: &Value) -> usize {
         let here = usize::from(later_words().contains(schema) || is_later_case(schema));
         let inside: usize = match schema {
@@ -413,15 +419,13 @@ mod tests {
     ///
     /// Expected behavior:
     /// - each file is the schema that its types give, the cases of a sum written as an `anyOf` in both;
-    /// - each file holds a later word or a later case, but `reasons.v1.json` and `results.v1.json`, which hold no set that a reader reads but closed ones.
+    /// - each file holds a later word or a later case, but `reasons.v1.json`, which holds no set that a reader reads but closed ones, and no sum.
     #[test]
     fn a_reply_s_file_with_its_opening_undone_is_the_schema_that_its_types_give() {
         for reply in replies() {
             let given: Value = serde_json::from_str(&reply.schema).unwrap();
             let open: Value = serde_json::from_str(&opened(&reply.schema, reply.sent)).unwrap();
-            let none = ["reasons.v1.json", "results.v1.json"]
-                .iter()
-                .any(|file| reply.path.ends_with(file));
+            let none = reply.path.ends_with("reasons.v1.json");
 
             assert_eq!(
                 as_any_of(&undone(&open)),
