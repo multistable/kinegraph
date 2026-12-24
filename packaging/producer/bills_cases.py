@@ -11,9 +11,9 @@ from producer.bills import (
     Bill,
     bill_crates,
     bill_name,
+    boms_cover,
     cut,
     differ,
-    boms_cover,
     linked_crates,
     named_crates,
     notices,
@@ -124,9 +124,7 @@ def notices_cases(release: Release) -> Cases:
             (root / "code").write_text(str(code), encoding="utf-8")
             out.unlink(missing_ok=True)
             with contextlib.redirect_stdout(io.StringIO()):
-                return refused(
-                    lambda: notices(release, page, out, str(cargo), lambda _: links), ""
-                )
+                return refused(lambda: notices(release, page, out, str(cargo), lambda _: links), "")
 
         held = not written("- serde 1.0.0\n- memchr 2.7.0\n")
         made = out.read_text(encoding="utf-8") if out.is_file() else ""
@@ -134,8 +132,10 @@ def notices_cases(release: Release) -> Cases:
         page.write_text("# The page\n- memchr 2.7.0\n", encoding="utf-8")
         return [
             (
-                "notices that name every linked crate pass, the page's after them, into a "
-                "folder made for them",
+                (
+                    "notices that name every linked crate pass, the page's after them, into a "
+                    "folder made for them"
+                ),
                 held and made == f"- serde 1.0.0\n- memchr 2.7.0\n{SEPARATOR}# The page\n",
             ),
             (
