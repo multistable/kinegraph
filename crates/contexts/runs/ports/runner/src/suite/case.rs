@@ -28,7 +28,7 @@ pub struct Case {
 }
 
 impl Case {
-    /// Returns how attempt `attempt` of `node`'s job settles: the settlement at its place in the node's list, counted from 1, or the last where the list is shorter; none where the case settles no attempt of `node`, which no case asks for.
+    /// Returns how attempt `attempt` of `node`'s job settles: the settlement at its place in the node's list, counted from 1, or the last where the list is shorter, as a stand-in's `attempts` are read (scenario §2); none where the case settles no attempt of `node`, which no case asks for.
     #[must_use]
     pub fn settlement(&self, node: &Name, attempt: NonZeroU32) -> Option<&Settled> {
         let settlements = self.settlements.get(node)?;
