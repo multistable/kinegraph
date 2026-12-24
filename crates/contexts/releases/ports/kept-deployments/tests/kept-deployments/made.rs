@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The revisions that the suite keeps are named as deployments name them, so a deployment makes each again from its texts, where today's build takes them; and a space that the suite leaves takes a deployment that does not replace its revision whose texts today's parse refuses.
+//! The revisions that the suite keeps are named as deployments name them, so a deployment makes each again from its texts, where they are read as the revision that they were kept as; and a space that the suite leaves takes a deployment that does not replace its revision whose texts are not.
 
 use std::slice;
 
 use at_once::at_once;
 use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
-use kinegraph_graphs::Finding;
 use kinegraph_kept_deployments::{KeptDeployments, suite};
-use kinegraph_releases::{AloneReason, Change, Refusal};
+use kinegraph_releases::Change;
 use serde_json::json;
 
 use crate::keeping::Keeping;
@@ -24,13 +23,13 @@ fn stated(kept: &Kept) -> Given {
     }
 }
 
-/// A revision that the suite left live, stated by its digest, is made again under that digest where today's build takes its texts, and refused with the parse's finding where today's parse refuses them: a build judges again whatever it reads back.
+/// A revision that the suite left live, stated by its digest, is made again under that digest where its texts are read as the revision that they were kept as, and is astray where they are not: a build holds what it reads back to its digest, and checks again a revision stated by its digest.
 ///
-/// Scenario: the suite is run over an adapter that keeps in memory; then each revision live in its space after it, `orders`, `re-run` and `refunds`, whose document's text starts with U+FEFF, is stated by its digest over an empty space, beside the revision as it was read back.
+/// Scenario: the suite is run over an adapter that keeps in memory; then each revision live in its space after it, `orders`, `re-run` and `refunds`, whose document's text starts with U+FEFF and whose manifest's text is no JSON, is stated by its digest over an empty space, beside the revision as it was read back.
 ///
 /// Expected behavior:
 /// - `orders` and `re-run` are each made, with the digest that it was kept by;
-/// - `refunds` is refused at `alone` with `document_refused` of `refunds` for the parse's one finding, at the document's root, that its text starts with U+FEFF.
+/// - `refunds` is `KeptAstray` of `refunds`, with the digest that it was kept by.
 #[test]
 fn a_revision_read_back_is_made_again_under_its_digest() {
     let keeping = Keeping::default();
@@ -41,7 +40,7 @@ fn a_revision_read_back_is_made_again_under_its_digest() {
         panic!("{live:?}")
     };
 
-    let refused = deploy(&stated(refunds), &Live::default(), slice::from_ref(refunds));
+    let astray = deploy(&stated(refunds), &Live::default(), slice::from_ref(refunds));
 
     for kept in [orders, rerun] {
         let made = deploy(&stated(kept), &Live::default(), slice::from_ref(kept));
@@ -57,16 +56,11 @@ fn a_revision_read_back_is_made_again_under_its_digest() {
         );
     }
     assert_eq!(
-        refused.map(|_| ()),
-        Err(Unmade::Refused(Refusal::Alone {
-            reasons: vec![AloneReason::DocumentRefused {
-                workflows: vec![refunds.workflow.clone()],
-                finding: Finding {
-                    at: "".parse().unwrap(),
-                    message: "The file is not JSON: U+FEFF stands outside its texts in double quotes, where JSON writes only ASCII.".to_owned(),
-                },
-            }],
-        }))
+        astray.map(|_| ()),
+        Err(Unmade::KeptAstray {
+            workflow: refunds.workflow.clone(),
+            revision: refunds.digest.clone(),
+        })
     );
 }
 
