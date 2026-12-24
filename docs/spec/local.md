@@ -108,7 +108,7 @@ A server that starts on a store that holds live runs goes on from the store alon
 
 Nothing ends a run from outside under this runner, so no run here is `terminated` or `timed_out` (foundations §2.3). One ending is the runner's to write. Where a step cannot be made, because the machine's own code fails at it, or because what this runner's store holds for the run to go on from (§1) cannot be read, the runner writes the run as `failed`, with the error `engine.failed` and with `written_by` as `runner` (record §3). It ends each attempt and each timer of the run that was open, removes the run's occurrences and its snapshot, and, where the run was called, records `called_run_ended` for the caller, as the run's own end would have.
 
-Where it is the run's record that cannot be read, the runner writes nothing over it: the run is not stepped, and the server says so in its log, with the space and the run and nothing that the record held (security §4).
+Where it is the run's record that cannot be read, the runner writes nothing over it: the run is not stepped, and the server says so in its log, with the space and the run and nothing that the record held (security §4), and a caller of it hears nothing of it, and waits as for a run that is live. A server that starts looks at it again.
 
 ## 8. Laws
 
