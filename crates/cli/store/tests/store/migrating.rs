@@ -11,7 +11,7 @@ use output::{MoveNotMade, StoreRefused};
 use settings::Store;
 use sqlite::{Connection, forward, make, open, version, write};
 
-use crate::journals::journaled;
+use crate::journals::{journaled, tables};
 use crate::shared::{HASTY, PATIENT, folder};
 
 /// The two moves of these tests: the first makes a table and another that references it, the second makes a third.
@@ -31,15 +31,6 @@ fn store(name: &str) -> (PathBuf, Store) {
 /// Returns the versions that a store was found and left at, or its refusal.
 fn versions(migrated: Result<Opened, StoreRefusal>) -> Result<(Option<u32>, u32), StoreRefusal> {
     migrated.map(|opened| (opened.found, opened.left))
-}
-
-/// Returns the names of the tables of the database that `connection` reaches, in their order.
-fn tables(connection: &Connection) -> Vec<String> {
-    let mut statement = connection
-        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
-        .unwrap();
-    let names = statement.query_map([], |row| row.get(0)).unwrap();
-    names.map(Result::unwrap).collect()
 }
 
 /// Returns a connection to the file at `path`, which is there.

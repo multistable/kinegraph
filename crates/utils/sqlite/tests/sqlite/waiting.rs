@@ -10,7 +10,7 @@ use kinegraph_sqlite::{Connection, Fault, open, version_in};
 use crate::files::{HASTY, PATIENT, folder};
 
 /// Returns a connection to a new database in the file `kept.db` of the test `name`'s own folder, in SQLite's rollback journal, as a tool other than this crate makes one, with a table to write in.
-fn journalled(name: &str) -> (Connection, PathBuf) {
+fn written_by_another(name: &str) -> (Connection, PathBuf) {
     let path = folder(name).join("kept.db");
     let other = Connection::open(&path).unwrap();
     other
@@ -31,7 +31,7 @@ fn journalled(name: &str) -> (Connection, PathBuf) {
     reason = "the other connection lets go of its lock after a while, and no clock is handed to the test"
 )]
 fn an_opening_waits_for_a_write_lock_that_another_holds_and_lets_go() {
-    let (other, path) = journalled("waits");
+    let (other, path) = written_by_another("waits");
     other
         .execute_batch("BEGIN IMMEDIATE; INSERT INTO kept VALUES (1)")
         .unwrap();
@@ -62,7 +62,7 @@ fn an_opening_waits_for_a_write_lock_that_another_holds_and_lets_go() {
     reason = "the other connection lets go of its lock after a while, and no clock is handed to the test"
 )]
 fn a_version_is_read_once_a_lock_that_another_holds_whole_is_let_go() {
-    let (other, path) = journalled("version-waits");
+    let (other, path) = written_by_another("version-waits");
     other
         .execute_batch("PRAGMA user_version = 3; BEGIN EXCLUSIVE; INSERT INTO kept VALUES (1)")
         .unwrap();
@@ -89,7 +89,7 @@ fn a_version_is_read_once_a_lock_that_another_holds_whole_is_let_go() {
     reason = "how long the reading waits is what the test holds, and no clock is handed to it"
 )]
 fn a_version_is_busy_after_its_busy_time_where_another_holds_the_file_whole() {
-    let (other, path) = journalled("version-held-whole");
+    let (other, path) = written_by_another("version-held-whole");
     other
         .execute_batch("BEGIN EXCLUSIVE; INSERT INTO kept VALUES (1)")
         .unwrap();
@@ -114,7 +114,7 @@ fn a_version_is_busy_after_its_busy_time_where_another_holds_the_file_whole() {
     reason = "how long the opening waits is what the test holds, and no clock is handed to it"
 )]
 fn an_opening_of_a_file_held_whole_is_busy_after_its_busy_time() {
-    let (other, path) = journalled("held-whole");
+    let (other, path) = written_by_another("held-whole");
     other
         .execute_batch("BEGIN EXCLUSIVE; INSERT INTO kept VALUES (1)")
         .unwrap();

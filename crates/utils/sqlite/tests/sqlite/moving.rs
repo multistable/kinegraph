@@ -9,6 +9,7 @@ use std::time::Duration;
 use kinegraph_sqlite::{Connection, Fault, Moved, forward, make, memory, open, version};
 
 use crate::files::{PATIENT, folder};
+use crate::journals::tables;
 
 /// The moves of these tests: each makes one table, so that a move made twice fails.
 const MOVES: [&str; 3] = [
@@ -19,19 +20,6 @@ const MOVES: [&str; 3] = [
 
 /// How many times a mover of `two_that_move_one_database_at_once_make_each_move_once` tries again for one lock, sleeping a millisecond between tries, before it is answered busy: about ten seconds, far more than the other's moves take with a slow disk's syncs, and few enough that a move that waits on what never comes fails the test rather than holding it.
 const TRIES: i32 = 10_000;
-
-/// Returns the names of the tables of the database that `connection` reaches, in the order of their names.
-#[cfg(test)]
-fn tables(connection: &Connection) -> Vec<String> {
-    let mut statement = connection
-        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
-        .unwrap();
-    statement
-        .query_map([], |row| row.get(0))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap()
-}
 
 /// Each move is made in order, and the version is then their count; a database at that count is left as it is.
 ///
