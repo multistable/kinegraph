@@ -242,7 +242,7 @@ impl<'a> Walk<'a> {
         )
         .ok()?;
         let after = record_after(
-            Some(&self.record),
+            &self.record,
             self.graph,
             &next.occurrence,
             next.at,
