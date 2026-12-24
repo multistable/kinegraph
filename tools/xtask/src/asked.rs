@@ -37,7 +37,7 @@ cargo xtask words
     prints each phrase of `tools/xtask/words.toml` that a tracked file says, with what is said instead, and each page of `docs/spec/` that keeps a table of what is not said where §3 of `docs/spec/contexts.md` does not let it
     exit 0: none; 1: at least one; 2: the list or git cannot be read, or, where a page keeps such a table, the map cannot be read or is not of its form
 cargo xtask map [<pathspec>...]
-    prints each crate, Python layer, TypeScript folder and import that `crates/map.toml` refuses; git's pathspecs leave out files of the Python and TypeScript folders
+    prints each crate, Python layer, TypeScript folder and import that `crates/map.toml` refuses, and each line of its `imports-also` that names a crate of a row other than `cli` or no crate of the workspace, that names no context, or that names a word that is no context or a context that its crate does not import, at the line where it stands; git's pathspecs leave out files of the Python and TypeScript folders
     exit 0: none; 1: at least one; 2: the map, cargo or git cannot be read
 cargo xtask land <n> [--check]
     merges the pull request <n> by squash at the head it checked, from a checkout of `main`, once its newest record of a read names that head
