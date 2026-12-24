@@ -48,9 +48,9 @@ fn every_name_that_runs_move_makes_is_runs_own() {
     assert_eq!((foreign, tables), (Vec::new(), 4));
 }
 
-/// Each table refuses a value of another type than its column's, a number or a `changed` below 1, an ended mark other than 0 or 1, a digest not of its form, an empty key, a key, a `started` or a part of no run kept, a NULL in any column, and a second row of one key.
+/// Each table refuses what the crate's head lists, a record's number or a part's `changed` outside 1 to 2⁶³ − 1 among it, and admits a key that begins with U+0000.
 ///
-/// Scenario: in a database with runs' tables and the run `a` kept, a row is written for each: a run numbered 0, one whose number is a text, one marked ended 2; a run whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; an empty key; a key, a `started` and a part of the run `b`, which is not kept; a part changed at 0; and a blob in a text column of each table. A key that begins with U+0000 is written too, which is no empty key. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
+/// Scenario: in a database with runs' tables and the run `a` kept, a row is written for each: a run numbered 0, one numbered 2⁶³, one whose number is a text, one marked ended 2; a run whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; an empty key; a key, a `started` and a part of the run `b`, which is not kept; a part changed at 0, and one changed at 2⁶³; and a blob in a text column of each table. A key that begins with U+0000 is written too, which is no empty key. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
 ///
 /// Expected behavior:
 /// - each is refused as a broken constraint, but for the key that begins with U+0000, which is kept.
@@ -59,6 +59,7 @@ fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
     let connection = seeded();
     let rows = [
         format!("INSERT INTO runs_records VALUES ('shop', 'b', '{DIGEST}', 0, 0)"),
+        format!("INSERT INTO runs_records VALUES ('shop', 'b', '{DIGEST}', 9223372036854775808, 0)"),
         format!("INSERT INTO runs_records VALUES ('shop', 'b', '{DIGEST}', 'one', 0)"),
         format!("INSERT INTO runs_records VALUES ('shop', 'b', '{DIGEST}', 1, 2)"),
         format!(
@@ -82,6 +83,8 @@ fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
         "INSERT INTO runs_started VALUES ('audit', 'a', '{}', 'noon')".to_owned(),
         "INSERT INTO runs_parts VALUES ('shop', 'b', 'run', '', '', 1, '{}')".to_owned(),
         "INSERT INTO runs_parts VALUES ('shop', 'a', 'tokens', 't', '0', 0, '{}')".to_owned(),
+        "INSERT INTO runs_parts VALUES ('shop', 'a', 'tokens', 't', '0', 9223372036854775808, '{}')"
+            .to_owned(),
         format!("INSERT INTO runs_records VALUES (x'73686f70', 'b', '{DIGEST}', 1, 0)"),
         "INSERT INTO runs_keys VALUES ('shop', 'orders', x'6b', 'a')".to_owned(),
         "UPDATE runs_started SET started = x'7b7d'".to_owned(),
