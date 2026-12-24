@@ -59,11 +59,12 @@ Docker = Callable[[Sequence[str], Mapping[str, str]], Ran]
 """Runs `docker` with the arguments given and these variables added to the environment."""
 
 
-def found(program: str) -> str:
-    """The path of `program` on the `PATH`, refused where there is none."""
+def found(program: str, use: str = "the image's build runs it") -> str:
+    """The path of `program` on the `PATH`, refused where there is none, with `use`, what
+    the program is run for."""
     path = shutil.which(program)
     if path is None:
-        refuse(f"no `{program}` is on the `PATH`, and the image's build runs it")
+        refuse(f"no `{program}` is on the `PATH`, and {use}")
     return path
 
 
