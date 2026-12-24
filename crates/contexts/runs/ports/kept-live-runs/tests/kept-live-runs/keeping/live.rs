@@ -12,7 +12,7 @@ use kinegraph_kept_live_runs::{
 };
 use runs::{AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, TimerKey};
 
-use super::{Call, Fault, Keeping, Kept, Occurred};
+use super::{Call, Fault, Keeping, Kept, Occurred, Place};
 
 impl KeptLiveRuns for Keeping {
     fn live(&self) -> impl Future<Output = Result<Vec<LiveRun>, NotRead>> + Send {
@@ -83,10 +83,16 @@ impl KeptLiveRuns for Keeping {
             }));
         }
         let mut kept = self.kept.lock().unwrap();
+        let Kept { records, runs, .. } = &mut *kept;
         let run = step.record().run();
-        let answer = match kept.runs.get_mut(&(space.clone(), run.clone())) {
+        let place = Place {
+            records,
+            space,
+            run,
+        };
+        let answer = match runs.get_mut(&(space.clone(), run.clone())) {
             None => Err(NotStepped::NotNext),
-            Some(run) => self.stepped(run, step),
+            Some(row) => self.stepped(place, row, step),
         };
         ready(answer)
     }
@@ -252,10 +258,16 @@ impl KeptLiveRuns for Keeping {
             }));
         }
         let mut kept = self.kept.lock().unwrap();
+        let Kept { records, runs, .. } = &mut *kept;
         let run = hand_out.record().run();
-        let answer = match kept.runs.get_mut(&(space.clone(), run.clone())) {
+        let place = Place {
+            records,
+            space,
+            run,
+        };
+        let answer = match runs.get_mut(&(space.clone(), run.clone())) {
             None => Err(NotHandedOut::NotReady),
-            Some(run) => self.handed(run, hand_out),
+            Some(row) => self.handed(place, row, hand_out),
         };
         ready(answer)
     }

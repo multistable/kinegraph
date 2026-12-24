@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An adapter of both ports that keeps in memory, under one lock, and can be told to keep with one fault of this port. It keeps a start and a record by `KeptRuns`' rule in its own words, and so passes that port's suite too; beside them it keeps what a runner goes on from, and checks a write's number under the lock that holds this port's rows.
+//! An adapter of both ports that keeps in memory, under one lock, and can be told to keep with one fault of this port. It keeps a start and a record through the adapter that `KeptRuns`' tests give its callers, held under that lock, and so passes that port's suite too; beside them it keeps what a runner goes on from, and checks a write's number under the same lock.
 
 mod live;
 
@@ -9,13 +9,16 @@ use std::num::NonZeroU64;
 use std::sync::Mutex;
 
 use access::Space;
+use at_once::at_once;
 use graphs::{Digest, WorkflowName};
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept};
 use kinegraph_kept_live_runs::{
     HandOut, NextWrite, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
 };
-use runs::record::{PartText, RecordWrite};
+use runs::record::RecordWrite;
 use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, StartKey, Started, TimerKey};
+
+use crate::records::Keeping as Records;
 
 /// A fault that the adapter keeps with, each against one clause of the port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,13 +94,9 @@ struct Row {
     attempt: Option<Attempt>,
 }
 
-/// What it keeps of a run.
+/// What it keeps of a run beside its record, which the records' adapter keeps.
 #[derive(Clone)]
 struct Run {
-    /// The record's number.
-    number: NonZeroU64,
-    /// Each part, by its kind and its name.
-    parts: BTreeMap<(String, String), PartText>,
     /// Whether a write ended the run.
     ended: bool,
     /// The digest of the revision that the run runs.
@@ -119,12 +118,38 @@ struct Run {
 /// What it keeps, under its one lock.
 #[derive(Default)]
 struct Kept {
-    /// The run that each key names, by space, workflow and key.
-    keys: BTreeMap<(Space, WorkflowName, StartKey), RunId>,
+    /// Each run's start and record, as the adapter of `KeptRuns`' tests keeps them.
+    records: Records,
     /// Each run, by space and id.
     runs: BTreeMap<(Space, RunId), Run>,
     /// The last number given in each space, with the fault `OneCounter`.
     counters: BTreeMap<Space, u64>,
+}
+
+/// Where a run's record is kept: the records' adapter, and the run's space and id.
+#[derive(Clone, Copy)]
+struct Place<'a> {
+    /// The records' adapter.
+    records: &'a Records,
+    /// The run's space.
+    space: &'a Space,
+    /// The run's id.
+    run: &'a RunId,
+}
+
+impl Place<'_> {
+    /// Returns the number of the run's record, which the records' adapter holds while a row of the run is kept.
+    fn number(self) -> NonZeroU64 {
+        let none_after = self
+            .records
+            .parts(self.space, self.run, Some(NonZeroU64::MAX));
+        at_once(none_after).unwrap().unwrap().unwrap().number
+    }
+
+    /// Writes `write` of the run's record through the records' adapter, by `KeptRuns`' rule.
+    fn write(self, write: &RecordWrite) -> Result<(), NotKept> {
+        at_once(self.records.write(self.space, self.run, write)).unwrap()
+    }
 }
 
 /// An adapter of both ports that keeps in memory, with one fault where it is told one.
@@ -190,9 +215,9 @@ impl Keeping {
         }
     }
 
-    /// Returns whether `run` holds the record that `write` was made from, as the fault has it.
-    fn held(&self, run: &Run, write: &NextWrite) -> Held {
-        let (from, number) = (write.made_from(), run.number);
+    /// Returns whether the record numbered `number` is the one that `write` was made from, as the fault has it.
+    fn held(&self, number: NonZeroU64, write: &NextWrite) -> Held {
+        let from = write.made_from();
         if from == number || (self.has(Fault::BelowOnly) && from > number) {
             Held::Yes
         } else if self.has(Fault::AsMade) && from < number {
@@ -224,23 +249,11 @@ impl Keeping {
         NonZeroU64::new(last).unwrap()
     }
 
-    /// Writes `write` of `run` by `KeptRuns`' rule, and ends the run where the write ends it, unless the fault leaves it unmarked.
-    fn wrote(&self, run: &mut Run, write: &RecordWrite) -> Result<(), NotKept> {
-        if write.number <= run.number {
-            return Ok(());
-        }
-        if run.ended {
-            return Err(NotKept::Ended);
-        }
-        for part in &write.parts {
-            let key = (part.kind.as_str().to_owned(), part.name.clone());
-            let newer = (run.parts.get(&key)).is_none_or(|held| part.changed > held.changed);
-            if newer {
-                run.parts.insert(key, part.clone());
-            }
-        }
-        run.number = write.number;
-        if write.ends {
+    /// Writes `write` of `run`, kept at `place`, by `KeptRuns`' rule, and ends the run where a write that is made ends it, unless the fault leaves it unmarked.
+    fn wrote(&self, place: Place<'_>, run: &mut Run, write: &RecordWrite) -> Result<(), NotKept> {
+        let made = write.number > place.number();
+        place.write(write)?;
+        if made && write.ends {
             run.start = None;
             run.ended = !self.has(Fault::EndUnmarked);
         }
@@ -281,8 +294,8 @@ impl Keeping {
         }
     }
 
-    /// Makes `step` of `run`, all of it or none of it.
-    fn stepped(&self, run: &mut Run, step: &StepWrite) -> Result<(), NotStepped> {
+    /// Makes `step` of `run`, kept at `place`, all of it or none of it.
+    fn stepped(&self, place: Place<'_>, run: &mut Run, step: &StepWrite) -> Result<(), NotStepped> {
         if run.ended {
             return Err(NotStepped::Ended);
         }
@@ -292,7 +305,7 @@ impl Keeping {
         if !(recorded && next) {
             return Err(NotStepped::NotNext);
         }
-        match self.held(run, step.record()) {
+        match self.held(place.number(), step.record()) {
             Held::Yes => {}
             Held::AsMade => return Ok(()),
             Held::Moved => {
@@ -304,7 +317,7 @@ impl Keeping {
         }
         let mut after = run.clone();
         self.take(&mut after, step);
-        self.wrote(&mut after, step.record().record())
+        self.wrote(place, &mut after, step.record().record())
             .map_err(|_| NotStepped::Ended)?;
         if step.record().record().ends {
             self.end(&mut after);
@@ -349,8 +362,13 @@ impl Keeping {
         Ok(number)
     }
 
-    /// Hands out `hand_out` of `run`.
-    fn handed(&self, run: &mut Run, hand_out: &HandOut) -> Result<(), NotHandedOut> {
+    /// Hands out `hand_out` of `run`, kept at `place`.
+    fn handed(
+        &self,
+        place: Place<'_>,
+        run: &mut Run,
+        hand_out: &HandOut,
+    ) -> Result<(), NotHandedOut> {
         if run.ended {
             return Err(NotHandedOut::Ended);
         }
@@ -359,18 +377,18 @@ impl Keeping {
         });
         if !ready {
             if self.has(Fault::HandOutButKept) {
-                let _kept = self.wrote(run, hand_out.record().record());
+                let _kept = self.wrote(place, run, hand_out.record().record());
             }
             return Err(NotHandedOut::NotReady);
         }
-        if !self.has(Fault::FromIgnored) && !matches!(self.held(run, hand_out.record()), Held::Yes)
-        {
+        let held = self.held(place.number(), hand_out.record());
+        if !self.has(Fault::FromIgnored) && !matches!(held, Held::Yes) {
             return Err(NotHandedOut::Moved);
         }
         if let Some(row) = run.attempts.get_mut(hand_out.attempt()) {
             row.handed_out_at = Some(hand_out.at());
         }
-        self.wrote(run, hand_out.record().record())
+        self.wrote(place, run, hand_out.record().record())
             .map_err(|_| NotHandedOut::Ended)
     }
 }
@@ -396,11 +414,7 @@ impl KeptRuns for Keeping {
         key: &StartKey,
     ) -> impl Future<Output = Result<Option<RunId>, kept_runs::NotRead>> + Send {
         let kept = self.kept.lock().unwrap();
-        let named = (kept
-            .keys
-            .get(&(space.clone(), workflow.clone(), key.clone())))
-        .cloned();
-        ready(Ok(named))
+        ready(at_once(kept.records.named(space, workflow, key)).unwrap())
     }
 
     fn start(
@@ -409,39 +423,22 @@ impl KeptRuns for Keeping {
         start: &KeptStart,
     ) -> impl Future<Output = Result<Keep, NotKept>> + Send {
         let mut kept = self.kept.lock().unwrap();
-        let id = (space.clone(), start.started.run.clone());
-        if kept.runs.contains_key(&id) {
-            return ready(Err(NotKept::Unavailable));
+        let answer = at_once(kept.records.start(space, start)).unwrap();
+        if matches!(answer, Ok(Keep::Kept)) {
+            let run = Run {
+                ended: false,
+                revision: start.revision.clone(),
+                start: Some((start.started.clone(), start.at)),
+                occurrences: BTreeMap::new(),
+                given: (1, 1),
+                taken: 0,
+                attempts: BTreeMap::new(),
+                timers: BTreeMap::new(),
+            };
+            kept.runs
+                .insert((space.clone(), start.started.run.clone()), run);
         }
-        let key = (start.key.clone()).map(|key| (space.clone(), start.workflow.clone(), key));
-        if let Some(named) = key.as_ref().and_then(|key| kept.keys.get(key)) {
-            return ready(Ok(Keep::Named(named.clone())));
-        }
-        let parts = (start.record.parts.iter())
-            .map(|part| {
-                (
-                    (part.kind.as_str().to_owned(), part.name.clone()),
-                    part.clone(),
-                )
-            })
-            .collect();
-        let run = Run {
-            number: start.record.number,
-            parts,
-            ended: false,
-            revision: start.revision.clone(),
-            start: Some((start.started.clone(), start.at)),
-            occurrences: BTreeMap::new(),
-            given: (1, 1),
-            taken: 0,
-            attempts: BTreeMap::new(),
-            timers: BTreeMap::new(),
-        };
-        if let Some(key) = key {
-            kept.keys.insert(key, start.started.run.clone());
-        }
-        kept.runs.insert(id, run);
-        ready(Ok(Keep::Kept))
+        ready(answer)
     }
 
     fn parts(
@@ -451,24 +448,7 @@ impl KeptRuns for Keeping {
         after: Option<NonZeroU64>,
     ) -> impl Future<Output = Result<Option<KeptParts>, kept_runs::NotRead>> + Send {
         let kept = self.kept.lock().unwrap();
-        let parts = kept.runs.get(&(space.clone(), run.clone())).map(|run| {
-            let mut parts: Vec<PartText> = (run.parts.values())
-                .filter(|part| after.is_none_or(|after| part.changed > after))
-                .cloned()
-                .collect();
-            parts.sort_by(|one, other| {
-                (one.kind.as_str(), &one.place, &one.name).cmp(&(
-                    other.kind.as_str(),
-                    &other.place,
-                    &other.name,
-                ))
-            });
-            KeptParts {
-                number: run.number,
-                parts,
-            }
-        });
-        ready(Ok(parts))
+        ready(at_once(kept.records.parts(space, run, after)).unwrap())
     }
 
     fn write(
@@ -478,9 +458,15 @@ impl KeptRuns for Keeping {
         write: &RecordWrite,
     ) -> impl Future<Output = Result<(), NotKept>> + Send {
         let mut kept = self.kept.lock().unwrap();
-        let answer = match kept.runs.get_mut(&(space.clone(), run.clone())) {
-            None => Err(NotKept::NoRun),
-            Some(run) => self.wrote(run, write),
+        let Kept { records, runs, .. } = &mut *kept;
+        let place = Place {
+            records,
+            space,
+            run,
+        };
+        let answer = match runs.get_mut(&(space.clone(), run.clone())) {
+            None => place.write(write),
+            Some(row) => self.wrote(place, row, write),
         };
         ready(answer)
     }
