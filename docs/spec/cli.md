@@ -9,7 +9,7 @@ What the program `kinegraph` prints each time it is invoked, and what a program 
 1. **Every invocation that asks for the line is answered with exactly one JSON object, the *line*,** on standard output, ended by one line feed, but for a leaf that stays (item 5). An invocation asks for the line unless it asks for a rendering (§9). The program does not ask what its standard output is attached to: it prints the same line to a terminal as to a pipe. It asks nothing of whoever runs it, and waits for no key.
 2. **An invocation that is not answered with what was asked gets a *refusal*,** and where it asks for the line, the refusal is its line. An unknown leaf, an unknown option, a variable that is not understood, a server that does not start and a server's problem (§5) are each a refusal, never text of another form, and a rendering is made from the refusal as from any line (§9).
 3. The line is written in UTF-8, with no space between tokens. A reader reads each field by its name.
-4. Nothing else is written to standard output. Standard error is quiet. It holds warnings and worse, and more where `--verbose` is given anywhere among the words. Its level is the program's own variable, `KINEGRAPH_LOG`, never one that a server inherits. What a line of the log holds is the [security](security.md) page's (§4). A program never reads standard error for a value.
+4. Nothing else is written to standard output. Standard error is quiet. It holds warnings and worse, and more where `--verbose` is given anywhere among the words. Its level is the program's own variable, `KINEGRAPH_LOG`, never one that a server inherits. What the log holds is the [security](security.md) page's (§4). A program never reads standard error for a value.
 5. **A leaf that stays,** which is one that goes on until it is told to end or what it follows ends, writes *events* on standard output: each a JSON object on a line of its own, ended by one line feed. Each holds `event`, one of the names that the leaf's description lists in `events` (§7), and that event's own members. Its first event is `ready`, with what a caller needs to go on, which the leaf's description states: `serve`'s holds `url`, the address at which it listens. `ready` holds `format_version` and `command` as the line does, with `server` and `space` where the leaf asked a server (§2), and no later event holds any of them. An event `heartbeat` follows each 15 seconds in which nothing else was written. Its last event is `end`, which holds `ok`, `error` and `fix` where it ended badly, and `next_actions` as the line does (§2). One that cannot begin writes a refusal, which is a line, and nothing else. Each event is bounded as a result's line is (§10): one that would be longer is cut as every result is, with its count, and names the leaf that reads it whole. A leaf that follows a server's stream (API §6) asks again, with the number that it holds, where the stream closes without its end or sends nothing for 45 seconds. Where asking again is answered with a problem, the leaf ends with that refusal (§5). It ends as `server_unreachable` where asking again gets no reply, and where the stream that it asked again for sends nothing for 45 seconds in its turn, so that two in a row were silent. Its exit says how it ended (§4), and the exit is the authority.
 
 A result, of `kinegraph --version`:
@@ -102,7 +102,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `invalid_word` | `usage` | `caller` | a word of the invocation is not text: its bytes are not UTF-8 | `index`, the word's number, counted from 1 after the program's name |
 | `unknown_leaf` | `usage` | `caller` | the first positional words spell neither a path of the tree nor the first words of one; or the name that `describe` is given is none that a line can hold (§7) | `words` |
 | `unknown_option` | `usage` | `caller` | a word that opens with `--` is no option of the leaf; or stands before the leaf's path and is none of `--human`, `--help`, `--verbose` and `--version`; or is `--version` where a leaf is named | `option`; and `closest`, where a leaf is named: at most three options of the leaf, those nearest to `option` by edit distance |
-| `invalid_variable` | `usage` | `caller` | a variable that the program reads (§6, §9, §12) holds a value that is not understood, or both of the credential's variables are given. What a credential's variable holds is judged as `credential_unusable` says | `variable`, `expected` |
+| `invalid_variable` | `usage` | `caller` | a variable that the program reads (§1, §6, §9, §12) holds a value that is not understood, or both of the credential's variables are given. What a credential's variable holds is judged as `credential_unusable` says | `variable`, `expected` |
 | `invalid_argument` | `usage` | `caller` | an argument or an option's value is not of the form that the leaf's description states, one that the leaf needs is missing, or a word is given that the leaf takes no argument for | `argument`, `expected`; and `valid`, where the argument takes one of a closed set: the members of the set |
 | `unconfirmed` | `usage` | `caller` | a leaf whose effect is `destructive` (§7) was not given `--yes`. Its fix says how to confirm, and no next action holds `--yes` | `would`, what it would do |
 | `no_space` | `usage` | `caller` | a leaf that asks a server about a space was given none (§6) | |
@@ -174,7 +174,7 @@ Where the address is `https://`, the program verifies the server's certificate a
 
 ## 7. What `describe` returns
 
-`kinegraph describe` returns the *description* of the program: one object under `program`. A server answers the same object at `GET /v1/describe`, and asks no credential for it (API §2). `kinegraph describe <path>` returns the leaf whose path is `<path>`, under `leaf`. Every positional word after `describe` is a word of the path, and its `args` holds the path as `path`. `kinegraph describe <name>` answers for any name that a line can hold: a leaf, a reason, a finding's rule, an event of a stream, a setting, a word of the language. Only a name that is none of these is refused as `unknown_leaf`.
+`kinegraph describe` returns the *description* of the program: one object under `program`. A server answers the same object at `GET /v1/describe`, and asks no credential for it (API §2). `kinegraph describe <path>` returns the leaf whose path is `<path>`, under `leaf`. Every positional word after `describe` is a word of the name that it is asked for, and its `args` holds those words as `path`. `kinegraph describe <name>` answers for any name that a line can hold: a leaf, a reason, a finding's rule, an event of a stream, a setting, a word of the language. Only a name that is none of these is refused as `unknown_leaf`.
 
 The program, under `program`:
 
@@ -276,7 +276,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 
 | Leaf | What it does | What it works on | Effect |
 |---|---|---|---|
-| `describe` | says what the program is, or what one leaf is | this page (§7) | r |
+| `describe` | says what the program is, or what any name that a line can hold is | this page (§7) | r |
 | `docs [<page> [<section>]]` | prints the pages that the build was made from, with no server asked | these pages | r |
 | `doctor` | says whether the settings that it is given and the server of §6 are ready to work with, check by check, with the fix for each fault | this page | r |
 
@@ -367,7 +367,7 @@ Writing a row changes nothing that a leaf does. Where the file cannot be opened 
 - The order of the fields in the line and in an event, and of the keys in any object.
 - That an object holds only the fields that this page lists: fields are added (§3).
 - How many next actions a line holds, beyond the least that §2 says.
-- What standard error holds.
+- What standard error says, beyond its level.
 
 ## 14. Laws
 
@@ -427,7 +427,7 @@ The census refuses a call or a route of the API page that is neither on this lis
 | **code** | a refusal's kind: one of seven, which sets the exit class. Six of them are the API's six classes |
 | **exit class** | one of the eight numbers that the program ends with |
 | **next action** | an invocation that may follow, written so that it runs as it is |
-| **description** | what `describe` returns: of the program, or of a leaf |
+| **description** | what `describe` returns: of the program, or of a name that a line can hold |
 | **rendering** | what a person is shown instead of the line |
 | **session**, of a caller | the invocations that one `KINEGRAPH_SESSION` names (§12). Access keeps *session* alone for what a person has after signing in ([access](access.md)) |
 | **lake** | the folder in which the program keeps what a reader may query. This page states one file of it (§12) |
