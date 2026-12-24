@@ -1,0 +1,25 @@
+{
+  "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5). A result is judged by the definition of its own; any of them passes this one.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/Version"
+    }
+  ],
+  "title": "Results",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Version": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "The program's version (versions §4)."
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "description": "What `kinegraph --version` gives: the program's version (command line §5)."
+    }
+  }
+}
