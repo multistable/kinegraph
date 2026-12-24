@@ -11,6 +11,7 @@ use output::{MoveNotMade, StoreRefused};
 use settings::Store;
 use sqlite::{Connection, forward, make, open, version, write};
 
+use crate::journals::journaled;
 use crate::shared::{HASTY, PATIENT, folder};
 
 /// The two moves of these tests: the first makes a table and another that references it, the second makes a third.
@@ -113,6 +114,31 @@ fn a_newer_store_is_refused_as_its_version() {
         }))
     );
     assert_eq!(version(&opened(&path)), Ok(2));
+}
+
+/// A store newer than the count of the moves is refused as its version is read, and its bytes are left as they were: it is not given the write-ahead log first.
+///
+/// Scenario: a file kept in the rollback journal at version 5 is migrated by both moves.
+///
+/// Expected behavior:
+/// - it is `version`, the build at 2 and the store at 5;
+/// - the file's bytes are the same after as before.
+#[test]
+fn a_newer_store_in_the_rollback_journal_is_refused_with_its_bytes_unchanged() {
+    let (path, store) = store("newer-journaled");
+    journaled(&path, 5);
+    let before = fs::read(&path).unwrap();
+
+    let migrated = versions(migrate(&store, &MOVES, PATIENT));
+
+    assert_eq!(
+        migrated,
+        Err(StoreRefusal::Refused(StoreRefused::Version {
+            server_version: 2,
+            store_version: Some(5),
+        }))
+    );
+    assert_eq!(fs::read(&path).unwrap(), before);
 }
 
 /// A store in memory is refused, since no other invocation reaches it.

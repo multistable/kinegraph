@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# A server in production that keeps a SQLite store and lists one credential: the
+# tests' own, as an admin in every space, whose text is in `settings.rs`.
+mode = "production"
+
+[store]
+kind = "sqlite"
+data = "production.db"
+
+[[access.credentials]]
+name = "ci"
+role = "admin"
+space = "*"
+sha256 = "02327a1cf70ce8cdad8bfe205e275d0e8970460b5f4ac8c50c1e2c77734755cc"

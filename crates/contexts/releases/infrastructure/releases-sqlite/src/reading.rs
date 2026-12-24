@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the adapter reads: what is live in a space, its revisions asked for, its workflows, and the spaces in which something was deployed, each row read as the port's type, or answered as [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept; and [`NotRead::Unavailable`] where SQLite fails the call otherwise.
+//! What the adapter reads: what is live in a space, its revisions asked for, its workflows, the live revision of one workflow, and the spaces in which something was deployed, each row read as the port's type, or answered as [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept; and [`NotRead::Unavailable`] where SQLite fails the call otherwise.
 
 use std::collections::BTreeSet;
 use std::num::{NonZeroU8, NonZeroU32};
@@ -95,6 +95,23 @@ pub(crate) fn workflows(
             })
         })
         .collect()
+}
+
+/// Returns the digest of the live revision of `workflow` in `space`, or none where it has none, read in one statement by the key of the table of live revisions.
+pub(crate) fn live_of(
+    connection: &Connection,
+    space: &Space,
+    workflow: &WorkflowName,
+) -> Result<Option<Digest>, NotRead> {
+    let digest: Option<String> = connection
+        .query_row(
+            "SELECT digest FROM releases_live WHERE space = ?1 AND workflow = ?2",
+            params![space.as_str(), workflow.as_str()],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| failed(&error))?;
+    digest.as_deref().map(digest_of).transpose()
 }
 
 /// Returns each space in which a deployment was kept.

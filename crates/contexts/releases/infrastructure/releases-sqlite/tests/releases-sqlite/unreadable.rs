@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the database holds and the adapter cannot read back as it was kept is answered as unreadable, and never panics the adapter: a row that this adapter could not have written, as another tool may write one, a table or a column that is gone, a damaged page, and a file that is no database.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::num::NonZeroU8;
 
 use access::Space;
 use at_once::at_once;
 use deployed_spaces::DeployedSpaces;
-use graphs::WorkflowName;
+use graphs::{Digest, WorkflowName};
 use kept_deployments::{KeptDeployments, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
+use releases::Workflow;
 
 use crate::files::{connection, database, over, revision};
 use crate::shared::PATIENT;
@@ -62,8 +63,14 @@ impl From<NotKept> for Answer {
     }
 }
 
-/// Returns what the adapter answers, on a database in which one deployment of `orders` was kept in `shop` and `written` was then run by another tool: what is live, the revision kept, the workflows, the spaces, and a keep over the deployment kept.
-fn answers_after(name: &str, written: &str) -> [Answer; 5] {
+/// What the workflows and the live revision of `orders` were answered, each as the port gave it.
+type Gave = (
+    Result<Vec<Workflow>, NotRead>,
+    Result<Option<Digest>, NotRead>,
+);
+
+/// Returns what the adapter answers, on a database in which one deployment of `orders` was kept in `shop` and `written` was then run by another tool: what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, and a keep over the deployment kept; and what the workflows and the live revision of `orders` gave, as the port gave them.
+fn answers_after(name: &str, written: &str) -> ([Answer; 6], Gave) {
     let path = database(name);
     let tables = Tables::new(connection(&path, PATIENT));
     let space: Space = "shop".parse().unwrap();
@@ -73,28 +80,32 @@ fn answers_after(name: &str, written: &str) -> [Answer; 5] {
         .unwrap();
     connection(&path, PATIENT).execute_batch(written).unwrap();
     let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
-    [
+    let listed = at_once(tables.workflows(&space, None, NonZeroU8::MAX)).unwrap();
+    let live_of = at_once(tables.live_of(&space, &made.workflow)).unwrap();
+    let answers = [
         answered(at_once(tables.live(&space))),
         answered(at_once(tables.revisions(&space, &asked))),
-        answered(at_once(tables.workflows(&space, None, NonZeroU8::MAX))),
+        answered(Some(listed.clone())),
+        answered(Some(live_of.clone())),
         answered(at_once(tables.spaces())),
         answered(at_once(tables.keep(&space, &over(1, &[])))),
-    ]
+    ];
+    (answers, (listed, live_of))
 }
 
 /// A row that no deployment writes is answered as unreadable by each call that reads it, access's port among them, and by no other call.
 ///
-/// Scenario: on ten databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a value of another type than its column's, a workflow's name that is a BLOB in a table of live revisions made again with no types; a table of live revisions made again without its column of digests; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the spaces, and to keep a deployment over the one kept.
+/// Scenario: on ten databases that each kept one deployment, another tool writes, past the tables' checks where it must: a document's text that is not UTF-8; a value of another type than its column's, a workflow's name that is a BLOB in a table of live revisions made again with no types; a table of live revisions made again without its column of digests; a digest of a live revision not written as deployments §1 writes one; a live revision of no revision kept; a space's name that principals §1 does not admit; a deployment's number past 2³² − 1; a live revision of a workflow whose name is not of its form; a manifest of the kept revision at a place past the one after its last, and a manifest at its second place with the first gone. Then the adapter is asked what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
 /// - the text that is not UTF-8: what is live and the revision are unreadable;
-/// - the BLOB: what is live and the workflows are unreadable;
-/// - the column that is gone: what is live and the workflows are unreadable;
-/// - the digest: what is live and the workflows are unreadable;
-/// - the live revision of no revision kept: what is live is unreadable, since it cannot give it, and the workflows list it as it stands, since they read its name and its digest alone;
+/// - the BLOB: what is live and the workflows are unreadable, and the live revision of `orders` is none, since no row of it is kept;
+/// - the column that is gone: what is live, the workflows and the live revision of `orders` are unreadable;
+/// - the digest: what is live, the workflows and the live revision of `orders` are unreadable;
+/// - the live revision of no revision kept: what is live is unreadable, since it cannot give it, and the workflows list `orders` with that digest, and the live revision of `orders` is that digest, since they read its name and its digest alone;
 /// - the space's name: the spaces are unreadable;
 /// - the number: what is live and the keep are unreadable;
-/// - the workflow's name: what is live and the workflows are unreadable;
+/// - the workflow's name: what is live and the workflows are unreadable, and the live revision of `orders`, another workflow, is the digest of its revision kept;
 /// - each of the manifests' places: what is live and the revision are unreadable;
 /// - every other call answers, and none panics.
 #[test]
@@ -104,66 +115,91 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
         (
             "not-utf-8",
             "UPDATE releases_revisions SET document = CAST(x'ff' AS TEXT);",
-            [Not, Not, Read, Read, Read],
+            [Not, Not, Read, Read, Read, Read],
         ),
         (
             "blob",
             "DROP TABLE releases_live; CREATE TABLE releases_live (space, workflow, digest);
              INSERT INTO releases_live VALUES ('shop', x'ff00', 'sha256:0101010101010101010101010101010101010101010101010101010101010101');",
-            [Not, Read, Not, Read, Read],
+            [Not, Read, Not, Read, Read, Read],
         ),
         (
             "column",
             "PRAGMA foreign_keys = OFF; DROP TABLE releases_live;
              CREATE TABLE releases_live (space TEXT NOT NULL, workflow TEXT NOT NULL, PRIMARY KEY (space, workflow)) STRICT;
              INSERT INTO releases_live VALUES ('shop', 'orders');",
-            [Not, Read, Not, Read, Read],
+            [Not, Read, Not, Not, Read, Read],
         ),
         (
             "digest",
             "PRAGMA ignore_check_constraints = ON; PRAGMA foreign_keys = OFF;
              UPDATE releases_live SET digest = 'sha256:none';",
-            [Not, Read, Not, Read, Read],
+            [Not, Read, Not, Not, Read, Read],
         ),
         (
             "live-of-none",
             "PRAGMA foreign_keys = OFF;
              UPDATE releases_live SET digest = 'sha256:2222222222222222222222222222222222222222222222222222222222222222';",
-            [Not, Read, Read, Read, Read],
+            [Not, Read, Read, Read, Read, Read],
         ),
         (
             "space",
             "INSERT INTO releases_deployments (space, number) VALUES ('Not A Space', 1);",
-            [Read, Read, Read, Not, Read],
+            [Read, Read, Read, Read, Not, Read],
         ),
         (
             "number",
             "PRAGMA ignore_check_constraints = ON;
              INSERT INTO releases_deployments (space, number) VALUES ('shop', 4294967296);",
-            [Not, Read, Read, Read, Not],
+            [Not, Read, Read, Read, Read, Not],
         ),
         (
             "workflow",
             "INSERT INTO releases_revisions VALUES ('shop', 'Orders Two!', 'sha256:2222222222222222222222222222222222222222222222222222222222222222', '{}');
              INSERT INTO releases_live VALUES ('shop', 'Orders Two!', 'sha256:2222222222222222222222222222222222222222222222222222222222222222');",
-            [Not, Read, Not, Read, Read],
+            [Not, Read, Not, Read, Read, Read],
         ),
         (
             "gap",
             "INSERT INTO releases_manifests VALUES ('shop', 'orders', 'sha256:0101010101010101010101010101010101010101010101010101010101010101', 5, '{}');",
-            [Not, Not, Read, Read, Read],
+            [Not, Not, Read, Read, Read, Read],
         ),
         (
             "first-gone",
             "INSERT INTO releases_manifests VALUES ('shop', 'orders', 'sha256:0101010101010101010101010101010101010101010101010101010101010101', 1, '{}');
              DELETE FROM releases_manifests WHERE place = 0;",
-            [Not, Not, Read, Read, Read],
+            [Not, Not, Read, Read, Read, Read],
         ),
     ];
 
+    let mut gave = BTreeMap::new();
     for (name, written, expected) in cases {
-        assert_eq!(answers_after(name, written), expected, "{name}");
+        let (answers, given) = answers_after(name, written);
+        assert_eq!(answers, expected, "{name}");
+        gave.insert(name, given);
     }
+    assert_eq!(
+        ["blob", "live-of-none", "workflow"].map(|name| gave.remove(name).unwrap()),
+        given_as_they_stand()
+    );
+}
+
+/// Returns what the workflows and the live revision of `orders` give in the cases of the BLOB, of the live revision of no revision kept, and of the workflow's name, as [`a_row_that_the_adapter_cannot_read_is_answered_as_unreadable`] expects.
+fn given_as_they_stand() -> [Gave; 3] {
+    let orders = WorkflowName::written("orders").unwrap();
+    let none_kept = Digest::from_sha256([0x22; 32]);
+    let kept = Digest::from_sha256([1; 32]);
+    [
+        (Err(NotRead::Unreadable), Ok(None)),
+        (
+            Ok(vec![Workflow {
+                name: orders,
+                revision: Some(none_kept.clone()),
+            }]),
+            Ok(Some(none_kept)),
+        ),
+        (Err(NotRead::Unreadable), Ok(Some(kept))),
+    ]
 }
 
 /// A call over a column that is gone answers that what is kept cannot be read the first time and each time after, from an adapter that was open before the column went.
@@ -202,10 +238,10 @@ fn a_column_that_is_gone_is_unreadable_each_time_it_is_asked() {
 
 /// Each call over a table that another tool dropped answers that what is kept cannot be read, and access's port that the spaces cannot be read.
 ///
-/// Scenario: on a new database, another connection drops releases' four tables, and the adapter is asked what is live, a revision, the workflows and the spaces, and to keep a deployment.
+/// Scenario: on a new database, another connection drops releases' four tables, and the adapter is asked what is live, a revision, the workflows, the live revision of `orders` and the spaces, and to keep a deployment.
 ///
 /// Expected behavior:
-/// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
+/// - each of the four reads of the port answers that what is kept cannot be read, and the keep so too;
 /// - the spaces cannot be read.
 #[test]
 fn each_call_over_a_table_that_is_gone_is_unreadable() {
@@ -227,10 +263,12 @@ fn each_call_over_a_table_that_is_gone_is_unreadable() {
             at_once(tables.live(&space)),
             at_once(tables.revisions(&space, &asked)),
             at_once(tables.workflows(&space, Some(&after), NonZeroU8::MAX)),
+            at_once(tables.live_of(&space, &after)),
             at_once(tables.spaces()),
             at_once(tables.keep(&space, &over(0, &[&made]))),
         ),
         (
+            Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
@@ -242,10 +280,10 @@ fn each_call_over_a_table_that_is_gone_is_unreadable() {
 
 /// Each call over a database whose pages past the first are damaged answers that what is kept cannot be read, and access's port that the spaces cannot be read.
 ///
-/// Scenario: a database keeps one deployment, and every connection to it is closed, so that no write-ahead log is left; every byte past its first page of 4096 bytes is overwritten with `0xff`; then an adapter is opened on it and asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
+/// Scenario: a database keeps one deployment, and every connection to it is closed, so that no write-ahead log is left; every byte past its first page of 4096 bytes is overwritten with `0xff`; then an adapter is opened on it and asked what is live, the revision kept, the workflows, the live revision of `orders` and the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
-/// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
+/// - each of the four reads of the port answers that what is kept cannot be read, and the keep so too;
 /// - the spaces cannot be read.
 #[test]
 fn each_call_over_a_damaged_page_is_unreadable() {
@@ -273,10 +311,12 @@ fn each_call_over_a_damaged_page_is_unreadable() {
             at_once(tables.live(&space)),
             at_once(tables.revisions(&space, &asked)),
             at_once(tables.workflows(&space, None, NonZeroU8::MAX)),
+            at_once(tables.live_of(&space, &made.workflow)),
             at_once(tables.spaces()),
             at_once(tables.keep(&space, &over(1, &[]))),
         ),
         (
+            Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
@@ -288,10 +328,10 @@ fn each_call_over_a_damaged_page_is_unreadable() {
 
 /// Each call over a file that is no database answers that what is kept cannot be read, and access's port that the spaces cannot be read.
 ///
-/// Scenario: an adapter keeps one deployment; another connection moves the write-ahead log into the file and empties it, so that the adapter reads the file itself; the file's first 100 bytes, its header, are overwritten with 0; then the adapter, open throughout, is asked what is live, the revision kept, the workflows and the spaces, and to keep a deployment over the one kept.
+/// Scenario: an adapter keeps one deployment; another connection moves the write-ahead log into the file and empties it, so that the adapter reads the file itself; the file's first 100 bytes, its header, are overwritten with 0; then the adapter, open throughout, is asked what is live, the revision kept, the workflows, the live revision of `orders` and the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
-/// - each of the three reads of the port answers that what is kept cannot be read, and the keep so too;
+/// - each of the four reads of the port answers that what is kept cannot be read, and the keep so too;
 /// - the spaces cannot be read.
 #[test]
 fn each_call_over_a_file_that_is_no_database_is_unreadable() {
@@ -317,10 +357,12 @@ fn each_call_over_a_file_that_is_no_database_is_unreadable() {
             at_once(tables.live(&space)),
             at_once(tables.revisions(&space, &asked)),
             at_once(tables.workflows(&space, None, NonZeroU8::MAX)),
+            at_once(tables.live_of(&space, &made.workflow)),
             at_once(tables.spaces()),
             at_once(tables.keep(&space, &over(1, &[]))),
         ),
         (
+            Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
             Some(Err(NotRead::Unreadable)),
