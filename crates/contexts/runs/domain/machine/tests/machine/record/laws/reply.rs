@@ -34,7 +34,7 @@ fn typed(record: &Record, after: Option<NonZeroU64>) -> String {
     serde_json::to_string(&reply).unwrap_or_default()
 }
 
-/// Returns the texts of `record`'s parts that a store gives for a read after `after`, or all of them where it is none, in the order in which a store gives them (`KeptRuns::parts`): by their kinds, then their places, then their names, each compared byte by byte.
+/// Returns the texts of `record`'s parts that a store gives for a read after `after`, or all of them where it is none, in the order of [`PartText::order`], as a store gives them (`KeptRuns::parts`).
 fn kept(record: &Record, after: Option<NonZeroU64>) -> Vec<PartText> {
     let mut parts = RecordWrite::of(record, after).parts;
     parts.sort_by(|one, other| one.order().cmp(&other.order()));
