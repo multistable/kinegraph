@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The clock's suite over a clock that the test moves, which passes it, and over clocks planted with a fault, each of which breaks the clause that names it; and what a move of a clock that the test moves wakes.
 
-use std::future::{Future, pending, ready};
+use std::future::{Future, pending, poll_fn, ready};
 use std::pin::{Pin, pin};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -30,10 +30,22 @@ enum Fault {
     Never,
     /// It reads one second ahead of the wall.
     Ahead,
-    /// Its wait ends by a count of its own, which a pass moves while the wall stays where it stood.
+    /// Its wait ends by a count of its own, which the driver moves while the wall stays where it stood.
     OwnCount,
     /// Its wait ends a second after its instant, also where its instant had come when it was asked for.
     Late,
+    /// Its wait ends at its second poll, whatever the wall, where its instant had not come at its first.
+    SecondPoll,
+    /// Its wait ends half a second before its instant.
+    HalfEarly,
+    /// Its wait sleeps once, the lesser of the time left and one second, and never reads the wall again.
+    Capped,
+    /// Its wait reads the wall at each poll and keeps no waker, so no move wakes the task that awaits it.
+    NoWake,
+    /// Its wait of an instant that was past when it was asked for never ends.
+    PastHangs,
+    /// None: it is right, on a host that stalls, so that the wall stands 1.1 seconds later after each read of `now`.
+    Stalled,
 }
 
 /// A clock that the test moves, planted with a fault where one is given, and the driver that gives it to the suite.
@@ -60,26 +72,61 @@ impl Planted {
 impl Clock for Planted {
     fn now(&self) -> Instant {
         let wall = self.wall.now();
-        if self.fault == Some(Fault::Ahead) {
-            wall.later_by(Duration::from_secs(1))
-        } else {
-            wall
+        match self.fault {
+            Some(Fault::Ahead) => wall.later_by(Duration::from_secs(1)),
+            Some(Fault::Stalled) => {
+                self.wall
+                    .move_to(wall.later_by(Duration::from_millis(1100)));
+                wall
+            }
+            Some(
+                Fault::Early
+                | Fault::Never
+                | Fault::OwnCount
+                | Fault::Late
+                | Fault::SecondPoll
+                | Fault::HalfEarly
+                | Fault::Capped
+                | Fault::NoWake
+                | Fault::PastHangs,
+            )
+            | None => wall,
         }
     }
 
     fn until(&self, at: Instant) -> impl Future<Output = ()> + Send {
-        let came = self.wall.now() >= at;
+        let asked = self.wall.now();
         let fault = self.fault;
         let wall = self.wall.until(at);
         let count = self.count.until(at);
         let late = self.wall.until(at.later_by(Duration::from_secs(1)));
+        let capped = self
+            .wall
+            .until(at.min(asked.later_by(Duration::from_secs(1))));
+        let moved = &self.wall;
         async move {
             match fault {
                 Some(Fault::Early) => {}
-                Some(Fault::Never) if !came => pending().await,
+                Some(Fault::Never) if asked < at => pending().await,
+                Some(Fault::PastHangs) if at < asked => pending().await,
                 Some(Fault::OwnCount) => count.await,
                 Some(Fault::Late) => late.await,
-                Some(Fault::Never | Fault::Ahead) | None => wall.await,
+                Some(Fault::Capped) => capped.await,
+                Some(Fault::SecondPoll) => second_poll(moved, at).await,
+                Some(Fault::HalfEarly) => half_early(moved, at).await,
+                Some(Fault::NoWake) => {
+                    poll_fn(|_| {
+                        if moved.now() >= at {
+                            Poll::Ready(())
+                        } else {
+                            Poll::Pending
+                        }
+                    })
+                    .await;
+                }
+                Some(Fault::Never | Fault::Ahead | Fault::PastHangs | Fault::Stalled) | None => {
+                    wall.await;
+                }
             }
         }
     }
@@ -96,7 +143,7 @@ impl Driver for Planted {
         self.wall.now()
     }
 
-    fn pass(&self, at: Instant) -> impl Future<Output = ()> {
+    fn come_to(&self, at: Instant) -> impl Future<Output = ()> {
         if self.fault == Some(Fault::OwnCount) {
             self.count.move_to(at);
         } else {
@@ -105,6 +152,42 @@ impl Driver for Planted {
         ready(())
     }
 }
+
+/// Returns a wait on `wall` that ends at its first poll where `at` has come, and otherwise at its second, waking its task at its first.
+fn second_poll(wall: &MovedClock, at: Instant) -> impl Future<Output = ()> {
+    let mut polled = false;
+    poll_fn(move |context| {
+        if polled || wall.now() >= at {
+            Poll::Ready(())
+        } else {
+            polled = true;
+            context.waker().wake_by_ref();
+            Poll::Pending
+        }
+    })
+}
+
+/// Returns a wait on `wall` that ends half a second before `at`, waking its task at each poll before then.
+fn half_early(wall: &MovedClock, at: Instant) -> impl Future<Output = ()> {
+    poll_fn(move |context| {
+        if wall.now().later_by(Duration::from_millis(500)) >= at {
+            Poll::Ready(())
+        } else {
+            context.waker().wake_by_ref();
+            Poll::Pending
+        }
+    })
+}
+
+/// Returns what the suite answers for a clock planted with `fault`, where it ends when it is first asked.
+fn suite_of(fault: Fault) -> Option<Result<(), Broken>> {
+    at_once(suite(&Planted::new(Some(fault))))
+}
+
+/// The answer of a suite that a clock breaks at [`Clause::Until`].
+const UNTIL: Option<Result<(), Broken>> = Some(Err(Broken {
+    clause: Clause::Until,
+}));
 
 /// A waker that counts how often it is woken.
 #[derive(Default)]
@@ -162,7 +245,7 @@ fn a_clock_that_the_test_moves_passes_the_suite() {
 /// Scenario: the suite is run over a clock whose wait ends on its first poll, whatever its instant.
 ///
 /// Expected behavior:
-/// - it breaks `until`, at the wait of an instant one second on.
+/// - it breaks `until`, at the first poll of the wait of an instant one second on.
 #[test]
 fn a_clock_whose_wait_ends_early_breaks_until() {
     assert_eq!(
@@ -175,7 +258,7 @@ fn a_clock_whose_wait_ends_early_breaks_until() {
 
 /// A clock whose wait never ends does not pass the suite.
 ///
-/// Scenario: the suite is run over a clock whose wait of an instant that had not come never ends, even once the driver has passed it.
+/// Scenario: the suite is run over a clock whose wait of an instant that had not come never ends, even once the driver has let the clock come to it.
 ///
 /// Expected behavior:
 /// - the suite does not end, so it does not pass.
@@ -216,7 +299,7 @@ fn a_clock_ahead_of_the_wall_breaks_now() {
     );
 }
 
-/// A clock whose wait ends by a count of its own, which the wall has not reached, breaks the clause of `until`, as a sleep that counts no time that the machine slept would.
+/// A clock whose wait ends by a count of its own, which runs ahead of a wall that stands still, as after the wall was set back, breaks the clause of `until`.
 ///
 /// Scenario: the suite is run over a clock whose wait ends when a count of its own reaches the instant, which the driver moves, while the wall stays where it stood.
 ///
@@ -230,6 +313,72 @@ fn a_clock_whose_wait_ends_by_its_own_count_breaks_until() {
             clause: Clause::Until,
         }))
     );
+}
+
+/// A clock whose wait ends at its second poll breaks the clause of `until`.
+///
+/// Scenario: the suite is run over a clock whose wait ends at its second poll, whatever the wall, where its instant had not come at its first.
+///
+/// Expected behavior:
+/// - it breaks `until`, at the second poll of the wait of an instant one second on, made at once after the first.
+#[test]
+fn a_clock_whose_wait_ends_at_its_second_poll_breaks_until() {
+    assert_eq!(suite_of(Fault::SecondPoll), UNTIL);
+}
+
+/// A clock whose wait ends half a second before its instant breaks the clause of `until`.
+///
+/// Scenario: the suite is run over a clock whose wait ends once the wall is half a second short of its instant.
+///
+/// Expected behavior:
+/// - it breaks `until`, at the poll of the wait of an instant one second on made once the driver has let the clock come to half of that second.
+#[test]
+fn a_clock_whose_wait_ends_half_a_second_early_breaks_until() {
+    assert_eq!(suite_of(Fault::HalfEarly), UNTIL);
+}
+
+/// A clock whose wait sleeps once, capped at one second, breaks the clause of `until`.
+///
+/// Scenario: the suite is run over a clock whose wait sleeps the lesser of the time left and one second, and never reads the wall again.
+///
+/// Expected behavior:
+/// - it breaks `until`, at the poll of the wait of an instant an hour on made once the driver has let the clock come to one second on.
+#[test]
+fn a_clock_whose_wait_sleeps_once_capped_breaks_until() {
+    assert_eq!(suite_of(Fault::Capped), UNTIL);
+}
+
+/// A clock whose wait wakes no task does not pass the suite.
+///
+/// Scenario: the suite is run over a clock whose wait reads the wall at each poll and keeps no waker.
+///
+/// Expected behavior:
+/// - the suite does not end, since it awaits the wake of the wait of an instant one second on, once the driver has let the clock come to it, so it does not pass.
+#[test]
+fn a_clock_whose_wait_wakes_no_task_does_not_pass() {
+    assert_eq!(suite_of(Fault::NoWake), None);
+}
+
+/// A clock whose wait of an instant that is past never ends breaks the clause of `until`.
+///
+/// Scenario: the suite is run over a clock whose wait of an instant before the wall, when it is asked for, never ends.
+///
+/// Expected behavior:
+/// - it breaks `until`, at the first poll of the wait of the driver's first read of the wall, asked for once the driver has let the clock come half a second on.
+#[test]
+fn a_clock_whose_wait_of_a_past_instant_never_ends_breaks_until() {
+    assert_eq!(suite_of(Fault::PastHangs), UNTIL);
+}
+
+/// A right clock on a host that stalls passes the suite: a wait may end at its first poll where the wall has passed its instant.
+///
+/// Scenario: the suite is run over a clock that the test moves, on which the wall stands 1.1 seconds later after each read of `now`, so that the wait of an instant one second on is past when it is first polled.
+///
+/// Expected behavior:
+/// - it passes when it is first asked.
+#[test]
+fn a_right_clock_on_a_host_that_stalls_passes_the_suite() {
+    assert_eq!(suite_of(Fault::Stalled), Some(Ok(())));
 }
 
 /// One move wakes every wait at or before it, each once, and leaves the others.
@@ -311,4 +460,21 @@ fn a_wait_of_an_instant_that_has_come_ends_at_once() {
     assert_eq!(wait.woken(), 0);
     let earlier = pin!(clock.until(at(0)));
     assert_eq!(at_once(earlier), Some(()));
+}
+
+/// A wait that is dropped is not woken by a move that reaches its instant.
+///
+/// Scenario: a wait at two seconds on, on a clock that the test moves, polled once and dropped; the clock is then moved to two seconds on.
+///
+/// Expected behavior:
+/// - the wait's waker is never woken.
+#[test]
+fn a_dropped_wait_is_not_woken_by_a_move_that_reaches_it() {
+    let clock = MovedClock::new(at(0));
+    let mut wait = Polled::new(clock.until(at(2)));
+    assert!(!wait.ended());
+    let woken = Arc::clone(&wait.woken);
+    drop(wait);
+    clock.move_to(at(2));
+    assert_eq!(woken.0.load(Ordering::SeqCst), 0);
 }
