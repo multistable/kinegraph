@@ -137,7 +137,7 @@ Where a leaf is named, the next actions of `unknown_option` and of `invalid_argu
 |---|---|---|---|
 | reaching | `memory` | `migrate` is asked to move a `memory` store, which it refuses (versions §3) | |
 | reaching | `not_verified` | the server does not verify a `postgres` database's certificate or its name ([settings](settings.md) §2) | `host`, as `store.url` names it |
-| any | `not_a_store` | the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version a number below 0, which no move writes (versions §3) | `path` |
+| any | `not_a_store` | the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version (versions §3) a number below 0, which no move writes | `path` |
 | any | `not_admitted` | the store answers and refuses the server for a cause that no other row and no reason for now names: a `postgres` database refuses its connection or its use of the store's schema and tables, or the system refuses it the writing of a `sqlite` store's file that is there, or that file does not keep a setting that the server gives its connection and rests on | `sqlstate`, the database's own code for its refusal, for a `postgres` store, or `path` for a `sqlite` one, with `setting`, as SQLite names it, where the file does not keep one. Never the password |
 | holding, or any | `in_use` | another server, or another program, holds the store: it does not give a server whose runner is local sole use, or, at any stage, it holds the store locked against whoever meets it: a `sqlite` file, or a `postgres` store's tables, where the database answers that the lock is not to be had (`sqlstate` `55P03`) or ends a deadlock (`40P01`) | `sqlstate`, where the database gave one |
 | holding | `other_runner` | a server finds that the other runner has served the store (local runner §1) | |
@@ -468,7 +468,7 @@ The census refuses a call or a route of the API page that is neither on this lis
 | **session**, of a caller | the invocations that one `KINEGRAPH_SESSION` names (§12). Access keeps *session* alone for what a person has after signing in ([access](access.md)) |
 | **lake** | the folder in which the program keeps what a reader may query. This page states one file of it (§12) |
 | **census** | the test that runs every leaf of the tree and provokes every reason that each leaf lists (§14) |
-| **check**, of `doctor` | one thing that it looks at, by its `id` (§8). *The check* alone is graphs' (types §3), which the leaf `check` runs |
+| **check**, of `doctor` | one thing that it looks at, by its `id` (§8). *The check* alone is graphs' ([foundations](foundations.md) §5), which the leaf `check` runs |
 
 `command` is the name of the line's field and of a next action's member, each of which holds an invocation. `effect`, `examples`, `template` and `result` are the names of a description's fields, and `result` of the line's: none of them is a kind's shape, a manifest's example, a template with slots, or what an attempt's work gave back.
 

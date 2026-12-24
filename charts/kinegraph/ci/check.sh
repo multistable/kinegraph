@@ -7,8 +7,14 @@
 #   `ci/default-values.yaml` are the same ones, and each is in what the chart renders:
 #   so none is taken and then ignored.
 # - With every value set, with the image and a credential alone, and as a part of
-#   another chart, it renders a ConfigMap, a Deployment and a Service and nothing
-#   else: so no Secret, above all. The Service is of the type `ClusterIP`.
+#   another chart, it renders a ConfigMap, a Deployment, a PersistentVolumeClaim and
+#   a Service and nothing else: so no Secret, above all. The Service is of the type
+#   `ClusterIP`.
+# - The Deployment's strategy is `Recreate`, the claim's one access mode is
+#   `ReadWriteOnce`, and the claim carries `helm.sh/resource-policy: keep`: so a
+#   rollout stops the pod before the next one starts, one node mounts the store, and
+#   an uninstall leaves it. A class of the name `true` is written as that text, and
+#   not read as YAML's boolean.
 # - Rendered with two lists of credentials, the Deployment carries the settings'
 #   checksum both times, and the two differ: so a pod whose settings change is
 #   started again.
@@ -24,7 +30,8 @@
 # - Each file of `ci/refused/`, laid over those values, is refused with the words
 #   that its line "Helm says" gives, so that it is refused for its own fault.
 #
-# What the running pod is held to is in `ci/pod.jq`.
+# What the running pod is held to is in `ci/pod.jq`, and what a rollout is held to in
+# `ci/rollout.jq`, which `ci/rollout.sh` runs.
 set -euo pipefail
 
 chart=$(cd "$(dirname "$0")/.." && pwd)
@@ -47,8 +54,8 @@ renders() {
     return
   fi
   kinds=$(sed -n 's/^kind: //p' <<< "$rendered" | sort | xargs)
-  if [ "$kinds" != "ConfigMap Deployment Service" ]; then
-    finding templates/ "with $how, the chart renders '$kinds', and it renders a ConfigMap, a Deployment and a Service alone"
+  if [ "$kinds" != "ConfigMap Deployment PersistentVolumeClaim Service" ]; then
+    finding templates/ "with $how, the chart renders '$kinds', and it renders a ConfigMap, a Deployment, a PersistentVolumeClaim and a Service alone"
   fi
   if ! grep --quiet --line-regexp '  type: ClusterIP' <<< "$rendered"; then
     finding templates/service.yaml "with $how, the Service is not of the type ClusterIP"
@@ -82,6 +89,24 @@ credential=(
 renders "every value set" --values "$values"
 renders "the image and a credential alone" "${image[@]}" "${credential[@]}" --set image.repository=registry.example:5000/a__b/c--d.e
 renders "the values that Helm gives a part of another chart" --values "$values" --set global.any=thing
+
+deployment=$(helm template kinegraph "$chart" --values "$values" --show-only templates/deployment.yaml)
+claim=$(helm template kinegraph "$chart" --values "$values" --show-only templates/persistentvolumeclaim.yaml)
+strategy=$(sed -n '/^  strategy:$/,/^  [^ ]/s/^    type: //p' <<< "$deployment")
+if [ "$strategy" != Recreate ]; then
+  finding templates/deployment.yaml "the Deployment's strategy is '$strategy', and not 'Recreate', so a rollout can start a pod beside the one that stops"
+fi
+modes=$(sed -n '/^  accessModes:$/,/^  [^ ]/s/^    - //p' <<< "$claim" | xargs)
+if [ "$modes" != ReadWriteOnce ]; then
+  finding templates/persistentvolumeclaim.yaml "the claim's access modes are '$modes', and not 'ReadWriteOnce' alone"
+fi
+if ! helm template kinegraph "$chart" --values "$values" --set-string store.volume.storageClassName=true \
+  --show-only templates/persistentvolumeclaim.yaml | grep --quiet --line-regexp '  storageClassName: "true"'; then
+  finding templates/persistentvolumeclaim.yaml "a storage class named 'true' is not written as that text"
+fi
+if ! grep --quiet --line-regexp '    helm.sh/resource-policy: keep' <<< "$claim"; then
+  finding templates/persistentvolumeclaim.yaml "the claim does not carry 'helm.sh/resource-policy: keep', so an uninstall removes the store"
+fi
 
 # The settings' checksum, as the Deployment carries it, with the other arguments.
 checksum() {
