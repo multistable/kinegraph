@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Findings stand in the order of the text, and of two at one key, the key's before its number's.
 
+use graphs::Rule;
+
 use crate::parsing::{finding, refused};
 
 /// The sentence of a finding of `1e999`.
@@ -17,7 +19,10 @@ fn findings_stand_in_the_order_of_the_text() {
     let text = "{\"x\": 1, \"b\": 1e999,\n\"a\": [1e999]}";
     assert_eq!(
         refused(text),
-        [finding("/b", 1, 10, NUMBER), finding("/a/0", 2, 7, NUMBER)]
+        [
+            finding("/b", 1, 10, Rule::OutOfBounds, NUMBER),
+            finding("/a/0", 2, 7, Rule::OutOfBounds, NUMBER)
+        ]
     );
 }
 
@@ -33,6 +38,9 @@ fn of_two_findings_at_one_key_the_key_s_stands_first() {
         "The key \"a\" is named a second time in this object, and an object names each key once.";
     assert_eq!(
         refused("{\"a\": 1, \"a\": 1e999}"),
-        [finding("/a", 1, 10, again), finding("/a", 1, 10, NUMBER)]
+        [
+            finding("/a", 1, 10, Rule::StatedTwice, again),
+            finding("/a", 1, 10, Rule::OutOfBounds, NUMBER)
+        ]
     );
 }

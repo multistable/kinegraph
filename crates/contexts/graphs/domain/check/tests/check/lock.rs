@@ -16,7 +16,7 @@ mod schemas;
 use kinegraph_check::{LockFile, check_lock_file, parse};
 use serde_json::{Value, json};
 
-use crate::document::changed;
+use crate::document::{Found, changed};
 
 /// Returns the manifest of the page's effect, `shop.refund@1` (manifest §1).
 pub(crate) fn refund() -> Value {
@@ -79,25 +79,25 @@ pub(crate) fn lock_file() -> Value {
 }
 
 /// Returns the lock file that the check makes of `lock_file`, written out and parsed, or its
-/// findings, each as its `at` and its message.
-pub(crate) fn checked(lock_file: &Value) -> Result<LockFile, Vec<(String, String)>> {
+/// findings, each as its `at`, its rule and its message.
+pub(crate) fn checked(lock_file: &Value) -> Result<LockFile, Vec<Found>> {
     let parsed = parse(&lock_file.to_string(), None).unwrap();
     check_lock_file(&parsed).map_err(|findings| {
         findings
             .into_iter()
-            .map(|finding| (finding.at.to_string(), finding.message))
+            .map(|finding| (finding.at.to_string(), finding.rule, finding.message))
             .collect()
     })
 }
 
 /// Returns the findings that refuse `lock_file`.
-pub(crate) fn refused(lock_file: &Value) -> Vec<(String, String)> {
+pub(crate) fn refused(lock_file: &Value) -> Vec<Found> {
     checked(lock_file).unwrap_err()
 }
 
 /// Returns the findings that refuse the [`lock_file`] with `value` at `at`, or with nothing
 /// there where `value` is none.
-pub(crate) fn refused_with(at: &str, value: Option<Value>) -> Vec<(String, String)> {
+pub(crate) fn refused_with(at: &str, value: Option<Value>) -> Vec<Found> {
     refused(&changed(lock_file(), at, value))
 }
 

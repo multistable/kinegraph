@@ -5,6 +5,7 @@
 //! an object field of `config` that takes no expression, and a `$ref`, a `$dynamicRef`, an
 //! `anyOf` or a `oneOf` where a position's type is read is refused as not checked.
 
+use graphs::Rule;
 use serde_json::{Value, json};
 
 use super::{lock_file, refund, refused, refused_with, taken_with};
@@ -50,12 +51,16 @@ fn config_is_the_schema_of_an_exact_object() {
     ];
     for (at, value) in loose {
         let refused = refused_with(&format!("{CONFIG}{at}"), value.clone());
-        assert_eq!(refused, [found(CONFIG, message)], "{at} {value:?}");
+        assert_eq!(
+            refused,
+            [found(CONFIG, Rule::SchemaNotTaken, message)],
+            "{at} {value:?}"
+        );
     }
     let message = "This field holds a schema, which is an object, and this value is not one.";
     assert_eq!(
         refused_with(CONFIG, Some(json!([]))),
-        [found(CONFIG, message)]
+        [found(CONFIG, Rule::WrongForm, message)]
     );
 }
 
@@ -80,24 +85,25 @@ fn config_is_the_schema_of_an_exact_object() {
 /// - the others are taken.
 #[test]
 fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
+    let schema_not_taken = |at: &str, message: &str| found(at, Rule::SchemaNotTaken, message);
     let at = format!("{CONFIG}/properties/cents/x-takes");
     let message =
         "\"x-takes\" is one of expression, template, secret, and this value is none of them.";
     let refused = refused_with(&at, Some(json!("literal")));
-    assert_eq!(refused, [found(&at, message)]);
+    assert_eq!(refused, [found(&at, Rule::NotOneOf, message)]);
     let template = "\"x-takes\" says \"template\" at a position that text does not fit, and a \
                     template gives text.";
     let refused = refused_with(&at, Some(json!("template")));
-    assert_eq!(refused, [found(&at, template)]);
+    assert_eq!(refused, [schema_not_taken(&at, template)]);
     let message = "\"x-takes\" says \"secret\" at a position that text does not fit, and a secret \
                    is text.";
     let refused = refused_with(&at, Some(json!("secret")));
-    assert_eq!(refused, [found(&at, message)]);
+    assert_eq!(refused, [schema_not_taken(&at, message)]);
     let deep =
         json!({"type": "array", "items": {"anyOf": [{"type": "integer", "x-takes": "template"}]}});
     let refused = refused_with(&format!("{CONFIG}/properties/tags"), Some(deep));
     let inside = format!("{CONFIG}/properties/tags/items/anyOf/0/x-takes");
-    assert_eq!(refused, [found(&inside, template)]);
+    assert_eq!(refused, [schema_not_taken(&inside, template)]);
     let draft_7 = json!("http://json-schema.org/draft-07/schema#");
     let listed = json!({"type": "array", "items": [{"type": "integer", "x-takes": "template"}]});
     let listed = changed(
@@ -107,7 +113,8 @@ fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
     );
     let listed = changed(listed, &format!("{CONFIG}/$schema"), Some(draft_7));
     let inside = format!("{CONFIG}/properties/tags/items/0/x-takes");
-    assert_eq!(super::refused(&listed), [found(&inside, template)]);
+    let refused = super::refused(&listed);
+    assert_eq!(refused, [schema_not_taken(&inside, template)]);
     let at = format!("{CONFIG}/properties/kind");
     for narrowed in [
         json!({"const": 5, "x-takes": "template"}),
@@ -116,7 +123,7 @@ fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
         let refused = refused_with(&at, Some(narrowed.clone()));
         assert_eq!(
             refused,
-            [found(&format!("{at}/x-takes"), template)],
+            [schema_not_taken(&format!("{at}/x-takes"), template)],
             "{narrowed}"
         );
     }
@@ -124,21 +131,19 @@ fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
     let nullable = json!({"type": ["integer", "null"], "x-takes": "template"});
     assert_eq!(
         refused_with(&at_cents, Some(nullable)),
-        [found(&format!("{at_cents}/x-takes"), template)]
+        [schema_not_taken(&format!("{at_cents}/x-takes"), template)]
     );
     let bogus =
         "\"x-takes\" is one of expression, template, secret, and this value is none of them.";
     let defined = json!({"Thing": {"type": "string", "x-takes": "bogus"}});
-    assert_eq!(
-        refused_with(&format!("{CONFIG}/$defs"), Some(defined)),
-        [found(&format!("{CONFIG}/$defs/Thing/x-takes"), bogus)]
-    );
+    let thing = format!("{CONFIG}/$defs/Thing/x-takes");
+    let refused = refused_with(&format!("{CONFIG}/$defs"), Some(defined));
+    assert_eq!(refused, [found(&thing, Rule::NotOneOf, bogus)]);
     let branch =
         json!({"oneOf": [{"type": "string", "x-takes": "bogus"}], "x-takes": "expression"});
-    assert_eq!(
-        refused_with(&at, Some(branch)),
-        [found(&format!("{at}/oneOf/0/x-takes"), bogus)]
-    );
+    let branched = format!("{at}/oneOf/0/x-takes");
+    let refused = refused_with(&at, Some(branch));
+    assert_eq!(refused, [found(&branched, Rule::NotOneOf, bogus)]);
     let unread = "This build does not check \"anyOf\" where the type of a position is read.";
     for branches in [
         json!({"anyOf": [{"type": "integer"}, {"type": "null"}], "x-takes": "template"}),
@@ -146,7 +151,7 @@ fn x_takes_says_one_of_three_and_template_or_secret_only_where_text_fits() {
     ] {
         assert_eq!(
             refused_with(&at, Some(branches.clone())),
-            [found(&format!("{at}/anyOf"), unread)],
+            [found(&format!("{at}/anyOf"), Rule::NotChecked, unread)],
             "{branches}"
         );
     }
@@ -180,25 +185,34 @@ fn x_stated_by_names_an_object_field_of_config_that_takes_no_expression() {
     let at = "/kinds/0/ports/main/schema/properties/data/x-stated-by";
     let message = "\"x-stated-by\" names a field that \"config\" declares, and it declares no \
                    \"data_schema\".";
-    assert_eq!(refused(&stated_by(None, None)), [found(at, message)]);
+    assert_eq!(
+        refused(&stated_by(None, None)),
+        [found(at, Rule::UnknownReference, message)]
+    );
     let message = "\"x-stated-by\" names a field that holds an object, and \"data_schema\" does \
                    not.";
     let text = refused(&stated_by(Some(json!({"type": "string"})), None));
-    assert_eq!(text, [found(at, message)]);
+    assert_eq!(text, [found(at, Rule::SchemaNotTaken, message)]);
     let message = "\"x-stated-by\" names a field that takes no expression, and \"data_schema\" \
                    takes one.";
     let own = json!({"type": "object", "x-takes": "expression"});
-    assert_eq!(refused(&stated_by(Some(own), None)), [found(at, message)]);
+    assert_eq!(
+        refused(&stated_by(Some(own), None)),
+        [found(at, Rule::SchemaNotTaken, message)]
+    );
     let covered = refused(&stated_by(Some(object.clone()), Some(json!("expression"))));
-    assert_eq!(covered, [found(at, message)]);
+    assert_eq!(covered, [found(at, Rule::SchemaNotTaken, message)]);
     let message = "\"x-stated-by\" names a field of \"config\", and this value is no text.";
     let number = changed(stated_by(Some(object), None), at, Some(json!(7)));
-    assert_eq!(refused(&number), [found(at, message)]);
+    assert_eq!(refused(&number), [found(at, Rule::WrongForm, message)]);
     let tagged = |tag: &str| json!({"type": "object", "properties": {"k": {"const": tag}}, "required": ["k"]});
     let union = json!({"oneOf": [tagged("a"), tagged("b")]});
     let at = "/kinds/0/config/properties/data_schema/oneOf";
     let message = "This build does not check \"oneOf\" where the type of a position is read.";
-    assert_eq!(refused(&stated_by(Some(union), None)), [found(at, message)]);
+    assert_eq!(
+        refused(&stated_by(Some(union), None)),
+        [found(at, Rule::NotChecked, message)]
+    );
 }
 
 /// Where the type of a position is read, a `$ref` or a `$dynamicRef` there is refused as not
@@ -220,12 +234,19 @@ fn a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked() {
     };
     let referred = json!({"$ref": "#/$defs/Config", "$defs": {"Config": {"type": "object"}}});
     let config = refused_with(CONFIG, Some(referred));
-    assert_eq!(config, [found(&format!("{CONFIG}/$ref"), &message("$ref"))]);
+    assert_eq!(
+        config,
+        [found(
+            &format!("{CONFIG}/$ref"),
+            Rule::NotChecked,
+            &message("$ref")
+        )]
+    );
     let field = json!({"$ref": "#"});
     let at = "/kinds/0/config/properties/data_schema/$ref";
     assert_eq!(
         refused(&stated_by(Some(field), None)),
-        [found(at, &message("$ref"))]
+        [found(at, Rule::NotChecked, &message("$ref"))]
     );
     let details = "/kinds/0/failures/shop.busy/details";
     let refused = refused_with(details, Some(json!({"$dynamicRef": "#details"})));
@@ -233,18 +254,27 @@ fn a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked() {
         refused,
         [found(
             &format!("{details}/$dynamicRef"),
+            Rule::NotChecked,
             &message("$dynamicRef")
         )]
     );
     let nullable = json!({"anyOf": [{"type": "object"}, {"type": "null"}]});
     assert_eq!(
         refused_with(details, Some(nullable)),
-        [found(&format!("{details}/anyOf"), &message("anyOf"))]
+        [found(
+            &format!("{details}/anyOf"),
+            Rule::NotChecked,
+            &message("anyOf")
+        )]
     );
     let union = json!({"oneOf": [{"type": "object"}, {"type": "object", "required": ["a"]}]});
     assert_eq!(
         refused_with(details, Some(union)),
-        [found(&format!("{details}/oneOf"), &message("oneOf"))]
+        [found(
+            &format!("{details}/oneOf"),
+            Rule::NotChecked,
+            &message("oneOf")
+        )]
     );
     let twice = json!({
         "type": "object",
@@ -255,13 +285,23 @@ fn a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked() {
         "/kinds/0/ports/main/schema",
         Some(twice),
     );
-    assert_eq!(super::refused(&twice), [found(at, &message("$ref"))]);
+    assert_eq!(
+        super::refused(&twice),
+        [found(at, Rule::NotChecked, &message("$ref"))]
+    );
     let cents = format!("{CONFIG}/properties/cents");
     let refused = refused_with(
         &cents,
         Some(json!({"type": "integer", "$ref": "#", "x-takes": "template"})),
     );
-    assert_eq!(refused, [found(&format!("{cents}/$ref"), &message("$ref"))]);
+    assert_eq!(
+        refused,
+        [found(
+            &format!("{cents}/$ref"),
+            Rule::NotChecked,
+            &message("$ref")
+        )]
+    );
 }
 
 /// `x-stated-by` is judged against `config` only where its fields were read.
@@ -276,7 +316,10 @@ fn a_ref_where_the_type_of_a_position_is_read_is_refused_as_not_checked() {
 fn x_stated_by_is_not_judged_where_the_fields_of_config_were_not_read() {
     let left_out = changed(stated_by(None, None), CONFIG, None);
     let message = "The manifest of an effect states \"config\", and this one does not.";
-    assert_eq!(refused(&left_out), [found("/kinds/0", message)]);
+    assert_eq!(
+        refused(&left_out),
+        [found("/kinds/0", Rule::FieldNotStated, message)]
+    );
     let referred = changed(
         stated_by(None, None),
         CONFIG,
@@ -285,7 +328,7 @@ fn x_stated_by_is_not_judged_where_the_fields_of_config_were_not_read() {
     let message = "This build does not check \"$ref\" where the type of a position is read.";
     assert_eq!(
         refused(&referred),
-        [found(&format!("{CONFIG}/$ref"), message)]
+        [found(&format!("{CONFIG}/$ref"), Rule::NotChecked, message)]
     );
 }
 
@@ -315,8 +358,16 @@ fn a_position_that_the_node_states_holds_x_stated_by_alone() {
     assert_eq!(
         refused(&beside),
         [
-            found(&format!("{data}/type"), &message("type")),
-            found(&format!("{data}/description"), &message("description"))
+            found(
+                &format!("{data}/type"),
+                Rule::FieldNotTaken,
+                &message("type")
+            ),
+            found(
+                &format!("{data}/description"),
+                Rule::FieldNotTaken,
+                &message("description")
+            )
         ]
     );
 }
@@ -387,7 +438,7 @@ fn a_port_s_schema_that_leaves_a_position_to_the_node_writes_schema_as_the_one_t
                    by which the node's schema is read.";
     for (schema, at) in refused_texts {
         let refused = refused(&lock_file(schema.clone()));
-        assert_eq!(refused, [found(at, message)], "{schema}");
+        assert_eq!(refused, [found(at, Rule::NotChecked, message)], "{schema}");
     }
     let alone = json!({"$schema": draft_7, "type": "object"});
     assert!(super::checked(&lock_file(alone)).is_ok());

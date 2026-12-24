@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A file is JSON as RFC 8259 writes it, and no more: each allowance of the parser is refused, in a sentence of ours, where it is written.
 
+use graphs::Rule;
 use kinegraph_check::parse;
 use serde_json::json;
 
@@ -61,7 +62,11 @@ fn each_allowance_beyond_json_is_refused_where_it_is_written() {
     ];
     for (text, column, wrong) in cases {
         let message = format!("The file is not JSON: {wrong}.");
-        assert_eq!(refused(text), [finding("", 1, column, &message)], "{text}");
+        assert_eq!(
+            refused(text),
+            [finding("", 1, column, Rule::NotJson, &message)],
+            "{text}"
+        );
     }
 }
 
@@ -95,7 +100,11 @@ fn what_stands_out_of_its_place_is_told_as_it_stands() {
     ];
     for (text, column, wrong) in cases {
         let message = format!("The file is not JSON: {wrong}.");
-        assert_eq!(refused(text), [finding("", 1, column, &message)], "{text}");
+        assert_eq!(
+            refused(text),
+            [finding("", 1, column, Rule::NotJson, &message)],
+            "{text}"
+        );
     }
 }
 
@@ -142,7 +151,11 @@ fn each_other_kind_of_error_is_told_in_its_own_sentence() {
     ];
     for (text, column, wrong) in cases {
         let message = format!("The file is not JSON: {wrong}.");
-        assert_eq!(refused(text), [finding("", 1, column, &message)], "{text}");
+        assert_eq!(
+            refused(text),
+            [finding("", 1, column, Rule::NotJson, &message)],
+            "{text}"
+        );
     }
 }
 
@@ -151,7 +164,7 @@ fn each_other_kind_of_error_is_told_in_its_own_sentence() {
 /// Scenario: a high half alone, a low half alone, and a high half followed by a character that is no low half are each parsed.
 ///
 /// Expected behavior:
-/// - each is refused with one finding at the whole file, which says that a text holds such an escape and that no Unicode text can hold it, and not that the file is not JSON.
+/// - each is refused with one finding at the whole file, `not_unicode`, which says that a text holds such an escape and that no Unicode text can hold it, and not that the file is not JSON.
 #[test]
 fn half_of_a_surrogate_pair_alone_is_refused() {
     let message = "A text in the file holds a \\u escape that writes half of a surrogate pair alone, which no Unicode text can hold.";
@@ -160,6 +173,7 @@ fn half_of_a_surrogate_pair_alone_is_refused() {
         assert_eq!(found.len(), 1, "{text}");
         assert_eq!(found[0].message, message, "{text}");
         assert_eq!(found[0].at.as_str(), "", "{text}");
+        assert_eq!(found[0].rule, Rule::NotUnicode, "{text}");
     }
 }
 
@@ -174,7 +188,7 @@ fn a_text_with_no_value_is_refused() {
     for text in ["", " \n\t "] {
         assert_eq!(
             refused(text),
-            [finding("", 1, 1, "The file holds no value.")]
+            [finding("", 1, 1, Rule::NotJson, "The file holds no value.")]
         );
     }
 }
