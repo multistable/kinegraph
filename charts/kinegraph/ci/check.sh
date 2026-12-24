@@ -26,7 +26,7 @@
 #   that its line "Helm says" gives, so that it is refused for its own fault.
 #
 # What the running pod is held to is in `ci/pod.jq`, and what a rollout is held to in
-# `ci/rollout.jq`.
+# `ci/rollout.jq`, which `ci/rollout.sh` runs.
 set -euo pipefail
 
 chart=$(cd "$(dirname "$0")/.." && pwd)

@@ -488,13 +488,15 @@ jobs:
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate | tee "$RUNNER_TEMP/made"
           jq --exit-status '(has("found") | not) and .left >= 1' "$RUNNER_TEMP/made"
           echo "STORE_VERSION=$(jq .left "$RUNNER_TEMP/made")" >> "$GITHUB_ENV"
-      - name: Start the pod again, and hold that it finds the same store
+      # On one node, a claim that one node mounts lets two pods mount it at once, and
+      # the server takes no hold on its store, so a rollout that ran two pods would
+      # pass every other step. Only the pods that Kubernetes reports while a rollout
+      # runs can show it: `ci/rollout.sh` watches them, and holds that each is gone
+      # before the next is made.
+      - name: Start the server again by a rollout, and hold that two pods were never there at once and that it finds the same store
         id: restart
         run: |
-          kubectl delete pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --wait
-          # Its ReplicaSet makes the next pod as the one before it stops.
-          for _ in $(seq 30); do [ -n "$(kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --output name)" ] && break; sleep 1; done
-          kubectl wait --namespace kinegraph --for condition=Ready pod --selector app.kubernetes.io/name=kinegraph --timeout 90s
+          charts/kinegraph/ci/rollout.sh kubectl rollout restart deployment kinegraph --namespace kinegraph
           kubectl get pods --namespace kinegraph --output json > "$RUNNER_TEMP/pods"
           jq --raw-output --arg image "$IMAGE@$DIGEST" --from-file charts/kinegraph/ci/pod.jq "$RUNNER_TEMP/pods" > "$RUNNER_TEMP/wrong"
           if [ -s "$RUNNER_TEMP/wrong" ]; then
@@ -503,23 +505,10 @@ jobs:
           fi
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
           jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
-      # On one node, a claim that one node mounts lets two pods mount it at once, and
-      # the server takes no hold on its store yet, so a rollout that ran two pods would
-      # pass every other step. Only the pods that Kubernetes reports while the upgrade
-      # runs can show it: each is gone before the next is made.
       - name: Upgrade the release with other settings, and hold that two pods were never there at once
         id: upgrade
         run: |
-          kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --watch --output-watch-events --output json > "$RUNNER_TEMP/watched" &
-          watch=$!
-          for _ in $(seq 30); do [ -s "$RUNNER_TEMP/watched" ] && break; sleep 1; done
-          helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set "access.credentials[1].name=upgrade" --set "access.credentials[1].role=viewer" --set "access.credentials[1].space=*" --set "access.credentials[1].sha256=$(printf '%064d' 1)" --wait --timeout 90s
-          kill "$watch"
-          jq --slurp --raw-output --from-file charts/kinegraph/ci/rollout.jq "$RUNNER_TEMP/watched" > "$RUNNER_TEMP/wrong"
-          if [ -s "$RUNNER_TEMP/wrong" ]; then
-            cat "$RUNNER_TEMP/wrong"
-            exit 1
-          fi
+          charts/kinegraph/ci/rollout.sh helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set "access.credentials[1].name=upgrade" --set "access.credentials[1].role=viewer" --set "access.credentials[1].space=*" --set "access.credentials[1].sha256=$(printf '%064d' 1)" --wait --timeout 90s
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
           jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
       - name: Uninstall, hold that the claim is kept, install again and hold that it finds the same store, then remove the claim
@@ -551,7 +540,7 @@ jobs:
           answers: Its last lines name the two answers that differ, or the request that failed.
           browser: The failed test is in its log, and stands in `ui/app/browser/`.
           made: Its last lines are what `migrate` printed on the first start. A `found` there means that the claim was not empty. Nothing at all means that `migrate` was refused, which the step `Say what the cluster saw` shows.
-          restart: Its last lines are what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
+          restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
           upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, or what `migrate` printed in the new pod.
           reinstall: Its last lines say that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`, or what `migrate` printed after the install.
           READ

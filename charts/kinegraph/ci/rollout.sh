@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Runs the command that its words give, which starts a rollout of the release
+# `kinegraph` in the namespace `kinegraph`, while it watches the release's pods. It
+# waits until the rollout is done, then holds what it watched to `rollout.jq`:
+# it prints each thing that is not as the chart's `README.md` says, and exits 1
+# where there is one. The job `cluster` of `.github/workflows/ci.yml` runs it for a
+# restart and for an upgrade. It needs kubectl and jq.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+watched=$(mktemp)
+kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph \
+  --watch --output-watch-events --output json > "$watched" &
+watch=$!
+trap 'kill "$watch" 2> /dev/null || true' EXIT
+
+# The watch's first event is the pod that is there: the rollout starts after it.
+for _ in $(seq 30); do
+  [ -s "$watched" ] && break
+  sleep 1
+done
+"$@"
+kubectl rollout status deployment kinegraph --namespace kinegraph --timeout 90s
+kill "$watch"
+wait "$watch" 2> /dev/null || true
+
+wrong=$(jq --slurp --raw-output --from-file "$here/rollout.jq" "$watched")
+if [ -n "$wrong" ]; then
+  echo "$wrong"
+  exit 1
+fi
