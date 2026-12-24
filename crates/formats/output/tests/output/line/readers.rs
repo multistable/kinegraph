@@ -353,13 +353,13 @@ fn the_store_refused_schema_is_section_5s_table() {
     assert_eq!(lacking, ["not_verified", "not_a_store", "version"]);
 }
 
-/// A line of `not_ready` that a later build writes passes the schema: a check, an outcome and a cause of a check that was not run that this build does not know, a member more on a check, and a role that this build does not know (command line §8, principals §3). What a check found is a sum with no tag, which stands as its types give it: it has no word that a later build could add, and a `found` of another shape is a field given another type, which raises the version (command line §3 item 3).
+/// A line of `not_ready` that a later build writes passes the schema: a check, an outcome and a cause of a check that was not run that this build does not know, a member more on a check, a role that this build does not know, and a check that no row of this build names, with what it found under keys of its own (command line §8, principals §3). What a check found is told apart by the check's `id`, so a check of a row of this build holds that row's `found`, and no other's.
 ///
-/// Scenario: a line of `not_ready` with every check of the table is given, one at a time, the `id` `network` on its first check, the `outcome` `skipped` on its second, the `why` `timed_out` on its first, which was not run, and a member `took_ms` on its third; and its last is the check `space`, passed with the role `auditor`. Then its second check is a check `network` that passed with `found` `{"latency_ms": 3}`, and the same that failed.
+/// Scenario: a line of `not_ready` with every check of the table is given, one at a time, the `id` `network` on its first check, the `outcome` `skipped` on its second, the `why` `timed_out` on its first, which was not run, and a member `took_ms` on its third; its last is the check `space`, passed with the role `auditor`; its second is a check `network` that passed with `found` `{"latency_ms": 3}`, and the same that failed. Then its fourth, `build`, holds the `found` of `space`, and its second, `server`, holds that of `build`.
 ///
 /// Expected behavior:
-/// - each line of the first kind passes;
-/// - each line whose `found` is of none of the shapes that this build writes fails.
+/// - each line of a later check passes;
+/// - each line whose check holds another row's `found` fails.
 #[test]
 fn a_later_check_of_not_ready_passes_the_schema() {
     let line = refusal(&ProgramRefusal::NotReady(not_ready()));
@@ -390,15 +390,21 @@ fn a_later_check_of_not_ready_passes_the_schema() {
         with(&line, "/error/details/checks/2", "took_ms", Some(json!(12))),
         with(&line, checks, "5", Some(space)),
     ];
-    let other_shape = [
+    let later_found = [
         with(&line, checks, "1", Some(network)),
         with(&line, checks, "1", Some(failed)),
     ];
+    let build = json!({"id": "build", "outcome": "passed", "found": {"role": "admin"}});
+    let server = json!({"id": "server", "outcome": "passed", "found": {"program": "1.0.0", "server": "1.0.0"}});
+    let another_row = [
+        with(&line, checks, "3", Some(build)),
+        with(&line, checks, "1", Some(server)),
+    ];
 
-    for line in later {
+    for line in later.into_iter().chain(later_found) {
         assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
-    for line in other_shape {
+    for line in another_row {
         assert_ne!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
 }

@@ -2489,6 +2489,122 @@
       "required": [
         "id"
       ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "settings"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "found"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "server"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "found"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "store"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "found"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "build"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "found": {
+                "$ref": "#/$defs/DoctorFound/anyOf/0"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "credential"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "found": {
+                "$ref": "#/$defs/DoctorFound/anyOf/1"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "space"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "found": {
+                "$ref": "#/$defs/DoctorFound/anyOf/2"
+              }
+            }
+          }
+        }
+      ],
       "description": "One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential.",
       "anyOf": [
         {
@@ -2667,9 +2783,14 @@
             "role"
           ],
           "description": "Of `space`: the principal's role in the space."
+        },
+        {
+          "type": "object",
+          "title": "DoctorFoundLater",
+          "description": "Of a case that a later build adds: what a check that no row of this build names read, under the keys that its row gives (command line §8)."
         }
       ],
-      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds."
+      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, one of a row that names none holds no `found`, and one whose `id` no row of this build names holds any object."
     },
     "RoleOrDev": {
       "anyOf": [
