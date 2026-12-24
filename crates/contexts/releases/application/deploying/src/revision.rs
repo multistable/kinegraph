@@ -18,11 +18,11 @@ pub enum NotAnswered {
     Unreadable,
 }
 
-/// Returns the revision of `body`'s workflow kept in `space` under `body`'s digest, as `kept` keeps it: its document, and each of its manifests in the order kept, read back from their texts and held to the workflow and the digest by [`Kept::read_back`](deployments::Kept::read_back), and not checked.
+/// Returns the revision of `body`'s workflow kept in `space` under `body`'s digest, as `kept` keeps it: its document, and each of its manifests in the order kept, read from their texts and held to the workflow and the digest by [`Kept::revision`](deployments::Kept::revision), the one way in which kept texts are read, and not checked.
 ///
 /// # Errors
 ///
-/// [`NotAnswered::NotFound`] where `kept` keeps no revision of the workflow under the digest; [`NotAnswered::Unreadable`] where the texts that it gives back are not read back so; and [`NotAnswered::Unavailable`] and [`NotAnswered::Unreadable`] as `kept` answers.
+/// [`NotAnswered::NotFound`] where `kept` keeps no revision of the workflow under the digest; [`NotAnswered::Unreadable`] where the texts that it gives back are not read so; and [`NotAnswered::Unavailable`] and [`NotAnswered::Unreadable`] as `kept` answers.
 pub async fn revision(
     kept: &impl KeptDeployments,
     space: &Space,
@@ -35,7 +35,7 @@ pub async fn revision(
     })?;
     // The port finds a revision for its own workflow alone, under the digest asked.
     let revision = found.into_iter().next().ok_or(NotAnswered::NotFound)?;
-    let (document, manifests) = (revision.read_back())
+    let (document, manifests) = (revision.revision())
         .ok_or(NotAnswered::Unreadable)?
         .into_parts();
     Ok(RevisionReply {

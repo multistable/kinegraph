@@ -12,7 +12,7 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `access` gives a space's name; `deployments` reads back a revision as it was kept;
+# `access` gives a space's name; `deployments` reads and holds a revision as it was kept;
 # `graphs` a workflow's name; `kept-deployments` is the port that the use cases ask;
 # `releases` the calls' bodies and replies.
 [dependencies]

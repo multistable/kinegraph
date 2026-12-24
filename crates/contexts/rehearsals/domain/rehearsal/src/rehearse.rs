@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The rehearsal (scenario §1, §2, §4, §6): a scenario that fits its document, run on the machine as a runner runs one, with a clock that it holds and stand-ins in place of a node's work, and what it gives.
 //!
-//! The run's start is judged as any start is; a start that is refused makes no run. The run then takes, one at a time, what is due soonest, each as the occurrence that the machine is given with that instant as `now`, and stops where it ends, or where the machine asks for the work of a node that has neither a stand-in nor an example. After each step the run's record is worked out as a runner works it out, and no job of it is handed out, since a rehearsal has no worker. A rehearsal whose run ends reads its expectations against the record: `status`, and `tokens` in order ([`expect`]).
+//! The run's start is judged as any start is; a start that is refused makes no run. The run then takes, one at a time, what is due soonest, each as the occurrence that the machine is given with that instant as `now`, and stops where it ends, or where the machine asks for the work of a node that has neither a stand-in nor an example. The run's record is written first as the start is, numbered 1, and worked out after each step from the one before it, as a runner writes and works it out, and no job of it is handed out, since a rehearsal has no worker. A rehearsal whose run ends reads its expectations against the record: `status`, and `tokens` in order ([`expect`]).
 //!
 //! The start is judged first, and a start that is refused is answered as `refused`, whatever else the scenario holds, since no run is made and nothing is compared. Otherwise what this build does not carry out is answered once and whole, before anything after the start is applied: what the graph holds that the machine refuses at the start, and every arrival, since the machine takes none yet.
 
@@ -11,7 +11,9 @@ mod expect;
 mod steps;
 
 use access::Space;
-use machine::{NotApplied, NotCarriedOut, Seen, Step, apply, judge_start, record_after};
+use machine::{
+    NotApplied, NotCarriedOut, Seen, Step, apply, judge_start, record_after, record_at_start,
+};
 use pointer::Pointer;
 use rehearsals::{Rehearsed, Scenario};
 use runs::record::Record;
@@ -78,7 +80,7 @@ pub fn rehearse_steps(fitted: &Fitted) -> Result<Steps, NotRehearsed> {
     let event = (scenario.event.clone()).unwrap_or_else(|| Value::Object(Map::new()));
     let run = RunId(REHEARSAL.to_owned());
     let started = match judge_start(graph, run, space, Some(&fitted.trigger), event) {
-        Ok(started) => Occurrence::Started(started),
+        Ok(started) => started,
         Err(refusal) => {
             return Ok(Steps {
                 rehearsed: Rehearsed::Refused {
@@ -96,8 +98,10 @@ pub fn rehearse_steps(fitted: &Fitted) -> Result<Steps, NotRehearsed> {
         started_by: Some(REHEARSAL.to_owned()),
         labels: runs::Labels::default(),
     };
+    let pending = record_at_start(fitted.revision.digest(), &started, at, &seen);
+    let started = Occurrence::Started(started);
     let mut step = first_step(fitted, &started, at)?;
-    let mut record = record_after(None, graph, &started, at, &step, &seen);
+    let mut record = record_after(&pending, graph, &started, at, &step, &seen);
     let mut made = vec![StepMade {
         occurrence: started,
         at,
@@ -120,7 +124,7 @@ pub fn rehearse_steps(fitted: &Fitted) -> Result<Steps, NotRehearsed> {
             now,
         )
         .map_err(|not| NotRehearsed::Fault(Fault::NotApplied(not)))?;
-        record = record_after(Some(&before.1), graph, &occurrence, now, &step, &seen);
+        record = record_after(&before.1, graph, &occurrence, now, &step, &seen);
         made.push(StepMade {
             occurrence,
             at: now,
