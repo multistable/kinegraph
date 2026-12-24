@@ -14,7 +14,10 @@ mod deploy;
 mod keeping;
 #[cfg(test)]
 #[path = "../../../../domain/deployments/tests/deployments/kept_texts.rs"]
-#[expect(dead_code, reason = "these tests keep a revision from its texts alone")]
+#[expect(
+    dead_code,
+    reason = "these tests keep a revision from texts that they write themselves, and none by `kept_written`"
+)]
 mod kept_texts;
 #[cfg(test)]
 mod revision;
