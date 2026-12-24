@@ -2,7 +2,7 @@
 
 Signed off by the maintainer on 2026-12-19: "I approved, the design system looks great".
 
-The sign-off covers the canvas as drawn: `canvas.json`, its eighteen boards (`S00-Overview` to `S13-Words` draw the system, and `S14-RunLight` to `S17-ListDark` are specimens), and the stylesheet that they link, `ds/kinegraph/kinegraph.css`. Every file is kept here byte for byte as signed off.
+The sign-off covers the canvas as drawn: `canvas.json`, its eighteen boards (`S00-Overview` to `S13-Words` draw the system, and `S14-RunLight` to `S17-ListDark` are specimens), and the stylesheet that they link, `ds/kinegraph/kinegraph.css`. Every file is kept here byte for byte as signed off, but `S13-Words`, changed since on the maintainer's word, as "Changed since the sign-off" says.
 
 ## The 11 departures
 
@@ -37,4 +37,11 @@ The Overview board (`S00-Overview`) says that the design rules go into `rules/<a
 
 The boards `S01-Rules` and `S05-Motion` name one held read, answered within 60 s, as the way a run page keeps up with its record, and `S01-Rules` gives a run's read as the one read that waits for change. Both are older than the stream of a run's updates, and are kept as signed off: [DS-MOTION-002](../../foundations/motion.md) and [DS-COND-004](../../patterns/conditions.md) state the rules as they stand. The maintainer's word on keeping both, on 2026-12-20: "approved".
 
-The board `S13-Words` gives "a reader that keeps up with a run" as words of API §6. The page holds them only where it says why there is a stream. The board is of the same age, and is kept as signed off.
+The board `S13-Words` gives "a reader that keeps up with a run" as words of API §6. The page holds them only where it says why there is a stream. The board is of the same age, and keeps those words as signed off.
+
+## Changed since the sign-off
+
+Five rows of the board `S13-Words` are changed since the sign-off, each to say what the pages say today, and nothing else of the board is changed:
+
+- The row of the kinds lists `if_else` no more, since kinegraph carries no kind of that name ([kinds](../../../../docs/spec/kinds.md) §1). The maintainer's word on taking it off, on 2026-12-24: "I agree".
+- Four rows of what is never said now say what the [api](../../../../docs/spec/api.md) page (§11) and the [record](../../../../docs/spec/record.md) page (§9) say: "response" is said "reply", where the board said "answer"; "event stream, live feed" is said "a stream of updates", where it said "an update, which a reader asks for"; "history, timeline (of a run)", said "its record", is now "history (of a run), timeline", said "its record; the record, read by its instants"; and "error code (of a refusal)" is now "error type (of a refusal)", still said "reason". The maintainer's word on changing the four, on 2026-12-24: "yes I approve".
