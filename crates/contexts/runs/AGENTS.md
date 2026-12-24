@@ -11,11 +11,13 @@
 - **A behaviour of the engine that kinegraph replaces is ported as [the porting guide](../../../docs/guide/porting.md) says:** from the pages, with each difference named. Held by a reader.
 - **What keeps a start keeps the record that the machine's `record_at_start` gives:** numbered 1, the run's own fields alone, `pending`, with no edition and nothing open; the run's first step makes it `running` and gives it its edition. Held by `a_start_writes_a_pending_record_and_its_first_step_a_running_one`.
 - **What keeps the runs judges nothing:** a record is kept as the texts of its parts and read back byte for byte, a write is ordered, and a start is kept all of it or none of it. Held by the port's suite, which each adapter passes, and by `an_adapter_that_keeps_to_the_port_passes` and `an_adapter_with_a_fault_breaks_its_clause` over the adapter of the port's tests.
+- **What keeps a live run keeps a step, or a hand-out, whole only while the record's number is the one that its write was made from, and nothing of it otherwise;** the write is the next after that number by its type, a run's occurrences are numbered in the order recorded, from 2 after the start's `started`, and a run that ended keeps nothing that it went on from. Held by the port's suite, which each adapter passes, and by `an_adapter_that_keeps_to_the_port_passes_both_suites` and `an_adapter_with_a_fault_breaks_its_clause` over the adapter of the port's tests.
 - **Change this file in the change that adds a crate to the context, or a rule of its own.**
 
 ## Map
 
 - `ports/kept-runs`: the port by which runs keeps the runs of each space, a start with its key and a run's record as the texts of its parts, written in order; the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
+- `ports/kept-live-runs`: the port by which the local runner keeps what a live run goes on from, its occurrences, its open attempts and its timers, and writes the run's record with each step and each hand-out; and the suite that each adapter of it and of `ports/kept-runs` passes, which walks the runners' fixture by the machine's own steps.
 - `domain/machine`: the machine's pure core: how a start is judged before it becomes a `started` (starts §2); `apply`, the step (machine §1, §5.1, §5.2, §5.3, §5.5, §5.10), an effect's attempts among it; the values that a run reads and its output (document §4, §6); what a node's join comes to, the state of an edge, and how a firing's phase moves (foundations §2.2, §2.3); the keys that it makes (machine §4); and a run's record, written as its start is kept and worked out after each step (record §1, §2). Its rules are [its own hub](domain/machine/AGENTS.md)'s.
 - `ports/runner`: what runs asks of a runner, `Runner`, which a runner of `processes` implements; and the suite that each runner's tests run (foundations §3, L13; a reader holds that each runner's do), so far the rehearsal's, over the documents and the manifest of `cases/`.
 
@@ -32,5 +34,6 @@ What it never says, and what it says at a boundary instead, are its page's.
 ```sh
 cargo test --package kinegraph-machine  # the checks of the machine's core and its step
 cargo test --package kinegraph-kept-runs  # the port's suite, against an adapter that keeps to it and each fault
+cargo test --package kinegraph-kept-live-runs  # the live runs' port: its writes, and its suite against an adapter of both ports and each fault
 cargo test --package kinegraph-runner  # the runners' suite, over the machine's own steps
 ```
