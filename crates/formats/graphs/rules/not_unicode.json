@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"\\ud800\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}]}"
+  },
+  "found": [
+    {
+      "rule": "not_unicode",
+      "of": "document",
+      "at": ""
+    }
+  ]
+}

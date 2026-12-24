@@ -2,14 +2,15 @@
 //! Where a secret is read (document §4, §7 item 11): only as the whole of an expression in an
 //! effect's configuration, by a name written as a space's name is.
 
+use graphs::Rule;
 use serde_json::{Value, json};
 
 use super::{SECRET_ELSEWHERE, SECRET_POSITION, expr};
-use crate::document::{NO_EXPRESSION, found, pinged};
+use crate::document::{Found, NO_EXPRESSION, found, pinged};
 
 /// Returns the findings of a node of `shop.ping@1` that writes `node` beside its kind, whose
 /// `config` takes `key`, a secret, and `note`, text by an expression; none where it is taken.
-fn ping(node: &Value) -> Vec<(String, String)> {
+fn ping(node: &Value) -> Vec<Found> {
     let config = json!({
         "type": "object",
         "properties": {
@@ -50,11 +51,19 @@ fn a_secret_is_read_only_as_the_whole_of_an_expression_in_an_effect_s_configurat
     assert_eq!(ping(&json!({"with": {"note": read}})), []);
     assert_eq!(
         ping(&json!({"with": {"note": expr("secrets.shop_key & \"x\"")}})),
-        [found("/nodes/1/with/note", SECRET_ELSEWHERE)]
+        [found(
+            "/nodes/1/with/note",
+            Rule::ReadNotAllowed,
+            SECRET_ELSEWHERE
+        )]
     );
     assert_eq!(
         ping(&json!({"when": expr("secrets.shop_key = \"x\"")})),
-        [found("/nodes/1/when", SECRET_ELSEWHERE)]
+        [found(
+            "/nodes/1/when",
+            Rule::ReadNotAllowed,
+            SECRET_ELSEWHERE
+        )]
     );
 }
 
@@ -73,7 +82,7 @@ fn a_secret_s_name_is_written_as_a_space_s_name_is() {
     let key = |name: &str| ping(&json!({"with": {"key": expr(&format!("secrets.`{name}`"))}}));
     let long = "a".repeat(64);
     for name in ["Shop", "a--b", long.as_str()] {
-        let refused = [found("/nodes/1/with/key", &named(name))];
+        let refused = [found("/nodes/1/with/key", Rule::NotAName, &named(name))];
         assert_eq!(key(name), refused, "{name}");
     }
     assert_eq!(key(&"a".repeat(63)), []);
@@ -97,11 +106,14 @@ fn a_position_that_takes_a_secret_holds_the_read_of_one_alone() {
         let refused = key(value.clone());
         assert_eq!(
             refused,
-            [found("/nodes/1/with/key", SECRET_POSITION)],
+            [found("/nodes/1/with/key", Rule::WrongForm, SECRET_POSITION)],
             "{value}"
         );
     }
     assert_eq!(key(expr("secrets.desk")), []);
     let no_expression = key(json!({"$expr": 1}));
-    assert_eq!(no_expression, [found("/nodes/1/with/key", NO_EXPRESSION)]);
+    assert_eq!(
+        no_expression,
+        [found("/nodes/1/with/key", Rule::WrongForm, NO_EXPRESSION)]
+    );
 }

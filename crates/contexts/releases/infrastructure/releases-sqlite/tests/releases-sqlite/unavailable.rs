@@ -45,7 +45,7 @@ fn each_call_that_sqlite_interrupts_is_unavailable() {
             Some(Err(NotRead::Unavailable)),
             Some(Err(NotRead::Unavailable)),
             Some(Err(NotRead::Unavailable)),
-            Some(Err(deployed_spaces::Unavailable)),
+            Some(Err(deployed_spaces::NotRead::Unavailable)),
             Some(Err(NotKept::Unavailable)),
         )
     );

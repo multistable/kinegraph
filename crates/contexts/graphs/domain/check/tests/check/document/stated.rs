@@ -6,15 +6,16 @@
 //! where the validator does not read it; and put in at every position that names its field,
 //! under each keyword that holds schemas, while every value that is no position is kept.
 
+use graphs::Rule;
 use kinegraph_check::Graph;
 use serde_json::{Value, json};
 
-use crate::document::{effect, found, judges_as, pinged};
+use crate::document::{Found, effect, found, judges_as, pinged};
 
 /// Returns the graph of a start and a node of `shop.ping@1` whose `data_schema` is `stated`,
 /// beside a manifest whose `main` emits `main`, of a configuration that declares `data_schema`,
 /// an object; or its findings.
-fn stating(main: &Value, stated: &Value) -> Result<Graph, Vec<(String, String)>> {
+fn stating(main: &Value, stated: &Value) -> Result<Graph, Vec<Found>> {
     let config = json!({
         "type": "object",
         "additionalProperties": false,
@@ -58,30 +59,60 @@ fn a_reference_a_draft_or_a_marker_in_a_schema_that_a_node_states_is_refused() {
     };
     assert_eq!(
         stating(&main, &own).unwrap_err(),
-        [found(&format!("{at}/$ref"), &resolved("$ref"))]
+        [found(
+            &format!("{at}/$ref"),
+            Rule::NotChecked,
+            &resolved("$ref")
+        )]
     );
     let draft = "This build does not check \"$schema\" in a schema that a node states for a \
                  position of a port, since the draft of such a schema is not the schema's to \
                  name.";
     let marker = "\"x-stated-by\" marks a position of a manifest's port that each node states, \
                   and this schema is a node's, where it marks none.";
-    for (keyword, value, message) in [
-        ("$ref", json!("#/$defs/s"), resolved("$ref")),
-        ("$dynamicRef", json!("#s"), resolved("$dynamicRef")),
-        ("$id", json!("https://example.com/s"), resolved("$id")),
-        ("$anchor", json!("s"), resolved("$anchor")),
-        ("$dynamicAnchor", json!("s"), resolved("$dynamicAnchor")),
+    for (keyword, value, rule, message) in [
+        (
+            "$ref",
+            json!("#/$defs/s"),
+            Rule::NotChecked,
+            resolved("$ref"),
+        ),
+        (
+            "$dynamicRef",
+            json!("#s"),
+            Rule::NotChecked,
+            resolved("$dynamicRef"),
+        ),
+        (
+            "$id",
+            json!("https://example.com/s"),
+            Rule::NotChecked,
+            resolved("$id"),
+        ),
+        ("$anchor", json!("s"), Rule::NotChecked, resolved("$anchor")),
+        (
+            "$dynamicAnchor",
+            json!("s"),
+            Rule::NotChecked,
+            resolved("$dynamicAnchor"),
+        ),
         (
             "$schema",
             json!("https://json-schema.org/draft/2020-12/schema"),
+            Rule::NotChecked,
             draft.to_owned(),
         ),
-        ("x-stated-by", json!("data_schema"), marker.to_owned()),
+        (
+            "x-stated-by",
+            json!("data_schema"),
+            Rule::FieldNotTaken,
+            marker.to_owned(),
+        ),
     ] {
         let inner = json!({"type": "object", "properties": {"inner": {keyword: value}}});
         let place = format!("{at}/properties/inner/{keyword}");
         let refused = stating(&data(), &inner).unwrap_err();
-        assert_eq!(refused, [found(&place, &message)], "{keyword}");
+        assert_eq!(refused, [found(&place, rule, &message)], "{keyword}");
     }
 }
 
@@ -100,15 +131,24 @@ fn a_schema_that_the_validator_does_not_read_is_refused_where_a_node_states_it()
     let draft = "The stated schema is a schema of its draft, and the draft's own schema refuses it \
                  here.";
     let refused = stating(&data(), &json!({"type": 5})).unwrap_err();
-    assert_eq!(refused, [found(&format!("{at}/type"), draft)]);
+    assert_eq!(
+        refused,
+        [found(&format!("{at}/type"), Rule::SchemaUnread, draft)]
+    );
     let refused = stating(&data(), &json!({"type": "strin"})).unwrap_err();
-    assert_eq!(refused, [found(&format!("{at}/type"), draft)]);
+    assert_eq!(
+        refused,
+        [found(&format!("{at}/type"), Rule::SchemaUnread, draft)]
+    );
     let pattern = "A pattern is a regular expression that Rust's \"regex\" crate builds, which \
                    has no look-around and no back-reference and is within the size that the crate \
                    builds, and the crate does not build this one.";
     let ahead = json!({"type": "string", "pattern": "(?=a)"});
     let refused = stating(&data(), &ahead).unwrap_err();
-    assert_eq!(refused, [found(&format!("{at}/pattern"), pattern)]);
+    assert_eq!(
+        refused,
+        [found(&format!("{at}/pattern"), Rule::SchemaUnread, pattern)]
+    );
 }
 
 /// `$defs` alone is no reference, and a value of `enum`, `const`, `default` or `examples` is no

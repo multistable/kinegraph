@@ -5,10 +5,11 @@
 //! and does not take that whole for its first argument, or is refused as not checked where the
 //! types of its arguments decide.
 
+use graphs::Rule;
 use serde_json::{Value, json};
 
-use super::{EVENT_ELSEWHERE, SECRET_ELSEWHERE, after_a_start, edge, expr, no_path, transform};
-use crate::document::{checked, found};
+use super::{EVENT_ELSEWHERE, SECRET_ELSEWHERE, after_a_start, edge, expr, no_node, transform};
+use crate::document::{Found, checked, found};
 
 /// The finding of `$` at the whole, followed at once by no key.
 const CONTEXT: &str = "A read names a source: \"$\" at the whole of what an expression is given \
@@ -79,7 +80,7 @@ fn node_alone(how: &str) -> String {
 /// Returns the findings of `b`'s value, a list of the expressions `texts`, in a document of a
 /// start, a literal transform `a` after it and `b` after `a`, and `edges` beside those two; none
 /// where it is taken.
-fn findings_of(texts: &[&str], edges: &[Value]) -> Vec<(String, String)> {
+fn findings_of(texts: &[&str], edges: &[Value]) -> Vec<Found> {
     let value: Value = texts.iter().map(|text| expr(text)).collect();
     let nodes = [transform("a", &json!(1)), transform("b", &value)];
     let mut all = vec![edge("start", "a")];
@@ -111,7 +112,7 @@ fn at(index: usize) -> String {
 ///   also as a secret read elsewhere; `$$` at the next two; then `*`, `**` and `%`;
 /// - nothing of the next five;
 /// - each of the last five is refused as its read is from the whole: a secret read elsewhere,
-///   `event` read elsewhere, `steps` alone, a node alone, and a node that no path leads from;
+///   `event` read elsewhere, `steps` alone, a node alone, and a node that the document does not hold;
 /// - each of the four after them as `$` or `$$` followed by no key at once, `[]` or `#`
 ///   standing between.
 #[test]
@@ -144,25 +145,25 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
     assert_eq!(
         findings_of(&texts, &[edge("a", "b")]),
         [
-            found(&at(0), CONTEXT),
-            found(&at(1), CONTEXT),
-            found(&at(1), SECRET_ELSEWHERE),
-            found(&at(2), CONTEXT),
-            found(&at(3), CONTEXT),
-            found(&at(4), ROOT),
-            found(&at(5), ROOT),
-            found(&at(6), WILDCARD),
-            found(&at(7), DESCENDANTS),
-            found(&at(8), PARENT),
-            found(&at(14), SECRET_ELSEWHERE),
-            found(&at(15), EVENT_ELSEWHERE),
-            found(&at(16), &steps_alone("names none")),
-            found(&at(17), &node_alone("names none")),
-            found(&at(18), &no_path("ghost")),
-            found(&at(19), CONTEXT),
-            found(&at(20), ROOT),
-            found(&at(21), CONTEXT),
-            found(&at(22), ROOT),
+            found(&at(0), Rule::NoSource, CONTEXT),
+            found(&at(1), Rule::NoSource, CONTEXT),
+            found(&at(1), Rule::ReadNotAllowed, SECRET_ELSEWHERE),
+            found(&at(2), Rule::NoSource, CONTEXT),
+            found(&at(3), Rule::NoSource, CONTEXT),
+            found(&at(4), Rule::NoSource, ROOT),
+            found(&at(5), Rule::NoSource, ROOT),
+            found(&at(6), Rule::NoSource, WILDCARD),
+            found(&at(7), Rule::NoSource, DESCENDANTS),
+            found(&at(8), Rule::NoSource, PARENT),
+            found(&at(14), Rule::ReadNotAllowed, SECRET_ELSEWHERE),
+            found(&at(15), Rule::ReadNotAllowed, EVENT_ELSEWHERE),
+            found(&at(16), Rule::NoSource, &steps_alone("names none")),
+            found(&at(17), Rule::NoSource, &node_alone("names none")),
+            found(&at(18), Rule::UnknownReference, &no_node("ghost")),
+            found(&at(19), Rule::NoSource, CONTEXT),
+            found(&at(20), Rule::NoSource, ROOT),
+            found(&at(21), Rule::NoSource, CONTEXT),
+            found(&at(22), Rule::NoSource, ROOT),
         ]
     );
 }
@@ -202,6 +203,7 @@ fn an_expression_takes_no_value_whole_but_by_the_key_of_a_source() {
 /// - the predicate's subject as stopping at the node, at `/edges/1/when/subject`.
 #[test]
 fn a_read_neither_stops_at_steps_or_a_node_nor_steps_on_from_one_but_by_the_key_that_follows() {
+    let no_source = |at: &str, message: &str| found(at, Rule::NoSource, message);
     let texts = [
         "steps",
         "steps.a",
@@ -248,36 +250,36 @@ fn a_read_neither_stops_at_steps_or_a_node_nor_steps_on_from_one_but_by_the_key_
     assert_eq!(
         findings_of(&texts, &[guarded]),
         [
-            found(&at(0), &steps_alone("names none")),
-            found(&at(1), &none()),
-            found(&at(2), &node_alone("writes an index there")),
-            found(&at(3), &steps_alone("writes an index there")),
-            found(&at(4), &steps_alone("names none")),
-            found(&at(5), &none()),
-            found(&at(6), &none()),
-            found(&at(7), &none()),
-            found(&at(11), &steps_alone("names none")),
-            found(&at(12), &none()),
-            found(&at(13), &steps_alone("names none")),
-            found(&at(14), &none()),
-            found(&at(15), &steps_alone("names none")),
-            found(&at(16), &steps_alone("names none")),
-            found(&at(17), &steps_alone("names none")),
-            found(&at(18), &none()),
-            found(&at(19), &steps_alone("names none")),
-            found(&at(20), &none()),
-            found(&at(21), &steps_alone("names none")),
-            found(&at(22), &steps_alone("names none")),
-            found(&at(23), &none()),
-            found(&at(24), &steps_alone("names none")),
-            found(&at(25), &steps_alone("names none")),
-            found(&at(26), &steps_alone("names none")),
-            found(&at(27), &none()),
-            found(&at(28), &steps_alone("names none")),
-            found(&at(29), &steps_alone("names none")),
-            found(&at(30), &none()),
-            found(&at(31), &none()),
-            found("/edges/1/when/subject", &none()),
+            no_source(&at(0), &steps_alone("names none")),
+            no_source(&at(1), &none()),
+            no_source(&at(2), &node_alone("writes an index there")),
+            no_source(&at(3), &steps_alone("writes an index there")),
+            no_source(&at(4), &steps_alone("names none")),
+            no_source(&at(5), &none()),
+            no_source(&at(6), &none()),
+            no_source(&at(7), &none()),
+            no_source(&at(11), &steps_alone("names none")),
+            no_source(&at(12), &none()),
+            no_source(&at(13), &steps_alone("names none")),
+            no_source(&at(14), &none()),
+            no_source(&at(15), &steps_alone("names none")),
+            no_source(&at(16), &steps_alone("names none")),
+            no_source(&at(17), &steps_alone("names none")),
+            no_source(&at(18), &none()),
+            no_source(&at(19), &steps_alone("names none")),
+            no_source(&at(20), &none()),
+            no_source(&at(21), &steps_alone("names none")),
+            no_source(&at(22), &steps_alone("names none")),
+            no_source(&at(23), &none()),
+            no_source(&at(24), &steps_alone("names none")),
+            no_source(&at(25), &steps_alone("names none")),
+            no_source(&at(26), &steps_alone("names none")),
+            no_source(&at(27), &none()),
+            no_source(&at(28), &steps_alone("names none")),
+            no_source(&at(29), &steps_alone("names none")),
+            no_source(&at(30), &none()),
+            no_source(&at(31), &none()),
+            no_source("/edges/1/when/subject", &none()),
         ]
     );
 }
@@ -318,14 +320,14 @@ fn a_call_at_the_whole_names_its_function_and_does_not_take_that_whole() {
     assert_eq!(
         findings_of(&texts, &[edge("a", "b")]),
         [
-            found(&at(0), &takes("lookup")),
-            found(&at(1), &takes("lookup")),
-            found(&at(2), &takes("lookup")),
-            found(&at(3), &takes("string")),
-            found(&at(4), CONTEXT),
-            found(&at(5), &takes("each")),
-            found(&at(6), &takes("each")),
-            found(&at(7), OTHERWISE),
+            found(&at(0), Rule::NoSource, &takes("lookup")),
+            found(&at(1), Rule::NoSource, &takes("lookup")),
+            found(&at(2), Rule::NoSource, &takes("lookup")),
+            found(&at(3), Rule::NoSource, &takes("string")),
+            found(&at(4), Rule::NoSource, CONTEXT),
+            found(&at(5), Rule::NoSource, &takes("each")),
+            found(&at(6), Rule::NoSource, &takes("each")),
+            found(&at(7), Rule::NoSource, OTHERWISE),
         ]
     );
 }
@@ -398,7 +400,13 @@ fn a_call_whose_arguments_types_decide_whether_it_takes_the_whole_is_refused_as_
         .chain(undecided.iter().map(|(text, _)| *text))
         .collect();
     let expected: Vec<_> = (undecided.iter().enumerate())
-        .map(|(index, (_, name))| found(&at(decided.len() + index), &not_checked(name)))
+        .map(|(index, (_, name))| {
+            found(
+                &at(decided.len() + index),
+                Rule::NotChecked,
+                &not_checked(name),
+            )
+        })
         .collect();
     assert_eq!(findings_of(&texts, &[edge("a", "b")]), expected);
 }

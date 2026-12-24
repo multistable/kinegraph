@@ -85,7 +85,7 @@ fn a_document_or_a_lock_file_that_the_check_refuses_is_refused_with_its_findings
             refused(beside),
             Some(vec![Unfit::DocumentRefused {
                 at: pointer("/document"),
-                findings: findings.into_iter().map(Into::into).collect(),
+                findings,
             }]),
             "{document} beside {lock_file:?}"
         );

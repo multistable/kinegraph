@@ -4,7 +4,7 @@
 //! and version, and a kind with a namespace; and of a process's or a trigger's manifest, those
 //! three alone.
 
-use graphs::{KindName, KindVersion};
+use graphs::{KindName, KindVersion, Rule};
 use kinegraph_check::LockFile;
 use serde_json::{Value, json};
 
@@ -56,27 +56,36 @@ fn a_lock_file_holds_each_manifest_by_its_kind_and_version_in_any_order() {
 #[test]
 fn a_lock_file_is_an_object_of_lock_1_and_a_list_of_kinds() {
     let message = "A lock file is an object, and this value is not one.";
-    assert_eq!(refused(&json!([])), [found("", message)]);
+    assert_eq!(refused(&json!([])), [found("", Rule::WrongForm, message)]);
     let message = "A lock file takes no field \"x\".";
-    assert_eq!(refused_with("/x", Some(json!(1))), [found("/x", message)]);
+    assert_eq!(
+        refused_with("/x", Some(json!(1))),
+        [found("/x", Rule::FieldNotTaken, message)]
+    );
     let message = "This format is at version 1, and the lock file states another.";
     assert_eq!(
         refused_with("/lock", Some(json!(2))),
-        [found("/lock", message)]
+        [found("/lock", Rule::WrongFormatVersion, message)]
     );
     assert!(taken_with("/lock", Some(json!(1.0))));
     let message = "A lock file states \"lock\", and this one does not.";
-    assert_eq!(refused_with("/lock", None), [found("", message)]);
+    assert_eq!(
+        refused_with("/lock", None),
+        [found("", Rule::FieldNotStated, message)]
+    );
     let message = "A lock file states \"kinds\", and this one does not.";
-    assert_eq!(refused_with("/kinds", None), [found("", message)]);
+    assert_eq!(
+        refused_with("/kinds", None),
+        [found("", Rule::FieldNotStated, message)]
+    );
     let message = "This field holds a list, and this value is not one.";
     assert_eq!(
         refused_with("/kinds", Some(json!({}))),
-        [found("/kinds", message)]
+        [found("/kinds", Rule::WrongForm, message)]
     );
     let message = "A manifest is an object, and this value is not one.";
     let refused = refused_with("/kinds/0", Some(json!("shop.refund@1")));
-    assert_eq!(refused, [found("/kinds/0", message)]);
+    assert_eq!(refused, [found("/kinds/0", Rule::WrongForm, message)]);
 }
 
 /// A lock file holds one manifest for each kind and version, and a second is refused where it
@@ -95,12 +104,15 @@ fn a_second_manifest_of_one_kind_and_version_is_refused_at_the_second() {
     let message = "The lock file holds a manifest of \"shop.refund@1\" before this one, and it \
                    holds one manifest for each kind and version.";
     let refused = refused_with("/kinds/2", Some(refund()));
-    assert_eq!(refused, [found("/kinds/2", message)]);
+    assert_eq!(refused, [found("/kinds/2", Rule::StatedTwice, message)]);
     let unnamed = changed(refund(), "/shape", Some(json!("agent")));
     let shape = "\"shape\" is one of effect, process, trigger, and this value is none of them.";
     assert_eq!(
         refused_with("/kinds/2", Some(unnamed)),
-        [found("/kinds/2", message), found("/kinds/2/shape", shape)]
+        [
+            found("/kinds/2", Rule::StatedTwice, message),
+            found("/kinds/2/shape", Rule::NotOneOf, shape)
+        ]
     );
     let second = changed(refund(), "/version", Some(json!("2")));
     assert!(taken_with("/kinds/2", Some(second)));
@@ -120,29 +132,35 @@ fn a_second_manifest_of_one_kind_and_version_is_refused_at_the_second() {
 fn a_manifest_states_its_shape_and_its_kind_with_a_namespace_and_version() {
     let message = "\"shape\" is one of effect, process, trigger, and this value is none of them.";
     let shape = refused_with("/kinds/0/shape", Some(json!("agent")));
-    assert_eq!(shape, [found("/kinds/0/shape", message)]);
+    assert_eq!(shape, [found("/kinds/0/shape", Rule::NotOneOf, message)]);
     let message = "A manifest states \"shape\", and this one does not.";
     assert_eq!(
         refused_with("/kinds/0/shape", None),
-        [found("/kinds/0", message)]
+        [found("/kinds/0", Rule::FieldNotStated, message)]
     );
     let message = "A manifest states \"kind\", and this one does not.";
     assert_eq!(
         refused_with("/kinds/0/kind", None),
-        [found("/kinds/0", message)]
+        [found("/kinds/0", Rule::FieldNotStated, message)]
     );
     let message = "This is not a kind's name, which is a namespace and a dot, and then 1 to 128 \
                    of letters, digits, `_`, `.` and `-`.";
     let spaced = refused_with("/kinds/0/kind", Some(json!("shop.re fund")));
-    assert_eq!(spaced, [found("/kinds/0/kind", message)]);
+    assert_eq!(spaced, [found("/kinds/0/kind", Rule::NotAName, message)]);
     let message = "A lock file holds the manifests of kinds that have a namespace, and a kind with \
                    none is one of kinegraph's own, whose manifest the check carries.";
     let own = refused_with("/kinds/0/kind", Some(json!("refund")));
-    assert_eq!(own, [found("/kinds/0/kind", message)]);
+    assert_eq!(
+        own,
+        [found("/kinds/0/kind", Rule::OwnKindManifest, message)]
+    );
     let message = "This is not a kind's version, which is 1 to 64 of letters, digits, `_`, `.` \
                    and `-`.";
     let version = refused_with("/kinds/0/version", Some(json!("")));
-    assert_eq!(version, [found("/kinds/0/version", message)]);
+    assert_eq!(
+        version,
+        [found("/kinds/0/version", Rule::NotAName, message)]
+    );
 }
 
 /// Of a process's manifest and a trigger's, the shape, the kind and the version are read, and

@@ -82,7 +82,7 @@ def test_a_place_that_is_not_a_whole_json_pointer_is_refused(at: str) -> None:
 
 
 # A finding of the check, as a refusal of a deployment holds one.
-FOUND = {"at": "/nodes", "message": "Give `nodes` a list of nodes."}
+FOUND = {"at": "/nodes", "rule": "wrong_form", "message": "Give `nodes` a list of nodes."}
 
 # The workflows of a reason that is about none, and the reasons of a refusal that has none.
 NO_WORKFLOW: list[str] = []

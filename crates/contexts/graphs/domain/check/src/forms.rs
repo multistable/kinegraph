@@ -18,6 +18,7 @@ mod whole;
 
 use std::fmt::Display;
 
+use graphs::Rule;
 use graphs::bounds::{MOST_EXPRESSION_CHARACTERS, MOST_EXPRESSION_DEPTH};
 use jsonata::{Bounds, Path, Refusal, Step};
 use pointer::Pointer;
@@ -149,7 +150,10 @@ pub(crate) fn expression(
             text: text.to_owned(),
             parsed,
         }),
-        Err(refusal) => Err(findings.add(at.clone(), refused(&refusal, text))),
+        Err(refusal) => {
+            let (rule, message) = refused(&refusal, text);
+            Err(findings.add(at.clone(), rule, message))
+        }
     }
 }
 
@@ -161,10 +165,24 @@ pub(crate) fn bounds() -> Bounds {
     }
 }
 
+/// Returns the rule and the sentence of the `refusal` of an expression whose text is `text`.
+pub(crate) fn refused(refusal: &Refusal, text: &str) -> (Rule, String) {
+    let rule = match refusal {
+        Refusal::Long { characters: _ } | Refusal::Deep => Rule::OutOfBounds,
+        Refusal::Unread(_) => Rule::NotParsed,
+        Refusal::WritesFunction
+        | Refusal::AppliesInPart
+        | Refusal::NamesFunction { name: _ }
+        | Refusal::WritesOperator { operator: _ } => Rule::ExpressionNotAllowed,
+        Refusal::NoPath => Rule::WrongForm,
+    };
+    (rule, sentence(refusal, text))
+}
+
 /// Returns the sentence of the `refusal` of an expression whose text is `text`, which is ours
 /// alone: of a text that `JSONata` does not read, the place where it stopped, where it says, by
 /// the character from 1 or as the text's end, and then its code, where it gives one.
-pub(crate) fn refused(refusal: &Refusal, text: &str) -> String {
+fn sentence(refusal: &Refusal, text: &str) -> String {
     match refusal {
         Refusal::Long { characters } => format!(
             "An expression holds {} characters at most, and this one holds {}.",

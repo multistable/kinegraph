@@ -1,0 +1,17 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"hold\", \"kind\": \"wait@1\", \"with\": {\"duration_seconds\": 60, \"until\": {\"$expr\": \"now\"}}}], \"edges\": [{\"from\": \"start\", \"to\": \"hold\"}]}"
+  },
+  "found": [
+    {
+      "rule": "both_stated",
+      "of": "document",
+      "at": "/nodes/1/with"
+    },
+    {
+      "rule": "not_checked",
+      "of": "document",
+      "at": "/nodes/1/with/until"
+    }
+  ]
+}
