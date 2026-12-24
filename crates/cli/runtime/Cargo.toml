@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-cli-runtime"
-description = "What every leaf of the program stands on: the tree of its leaves, the reader of an invocation's words, and the one writer of the line."
+description = "The tree of a build's leaves, the reader of an invocation's words against it, and the writer of a line with its exit class."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -85,7 +85,7 @@ fn an_unknown_leaf_is_led_by_the_nearest_path_or_first_word() {
     );
 }
 
-/// Of candidates at the least distance, the first in the order of the tree leads, a first word standing in the place of its first leaf, before it.
+/// Of candidates at the least distance, the first in the order of the tree leads, a first word standing just before its first leaf.
 ///
 /// Scenario: `zzzzzzz` is 7 from `serve`, from `migrate` and from the first word `runs`, and further from `describe`; `rns start` is 1 from the first word `runs` and 1 from `runs start`, its first leaf.
 ///
@@ -118,14 +118,37 @@ fn a_word_with_no_given_word_in_its_place_counts_its_length() {
     );
 }
 
-/// `unknown_option` names the option, and, where a leaf is named, at most three of the leaf's options nearest to it, and opens its next actions with the leaf's first example; before a leaf's path and where none is named, only the four switches stand.
+/// Of a leaf's options at one distance from one that it lacks, those named are the first in the leaf's order.
 ///
-/// Scenario: `serve` is given `--lisen`; an option with a value before `serve`'s path; `--version` with a leaf; the first word `runs` with `--limit=3`; and the program alone with `--bogus`, and `--version` with `--help`.
+/// Scenario: a leaf whose options `--bx`, `--ax`, `--cx` and `--dx`, in that order, are each 1 from `--xx`, which it is given.
 ///
 /// Expected behavior:
-/// - `--lisen` holds `closest` with three options, `--listen` first, and is followed by `serve`'s first example, its description and the program's;
-/// - `--human=1` before `serve` is refused, its value left out of `option`;
-/// - `serve --version` is refused, and so is `--version --help`;
+/// - `closest` is `--bx`, `--ax` and `--cx`, in the leaf's order and not in the order of their names.
+#[test]
+fn of_options_at_one_distance_the_first_in_the_leafs_order_are_named() {
+    let options = json!({"type": "object", "properties": {
+        "bx": {"type": "string"},
+        "ax": {"type": "string"},
+        "cx": {"type": "string"},
+        "dx": {"type": "string"},
+    }});
+    let tree = Tree::new(vec![leaf("pick", "kinegraph pick", &options, &[])]);
+    let words = ["pick", "--xx"].map(OsString::from);
+    let misread = read(&tree, &words).unwrap_err();
+    assert_eq!(
+        Value::Object(misread.refusal().details()),
+        json!({"option": "--xx", "closest": ["--bx", "--ax", "--cx"]})
+    );
+}
+
+/// `unknown_option` names the option, and, where a leaf is named, at most three of the leaf's options nearest to it, and opens its next actions with the leaf's first example; before a leaf's path and where none is named, only the four switches stand.
+///
+/// Scenario: `serve` is given `--lisen`; `serve`'s own option `--listen` before its path; `--version` with a leaf; `--version` with the first word `runs`, before it and after it; the first word `runs` with `--limit=3`; and the program alone with `--bogus`, and `--version` with `--help`.
+///
+/// Expected behavior:
+/// - `--lisen` holds `closest` `--listen`, `--human` and `--help`, and is followed by `serve`'s first example, its description and the program's;
+/// - `--listen serve` is refused as `unknown_option` of `--listen`, its `closest` `--human`, `--config` and `--help`, without `--listen` itself;
+/// - `serve --version` is refused, and so are `--version runs`, `runs --version` and `--version --help`;
 /// - `runs --limit=3` is refused as `unknown_option` of `--limit`, with no `closest`, since no leaf is named;
 /// - `--bogus` alone is refused, followed by the program's description alone.
 #[test]
@@ -133,8 +156,7 @@ fn an_unknown_option_names_the_nearest_of_the_leafs_options() {
     let (reason, details) = refused("serve --lisen 127.0.0.1:5463");
     assert_eq!(reason, "unknown_option");
     assert_eq!(details["option"], "--lisen");
-    assert_eq!(details["closest"][0], "--listen");
-    assert_eq!(details["closest"].as_array().unwrap().len(), 3);
+    assert_eq!(details["closest"], json!(["--listen", "--human", "--help"]));
     assert_eq!(
         next("serve --lisen 127.0.0.1:5463"),
         [
@@ -143,8 +165,16 @@ fn an_unknown_option_names_the_nearest_of_the_leafs_options() {
             "kinegraph describe"
         ],
     );
-    assert_eq!(refused("--human=1 serve").1["option"], "--human");
+    assert_eq!(
+        refused("--listen serve"),
+        (
+            "unknown_option".to_owned(),
+            json!({"option": "--listen", "closest": ["--human", "--config", "--help"]})
+        )
+    );
     assert_eq!(refused("serve --version").1["option"], "--version");
+    assert_eq!(refused("--version runs").1, json!({"option": "--version"}));
+    assert_eq!(refused("runs --version").1, json!({"option": "--version"}));
     assert_eq!(
         refused("--version --help").1,
         json!({"option": "--version"})
@@ -187,7 +217,7 @@ fn a_text_that_the_caller_gave_is_carried_no_longer_than_128_characters() {
     assert_eq!(refused(&long).1, json!({"words": carried}));
     assert_eq!(
         words(&long).unwrap_err().command(),
-        format!("kinegraph {}…", "a".repeat(118))
+        format!("kinegraph {}…", "a".repeat(128))
     );
     let option = format!("--{long}");
     assert_eq!(

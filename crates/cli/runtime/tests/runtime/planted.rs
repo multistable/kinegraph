@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A tree planted for the tests, and how they read words against it.
 //!
-//! It holds a leaf of each form that the reader tells apart: `serve`, whose options take one value each; `migrate`, a second leaf of one word; `describe`, whose one positional argument takes every word left; and under the first word `runs`, which is no leaf's path, `runs start`, which needs a positional argument and takes a switch and a list, and `runs find`.
+//! It holds a leaf of each form that the reader tells apart: `serve`, whose options take one value each; `migrate`, a second leaf of one word; `describe`, whose one positional argument takes every word left; and under the first word `runs`, which is no leaf's path, `runs start`, which needs a positional argument and takes a switch and a list, and `runs find`; and `check`, whose template writes a switch before its positional argument.
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::num::NonZeroU32;
 use std::sync::LazyLock;
 
-use kinegraph_cli_runtime::{Invocation, Misread, Tree, read};
+use kinegraph_cli_runtime::{Asked, Invocation, Misread, Tree, read};
 use output::{Asks, Effect, EventName, Lasting, Leaf, LeafDescription, ResultSchema, Version};
 use serde_json::{Map, Value, json};
 
@@ -92,6 +92,15 @@ fn tree() -> Tree {
             &strings(&["workflow"]),
             &[],
         ),
+        leaf(
+            "check",
+            "kinegraph check [--strict] <document>",
+            &json!({"type": "object", "required": ["document"], "properties": {
+                "strict": {"type": "boolean"},
+                "document": {"type": "string"},
+            }}),
+            &[],
+        ),
     ])
 }
 
@@ -117,6 +126,20 @@ pub(crate) fn refused(line: &str) -> (String, Value) {
         refusal.reason().name().to_owned(),
         Value::Object(refusal.details()),
     )
+}
+
+/// Returns the refusal that the words of `line` are held for until `--help` is answered: that of a leaf's arguments, or of words that name no leaf.
+pub(crate) fn held(line: &str) -> Misread {
+    let invocation = words(line).unwrap();
+    let (Asked::Run {
+        leaf: _,
+        args: Err(misread),
+    }
+    | Asked::Refused(misread)) = invocation.asked()
+    else {
+        panic!("{line} is held for no refusal: {:?}", invocation.asked());
+    };
+    misread.clone()
 }
 
 /// Returns the commands of the next actions of the refusal of `line`.

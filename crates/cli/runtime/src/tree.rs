@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The tree: the leaves of a build, in their order (command line §8).
 //!
+//! Written again from `Tree` in `src/command/mod.rs` of the crate `munus-cli` of <https://github.com/multistable/munus> at 5788f814411d9ab7c18b1f502f3bcaed481468a1, as `ORIGIN.md` says.
+//!
 //! A path is found by its words, and the tree knows its longest path, so that a search for the path that an invocation's words spell is bounded by the tree and not by the words.
 
 use output::LeafDescription;

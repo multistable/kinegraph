@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What is nearest to words that name nothing, by edit distance over code points (command line §5).
 //!
-//! The path or first word nearest to an invocation's positional words is measured word for word: each word of a candidate against the given word in its place, and a word that has no given word in its place counts its length. Of the candidates at the least distance, the first in the order of the tree leads, a first word that is no leaf's path standing in the place of its first leaf. The options nearest to one that a leaf lacks are at most three, the nearest first, and of options at the same distance the first in the leaf's order.
+//! Written again from `src/nearest.rs` of the crate `munus-cli` of <https://github.com/multistable/munus> at 5788f814411d9ab7c18b1f502f3bcaed481468a1, as `ORIGIN.md` says.
+//!
+//! The path or first word nearest to an invocation's positional words is measured word for word: each word of a candidate against the given word in its place, and a word that has no given word in its place counts its length. Of the candidates at the least distance, the first in the order of the tree leads, a first word that is no leaf's path standing just before its first leaf. The options nearest to one that a leaf lacks are at most three, the nearest first, and of options at the same distance the first in the leaf's order.
 
 use crate::Tree;
 
@@ -47,7 +49,7 @@ fn apart(candidate: &str, given: &[&str]) -> usize {
         .sum()
 }
 
-/// Returns the path or first word of `tree` nearest to `given`, the first positional words of an invocation, where the tree has a leaf: of those at the least distance, the first in the tree's order, a first word that is no leaf's path standing just before its first leaf, so that it leads where the two are as near.
+/// Returns the path or first word of `tree` nearest to `given`, the first positional words of an invocation, where the tree has a leaf: of those at the least distance, the first in the tree's order, a first word that is no leaf's path standing just before its first leaf.
 pub(crate) fn nearest<'t>(tree: &'t Tree, given: &[&str]) -> Option<Candidate<'t>> {
     let mut candidates: Vec<Candidate<'t>> = Vec::new();
     for leaf in tree.leaves() {

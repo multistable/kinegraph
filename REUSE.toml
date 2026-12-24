@@ -26,6 +26,7 @@ path = [
     ".github/secrets-canary.sh",
     ".github/workflows/ci.yml",
     "charts/kinegraph/**",
+    "crates/cli/runtime/src/misread.rs",
     "crates/cli/runtime/src/nearest.rs",
     "crates/cli/runtime/src/parameters.rs",
     "crates/cli/runtime/src/tree.rs",

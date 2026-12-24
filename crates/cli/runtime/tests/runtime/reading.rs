@@ -4,7 +4,7 @@
 use kinegraph_cli_runtime::Asked;
 use serde_json::{Value, json};
 
-use crate::planted::words;
+use crate::planted::{held, words};
 
 /// Returns the path of the leaf that `line` runs, and its arguments, or the reason that refuses them.
 fn run(line: &str) -> (String, Result<Value, String>) {
@@ -20,12 +20,13 @@ fn run(line: &str) -> (String, Result<Value, String>) {
 
 /// A leaf's words become its arguments by their members' names: a value as the next word or after `=`, a switch as `true`, a list's items in their order, and positional words in the order of the template.
 ///
-/// Scenario: `serve` is given its two options, one of them with `=`; `runs start` its positional argument, a list twice, a switch and an option with a hyphen; `describe` is given a name of two words, and nothing; and a value that opens with `--` is given as the next word.
+/// Scenario: `serve` is given its two options, one of them with `=`; `runs start` its positional argument, a list twice, a switch and an option with a hyphen, and then its switch twice; `describe` is given a name of two words, and nothing; `check`, whose template writes a switch before its positional argument, is given both, and its positional argument alone; and a value that opens with `--` is given as the next word.
 ///
 /// Expected behavior:
 /// - `serve` runs with `config` and `listen` as they were written;
-/// - `runs start` runs with `workflow`, `label` as its two items, `wait` as `true` and `started_from` for `--started-from`;
+/// - `runs start` runs with `workflow`, `label` as its two items, `wait` as `true` and `started_from` for `--started-from`, and, given `--wait` twice, with `wait` `true`;
 /// - `describe runs start` runs with `name` `runs start`, and `describe` alone with no argument;
+/// - `check --strict doc.json` runs with `strict` `true` and `document` `doc.json`, and `check doc.json` with `document` alone;
 /// - `serve --config --listen` runs with `config` `--listen`, the next word, whatever it holds.
 #[test]
 fn a_leafs_words_become_its_arguments_by_name() {
@@ -43,10 +44,19 @@ fn a_leafs_words_become_its_arguments_by_name() {
         ),
     );
     assert_eq!(
+        run("runs start refunds --wait --wait").1,
+        Ok(json!({"workflow": "refunds", "wait": true}))
+    );
+    assert_eq!(
         run("describe runs start").1,
         Ok(json!({"name": "runs start"}))
     );
     assert_eq!(run("describe").1, Ok(json!({})));
+    assert_eq!(
+        run("check --strict doc.json").1,
+        Ok(json!({"strict": true, "document": "doc.json"}))
+    );
+    assert_eq!(run("check doc.json").1, Ok(json!({"document": "doc.json"})));
     assert_eq!(
         run("serve --config --listen").1,
         Ok(json!({"config": "--listen"}))
@@ -87,7 +97,7 @@ fn the_switches_of_every_leaf_stand_before_its_path_or_after_it() {
 /// - no word, and `--verbose`, ask for the listing of the first words, `--verbose` given;
 /// - `runs`, with `--human` or without, asks for the listing of the leaves under `runs`;
 /// - `--version` asks for the version;
-/// - `--help` asks for the program's description, and `runs --help` for that of `runs`.
+/// - `--help` asks for the program's description, and `runs --help`, as `runs` alone does, for the listing of the leaves under `runs`.
 #[test]
 fn words_that_name_no_leaf_ask_for_the_listing_the_version_or_the_description() {
     let asked = |line| words(line).unwrap().asked().clone();
@@ -101,27 +111,25 @@ fn words_that_name_no_leaf_ask_for_the_listing_the_version_or_the_description() 
     );
     assert_eq!(asked("--version"), Asked::Version);
     assert_eq!(asked("--help"), Asked::Help(Vec::new()));
-    assert_eq!(asked("runs --help"), Asked::Help(vec!["runs".to_owned()]));
+    assert_eq!(
+        asked("runs --help"),
+        Asked::Listing(vec!["runs".to_owned()])
+    );
 }
 
 /// A leaf's arguments that do not fit are refused as `invalid_argument`, the first in the order of the words, with what each was to be, once `--help` is not given.
 ///
-/// Scenario: `serve` is given an option with no value, one option twice, and a positional word; `runs start` a switch with a value, and no positional argument; and `runs start` both a switch with a value and an option with no value.
+/// Scenario: `serve` is given an option with no value, one option twice, and a positional word; `runs start` a switch with a value, and no positional argument; `runs start` both a switch with a value and an option with no value; `serve` a positional word and then an option with no value; and `migrate` an option with no value.
 ///
 /// Expected behavior:
 /// - each is refused as `invalid_argument`, held for the caller to ask for, with the option or the word that does not fit and what it was to be;
-/// - the first of two that do not fit is the one refused.
+/// - the first of two that do not fit is the one refused, a positional word among them, so `serve here --listen` is refused for `here`;
+/// - where every word fits, the argument that the leaf needs and was not given is the one refused;
+/// - `migrate --config` is refused as `invalid_argument` too.
 #[test]
 fn arguments_that_do_not_fit_are_refused_in_the_order_of_the_words() {
     let argument = |line| {
-        let invocation = words(line).unwrap();
-        let Asked::Run {
-            leaf: _,
-            args: Err(misread),
-        } = invocation.asked()
-        else {
-            panic!("{line} is not refused");
-        };
+        let misread = held(line);
         assert_eq!(
             misread.refusal().reason().name(),
             "invalid_argument",
@@ -149,6 +157,13 @@ fn arguments_that_do_not_fit_are_refused_in_the_order_of_the_words() {
             json!("no word, since the leaf takes no positional argument more")
         )
     );
+    assert_eq!(
+        argument("serve here --listen"),
+        (
+            json!("here"),
+            json!("no word, since the leaf takes no positional argument more")
+        )
+    );
     let switch = json!("no value, since it is a switch");
     assert_eq!(
         argument("runs start refunds --wait=yes"),
@@ -165,5 +180,50 @@ fn arguments_that_do_not_fit_are_refused_in_the_order_of_the_words() {
     assert_eq!(
         run("migrate --config").1,
         Err("invalid_argument".to_owned())
+    );
+}
+
+/// A switch given a value is refused as `invalid_argument` wherever it stands: after a leaf's path, before it, and where no leaf is named; and it is not taken, while `--help`, given beside it, is still answered first.
+///
+/// Scenario: `--human=1` before `serve`'s path; `--help=1` after it; `--human=1` with the first word `runs`; `--help=1` and `--version=1` alone; and `runs --human=1 --help`.
+///
+/// Expected behavior:
+/// - `--human=1 serve` holds `invalid_argument` of `--human`, "no value, since it is a switch", its next actions led by `serve`'s first example;
+/// - `serve --help=1` holds the same of `--help`, which is not taken, so `serve` is not described;
+/// - `runs --human=1` holds `invalid_argument` of `--human`, its `command` `kinegraph runs`, its next action the program's description alone;
+/// - `--help=1` and `--version=1` hold it of `--help` and of `--version`;
+/// - `runs --human=1 --help` asks for the listing of the leaves under `runs`.
+#[test]
+fn a_switch_given_a_value_is_refused_as_invalid_argument_wherever_it_stands() {
+    let switch =
+        |name: &str| json!({"argument": name, "expected": "no value, since it is a switch"});
+    let details = |line| Value::Object(held(line).refusal().details());
+    let next = |line| {
+        (held(line).next_actions().iter())
+            .map(|action| action.command.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        held("--human=1 serve").refusal().reason().name(),
+        "invalid_argument"
+    );
+    assert_eq!(details("--human=1 serve"), switch("--human"));
+    assert_eq!(
+        next("--human=1 serve"),
+        [
+            "kinegraph serve --listen 127.0.0.1:5463",
+            "kinegraph describe serve",
+            "kinegraph describe"
+        ]
+    );
+    assert_eq!(details("serve --help=1"), switch("--help"));
+    assert_eq!(details("runs --human=1"), switch("--human"));
+    assert_eq!(held("runs --human=1").command(), "kinegraph runs");
+    assert_eq!(next("runs --human=1"), ["kinegraph describe"]);
+    assert_eq!(details("--help=1"), switch("--help"));
+    assert_eq!(details("--version=1"), switch("--version"));
+    assert_eq!(
+        words("runs --human=1 --help").unwrap().asked(),
+        &Asked::Listing(vec!["runs".to_owned()])
     );
 }

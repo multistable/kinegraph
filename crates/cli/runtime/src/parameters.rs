@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A leaf's arguments, as its description states them: its positional arguments, which its `template` writes as `<name>`, in their order, and its options, each a member of its `parameters` that is no positional one (command line §5, §7, §8).
 //!
-//! An option is written `--` and the member's name, with a hyphen for each underscore, so `started_from` is `--started-from`. One whose schema is a boolean is a switch, one whose schema is an array is given once for each item, and any other takes one value. A positional argument written `<name>...` takes every positional word left, one space apart.
+//! Written again from `src/line/options.rs` of the crate `munus-cli` of <https://github.com/multistable/munus> at 5788f814411d9ab7c18b1f502f3bcaed481468a1, as `ORIGIN.md` says.
+//!
+//! An option is written `--` and the member's name, with a hyphen for each underscore, so `started_from` is `--started-from`. One whose schema is a boolean is a switch, one whose schema is an array is given once for each item, and any other takes one value. A positional argument written `<name>...` takes every positional word left, one space apart. In the template, an argument written just after an option that takes a value is that option's value, and no positional argument; one after a switch is.
 
 use output::LeafDescription;
 use serde_json::{Map, Value};
@@ -47,8 +49,8 @@ pub(crate) fn positionals(leaf: &LeafDescription) -> Vec<Positional> {
     let mut found = Vec::new();
     for word in leaf.leaf().template.split_whitespace().skip(1 + words) {
         let word = word.trim_matches(['[', ']']);
-        if word.starts_with("--") {
-            after_option = !word.contains('=');
+        if let Some(option) = word.strip_prefix("--") {
+            after_option = !option.contains('=') && takes(leaf, option) != Takes::Nothing;
             continue;
         }
         let named = word.strip_prefix('<');
@@ -62,6 +64,21 @@ pub(crate) fn positionals(leaf: &LeafDescription) -> Vec<Positional> {
         after_option = false;
     }
     found
+}
+
+/// Returns what the option written `--` and `option` takes, by its member's schema: a value, where `leaf`'s parameters state no such member.
+fn takes(leaf: &LeafDescription, option: &str) -> Takes {
+    (members(leaf).and_then(|members| members.get(&option.replace('-', "_"))))
+        .map_or(Takes::Value, of_schema)
+}
+
+/// Returns what an option whose member's schema is `schema` takes.
+fn of_schema(schema: &Value) -> Takes {
+    match schema.get("type").and_then(Value::as_str) {
+        Some("boolean") => Takes::Nothing,
+        Some("array") => Takes::List,
+        Some(_) | None => Takes::Value,
+    }
 }
 
 /// Returns the word that gives `member` as an option.
@@ -80,14 +97,9 @@ pub(crate) fn options(leaf: &LeafDescription) -> Vec<(String, LeafOption)> {
     (members.iter())
         .filter(|(member, _)| !positional.contains(member))
         .map(|(member, schema)| {
-            let takes = match schema.get("type").and_then(Value::as_str) {
-                Some("boolean") => Takes::Nothing,
-                Some("array") => Takes::List,
-                Some(_) | None => Takes::Value,
-            };
             let option = LeafOption {
                 member: member.clone(),
-                takes,
+                takes: of_schema(schema),
             };
             (word_of(member), option)
         })
