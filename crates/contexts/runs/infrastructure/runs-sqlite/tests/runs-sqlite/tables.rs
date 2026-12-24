@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! runs' tables: each is named for runs, and each refuses what its types, checks and keys do not admit.
+//! runs' tables: each is named for runs, and each refuses what its types, checks and keys do not admit, and nothing more.
 
+use at_once::at_once;
+use kept_runs::{Keep, KeptRuns};
+use runs::RunId;
 use sqlite::{Connection, ErrorCode, memory};
 
 use kinegraph_runs_sqlite::MAKE_TABLES;
+
+use crate::files::in_memory;
+use crate::made::{key, orders, shop, start};
 
 /// A digest of deployments §1's form.
 const DIGEST: &str = "sha256:0707070707070707070707070707070707070707070707070707070707070707";
@@ -44,10 +50,10 @@ fn every_name_that_runs_move_makes_is_runs_own() {
 
 /// Each table refuses a value of another type than its column's, a number or a `changed` below 1, an ended mark other than 0 or 1, a digest not of its form, an empty key, a key, a `started` or a part of no run kept, a NULL in any column, and a second row of one key.
 ///
-/// Scenario: in a database with runs' tables and the run `a` kept, a row is written for each: a run numbered 0, one whose number is a text, one marked ended 2; a run whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; an empty key; a key, a `started` and a part of the run `b`, which is not kept; a part changed at 0; and a blob in a text column of each table. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
+/// Scenario: in a database with runs' tables and the run `a` kept, a row is written for each: a run numbered 0, one whose number is a text, one marked ended 2; a run whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; an empty key; a key, a `started` and a part of the run `b`, which is not kept; a part changed at 0; and a blob in a text column of each table. A key that begins with U+0000 is written too, which is no empty key. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
 ///
 /// Expected behavior:
-/// - each is refused as a broken constraint.
+/// - each is refused as a broken constraint, but for the key that begins with U+0000, which is kept.
 #[test]
 fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
     let connection = seeded();
@@ -82,6 +88,12 @@ fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
         "INSERT INTO runs_parts VALUES ('shop', 'a', 'tokens', 't', '0', 1, x'7b7d')".to_owned(),
     ];
 
+    assert_eq!(
+        connection
+            .execute_batch("INSERT INTO runs_keys VALUES ('shop', 'orders', char(0) || 'k', 'a')")
+            .map_err(|error| error.sqlite_error_code()),
+        Ok(())
+    );
     for row in rows {
         let refused = connection.execute_batch(&row).err();
         assert_eq!(
@@ -122,6 +134,32 @@ fn each_table_refuses_what_its_types_checks_and_keys_do_not_admit() {
             refused(&seeded, &table, &row);
         }
     }
+}
+
+/// A start whose key begins with U+0000 is kept, since its key is a text of one character at least (starts §3), though SQLite's `length` of a text stops at its first U+0000.
+///
+/// Scenario: an adapter keeps a start of the run `a` with the key of U+0000 and then `k`; then a start of the run `b` with the same key, and the run that the key names.
+///
+/// Expected behavior:
+/// - the first start is kept;
+/// - the second is answered with `a`, and the key names `a`.
+#[test]
+fn a_key_that_begins_with_u_0000_is_kept_and_names_its_run() {
+    let tables = in_memory();
+    let opening = "\u{0}k";
+
+    assert_eq!(
+        (
+            at_once(tables.start(&shop(), &start("a", Some(opening)))),
+            at_once(tables.start(&shop(), &start("b", Some(opening)))),
+            at_once(tables.named(&shop(), &orders(), &key(opening))),
+        ),
+        (
+            Some(Ok(Keep::Kept)),
+            Some(Ok(Keep::Named(RunId("a".to_owned())))),
+            Some(Ok(Some(RunId("a".to_owned())))),
+        )
+    );
 }
 
 /// Returns a database with runs' tables and one row in each, all of the run `a` in `shop`.

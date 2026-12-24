@@ -55,7 +55,7 @@ CREATE TABLE runs_records (
 CREATE TABLE runs_keys (
     space TEXT NOT NULL,
     workflow TEXT NOT NULL,
-    key TEXT NOT NULL CHECK (length(key) >= 1),
+    key TEXT NOT NULL CHECK (length(CAST(key AS BLOB)) >= 1),
     run TEXT NOT NULL,
     PRIMARY KEY (space, workflow, key),
     FOREIGN KEY (space, run) REFERENCES runs_records (space, run) DEFERRABLE INITIALLY DEFERRED
