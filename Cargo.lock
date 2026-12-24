@@ -601,8 +601,10 @@ dependencies = [
  "kinegraph-listen",
  "kinegraph-output",
  "kinegraph-principals",
+ "kinegraph-releases-sqlite",
  "kinegraph-requests",
  "kinegraph-settings",
+ "kinegraph-store",
  "kinegraph-ui-files",
  "serde_json",
  "tokio",
@@ -1017,6 +1019,15 @@ name = "kinegraph-sqlite"
 version = "0.1.0-alpha.0"
 dependencies = [
  "rusqlite",
+]
+
+[[package]]
+name = "kinegraph-store"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-output",
+ "kinegraph-settings",
+ "kinegraph-sqlite",
 ]
 
 [[package]]
