@@ -491,8 +491,9 @@ jobs:
       # On one node, a claim that one node mounts lets two pods mount it at once, and
       # the server takes no hold on its store, so a rollout that ran two pods would
       # pass every other step. Only the pods that Kubernetes reports while a rollout
-      # runs can show it: `ci/rollout.sh` watches them, and holds that each is gone
-      # before the next is made.
+      # runs can show it: `ci/rollout.sh` watches them, and holds that no two were there
+      # at once that could run a server, each counted until it is deleted or every one
+      # of its containers has ended.
       - name: Start the server again by a rollout, and hold that two pods were never there at once and that it finds the same store
         id: restart
         run: |
@@ -541,8 +542,8 @@ jobs:
           answers: Its last lines name the two answers that differ, or the request that failed.
           browser: The failed test is in its log, and stands in `ui/app/browser/`.
           made: Its last lines are what `migrate` printed on the first start. A `found` there means that the claim was not empty. Nothing at all means that `migrate` was refused, which the step `Say what the cluster saw` shows.
-          restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
-          upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, or what `migrate` printed in the new pod.
+          restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw (its type, the pod, its phase, and whether it is being deleted), or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
+          upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw, or what `migrate` printed in the new pod.
           reinstall: Its last lines say that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`, or what `migrate` printed after the install.
           READ
       - name: Say what the cluster saw

@@ -3,8 +3,8 @@
 # Runs the command that its words give, which starts a rollout of the release
 # `kinegraph` in the namespace `kinegraph`, while it watches the release's pods. It
 # waits until the rollout is done, then holds what it watched to `rollout.jq`:
-# it prints each thing that is not as the chart's `README.md` says, and exits 1
-# where there is one. The job `cluster` of `.github/workflows/ci.yml` runs it for a
+# it prints each thing that is not as the chart's `README.md` says, and what it
+# watched, an event a line, and exits 1 where there is one. The job `cluster` of `.github/workflows/ci.yml` runs it for a
 # restart and for an upgrade. It needs kubectl and jq.
 set -euo pipefail
 
@@ -28,5 +28,9 @@ wait "$watch" 2> /dev/null || true
 wrong=$(jq --slurp --raw-output --from-file "$here/rollout.jq" "$watched")
 if [ -n "$wrong" ]; then
   echo "$wrong"
+  # What was watched, an event a line: its type, the pod, its phase, and whether it is
+  # being deleted. It tells a rollout that ran two servers from a filter that is wrong.
+  echo "what the watch saw:"
+  jq --raw-output '"\(.type) \(.object.metadata.name) \(.object.status.phase // "none") \(if .object.metadata.deletionTimestamp then "being deleted" else "not being deleted" end)"' "$watched"
   exit 1
 fi

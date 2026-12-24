@@ -5,12 +5,17 @@
 # rollout ran: an event for each pod that was there as the watch began, and one for
 # each change after it.
 #
-# A pod is there from its first event until it is `DELETED`: one that is stopping
-# still runs its server. With `Recreate`, the one pod is gone before the next is made.
+# A pod is there, and may run a server, from its first event until it is `DELETED` or
+# its phase is `Succeeded` or `Failed`: then each of its containers has ended. A pod that
+# is being deleted and has not ended is still there, since its server serves on while it
+# stops. With `Recreate`, the Deployment makes the next pod once the one before it is no
+# longer there in this sense, as its own rule for `Recreate` counts a pod.
+
+def ended: .type == "DELETED" or (.object.status.phase | IN("Succeeded", "Failed"));
 
 (reduce .[] as $event ({there: [], most: 0};
   ($event.object.metadata.name) as $pod
-  | .there = (.there - [$pod]) + (if $event.type == "DELETED" then [] else [$pod] end)
+  | .there = (.there - [$pod]) + (if $event | ended then [] else [$pod] end)
   | .most = ([.most, (.there | length)] | max)
 )) as $seen
 | ([.[].object.metadata.name] | unique | length) as $pods
