@@ -88,31 +88,21 @@ fn a_run_waits_for_each_open_job_and_timer() {
             at: hour(24),
         }]
     );
-    let graph = refunds(&json!({}));
-    let handed_out = |seen: &Seen| -> Vec<bool> {
-        (records(&graph, &[started("start", json!({}))], seen)[0]
-            .run
-            .open
-            .iter())
-        .map(|open| match open {
-            Open::Job {
-                node: _,
-                tag: _,
-                key: _,
-                kind: _,
-                handed_out,
-            } => *handed_out,
-            Open::Timer {
-                node: _,
-                tag: _,
-                key: _,
-                name: _,
-                at: _,
-            } => false,
-        })
-        .collect()
-    };
-    assert_eq!(handed_out(&seen()), [false]);
+    let refunding = records(
+        &refunds(&json!({})),
+        &[started("start", json!({}))],
+        &seen(),
+    );
+    assert_eq!(
+        refunding[0].run.open,
+        [Open::Job {
+            node: Name("refund".to_owned()),
+            tag: root_tag(),
+            key: job("refund"),
+            kind: KindAndVersion("shop.refund@1".to_owned()),
+            handed_out: false,
+        }]
+    );
 }
 
 /// A run that ends holds how it ended, from the step's `finish`, and the instant of that step; after it, the status stays as it was written.
