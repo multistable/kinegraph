@@ -1,8 +1,14 @@
 {
-  "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5). A result is judged by the definition of its own; any of them passes this one.",
+  "description": "The results of the program's own leaves that no other file states, each under `$defs`: `Version`, what `kinegraph --version` gives (command line §5); `Listing`, what the program lists where it is given no word but `--human` or `--verbose`, or the first words of paths (command line §7); and `Migrated`, what `migrate` gives (versions §3). A result is judged by the definition of its own; any of them passes this one.",
   "anyOf": [
     {
       "$ref": "#/$defs/Version"
+    },
+    {
+      "$ref": "#/$defs/Listing"
+    },
+    {
+      "$ref": "#/$defs/Migrated"
     }
   ],
   "title": "Results",
@@ -20,6 +26,114 @@
         "version"
       ],
       "description": "What `kinegraph --version` gives: the program's version (command line §5)."
+    },
+    "Listing": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "groups": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Group"
+              }
+            }
+          },
+          "required": [
+            "groups"
+          ],
+          "additionalProperties": false,
+          "description": "Where no word is given: the groups of the tree, in the order of command line §8."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "leaves": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/LeafItem"
+              }
+            }
+          },
+          "required": [
+            "leaves"
+          ],
+          "additionalProperties": false,
+          "description": "Where the first words of paths are given: each leaf whose path opens with them, in the order of the tree."
+        }
+      ],
+      "description": "What the program lists where it is given no word but `--human` or `--verbose`, or positional words that, all of them, spell the first words of paths (command line §7)."
+    },
+    "Group": {
+      "type": "object",
+      "properties": {
+        "first_words": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FirstWord"
+          },
+          "description": "The first words."
+        }
+      },
+      "required": [
+        "first_words"
+      ],
+      "description": "A group of the tree: its first words, in the order of the tree."
+    },
+    "FirstWord": {
+      "type": "object",
+      "properties": {
+        "word": {
+          "type": "string",
+          "description": "The first word."
+        },
+        "description": {
+          "type": "string",
+          "description": "Its leaf's description, where the word is a leaf's whole path, and otherwise the word's own sentence in the tree."
+        }
+      },
+      "required": [
+        "word",
+        "description"
+      ],
+      "description": "A first word of the tree, with its one sentence."
+    },
+    "LeafItem": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The leaf's path."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the leaf does, as an order, in one sentence."
+        }
+      },
+      "required": [
+        "path",
+        "description"
+      ],
+      "description": "A leaf, by its path and its description."
+    },
+    "Migrated": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "type": "integer",
+          "description": "The version that the store was left at.",
+          "minimum": 0
+        },
+        "found": {
+          "type": "integer",
+          "description": "The version that the store was found at: none where no file was there and no move had been made of it, since the store was made here.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "left"
+      ],
+      "description": "What `migrate` gives: the version that it left the store at, and the version that it found the store at (versions §3)."
     }
   }
 }

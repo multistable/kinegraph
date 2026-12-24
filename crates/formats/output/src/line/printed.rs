@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The line: the one JSON object that the program prints for an invocation that asks for it (command line §1, §2).
 //!
-//! A [`Line`] holds what it says as one closed sum, so it holds `result` or `error` and `fix` and never both, and it is made by [`Line::new`] alone, which refuses a refusal with no next action: a refusal's list holds at least the invocation that describes the leaf that refused (command line §2). It writes its fields in the page's order, `format_version` first, and a field that the page gives "where" something holds only where it does: `result_cut`, `untrusted` and `details_cut` where they are `true`. That it writes the fields of §2 is held by `the_line_writes_the_fields_of_section_2`.
+//! A [`Line`] holds what it says as one closed sum, so it holds `result` or `error` and `fix` and never both, and it is made by [`Line::new`], which refuses a refusal with no next action, since a refusal's list holds at least the invocation that describes the leaf that refused (command line §2), or by [`Line::of_result`], of a result, which needs none. It writes its fields in the page's order, `format_version` first, and a field that the page gives "where" something holds only where it does: `result_cut`, `untrusted` and `details_cut` where they are `true`. That it writes the fields of §2 is held by `the_line_writes_the_fields_of_section_2`.
 
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use crate::line::asked::{NextAction, ServerAsked, SpaceAsked};
-use crate::line::said::{LineError, Said};
+use crate::line::said::{LineError, Ran, Said};
 
 /// The one JSON object that the program prints for an invocation.
 ///
@@ -82,6 +82,18 @@ impl Line {
                 space: None,
                 next_actions,
             }),
+        }
+    }
+
+    /// Returns the line of `command`, which says the result `ran`, followed by `next_actions`, with no server and no space: a result's line is made whatever its next actions.
+    #[must_use]
+    pub const fn of_result(command: String, ran: Ran, next_actions: Vec<NextAction>) -> Self {
+        Self {
+            command,
+            said: Said::Result(ran),
+            server: None,
+            space: None,
+            next_actions,
         }
     }
 
