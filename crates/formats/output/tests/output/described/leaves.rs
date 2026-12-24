@@ -6,8 +6,9 @@ use std::num::NonZeroU32;
 
 use access::Whoami;
 use kinegraph_output::{
-    Asks, Described, Effect, EventName, Lasting, Leaf, LeafDescription, LeafError, LeafResult,
-    NoneFailed, NotALeaf, Program, ProgramReason, Reason, ResultSchema, Version, generated,
+    Asks, Described, Effect, EventName, FirstWord, Group, Lasting, Leaf, LeafDescription,
+    LeafError, LeafResult, Listing, Migrated, NoneFailed, NotALeaf, Program, ProgramReason, Reason,
+    ResultSchema, Version, generated,
 };
 use serde_json::{Map, Value, json};
 
@@ -415,7 +416,7 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed and the program's version name are looked up among the files that the crate generates, and a value of each is validated against its own.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing and `migrate`'s result name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, and `migrate`'s result with the version that it found and without.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
@@ -432,6 +433,20 @@ fn each_leaf_result_names_a_published_schema() {
         named(&none_failed()),
         named(&Version {
             version: "0.1.0".to_owned(),
+        }),
+        named(&Listing::Groups(vec![Group {
+            first_words: vec![FirstWord {
+                word: "serve".to_owned(),
+                description: "Start a server.".to_owned(),
+            }],
+        }])),
+        named(&Migrated {
+            left: 1,
+            found: Some(0),
+        }),
+        named(&Migrated {
+            left: 1,
+            found: None,
         }),
     ];
 

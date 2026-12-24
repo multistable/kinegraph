@@ -597,7 +597,7 @@ dependencies = [
  "jsonschema",
  "kinegraph-access",
  "kinegraph-at-once",
- "kinegraph-deployed-spaces",
+ "kinegraph-cli-runtime",
  "kinegraph-kept-deployments",
  "kinegraph-listen",
  "kinegraph-output",

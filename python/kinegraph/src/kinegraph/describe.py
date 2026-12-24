@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The answer of `describe`: what the program says of itself.
+"""The description of the program: what `kinegraph describe` gives under `program`.
 
-Written from `contracts/schemas/describe.v1.json`, and never by hand, by:
+A server answers the same object at `GET /v1/describe`. Written from
+`contracts/schemas/describe.v1.json`, and never by hand, by:
 
     uv run --directory python --locked datamodel-codegen
 """
