@@ -112,12 +112,12 @@ pub(crate) fn inside<R: Send + 'static>(
 ) -> Inside<R> {
     let inside = Inside(Arc::new(Mutex::new(None)));
     let told = Arc::clone(&inside.0);
-    let steps = AtomicUsize::new(0);
+    let instructions = AtomicUsize::new(0);
     let mut call = Some(call);
     own.progress_handler(
         1,
         Some(move || {
-            if steps.fetch_add(1, Ordering::SeqCst) + 1 == at
+            if instructions.fetch_add(1, Ordering::SeqCst) + 1 == at
                 && let Some(call) = call.take()
             {
                 let kept = call();
