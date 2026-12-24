@@ -20,8 +20,8 @@ fn forms() -> [(&'static str, Value); 13] {
         ("a nested object and list", json!({"a": [1, {"b": null}]})),
         ("an expression", json!({"$expr": "input.b"})),
         (
-            "an expression in a language",
-            json!({"$expr": "input.b", "lang": "cel"}),
+            "an expression that names its language",
+            json!({"$expr": "input.b", "lang": "jsonata"}),
         ),
         (
             "a list that holds an expression",
@@ -119,7 +119,7 @@ fn each_operator_takes_a_value_of_each_form_its_page_gives() {
 
 /// A document's schema refuses the value of each operator in each form that its page does not give it.
 ///
-/// Scenario: a document that passes is given, one at a time, as its node's guard, each operator that takes a value with a value of each other form: a boolean, null, an object or a list for a comparison; anything but a list for `in` and `not_in`; anything but a text for `starts_with`, `ends_with` and `matches`, and a text past 8,192 characters for `matches`; and for every operator an expression, alone, in a language, or inside a list, an object, or a list in an object, which is no literal.
+/// Scenario: a document that passes is given, one at a time, as its node's guard, each operator that takes a value with a value of each other form: a boolean, null, an object or a list for a comparison; anything but a list for `in` and `not_in`; anything but a text for `starts_with`, `ends_with` and `matches`, and a text past 8,192 characters for `matches`; and for every operator an expression, alone, with `lang` beside its text, or inside a list, an object, or a list in an object, which is no literal.
 ///
 /// Expected behavior:
 /// - each of the documents is refused.

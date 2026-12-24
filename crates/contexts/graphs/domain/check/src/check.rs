@@ -115,7 +115,7 @@ pub(crate) struct ReadEdge {
 /// more than one in-edge names its join (foundations §2.2), and what kinds §9 refuses of the
 /// four. It refuses a kind with a namespace whose manifest the lock file does not hold, and,
 /// with a finding that says that it does not check them, any other kind, a wait's `until`, a
-/// message edge, which enters a call, a guard in CEL, and what the effect's own check names.
+/// message edge, which enters a call, and what the effect's own check names.
 /// Each value at a position that takes an expression is judged and given by its form, each
 /// expression parsed within its bounds, and each guard as an expression or a predicate built
 /// within its own (bounds §2), before the graph is made (bounds §6, B2). A schema is kept as

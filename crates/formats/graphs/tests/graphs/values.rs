@@ -4,12 +4,11 @@
 use std::collections::BTreeMap;
 
 use kinegraph_graphs::{
-    Affix, AgainstLiteral, Comparand, ConfigurationValue, ConnectionField, Document, Edge, Effect,
-    EffectPort, EffectPorts, ErrorType, Example, Exhausted, Expression, Guard, GuardExpression,
-    Join, Joined, KindAndVersion, KindName, KindVersion, Lang, Literal, Manifest, Match,
-    Membership, MessageEdge, Name, Negated, Node, NodeKinds, NodePorts, Object, OnError, One,
-    Order, Predicate, Process, ProcessPort, Retry, Runner, StatedFailure, Test, Trigger,
-    TriggerKindName, Value, WorkflowName,
+    Affix, AgainstLiteral, Comparand, ConnectionField, Document, Edge, Effect, EffectPort,
+    EffectPorts, ErrorType, Example, Exhausted, Expression, Guard, Join, Joined, KindAndVersion,
+    KindName, KindVersion, Literal, Manifest, Match, Membership, MessageEdge, Name, Negated, Node,
+    NodeKinds, NodePorts, Object, OnError, One, Order, Predicate, Process, ProcessPort, Retry,
+    Runner, StatedFailure, Test, Trigger, TriggerKindName, Value, WorkflowName,
 };
 use serde_json::{Map, json};
 
@@ -143,10 +142,7 @@ pub(crate) fn document() -> Document {
             exhausted: None,
             hold_seconds: None,
         }),
-        when: Some(Guard::Expression(GuardExpression {
-            expr: "input.cents > 0".to_owned(),
-            lang: None,
-        })),
+        when: Some(Guard::Expression(expression("input.cents > 0"))),
         ..node("refund", "shop.refund@1")
     };
     let ask = Node {
@@ -299,26 +295,21 @@ fn full_retry(exhausted: Option<Exhausted>, hold_seconds: Option<u32>) -> Retry 
     }
 }
 
-/// Returns a configuration that holds a configuration value of each form: an expression, a guard in CEL inside an object inside a list, a text, null, a boolean and a number.
-fn every_configuration_value() -> Object<ConfigurationValue> {
-    let expression = |text: &str, lang| {
-        ConfigurationValue::Expression(GuardExpression {
-            expr: text.to_owned(),
-            lang,
-        })
-    };
+/// Returns a configuration that holds a value of each form: an expression, a guard inside an object inside a list, a text, null, a boolean and a number.
+fn configuration_of_every_form() -> Object<Value> {
+    let expression = |text: &str| Value::Expression(expression(text));
     object([
-        ("order_id", expression("input.order_id", None)),
+        ("order_id", expression("input.order_id")),
         (
             "cases",
-            ConfigurationValue::List(vec![ConfigurationValue::Object(object([
-                ("port", ConfigurationValue::Text("large".to_owned())),
-                ("when", expression("input.cents > 10000", Some(Lang::Cel))),
+            Value::List(vec![Value::Object(object([
+                ("port", Value::Text("large".to_owned())),
+                ("when", expression("input.cents > 10000")),
             ]))]),
         ),
-        ("note", ConfigurationValue::Null),
-        ("urgent", ConfigurationValue::Boolean(true)),
-        ("cents", ConfigurationValue::Number(500.into())),
+        ("note", Value::Null),
+        ("urgent", Value::Boolean(true)),
+        ("cents", Value::Number(500.into())),
     ])
 }
 
@@ -354,33 +345,18 @@ fn full_node(id: &str, on_error: OnError, exhausted: Exhausted, when: Guard) -> 
         retry: Some(full_retry(Some(exhausted), Some(3600))),
         timeout_seconds: Some(30),
         connection: "shop".parse().ok(),
-        with: Some(every_configuration_value()),
+        with: Some(configuration_of_every_form()),
         ..node(id, "shop.refund@1")
     }
 }
 
-/// Returns a document with every field given: two nodes with every field given between them using each error policy, each end of attempts and each language, and a configuration value of each form, a call node, a node of each other join, an edge guarded by every operator, a message edge to the call, and an output with a value of each form.
+/// Returns a document with every field given: two nodes with every field given between them using each error policy and each end of attempts, and a configuration that holds a value of each form, a call node, a node of each other join, an edge guarded by every operator, a message edge to the call, and an output with a value of each form.
 pub(crate) fn full_document() -> Document {
-    let guard = |lang| {
-        Guard::Expression(GuardExpression {
-            expr: "input.cents > 0".to_owned(),
-            lang: Some(lang),
-        })
-    };
+    let guard = || Guard::Expression(expression("input.cents > 0"));
     let mut nodes = vec![
         node("start", "on_start@1"),
-        full_node(
-            "refund",
-            OnError::FailRun,
-            Exhausted::Fail,
-            guard(Lang::Jsonata),
-        ),
-        full_node(
-            "remind",
-            OnError::Continue,
-            Exhausted::Hold,
-            guard(Lang::Cel),
-        ),
+        full_node("refund", OnError::FailRun, Exhausted::Fail, guard()),
+        full_node("remind", OnError::Continue, Exhausted::Hold, guard()),
         node("ask", "call@1"),
     ];
     let joins = [

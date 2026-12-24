@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A problem as a client reads it: every problem that the crate writes, one of a reason that this build does not know, and what is not a problem, against the schema's verdict, with the two ways in which the reader and the schema differ.
+//! A problem as a client reads it: every problem that the crate writes, one of a reason that this build does not know, and what is not a problem, against the schema's verdict, with the way in which the reader and the schema differ.
 
 use kinegraph_output::{Class, ProblemRead, Reason};
 use serde_json::{Value, json};
@@ -161,15 +161,15 @@ fn a_reasons_name_is_read_exactly_where_the_schema_takes_it() {
     }
 }
 
-/// The reader and the schema differ in two ways, each of a form that no server writes: a whole number written with a fraction, which the reader refuses and the schema takes, and a problem written as the list of its members, which the reader takes and the schema refuses.
+/// The reader takes a whole number written with a zero fraction as the schema does, and differs from the schema in one way, of a form that no server writes: a problem written as the list of its members, which the reader takes and the schema refuses.
 ///
 /// Scenario: the problem of `gone` is read with its status written as `410.0`; and as the list of its seven members in their order.
 ///
 /// Expected behavior:
-/// - the status written with a fraction is refused by the reader, and the schema has no complaint of it;
+/// - the status written with a zero fraction is read as `410`, the problem as it is read written whole, and the schema has no complaint of it;
 /// - the list is read as the problem, and the schema complains of it.
 #[test]
-fn the_reader_refuses_a_whole_number_with_a_fraction_and_takes_a_problem_as_a_list() {
+fn the_reader_takes_a_zero_fraction_as_the_schema_does_and_a_problem_as_a_list() {
     let mut fraction = later();
     fraction["status"] = json!(410.0);
     let problem = later();
@@ -183,7 +183,8 @@ fn the_reader_refuses_a_whole_number_with_a_fraction_and_takes_a_problem_as_a_li
         problem["fix"],
     ]);
 
-    assert_eq!(read(&fraction), None);
+    assert_eq!(read(&fraction), read(&problem));
+    assert!(read(&fraction).is_some());
     assert_eq!(complaints_at(SCHEMA, &fraction), Ok(Vec::new()));
     assert_eq!(read(&listed), read(&problem));
     assert_ne!(complaints_at(SCHEMA, &listed), Ok(Vec::new()));

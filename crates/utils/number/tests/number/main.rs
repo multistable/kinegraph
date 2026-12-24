@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a double is as a JSON number (types §2.6): whole where it has no fraction and its
-//! magnitude is at most 2^53, else the double, and none where it is not finite.
+//! magnitude is at most 2^53, else the double, and none where it is not finite; and what whole
+//! number a JSON number is, and how a field is read so.
+
+mod reading;
 
 use kinegraph_number::{MOST_WHOLE, json, whole};
 

@@ -748,7 +748,7 @@
           "minimum": 1
         },
         "worker": {
-          "description": "The worker that took it, left out where no worker did.",
+          "description": "The worker that it was handed out to, left out where it was not handed out to one.",
           "$ref": "#/$defs/Worker"
         },
         "ready_at": {
@@ -772,7 +772,7 @@
         "attempt",
         "ready_at"
       ],
-      "description": "An attempt at a firing's work, as a record holds it (record §2.3). Its schema says that `worker` comes only with `handed_out_at`; `handed_out_at` may come with no `worker`, as at the server's own work, which no worker takes (local §4).",
+      "description": "An attempt at a firing's work, as a record holds it (record §2.3). Its schema says that `worker` comes only with `handed_out_at`; `handed_out_at` may come with no `worker`, as at the server's own work, which no worker is handed (local §4).",
       "dependentRequired": {
         "worker": [
           "handed_out_at"
@@ -795,7 +795,7 @@
         "name",
         "build"
       ],
-      "description": "The worker that took an attempt (record §2.3): the name and the build that it gave with its `take` (worker §3), which the engine shows and reads for nothing else."
+      "description": "The worker that an attempt was handed out to (record §2.3): the name and the build that it gave with its `take` (worker §3), which the engine shows and reads for nothing else."
     },
     "Failure": {
       "type": "object",
