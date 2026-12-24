@@ -18,6 +18,7 @@ members = [
     "crates/contexts/releases/domain/deployments",
     "crates/contexts/releases/infrastructure/releases-sqlite",
     "crates/contexts/releases/ports/kept-deployments",
+    "crates/contexts/runs/application/starting",
     "crates/contexts/runs/domain/machine",
     "crates/contexts/runs/infrastructure/runs-sqlite",
     "crates/contexts/runs/ports/kept-live-runs",
@@ -80,6 +81,7 @@ at-once = { package = "kinegraph-at-once", path = "crates/utils/at-once" }
 canonical = { package = "kinegraph-canonical", path = "crates/mechanisms/canonical" }
 check = { package = "kinegraph-check", path = "crates/contexts/graphs/domain/check" }
 cli-runtime = { package = "kinegraph-cli-runtime", path = "crates/cli/runtime" }
+deploying = { package = "kinegraph-deploying", path = "crates/contexts/releases/application/deploying" }
 deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contexts/access/ports/deployed-spaces" }
 deployments = { package = "kinegraph-deployments", path = "crates/contexts/releases/domain/deployments" }
 found = { package = "kinegraph-found", path = "crates/utils/found" }
@@ -143,8 +145,14 @@ rustls-native-certs = { version = "0.8.5", default-features = false }
 # `ffi-sqlite-wasm-rs` a binding for WebAssembly. `hooks`, which adds no crate, gives the
 # authorizer that refuses a move's text a statement that begins or ends a transaction.
 rusqlite = { version = "0.43.0", default-features = false, features = ["bundled", "hooks"] }
-# The worker's lines, said through the facade that the program's own logger writes, or nothing.
+# The lines of a worker and of the server's use cases, said through the facade that the
+# program's own logger writes, or nothing.
 log = { version = "0.4.35", default-features = false }
+# A run's id, a UUID of version 7 (RFC 9562), made from an instant that runs gives and
+# random bits, which `v7` draws from the system: never from a clock of its own.
+uuid = { version = "1.30.0", default-features = false, features = ["v7"] }
+# The map of checked graphs, bounded by count, the least recently used dropped.
+lru = { version = "0.19.2", default-features = false }
 
 # The lints, set once. A crate takes them with `[lints] workspace = true`. Each
 # is denied, so that `cargo clippy` alone refuses what CI refuses, but for the

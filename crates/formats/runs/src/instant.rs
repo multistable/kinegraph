@@ -92,6 +92,27 @@ impl Instant {
             .and_then(number::json)
             .unwrap_or_else(|| Number::from(between.as_secs()))
     }
+
+    /// Returns the whole milliseconds from the Unix epoch, `1970-01-01T00:00:00Z`, to this instant, a part of a millisecond left out, as a UUID of version 7 counts its time (RFC 9562 §5.7); 0 for an instant before the epoch, which such a UUID cannot count.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::{Instant, NotAnInstant};
+    ///
+    /// let at: Instant = "2026-12-22T09:30:00.2509Z".parse()?;
+    /// assert_eq!(at.unix_milliseconds(), 1_797_931_800_250);
+    /// let before: Instant = "1969-12-31T23:59:59Z".parse()?;
+    /// assert_eq!(before.unix_milliseconds(), 0);
+    /// # Ok::<(), NotAnInstant>(())
+    /// ```
+    #[must_use]
+    pub fn unix_milliseconds(self) -> u64 {
+        let since = self
+            .0
+            .duration_since(DateTime::constant(1970, 1, 1, 0, 0, 0, 0));
+        u64::try_from(since.as_millis()).unwrap_or(0)
+    }
 }
 
 /// Returns `seconds` as a duration, as the engine takes the seconds that it adds to an instant (types §2.6): to the nearest nanosecond, and to the even one of two that are equally near. More seconds than a duration holds, about 584 billion years, are the longest duration: from any instant it reaches past the last, and [`Instant::later_by`] it is the last, as the page has it. There is none where `seconds` is below 0 or is no number.
