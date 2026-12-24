@@ -58,7 +58,7 @@ Two things carry none. A revision is named by the digest of what was deployed ([
 
 A refusal says the store's version, the server's, and what to do: `kinegraph migrate`, or a newer build. It is the store's refusal and not the settings': `config check`, which reaches no store, does not make it (settings §1). A `memory` store is made anew at each start, and has no version to read.
 
-**Two builds serve one store side by side.** A build serves a store at its own version and at the next. What a build of the next version writes there, it reads; what it writes, that build reads; and the same holds of what the two send each other through a runner ([Temporal runner](temporal.md) §7). So a store may be moved while servers of the version before still run, which is how a server is replaced while its runs are live (§5).
+**Two builds serve one store side by side.** A build serves a store at its own version and at the next. What a build of the next version writes there, it reads, since a build writes no word of a set, and no kind of a record's part (record §7), into a store that a build which does not read it still serves; what it writes, that build reads; and the same holds of what the two send each other through a runner ([Temporal runner](temporal.md) §7). So a store may be moved while servers of the version before still run, which is how a server is replaced while its runs are live (§5).
 
 No build serves a store that is two versions past its own, and a server that is running does not find out that its store was moved. So it is for whoever runs the servers to move a store no further than one version past the oldest build that still runs.
 
