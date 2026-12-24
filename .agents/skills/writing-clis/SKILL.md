@@ -32,7 +32,7 @@ A credential is never an argument: it comes from a variable or a file, and is re
 14. **A leaf lands with what quotes it.** A change to a leaf's path, its options or its arguments changes, in the same change, each page, hub and skill that quotes an invocation of it, so that every quoted invocation runs as it is written. Held by a reader.
 15. **A screen lands after the command line's leaves.** A screen shows and does nothing that the command line's leaves do not, but signing a person in and out, which a browser alone does (API §7.4), and is built once the command line's leaves that it shows are in the tree. Held by a reader.
 16. **A leaf is its entry in the tree and a function.** The entry is what `describe <path>` gives, with the fields of §7. The function takes the parsed arguments and returns a result or a refusal. A leaf declares the effect of its plain form, and an option that makes the effect stronger declares its own, which the description says. Held by a reader. The census holds it as *effects are declared*.
-17. **A leaf that asks a server reaches it through the API alone,** as any other client does, and imports no context; so it can do nothing that another client could not. Where a crate goes is [`architecture`](../architecture/SKILL.md)'s. Held by a reader.
+17. **A leaf that asks a server reaches it through the API alone,** as any other client does, and imports no context; so it can do nothing that another client could not. Where a crate goes is [`architecture`](../architecture/SKILL.md)'s. Held by the check `map` for what it imports, where no line of `[imports-also]` names its crate; that a crate so named holds no leaf, and the rest, by a reader.
 
 ## When to read which reference
 
