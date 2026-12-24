@@ -369,7 +369,11 @@ jobs:
     name: cluster
     needs: program
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # The store's proofs wait at most 19 minutes between them, each wait bounded by
+    # itself, and about two minutes of the job stand before them: the limit stands
+    # above their sum, so that a wait that fails says so itself, and the limit does
+    # not end it unsaid.
+    timeout-minutes: 25
     permissions:
       contents: read
     env:
