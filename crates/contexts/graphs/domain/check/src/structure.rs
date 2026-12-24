@@ -108,12 +108,9 @@ pub(crate) fn judge(
             .is_some_and(|(checked, _)| checked.trigger())
     });
     if checked && !trigger && !nodes.is_empty() {
-        let message = "The document holds no trigger, and a run starts from one.";
-        findings.add(
-            Pointer::root().key("nodes"),
-            Rule::NoTrigger,
-            message.to_owned(),
-        );
+        // The finding has nothing of its own to add to the rule's title: its sentence is the title.
+        let message = Rule::NoTrigger.title().to_owned();
+        findings.add(Pointer::root().key("nodes"), Rule::NoTrigger, message);
     }
 }
 
