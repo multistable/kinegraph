@@ -13,7 +13,7 @@ use runs::{Command, Ended, Instant, Occurrence, RunId, Started, State, Status};
 use crate::step_at;
 use cases::{cases, steps};
 
-/// Returns the status that `ended` writes, as the run's formats write it under its member `status`: the word that a state writes of the status that the ending gives.
+/// Returns the status that `ended` writes, as runs' formats write it under its member `status`: the word that a state writes of the status that the ending gives.
 fn written(ended: &Ended) -> serde_json::Value {
     serde_json::to_value(ended).unwrap()["status"].take()
 }

@@ -3,15 +3,18 @@
 # 671a23c3ec720c92c389a290ec361e584e57cd76, by The munus Authors: its
 # `producer/client.py`, without its second build and its bill, and with a
 # dependency, which munus's client has none of. The TypeScript client is ours.
-"""The two clients: the Python package `python/kinegraph` and the TypeScript package
-`typescript/kinegraph`, each packed at the program's version.
+"""The two clients, the Python package `python/kinegraph` and the TypeScript package
+`typescript/kinegraph`, each packed at the program's version, and the check of the image
+of the action that uploads the Python client to PyPI.
 
 hatchling writes the Python client's source distribution, and its wheel from that source
 distribution, once. Each is held to the one list of what it may hold and to the metadata
 that its `pyproject.toml` states. The TypeScript client is the JavaScript and the
-declarations that the compiler emits from its source, packed as npm reads a package.
+declarations that the compiler emits from its source, packed as npm reads a package. The
+action's image is read by skopeo, and held to the digest that `release.toml` holds.
 """
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -23,6 +26,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from producer.archives import tar_gz, write_bytes
+from producer.image import found
 from producer.release import EPOCH_SECONDS, ROOT, Release
 
 PYTHON = ROOT / "python" / "kinegraph"
@@ -239,3 +243,33 @@ def typescript_client(release: Release, emitted: Path, out: Path) -> Path:
                 sys.exit(f"package.py: `{path}` is missing, and the client exports `./{name}`.")
             files.append((path.name, path.read_bytes(), 0o644))
     return tar_gz(out / release.client_files()[2], "package", files)
+
+
+def pypi_action_checked(release: Release, skopeo: str = "skopeo") -> str:
+    """The digest of the image of the action that uploads to PyPI, as `skopeo inspect --raw`
+    reads its manifest, tried three times, refused unless it is the digest that
+    `release.toml` holds. A skopeo that fails is refused for itself, and so is one that
+    writes nothing: no image was read, and nothing is said of its digest. So is a skopeo that
+    is not on the `PATH`."""
+    image, held = release.pypi_action["image"], release.pypi_action["digest"]
+    reads = found(skopeo, "`pypi-action check` reads the action's image with it")
+    command = [reads, "inspect", "--retry-times", "3", "--raw", f"docker://{image}"]
+    read = subprocess.run(command, check=False, stdout=subprocess.PIPE)
+    if read.returncode != 0:
+        sys.exit(
+            f"package.py: `skopeo inspect` of `{image}` ended with {read.returncode}; "
+            "its lines above say why."
+        )
+    manifest = read.stdout
+    if not manifest:
+        sys.exit(
+            f"package.py: `skopeo inspect --raw` wrote nothing, where it writes the manifest "
+            f"of `{image}`: the image was not read."
+        )
+    digest = f"sha256:{hashlib.sha256(manifest).hexdigest()}"
+    if digest != held:
+        sys.exit(
+            f"package.py: the image `{image}` is `{digest}`, and `packaging/release.toml` "
+            f"holds `{held}`: read the action's release before taking the new digest."
+        )
+    return digest

@@ -69,7 +69,7 @@ fn a_part_lacking_what_its_case_requires_is_refused_and_a_member_more_is_read_pa
         _,
     ] = values::firings().map(|firing| written(&firing));
     let at = json!("2026-12-22T09:31:00Z");
-    let taken = succeeded["attempts"][0].clone();
+    let handed = succeeded["attempts"][0].clone();
     let open = |index: usize| running["open"][index].clone();
     let no_output = json!({"type": "run.no_output", "message": "no output"});
     let ended = json!({"type": "run.ended", "message": "the run ended"});
@@ -86,8 +86,8 @@ fn a_part_lacking_what_its_case_requires_is_refused_and_a_member_more_is_read_pa
         ("Firing", with(&succeeded, "", "ports", None)),
         ("Firing", with(&stopped, "", "ended_at", None)),
         ("Firing", with(&running_firing, "", "attempts", None)),
-        ("Attempt", with(&taken, "", "handed_out_at", None)),
-        ("Attempt", with(&taken, "", "ready_at", None)),
+        ("Attempt", with(&handed, "", "handed_out_at", None)),
+        ("Attempt", with(&handed, "", "ready_at", None)),
     ];
     for (definition, value) in planted {
         assert_ne!(

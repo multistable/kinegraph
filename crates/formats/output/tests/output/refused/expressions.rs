@@ -30,7 +30,7 @@ fn named(place: &str, values: Vec<(&str, Value)>) -> Vec<(String, Value)> {
 
 /// A document's schema refuses, where a value stands, an object with the key `$expr` that is no expression, alone or inside an object or a list written there.
 ///
-/// Scenario: a document that passes is given, one at a time, as its output and as a message edge's payload, an expression whose text is a number, one that says a language, one with another key beside it, one past 8,192 characters, and such an object inside a list inside an object or inside an object.
+/// Scenario: a document that passes is given, one at a time, as its output and as a message edge's payload, an expression whose text is a number, one that names its language with `lang`, one with another key beside it, one past 8,192 characters, and such an object inside a list inside an object or inside an object.
 ///
 /// Expected behavior:
 /// - each of the documents is refused.
@@ -42,8 +42,8 @@ fn an_object_with_the_key_expr_that_is_no_expression_is_refused_where_a_value_st
             vec![
                 ("an expression whose text is a number", json!({"$expr": 1})),
                 (
-                    "an expression in a language",
-                    json!({"$expr": "input.a", "lang": "cel"}),
+                    "an expression that names its language",
+                    json!({"$expr": "input.a", "lang": "jsonata"}),
                 ),
                 (
                     "an expression with another key beside it",
@@ -110,7 +110,7 @@ fn a_value_of_each_form_passes_where_a_value_stands() {
 
 /// A document's schema refuses, in a node's configuration, an object with the key `$expr` that is neither an expression nor a guard's, at any depth, and a configuration that is an expression as a whole.
 ///
-/// Scenario: a node's configuration, which passes, is given, one at a time, a field that holds an expression whose text is a number, one with another key beside it, a guard in another language, such a guard inside an object inside a list, and such an expression inside a list inside an object; and then the node's configuration is an expression.
+/// Scenario: a node's configuration, which passes, is given, one at a time, a field that holds an expression whose text is a number, one with another key beside it, a guard that names its language with `lang`, such a guard inside an object inside a list, and such an expression inside a list inside an object; and then the node's configuration is an expression.
 ///
 /// Expected behavior:
 /// - each of the documents is refused.
@@ -125,12 +125,12 @@ fn an_object_with_the_key_expr_that_is_no_expression_is_refused_in_a_configurati
                 json!({"$expr": "input.a", "note": "x"}),
             ),
             (
-                "a guard in another language",
-                json!({"$expr": "input.a", "lang": "python"}),
+                "a guard that names its language",
+                json!({"$expr": "input.a", "lang": "cel"}),
             ),
             (
-                "a list of objects, one of which holds a guard in another language",
-                json!([{"port": "large", "when": {"$expr": "input.a", "lang": "python"}}]),
+                "a list of objects, one of which holds a guard that names its language",
+                json!([{"port": "large", "when": {"$expr": "input.a", "lang": "jsonata"}}]),
             ),
             (
                 "an object that holds such an expression in a list",
@@ -151,7 +151,7 @@ fn an_object_with_the_key_expr_that_is_no_expression_is_refused_in_a_configurati
 
 /// A document's schema takes, in a node's configuration, a value of each form and a guard of each form, at any depth.
 ///
-/// Scenario: a node's configuration, which passes, is given, one at a time, a field that holds an expression of 8,192 characters, a list of cases whose guard is in CEL, a guard that says `jsonata`, a predicate, an object that holds an expression beside a text, a nested object and list of literals, and a template.
+/// Scenario: a node's configuration, which passes, is given, one at a time, a field that holds an expression of 8,192 characters, a list of cases each with a guard, a predicate, an object that holds an expression beside a text, a nested object and list of literals, and a template.
 ///
 /// Expected behavior:
 /// - every one of the documents passes.
@@ -165,12 +165,8 @@ fn a_value_and_a_guard_of_each_form_pass_in_a_configuration() {
                 json!({"$expr": "a".repeat(8192)}),
             ),
             (
-                "a list of cases whose guard is in CEL",
-                json!([{"port": "large", "when": {"$expr": "input.cents > 10000", "lang": "cel"}}]),
-            ),
-            (
-                "a guard that says `jsonata`",
-                json!({"$expr": "input.cents > 0", "lang": "jsonata"}),
+                "a list of cases each with a guard",
+                json!([{"port": "large", "when": {"$expr": "input.cents > 10000"}}]),
             ),
             ("a predicate", json!({"op": "exists", "subject": "input.a"})),
             (
@@ -242,7 +238,7 @@ fn an_example_takes_literals_and_refuses_an_expression() {
 
 /// An expression, as its own definition in the document's schema states it, holds its text alone.
 ///
-/// Scenario: the definition `Expression`, read alone as a reader in another language may read it, is given an expression, an empty object, an expression in a language and one whose text is a number.
+/// Scenario: the definition `Expression`, read alone as a reader in another language may read it, is given an expression, an empty object, an expression with `lang` beside its text and one whose text is a number.
 ///
 /// Expected behavior:
 /// - the expression passes;
@@ -254,7 +250,7 @@ fn an_expression_holds_its_text_alone() {
     assert_eq!(complaints(json!({"$expr": "input.a"})), Ok(Vec::new()));
     for other in [
         json!({}),
-        json!({"$expr": "input.a", "lang": "cel"}),
+        json!({"$expr": "input.a", "lang": "jsonata"}),
         json!({"$expr": 1}),
     ] {
         assert_ne!(complaints(other.clone()), Ok(Vec::new()), "{other}");

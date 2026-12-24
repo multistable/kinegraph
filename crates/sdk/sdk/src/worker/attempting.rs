@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! One attempt at a job, on a task of its own: its work, polled beside its beats, and its settlement, within its deadline (worker §4).
 //!
-//! An attempt's work is dropped where its beat is answered `stop` or `unknown`, where its deadline passes, where its beat is refused for good, and where the worker stops, and the worker says why, of every attempt that it took, whether or not its work was first polled. The deadline is read on the wall's clock, once, as the attempt starts.
+//! An attempt's work is dropped where its beat is answered `stop` or `unknown`, where its deadline passes, where its beat is refused for good, and where the worker stops, and the worker says why, of every attempt that it was handed, whether or not its work was first polled. The deadline is read on the wall's clock, once, as the attempt starts.
 
 use std::fmt::Write as _;
 use std::future::{Future, poll_fn};
