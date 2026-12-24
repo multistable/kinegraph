@@ -336,7 +336,7 @@ impl Keeping {
         let held = matches!(self.held(number, hand_out.record()), Held::Yes);
         if !(held || above || self.has(Fault::FromIgnored)) {
             if let Some(row) = (run.attempts.get_mut(hand_out.attempt()))
-                .filter(|_| self.has(Fault::MovedButMarked))
+                .filter(|_| self.has(Fault::MovedButMarked) && from > number)
             {
                 row.handed_out_at = Some(hand_out.at());
             }

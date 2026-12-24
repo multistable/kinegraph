@@ -52,7 +52,7 @@ pub(crate) enum Fault {
     MarkIgnored,
     /// It keeps the record's write of a hand-out that it refuses as an attempt that does not wait.
     HandOutButKept,
-    /// It marks an attempt handed out from a record that it does not hold, and then refuses the hand-out as moved.
+    /// It marks an attempt handed out from a record above the one that it holds, and then refuses the hand-out as moved.
     MovedButMarked,
     /// It removes each attempt's key and marks with its text when the run ends.
     KeyDropped,
