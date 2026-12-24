@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The next actions that describe, each made from the tree alone and never from a word as the caller wrote it (command line §2, §10), and the one rule by which a line's next actions are put together: each command once, where it first stands, so that the order in which each first stands is the order that the page gives.
+//! The next actions that describe, each made from the tree alone and never from a word as the caller wrote it (command line §2, §10), and the one rule by which a refusal's next actions are put together: each command once, where it first stands, so that the order in which each first stands is the order that the page gives. A result's next actions need no such rule: each is a leaf's, whose path the tree holds once, the listing's first item, or the program's description.
 
-use output::{Line, NextAction, Ran};
+use output::NextAction;
 
 use crate::words::PROGRAM;
 
@@ -14,15 +14,6 @@ pub(crate) fn once(actions: impl IntoIterator<Item = NextAction>) -> Vec<NextAct
         }
     }
     kept
-}
-
-/// Returns the line of `command`, which says the result `ran`, followed by `actions`, each command once.
-pub(crate) fn answered(
-    command: String,
-    ran: Ran,
-    actions: impl IntoIterator<Item = NextAction>,
-) -> Line {
-    Line::of_result(command, ran, once(actions))
 }
 
 /// Returns the next action that describes the program, which lists every leaf.

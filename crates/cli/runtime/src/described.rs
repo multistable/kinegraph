@@ -7,7 +7,7 @@ use output::{Described, Line, Program, Ran, Unwritten};
 use serde_json::{Map, Value};
 
 use crate::Tree;
-use crate::actions::{answered, describe_leaf, describe_program};
+use crate::actions::{describe_leaf, describe_program};
 use crate::cut::carried;
 use crate::misread::{Misread, unknown_name};
 use crate::words::PROGRAM;
@@ -51,7 +51,11 @@ pub fn description_line(tree: &Tree, described: &Described) -> Result<Line, Unwr
         }
     };
     let ran = Ran::of(carried(&args), described)?;
-    Ok(answered(format!("{PROGRAM} {DESCRIBE}"), ran, next_actions))
+    Ok(Line::of_result(
+        format!("{PROGRAM} {DESCRIBE}"),
+        ran,
+        next_actions,
+    ))
 }
 
 /// Returns the arguments of `describe` that hold `name`.
