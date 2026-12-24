@@ -3,7 +3,7 @@
 //!
 //! [`migrate`] is what `kinegraph migrate` does of a store. A `memory` store is refused, since no other invocation reaches it. A `sqlite` store newer than the moves as its version is first read is refused through a connection that is given no setting, so that it stays in the journal that it was in; one that becomes newer after that reading is refused as its moves find it, after its settings are given. Any other is opened where its file is there, and made where it is missing, with the folders above it; then each move past its version is made, as [`sqlite::forward`] makes them, and the opened connection is given back, with the version that was found, where there was a store, and the version that was left.
 //!
-//! [`served`] is what `kinegraph serve` does of its store as it starts, before it listens: the store that a server serves, by the table of versions §3. A store at the build's version, or at the next, is served as it stands, and nothing is moved, in either mode. One that is older, or not there, is made and moved as `migrate` makes and moves it, by a server in development, and refused as `version` by one in production, which makes and moves nothing. One newer than the next is refused as `version` in either mode. A store that a server refuses as its version is first read is refused through a connection that is given no setting, so that it stays in the journal that it was in; one that it serves or moves is then opened with its settings, and its version read again, and one that changed between the two readings is judged by the second, after its settings are given. A `memory` store, which a server in development alone may have (settings §4), is made anew at each start and moved by every move, and has no version to read.
+//! [`served`] is what `kinegraph serve` does of its store as it starts, before it listens: the store that a server serves, by the table of versions §3. A store at the build's version, or at the next, is served as it stands, and nothing is moved, in either mode. One that is older, or not there, is made and moved as `migrate` makes and moves it, by a server in development, and refused as `version` by one in production, which makes and moves nothing. One newer than the next is refused as `version` in either mode. A store that a server refuses as its version is first read is refused through a connection that is given no setting, so that it stays in the journal that it was in; one that it serves or moves is then opened with its settings, and its version read again, and one that changed between the two readings is judged by the second, after its settings are given. A store that another build moves past the moves as it is moved is judged again by the table, by the version that the moves meet, as a start a moment later would judge it. A `memory` store, which a server in development alone may have (settings §4), is made anew at each start and moved by every move, and has no version to read.
 //!
 //! The moves are the host's: one list, in their one order, each the text of its statements, and a store's version is how many of them it holds. So the version of the store that the build is at is the count of the moves.
 //!
@@ -14,7 +14,9 @@ use std::time::Duration;
 
 use output::{MoveNotMade, ProgramRefusal, StoreRefused, StoreUnreachable};
 use settings::{Mode, Store};
-use sqlite::{Connection, Fault, forward, make, memory, open, version, version_in, version_of};
+use sqlite::{
+    Connection, Fault, Moved, forward, make, memory, open, version, version_in, version_of,
+};
 
 /// How long a connection to a `sqlite` store waits for a lock that another holds, such as that of another `migrate` that moves the same store, before the store is `in_use`.
 pub const BUSY: Duration = Duration::from_secs(10);
@@ -84,7 +86,7 @@ pub fn migrate(store: &Store, moves: &[&str], busy: Duration) -> Result<Opened, 
 /// - A store newer than the next is refused, in either mode.
 /// - A `memory` store is made anew, and moved by every move: it has no version to read, and no version is found.
 ///
-/// The version of a `sqlite` store is read first, through a connection that is given no setting, so that a store refused at that reading stays in the journal that it was in. A store that is served or moved is then opened with its settings, as [`migrate`] opens it, and its version is read again, which is judged by the same table: one that changed between the two readings is judged by the second, after its settings are given. A connection to its file waits `busy` for a lock that another holds.
+/// The version of a `sqlite` store is read first, through a connection that is given no setting, so that a store refused at that reading stays in the journal that it was in. A store that is served or moved is then opened with its settings, as [`migrate`] opens it, and its version is read again, which is judged by the same table: one that changed between the two readings is judged by the second, after its settings are given. Where another build moves the store past `moves` as it is moved, the version that the moves meet is judged again by the table, so that a store at the next version is served as it stands, found and left at it, as a start a moment later would serve it. A connection to its file waits `busy` for a lock that another holds.
 ///
 /// # Errors
 ///
@@ -120,20 +122,54 @@ pub fn served(
         Judged::Served | Judged::Moved => {}
         Judged::Unserved => return Err(unserved(read)),
     }
-    let (connection, reached) = match mode {
+    let (mut connection, reached) = match mode {
         Mode::Development => made(path, busy),
         Mode::Production => open(path, busy).map(|connection| (connection, Reached::There)),
     }
     .map_err(refused)?;
     let at = version(&connection).map_err(refused)?;
     match judged(mode, Some(at), server_version) {
-        Judged::Served => Ok(Opened {
-            connection,
-            found: found(&reached, at),
-            left: at,
-        }),
+        Judged::Served => Ok(served_at(connection, &reached, at)),
         Judged::Unserved => Err(unserved(Some(at))),
-        Judged::Moved => moved(connection, &reached, moves).map_err(refused),
+        Judged::Moved => match settled(mode, forward(&mut connection, moves), server_version) {
+            Settled::Moved(versions) => Ok(opened(connection, &reached, versions)),
+            Settled::Served(at) => Ok(served_at(connection, &reached, at)),
+            Settled::Refused(fault) => Err(refused(fault)),
+        },
+    }
+}
+
+/// Returns the store that `connection` reaches, reached as `reached`, served as it stands at `at`: found at `at`, or at none where it was made here, and left at `at`.
+fn served_at(connection: Connection, reached: &Reached, at: u32) -> Opened {
+    Opened {
+        connection,
+        found: found(reached, at),
+        left: at,
+    }
+}
+
+/// What a server does of a store that it moves as it starts, by what the moves met.
+#[derive(Debug, PartialEq, Eq)]
+enum Settled {
+    /// The moves were made, from the version found to the version left.
+    Moved(Moved),
+    /// The moves met the store at this version, past them, where another build moved it meanwhile, and the table serves it there as it stands.
+    Served(u32),
+    /// The moves met the fault, which refuses the store.
+    Refused(Fault),
+}
+
+/// Returns what a server in `mode`, of a build at `server_version`, does of a store whose moves answered `moved` (versions §3, its table): a store that the moves met past them, which another build moved meanwhile, is judged again by the table, as a start a moment later would judge it, and served as it stands where the table serves it; every other fault refuses it.
+fn settled(mode: Mode, moved: Result<Moved, Fault>, server_version: u32) -> Settled {
+    match moved {
+        Ok(versions) => Settled::Moved(versions),
+        Err(newer @ Fault::Newer { found, moves: _ }) => {
+            match judged(mode, Some(found), server_version) {
+                Judged::Served => Settled::Served(found),
+                Judged::Moved | Judged::Unserved => Settled::Refused(newer),
+            }
+        }
+        Err(fault) => Settled::Refused(fault),
     }
 }
 
@@ -172,11 +208,16 @@ fn made(path: &Path, busy: Duration) -> Result<(Connection, Reached), Fault> {
 /// Makes each of `moves` past the version of the store that `connection` reaches, reached as `reached`, and returns it opened, with the version found and the version left: the count of `moves`.
 fn moved(mut connection: Connection, reached: &Reached, moves: &[&str]) -> Result<Opened, Fault> {
     let versions = forward(&mut connection, moves)?;
-    Ok(Opened {
+    Ok(opened(connection, reached, versions))
+}
+
+/// Returns the store that `connection` reaches, reached as `reached`, opened with the versions that its moves found and left.
+fn opened(connection: Connection, reached: &Reached, versions: Moved) -> Opened {
+    Opened {
         connection,
         found: found(reached, versions.found),
         left: versions.left,
-    })
+    }
 }
 
 /// Whether a file was there as a store was reached.
@@ -247,7 +288,10 @@ pub fn refusal(fault: Fault, path: &Path, server_version: u32) -> StoreRefusal {
 
 #[cfg(test)]
 mod tests {
-    use super::{Reached, found};
+    use settings::Mode;
+    use sqlite::{Fault, Moved};
+
+    use super::{Reached, Settled, found, settled};
 
     /// A store is said to have been found at no version only where no file was there and no move had been made of it; otherwise at the version that the moves found.
     ///
@@ -268,5 +312,42 @@ mod tests {
             ],
             [Some(0), Some(1), None, Some(1)]
         );
+    }
+
+    /// What a server's moves meet is judged again by versions §3's table where another build moved the store past them meanwhile, and refuses the store otherwise, as it is.
+    ///
+    /// Scenario: for a build at 2, the answers of its moves are settled by a server in development and by one in production: the moves made from 0 to 2; the store met at 3, and at 4, where another build moved it; and a lock held past the busy time, and a row that references no row, met at 0.
+    ///
+    /// Expected behavior:
+    /// - in either mode, the moves made are moved, from 0 to 2;
+    /// - in either mode, a store met at 3, the next version, is served as it stands at 3;
+    /// - in either mode, a store met at 4 is refused as newer, with 4 found;
+    /// - each other fault refuses the store as itself.
+    #[test]
+    fn what_the_moves_meet_is_judged_again_by_the_table_where_another_build_moved_the_store() {
+        let newer = |found| Fault::Newer { found, moves: 2 };
+        let dangling = Fault::Dangling {
+            at: 0,
+            table: "child".to_owned(),
+        };
+        for mode in [Mode::Development, Mode::Production] {
+            assert_eq!(
+                [
+                    settled(mode, Ok(Moved { found: 0, left: 2 }), 2),
+                    settled(mode, Err(newer(3)), 2),
+                    settled(mode, Err(newer(4)), 2),
+                    settled(mode, Err(Fault::Busy), 2),
+                    settled(mode, Err(dangling.clone()), 2),
+                ],
+                [
+                    Settled::Moved(Moved { found: 0, left: 2 }),
+                    Settled::Served(3),
+                    Settled::Refused(newer(4)),
+                    Settled::Refused(Fault::Busy),
+                    Settled::Refused(dangling.clone()),
+                ],
+                "{mode:?}"
+            );
+        }
     }
 }
