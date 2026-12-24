@@ -1,8 +1,8 @@
 # Graphs
 
-What a workflow's document says, and whether it is right: the document, the graph it states, the kinds its nodes are of, and the check that turns a document into a checked graph or refuses it, and that refuses a manifest, a lock file or a scenario, each with findings.
+What a workflow's document says, and whether it is right: the document, the graph it states, the kinds its nodes are of, and the check that turns a document into a checked graph or refuses it, and that refuses a manifest or a lock file, each with findings, and gives the findings of a scenario's file that it cannot parse, whose refusal is rehearsals' (scenario §6).
 
-**What it may use:** access alone, to know in which space a document is read.
+**What it may use:** access alone: to know in which space a document is read, and what a secret's name is.
 
 ## Language
 
@@ -75,10 +75,10 @@ Owns, defined here:
 
 | Word | Meaning |
 |---|---|
-| **finding** | what the check reports of a document, a manifest, a lock file or a scenario that it refuses: where, and what is wrong. The [types](types.md) page states its form (§3) |
+| **finding** | what the check reports of a document, a manifest or a lock file that it refuses, or of a scenario's file that it cannot parse: where, and what is wrong. The [types](types.md) page states its form (§3) |
 | **provider** | code whose kinds an outside system's catalogue defines, which serves that system and runs outside the server. Its kinds have manifests, as every kind that is not kinegraph's own has |
 
-**Reads from below:** a space and a principal from access, when a document is checked for one, and a connection, which a node names.
+**Reads from below:** a space and a principal from access, when a document is checked for one, and from access a secret's name and how long it may be, which a configuration reads; and a connection, which a node names.
 
 Never says what these pages list as never said, and says what they say instead: [document](document.md), [manifest](manifest.md), [types](types.md), [errors](errors.md), the [foundations](foundations.md) and [kinds](kinds.md).
 
