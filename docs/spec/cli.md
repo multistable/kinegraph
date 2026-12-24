@@ -311,6 +311,8 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 
 **No path is the first words of another,** so that every leaf is listed under its first words. A first word that is no leaf's path has a sentence of its own in the tree, an order in one sentence, as a leaf's `description` is.
 
+**No path is given to two leaves,** since a path names its leaf (§7). **The leaves of one first word stand in one group,** one of the tables above, so that the listing names each first word once (§7).
+
 `serve` reads its settings first, and is refused as `settings_refused` where they do not pass. Then it takes its store, and is refused as `store_unreachable` or `store_refused`. Then it listens, and is refused as `listen_refused`.
 
 `test` reads each scenario that it is given, and checks the document that the scenario names, as scenario §6 says. Where a scenario does not fit, its document's refusal among the reasons, `test` rehearses none and is refused as `scenario_refused`. Then it rehearses each, and is refused as `not_passed` where one does not pass. Scenarios that name different documents are rehearsed alike, each against its own.
