@@ -66,19 +66,29 @@ fn a_credential_for_every_space_is_answered_with_what_was_deployed() {
     assert_eq!(deployed.asked.load(Ordering::Relaxed), 2);
 }
 
-/// A credential for every space is not answered where the port does not say the spaces, and why is the port's.
+/// A credential for every space and the development identity are not answered where the port does not say the spaces, and why is the port's.
 ///
-/// Scenario: `whoami` is asked for an admin's credential for every space, with a port that answers that it is unavailable, and with one that answers that what it holds is unreadable.
+/// Scenario: `whoami` is asked for an admin's credential for every space and for the development identity, each with a port that answers that it is unavailable, and with one that answers that what it holds is unreadable.
 ///
 /// Expected behavior:
-/// - each is answered with what its port answered: `Unavailable`, then `Unreadable`.
+/// - the admin's credential and the development identity are each answered with what its port answered: `Unavailable`, then `Unreadable`.
 #[test]
 fn a_port_that_does_not_say_the_spaces_leaves_whoami_unanswered() {
-    let admin = Principal::listed("root", Role::Admin, Spaces::Every);
+    let asking = [
+        Principal::listed("root", Role::Admin, Spaces::Every),
+        Principal::development(),
+    ];
 
     for not_read in [NotRead::Unavailable, NotRead::Unreadable] {
-        let deployed = Answering::new(Err(not_read));
+        for principal in &asking {
+            let deployed = Answering::new(Err(not_read));
 
-        assert_eq!(at_once(whoami(&admin, &deployed)).unwrap(), Err(not_read));
+            assert_eq!(
+                at_once(whoami(principal, &deployed)).unwrap(),
+                Err(not_read),
+                "{}",
+                principal.name()
+            );
+        }
     }
 }

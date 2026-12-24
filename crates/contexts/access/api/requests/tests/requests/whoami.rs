@@ -88,13 +88,13 @@ fn whoami_takes_nothing_and_is_asked_with_post() {
     assert_eq!(problem_of(&got), Some(Reason::UnknownRoute));
 }
 
-/// A credential for every space is refused where the port does not say the spaces: `unavailable` where what keeps the deployments did not serve the call, and `internal_error` where what it holds of them cannot be read back; one for one space is answered without them.
+/// A credential for every space and the development identity are refused where the port does not say the spaces: `unavailable` where what keeps the deployments did not serve the call, and `internal_error` where what it holds of them cannot be read back; one for one space is answered without them.
 ///
-/// Scenario: with a port that answers that it is unavailable, and then with one that answers that what it holds is unreadable, `whoami` is asked by the admin's credential for every space and by the admin's for `north`.
+/// Scenario: with a port that answers that it is unavailable, and then with one that answers that what it holds is unreadable, `whoami` is asked by the admin's credential for every space, by the admin's for `north`, and, in development mode, with no credential.
 ///
 /// Expected behavior:
-/// - the first is `unavailable`, with status 503, beside the port that is unavailable, and `internal_error`, with status 500, beside the one that is unreadable;
-/// - the second is answered with `north` beside either.
+/// - the admin's for every space and the development identity are each `unavailable`, with status 503, beside the port that is unavailable, and `internal_error`, with status 500, beside the one that is unreadable;
+/// - the admin's for `north` is answered beside either.
 #[test]
 fn whoami_says_why_the_deployments_were_not_read() {
     for (not_read, reason, status) in [
@@ -112,5 +112,17 @@ fn whoami_says_why_the_deployments_were_not_read() {
 
         let one = whoami(Some(&bearer(Role::Admin, For::Own)), "", &deployed).unwrap();
         assert_eq!(one.status, 200, "{not_read:?}");
+
+        let dev = served(
+            &development().unwrap(),
+            &deployed,
+            &Asked::post("/v1/access/whoami"),
+        )
+        .unwrap();
+        assert_eq!(
+            (problem_of(&dev), dev.status),
+            (Some(reason), status),
+            "development, {not_read:?}"
+        );
     }
 }
