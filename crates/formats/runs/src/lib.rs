@@ -48,7 +48,7 @@ mod status;
 mod violation;
 
 pub use calls::{
-    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName, NotJson, Read,
+    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName, NotWritten, Read,
     ReadReply, SecretRead, Settle, SettleReply, Settlement, Start, StartReply, StartVerdict, Take,
     TakeReply, Unwritten, WaitSeconds, Work,
 };
