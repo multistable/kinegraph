@@ -346,7 +346,10 @@ fn one_write_told_wakes_every_held_read_of_its_run() {
         .moved(&shop(), &run, NonZeroU64::new(2).unwrap());
     assert!(first_flag.woken());
     assert!(second_flag.woken());
-    for (read, flag) in [(first.as_mut(), &first_flag), (second.as_mut(), &second_flag)] {
+    for (read, flag) in [
+        (first.as_mut(), &first_flag),
+        (second.as_mut(), &second_flag),
+    ] {
         let reply = polled(read, flag).unwrap();
         assert_eq!(reply["number"], json!(2));
         assert_eq!(reply["run"]["run"], json!(run));
