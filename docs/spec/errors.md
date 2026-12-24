@@ -21,11 +21,11 @@ Every way in which the work of a run fails has a name, its *error type*. The eng
 | `retryable` | false where another attempt could not help |
 | `retry_after_seconds` | how long to wait before another attempt, where what failed said so. It is left out otherwise |
 
-**A violation** describes a value that does not pass a schema (types §2.5), a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11), or a configuration that its kind's own type refuses in a worker (worker §2). It is an exact object of three keys:
+**A violation** describes a value that does not pass a schema (types §2.5), a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11), or what a kind's own types refuse of what the work is given (worker §2). It is an exact object of three keys:
 
 | Key | What it holds |
 |---|---|
-| `at` | a JSON Pointer (RFC 6901) to the position in the value. It is empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault. `found` is said of that place |
+| `at` | a JSON Pointer (RFC 6901) to the position in the value. It is empty where the whole value is meant, as for a bound. Of what a kind's types refuse, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault. `found` is said of that place |
 | `expected` | what the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote |
 | `found` | the kind of value that was found there, as text, or `missing` where a required key, or the whole value, is not there |
 
@@ -139,7 +139,7 @@ Where a law has a holder in this build, its cell names it after "so far", and th
 | **details** | what an error holds beside its error type and its message, by keys that the error type states. §3.4 states the one exception |
 | **stated failure** | what a kind's manifest states in `failures` of one error type: the error type, its description and, where it states one, the schema of its details (§4) |
 
-*Error type* is [graphs](graphs.md)' word, said whole, since a type alone is what a value may be (types §2.1). A *failure* is [runs](runs.md)' word for the value that an attempt settles with where its work did not succeed, and a *violation* is the [types](types.md) page's for what describes a value that does not pass, or a configuration that its kind's type refuses. This page states the form of both (§1).
+*Error type* is [graphs](graphs.md)' word, said whole, since a type alone is what a value may be (types §2.1). A *failure* is [runs](runs.md)' word for the value that an attempt settles with where its work did not succeed, and a *violation* is the [types](types.md) page's for what describes a value that does not pass, or what a kind's types refuse of what the work is given. This page states the form of both (§1).
 
 | Not said | Said |
 |---|---|
