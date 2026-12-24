@@ -9,7 +9,7 @@
 Run with `uv run --no-project packaging/package.py <command>`:
 
 - `platform --target T --binary B --notices N --out D` writes, from the binary
-  B built for T and the notices N, the archive and the wheel into D. hatchling
+  B built for T and the notices N, the archive, the wheel and the npm package into D. hatchling
   writes the wheel, so this command runs with the interpreter of an environment
   installed from `wheel/build.txt`.
 - `check-wheel FILE...` checks each file PyPI receives against the one list
@@ -18,8 +18,8 @@ Run with `uv run --no-project packaging/package.py <command>`:
   where it is run.
 - `version` prints, as JSON, the workspace's version, PyPI's spelling of it, the
   project on PyPI and the repository.
-- `runtime python` prints the exact Python that `release.toml` pins to build the
-  wheel with.
+- `runtime python|client-python` prints the exact Python that `release.toml` pins to
+  build the wheel with, or the lowest that the Python client states, which its proof installs.
 - `image-fetch` fetches what the image's build asks a registry for, and
   nothing else: the builder, `kinegraph-image`, made again from the pinned
   BuildKit, and the pinned base. Safe to run again after a failure; CI runs it
@@ -51,14 +51,31 @@ Run with `uv run --no-project packaging/package.py <command>`:
 - `pin TOOL` prints the version of cargo-about, which writes the notices, or of
   cargo-cyclonedx, which writes the bills of materials.
 - `boms --out D` writes into D the bill of materials of the program on each platform.
-- `notices-cover --notices F --boms D` refuses notices that do not name exactly the
-  crates the program links, and bills that do not name exactly what each platform's
+- `notices --page P --out F` writes into F the notices of every crate that the
+  program links, by cargo-about, refuses them unless they name exactly the crates
+  that it links on any released target, and only then adds the page's notices, P.
+- `boms-cover --boms D` refuses bills that do not name exactly what each platform's
   binary links.
 - `untagged STATUS` prints `untagged=true` or `untagged=false` from the status of
   `git ls-remote --exit-code` for the version's tag, and refuses any other status.
 - `stable` prints `stable=true` when the version has no pre-release part, which a push
   to `main` publishes, and `stable=false` otherwise.
 - `npm-files` prints every file that npm takes, in the order of its upload.
+- `client --out D` writes into D the Python client's source distribution, and its
+  wheel built from it.
+- `typescript-client --emitted E --out D` writes into D the TypeScript client's
+  package, from what the compiler emitted into E.
+- `client-file wheel|sdist|typescript` prints the name of one of the clients' files.
+- `pypi-files` prints every file that PyPI takes, in the order of its upload.
+- `pypi-action check` reads the manifest of the image of the action that uploads to
+  PyPI, by its tag, with `skopeo inspect --raw`, and refuses unless it has the digest
+  that `release.toml` holds; a skopeo that fails, or writes nothing, is refused.
+- `chooser --notices N --out D` writes into D the npm package that chooses among the
+  platforms' packages.
+- `npm-tag` prints the dist-tag that npm takes the version under.
+- `npm-name PACKAGE` and `npm-file PACKAGE` print the name on npm, or the file, of a
+  platform's package, or of the one that chooses.
+- `dev-tag COMMIT` prints the tag of the development build of a full commit id.
 - `check` runs the producer's own cases, and those of the gate, `gate.py`.
 
 Every artefact takes the version of the workspace, `version` of
@@ -108,10 +125,10 @@ def own(name: str) -> ModuleType:
 own("producer")
 from producer import sums
 from producer.archives import archive
-from producer.bills import boms, notices_cover
+from producer.bills import boms, boms_cover, notices
 from producer.binaries import meets_tags
 from producer.cases import self_check
-from producer.clients import python_client, typescript_client
+from producer.clients import pypi_action_checked, python_client, typescript_client
 from producer.image import build as image_build
 from producer.image import docker, head
 from producer.image import fetch as image_fetch
@@ -144,7 +161,7 @@ def clients(release: Release, args: argparse.Namespace) -> None:
     elif args.command == "typescript-client":
         print(typescript_client(release, args.emitted, args.out))
     elif args.command == "pypi-action":
-        print(release.pypi_action[args.name])
+        print(pypi_action_checked(release))
     elif args.command == "client-file":
         print(release.client_files()[CLIENT_FILES.index(args.name)])
     elif args.command == "chooser":
@@ -200,12 +217,15 @@ def named(release: Release, command: str, name: str) -> str:
 
 
 def bills(release: Release, args: argparse.Namespace) -> None:
-    """Writes the bills of materials, or holds the notices and the bills to what is linked."""
+    """Writes the bills of materials, or the notices held to what is linked, or holds the
+    bills to it."""
     if args.command == "boms":
         for written in boms(release, args.out):
             print(written)
+    elif args.command == "notices":
+        notices(release, args.page, args.out)
     else:
-        notices_cover(release, args.notices, args.boms)
+        boms_cover(release, args.boms)
 
 
 def commands_of() -> argparse.ArgumentParser:
@@ -231,16 +251,17 @@ def commands_of() -> argparse.ArgumentParser:
     commands.add_parser("runtime").add_argument("name", choices=["python", "client-python"])
     commands.add_parser("pin").add_argument("name", choices=["cargo-about", "cargo-cyclonedx"])
     commands.add_parser("boms").add_argument("--out", required=True, type=Path)
-    cover = commands.add_parser("notices-cover")
-    cover.add_argument("--notices", required=True, type=Path)
-    cover.add_argument("--boms", required=True, type=Path)
+    written = commands.add_parser("notices")
+    written.add_argument("--page", required=True, type=Path)
+    written.add_argument("--out", required=True, type=Path)
+    commands.add_parser("boms-cover").add_argument("--boms", required=True, type=Path)
     commands.add_parser("matrix").add_argument("--musl", action="store_true")
     commands.add_parser("files")
     commands.add_parser("client").add_argument("--out", required=True, type=Path)
     typed = commands.add_parser("typescript-client")
     typed.add_argument("--emitted", required=True, type=Path)
     typed.add_argument("--out", required=True, type=Path)
-    commands.add_parser("pypi-action").add_argument("name", choices=["image", "digest"])
+    commands.add_parser("pypi-action").add_argument("name", choices=["check"])
     commands.add_parser("client-file").add_argument("name", choices=list(CLIENT_FILES))
     commands.add_parser("pypi-files")
     commands.add_parser("npm-files")
@@ -284,7 +305,7 @@ def main() -> None:
     elif args.command == "image-pushed":
         digest = image_pushed(args.index, sys.stdin.buffer.read())
         print(f"the registry holds {digest}, the image that was packed")
-    elif args.command in ("boms", "notices-cover"):
+    elif args.command in ("boms", "notices", "boms-cover"):
         bills(release, args)
     elif args.command in (
         "matrix",

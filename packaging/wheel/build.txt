@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # hatchling and everything it needs, at the versions and hashes that build
-# the wheel, installed by the job `program` with `uv pip install
-# --require-hashes --only-binary :all:` before the build. Written by `uv pip compile
+# the wheel, installed with `uv pip install --require-hashes --only-binary :all:`
+# before the build: in ci.yml by the job `program`, in release.yml by `build` and `clients`. Written by `uv pip compile
 # --generate-hashes --universal --python-version 3.11` from `hatchling`,
 # with nothing newer than two weeks.
 # From https://github.com/multistable/munus at

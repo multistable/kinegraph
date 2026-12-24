@@ -3,6 +3,7 @@
 //! and of those the four that this build checks; any other is refused with a finding that says
 //! that this build does not check it, as a list that holds a message edge is.
 
+use graphs::Rule;
 use serde_json::json;
 
 use crate::document::{checked, document, found, refused_with};
@@ -32,7 +33,11 @@ fn a_kind_not_written_in_its_form_is_refused() {
     ];
     for kind in written {
         let refused = refused_with("/nodes/3/kind", Some(kind.clone()));
-        assert_eq!(refused, [found("/nodes/3/kind", message)], "{kind}");
+        assert_eq!(
+            refused,
+            [found("/nodes/3/kind", Rule::NotAName, message)],
+            "{kind}"
+        );
     }
 }
 
@@ -51,7 +56,10 @@ fn a_kind_with_no_namespace_that_kinegraph_does_not_carry_is_refused() {
              own, at version 1."
         );
         let refused = refused_with("/nodes/3/kind", Some(json!(kind)));
-        assert_eq!(refused, [found("/nodes/3/kind", &message)]);
+        assert_eq!(
+            refused,
+            [found("/nodes/3/kind", Rule::UnknownReference, &message)]
+        );
     }
 }
 
@@ -84,7 +92,10 @@ fn a_node_of_a_kind_that_this_build_does_not_check_is_refused() {
     for kind in kinds {
         let message = format!("This build does not check \"{kind}\".");
         let refused = refused_with("/nodes/3/kind", Some(json!(kind)));
-        assert_eq!(refused, [found("/nodes/3/kind", &message)]);
+        assert_eq!(
+            refused,
+            [found("/nodes/3/kind", Rule::NotChecked, &message)]
+        );
     }
 }
 
@@ -102,7 +113,7 @@ fn a_message_edge_is_refused_as_not_checked_and_an_empty_list_is_taken() {
     let message = json!({"id": "nudge", "from": "amount", "to": "route", "receive": "nudged"});
     let refused = refused_with("/messages", Some(json!([message])));
     let says = "This build does not check \"messages\".";
-    assert_eq!(refused, [found("/messages", says)]);
+    assert_eq!(refused, [found("/messages", Rule::NotChecked, says)]);
     let empty = crate::document::changed(document(), "/messages", Some(json!([])));
     assert!(checked(&empty).is_ok());
 }

@@ -3,15 +3,15 @@
 
 use kinegraph_output::{
     CredentialSource, CredentialUnusable, CredentialWhy, FileUnreadable, Layer, Line,
-    ListenRefused, ListenWhy, Named, NextAction, NotPassed, ProblemRead, ProgramRefusal, Ran,
-    Reason, Refused, Said, ScenarioRefused, ServerAsked, ServerUnreachable, SettingRefusal,
-    SettingsRefused, Source, SpaceAsked, StoreRefused, UnreachableWhy,
+    ListenRefused, ListenWhy, Named, NextAction, ProblemRead, ProgramRefusal, Ran, Reason, Refused,
+    Said, ServerAsked, ServerUnreachable, SettingRefusal, SettingsRefused, Source, SpaceAsked,
+    StoreRefused, UnreachableWhy,
 };
 use serde_json::{Map, Value, json};
 
 use crate::doctor::checks::not_ready;
 use crate::problems::written;
-use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
+use crate::schemas::{complaints_at, schema_at, with};
 use crate::tables::{quoted, table};
 
 /// The page that states the line, as the repository holds it.
@@ -21,7 +21,7 @@ const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 const SCHEMA: &str = "contracts/schemas/line.v1.json";
 
 /// Returns the line of `refusal`, as JSON.
-fn refusal(refusal: &ProgramRefusal) -> Value {
+pub(crate) fn refusal(refusal: &ProgramRefusal) -> Value {
     let describe = NextAction {
         command: "kinegraph describe".to_owned(),
         description: "Describe the program: its version, and every leaf of its tree.".to_owned(),
@@ -36,7 +36,7 @@ fn refusal(refusal: &ProgramRefusal) -> Value {
 }
 
 /// Returns the line that carries a server's problem of `reason`, as JSON.
-fn carried(reason: Reason) -> Value {
+pub(crate) fn carried(reason: Reason) -> Value {
     let problem: ProblemRead = serde_json::from_value(written(reason).unwrap()).unwrap();
     let describe = NextAction {
         command: "kinegraph describe runs start".to_owned(),
@@ -247,78 +247,6 @@ fn a_place_that_this_build_does_not_know_is_read_and_kept() {
         known.space().map(|asked| &asked.source),
         Some(&Named::Variable)
     );
-}
-
-/// A line of a rehearsal that a later build of version 1 writes passes the schema, since scenario §6 names what this build does not write yet and does not call these sets closed: a rehearsal that stopped as `waiting`, a refusal of a scenario for a reason that this build does not know, and a difference of an entry of `receipts`.
-///
-/// Scenario: a line of `not_passed` is given a scenario that stopped as `waiting`, with a record; a line of `scenario_refused` is given a scenario refused as `scenario_too_large`, with a key of its own; and a difference of `/expect/receipts/0` is judged by the definition `Difference` of the line's schema.
-///
-/// Expected behavior:
-/// - each passes.
-#[test]
-fn a_later_rehearsal_passes_the_schema() {
-    let not_passed = refusal(&ProgramRefusal::NotPassed(NotPassed {
-        passed: 0,
-        not_passed: 1,
-        scenarios: Vec::new(),
-    }));
-    let scenario_refused = refusal(&ProgramRefusal::ScenarioRefused(ScenarioRefused {
-        count: 1,
-        scenarios: Vec::new(),
-    }));
-    let waiting = json!([{"stopped": "waiting", "scenario": "s", "record": {}, "differences": []}]);
-    let too_large = json!([{"reasons": [{"reason": "scenario_too_large", "bytes": 1_048_577}]}]);
-    let receipts = json!({
-        "at": "/expect/receipts/0",
-        "expected": {"edge": "e", "receipt": "delivered"},
-        "found": "refused",
-    });
-
-    let later = [
-        with(&not_passed, "/error/details", "scenarios", Some(waiting)),
-        with(
-            &scenario_refused,
-            "/error/details",
-            "scenarios",
-            Some(too_large),
-        ),
-    ];
-
-    for line in later {
-        assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
-    }
-    assert_eq!(
-        complaints_of_at(SCHEMA, "Difference", &receipts),
-        Ok(Vec::new())
-    );
-}
-
-/// A case of the line's schema takes a key that another case states, though the published format that it comes from refuses it there: a later build of version 1 may add that key to the case (command line §3).
-///
-/// Scenario: a line of `scenario_refused` is given a scenario refused as `document_unreadable`, with its `at` and with `findings`, a key that only `document_refused` states, which `rehearsal.v1.json` refuses beside `document_unreadable`.
-///
-/// Expected behavior:
-/// - the line passes.
-#[test]
-fn a_case_takes_a_key_that_another_case_states() {
-    let scenario_refused = refusal(&ProgramRefusal::ScenarioRefused(ScenarioRefused {
-        count: 1,
-        scenarios: Vec::new(),
-    }));
-    let unreadable = json!([{"reasons": [{
-        "reason": "document_unreadable",
-        "at": "/document",
-        "findings": [],
-    }]}]);
-
-    let line = with(
-        &scenario_refused,
-        "/error/details",
-        "scenarios",
-        Some(unreadable),
-    );
-
-    assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
 }
 
 /// The kinds of store, which the last column of §5's table of a refused store names beside its keys.

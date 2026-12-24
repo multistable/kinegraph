@@ -30,7 +30,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use access::{SecretName, Space};
-use graphs::Name;
+use graphs::{Name, Rule};
 use jsonata::{Gives, Step};
 use pointer::Pointer;
 use serde_json::Value;
@@ -286,9 +286,9 @@ fn guard(
             let written = document.pointer(at.as_str()).unwrap_or(&Value::Null);
             let places = subjects(at, written);
             for (index, path) in predicate.subjects().into_iter().enumerate() {
-                if let Some(message) = named(path.steps().iter(), reading, None) {
+                if let Some((rule, message)) = named(path.steps().iter(), reading, None) {
                     let place = places.get(index).unwrap_or(at);
-                    findings.add(place.clone(), message);
+                    findings.add(place.clone(), rule, message);
                 }
             }
         }
@@ -332,8 +332,8 @@ fn expression(
         Stands::Elsewhere => None,
     };
     for read in expression.reads() {
-        if let Some(message) = named(read.within().chain(read.steps()), reading, secret) {
-            findings.add(at.clone(), message);
+        if let Some((rule, message)) = named(read.within().chain(read.steps()), reading, secret) {
+            findings.add(at.clone(), rule, message);
         }
     }
 }
@@ -350,15 +350,15 @@ pub(crate) fn secret(expression: &jsonata::Expression) -> Option<&str> {
     }
 }
 
-/// Returns the finding of the read whose keys and indexes, from the whole of what it reads
-/// from, are `steps`, where `reading` may not make it; none where it may. `secret` is the name
+/// Returns the rule and the sentence of the finding of the read whose keys and indexes, from the
+/// whole of what it reads from, are `steps`, where `reading` may not make it; none where it may. `secret` is the name
 /// of the secret that the read may read, where it is the whole of an expression in an effect's
 /// configuration.
 fn named<'s>(
     steps: impl Iterator<Item = &'s Step>,
     reading: &Reading<'_>,
     secret: Option<&str>,
-) -> Option<String> {
+) -> Option<(Rule, String)> {
     let steps: Vec<&Step> = steps
         .skip_while(|step| matches!(step, Step::Index(_)))
         .collect();
@@ -377,7 +377,8 @@ fn named<'s>(
         | ("input", Reader::Node | Reader::Edge | Reader::Output)
         | ("now" | "space", Reader::Node | Reader::Edge) => None,
         ("run", Reader::Node | Reader::Edge) => keys.next().and_then(|key| {
-            (!RUN_FIELDS.contains(&key)).then(|| one_of("The run", &RUN_FIELDS, key))
+            (!RUN_FIELDS.contains(&key))
+                .then(|| (Rule::UnknownReference, one_of("The run", &RUN_FIELDS, key)))
         }),
         ("steps", Reader::Node | Reader::Edge | Reader::Output) => match steps.next() {
             Some(Step::Key(id)) => node(reading, id, steps.next()),
@@ -386,70 +387,92 @@ fn named<'s>(
         ("secrets", Reader::Node | Reader::Edge | Reader::Output) if secret.is_some() => {
             let name = keys.next()?;
             name.parse::<SecretName>().is_err().then(|| {
-                format!(
+                let message = format!(
                     "A secret's name is written as a space's name is, in groups of lower-case \
                      letters and digits joined by single hyphens or underscores, {} characters \
                      at most, and {} is not.",
                     Space::LONGEST,
                     Value::from(name)
-                )
+                );
+                (Rule::NotAName, message)
             })
         }
-        ("secrets", Reader::Node | Reader::Edge | Reader::Output) => Some(
+        ("secrets", Reader::Node | Reader::Edge | Reader::Output) => Some((
+            Rule::ReadNotAllowed,
             "A secret is read only as the whole of an expression in the configuration of an \
              effect or a process, and this read is not one."
                 .to_owned(),
-        ),
-        ("event", Reader::Node | Reader::Edge | Reader::Output) => Some(
+        )),
+        ("event", Reader::Node | Reader::Edge | Reader::Output) => Some((
+            Rule::ReadNotAllowed,
             "\"event\" is read only where a trigger reads its event, in its \"input_mapping\" or \
              its \"key\", and this read stands elsewhere."
                 .to_owned(),
-        ),
-        (source, Reader::Mapping) if SOURCES.contains(&source) => Some(format!(
-            "A trigger's \"input_mapping\" reads \"event\" alone, and this read names {}.",
-            Value::from(source)
         )),
-        ("now" | "run" | "space", Reader::Output) => Some(format!(
-            "The output reads \"input\" and \"steps\" alone, and this read names {}.",
-            Value::from(source)
+        (source, Reader::Mapping) if SOURCES.contains(&source) => Some((
+            Rule::ReadNotAllowed,
+            format!(
+                "A trigger's \"input_mapping\" reads \"event\" alone, and this read names {}.",
+                Value::from(source)
+            ),
         )),
-        (other, Reader::Node | Reader::Edge | Reader::Mapping | Reader::Output) => Some(format!(
-            "A read starts at a source, one of {}, and this one starts at {}.",
-            SOURCES.join(", "),
-            Value::from(other)
+        ("now" | "run" | "space", Reader::Output) => Some((
+            Rule::ReadNotAllowed,
+            format!(
+                "The output reads \"input\" and \"steps\" alone, and this read names {}.",
+                Value::from(source)
+            ),
+        )),
+        (other, Reader::Node | Reader::Edge | Reader::Mapping | Reader::Output) => Some((
+            Rule::NoSource,
+            format!(
+                "A read starts at a source, one of {}, and this one starts at {}.",
+                SOURCES.join(", "),
+                Value::from(other)
+            ),
         )),
     }
 }
 
-/// Returns the finding of a read of the node `id` by `field`, the step that follows it, where
+/// Returns the rule and the sentence of the finding of a read of the node `id` by `field`, the
+/// step that follows it, where
 /// `reading` does not give it: a node that the document does not hold, where its nodes were
-/// read, or from which no path leads to the reader, where its edges were read too; no step, or
-/// an index, since a node is no source alone; a field that a node is not read at; and
-/// `output`, where only the node's port `error` leads to the reader. None where it gives it.
-fn node(reading: &Reading<'_>, id: &str, field: Option<&Step>) -> Option<String> {
+/// read, which is `unknown_reference`, as an edge's end that names such a node is; a node that
+/// the document holds and from which no path leads to the reader, where its edges were read
+/// too, which is `not_an_ancestor`; no step, or an index, since a node is no source alone; a
+/// field that a node is not read at; and `output`, where only the node's port `error` leads to
+/// the reader. None where it gives it.
+fn node(reading: &Reading<'_>, id: &str, field: Option<&Step>) -> Option<(Rule, String)> {
     let quoted = Value::from(id);
     let name = Name(id.to_owned());
-    let known = match (&reading.nodes, reading.ids) {
-        (Some(nodes), _) => nodes.contains_key(&name),
-        (None, Some(ids)) => ids.contains(&name),
-        (None, None) => true,
-    };
+    if reading.ids.is_some_and(|ids| !ids.contains(&name)) {
+        let message = format!("The document holds no node {quoted}.");
+        return Some((Rule::UnknownReference, message));
+    }
+    let known = (reading.nodes.as_ref()).is_none_or(|nodes| nodes.contains_key(&name));
     if !known {
-        return Some(format!(
+        let message = format!(
             "A read names a node from which a path of edges leads to its reader, and no path \
              leads from {quoted} to this one."
-        ));
+        );
+        return Some((Rule::NotAnAncestor, message));
     }
     let error_alone = (reading.nodes.as_ref()).is_some_and(|nodes| nodes.get(&name) == Some(&true));
     let Some(Step::Key(field)) = field else {
         return whole::stops(Alone::Node, field);
     };
     match field.as_str() {
-        field if !NODE_FIELDS.contains(&field) => Some(one_of("A node", &NODE_FIELDS, field)),
-        "output" if error_alone => Some(format!(
-            "Only the port \"error\" of {quoted} leads to this reader, and nothing is emitted on \
-             \"error\": read the node's error, at steps.{}.error.",
-            Step::Key(id.to_owned())
+        field if !NODE_FIELDS.contains(&field) => Some((
+            Rule::UnknownReference,
+            one_of("A node", &NODE_FIELDS, field),
+        )),
+        "output" if error_alone => Some((
+            Rule::ReadNotAllowed,
+            format!(
+                "Only the port \"error\" of {quoted} leads to this reader, and nothing is emitted \
+                 on \"error\": read the node's error, at steps.{}.error.",
+                Step::Key(id.to_owned())
+            ),
         )),
         _ => None,
     }

@@ -2,6 +2,7 @@
 //! A read of what a node emitted, where only its port `error` leads to the reader (types §2.2,
 //! rule 4): nothing is emitted on `error`, so the reader reads the node's error.
 
+use graphs::Rule;
 use serde_json::{Value, json};
 
 use super::{after_a_start, edge, expr, transform};
@@ -73,7 +74,11 @@ fn a_read_of_what_a_node_emitted_is_a_mistake_where_only_its_error_reaches_the_r
     let error = ["error"];
     assert_eq!(
         checked(&after_t(&error, "steps.t.output", "1", None)).unwrap_err(),
-        [found(at_r, &error_alone(T, "steps.t.error"))]
+        [found(
+            at_r,
+            Rule::ReadNotAllowed,
+            &error_alone(T, "steps.t.error")
+        )]
     );
     for field in ["error.type", "successful", "skipped", "upstream_failed"] {
         let read = format!("steps.t.{field}");
@@ -85,13 +90,18 @@ fn a_read_of_what_a_node_emitted_is_a_mistake_where_only_its_error_reaches_the_r
     let guarded = after_t(&error, "1", "1", Some("steps.t.output.value = 1"));
     assert_eq!(
         checked(&guarded).unwrap_err(),
-        [found("/edges/1/when", &error_alone(T, "steps.t.error"))]
+        [found(
+            "/edges/1/when",
+            Rule::ReadNotAllowed,
+            &error_alone(T, "steps.t.error")
+        )]
     );
     assert!(checked(&after_t(&["main", "error"], "steps.t.output", "1", None)).is_ok());
     assert_eq!(
         checked(&after_t(&error, "1", "steps.t.output", None)).unwrap_err(),
         [found(
             "/nodes/3/with/value",
+            Rule::ReadNotAllowed,
             &error_alone(T, "steps.t.error")
         )]
     );
@@ -100,7 +110,7 @@ fn a_read_of_what_a_node_emitted_is_a_mistake_where_only_its_error_reaches_the_r
         let error = format!("steps.`{id}`.error");
         assert_eq!(
             checked(&named).unwrap_err(),
-            [found(at_r, &error_alone(id, &error))],
+            [found(at_r, Rule::ReadNotAllowed, &error_alone(id, &error))],
             "{id}"
         );
     }
@@ -135,6 +145,7 @@ fn a_port_whose_edges_enter_neither_the_reader_nor_a_node_before_it_does_not_lea
         checked(&after_a_start(&nodes, &edges, None)).unwrap_err(),
         [found(
             "/nodes/3/with/value",
+            Rule::ReadNotAllowed,
             &error_alone(T, "steps.t.error")
         )]
     );

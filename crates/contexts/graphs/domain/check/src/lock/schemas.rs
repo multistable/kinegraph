@@ -6,6 +6,7 @@
 //! read and that holds one is refused as not checked, never read as saying nothing of its type.
 //! A keyword outside that language, as `allOf`, `not` or `if`, is the run's to judge.
 
+use graphs::Rule;
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -198,7 +199,7 @@ pub(super) fn unread(findings: &mut Findings, at: &Pointer, position: &Map<Strin
         let quoted = Value::from(keyword);
         let message =
             format!("This build does not check {quoted} where the type of a position is read.");
-        findings.add(at.key(keyword), message);
+        findings.add(at.key(keyword), Rule::NotChecked, message);
         unread = true;
     }
     unread

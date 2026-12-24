@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graphs::{Example, Literal, Name};
+use graphs::{Example, Literal, Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::Validator;
@@ -95,7 +95,7 @@ fn configuration(
 ) -> Option<BTreeMap<String, Map<String, Value>>> {
     let Some(object) = with.as_object() else {
         let message = "An example's \"with\" is an object, and this value is not one.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::WrongForm, message.to_owned());
         return None;
     };
     let literal = Takes::Literal(Because::Example);
@@ -105,7 +105,7 @@ fn configuration(
     if let Some(validator) = holding.config {
         for unmet in validator.unmet(with) {
             let (place, message) = unfit(at, &unmet, HeldTo::Config);
-            findings.add(place, message);
+            findings.add(place, Rule::DoesNotPass, message);
         }
     }
     let stated = (holding.stated_by.iter())
@@ -130,7 +130,7 @@ fn port(findings: &mut Findings, at: &Pointer, port: &Value) -> bool {
     let quoted = Value::from(name);
     let message =
         format!("An example names a port of the kind's, and the kind states no {quoted}.");
-    findings.add(at.clone(), message);
+    findings.add(at.clone(), Rule::UnknownReference, message);
     false
 }
 
@@ -140,7 +140,7 @@ fn port(findings: &mut Findings, at: &Pointer, port: &Value) -> bool {
 fn held(findings: &mut Findings, at: &Pointer, output: &Value, validator: &Validator) {
     for unmet in validator.unmet(output) {
         let (place, message) = unfit(at, &unmet, HeldTo::Port("main"));
-        findings.add(place, message);
+        findings.add(place, Rule::DoesNotPass, message);
     }
 }
 

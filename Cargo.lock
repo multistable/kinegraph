@@ -965,6 +965,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-runs-sqlite"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-graphs",
+ "kinegraph-kept-runs",
+ "kinegraph-nesting",
+ "kinegraph-runs",
+ "kinegraph-sqlite",
+ "serde_json",
+]
+
+[[package]]
 name = "kinegraph-sdk"
 version = "0.1.0-alpha.0"
 dependencies = [

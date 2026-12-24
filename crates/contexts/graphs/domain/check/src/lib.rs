@@ -25,7 +25,9 @@
 //! form writes it (types §2.6).
 //!
 //! A finding says where it is: `at`, a JSON Pointer, and, where the text is a file's, the file,
-//! the line and the column, each counted from 1 and the column in code points (types §3). A
+//! the line and the column, each counted from 1 and the column in code points; and what it found,
+//! its rule, one of `graphs::Rule` (types §3). Where one sentence serves a value of another form
+//! and one outside its bounds, the value chooses the rule. A
 //! member of an object is written at its key, and any other value where it starts. Findings
 //! stand in the order of the text, and of two at one key, the key's before its number's.
 //! The check opens no file: it is given the text and the file's name.
@@ -95,8 +97,9 @@
 //! manifests so judged, which holds each kind and version once, or names each given more than
 //! once. [`named`] reads a document's workflow's name and the kind of each of its nodes, with its
 //! version, by their forms alone, judging nothing; not the kinds that a configuration lists in a
-//! field that its kind's manifest marks `node_kinds`. A [`Finding`] becomes a
-//! deployment's, `graphs::Finding`, with no file, line or column (types §3).
+//! field that its kind's manifest marks `node_kinds`. A finding is the
+//! format's, `graphs::Finding`, its place in a file the format's `graphs::Location`; a deployment's
+//! has none (types §3).
 //! [`NODE_FIELDS`] and [`RUN_FIELDS`] state once the fields at which a node is read and the keys
 //! of the run, in document §4's order, by which the check judges a read and the machine builds
 //! what a run's expressions read, and [`positions`] where each value of a node and the output
@@ -121,7 +124,6 @@ mod structure;
 
 pub use check::check;
 pub use digest::digest;
-pub use findings::{Finding, Location};
 pub use forms::reads::{NODE_FIELDS, RUN_FIELDS};
 pub use graph::positions;
 pub use graph::{

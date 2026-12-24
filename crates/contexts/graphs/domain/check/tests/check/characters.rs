@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A file writes no control character in a text, and outside its texts no white space but JSON's four and no character beyond ASCII: each is refused where it stands.
 
+use graphs::Rule;
 use kinegraph_check::parse;
 use serde_json::json;
 
@@ -44,7 +45,7 @@ fn a_control_character_in_a_text_is_refused_where_it_stands() {
     for (text, column, code) in cases {
         assert_eq!(
             refused(text),
-            [finding("", 1, column, &in_text(code))],
+            [finding("", 1, column, Rule::NotJson, &in_text(code))],
             "{text:?}"
         );
     }
@@ -71,7 +72,7 @@ fn outside_a_text_only_json_s_white_space_and_ascii_stand() {
     for (text, column, message) in cases {
         assert_eq!(
             refused(text),
-            [finding("", 1, column, &message)],
+            [finding("", 1, column, Rule::NotJson, &message)],
             "{text:?}"
         );
     }
