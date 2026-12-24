@@ -22,7 +22,6 @@ use crate::Arrival;
 #[schemars(deny_unknown_fields)]
 pub struct Scenario {
     /// The version of this format, which is `1`.
-    #[serde(deserialize_with = "one")]
     pub scenario: One,
     /// The scenario's name, by which a result names it.
     pub name: ScenarioName,
@@ -155,17 +154,6 @@ pub struct ExpectedReceipt {
     pub edge: Name,
     /// The receipt, by the name that the foundations give it (foundations §2.5). It is a text until runs' formats give a receipt's name a type, and then takes it.
     pub receipt: String,
-}
-
-/// Reads the version `1`, and refuses any other: the schema states it as the one constant, so a value that it took holds `1`.
-fn one<'de, D: Deserializer<'de>>(deserializer: D) -> Result<One, D::Error> {
-    // The schema's `const` takes `1.0` as `1`, as JSON Schema compares numbers by their value.
-    let version = Value::deserialize(deserializer)?;
-    if version.as_number().and_then(number::whole_number) == Some(number::Whole::Unsigned(1)) {
-        Ok(One)
-    } else {
-        Err(serde::de::Error::custom("not the version 1"))
-    }
 }
 
 /// Reads a value that is written, a `null` among them, as some value, so that `null` is held as itself; a field that is left out is none, by its `default` (types §2.6).
