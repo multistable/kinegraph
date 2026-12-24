@@ -44,7 +44,7 @@ struct Written {
     #[serde(default, deserialize_with = "super::present_whole")]
     after: Option<NonZeroU64>,
     /// How long the server is to hold the request.
-    #[serde(default, deserialize_with = "super::present")]
+    #[serde(default, deserialize_with = "crate::present")]
     wait_seconds: Option<WaitSeconds>,
 }
 

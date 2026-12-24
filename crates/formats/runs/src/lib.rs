@@ -32,6 +32,8 @@
 //! assert_eq!(violation.at.as_str(), "/cents");
 //! ```
 
+use serde::{Deserialize, Deserializer};
+
 mod calls;
 mod command;
 mod edition;
@@ -68,3 +70,10 @@ pub use refusal::{StartRefusal, StartStep};
 pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token};
 pub use status::Status;
 pub use violation::Violation;
+
+/// Reads a member that is there as its value, so that null is refused where the member's type refuses it: of a client's body, as a member that is left out is never written as null (API §1), and of an error's details, which errors §1 leaves out where there are none.
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
+}
