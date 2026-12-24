@@ -17,6 +17,7 @@
 
 ## Map
 
+- [`application/starting`](application/starting/AGENTS.md): what runs' calls `start` and `read` ask, a start judged and kept and a record read, held where the caller waits; and the map of checked graphs and the waiters of held `read`s, which a runner holds too.
 - `ports/kept-runs`: the port by which runs keeps the runs of each space, a start with its key and a run's record as the texts of its parts, written in order; the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `keeping.rs`, an adapter in memory that the tests of its callers include by its path.
 - `ports/kept-live-runs`: the port by which the local runner keeps what a live run goes on from, its occurrences, its open attempts and its timers, and writes the run's record with each step and each hand-out; and the suite that each adapter of it and of `ports/kept-runs` passes, which walks the runners' fixture by the machine's own steps.
 - [`infrastructure/runs-sqlite`](infrastructure/runs-sqlite/AGENTS.md): runs' tables in SQLite, the move that makes them, and the adapter of `ports/kept-runs`, with the rules of its own hub.

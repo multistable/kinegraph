@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What runs' `start` and `read` answer (API §6, §7.1; starts §2, §3; record §7), over runs' and releases' tables in a SQLite database in memory, each in a thin wrapper that plants a fault, a runner that the test tells how to answer, and the runner port's clock that the test moves: a start judged in the order of the page and kept whole with its record, one refused or answered with the run that its key names, and what each store's fault gives; a record read whole or after a number, and a held read, answered at once, when a write past its number is told, or when its time is up; and the map of checked graphs, which checks a revision once.
+
+extern crate deployments as kinegraph_deployments;
+extern crate runner as kinegraph_runner;
+extern crate runs as kinegraph_runs;
+
+#[cfg(test)]
+mod checked_graphs;
+#[cfg(test)]
+mod held;
+#[cfg(test)]
+#[path = "../../../../../releases/domain/deployments/tests/deployments/kept_texts.rs"]
+#[expect(
+    dead_code,
+    reason = "these tests keep revisions of documents that they write, with no manifest and none by `kept_written`"
+)]
+mod kept_texts;
+#[cfg(test)]
+#[path = "../../../../ports/runner/tests/runner/moved.rs"]
+mod moved;
+#[cfg(test)]
+mod planted;
+#[cfg(test)]
+mod reads;
+#[cfg(test)]
+mod said;
+#[cfg(test)]
+mod start_faults;
+#[cfg(test)]
+mod starts;
+
+#[cfg(test)]
+use std::future::Future;
+
+#[cfg(test)]
+use access::Space;
+#[cfg(test)]
+use at_once::at_once;
+#[cfg(test)]
+use kinegraph_deployments::Kept;
+#[cfg(test)]
+use kinegraph_runs::{Instant, Read, RunId, Start, StartReply, StartVerdict};
+#[cfg(test)]
+use kinegraph_starting::{CheckedGraphs, NotReplied, NotStarted, Waiters, read, start};
+#[cfg(test)]
+use serde_json::{Value, json};
+
+#[cfg(test)]
+use crate::kept_texts::{document, kept};
+#[cfg(test)]
+use crate::moved::MovedClock;
+#[cfg(test)]
+use crate::planted::{Deployments, Runs, Told};
+
+/// The instant at which a server's clock stands until a test moves it.
+#[cfg(test)]
+const AT: &str = "2026-12-22T09:30:00.25Z";
+
+/// The name of the principal that starts each run.
+#[cfg(test)]
+const PRINCIPAL: &str = "ci-bot";
+
+/// What a server holds, as a host hands it to the use cases: what keeps the runs and the deployments, each with no fault until a test plants one, the map of checked graphs and the waiters, a runner that carries every run out until it is told otherwise, and a clock at [`AT`].
+#[cfg(test)]
+struct Server {
+    /// runs' tables.
+    runs: Runs,
+    /// releases' tables.
+    deployments: Deployments,
+    /// The map of checked graphs.
+    graphs: CheckedGraphs,
+    /// The waiters of held reads.
+    waiters: Waiters,
+    /// The runner.
+    runner: Told,
+    /// The clock.
+    clock: MovedClock,
+}
+
+#[cfg(test)]
+impl Default for Server {
+    fn default() -> Self {
+        Self {
+            runs: Runs::default(),
+            deployments: Deployments::default(),
+            graphs: CheckedGraphs::default(),
+            waiters: Waiters::default(),
+            runner: Told::default(),
+            clock: MovedClock::new(instant(AT)),
+        }
+    }
+}
+
+#[cfg(test)]
+impl Server {
+    /// Returns a server whose space `shop` has `orders` live: a start, then a transform that gives 1.
+    fn shop() -> (Self, Kept) {
+        let server = Self::default();
+        let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
+        server
+            .deployments
+            .deploy(&shop(), std::slice::from_ref(&orders));
+        (server, orders)
+    }
+
+    /// Returns what `start` answers in `space` to the body `body`, which it answers at once.
+    fn start(&self, space: &Space, body: Value) -> Result<StartReply, NotStarted> {
+        let body: Start = serde_json::from_value(body).unwrap();
+        at_once(start(
+            &self.runs,
+            &self.deployments,
+            &self.graphs,
+            &self.runner,
+            &self.clock,
+            space,
+            PRINCIPAL,
+            &body,
+        ))
+        .unwrap()
+    }
+
+    /// Returns the run that a start of `orders` in `shop` with no key makes.
+    fn started(&self) -> RunId {
+        let reply = self.start(&shop(), json!({"workflow": "orders"})).unwrap();
+        assert_eq!(reply.verdict, StartVerdict::Started);
+        reply.run
+    }
+
+    /// Returns the `read` of the body `body` in `space`, not yet asked.
+    fn read<'a>(
+        &'a self,
+        space: &'a Space,
+        body: &'a Read,
+    ) -> impl Future<Output = Result<String, NotReplied>> + 'a {
+        read(&self.runs, &self.waiters, &self.clock, space, body)
+    }
+
+    /// Returns what `read` answers in `space` to the body `body`, which it answers at once, read as JSON.
+    fn read_now(&self, space: &Space, body: Value) -> Result<Value, NotReplied> {
+        let body: Read = serde_json::from_value(body).unwrap();
+        let reply = at_once(self.read(space, &body)).unwrap();
+        reply.map(|text| serde_json::from_str(&text).unwrap())
+    }
+}
+
+/// Returns the space `shop`.
+#[cfg(test)]
+fn shop() -> Space {
+    "shop".parse().unwrap()
+}
+
+/// Returns the instant that `text` writes.
+#[cfg(test)]
+fn instant(text: &str) -> Instant {
+    text.parse().unwrap()
+}
