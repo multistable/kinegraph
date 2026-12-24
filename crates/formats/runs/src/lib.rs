@@ -48,9 +48,9 @@ mod status;
 mod violation;
 
 pub use calls::{
-    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName, Read, ReadReply,
-    SecretRead, Settle, SettleReply, Settlement, Start, StartReply, StartVerdict, Take, TakeReply,
-    Unwritten, WaitSeconds, Work,
+    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName, NotJson, Read,
+    ReadReply, SecretRead, Settle, SettleReply, Settlement, Start, StartReply, StartVerdict, Take,
+    TakeReply, Unwritten, WaitSeconds, Work,
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;

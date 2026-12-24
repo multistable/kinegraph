@@ -19,7 +19,7 @@ pub use beat::{Beat, BeatReply, BeatVerdict};
 pub use job::{Job, SecretRead, Work};
 pub use labels::{LabelName, Labels, NotALabelName};
 pub use max_jobs::MaxJobs;
-pub use read::{Read, ReadReply, Unwritten};
+pub use read::{NotJson, Read, ReadReply, Unwritten};
 pub use settle::{Settle, SettleReply, Settlement};
 pub use start::{Start, StartReply, StartVerdict};
 pub use take::{Take, TakeReply};

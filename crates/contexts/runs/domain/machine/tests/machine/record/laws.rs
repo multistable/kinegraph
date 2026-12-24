@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What every record of a generated run holds (record §1, §2, §7, §8), over the generated cases of the machine's laws, each run's record worked out after each of its steps from the record before it, and each attempt that waits handed out after that step, at the step's instant where it is ready then and at its own `ready_at` where it is not ([`writes`]).
 
+mod reply;
 mod writes;
 
 use super::Definitions;
