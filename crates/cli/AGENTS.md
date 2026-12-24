@@ -9,10 +9,12 @@
 - **A refusal names its setting as the file writes it, and the layer that gave it,** says the change to make, and never repeats the value that it refuses. Held by a reader.
 - **What SQLite meets on a store is refused in one place, `store::refusal`, as the command line's reason and `why` for it** (command line §5); `migrate` and `served` answer nothing else of it. Held, that each fault has its refusal, by `each_fault_is_the_command_line_s_refusal_of_it`; that the two answer nothing else, by a reader.
 - **`store::served` is the store that a server serves as it starts, by versions §3's table**, which says each row; what the page does not say: a `memory` store is made anew at each start and moved by every move, and a store that is refused at its first reading, by `served` or by `migrate` as newer, is refused through a connection that is given no setting, so that it stays in the journal that it was in; one that changes between that reading and the next is judged by the next, after its settings are given. Held, the table, by `a_store_at_the_build_s_version_or_the_next_is_served_as_it_stands`, `a_server_in_development_makes_and_moves_a_store_that_is_older_or_not_there`, `a_server_in_production_refuses_a_store_that_is_older_or_not_there` and `a_store_newer_than_the_next_is_refused_in_either_mode`; the `memory` store, by `a_store_in_memory_is_made_anew_and_moved_by_every_move`; a refused store in the journal that it was in, by `a_store_that_a_server_refuses_is_left_as_it_was` and `a_newer_store_in_the_rollback_journal_is_refused_with_its_bytes_unchanged`; that `migrate` and `served` share their making and moving by private functions, by a reader.
+- **A crate of the row but `settings` and `store` is the package `kinegraph-cli-<folder>`,** since a folder here may bear a context's name, which the formats crates take. Held by a reader.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 
 ## Map
 
+- `runtime`: the tree of a build's leaves, the reader of an invocation's words against it, and the writer of a line with its exit class (command line §1, §5).
 - `settings`: a server's settings, read once as it starts (settings §1 to §4): the table of the settings read, the file walked strictly, the listed credentials, the store and its rules, and the rules that rest on more than one setting.
 - `store`: a server's store, as its settings name it: reached and its version read; for `migrate`, made where it is missing and moved forward by the moves that a host hands it; as a server starts, served by versions §3's table; or refused with the reason that the command line gives (command line §5).
 
@@ -21,6 +23,11 @@
 Reads from the [command line page](../../docs/spec/cli.md):
 
 - **leaf**: one thing that the program does, named by its path in the tree (§15).
+- **invocation**: one running of the program: its name, and the words that it is given (§15).
+- **tree**: the leaves of a build, in their order (§15).
+- **option**: a word of an invocation that opens with `--` (§15).
+- **switch**: an option that takes no value (§15).
+- **listing**: what the program answers where it is given no word but `--human` or `--verbose`, or the first words of paths (§15).
 - **path**, of a leaf: the words that name it in the tree, such as `runs start` (§15).
 - **line**: the one JSON object that the program prints for an invocation that asks for it (§15).
 - **reason**: the fixed name of why a refusal was given: the program's own, or a server's, which the program carries whole (§15).
