@@ -13,13 +13,9 @@ use runs::{Command, Ended, Instant, Occurrence, RunId, Started, State, Status};
 use crate::step_at;
 use cases::{cases, steps};
 
-/// Returns the status that an ending gives.
-const fn status(ended: &Ended) -> Status {
-    match ended {
-        Ended::Completed { output: _ } => Status::Completed,
-        Ended::Failed { error: _ } => Status::Failed,
-        Ended::Cancelled => Status::Cancelled,
-    }
+/// Returns the status that `ended` writes, as the run's formats write it under its member `status`: the word that a state writes of the status that the ending gives.
+fn written(ended: &Ended) -> serde_json::Value {
+    serde_json::to_value(ended).unwrap()["status"].take()
 }
 
 /// Law L1: the same graph, state, occurrence and instant always give the same step.
@@ -193,7 +189,7 @@ fn tally(
                 seen.insert(match ended {
                     Ended::Failed { error } => error.error_type.0.clone(),
                     Ended::Completed { output: _ } | Ended::Cancelled => {
-                        format!("{:?}", status(ended))
+                        written(ended).as_str().unwrap().to_owned()
                     }
                 });
             }
@@ -302,7 +298,7 @@ fn a_completed_run_has_every_firing_settled() {
         })
         .unwrap();
     for outcome in [
-        "Completed",
+        "completed",
         "expression.failed",
         "config.violated",
         "result.violated",
@@ -346,7 +342,10 @@ fn the_status_worked_out_again_is_the_one_stored() {
                     .collect();
                 match ending(&case.graph, &stepped.state) {
                     Some(ended) if !finishes.is_empty() => {
-                        prop_assert_eq!(stepped.state.status, status(&ended));
+                        prop_assert_eq!(
+                            serde_json::to_value(stepped.state.status).unwrap(),
+                            written(&ended)
+                        );
                         let finish = Command::Finish {
                             key: key.clone(),
                             ended,

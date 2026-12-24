@@ -298,14 +298,12 @@ jobs:
       # step of the one job that packs, with the page's own notices put after the crates'.
       - name: Install cargo-about at its pin
         id: about
-        run: cargo install --locked --features cli cargo-about --version "$(python3 -I packaging/package.py pin cargo-about)" --root "$RUNNER_TEMP/about"
-      - name: Write the notices of every crate the program links, and of every package the page bundles
-        id: notices
         run: |
-          notices="$RUNNER_TEMP/THIRD-PARTY-NOTICES"
-          "$RUNNER_TEMP/about/bin/cargo-about" generate --locked --config packaging/notices/about.toml --manifest-path crates/hosts/kinegraph/Cargo.toml -o "$notices" packaging/notices/notices.hbs
-          printf '\n------------------------------------------------------------------------------\nThe web page\n\n' >> "$notices"
-          cat ui/bundle/files/licenses.md >> "$notices"
+          cargo install --locked --features cli cargo-about --version "$(python3 -I packaging/package.py pin cargo-about)" --root "$RUNNER_TEMP/about"
+          echo "$RUNNER_TEMP/about/bin" >> "$GITHUB_PATH"
+      - name: Write the notices of every crate the program links, held to what it links, and of every package the page bundles
+        id: notices
+        run: python3 -I packaging/package.py notices --page ui/bundle/files/licenses.md --out "$RUNNER_TEMP/THIRD-PARTY-NOTICES"
       - name: Pack the archive and the wheel, each with the one program and the notices
         id: pack
         run: |
@@ -354,7 +352,7 @@ jobs:
           embedded: The failed test is in its log, and run on a laptop once the page is built, by `cargo test --package kinegraph-ui-files`.
           build: The compiler's error is in its log.
           about: Its log names what did not build. Where the network failed it, run again.
-          notices: cargo-about names a crate whose licence `deny.toml` does not allow, or the page's build wrote no `licenses.md`.
+          notices: cargo-about names a crate whose licence `deny.toml` does not allow; or the notices leave out a crate that the program links, or name one that it does not; or the page's build wrote no `licenses.md`.
           tools: Its log names what did not build, or the pin that did not install. Where the network failed it, run again.
           hatchling: Its log names the package. A hash that differs is in `packaging/wheel/build.txt`. Where the network failed it, run again.
           pack: Its last lines say what `packaging/package.py` refused.

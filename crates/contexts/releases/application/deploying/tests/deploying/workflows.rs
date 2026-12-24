@@ -142,11 +142,12 @@ fn an_after_not_written_as_a_workflow_s_name_was_not_made_by_the_server() {
 
 /// An `after` written as a workflow's name that no workflow of the space has is read past, as the port reads it: the list goes on from the first name past it.
 ///
-/// Scenario: `orders` and `refunds` were deployed in `shop`; `workflows` is asked past `orders-x`, which falls between the two, and past `zzz`, which falls past the last.
+/// Scenario: `orders` and `refunds` were deployed in `shop`; `workflows` is asked past `orders-x`, which falls between the two, past `zzz`, which falls past the last, and past `a`, which falls before the first.
 ///
 /// Expected behavior:
 /// - past `orders-x`, it lists `refunds`, with no `next`;
-/// - past `zzz`, it lists none, with no `next`.
+/// - past `zzz`, it lists none, with no `next`;
+/// - past `a`, it lists both, with no `next`.
 #[test]
 fn an_after_written_as_a_name_that_no_workflow_has_is_read_past() {
     let adapter = deployed(&["orders", "refunds"]);
@@ -157,6 +158,10 @@ fn an_after_written_as_a_name_that_no_workflow_has_is_read_past() {
         Ok((vec!["refunds".to_owned()], None))
     );
     assert_eq!(ask("zzz").map(names), Ok((Vec::new(), None)));
+    assert_eq!(
+        ask("a").map(names),
+        Ok((vec!["orders".to_owned(), "refunds".to_owned()], None))
+    );
 }
 
 /// What keeps the deployments that does not serve the call, or cannot read what it holds, is said so.

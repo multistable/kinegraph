@@ -100,7 +100,7 @@ pub fn generated() -> Vec<Generated> {
         },
         Generated {
             path: "contracts/schemas/start.v1.json",
-            text: schema::<StartCall>(),
+            text: read_past(&schema::<StartCall>(), &["Start"]),
         },
         Generated {
             path: "contracts/schemas/whoami.v1.json",
@@ -312,7 +312,7 @@ fn written(schema: &Value) -> String {
     format!("{schema:#}\n")
 }
 
-/// Returns the schema `text` with no object that refuses a member that it does not know, whatever type stated it, but in the definitions under `$defs` that `leaves` names: a reader of a record or of a problem reads past such a member (API §1, §9), and so does a reader of what a rehearsal gives (scenario §6), so each of the files says so of every object in it. A file that states a call's body beside its reply leaves the body's definition, since the server refuses a member that the call does not take, and a reply's objects, which a client reads, are read past as every other. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
+/// Returns the schema `text` of a protocol's file with no member stated as refused, whatever type stated it, but in the definitions under `$defs` that `leaves` names: no object refuses a member that it does not know, and no object states a member `false`. A reader of a record or of a problem reads past a member that it does not know (API §1, §9), and so does a reader of what a rehearsal gives (scenario §6) and of the line (command line §3); a protocol changes by adding alone (versions §2), so a member that one case of this build refuses may be one that a later build adds to it. Each of the files says so of every object in it, and this is the one place that says it. A `oneOf` whose cases stated a member `false` is then an `anyOf`, since a value of one case may now pass another, and is judged by the case that it is. A file that states a call's body beside its reply leaves the body's definition, since the server refuses a member that the call does not take (API §1), and a reply's objects, which a client reads, are read past as every other. A body that comes to hold an object of its own names that definition in `leaves` too, or its refusals are taken out with the rest. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
 fn read_past(text: &str, leaves: &[&str]) -> String {
     let Ok(mut schema) = serde_json::from_str::<Value>(text) else {
         return text.to_owned();
@@ -327,6 +327,7 @@ fn read_past(text: &str, leaves: &[&str]) -> String {
                         object.remove(keyword);
                     }
                 }
+                take_members(object);
                 for (keyword, member) in object.iter_mut() {
                     match (keyword.as_str(), member) {
                         ("$defs", Value::Object(definitions)) => objects.extend(
@@ -343,6 +344,22 @@ fn read_past(text: &str, leaves: &[&str]) -> String {
         }
     }
     format!("{schema:#}\n")
+}
+
+/// Takes from `object` each member that it states `false`; where its `oneOf` has a case that stated one, the cases become an `anyOf`, since a value of a case may now pass another.
+fn take_members(object: &mut Map<String, Value>) {
+    let refused = |case: &Value| {
+        (case.get("properties").and_then(Value::as_object))
+            .is_some_and(|members| members.values().any(|member| *member == false))
+    };
+    let any = (object.get("oneOf").and_then(Value::as_array))
+        .is_some_and(|cases| cases.iter().any(refused));
+    if any && let Some(cases) = object.remove("oneOf") {
+        object.insert("anyOf".to_owned(), cases);
+    }
+    if let Some(Value::Object(members)) = object.get_mut("properties") {
+        members.retain(|_, member| *member != false);
+    }
 }
 
 /// Removes from one schema what no published format means.
