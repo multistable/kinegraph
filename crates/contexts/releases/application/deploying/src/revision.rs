@@ -16,7 +16,7 @@ pub enum NotAnswered {
     NotFound,
     /// What keeps the deployments did not serve the call.
     Unavailable,
-    /// What keeps the deployments cannot read back what it holds, or gave back texts that are not the revision that they were kept as: a fault of the server's own.
+    /// What keeps the deployments cannot read back what it holds, or gave back texts that [`Kept::revision`] does not read: a fault of the server's own.
     Unreadable,
 }
 
@@ -24,7 +24,7 @@ pub enum NotAnswered {
 ///
 /// # Errors
 ///
-/// [`NotAnswered::NotFound`] where `kept` keeps no revision of the workflow under the digest; [`NotAnswered::Unreadable`] where the texts that it gives back are not the revision that they were kept as; and [`NotAnswered::Unavailable`] and [`NotAnswered::Unreadable`] as `kept` answers.
+/// [`NotAnswered::NotFound`] where `kept` keeps no revision of the workflow under the digest; [`NotAnswered::Unreadable`] where [`Kept::revision`] does not read the texts that it gives back; and [`NotAnswered::Unavailable`] and [`NotAnswered::Unreadable`] as `kept` answers.
 pub async fn revision(
     kept: &impl KeptDeployments,
     space: &Space,

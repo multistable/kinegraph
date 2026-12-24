@@ -18,7 +18,7 @@ pub enum NotDeployed {
     Refused(Refusal),
     /// What keeps the deployments did not serve the call.
     Unavailable,
-    /// What keeps the deployments cannot read back what it holds, or gave back texts that are not the revision that they were kept as, a live one that a revision stated replaces or one stated by its digest; or a text that the use case wrote of a stated object is not read back by the check's parse: a fault of the server's own.
+    /// What keeps the deployments cannot read back what it holds, or gave back texts that the domain's `deploy` answers as [`Unmade::KeptAstray`], which says which texts those are; or a text that the use case wrote of a stated object is not read back by the check's parse: a fault of the server's own.
     Unreadable,
 }
 
@@ -28,7 +28,7 @@ pub enum NotDeployed {
 ///
 /// # Errors
 ///
-/// [`NotDeployed::Refused`] as the first two stages refuse it; [`NotDeployed::Unavailable`] and [`NotDeployed::Unreadable`] as `kept` answers; and [`NotDeployed::Unreadable`] where texts given back are not the revision that they were kept as, or a text written of a stated object is not read back.
+/// [`NotDeployed::Refused`] as the first two stages refuse it; [`NotDeployed::Unavailable`] and [`NotDeployed::Unreadable`] as `kept` answers; and [`NotDeployed::Unreadable`] where the domain's `deploy` answers [`Unmade::KeptAstray`], or a text written of a stated object is not read back.
 pub async fn deploy(
     kept: &impl KeptDeployments,
     space: &Space,

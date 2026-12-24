@@ -42,7 +42,7 @@ fn naming(name: &str, value: &Value, kinds: &[(&str, &str)]) -> Value {
 /// Returns the revision of `document`, written as `text`, checked beside a lock file of `manifests`.
 #[cfg(test)]
 fn written(text: &str, manifests: &[Value]) -> kinegraph_deployments::Revision {
-    let lock = check::parse(&json!({"lock": 1, "kinds": manifests}).to_string(), None).unwrap();
+    let lock = parsed(&json!({"lock": 1, "kinds": manifests}));
     let lock_file = check::check_lock_file(&lock).unwrap();
     let parsed = check::parse(text, None).unwrap();
     let graph = check::check(&parsed, &lock_file).unwrap();
