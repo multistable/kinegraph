@@ -196,13 +196,10 @@ jobs:
           echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
       - name: Write a bill of materials of the program on each platform
         run: python3 -I packaging/package.py boms --out boms
-      - name: Write the notices of every crate the program links, hold them and the bills to what each platform links, and add the page's
+      - name: Write the notices of every crate the program links, held to what it links, and the page's after them; and hold the bills to what each platform links
         run: |
-          mkdir notices
-          cargo about generate --locked --config packaging/notices/about.toml --manifest-path crates/hosts/kinegraph/Cargo.toml -o notices/THIRD-PARTY-NOTICES packaging/notices/notices.hbs
-          python3 -I packaging/package.py notices-cover --notices notices/THIRD-PARTY-NOTICES --boms boms
-          printf '\n------------------------------------------------------------------------------\nThe web page\n\n' >> notices/THIRD-PARTY-NOTICES
-          cat bundle/licenses.md >> notices/THIRD-PARTY-NOTICES
+          python3 -I packaging/package.py notices --page bundle/licenses.md --out notices/THIRD-PARTY-NOTICES
+          python3 -I packaging/package.py boms-cover --boms boms
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notices
@@ -649,14 +646,7 @@ jobs:
           mapfile -t files < <(python3 -I packaging/package.py pypi-files)
           twine-env/bin/twine check --strict "${files[@]/#/artefacts/}"
       - name: Check that the image of the action that uploads to PyPI is still the one held, by its digest
-        run: |
-          image=$(python3 -I packaging/package.py pypi-action image)
-          held=$(python3 -I packaging/package.py pypi-action digest)
-          found="sha256:$(skopeo inspect --retry-times 3 --raw "docker://$image" | sha256sum | cut -d' ' -f1)"
-          if [ "$found" != "$held" ]; then
-            echo "::error::The image \`$image\` is \`$found\`, and \`packaging/release.toml\` holds \`$held\`: read the action's release before taking the new digest."
-            exit 1
-          fi
+        run: python3 -I packaging/package.py pypi-action check
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ needs.plan.outputs.node }}
@@ -793,13 +783,7 @@ jobs:
           uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" "$RUNNER_TEMP/twine"
           uv pip install --no-config --python "$RUNNER_TEMP/twine" --require-hashes --only-binary :all: -r packaging/pypi/twine.txt
           "$RUNNER_TEMP/twine/bin/twine" check --strict dists/*
-          image=$(python3 -I packaging/package.py pypi-action image)
-          held=$(python3 -I packaging/package.py pypi-action digest)
-          found="sha256:$(skopeo inspect --retry-times 3 --raw "docker://$image" | sha256sum | cut -d' ' -f1)"
-          if [ "$found" != "$held" ]; then
-            echo "::error::The image \`$image\` is \`$found\`, and \`packaging/release.toml\` holds \`$held\`."
-            exit 1
-          fi
+          python3 -I packaging/package.py pypi-action check
       - name: Publish each file to PyPI, with its attestations
         if: env.RELEASE == 'real'
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

@@ -74,13 +74,7 @@ uses: astral-sh/setup-uv@
           uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" "$RUNNER_TEMP/twine"
           uv pip install --no-config --python "$RUNNER_TEMP/twine" --require-hashes --only-binary :all: -r packaging/pypi/twine.txt
           "$RUNNER_TEMP/twine/bin/twine" check --strict dists/*
-          image=$(python3 -I packaging/package.py pypi-action image)
-          held=$(python3 -I packaging/package.py pypi-action digest)
-          found="sha256:$(skopeo inspect --retry-times 3 --raw "docker://$image" | sha256sum | cut -d' ' -f1)"
-          if [ "$found" != "$held" ]; then
-            echo "::error::The image \`$image\` is \`$found\`, and \`packaging/release.toml\` holds \`$held\`."
-            exit 1
-          fi
+          python3 -I packaging/package.py pypi-action check
 == publish-image
 -- 
 uses: actions/checkout@
