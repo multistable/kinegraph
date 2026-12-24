@@ -305,6 +305,9 @@ impl Keeping {
         (key, settled): (&AttemptKey, &Settled),
         now: Instant,
     ) -> Result<NonZeroU64, NotSettled> {
+        if run.ended {
+            return Err(NotSettled::Ended);
+        }
         let Some(row) = run.attempts.get(key) else {
             return Err(NotSettled::Unknown);
         };
@@ -312,7 +315,7 @@ impl Keeping {
         if given && row.handed_out_at.is_none() && !self.has(Fault::AnySettlement) {
             return Err(NotSettled::Unknown);
         }
-        if run.ended || (row.ended && !self.has(Fault::SettledTwice)) {
+        if row.ended && !self.has(Fault::SettledTwice) {
             return Err(NotSettled::Ended);
         }
         let number = self.give(counters, space, run, Occurred::Settled);

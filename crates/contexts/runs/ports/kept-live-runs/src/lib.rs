@@ -48,7 +48,7 @@ pub trait KeptLiveRuns {
     ///
     /// # Errors
     ///
-    /// In this order: [`NotSettled::Unknown`] where the run holds no attempt `key`, a run that the space does not keep among them, or `settled` is a worker's and the attempt was never handed out (worker §3); [`NotSettled::Ended`] where the run, or the attempt, has ended (worker §4); and [`NotSettled::Unavailable`] and [`NotSettled::Unreadable`]. In each, nothing is recorded.
+    /// In this order: [`NotSettled::Ended`] where the run has ended; [`NotSettled::Unknown`] where the run holds no attempt `key`, a run that the space does not keep among them, or `settled` is a worker's and the attempt was never handed out (worker §3); [`NotSettled::Ended`] where the attempt has ended (worker §4); and [`NotSettled::Unavailable`] and [`NotSettled::Unreadable`]. In each, nothing is recorded.
     fn record_settled(
         &self,
         space: &Space,
