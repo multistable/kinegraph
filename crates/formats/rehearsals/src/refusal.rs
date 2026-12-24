@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The refusal of a scenario that does not fit its document (scenario §6): each thing that it finds, by its reason. Nothing is rehearsed.
 //!
-//! Each thing is one of a closed set of thirteen reasons, under the member `reason`; a reason that two items share, a node or a port that the document does not have, is one reason, its `at` telling which. Every reason but `file_refused` and `malformed` carries an `at`, a JSON Pointer into the scenario: the check's findings say where each is, and a malformed scenario's place is its violation's. The types are written, never read here.
+//! Each thing is of one reason, under the member `reason`, of those that this build writes, a set that a later build may add to (versions §2); a reason that two items share, a node or a port that the document does not have, is one reason, its `at` telling which. Every reason but `file_refused` and `malformed` carries an `at`, a JSON Pointer into the scenario: the check's findings say where each is, and a malformed scenario's place is its violation's. The types are written, never read here.
 
 use graphs::Finding;
 use own_members::own_members_only;

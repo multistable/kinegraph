@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The two calls that a client makes of runs, `start` and `read`, against API §1 and §7.1 and starts §1 to §3: what each body and each reply writes, and each body read as a server reads it.
 
-use kinegraph_runs::{Read, ReadReply, Start, StartReply};
+use kinegraph_runs::{Read, ReadReply, Start};
 use serde_json::{Value, json};
 
 use crate::client::values::{self, RUN};
@@ -71,14 +71,12 @@ fn a_start_is_refused_where_a_member_is_not_as_its_page_gives_it() {
     }
 }
 
-/// What `start` answers writes its verdict and the run's id, and is read as a client reads it: past a member that it does not know, and not past a verdict that it does not know.
+/// What `start` answers writes its verdict and the run's id. It is written and never read here: a client reads it by its schema, which takes a member and a verdict that a later build adds.
 ///
-/// Scenario: the reply of each verdict is written and read back; then a reply with a member more, and one whose verdict is `refused`, are read.
+/// Scenario: the reply of each verdict is written.
 ///
 /// Expected behavior:
-/// - the replies write `{"verdict": "started", "run": …}` and `{"verdict": "duplicate", "run": …}`, and each is read back as itself;
-/// - the reply with a member more is read as the reply without it;
-/// - the verdict `refused` is refused.
+/// - the replies write `{"verdict": "started", "run": …}` and `{"verdict": "duplicate", "run": …}`.
 #[test]
 fn a_start_s_reply_writes_its_verdict_and_its_run() {
     let [started, duplicate] = values::start_replies();
@@ -89,19 +87,6 @@ fn a_start_s_reply_writes_its_verdict_and_its_run() {
             json!({"verdict": "started", "run": RUN}),
             json!({"verdict": "duplicate", "run": RUN})
         )
-    );
-    assert_eq!(
-        read::<StartReply>(&written(&started)),
-        Some(started.clone())
-    );
-    assert_eq!(read::<StartReply>(&written(&duplicate)), Some(duplicate));
-    assert_eq!(
-        read::<StartReply>(&json!({"verdict": "started", "run": RUN, "later": 1})),
-        Some(started)
-    );
-    assert_eq!(
-        read::<StartReply>(&json!({"verdict": "refused", "run": RUN})),
-        None
     );
 }
 

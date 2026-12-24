@@ -197,6 +197,31 @@ fn an_instant_moved_past_the_last_that_can_be_written_is_the_last() {
     assert_eq!(day_before.later_by(Duration::from_hours(24)), end);
 }
 
+/// An instant counts the whole milliseconds since the Unix epoch, as a UUID of version 7 counts its time, and 0 before the epoch, which such a UUID cannot count.
+///
+/// Scenario: the epoch, `1970-01-01T00:00:00Z`; a millisecond and 999,999 nanoseconds after it; an instant of 2026; the last instant that can be written; a nanosecond before the epoch; and the first instant of the year 0.
+///
+/// Expected behavior:
+/// - the epoch is 0, the next is 1, its part of a millisecond left out, and the instant of 2026 and the last are their whole milliseconds since the epoch;
+/// - the two before the epoch are 0.
+#[test]
+fn an_instant_counts_its_whole_milliseconds_since_the_unix_epoch_and_0_before_it() {
+    let milliseconds = [
+        "1970-01-01T00:00:00Z",
+        "1970-01-01T00:00:00.001999999Z",
+        "2026-12-22T09:30:00.25Z",
+        "9999-12-31T23:59:59.999999999Z",
+        "1969-12-31T23:59:59.999999999Z",
+        "0000-01-01T00:00:00Z",
+    ]
+    .map(|text| text.parse::<Instant>().unwrap().unix_milliseconds());
+
+    assert_eq!(
+        milliseconds,
+        [0, 1, 1_797_931_800_250, 253_402_300_799_999, 0, 0]
+    );
+}
+
 /// Seconds are taken as a duration to the nearest nanosecond, to the even one of two that are equally near, and more seconds than a duration holds are the longest duration, which from any instant reaches past the last (types §2.6).
 ///
 /// Scenario: 1.5 seconds; 1/1024 and 3/1024 of a second, which are 976562.5 and 2929687.5 nanoseconds exactly; 0, -0 and the smallest double above 0; the largest double below 2^64; 2^64 seconds, 1e30 seconds and seconds without end, each more than a duration holds; and -1 second, the largest double below 0, the largest of those that are not subnormal, seconds without end below 0 and what is no number.

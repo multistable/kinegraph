@@ -18,7 +18,7 @@ use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
 use serde_json::{Map, Value, json};
 
-use crate::line::opened;
+use crate::open::opened;
 use crate::{
     Described, LeafDescription, Line, Listing, Migrated, NoneFailed, Problem, Program, Reasons,
     Version,
@@ -41,78 +41,39 @@ impl Generated {
     }
 }
 
-/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example.
+/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, in the order of their paths, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example. Each file of `replies`, which holds what a server or the program writes, a reply, a line or an event, is written opened. The others are written as their types give them: the files that an author keeps, and the schema of the worker's calls, the replies to the worker's three calls among them.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
-    vec![
-        Generated {
-            path: "contracts/schemas/describe.v1.json",
-            text: schema::<Program>(),
-        },
-        Generated {
-            path: "contracts/schemas/doctor.v1.json",
-            text: schema::<NoneFailed>(),
-        },
-        Generated {
-            path: "contracts/schemas/document.v1.json",
-            text: schema::<Document>(),
-        },
-        Generated {
-            path: "contracts/schemas/manifest.v1.json",
-            text: schema::<Manifest>(),
-        },
-        Generated {
-            path: "contracts/schemas/leaf.v1.json",
-            text: schema::<LeafParts>(),
-        },
-        Generated {
-            path: "contracts/schemas/line.v1.json",
-            text: opened(&read_past(&schema::<Line>(), &[])),
-        },
-        Generated {
-            path: "contracts/schemas/lock.v1.json",
-            text: schema::<LockFile>(),
-        },
-        Generated {
-            path: "contracts/schemas/problem.v1.json",
-            text: read_past(&schema::<Problem>(), &[]),
-        },
-        Generated {
-            path: "contracts/schemas/reasons.v1.json",
-            text: schema::<Reasons>(),
-        },
-        Generated {
-            path: "contracts/schemas/read.v1.json",
-            text: read_past(&schema::<ReadCall>(), &["Read"]),
-        },
-        Generated {
-            path: "contracts/schemas/record.v1.json",
-            text: read_past(&schema::<RecordParts>(), &[]),
-        },
-        Generated {
-            path: "contracts/schemas/rehearsal.v1.json",
-            text: read_past(&schema::<Rehearsal>(), &[]),
-        },
-        Generated {
-            path: "contracts/schemas/results.v1.json",
-            text: schema::<Results>(),
-        },
-        Generated {
-            path: "contracts/schemas/scenario.v1.json",
-            text: written(&scenario_schema()),
-        },
-        Generated {
-            path: "contracts/schemas/start.v1.json",
-            text: read_past(&schema::<StartCall>(), &["Start"]),
-        },
-        Generated {
-            path: "contracts/schemas/whoami.v1.json",
-            text: schema::<Whoami>(),
-        },
-        Generated {
-            path: "contracts/schemas/worker.v1.json",
-            text: schema::<WorkerCalls>(),
-        },
+    let opened = replies().into_iter().map(|reply| Generated {
+        path: reply.path,
+        text: opened(&reply.schema, reply.sent),
+    });
+    let mut files: Vec<Generated> = opened
+        .chain([
+            Generated {
+                path: "contracts/schemas/document.v1.json",
+                text: schema::<Document>(),
+            },
+            Generated {
+                path: "contracts/schemas/manifest.v1.json",
+                text: schema::<Manifest>(),
+            },
+            Generated {
+                path: "contracts/schemas/lock.v1.json",
+                text: schema::<LockFile>(),
+            },
+            Generated {
+                path: "contracts/schemas/scenario.v1.json",
+                text: written(&scenario_schema()),
+            },
+            Generated {
+                path: "contracts/schemas/worker.v1.json",
+                text: schema::<WorkerCalls>(),
+            },
+        ])
+        .collect();
+    files.sort_by_key(|file| file.path);
+    files.extend([
         Generated {
             path: "contracts/reasons.json",
             text: format!("{:#}\n", json!(Reasons::all())),
@@ -121,6 +82,76 @@ pub fn generated() -> Vec<Generated> {
             path: "contracts/rules.json",
             text: format!("{:#}\n", rules()),
         },
+    ]);
+    files
+}
+
+/// The schema of a reply, a line or an event, as its types give it, before it is opened.
+pub(crate) struct Reply {
+    /// Where its file stands, from the repository's root.
+    pub(crate) path: &'static str,
+    /// The schema that its types give, with what no object refuses taken out where its file is a protocol's.
+    pub(crate) schema: String,
+    /// The definitions of what a client sends, beside the reply in its file, which stay as they are.
+    pub(crate) sent: &'static [&'static str],
+}
+
+/// Returns the schema of each reply, line and event that a file states, before it is opened: each holds what a server or the program writes, which a later build may add a word to (versions §2).
+pub(crate) fn replies() -> Vec<Reply> {
+    let reply = |path, schema, sent| Reply { path, schema, sent };
+    vec![
+        reply(
+            "contracts/schemas/describe.v1.json",
+            schema::<Program>(),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/doctor.v1.json",
+            schema::<NoneFailed>(),
+            &[],
+        ),
+        reply("contracts/schemas/leaf.v1.json", schema::<LeafParts>(), &[]),
+        reply(
+            "contracts/schemas/line.v1.json",
+            read_past(&schema::<Line>(), &[]),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/problem.v1.json",
+            read_past(&schema::<Problem>(), &[]),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/reasons.v1.json",
+            schema::<Reasons>(),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/read.v1.json",
+            read_past(&schema::<ReadCall>(), &["Read"]),
+            &["Read"],
+        ),
+        reply(
+            "contracts/schemas/record.v1.json",
+            read_past(&schema::<RecordParts>(), &[]),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/rehearsal.v1.json",
+            read_past(&schema::<Rehearsal>(), &[]),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/results.v1.json",
+            schema::<Results>(),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/start.v1.json",
+            read_past(&schema::<StartCall>(), &["Start"]),
+            &["Start"],
+        ),
+        reply("contracts/schemas/whoami.v1.json", schema::<Whoami>(), &[]),
     ]
 }
 

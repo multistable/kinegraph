@@ -7,15 +7,12 @@ use kinegraph_graphs::bounds::{
 };
 use kinegraph_graphs::{Exhausted, Join, OnError};
 
-use crate::pages::{between, number, row, section};
-
-/// The page of documents.
-const PAGE: &str = include_str!("../../../../../docs/spec/document.md");
+use crate::pages::{DOCUMENT, between, number, row, section};
 
 /// Returns the cell of the column "Left out" of document §2's table of `retry`, in the row of `field`, read inside document §2 as [`row`] reads it; none where the section, the table or the row is not there.
 fn left_out(field: &str) -> Option<String> {
     let cells = row(
-        PAGE,
+        DOCUMENT,
         "## 2. Nodes",
         "| Field | What it holds | Left out |",
         field,
@@ -25,7 +22,12 @@ fn left_out(field: &str) -> Option<String> {
 
 /// Returns the word in backticks that ends the cell "What it holds" of document §2's table of a node's fields, in the row of `field`, read inside document §2 as [`row`] reads it, after "Left out" and ", it is"; none where the section, the table, the row or the words are not there, or where anything follows the word.
 fn node_left_out(field: &str) -> Option<String> {
-    let cells = row(PAGE, "## 2. Nodes", "| Field | What it holds | |", field)?;
+    let cells = row(
+        DOCUMENT,
+        "## 2. Nodes",
+        "| Field | What it holds | |",
+        field,
+    )?;
     let holds = cells.get(2)?;
     let left_out = holds.get(holds.find("Left out")?..)?;
     let said = left_out.get(left_out.find(", it is ")? + ", it is ".len()..)?;
@@ -37,7 +39,7 @@ fn node_left_out(field: &str) -> Option<String> {
 fn timeout_left_out() -> Option<String> {
     let opening = "`timeout_seconds` is an integer of seconds from 1 to 4,294,967,295, and is ";
     let closing = " where the node and its manifest both leave it out";
-    section(PAGE, "## 2. Nodes")
+    section(DOCUMENT, "## 2. Nodes")
         .and_then(|nodes| between(nodes, opening, closing))
         .and_then(number)
 }

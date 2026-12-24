@@ -184,6 +184,6 @@ pub(super) fn numbered(
 }
 
 /// Returns `number` as SQLite keeps a whole number, or [`NotRead::Unavailable`] where it is past 2⁶³ − 1, which SQLite's whole numbers do not reach.
-fn whole(number: NonZeroU64) -> Result<i64, NotRead> {
+pub(crate) fn whole(number: NonZeroU64) -> Result<i64, NotRead> {
     i64::try_from(number.get()).map_err(|_| NotRead::Unavailable)
 }

@@ -2,7 +2,7 @@
 //! What the database holds and the adapter cannot read back as it was kept is answered as unreadable, and never panics the adapter: a row that this adapter could not have written, as another tool may write one, a table or a column that is gone, a damaged page, and a file that is no database.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use at_once::at_once;
 use kept_runs::{KeptRuns, NotKept, NotRead};
@@ -16,7 +16,7 @@ use crate::shared::PATIENT;
 
 /// What one call answered, written so that the answers of every call compare as one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Answer {
+pub(crate) enum Answer {
     /// It answered: with a value, with the run that a key names, or that no run is kept or that it ended.
     Answered,
     /// It answered that it is unavailable.
@@ -26,7 +26,7 @@ enum Answer {
 }
 
 /// Returns how `answer` reads: [`Answer::Answered`], [`Answer::Unavailable`] or [`Answer::Unreadable`].
-fn answered<T, E: Into<Answer>>(answer: Option<Result<T, E>>) -> Answer {
+pub(crate) fn answered<T, E: Into<Answer>>(answer: Option<Result<T, E>>) -> Answer {
     match answer.unwrap() {
         Ok(_) => Answer::Answered,
         Err(error) => error.into(),
@@ -38,6 +38,61 @@ impl From<NotRead> for Answer {
         match not_read {
             NotRead::Unavailable => Self::Unavailable,
             NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
+impl From<kept_live_runs::NotRead> for Answer {
+    fn from(refusal: kept_live_runs::NotRead) -> Self {
+        match refusal {
+            kept_live_runs::NotRead::Unavailable => Self::Unavailable,
+            kept_live_runs::NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
+impl From<kept_live_runs::NotStepped> for Answer {
+    fn from(refusal: kept_live_runs::NotStepped) -> Self {
+        match refusal {
+            kept_live_runs::NotStepped::Unavailable => Self::Unavailable,
+            kept_live_runs::NotStepped::Unreadable => Self::Unreadable,
+            kept_live_runs::NotStepped::Ended
+            | kept_live_runs::NotStepped::NotNext
+            | kept_live_runs::NotStepped::Moved => Self::Answered,
+        }
+    }
+}
+
+impl From<kept_live_runs::NotHandedOut> for Answer {
+    fn from(refusal: kept_live_runs::NotHandedOut) -> Self {
+        match refusal {
+            kept_live_runs::NotHandedOut::Unavailable => Self::Unavailable,
+            kept_live_runs::NotHandedOut::Unreadable => Self::Unreadable,
+            kept_live_runs::NotHandedOut::Ended
+            | kept_live_runs::NotHandedOut::NotWaiting
+            | kept_live_runs::NotHandedOut::Moved => Self::Answered,
+        }
+    }
+}
+
+impl From<kept_live_runs::NotSettled> for Answer {
+    fn from(refusal: kept_live_runs::NotSettled) -> Self {
+        match refusal {
+            kept_live_runs::NotSettled::Unavailable => Self::Unavailable,
+            kept_live_runs::NotSettled::Unreadable => Self::Unreadable,
+            kept_live_runs::NotSettled::Unknown | kept_live_runs::NotSettled::Ended => {
+                Self::Answered
+            }
+        }
+    }
+}
+
+impl From<kept_live_runs::NotFired> for Answer {
+    fn from(refusal: kept_live_runs::NotFired) -> Self {
+        match refusal {
+            kept_live_runs::NotFired::Unavailable => Self::Unavailable,
+            kept_live_runs::NotFired::Unreadable => Self::Unreadable,
+            kept_live_runs::NotFired::Ended | kept_live_runs::NotFired::NotSet => Self::Answered,
         }
     }
 }
@@ -238,14 +293,19 @@ fn each_call_over_a_damaged_page_is_unreadable() {
 #[test]
 fn each_call_over_a_file_that_is_no_database_is_unreadable() {
     let (tables, path) = with_a("no-database");
-    connection(&path, PATIENT)
+    made_no_database(&path);
+
+    assert_eq!(answers(&tables), [Answer::Unreadable; 4]);
+}
+
+/// Makes the database at `path` a file that is no database, while an adapter holds it open: another connection moves the write-ahead log into the file and empties it, so that the adapter reads the file itself, and the file's first 100 bytes, its header, are overwritten with 0.
+pub(crate) fn made_no_database(path: &Path) {
+    connection(path, PATIENT)
         .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
         .unwrap();
-    let mut file = fs::read(&path).unwrap();
+    let mut file = fs::read(path).unwrap();
     for byte in file.iter_mut().take(100) {
         *byte = 0;
     }
-    fs::write(&path, file).unwrap();
-
-    assert_eq!(answers(&tables), [Answer::Unreadable; 4]);
+    fs::write(path, file).unwrap();
 }

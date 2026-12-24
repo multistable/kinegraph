@@ -9,6 +9,13 @@ class Model(BaseModel):
 
     It gives the one writer of every such model, `written`. A number that is not finite is refused
     where a model is made, and again where it is written, since JSON writes none.
+
+    Of a model whose schema takes a later word, as those of `describe` and of a problem do, a word
+    of a set that a later build may add to reads as text, and equals this build's member of the
+    set by `==` (versions §2). A case of a sum that is not in form reads as the sum's later case,
+    as a model does not hold a later case's tag to be none of this build's: the schema is what
+    refuses it. The others, of the worker's calls and of a manifest, whose schemas take no later
+    word, read the words of this build alone.
     """
 
     model_config = ConfigDict(allow_inf_nan=False)

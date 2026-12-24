@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The error types that the engine makes (errors §3): one closed set, with what the rule for retries may do after each, which of them a failure may name, and which a failure that the engine made of an attempt may name; and of which kinds an attempt at a node's work can fail with an error type ([`FailsAnAttempt`], errors §5).
+//! The error types that the engine makes (errors §3): the set that this build makes, to which a later build may add one (API §9), with what the rule for retries may do after each, which of them a failure may name, and which a failure that the engine made of an attempt may name; and of which kinds an attempt at a node's work can fail with an error type ([`FailsAnAttempt`], errors §5).
 //!
 //! One list makes the set, [`EngineErrorType::ALL`] and each case's word, so that none of them holds a case that another lacks. Each case is written as its page writes it, by [`Display`](fmt::Display) and [`EngineErrorType::error_type`], and read back only from that word, by [`EngineErrorType::of`]: neither goes through a serializer, and nothing here reads or writes the set as JSON. A kind's own error type is none of them: it stays an open [`ErrorType`], and `of` tells the two apart.
 
@@ -7,7 +7,7 @@ use std::fmt;
 
 use crate::ErrorType;
 
-/// Makes the closed set from one list of its cases, each with its doc line and its word: the enum, [`EngineErrorType::ALL`] in the list's order, and the word of each case.
+/// Makes the set from one list of its cases, each with its doc line and its word: the enum, [`EngineErrorType::ALL`] in the list's order, and the word of each case.
 macro_rules! engine_error_types {
     ($($(#[$doc:meta])* $case:ident = $word:literal,)*) => {
         /// An error type that the engine, a runner, a worker's library, the library of a mounted process or a provider makes, as the four tables of errors §3 name them.

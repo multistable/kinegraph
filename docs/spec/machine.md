@@ -234,7 +234,7 @@ These add to the words of the pages that this one builds on.
 |---|---|
 | **step**, of the machine | one call of the machine: one occurrence taken in, and everything that it makes ready fired |
 | **turn** | one piece of a process's work: the state and one event go in, and the state, emissions, timers, and the jobs and the approvals that it asks for come out |
-| **event**, of a process | what one turn takes: the process's start, a message of its own, one of its timers, or the end of a job or of an approval that it asked for |
+| **event**, of a process | what one turn takes (§5.4) |
 | **asked**, of a job or an approval | one that a turn of a process asked for (§5.11). The command `ask` opens every approval, an approval node's too, and the record's field `asked` holds what every approval asks a person: its title and its context, and a question's `answer_schema` (record §2.2, §2.7) |
 | **reached**, of a firing | its phase together with what that phase holds: the ports that a firing which succeeded made active, and the error of one that failed (§7). The phase is the name alone |
 

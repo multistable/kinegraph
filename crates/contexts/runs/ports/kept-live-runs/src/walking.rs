@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the suite runs, and how it makes each write as a runner makes it: the graphs of the runners' fixture and of its own document, the settlements that it records, and each run walked by the machine's own steps from the record that its start wrote.
+//! What the suite runs, and how it makes each write as a runner makes it: the graphs of the runners' fixture and of its own document, the settlements that it records, and each run walked by the machine's own steps from the record that its start wrote. The crate gives it beside [`suite`](crate::suite), so that an adapter's own tests walk their runs as the suite does.
 
 use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
@@ -40,37 +40,38 @@ const BOTH: &str = r#"{
 /// The instant from which the suite counts its own: each clause starts a day after the one before it.
 const FIRST: &str = "2026-12-23T09:00:00Z";
 
-/// What the suite runs: three graphs, the events that start them, and the settlements that it records.
-pub(super) struct Made {
+/// The suite's kit: what it runs and records, three graphs with the events that start them, the settlements that it records, and the worker that it hands attempts out to.
+pub struct Kit {
     /// The thin workflow of the runners' fixture, which an order of 500 cents takes to one refund.
-    pub(super) thin: Walked,
+    pub thin: Walked,
     /// Two waits, of 60 and 30 seconds, after a start.
-    pub(super) two_waits: Walked,
+    pub two_waits: Walked,
     /// The suite's own document: two refunds and a wait at once.
-    pub(super) both: Walked,
+    pub both: Walked,
     /// A worker's refund that succeeded, as the fixture's case `thin_big` settles its first attempt.
-    pub(super) refunded: Settled,
+    pub refunded: Settled,
     /// A worker's refund that failed as `shop.busy`, retryable, as the fixture's case `thin_retried` settles its first attempt.
-    pub(super) busy: Settled,
+    pub busy: Settled,
     /// The engine's failure of an attempt that no worker was handed in its `timeout_seconds`, `attempt.no_worker`.
-    pub(super) no_worker: Settled,
+    pub no_worker: Settled,
     /// The worker that the suite hands an attempt out to, where it hands one out to a worker.
-    pub(super) worker: Worker,
+    pub worker: Worker,
     /// The instant from which the suite counts.
     first: Instant,
 }
 
 /// A graph that the suite walks, with the event that starts each of its runs.
-pub(super) struct Walked {
+pub struct Walked {
     /// The checked graph.
     graph: Graph,
     /// The event of its one trigger.
     event: Value,
 }
 
-impl Made {
+impl Kit {
     /// Returns what the suite runs, or none where a text of its own, or of the fixture, is not what it is to be.
-    pub(super) fn new() -> Option<Self> {
+    #[must_use]
+    pub fn new() -> Option<Self> {
         let cases = runner::cases();
         let case = |name: &str| cases.iter().find(|case| case.name == name);
         let (thin_big, two_waits) = (case("thin_big")?, case("two_waits")?);
@@ -113,7 +114,8 @@ impl Made {
     }
 
     /// Returns the instant `seconds` after the start of the clause's day `day`.
-    pub(super) fn at(&self, day: u64, seconds: u64) -> Instant {
+    #[must_use]
+    pub fn at(&self, day: u64, seconds: u64) -> Instant {
         self.first
             .later_by(Duration::from_secs(day * 86_400 + seconds))
     }
@@ -121,13 +123,13 @@ impl Made {
 
 /// A run as the suite walks it, as a runner would: what its store was asked to record, the occurrences that were taken, the machine's state after the last step, and the record of the last write that the store kept.
 #[derive(Clone)]
-pub(super) struct Walk<'a> {
+pub struct Walk<'a> {
     /// The graph that it runs.
     graph: &'a Graph,
     /// Its space.
-    pub(super) space: Space,
+    pub space: Space,
     /// Its id.
-    pub(super) run: RunId,
+    pub run: RunId,
     /// What the runner saw of its start.
     seen: Seen,
     /// The start that kept it.
@@ -135,7 +137,7 @@ pub(super) struct Walk<'a> {
     /// The machine's state after the last step, none before the first.
     state: Option<State>,
     /// The record that the store holds.
-    pub(super) record: Record,
+    pub record: Record,
     /// Each occurrence that was recorded, in the order of their numbers, the start's `started` first.
     recorded: Vec<Recorded>,
     /// How many were taken.
@@ -147,7 +149,7 @@ pub(super) struct Walk<'a> {
 }
 
 /// A step that the suite made and has not yet seen kept: the state and the record after it, and the commands that it asked for.
-pub(super) struct Stepped {
+pub struct Stepped {
     /// The state after it.
     state: State,
     /// The record after it.
@@ -158,7 +160,8 @@ pub(super) struct Stepped {
 
 impl<'a> Walk<'a> {
     /// Returns the run `run` of `walked`'s graph in `space`, started at `at`, with the record that its start writes; none where the machine does not start it.
-    pub(super) fn start(walked: &'a Walked, space: &Space, run: &str, at: Instant) -> Option<Self> {
+    #[must_use]
+    pub fn start(walked: &'a Walked, space: &Space, run: &str, at: Instant) -> Option<Self> {
         let graph = &walked.graph;
         let run = RunId(run.to_owned());
         let started = judge_start(
@@ -204,12 +207,13 @@ impl<'a> Walk<'a> {
     }
 
     /// Returns the start that keeps the run.
-    pub(super) const fn kept_start(&self) -> &KeptStart {
+    #[must_use]
+    pub const fn kept_start(&self) -> &KeptStart {
         &self.start
     }
 
     /// Notes that the store recorded `occurrence` for the run at `at`, as its next.
-    pub(super) fn recorded(&mut self, occurrence: Occurrence, at: Instant) {
+    pub fn recorded(&mut self, occurrence: Occurrence, at: Instant) {
         let number =
             (self.recorded.last()).map_or(NonZeroU64::MIN, |last| last.number.saturating_add(1));
         self.recorded.push(Recorded {
@@ -220,7 +224,8 @@ impl<'a> Walk<'a> {
     }
 
     /// Returns the step that takes the next occurrence, at the instant at which it was recorded, with what it writes; none where none is recorded or the machine does not take it.
-    pub(super) fn next_step(&self) -> Option<(StepWrite, Stepped)> {
+    #[must_use]
+    pub fn next_step(&self) -> Option<(StepWrite, Stepped)> {
         let next =
             (self.recorded.iter()).find(|recorded| recorded.number.get() == self.taken + 1)?;
         let step = apply(
@@ -249,7 +254,7 @@ impl<'a> Walk<'a> {
     }
 
     /// Notes that the store kept `stepped`.
-    pub(super) fn stepped(&mut self, stepped: Stepped) {
+    pub fn stepped(&mut self, stepped: Stepped) {
         for command in &stepped.commands {
             match command {
                 Command::Run(attempt) => self.attempts.push(attempt.clone()),
@@ -263,7 +268,8 @@ impl<'a> Walk<'a> {
     }
 
     /// Returns the hand-out of the attempt that the step asked for at `node`, at `at`, to `worker` where one is handed it, with the record after it; none where the run has no such attempt or the machine's record does not change.
-    pub(super) fn hand_out(
+    #[must_use]
+    pub fn hand_out(
         &self,
         node: &str,
         worker: Option<&Worker>,
@@ -274,14 +280,16 @@ impl<'a> Walk<'a> {
     }
 
     /// Returns the step that takes the next occurrence made from the record above the run's, to the record above the one that the step gives: each number, and each part's `changed`, one greater.
-    pub(super) fn raised_step(&self) -> Option<StepWrite> {
+    #[must_use]
+    pub fn raised_step(&self) -> Option<StepWrite> {
         let (step, stepped) = self.next_step()?;
         let (before, after) = (raised(&self.record)?, raised(&stepped.record)?);
         StepWrite::new(step.taken(), &stepped.commands, &before, &after)
     }
 
     /// Returns the hand-out of the attempt that the step asked for at `node`, at `at`, to `worker` where one is handed it, made from the record above the run's: its number, and each part's `changed`, one greater.
-    pub(super) fn raised_hand_out(
+    #[must_use]
+    pub fn raised_hand_out(
         &self,
         node: &str,
         worker: Option<&Worker>,
@@ -292,17 +300,19 @@ impl<'a> Walk<'a> {
     }
 
     /// Notes that the store kept a hand-out, whose record is `record`.
-    pub(super) fn handed_out(&mut self, record: Record) {
+    pub fn handed_out(&mut self, record: Record) {
         self.record = record;
     }
 
     /// Returns the newest attempt that a step asked for at `node`.
-    pub(super) fn attempt(&self, node: &str) -> Option<&Attempt> {
+    #[must_use]
+    pub fn attempt(&self, node: &str) -> Option<&Attempt> {
         (self.attempts.iter()).rfind(|attempt| attempt.node.0 == node)
     }
 
     /// Returns the key of the timer of the wait `node`, as the machine makes it.
-    pub(super) fn timer(&self, node: &str) -> TimerKey {
+    #[must_use]
+    pub fn timer(&self, node: &str) -> TimerKey {
         let node = Name(node.to_owned());
         timer_key(
             &self.run,
@@ -314,7 +324,8 @@ impl<'a> Walk<'a> {
     }
 
     /// Returns the timer `key` as the store keeps it, at its instant.
-    pub(super) fn kept_timer(&self, key: &TimerKey) -> Option<KeptTimer> {
+    #[must_use]
+    pub fn kept_timer(&self, key: &TimerKey) -> Option<KeptTimer> {
         let (_, at) = (self.timers.iter()).find(|(set, _)| set == key)?;
         Some(KeptTimer {
             space: self.space.clone(),
@@ -325,7 +336,8 @@ impl<'a> Walk<'a> {
     }
 
     /// Returns the run as `live` answers it while it is live.
-    pub(super) fn live(&self) -> LiveRun {
+    #[must_use]
+    pub fn live(&self) -> LiveRun {
         LiveRun {
             space: self.space.clone(),
             run: self.run.clone(),
@@ -335,7 +347,8 @@ impl<'a> Walk<'a> {
     }
 
     /// Returns the run's occurrences as the store holds them while the run is live.
-    pub(super) fn occurrences(&self) -> Occurrences {
+    #[must_use]
+    pub fn occurrences(&self) -> Occurrences {
         Occurrences {
             taken: NonZeroU64::new(self.taken),
             recorded: self.recorded.clone(),
@@ -343,7 +356,8 @@ impl<'a> Walk<'a> {
     }
 
     /// Returns the record as `KeptRuns::parts` gives it whole: its parts in the order of [`PartText::order`].
-    pub(super) fn parts(&self) -> kept_runs::KeptParts {
+    #[must_use]
+    pub fn parts(&self) -> kept_runs::KeptParts {
         let mut parts = self.record.parts();
         parts.sort_by(|one, other| one.order().cmp(&other.order()));
         kept_runs::KeptParts {
@@ -353,7 +367,8 @@ impl<'a> Walk<'a> {
     }
 
     /// Returns the attempt at `node` as the store keeps it, handed out at `handed_out_at`, ended or not as `stands` says, with its text where the run is live.
-    pub(super) fn kept_attempt(
+    #[must_use]
+    pub fn kept_attempt(
         &self,
         node: &str,
         handed_out_at: Option<Instant>,
@@ -374,7 +389,8 @@ impl<'a> Walk<'a> {
     }
 
     /// Returns a write of the record past the one that the store holds: the run's own fields again, changed at the next number.
-    pub(super) fn past(&self) -> Option<RecordWrite> {
+    #[must_use]
+    pub fn past(&self) -> Option<RecordWrite> {
         let number = self.record.number.checked_add(1)?;
         let run: Vec<PartText> = (self.record.parts().into_iter())
             .filter(|part| part.kind == runs::record::PartKind::RUN)
@@ -393,7 +409,7 @@ impl<'a> Walk<'a> {
 
 /// How far an attempt has ended, as the store keeps it.
 #[derive(Clone, Copy)]
-pub(super) enum AttemptStands {
+pub enum AttemptStands {
     /// It is open.
     Open,
     /// It has ended, and its run is live.
@@ -402,8 +418,9 @@ pub(super) enum AttemptStands {
     RunEnded,
 }
 
-/// Returns a step that takes `taken` in place of the occurrence that `step` takes, with its writes and its record's.
-pub(super) fn taking(step: &StepWrite, taken: u64) -> Option<StepWrite> {
+/// Returns a step that takes `taken` in place of the occurrence that `step` takes, with its writes and its record's: the suite's alone, so that the walk gives no adapter a step whose `taken` nothing checked.
+#[must_use]
+pub(crate) fn taking(step: &StepWrite, taken: u64) -> Option<StepWrite> {
     Some(step.taking(NonZeroU64::new(taken)?))
 }
 
@@ -422,11 +439,13 @@ fn raised(record: &Record) -> Option<Record> {
 }
 
 /// Returns an attempt's key that no step of the suite asks for.
-pub(super) fn unknown_attempt() -> AttemptKey {
+#[must_use]
+pub fn unknown_attempt() -> AttemptKey {
     AttemptKey("never-asked-for".to_owned())
 }
 
 /// Returns a timer's key that no step of the suite sets.
-pub(super) fn unknown_timer() -> TimerKey {
+#[must_use]
+pub fn unknown_timer() -> TimerKey {
     TimerKey("never-set".to_owned())
 }

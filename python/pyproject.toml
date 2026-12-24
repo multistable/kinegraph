@@ -193,8 +193,10 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
 # `Optional`, whose `X | None` would not run in the generic's brackets (UP045).
 "kinegraph/src/kinegraph/graphs/manifest.py" = ["E501", "D101", "UP045"]
 # A sentence of the schema is written on one line (E501), and a root model's description on its
-# `root` (D101).
-"kinegraph/src/kinegraph/problem.py" = ["E501", "D101"]
+# `root` (D101). A set's later word is written beside a constant of the same sum, whose `Literal`
+# is then redundant with `str` (PYI051): it is the generator's own spelling, which the check of
+# the models holds them to.
+"kinegraph/src/kinegraph/problem.py" = ["E501", "D101", "PYI051"]
 "**/tests/**" = [
     # A test states what it expects with `assert`.
     "S101",
