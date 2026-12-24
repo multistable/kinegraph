@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The version of a format or of a protocol, which a value of it states in a field of its own (versions §1).
+//! The version of a file's format or of a protocol, which a value of it states in a field of its own (versions §1).
 //!
-//! A reader refuses a version that it does not know, so the version is one fixed value and not any number: version 1, whose number is stated here once. [`One`] reads the number `1`, and `1.0` as the same value (types §2.6), and refuses every other value: another number, a text, a boolean, null, a list and an object.
+//! A reader refuses a version that it does not know, so the version of a file's format or of a protocol is one fixed value and not any number: version 1, whose number is stated here once. [`One`] reads the number `1`, and `1.0` as the same value (types §2.6), and refuses every other value: another number, a text, a boolean, null, a list and an object. The line's `format_version` is stated and read apart, in its plain spelling alone (command line §3).
 //!
 //! A protocol is spoken: this build speaks the version 1 of each of its protocols, and what [`Unspoken`] says that it speaks is written from that number (versions §2). [`StatedProtocol::of`] reads the member `protocol` of an object alone, and tells three cases apart: it states the version 1, it states another whole number, or it states none.
 
@@ -12,10 +12,10 @@ use serde::de::{Error as _, Unexpected};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Number, Value};
 
-/// The number 1, of the version 1 of a format or of a protocol.
+/// The number 1, of the version 1 of a file's format or of a protocol.
 const ONE: u8 = 1;
 
-/// The version `1` of a format or of a protocol, which is written as the number `1`.
+/// The version `1` of a file's format or of a protocol, which is written as the number `1`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct One;
 

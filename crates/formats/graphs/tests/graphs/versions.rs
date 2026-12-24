@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The version of a format or of a protocol, against versions §1 and types §2.6: what [`One`] reads, and the three cases that [`StatedProtocol`] tells apart in an object.
+//! The version of a file's format or of a protocol, against versions §1 and types §2.6: what [`One`] reads, and the three cases that [`StatedProtocol`] tells apart in an object.
 
 use kinegraph_graphs::{One, StatedProtocol, Unspoken};
 use serde_json::{Value, json};
