@@ -3,11 +3,11 @@
 
 use graphs::{Name, WorkflowName};
 use kinegraph_machine::{Seen, Step, attempt_key, record_after, record_handed_out};
-use runs::record::{Attempt, Firing, Open, Record, Worker};
+use runs::record::{Attempt, Firing, Open, Record};
 use runs::{AttemptKey, Instant, Occurrence, State, Tag};
 
 use crate::laws::cases::{Case, steps};
-use crate::record::at_start;
+use crate::record::{at_start, worker};
 
 /// One write of a generated run's record after a step: the occurrence and its instant, the state before the step and the step, the record before it, after the hand-outs of the step before or as the start wrote it, the record after it, and the record after each hand-out that follows it, in order.
 pub(super) struct Write<'c> {
@@ -81,10 +81,7 @@ pub(super) fn writes(case: &Case) -> Vec<Write<'_>> {
 
 /// Returns the record after each hand-out of an attempt that waits in `record`, newest at its job, neither handed out nor ended, each worked out from the one before it: first each such attempt is offered at `at`, one job after another in the order of the run's open jobs, and the crate refuses those that are not yet ready, giving back the record as it stood; then each attempt that still waits is handed out at its own `ready_at`, in the order of those instants, as a runner hands out an attempt once it is ready and before a worker settles it (local §4).
 fn hand_outs(record: &Record, at: Instant) -> Vec<Record> {
-    let worker = Worker {
-        name: "w1".to_owned(),
-        build: "b1".to_owned(),
-    };
+    let worker = worker();
     let mut handed: Vec<Record> = Vec::new();
     for (attempt, _) in waiting(record) {
         let last = handed.last().unwrap_or(record);
