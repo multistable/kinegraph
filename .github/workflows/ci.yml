@@ -362,7 +362,9 @@ jobs:
 
   # What the program says of itself, from each place that a person meets it: the
   # program, the command that the wheel installs, the pod that the chart starts, and
-  # the page that this pod serves. The job fails unless the four are the same bytes.
+  # the page that this pod serves. The job fails unless the program and the wheel
+  # print the same line, the pod answers that line's `program` byte for byte, and the
+  # page shows that `program`.
   cluster:
     name: cluster
     needs: program
@@ -472,7 +474,8 @@ jobs:
           jq --exit-status '.ok and .result.program.name == "kinegraph"' answers/program
           sha256sum answers/program answers/wheel answers/pod
           cmp answers/program answers/wheel
-          cmp <(jq --compact-output .result.program answers/program) <(jq --compact-output . answers/pod)
+          jq --compact-output .result.program answers/program > answers/described
+          cmp answers/described answers/pod
       - name: Load the page from the pod, in the runner's Chrome, and compare what it shows with what the program says
         id: browser
         run: |
