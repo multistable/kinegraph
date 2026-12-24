@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Scenarios, what a rehearsal gives and a scenario's refusals, of every case that their types hold, built once for the two crates whose tests write them: the rehearsals crate asserts their JSON, and the output crate the schemas' verdict on it.
+//! Scenarios, what a rehearsal gives and a scenario's refusals, of every case that their types hold, built once for the three test programs that mount them: the rehearsals crate's asserts their JSON and reads them back, the output crate's holds the schemas' verdict on it, as this build and a later one write it, and reads a scenario's version through the reader, and the rehearsal reader's reads the two scenarios as a file's text.
 
 use std::collections::BTreeMap;
 
