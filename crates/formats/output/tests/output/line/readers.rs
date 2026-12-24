@@ -10,10 +10,9 @@ use kinegraph_output::{
 use serde_json::{Map, Value, json};
 
 use crate::doctor::checks::not_ready;
-use crate::line::aids::describe;
+use crate::line::aids::{describe, whys};
 use crate::problems::written;
 use crate::schemas::{complaints_at, schema_at, with};
-use crate::tables::{quoted, table};
 
 /// The page that states the line, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
@@ -83,12 +82,7 @@ fn result() -> Value {
 /// - each of the last five fails.
 #[test]
 fn each_why_of_the_stores_table_passes_the_schema() {
-    let rows = table(CLI, "| Stage | `why` |").unwrap();
-    let tabled: Vec<String> = rows
-        .iter()
-        .skip(1)
-        .map(|cells| quoted(&cells[2]).remove(0))
-        .collect();
+    let tabled: Vec<String> = whys(CLI).unwrap().into_iter().map(|row| row.why).collect();
     let details = [
         json!({"why": "memory"}),
         json!({"why": "not_verified", "host": "db.example"}),
@@ -246,9 +240,6 @@ fn a_place_that_this_build_does_not_know_is_read_and_kept() {
     );
 }
 
-/// The kinds of store, which the last column of §5's table of a refused store names beside its keys.
-const KINDS: [&str; 3] = ["memory", "sqlite", "postgres"];
-
 /// Returns the schema of `store_refused`'s details, as the line's schema states them where `reason` is `store_refused`.
 fn store_details(schema: &Value) -> Option<&Value> {
     match schema {
@@ -261,18 +252,6 @@ fn store_details(schema: &Value) -> Option<&Value> {
         Value::Array(items) => items.iter().find_map(store_details),
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
     }
-}
-
-/// Returns the keys that a cell of the table's last column names: its quoted words that are keys, never a kind of store, a setting or a database's code.
-fn quoted_keys(cell: &str) -> Vec<String> {
-    quoted(cell)
-        .into_iter()
-        .filter(|word| {
-            word.chars()
-                .all(|letter| letter.is_ascii_lowercase() || letter == '_')
-        })
-        .filter(|word| !KINDS.contains(&word.as_str()))
-        .collect()
 }
 
 /// Returns whether the cell gives its first key always: it names no other key in its place, and says no "where" of it.
@@ -294,7 +273,7 @@ fn always(cell: &str, key: &str) -> bool {
 /// - each line without a key that its row always gives fails: those of `not_verified`, `not_a_store` and `version`.
 #[test]
 fn the_store_refused_schema_is_section_5s_table() {
-    let rows = table(CLI, "| Stage | `why` |").unwrap();
+    let rows = whys(CLI).unwrap();
     let schema = schema_at(SCHEMA).unwrap();
     let details = store_details(&schema).unwrap();
     let words: Vec<&str> = (details.pointer("/properties/why/examples").unwrap())
@@ -319,18 +298,14 @@ fn the_store_refused_schema_is_section_5s_table() {
     };
     let mut lacking = Vec::new();
 
-    let tabled: Vec<String> = rows
-        .iter()
-        .skip(1)
-        .map(|cells| quoted(&cells[2]).remove(0))
-        .collect();
+    let tabled: Vec<&str> = rows.iter().map(|row| row.why.as_str()).collect();
     assert_eq!(words, tabled);
     assert_eq!(
         cases.iter().map(|(word, _)| *word).collect::<Vec<_>>(),
         tabled
     );
-    for (cells, (word, then)) in rows.iter().skip(1).zip(&cases) {
-        let mut named = quoted_keys(&cells[4]);
+    for (row, (word, then)) in rows.iter().zip(&cases) {
+        let mut named = row.keys.clone();
         let mut stated: Vec<String> = (then["properties"].as_object().unwrap().keys())
             .filter(|key| *key != "why")
             .cloned()
@@ -339,7 +314,7 @@ fn the_store_refused_schema_is_section_5s_table() {
         named.sort();
         stated.sort();
         assert_eq!(stated, named, "{word}");
-        let Some(first) = first.filter(|first| always(&cells[4], first)) else {
+        let Some(first) = first.filter(|first| always(&row.beside, first)) else {
             continue;
         };
         let mut without = json!({"why": word});

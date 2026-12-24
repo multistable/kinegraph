@@ -6,7 +6,7 @@ use kinegraph_output::{
 };
 use serde_json::{Value, json};
 
-use crate::line::aids::keys;
+use crate::line::aids::{cell_keys, keys, whys};
 use crate::tables::{quoted, table};
 
 /// The page that states the reasons, as the repository holds it.
@@ -15,14 +15,13 @@ const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 /// The cases of `why` that the page states and that this build does not write: each is added by what first writes it.
 const NOT_WRITTEN: [&str; 2] = ["not_verified", "other_runner"];
 
-/// The keys that only a `postgres` store writes, which this build does not, and the kinds of store that a cell of keys quotes beside its keys.
-const NOT_KEYS: [&str; 4] = ["sqlstate", "schema", "sqlite", "postgres"];
+/// The keys that only a `postgres` store writes, which this build does not.
+const POSTGRES_ONLY: [&str; 2] = ["sqlstate", "schema"];
 
-/// Returns the words that a cell of keys quotes and that this build writes as keys.
-fn quoted_keys(cell: &str) -> Vec<String> {
-    quoted(cell)
-        .into_iter()
-        .filter(|quoted| !NOT_KEYS.contains(&quoted.as_str()))
+/// Returns the keys that this build writes, of those that a cell of keys quotes.
+fn written_keys(keys: Vec<String>) -> Vec<String> {
+    keys.into_iter()
+        .filter(|key| !POSTGRES_ONLY.contains(&key.as_str()))
         .collect()
 }
 
@@ -109,7 +108,7 @@ fn tabled_reasons(page: &str) -> Option<Vec<(String, String, Vec<String>)>> {
             Some((
                 quoted(name).first()?.clone(),
                 quoted(code).first()?.clone(),
-                quoted_keys(details),
+                written_keys(cell_keys(details)),
             ))
         })
         .collect::<Option<Vec<_>>>()?;
@@ -119,21 +118,11 @@ fn tabled_reasons(page: &str) -> Option<Vec<(String, String, Vec<String>)>> {
 
 /// Returns the rows of the page's table of `why` that this build writes, each as its name and the keys beside it that this build writes, in the order of their names; or none where a row has another form.
 fn tabled_whys(page: &str) -> Option<Vec<(String, Vec<String>)>> {
-    let rows = table(page, "| Stage | `why` |")?;
-    let mut tabled = rows
-        .iter()
-        .skip(1)
-        .map(|cells| {
-            let [_, _, why, _, beside, _] = cells.as_slice() else {
-                return None;
-            };
-            Some((quoted(why).first()?.clone(), quoted_keys(beside)))
-        })
-        .filter(|row| {
-            row.as_ref()
-                .is_none_or(|(why, _)| !NOT_WRITTEN.contains(&why.as_str()))
-        })
-        .collect::<Option<Vec<_>>>()?;
+    let mut tabled: Vec<(String, Vec<String>)> = whys(page)?
+        .into_iter()
+        .filter(|row| !NOT_WRITTEN.contains(&row.why.as_str()))
+        .map(|row| (row.why, written_keys(row.keys)))
+        .collect();
     tabled.sort();
     Some(tabled)
 }
