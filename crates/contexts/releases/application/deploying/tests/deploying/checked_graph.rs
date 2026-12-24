@@ -5,23 +5,10 @@ use at_once::at_once;
 use check::{Graph, LockFile, check, check_manifest, parse};
 use kinegraph_deploying::{NotChecked, checked_graph};
 use kinegraph_deployments::Kept;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::keeping::{Fault, Keeping};
-use crate::{deploy, document, kept, shop};
-
-/// Returns the manifest of the effect `shop.pay@1`.
-fn pay() -> Value {
-    json!({
-        "manifest": 1,
-        "kind": "shop.pay",
-        "version": "1",
-        "shape": "effect",
-        "description": "Pay an order.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"main": {"schema": {"type": "object"}}}
-    })
-}
+use crate::{deploy, document, effect, kept, pay, shop};
 
 /// Returns the document of `refunds`, which names `shop.pay@1`.
 fn refunds() -> String {
@@ -173,8 +160,7 @@ fn texts_that_are_not_the_revision_kept_give_no_graph() {
     let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
     let first = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
     let later = kept("refunds", &document("refunds", &json!(2)).to_string(), &[]);
-    let mut ship = pay();
-    ship["kind"] = json!("shop.ship");
+    let ship = effect("shop.ship", "1");
     let unasked = kept(
         "refunds",
         &refunds(),
