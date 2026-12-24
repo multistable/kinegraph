@@ -8,22 +8,16 @@ use at_once::at_once;
 use kept_live_runs::{KeptLiveRuns, NotFired, NotHandedOut, NotSettled, NotStepped, Timers};
 use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
-use runs::{Instant, TimerKey};
+use runs::TimerKey;
 
-use crate::files::{connection, database};
+use crate::files::{at, connection, database};
 use crate::made::shop;
 use crate::racing::raced;
 use crate::shared::PATIENT;
-use crate::walked::Walk;
-
-/// Returns the instant `seconds` past noon on 24 December 2026.
-fn at(seconds: u64) -> Instant {
-    let noon: Instant = "2026-12-24T12:00:00Z".parse().unwrap();
-    noon.later_by(std::time::Duration::from_secs(seconds))
-}
+use crate::walked::{Walking, begin, made};
 
 /// Returns `answers` in the order of `first` and then any other: so that of two answers, whichever was made first, the one that is kept comes first.
-fn kept_first<T: PartialEq>((one, other): (T, T), first: &T) -> (T, T) {
+pub(crate) fn kept_first<T: PartialEq>((one, other): (T, T), first: &T) -> (T, T) {
     if other == *first {
         (other, one)
     } else {
@@ -41,7 +35,8 @@ fn kept_first<T: PartialEq>((one, other): (T, T), first: &T) -> (T, T) {
 #[test]
 fn of_two_steps_that_take_one_occurrence_at_once_one_is_kept() {
     let path = database("two-steps");
-    let (mut a, start) = Walk::start("thin_big", "a", at(0));
+    let made = made();
+    let (mut a, start) = begin(&made.thin, "a", at(0));
     let tables = Tables::new(connection(&path, PATIENT));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     let step = Arc::new(a.step());
@@ -73,11 +68,12 @@ fn of_two_steps_that_take_one_occurrence_at_once_one_is_kept() {
 #[test]
 fn of_two_hand_outs_of_one_attempt_at_once_one_is_kept() {
     let path = database("two-hand-outs");
-    let (mut a, start) = Walk::start("thin_big", "a", at(0));
+    let made = made();
+    let (mut a, start) = begin(&made.thin, "a", at(0));
     let tables = Tables::new(connection(&path, PATIENT));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &a.step())).unwrap().unwrap();
-    let hand_out = Arc::new(a.hand_out(at(0)));
+    let hand_out = Arc::new(a.handing(at(0)));
     let handing = || {
         let hand_out = Arc::clone(&hand_out);
         move |own: &Tables| at_once(own.hand_out(&shop(), &hand_out))
@@ -86,7 +82,7 @@ fn of_two_hand_outs_of_one_attempt_at_once_one_is_kept() {
     let answers = raced(&path, Tables::new, handing(), handing());
 
     let ok = Some(Ok(()));
-    let kept = at_once(tables.attempt(&shop(), &a.attempt().key))
+    let kept = at_once(tables.attempt(&shop(), &a.attempt("refund").unwrap().key))
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -105,17 +101,18 @@ fn of_two_hand_outs_of_one_attempt_at_once_one_is_kept() {
 #[test]
 fn of_two_settlements_of_one_attempt_at_once_one_is_recorded() {
     let path = database("two-settlements");
-    let (mut a, start) = Walk::start("thin_big", "a", at(0));
+    let made = made();
+    let (mut a, start) = begin(&made.thin, "a", at(0));
     let tables = Tables::new(connection(&path, PATIENT));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &a.step())).unwrap().unwrap();
-    at_once(tables.hand_out(&shop(), &a.hand_out(at(0))))
+    at_once(tables.hand_out(&shop(), &a.handing(at(0))))
         .unwrap()
         .unwrap();
     let called = Arc::new((
         a.run.clone(),
-        a.attempt().key.clone(),
-        a.settlement("refund"),
+        a.attempt("refund").unwrap().key.clone(),
+        made.refunded.clone(),
     ));
     let settling = || {
         let called = Arc::clone(&called);
@@ -147,7 +144,8 @@ fn of_two_settlements_of_one_attempt_at_once_one_is_recorded() {
 #[test]
 fn of_two_firings_of_one_timer_at_once_one_is_recorded() {
     let path = database("two-firings");
-    let (mut b, start) = Walk::start("two_waits", "b", at(0));
+    let made = made();
+    let (mut b, start) = begin(&made.two_waits, "b", at(0));
     let tables = Tables::new(connection(&path, PATIENT));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &b.step())).unwrap().unwrap();

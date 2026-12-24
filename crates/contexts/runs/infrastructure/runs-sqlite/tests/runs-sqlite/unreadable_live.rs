@@ -1,80 +1,237 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A read of the local runner's own port answers that what it keeps cannot be read where a row of its tables is not as the adapter writes it: an attempt's or an occurrence's text that is not one as the format writes it, an instant that is not one, or an instant of a timer not written as a statement compares it.
+//! What the tables of live runs hold and the adapter cannot read back as it was kept is answered as unreadable by the local runner's own port, the first time and each time after: a row that this adapter could not have written, a table or a column that is gone, and a damaged page.
 
-use std::path::Path;
+use std::path::PathBuf;
 
 use at_once::at_once;
 use graphs::KindAndVersion;
-use kept_live_runs::{KeptLiveRuns, NotRead};
+use kept_live_runs::{HandOut, KeptLiveRuns, StepWrite};
 use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
-use runs::{Instant, MaxJobs, Occurrence};
+use runs::{AttemptKey, MaxJobs, Occurrence, RunId, Settled, TimerKey};
 
-use crate::files::{connection, database};
+use crate::damaging::damaged_past_its_first_page;
+use crate::files::{at, connection, database};
 use crate::made::shop;
 use crate::shared::PATIENT;
-use crate::walked::Walk;
+use crate::unreadable::{Answer, answered};
+use crate::walked::{Walking, begin, made};
 
-/// Returns the instant `seconds` past noon on 24 December 2026.
-fn at(seconds: u64) -> Instant {
-    let noon: Instant = "2026-12-24T12:00:00Z".parse().unwrap();
-    noon.later_by(std::time::Duration::from_secs(seconds))
+/// What the tests ask of the store: a step, a hand-out, a settlement and a timer's firing, each of a live run and each kept were the store readable, and what the reads name.
+struct Asks {
+    /// The run of the suite's own document, stepped once, with its attempt at `refund` handed out and settled.
+    a: RunId,
+    /// The run of two waits, stepped once.
+    b: RunId,
+    /// The step of `a` that takes the settlement.
+    step: StepWrite,
+    /// The hand-out of `a`'s attempt at `again`.
+    hand_out: HandOut,
+    /// `a`'s attempt at `again`, which waits.
+    again: AttemptKey,
+    /// The engine's settlement of it.
+    settlement: Settled,
+    /// `b`'s first timer.
+    timer: TimerKey,
+    /// The kind of every attempt.
+    kinds: [KindAndVersion; 1],
 }
 
-/// Writes `change` to the database at `path` through a connection of its own.
-fn changed(path: &Path, change: &str) {
-    connection(path, PATIENT).execute_batch(change).unwrap();
-}
-
-/// Each read that meets a row not as the adapter writes it answers that it cannot be read.
-///
-/// Scenario: on a database in a file, a run of the thin workflow, `a`, is started, stepped, its attempt handed out and its settlement recorded; a run of two waits, `b`, is started and stepped. Then, through another connection, `a`'s settlement is written as `[]`, `a`'s attempt's text as `{`, its instant of its hand-out as `noon`, and `b`'s timers' instants as a text of 30 bytes that names no instant; and the adapter is asked `a`'s occurrences, the ready attempts after the attempt's text is written again unreadable with its hand-out undone, `a`'s attempt, and the timers.
-///
-/// Expected behavior:
-/// - each answers that what it keeps cannot be read.
-#[test]
-fn each_read_that_meets_a_row_not_as_written_is_unreadable() {
-    let path = database("unreadable-live");
+/// Returns an adapter over a database of the test `name`'s own, with its path, in which `a`, a run of the suite's own document, is stepped once, which opens two attempts and sets a timer, and its attempt at `refund` is handed out and settled; and `b`, a run of two waits, is stepped once, which sets its two timers; with what the tests ask.
+fn kept(name: &str) -> (Tables, PathBuf, Asks) {
+    let path = database(name);
     let tables = Tables::new(connection(&path, PATIENT));
-    let (mut a, start) = Walk::start("thin_big", "a", at(0));
+    let made = made();
+    let (mut a, start) = begin(&made.both, "a", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &a.step())).unwrap().unwrap();
-    at_once(tables.hand_out(&shop(), &a.hand_out(at(0))))
+    at_once(tables.hand_out(&shop(), &a.handing(at(0))))
         .unwrap()
         .unwrap();
-    let (key, settlement) = (a.attempt().key.clone(), a.settlement("refund"));
+    let key = a.attempt("refund").unwrap().key.clone();
+    let settlement = made.refunded.clone();
     at_once(tables.record_settled(&shop(), &a.run, &key, &settlement, at(1)))
         .unwrap()
         .unwrap();
     a.recorded(Occurrence::AttemptSettled { key, settlement }, at(1));
-    let (mut b, start) = Walk::start("two_waits", "b", at(0));
+    let again = a.attempt("again").unwrap().clone();
+    let hand_out = a.hand_out("again", None, at(2)).unwrap().0;
+    let (mut b, start) = begin(&made.two_waits, "b", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &b.step())).unwrap().unwrap();
-    let attempt = a.attempt().clone();
-    let kinds = [KindAndVersion::of(&attempt.kind, &attempt.version)];
+    let asks = Asks {
+        a: a.run.clone(),
+        b: b.run.clone(),
+        step: a.step(),
+        hand_out,
+        again: again.key.clone(),
+        settlement: made.no_worker.clone(),
+        timer: b.timer("early"),
+        kinds: [KindAndVersion::of(&again.kind, &again.version)],
+    };
+    (tables, path, asks)
+}
 
-    changed(&path, "UPDATE runs_occurrences SET occurrence = '[]'");
-    let occurrences = at_once(tables.occurrences(&shop(), &a.run)).unwrap();
-    changed(
-        &path,
-        "UPDATE runs_attempts SET attempt = '{', handed_out_at = NULL, ended = 0",
-    );
-    let ready = at_once(tables.ready_attempts(&shop(), &kinds, at(3600), MaxJobs::MOST)).unwrap();
-    changed(&path, "UPDATE runs_attempts SET handed_out_at = 'noon'");
-    let kept = at_once(tables.attempt(&shop(), &attempt.key)).unwrap();
-    changed(
-        &path,
-        "UPDATE runs_timers SET at = '2026-13-24T12:00:00.000000000Z'",
-    );
-    let timers = at_once(tables.timers(at(3600))).unwrap();
+/// Returns what each read of the port answers over `tables`, asked twice in a row: the live runs, `a`'s occurrences, the timers, the ready attempts and `again`.
+fn reads(tables: &Tables, asks: &Asks) -> Vec<Answer> {
+    let mut answers = Vec::new();
+    for _ in 0..2 {
+        answers.extend([
+            answered(at_once(tables.live())),
+            answered(at_once(tables.occurrences(&shop(), &asks.a))),
+            answered(at_once(tables.timers(at(3600)))),
+            answered(at_once(tables.ready_attempts(
+                &shop(),
+                &asks.kinds,
+                at(0),
+                MaxJobs::MOST,
+            ))),
+            answered(at_once(tables.attempt(&shop(), &asks.again))),
+        ]);
+    }
+    answers
+}
 
-    assert_eq!(
-        (occurrences.err(), ready.err(), kept.err(), timers.err()),
+/// Returns what each read of the port answers over `tables`, asked twice in a row, and then each of its writes, asked twice in a row: the step, the hand-out, the settlement and the firing.
+fn answers(tables: &Tables, asks: &Asks) -> Vec<Answer> {
+    let mut answers = reads(tables, asks);
+    for _ in 0..2 {
+        answers.extend([
+            answered(at_once(tables.step(&shop(), &asks.step))),
+            answered(at_once(tables.hand_out(&shop(), &asks.hand_out))),
+            answered(at_once(tables.record_settled(
+                &shop(),
+                &asks.a,
+                &asks.again,
+                &asks.settlement,
+                at(3),
+            ))),
+            answered(at_once(tables.record_fired(
+                &shop(),
+                &asks.b,
+                &asks.timer,
+                at(30),
+            ))),
+        ]);
+    }
+    answers
+}
+
+/// Each read that meets a row not as the adapter writes it answers that what is kept cannot be read, the first time and each time after.
+///
+/// Scenario: for each row below, in a database of its own as `kept` leaves it, another connection writes it, and the adapter is asked the read that meets it twice: `a`'s settlement written as `[]`, and its instant as `noon`, for `a`'s occurrences; `again`'s text written as `{`, for the ready attempts and for `again`; `again`'s instant of its hand-out as `noon`, for `again`; `b`'s first timer's instant as a text of 30 bytes that names no instant and comes before every other, for the timers whose instant came, and for the next one after them; and `again`'s ready instant so, for the next ready instant.
+///
+/// Expected behavior:
+/// - each read answers that what is kept cannot be read, both times.
+#[test]
+fn each_read_that_meets_a_row_not_as_written_is_unreadable_each_time() {
+    let not_an_instant = "2026-12-24T12:00:0X.000000000Z";
+    let rows = [
+        ("UPDATE runs_occurrences SET occurrence = '[]'", 1),
+        ("UPDATE runs_occurrences SET at = 'noon'", 1),
         (
-            Some(NotRead::Unreadable),
-            Some(NotRead::Unreadable),
-            Some(NotRead::Unreadable),
-            Some(NotRead::Unreadable),
+            "UPDATE runs_attempts SET attempt = '{' WHERE key LIKE '%again%'",
+            3,
+        ),
+        (
+            "UPDATE runs_attempts SET attempt = '{' WHERE key LIKE '%again%'",
+            4,
+        ),
+        (
+            "UPDATE runs_attempts SET handed_out_at = 'noon' WHERE key LIKE '%again%'",
+            4,
+        ),
+        (
+            &format!("UPDATE runs_timers SET at = '{not_an_instant}' WHERE key LIKE '%early%'")
+                as &str,
+            2,
+        ),
+        (
+            &format!(
+                "UPDATE runs_attempts SET ready_at = '{not_an_instant}' WHERE key LIKE '%again%'"
+            ) as &str,
+            3,
+        ),
+    ]
+    .map(|(row, read)| (row.to_owned(), read));
+    let timer_next =
+        format!("UPDATE runs_timers SET at = '{not_an_instant}' WHERE key LIKE '%early%'");
+
+    for (row, read) in rows {
+        let (tables, path, asks) = kept("row-not-as-written");
+        connection(&path, PATIENT).execute_batch(&row).unwrap();
+        let answers = reads(&tables, &asks);
+        assert_eq!(
+            (answers[read], answers[read + 5]),
+            (Answer::Unreadable, Answer::Unreadable),
+            "{row}"
+        );
+    }
+    let (tables, path, _) = kept("next-not-as-written");
+    connection(&path, PATIENT)
+        .execute_batch(&timer_next)
+        .unwrap();
+    assert_eq!(answered(at_once(tables.timers(at(0)))), Answer::Unreadable);
+}
+
+/// Each call of the port over the tables of live runs, gone, answers that what is kept cannot be read, the first time and each time after, from an adapter that was open before they went.
+///
+/// Scenario: in a database as `kept` leaves it, another connection drops the tables of the occurrences, the progress, the attempts and the timers; the adapter, open throughout, is asked each read twice, and then each write twice.
+///
+/// Expected behavior:
+/// - each answers that what is kept cannot be read, both times.
+#[test]
+fn each_call_over_the_tables_of_live_runs_gone_is_unreadable_each_time() {
+    let (tables, path, asks) = kept("live-tables-gone");
+    connection(&path, PATIENT)
+        .execute_batch(
+            "DROP TABLE runs_occurrences; DROP TABLE runs_progress;
+             DROP TABLE runs_attempts; DROP TABLE runs_timers;",
         )
+        .unwrap();
+
+    let answers = answers(&tables, &asks);
+    assert_eq!(answers, vec![Answer::Unreadable; 18]);
+}
+
+/// A read over a column of the attempts that is gone answers that what is kept cannot be read, the first time and each time after.
+///
+/// Scenario: in a database as `kept` leaves it, another connection makes the table of attempts again without its column of texts, with its rows; the adapter, open throughout, is asked the ready attempts and `again` twice.
+///
+/// Expected behavior:
+/// - each answers that what is kept cannot be read, both times.
+#[test]
+fn a_read_over_a_column_that_is_gone_is_unreadable_each_time() {
+    let (tables, path, asks) = kept("live-column-gone");
+    connection(&path, PATIENT)
+        .execute_batch(
+            "CREATE TEMP TABLE kept AS SELECT space, key, run, kind, version, ready_at, handed_out_at, ended FROM runs_attempts;
+             DROP TABLE runs_attempts;
+             CREATE TABLE runs_attempts (space TEXT NOT NULL, key TEXT NOT NULL, run TEXT NOT NULL, kind TEXT NOT NULL, version TEXT NOT NULL, ready_at TEXT NOT NULL, handed_out_at TEXT, ended INTEGER NOT NULL, PRIMARY KEY (space, key)) STRICT;
+             INSERT INTO runs_attempts SELECT * FROM kept;",
+        )
+        .unwrap();
+
+    let answers = reads(&tables, &asks);
+    assert_eq!(
+        [answers[3], answers[4], answers[8], answers[9]],
+        [Answer::Unreadable; 4]
     );
+}
+
+/// Each call of the port over a database whose pages past the first are damaged answers that what is kept cannot be read, the first time and each time after.
+///
+/// Scenario: a database is left as `kept` leaves it, and every connection to it is closed, so that no write-ahead log is left; every byte past its first page of 4096 bytes is overwritten with `0xff`; then an adapter is opened on it and asked each read twice, and then each write twice.
+///
+/// Expected behavior:
+/// - each answers that what is kept cannot be read, both times.
+#[test]
+fn each_call_over_a_damaged_page_is_unreadable_each_time() {
+    let (tables, path, asks) = kept("live-damaged");
+    drop(tables);
+    damaged_past_its_first_page(&path);
+    let tables = Tables::new(connection(&path, PATIENT));
+
+    let answers = answers(&tables, &asks);
+    assert_eq!(answers, vec![Answer::Unreadable; 18]);
 }

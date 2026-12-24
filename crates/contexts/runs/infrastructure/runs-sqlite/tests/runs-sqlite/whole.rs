@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Each write of the local runner's own port is kept whole or not at all: stopped by SQLite at any of its steps, it answers that it is unavailable and leaves every table as it was; and each read that SQLite stops answers so too.
+//! Each write of the local runner's own port is kept whole or not at all: stopped by SQLite at any of the instructions that SQLite runs for it, it answers that it is unavailable and leaves every table as it was; and each read that SQLite stops at any of its instructions answers so too, and gives nothing of what it read.
 
 use std::fmt::Debug;
 use std::path::Path;
@@ -12,12 +12,12 @@ use kept_live_runs::{
 };
 use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
-use runs::{Instant, MaxJobs, Occurrence};
+use runs::{MaxJobs, Occurrence};
 
-use crate::files::{connection, database};
+use crate::files::{at, connection, database};
 use crate::made::shop;
 use crate::shared::PATIENT;
-use crate::walked::Walk;
+use crate::walked::{Walking, begin, made};
 
 /// Returns every row of every table of the database at `path`, each table's rows in the order of their columns, written as SQLite gives each value.
 pub(crate) fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
@@ -87,36 +87,32 @@ fn stopped_at_each_step<T: PartialEq + Debug>(
     }
 }
 
-/// Returns the instant `seconds` past noon on 24 December 2026.
-fn at(seconds: u64) -> Instant {
-    let noon: Instant = "2026-12-24T12:00:00Z".parse().unwrap();
-    noon.later_by(std::time::Duration::from_secs(seconds))
-}
-
-/// A step, a hand-out, a settlement's recording, the step that takes it and ends the run, and a timer's firing, each stopped at any of its steps, keeps nothing; and each is then made whole.
+/// A step, a step that sets timers, a hand-out, a settlement's recording, the step that takes it and ends the run, and a timer's firing, each stopped at any of the instructions that SQLite runs for it, keeps nothing; and each is then made whole.
 ///
-/// Scenario: on a database in a file, a run of the thin workflow, `a`, is started; its first step, the hand-out of its attempt, the recording of its settlement, and the step that takes the settlement and ends the run are each made through an adapter whose connection SQLite stops at its first step, then at its second, and so on, until the call is made whole. A run of two waits, `b`, is started and stepped, and the firing of its first timer is made so too.
+/// Scenario: on a database in a file, a run of the thin workflow, `a`, is started; its first step, the hand-out of its attempt, the recording of its settlement, and the step that takes the settlement and ends the run are each made through an adapter whose connection SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until the call is made whole. A run of two waits, `b`, is started; its first step, which sets its two timers, and the firing of its first timer are made so too.
 ///
 /// Expected behavior:
 /// - each call that SQLite stopped answers that it is unavailable, and every table holds what it held before it;
-/// - each is then made whole: the steps and the hand-out are kept, and the settlement and the firing are each numbered 2.
+/// - each is then made whole: the steps and the hand-out are kept, the settlement and the firing are each numbered 2, and `b` holds its two timers until the first fires.
 #[test]
 fn each_write_stopped_at_any_of_its_steps_keeps_nothing() {
     let path = database("stopped");
     let tables = Tables::new(connection(&path, PATIENT));
-    let (mut a, start) = Walk::start("thin_big", "a", at(0));
+    let made = made();
+    let (mut a, start) = begin(&made.thin, "a", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     let unstepped = Some(Err(NotStepped::Unavailable));
 
     let first = a.step();
     let stepped = stopped_at_each_step(&path, |own| at_once(own.step(&shop(), &first)), &unstepped);
-    let hand_out = a.hand_out(at(0));
+    let hand_out = a.handing(at(0));
     let handed = stopped_at_each_step(
         &path,
         |own| at_once(own.hand_out(&shop(), &hand_out)),
         &Some(Err(NotHandedOut::Unavailable)),
     );
-    let (key, settlement) = (a.attempt().key.clone(), a.settlement("refund"));
+    let key = a.attempt("refund").unwrap().key.clone();
+    let settlement = made.refunded.clone();
     let settled = stopped_at_each_step(
         &path,
         |own| at_once(own.record_settled(&shop(), &a.run, &key, &settlement, at(1))),
@@ -125,9 +121,14 @@ fn each_write_stopped_at_any_of_its_steps_keeps_nothing() {
     a.recorded(Occurrence::AttemptSettled { key, settlement }, at(1));
     let last = a.step();
     let ended = stopped_at_each_step(&path, |own| at_once(own.step(&shop(), &last)), &unstepped);
-    let (mut b, start) = Walk::start("two_waits", "b", at(0));
+    let (mut b, start) = begin(&made.two_waits, "b", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
-    at_once(tables.step(&shop(), &b.step())).unwrap().unwrap();
+    let setting = b.step();
+    let set = stopped_at_each_step(
+        &path,
+        |own| at_once(own.step(&shop(), &setting)),
+        &unstepped,
+    );
     let Some(Ok(Timers { came, next: _ })) = at_once(tables.timers(at(3600))) else {
         panic!("the timers of `b` are not read");
     };
@@ -139,52 +140,63 @@ fn each_write_stopped_at_any_of_its_steps_keeps_nothing() {
 
     let two = std::num::NonZeroU64::new(2).unwrap();
     assert_eq!(
-        (stepped, handed, settled, ended, fired),
+        (stepped, handed, settled, ended, set, came.len(), fired),
         (
             Some(Ok(())),
             Some(Ok(())),
             Some(Ok(two)),
             Some(Ok(())),
+            Some(Ok(())),
+            2,
             Some(Ok(two))
         )
     );
 }
 
-/// Each read that SQLite interrupts answers that it is unavailable.
+/// Each read, stopped by SQLite at any of the instructions that SQLite runs for it, answers that it is unavailable, and once it is not stopped gives what it gives unstopped.
 ///
-/// Scenario: on a database in which a run of the thin workflow, `a`, was started and stepped, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first step; it is asked the live runs, `a`'s occurrences, the timers, the ready attempts and `a`'s attempt.
+/// Scenario: on a database in a file, a run of the suite's own document, `a`, is started and stepped, which opens two attempts, ready, and sets a timer, and the settlement of one attempt is recorded. Each read is asked unstopped: the live runs, `a`'s occurrences, the timers, the ready attempts and `a`'s attempt. Then each is asked again through an adapter whose connection SQLite stops at the first instruction that it runs for the read, then at the second, and so on, until it is not answered as unavailable.
 ///
 /// Expected behavior:
-/// - each answers that it is unavailable.
+/// - each read that SQLite stopped answers that it is unavailable;
+/// - each then gives what it gave unstopped.
 #[test]
 fn each_read_that_sqlite_interrupts_is_unavailable() {
-    let path = database("interrupted-reads");
-    let (mut a, start) = Walk::start("thin_big", "a", at(0));
+    let path = database("stopped-reads");
     let tables = Tables::new(connection(&path, PATIENT));
+    let made = made();
+    let (mut a, start) = begin(&made.both, "a", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &a.step())).unwrap().unwrap();
-    let mut own = connection(&path, PATIENT);
-    own.progress_handler(1, Some(|| true)).unwrap();
-    let own = Tables::new(own);
-    let attempt = a.attempt();
+    let attempt = a.attempt("again").unwrap().clone();
+    at_once(tables.record_settled(&shop(), &a.run, &attempt.key, &made.no_worker, at(1)))
+        .unwrap()
+        .unwrap();
     let kinds = [graphs::KindAndVersion::of(&attempt.kind, &attempt.version)];
 
-    assert_eq!(
-        (
-            at_once(own.live()).unwrap().err(),
-            at_once(own.occurrences(&shop(), &a.run)).unwrap().err(),
-            at_once(own.timers(at(0))).unwrap().err(),
-            at_once(own.ready_attempts(&shop(), &kinds, at(0), MaxJobs::MOST))
-                .unwrap()
-                .err(),
-            at_once(own.attempt(&shop(), &attempt.key)).unwrap().err(),
-        ),
-        (
-            Some(NotRead::Unavailable),
-            Some(NotRead::Unavailable),
-            Some(NotRead::Unavailable),
-            Some(NotRead::Unavailable),
-            Some(NotRead::Unavailable),
-        )
+    let live = |own: &Tables| at_once(own.live());
+    let occurrences = |own: &Tables| at_once(own.occurrences(&shop(), &a.run));
+    let timers = |own: &Tables| at_once(own.timers(at(3600)));
+    let ready = |own: &Tables| at_once(own.ready_attempts(&shop(), &kinds, at(0), MaxJobs::MOST));
+    let kept = |own: &Tables| at_once(own.attempt(&shop(), &attempt.key));
+
+    let unstopped = (
+        live(&tables),
+        occurrences(&tables),
+        timers(&tables),
+        ready(&tables),
+        kept(&tables),
     );
+    let stopped = (
+        stopped_at_each_step(&path, live, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_step(&path, occurrences, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_step(&path, timers, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_step(&path, ready, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_step(&path, kept, &Some(Err(NotRead::Unavailable))),
+    );
+    assert_eq!(stopped, unstopped);
+    let Some(Ok(given)) = &unstopped.3 else {
+        panic!("the ready attempts are not read");
+    };
+    assert_eq!(given.attempts.len(), 1);
 }

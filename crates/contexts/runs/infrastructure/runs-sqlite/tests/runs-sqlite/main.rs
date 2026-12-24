@@ -29,6 +29,8 @@ mod tables;
 #[cfg(test)]
 mod two_at_once;
 #[cfg(test)]
+mod two_of_a_run;
+#[cfg(test)]
 mod unavailable;
 #[cfg(test)]
 mod unreadable;
