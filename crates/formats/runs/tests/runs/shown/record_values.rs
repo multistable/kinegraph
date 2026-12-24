@@ -202,7 +202,7 @@ fn attempts() -> [Attempt; 3] {
     [open, failed, second]
 }
 
-/// Returns a firing of each phase: pending; `refund` running with its first attempt open, ready and not handed out; `refund` succeeded on `main` after an attempt that `w1` took and that failed with a wait, and one that `w2` took and that ended; a transform failed; skipped; failed because of what came before it; cancelled after it had started; and cancelled before it had.
+/// Returns a firing of each phase: pending; `refund` running with its first attempt open, ready and not handed out; `refund` succeeded on `main` after an attempt handed out to `w1` that failed with a wait, and one handed out to `w2` that ended; a transform failed; skipped; failed because of what came before it; cancelled after it had started; and cancelled before it had.
 pub(crate) fn firings() -> [Firing; 8] {
     let started_at = instant("2026-12-22T09:30:00Z");
     let ended_at = instant("2026-12-22T09:30:05.5Z");

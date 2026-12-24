@@ -51,7 +51,7 @@ Each of these is the error of a firing that failed, or of one that closed on `fa
 |---|---|---|---|
 | `attempt.lost` | the engine had no beat for 90 seconds (worker §4) | | allowed |
 | `attempt.timed_out` | the attempt had not ended by its deadline (worker §4) | | allowed |
-| `attempt.no_worker` | the attempt was handed out to no worker in time (worker §4) | | allowed |
+| `attempt.no_worker` | no worker was handed the attempt in its `timeout_seconds` (worker §4) | | allowed |
 | `attempt.no_runner` | the kind is mounted under a runner that is not the server's ([manifest](manifest.md) §1) | | not allowed |
 | `attempt.crashed` | the kind's code ended in an error that it did not give as a failure, and its library caught it | | allowed |
 | `closing.missing` | the work of a mounted process ended while its firing was open (machine §5.3) | | not allowed |

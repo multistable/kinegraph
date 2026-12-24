@@ -5,11 +5,13 @@ use std::num::NonZeroU32;
 use std::time::Duration;
 
 use kinegraph_machine::{attempt_key, record_after, record_handed_out};
-use runs::record::{Attempt, Open, Record, Worker};
+use runs::record::{Attempt, Open, Record};
 use runs::{AttemptKey, Instant};
 use serde_json::{Value, json};
 
-use super::{Definitions, firing, hour, job, number, recorded, records, seen, worker};
+use super::{
+    Definitions, firing, hour, job, number, other_worker, recorded, records, seen, worker,
+};
 use crate::effects::refund as refund_manifest;
 use crate::settlements::{Again, failure, refunds};
 use crate::{graph_beside, settled};
@@ -82,10 +84,7 @@ fn a_hand_out_writes_the_worker_and_the_instant_and_changes_two_parts() {
             failure: None,
         }]
     );
-    let other = Worker {
-        name: "w2".to_owned(),
-        build: "b2".to_owned(),
-    };
+    let other = other_worker();
     let elsewhere = record_handed_out(first, &refund(1), Some(&other), after(10));
     assert_eq!(attempts(&elsewhere)[0].worker, Some(other));
     assert_eq!(firing(&handed, "refund").changed, number(3));
@@ -173,10 +172,7 @@ fn a_hand_out_of_no_attempt_that_waits_gives_the_record_as_it_stood() {
     );
     let first = &written[0];
     let handed = record_handed_out(first, &refund(1), Some(&worker()), after(10));
-    let other = Worker {
-        name: "w2".to_owned(),
-        build: "b2".to_owned(),
-    };
+    let other = other_worker();
     assert_eq!(
         record_handed_out(&handed, &refund(1), Some(&other), after(20)),
         handed
