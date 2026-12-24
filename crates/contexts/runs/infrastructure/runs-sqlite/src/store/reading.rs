@@ -118,7 +118,7 @@ pub(super) fn held(
 }
 
 /// Returns whether a run ended, by the mark that `ended` writes: 1 where it ended, 0 where it did not, and [`NotRead::Unreadable`] for any other.
-pub(super) const fn ended_of(ended: i64) -> Result<bool, NotRead> {
+pub(crate) const fn ended_of(ended: i64) -> Result<bool, NotRead> {
     match ended {
         0 => Ok(false),
         1 => Ok(true),
