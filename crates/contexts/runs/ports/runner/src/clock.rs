@@ -60,7 +60,7 @@ const FAR: Duration = Duration::from_hours(1);
 
 /// Holds the driver's clock to [`Clause::Now`] and then to [`Clause::Until`], and returns the first clause that it breaks. Each poll that the suite makes of a wait is made with a waker of its own, which records that it was woken; the wall that the suite judges a poll by is the driver's, read after the poll. A wait need not be pending at a poll, since a right clock on a host that stalls may end it with the wall past its instant.
 ///
-/// The suite polls the wait of an instant one second on twice at once, and twice more once the driver has let the clock come to half of that second; asks then for a wait of the driver's first read of the wall, which is past; and polls the wait of an instant an hour on before and after the driver has let the clock come to the first wait's instant. It then awaits the first wait's wake, where it has not ended, polls it, and reads [`Clock::now`].
+/// The suite polls the wait of an instant one second on twice at once, and asks then for a wait of an instant an hour on and polls it; polls the first twice more once the driver has let the clock come to half of that second, and asks then for a wait of the driver's first read of the wall, which is past; and polls the wait of an hour on again once the driver has let the clock come to the first wait's instant. It then awaits the first wait's wake, where it has not ended, polls it, and reads [`Clock::now`].
 ///
 /// # Errors
 ///
@@ -96,15 +96,15 @@ async fn until_held(driver: &impl Driver, first: Instant) -> bool {
     if !(soon.polled(driver) && soon.polled(driver)) {
         return false;
     }
+    let mut long = Wait::new(clock.until(far), far);
+    if !long.polled(driver) {
+        return false;
+    }
     driver.come_to(now.later_by(AHEAD / 2)).await;
     if !(soon.polled(driver) && soon.polled(driver)) {
         return false;
     }
     if !ends_on_its_first_poll(clock.until(first)) {
-        return false;
-    }
-    let mut long = Wait::new(clock.until(far), far);
-    if !long.polled(driver) {
         return false;
     }
     driver.come_to(later).await;
