@@ -2,7 +2,7 @@
 
 What an error is, which errors the engine makes, and what a kind states of its own.
 
-Every way in which the work of a run fails has a name, its *error type*. The engine makes some errors itself, and §3 names every one of them. The others are a kind's own, and the kind's manifest states them (§4). So whatever reads a run's error, a node's rule for retries, a guard, a caller or a person, can know the whole of what it may be before any run.
+Every way in which the work of a run fails has a name, its *error type*. The engine makes some errors itself, and §3 names every one of them. The others are a kind's own, and the kind's manifest states them (§4). So whatever reads a run's error, a node's rule for retries, a guard, a caller or a person, can know the whole of what it may be under a build before that build takes a step of any run. A run that a later build goes on with ([versions](versions.md) §2) may meet an error that the later build adds, and a client that does not know it takes it as §3 says.
 
 ## 1. An error, a failure and a violation
 
@@ -42,6 +42,8 @@ A violation never carries the value. It does not say where the value entered: wh
 ## 3. The errors that the engine makes
 
 The four tables below name every error that the engine or a runner makes, and every one that a worker's library, the library of a mounted process or a provider makes of a firing.
+
+A later build may add an error to these tables (API §9). A client that does not know an error type takes it as a name: it shows the error's message, and goes by a failure's `retryable` and `retry_after_seconds` (§1).
 
 ### 3.1 Of a firing
 
@@ -124,7 +126,7 @@ Where a law has a holder in this build, its cell names it after "so far", and th
 
 | | Law | Its holder |
 |---|---|---|
-| X1 | **Every error of a run has a stated error type.** An error of a run, of a firing or of an item that the engine, a library, a provider or a runner makes has one of §3, made where its row says. One that a kind's code makes has one that the kind's manifest states | the types: §3 is one closed set of cases, written out for every client; a test for each row; and, for a kind's own, the validation of §4, under a suite over generated manifests; so far the closed set `EngineErrorType`, which `each_error_type_is_written_as_the_page_writes_it_and_read_back` holds to the four tables of §3, in their order and with no more, and, for a kind's own, `a_settlement_is_judged_against_what_its_kind_states`, over the failures that one kind states and one that it does not state |
+| X1 | **Every error of a run has a stated error type.** An error of a run, of a firing or of an item that the engine, a library, a provider or a runner makes has one of §3, made where its row says. One that a kind's code makes has one that the kind's manifest states | the types: §3 is one set of cases, which each build writes out whole for every client, and outside which the engine makes no error; a test for each row; and, for a kind's own, the validation of §4, under a suite over generated manifests; so far the set `EngineErrorType`, which `each_error_type_is_written_as_the_page_writes_it_and_read_back` holds to the four tables of §3, in their order and with no more, and, for a kind's own, `a_settlement_is_judged_against_what_its_kind_states`, over the failures that one kind states and one that it does not state |
 | X2 | **Details are what the error type states.** Every error, but for those that a provider's worker gives of an upkeep (§3.4), holds the `details` that its error type states and no others, and none where it states none | a suite of properties over each error type of §3 and over generated manifests; so far `a_library_type_s_failure_is_validated_against_its_row`, over the four types that a library or a provider makes, `a_made_failure_holds_the_details_that_its_row_states`, over the six that a failure that the engine made may name, and `a_settlement_is_judged_against_what_its_kind_states`, over the failures that one kind states, with the `details` that it states for each, with others and with none |
 
 ## 7. Words
@@ -146,7 +148,7 @@ Where a law has a holder in this build, its cell names it after "so far", and th
 
 **Why a kind states its failures.** An error type that nothing states is a text that anyone may misspell: in a rule for retries it then stops nothing, and in a guard it is never true, and no check could say so. A port's payload has a schema for the same reason (types §2.5): there is no field for a schema that nothing enforces.
 
-**Why the engine's errors are one whole list.** A client that shows an error, and an author who branches on one, both need every case before a run meets it. A list that the engine could add to in passing would be learned from failed runs.
+**Why the engine's errors are one whole list.** A client that shows an error, and an author who branches on one, both need every case of a build before that build takes a step of a run. A list that the engine could add to in passing would be learned from failed runs.
 
 **Why a violation is the details, and never the message.** A message is for a person, and nothing may decide by it. What reads a violation, a test, a screen or a guard, reads its keys.
 

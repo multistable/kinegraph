@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-deploying"
-description = "The use cases that answer what releases' calls ask: to deploy, and to read what was deployed."
+description = "The use cases that answer what releases' calls ask, to deploy and to read what was deployed, and what a start asks of releases."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,11 +13,13 @@ publish.workspace = true
 workspace = true
 
 # `access` gives a space's name; `check` reads a stated document and manifest as a file is
-# read; `deployments` judges a deployment and reads and holds a revision as it was kept;
+# read, and its graph is what `checked_graph` answers; `deployments` judges a deployment,
+# reads and holds a revision as it was kept, and checks a kept one;
 # `graphs` a workflow's name and a digest; `kept-deployments` is the port that the use cases
 # ask; `releases` the calls' bodies and replies; `serde_json` writes a stated object as text.
-# The tests use `check` and `serde_json` too, through `kept_texts`, to work out the digests of
-# the revisions that they keep (deployments §1) and to write their texts.
+# The tests use `check` and `serde_json` too: through `kept_texts`, to work out the digests of
+# the revisions that they keep (deployments §1) and to write their texts; and themselves, to
+# check a revision apart from the use case and to write the texts that they keep.
 [dependencies]
 access.workspace = true
 check.workspace = true
