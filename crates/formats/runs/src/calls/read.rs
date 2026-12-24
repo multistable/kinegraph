@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `read`: a caller asks for a run's record, or for what changed in it after a number, and may ask the server to hold the request until there is something (API §6, §7.1).
 //!
-//! The body is read as a server reads it, as `start`'s is: a member that the call does not take is refused, and so is one in another form, null among them. A wait with no `after` is refused too, since the page makes it `malformed` (API §7.1), and the schema states the same by `dependentRequired`.
+//! The body is read as a server reads it, as `start`'s is: a member that the call does not take is refused, and so is one in another form, null among them; `after` and `wait_seconds` are each read as the whole number where they are written with a zero fraction (types §2.6). A wait with no `after` is refused too, since the page makes it `malformed` (API §7.1), and the schema states the same by `dependentRequired`.
 //!
 //! The reply holds the record's number, the run's own fields where they are in it, and the seven lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings and tokens (record §2.2, §2.4); messages, receipts, what a process asked for and the summaries of turns are each read past by a client as a part of a form that a later edition states (API §9), and no runner of this build writes one; where a store keeps one, the reply holds it as it was kept. In [`ReadReply`], each of their five lists, `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, is an [`Unwritten`], which its type writes `[]`; its schema states a list and no more, so that a client takes the parts that a later build writes there.
 //!
@@ -41,7 +41,7 @@ struct Written {
     /// The run's id.
     run: RunId,
     /// The record's number after which the reply holds what changed.
-    #[serde(default, deserialize_with = "super::present")]
+    #[serde(default, deserialize_with = "super::present_whole")]
     after: Option<NonZeroU64>,
     /// How long the server is to hold the request.
     #[serde(default, deserialize_with = "super::present")]

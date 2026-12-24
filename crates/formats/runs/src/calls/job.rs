@@ -3,7 +3,7 @@
 //!
 //! An attempt is named by the job's key and its own number. The key, the run's id and the firing's tag are each a type of their own over the text in which the machine writes it, and a worker reads no part out of any of them: it sends the key back as it was handed it, and writes the run's id in its logs as it is written and the tag as its SHA-256 (worker §2). The deadline is an [`Instant`], written in its one form. The work that the attempt is for is a closed set of cases, of which an effect's firing is the one that a worker is handed here. Worker §1 names three more: a turn of a process, which is given its state and an event beside its configuration; a job that a process asked for, which is handed the fields that an effect's firing is; and a provider's upkeep, which names a namespace in place of a kind and a firing. The fields that every case shares are written once, on the [`Job`].
 //!
-//! A job is written through a form of its own, which borrows from it, and read through the same form, which then owns what it holds: so it is read as it is written, and a member that it does not know is read past (API §9).
+//! A job is written through a form of its own, which borrows from it, and read through the same form, which then owns what it holds: so it is read as it is written, and a member that it does not know is read past (API §9). Its `attempt` is read as the whole number where it is written with a zero fraction (types §2.6).
 
 use std::borrow::Cow;
 use std::num::NonZeroU32;
@@ -138,6 +138,7 @@ struct EffectJob<'a> {
     /// The job's key (machine §4), the same for every attempt at the job. Work that must happen once is made safe to repeat by it.
     key: Cow<'a, JobKey>,
     /// The attempt's number, from 1. With `key` it names the attempt in the calls that follow.
+    #[serde(deserialize_with = "number::read_whole")]
     attempt: NonZeroU32,
     /// The kind whose code is asked for.
     kind: Cow<'a, KindName>,

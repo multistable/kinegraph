@@ -161,7 +161,7 @@ pub struct ExpectedReceipt {
 fn one<'de, D: Deserializer<'de>>(deserializer: D) -> Result<One, D::Error> {
     // The schema's `const` takes `1.0` as `1`, as JSON Schema compares numbers by their value.
     let version = Value::deserialize(deserializer)?;
-    if version.as_f64() == Some(1.0) {
+    if version.as_number().and_then(number::whole_number) == Some(number::Whole::Unsigned(1)) {
         Ok(One)
     } else {
         Err(serde::de::Error::custom("not the version 1"))

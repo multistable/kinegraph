@@ -9,7 +9,7 @@
 
 use std::fmt;
 
-use runs::{Found, Pointer, Violation};
+use runs::{Found, Pointer, Violation, Whole, whole_number};
 use serde::de::value::{
     BorrowedStrDeserializer, MapAccessDeserializer, MapDeserializer, SeqDeserializer,
 };
@@ -180,40 +180,6 @@ impl de::Error for Refused {
     }
 }
 
-/// A whole number that a double is exactly.
-enum Whole {
-    /// One of no sign.
-    Unsigned(u64),
-    /// One below zero.
-    Signed(i64),
-}
-
-/// The first double past the whole numbers of 64 bits of no sign, 2 to the 64th.
-const PAST_UNSIGNED: f64 = 18_446_744_073_709_551_616.0;
-
-/// The least whole number of 64 bits with a sign, -2 to the 63rd, as a double.
-const LEAST_SIGNED: f64 = -9_223_372_036_854_775_808.0;
-
-/// Returns the whole number of 64 bits that a double is, where it has no fraction and stands within the range of a whole number of 64 bits, with a sign or with none, so that `1.0` is read as `1` (types §2.6).
-///
-/// It reads a double past 2^53 too: one with no fraction is a whole number however large, as `1e19` is, and where the text that it was read from named another, the double had already rounded it, since a whole number is exact up to 2^53 alone (types §2.6), so the number read is the double's.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "the double has no fraction and stands within the type's range, so the cast is exact"
-)]
-fn whole_number_of(double: f64) -> Option<Whole> {
-    if double.fract() != 0.0 || !double.is_finite() {
-        None
-    } else if (0.0..PAST_UNSIGNED).contains(&double) {
-        Some(Whole::Unsigned(double as u64))
-    } else if (LEAST_SIGNED..0.0).contains(&double) {
-        Some(Whole::Signed(double as i64))
-    } else {
-        None
-    }
-}
-
 /// The reader of a JSON value, which gives each of its forms to the visitor as `serde_json`'s reader does.
 #[derive(Clone, Copy)]
 struct Reader<'v>(&'v Value);
@@ -343,19 +309,12 @@ impl<'de> de::Deserializer<'de> for Reader<'de> {
         match self.0 {
             Value::Null => visitor.visit_unit(),
             Value::Bool(boolean) => visitor.visit_bool(*boolean),
-            Value::Number(number) => {
-                // A number that is no whole number of 64 bits is a double as serde_json holds it.
-                let double = || number.as_f64().unwrap_or(f64::NAN);
-                match (number.as_u64(), number.as_i64()) {
-                    (Some(whole), _) => visitor.visit_u64(whole),
-                    (None, Some(whole)) => visitor.visit_i64(whole),
-                    (None, None) => match whole_number_of(double()) {
-                        Some(Whole::Unsigned(whole)) => visitor.visit_u64(whole),
-                        Some(Whole::Signed(whole)) => visitor.visit_i64(whole),
-                        None => visitor.visit_f64(double()),
-                    },
-                }
-            }
+            // A number is read as the whole number of 64 bits that it is, else as the double that serde_json holds.
+            Value::Number(number) => match whole_number(number) {
+                Some(Whole::Unsigned(whole)) => visitor.visit_u64(whole),
+                Some(Whole::Signed(whole)) => visitor.visit_i64(whole),
+                None => visitor.visit_f64(number.as_f64().unwrap_or(f64::NAN)),
+            },
             Value::String(text) => visitor.visit_borrowed_str(text),
             Value::Array(items) => {
                 let mut seq = SeqDeserializer::new(items.iter().map(Reader));

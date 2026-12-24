@@ -13,6 +13,7 @@ mod start;
 mod take;
 mod wait;
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 
 pub use beat::{Beat, BeatReply, BeatVerdict};
@@ -30,4 +31,11 @@ fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     deserializer: D,
 ) -> Result<Option<T>, D::Error> {
     T::deserialize(deserializer).map(Some)
+}
+
+/// Reads a whole number of a client's body that is there as its value, as [`present`] does, and as the whole number where it is written with a zero fraction (types §2.6).
+fn present_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    number::read_whole(deserializer).map(Some)
 }
