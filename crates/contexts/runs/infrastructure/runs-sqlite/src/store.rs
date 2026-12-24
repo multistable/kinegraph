@@ -20,7 +20,7 @@ use graphs::Digest;
 use kept_runs::{NotKept, NotRead};
 use runs::record::PartText;
 use runs::{Instant, Occurrence, RunId};
-use sqlite::{Error, ErrorCode, OptionalExtension, Transaction, params};
+use sqlite::{Error, OptionalExtension, Transaction, params, unreadable};
 
 pub(crate) use self::keeping::{start, write};
 pub(crate) use self::reading::{named, parts};
@@ -28,33 +28,9 @@ pub(crate) use self::reading::{named, parts};
 use self::keeping::{numbered, parts_kept};
 use self::reading::{ended_of, held};
 
-/// SQLite's own code of an error that no other code names, `SQLITE_ERROR` with no extended code: the code with which SQLite refuses a statement that names a table or a column that is not there, whether it meets it as the statement is made or as it is made again at a step.
-const NO_SUCH: i32 = 1;
-
-/// Returns how what SQLite answered as an error was not read: [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept, and [`NotRead::Unavailable`] for every other error.
-///
-/// What the database holds cannot be read back where a value is not of the type asked for, by the two errors that the module's statements reach: a text that is not UTF-8 ([`Error::Utf8Error`]), and a value of another type than its column's, which a table made again with no types holds ([`Error::InvalidColumnType`]); where SQLite cannot make a statement because a table or a column that the move made is not there, which it answers with its code of an error that no other code names, since the module's statements are fixed and name only what the move made: the driver hands that code over as [`Error::SqlInputError`] where SQLite names a place in the statement, as for a column, and as [`Error::SqliteFailure`] otherwise, so the code is read from both; and where a page is damaged or the file is no database ([`ErrorCode::DatabaseCorrupt`], [`ErrorCode::NotADatabase`]). A key that is kept already, which SQLite refuses as a broken constraint, is unavailable, as releases' adapter reads it.
+/// Returns how what SQLite answered as an error was not read: [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept, as [`sqlite::unreadable`] judges it, and [`NotRead::Unavailable`] for every other error, among them a key that is kept already, which SQLite refuses as a broken constraint.
 pub(crate) fn failed(error: &Error) -> NotRead {
-    let value = matches!(error, Error::Utf8Error(..) | Error::InvalidColumnType(..));
-    let said = if let Error::SqliteFailure(said, _)
-    | Error::SqlInputError {
-        error: said,
-        msg: _,
-        sql: _,
-        offset: _,
-    } = error
-    {
-        Some(said)
-    } else {
-        None
-    };
-    let held = said.is_some_and(|said| {
-        matches!(
-            said.code,
-            ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase
-        ) || (said.code == ErrorCode::Unknown && said.extended_code == NO_SUCH)
-    });
-    if value || held {
+    if unreadable(error) {
         NotRead::Unreadable
     } else {
         NotRead::Unavailable
