@@ -13,12 +13,7 @@ use kinegraph_runs::{Error, Failure, Found, StartRefusal, StartStep, Status, Tag
 use pointer::Pointer;
 use serde_json::json;
 
-use crate::record_values;
-
-/// Returns the name `name`.
-fn name(name: &str) -> Name {
-    Name(name.to_owned())
-}
+use crate::record_values::{self, name};
 
 /// Returns the pointer that `text` writes; the values write only pointers that are.
 fn pointer(text: &str) -> Pointer {
