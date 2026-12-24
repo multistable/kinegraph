@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `checked_graph`: the graph of one revision of a workflow, by its digest, as this build's check makes it of the texts that were kept (deployments §1).
 
-use std::collections::BTreeSet;
-
 use access::Space;
 use check::Graph;
 use deployments::Unchecked;
 use graphs::{Digest, Finding, WorkflowName};
 use kept_deployments::{KeptDeployments, NotRead};
+
+use crate::revision::kept_under;
 
 /// Why `checked_graph` answers no graph.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,13 +33,12 @@ pub async fn checked_graph(
     workflow: &WorkflowName,
     digest: &Digest,
 ) -> Result<Graph, NotChecked> {
-    let asked = BTreeSet::from([(workflow.clone(), digest.clone())]);
-    let found = (kept.revisions(space, &asked).await).map_err(|not_read| match not_read {
-        NotRead::Unavailable => NotChecked::Unavailable,
-        NotRead::Unreadable => NotChecked::Unreadable,
-    })?;
-    // The port finds a revision for its own workflow alone, under the digest asked.
-    let revision = found.into_iter().next().ok_or(NotChecked::NotFound)?;
+    let found =
+        (kept_under(kept, space, workflow, digest).await).map_err(|not_read| match not_read {
+            NotRead::Unavailable => NotChecked::Unavailable,
+            NotRead::Unreadable => NotChecked::Unreadable,
+        })?;
+    let revision = found.ok_or(NotChecked::NotFound)?;
     match revision.checked() {
         Ok(checked) => Ok(checked.graph().clone()),
         Err(Unchecked::Astray) => Err(NotChecked::Unreadable),

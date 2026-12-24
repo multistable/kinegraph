@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `revision`: one revision of a workflow, by its digest, read whole as it was kept (deployments §1, API §7.2).
+//! `revision`: one revision of a workflow, by its digest, read whole as it was kept (deployments §1, API §7.2); and [`kept_under`], the one lookup of a revision kept under a digest, which `checked_graph` calls too.
 
 use std::collections::BTreeSet;
 
 use access::Space;
+use deployments::Kept;
+use graphs::{Digest, WorkflowName};
 use kept_deployments::{KeptDeployments, NotRead};
 use releases::{RevisionBody, RevisionReply};
 
@@ -28,13 +30,14 @@ pub async fn revision(
     space: &Space,
     body: &RevisionBody,
 ) -> Result<RevisionReply, NotAnswered> {
-    let asked = BTreeSet::from([(body.workflow.clone(), body.revision.clone())]);
-    let found = (kept.revisions(space, &asked).await).map_err(|not_read| match not_read {
-        NotRead::Unavailable => NotAnswered::Unavailable,
-        NotRead::Unreadable => NotAnswered::Unreadable,
-    })?;
-    // The port finds a revision for its own workflow alone, under the digest asked.
-    let revision = found.into_iter().next().ok_or(NotAnswered::NotFound)?;
+    let found =
+        (kept_under(kept, space, &body.workflow, &body.revision).await).map_err(|not_read| {
+            match not_read {
+                NotRead::Unavailable => NotAnswered::Unavailable,
+                NotRead::Unreadable => NotAnswered::Unreadable,
+            }
+        })?;
+    let revision = found.ok_or(NotAnswered::NotFound)?;
     let (document, manifests) = (revision.revision())
         .ok_or(NotAnswered::Unreadable)?
         .into_parts();
@@ -42,4 +45,21 @@ pub async fn revision(
         document,
         manifests,
     })
+}
+
+/// Returns the revision kept in `space` under `digest` of `workflow`, as `kept` keeps it: its texts as they were kept, not yet read; or none where `kept` keeps no revision of the workflow under the digest.
+///
+/// # Errors
+///
+/// [`NotRead`] as `kept` answers it.
+pub(crate) async fn kept_under(
+    kept: &impl KeptDeployments,
+    space: &Space,
+    workflow: &WorkflowName,
+    digest: &Digest,
+) -> Result<Option<Kept>, NotRead> {
+    let asked = BTreeSet::from([(workflow.clone(), digest.clone())]);
+    let found = kept.revisions(space, &asked).await?;
+    // The port finds a revision for its own workflow alone, under the digest asked.
+    Ok(found.into_iter().next())
 }
