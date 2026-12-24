@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the database holds and the adapter cannot read back as it was kept is answered as unreadable, and never panics the adapter: a row that this adapter could not have written, as another tool may write one, a table or a column that is gone, a damaged page, and a file that is no database.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::num::NonZeroU8;
 
 use access::Space;
 use at_once::at_once;
 use deployed_spaces::DeployedSpaces;
-use graphs::WorkflowName;
+use graphs::{Digest, WorkflowName};
 use kept_deployments::{KeptDeployments, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
+use releases::Workflow;
 
 use crate::files::{connection, database, over, revision};
 use crate::shared::PATIENT;
@@ -62,8 +63,11 @@ impl From<NotKept> for Answer {
     }
 }
 
-/// Returns what the adapter answers, on a database in which one deployment of `orders` was kept in `shop` and `written` was then run by another tool: what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, and a keep over the deployment kept.
-fn answers_after(name: &str, written: &str) -> [Answer; 6] {
+/// What the workflows and the live revision of `orders` were answered, each as the port gave it.
+type Gave = (Result<Vec<Workflow>, NotRead>, Result<Option<Digest>, NotRead>);
+
+/// Returns what the adapter answers, on a database in which one deployment of `orders` was kept in `shop` and `written` was then run by another tool: what is live, the revision kept, the workflows, the live revision of `orders`, the spaces, and a keep over the deployment kept; and what the workflows and the live revision of `orders` gave, as the port gave them.
+fn answers_after(name: &str, written: &str) -> ([Answer; 6], Gave) {
     let path = database(name);
     let tables = Tables::new(connection(&path, PATIENT));
     let space: Space = "shop".parse().unwrap();
@@ -73,14 +77,17 @@ fn answers_after(name: &str, written: &str) -> [Answer; 6] {
         .unwrap();
     connection(&path, PATIENT).execute_batch(written).unwrap();
     let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
-    [
+    let listed = at_once(tables.workflows(&space, None, NonZeroU8::MAX)).unwrap();
+    let live_of = at_once(tables.live_of(&space, &made.workflow)).unwrap();
+    let answers = [
         answered(at_once(tables.live(&space))),
         answered(at_once(tables.revisions(&space, &asked))),
-        answered(at_once(tables.workflows(&space, None, NonZeroU8::MAX))),
-        answered(at_once(tables.live_of(&space, &made.workflow))),
+        answered(Some(listed.clone())),
+        answered(Some(live_of.clone())),
         answered(at_once(tables.spaces())),
         answered(at_once(tables.keep(&space, &over(1, &[])))),
-    ]
+    ];
+    (answers, (listed, live_of))
 }
 
 /// A row that no deployment writes is answered as unreadable by each call that reads it, access's port among them, and by no other call.
@@ -89,13 +96,13 @@ fn answers_after(name: &str, written: &str) -> [Answer; 6] {
 ///
 /// Expected behavior:
 /// - the text that is not UTF-8: what is live and the revision are unreadable;
-/// - the BLOB: what is live and the workflows are unreadable, and the live revision of `orders` is answered, since no row of it is kept;
+/// - the BLOB: what is live and the workflows are unreadable, and the live revision of `orders` is none, since no row of it is kept;
 /// - the column that is gone: what is live, the workflows and the live revision of `orders` are unreadable;
 /// - the digest: what is live, the workflows and the live revision of `orders` are unreadable;
-/// - the live revision of no revision kept: what is live is unreadable, since it cannot give it, and the workflows list it as it stands, and the live revision of `orders` gives its digest, since they read its name and its digest alone;
+/// - the live revision of no revision kept: what is live is unreadable, since it cannot give it, and the workflows list `orders` with that digest, and the live revision of `orders` is that digest, since they read its name and its digest alone;
 /// - the space's name: the spaces are unreadable;
 /// - the number: what is live and the keep are unreadable;
-/// - the workflow's name: what is live and the workflows are unreadable, and the live revision of `orders`, another workflow, is answered;
+/// - the workflow's name: what is live and the workflows are unreadable, and the live revision of `orders`, another workflow, is the digest of its revision kept;
 /// - each of the manifests' places: what is live and the revision are unreadable;
 /// - every other call answers, and none panics.
 #[test]
@@ -162,9 +169,34 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
         ),
     ];
 
+    let mut gave = BTreeMap::new();
     for (name, written, expected) in cases {
-        assert_eq!(answers_after(name, written), expected, "{name}");
+        let (answers, given) = answers_after(name, written);
+        assert_eq!(answers, expected, "{name}");
+        gave.insert(name, given);
     }
+    assert_eq!(
+        ["blob", "live-of-none", "workflow"].map(|name| gave.remove(name).unwrap()),
+        given_as_they_stand()
+    );
+}
+
+/// Returns what the workflows and the live revision of `orders` give in the cases of the BLOB, of the live revision of no revision kept, and of the workflow's name, as [`a_row_that_the_adapter_cannot_read_is_answered_as_unreadable`] expects.
+fn given_as_they_stand() -> [Gave; 3] {
+    let orders = WorkflowName::written("orders").unwrap();
+    let none_kept = Digest::from_sha256([0x22; 32]);
+    let kept = Digest::from_sha256([1; 32]);
+    [
+        (Err(NotRead::Unreadable), Ok(None)),
+        (
+            Ok(vec![Workflow {
+                name: orders,
+                revision: Some(none_kept.clone()),
+            }]),
+            Ok(Some(none_kept)),
+        ),
+        (Err(NotRead::Unreadable), Ok(Some(kept))),
+    ]
 }
 
 /// A call over a column that is gone answers that what is kept cannot be read the first time and each time after, from an adapter that was open before the column went.
