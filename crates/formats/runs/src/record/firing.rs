@@ -2,10 +2,11 @@
 //! A firing as a record holds it (record §2.2), with the attempts at its work (record §2.3).
 
 use std::collections::BTreeSet;
+use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 
 use schemars::{JsonSchema, Schema};
-use serde::de::Error as _;
+use serde::de::{Error as _, IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -142,22 +143,56 @@ fn worker_handed_out(schema: &mut Schema) {
 /// The members of a firing's [`OutsideWork`], which a firing holds all together or not at all.
 const WORK: [&str; 3] = ["config", "secrets", "attempts"];
 
-/// Reads a firing's work as its writer writes it, whole or not at all: none where the firing holds none of its three members, the work where it holds all three and each reads as its type, and a fault where it holds some and not all, or one whose value does not read, `null` among them, since each member's key decides and not its value; the derive's own reading of a flattened option would give none for any such fault.
+/// Reads a firing's work as its writer writes it, whole or not at all: none where the firing holds none of its three members, the work where it holds all three and each reads as its type, and a fault where it holds some and not all, names one of them twice, or holds one whose value does not read, `null` among them, since each member's key decides and not its value; the derive's own reading of a flattened option would give none for any such fault. Every other member that the firing leaves to it is read past, named twice or not.
 fn work_read_whole<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<OutsideWork>, D::Error> {
-    let mut members = Map::<String, Value>::deserialize(deserializer)?;
-    let [config, secrets, attempts] = WORK.map(|member| members.remove(member));
-    match (config, secrets, attempts) {
+    match deserializer.deserialize_map(WorkMembers)? {
         (None, None, None) => Ok(None),
         (Some(config), Some(secrets), Some(attempts)) => Ok(Some(OutsideWork {
-            config: serde_json::from_value(config).map_err(D::Error::custom)?,
-            secrets: serde_json::from_value(secrets).map_err(D::Error::custom)?,
-            attempts: serde_json::from_value(attempts).map_err(D::Error::custom)?,
+            config,
+            secrets,
+            attempts,
         })),
         _ => Err(D::Error::custom(
             "a firing's work holds some of its members and not all",
         )),
+    }
+}
+
+/// What reads the members of a firing's work out of those that the firing leaves to it, each of [`WORK`] as its type where it is there, and refuses one named twice.
+struct WorkMembers;
+
+impl<'de> Visitor<'de> for WorkMembers {
+    type Value = (
+        Option<Map<String, Value>>,
+        Option<Vec<SecretRead>>,
+        Option<Vec<Attempt>>,
+    );
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("the members of a firing")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let [config_key, secrets_key, attempts_key] = WORK;
+        let (mut config, mut secrets, mut attempts) = (None, None, None);
+        while let Some(key) = map.next_key::<String>()? {
+            let twice = if key == config_key {
+                config.replace(map.next_value()?).is_some()
+            } else if key == secrets_key {
+                secrets.replace(map.next_value()?).is_some()
+            } else if key == attempts_key {
+                attempts.replace(map.next_value()?).is_some()
+            } else {
+                map.next_value::<IgnoredAny>()?;
+                false
+            };
+            if twice {
+                return Err(A::Error::custom("a member of a firing's work named twice"));
+            }
+        }
+        Ok((config, secrets, attempts))
     }
 }
 

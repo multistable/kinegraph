@@ -22,6 +22,16 @@ fn edited(index: usize, edit: impl FnOnce(&mut Map<String, Value>)) -> Vec<PartT
     parts
 }
 
+/// Returns the parts of [`record`], with the text of the part at `index` naming its member `member` a second time, at its end, with the value that it has.
+fn named_twice(index: usize, member: &str) -> Vec<PartText> {
+    let mut parts = record().parts();
+    let object: Map<String, Value> = serde_json::from_str(&parts[index].text).unwrap();
+    let again = format!(",{}:{}}}", json!(member), object[member]);
+    parts[index].text.pop();
+    parts[index].text.push_str(&again);
+    parts
+}
+
 /// Returns what the parts `parts` read back as, as the record numbered 3.
 fn read(parts: &[PartText]) -> Result<Record, NotARecord> {
     Record::from_parts(NonZeroU64::new(3).unwrap(), parts)
@@ -82,10 +92,10 @@ fn a_part_of_a_kind_that_this_build_does_not_read_is_refused_by_its_kind() {
 
 /// A part whose text does not read as its kind is refused as unreadable of its kind, a status or a phase that this build does not know among them.
 ///
-/// Scenario: the parts of a running run's record are read back, each time with one fault: the pending firing's text holds no `tag`; it is not JSON; the run's status is `paused`, which this build does not know; the pending firing's phase is `held`, which it does not know; the token's text is the list of its members, in their order, and no object; the token's text names `at` twice, the second time at 09:31.
+/// Scenario: the parts of a running run's record are read back, each time with one fault: the pending firing's text holds no `tag`; it is not JSON; the run's status is `paused`, which this build does not know; the pending firing's phase is `held`, which it does not know; the token's text is the list of its members, in their order, and no object; the token's text names `at` twice, the second time at 09:31; the run's labels name `team` twice, the second time with the text `ops`.
 ///
 /// Expected behavior:
-/// - the firing's faults are `Unreadable` of `firings`, the status's is `Unreadable` of `run`, and each of the token's is `Unreadable` of `tokens`.
+/// - the firing's faults are `Unreadable` of `firings`, the status's and the labels' are `Unreadable` of `run`, and each of the token's is `Unreadable` of `tokens`.
 #[test]
 fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
     let mut not_json = record().parts();
@@ -104,6 +114,12 @@ fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
     let mut twice = record().parts();
     twice[3].text.pop();
     twice[3].text.push_str(r#","at":"2026-12-22T09:31:00Z"}"#);
+    let mut labelled_twice = record().parts();
+    labelled_twice[0].text = labelled_twice[0].text.replacen(
+        r#""team":"billing""#,
+        r#""team":"billing","team":"ops""#,
+        1,
+    );
     let faults = [
         edited(1, |firing| {
             firing.remove("tag");
@@ -117,6 +133,7 @@ fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
         }),
         listed,
         twice,
+        labelled_twice,
     ];
 
     assert_eq!(
@@ -128,6 +145,7 @@ fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
             Err(NotARecord::Unreadable(PartKind::FIRINGS)),
             Err(NotARecord::Unreadable(PartKind::TOKENS)),
             Err(NotARecord::Unreadable(PartKind::TOKENS)),
+            Err(NotARecord::Unreadable(PartKind::RUN)),
         ]
     );
 }
@@ -147,9 +165,9 @@ fn a_run_past_pending_with_no_edition_is_unreadable() {
     assert_eq!(read(&parts), Err(NotARecord::Unreadable(PartKind::RUN)));
 }
 
-/// A firing's work is read whole or not at all: some of its members and not all, or one whose value does not read, `null` among them, make the firing unreadable.
+/// A firing's work is read whole or not at all: some of its members and not all, one named twice, or one whose value does not read, `null` among them, make the firing unreadable.
 ///
-/// Scenario: the parts of a running run's record are read back, each time with one fault in the running firing's work: its `attempts` taken out, so that it holds two of the three; its attempt numbered 0; its `config` written `null`; its `secrets` holding an object that is no secret's read.
+/// Scenario: the parts of a running run's record are read back, each time with one fault in the running firing's work: its `attempts` taken out, so that it holds two of the three; its attempt numbered 0; its `config` written `null`; its `secrets` holding an object that is no secret's read; its `attempts` named a second time, with the same value; its `config` named a second time, with the same value.
 ///
 /// Expected behavior:
 /// - each is `Unreadable` of `firings`.
@@ -164,11 +182,13 @@ fn a_firing_s_work_is_read_whole_or_the_firing_is_unreadable() {
             firing.insert("config".to_owned(), Value::Null);
         }),
         edited(2, |firing| firing["secrets"] = json!([{}])),
+        named_twice(2, "attempts"),
+        named_twice(2, "config"),
     ];
 
     assert_eq!(
         faults.map(|parts| read(&parts)),
-        [const { Err(NotARecord::Unreadable(PartKind::FIRINGS)) }; 4]
+        [const { Err(NotARecord::Unreadable(PartKind::FIRINGS)) }; 6]
     );
 }
 

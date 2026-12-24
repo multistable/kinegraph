@@ -185,7 +185,7 @@ impl Record {
 pub enum NotARecord {
     /// A part of a kind that this build does not read: of a kind that a later build writes, or of one that this build names and no type of it holds.
     UnknownKind(PartKind),
-    /// A part whose text is no JSON object or does not read as its kind's type, a status or a phase that this build does not know among them; and a run past `pending` with no edition, which it holds from its first step (record §2.1). Within the object, a member is read as the crate's head says that a reader which serde derives here reads one, and a firing's work as its reader beside [`Firing`] says.
+    /// A part whose text is no JSON object or does not read as its kind's type, a status or a phase that this build does not know among them, and a member that a type of this crate reads named twice in one object; and a run past `pending` with no edition, which it holds from its first step (record §2.1). A member that no type reads is read past, named twice or not. Within the object, a member is read as the crate's head says that a reader which serde derives here reads one, and a firing's work as its reader beside [`Firing`] says.
     Unreadable(PartKind),
     /// A part that is not kept as [`Record::parts`] writes it beside its text, by its name, its place or its `changed`; a part that changed after the record's number, which is that of the last write that changed the record (record §1); or two parts of a kind at one place.
     Misplaced(PartKind),
