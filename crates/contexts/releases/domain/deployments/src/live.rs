@@ -100,6 +100,8 @@ impl Held {
 
     /// Returns what differs between it and `after`, which takes its place (deployments §6), its texts read by [`Kept::revision`] where it was kept.
     ///
+    /// A kept revision's kinds are those that it was kept with, each a field of the digest that it was kept under (deployments §3): one among them that this build's reading of its document does not name is named as differing where `after` holds none of it, so that every difference between the two digests is in a list (§6).
+    ///
     /// # Errors
     ///
     /// [`Unmade::KeptAstray`] of a revision kept whose texts [`Kept::revision`] does not read.

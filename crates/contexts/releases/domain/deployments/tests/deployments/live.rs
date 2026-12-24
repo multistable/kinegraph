@@ -148,6 +148,49 @@ fn a_live_text_is_read_only_where_it_is_replaced() {
     assert_eq!(changes(&live, &refunds), Ok(Vec::new()));
 }
 
+/// What differs from a live revision that was kept counts every kind that it was kept with, also one that its document does not name, so that every difference between the two digests is in a list (deployments §6).
+///
+/// Scenario: `refunds` names `shop.pay@1` and is kept live with the manifests of `shop.pay@1` and `shop.ship@1`, under the digest that the three texts make; a deployment states `refunds` beside `shop.pay@1` alone, once with the same document and once with a document in which the node `make` differs.
+///
+/// Expected behavior:
+/// - each is made as a change of `refunds`;
+/// - the first names no node and no field, and `shop.ship@1` alone among the kinds;
+/// - the second names the node `make`, and `shop.ship@1` among the kinds.
+#[test]
+fn a_kind_kept_with_a_live_revision_is_named_as_differing_where_what_replaces_it_holds_none() {
+    let manifest = pay("Pay an order.");
+    let live = Live::read([&kept_written(
+        &paying("refunds", &json!(1)),
+        &[manifest.clone(), effect("shop.ship", "1", "Ship an order.")],
+        across_lines,
+    )]);
+    let same = revision(
+        &paying("refunds", &json!(1)),
+        std::slice::from_ref(&manifest),
+    );
+    let other = revision(
+        &paying("refunds", &json!(2)),
+        std::slice::from_ref(&manifest),
+    );
+    let changed = |stated: &Revision, nodes: Vec<Name>| {
+        Ok(vec![Change::Changed {
+            workflow: WorkflowName::written("refunds").unwrap(),
+            revision: stated.digest().clone(),
+            differs: Differs {
+                nodes,
+                fields: Vec::new(),
+                kinds: vec![KindAndVersion("shop.ship@1".to_owned())],
+            },
+        }])
+    };
+
+    assert_eq!(changes(&live, &same), changed(&same, Vec::new()));
+    assert_eq!(
+        changes(&live, &other),
+        changed(&other, vec![Name("make".to_owned())])
+    );
+}
+
 /// Texts of a live revision that a revision stated replaces, that cannot be read for what differs or that make another digest than the one that it was kept under, are not what was kept: the store's fault, with nothing of them left out.
 ///
 /// Scenario: what is live is given as a revision of `orders` and a revision of `refunds` kept under the digest of a revision that pays, with one text that is not that revision's, in turn: a document that is not JSON, one that is a list, one that names `orders`, one that names no workflow; a manifest that is not JSON, one that states no kind, one whose kind is not of its form, one that states no version, one whose version is a number, and a manifest given twice; no manifest, a manifest of another kind beside its own, and another manifest of its own kind. Then `refunds` is kept as the texts of `orders`' revision under that revision's digest, which they make. Over each, a revision of `refunds` that gives another value is made live; and over the revision's own texts.
