@@ -134,8 +134,10 @@ custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
 """A problem: the body of a reply that refuses (API §4).
 
-The model is for reading a problem that a server wrote. A member that a reason does not hold,
-whether another reason holds it or none does, is read past and not written back (API §9).
+The model is for reading a problem that a server wrote. A reason's own model, such as a
+deployment's refusal or a reason's details, reads past a member that its reason does not hold,
+whether another reason holds it or none does, and does not write it back (API §9). `Problem`
+holds `details` as the server wrote them, with any member in them.
 
 Written from `contracts/schemas/problem.v1.json`, and never by hand, by:
 
