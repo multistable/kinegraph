@@ -117,13 +117,10 @@ pub fn read_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(
     deserializer: D,
 ) -> Result<T, D::Error> {
     let value = Value::deserialize(deserializer)?;
-    let value = match &value {
-        Value::Number(number) => match whole_number(number) {
-            Some(Whole::Unsigned(unsigned)) => Value::from(unsigned),
-            Some(Whole::Signed(signed)) => Value::from(signed),
-            None => value,
-        },
-        _ => value,
+    let value = match value.as_number().and_then(whole_number) {
+        Some(Whole::Unsigned(unsigned)) => Value::from(unsigned),
+        Some(Whole::Signed(signed)) => Value::from(signed),
+        None => value,
     };
     T::deserialize(value).map_err(D::Error::custom)
 }
