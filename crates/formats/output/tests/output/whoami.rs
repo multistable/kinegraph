@@ -14,12 +14,12 @@ const SCHEMA: &str = "contracts/schemas/whoami.v1.json";
 
 /// What `whoami` answers passes its schema, which reads past a member more, and refuses a space that is not a name and a role that is no text. Its cases are told apart by the principal, so the development identity's answer passes its own case and no other, and one that holds a role is refused. The roles are a set that no page calls closed, so a word that this build does not write where a role goes is a role that a later build adds, which a reader takes as a name (versions §2): `owner`, and `dev` where a role goes in an answer of another principal, pass.
 ///
-/// Scenario: the answers for a listed credential for one space, for one for every space, and for the development identity, each with one space, are written as JSON and validated against `contracts/schemas/whoami.v1.json`, and the development identity's against each of its three cases alone; then each answer with one member more, and with one member more in its space's item; then they are planted with a space in upper case, a space of 64 characters, a role that is a number, and the role `admin` in the development identity's space and in its `every_space`; then with the role `owner`, the role `dev` in a listed credential's space and in its `every_space`, and the principal `listed:ci` in the development identity's answer.
+/// Scenario: the answers for a listed credential for one space, for one for every space, and for the development identity, each with one space, are written as JSON and validated against `contracts/schemas/whoami.v1.json`, and the development identity's against each of its three cases alone; then each answer with one member more, and with one member more in its space's item; then they are planted with a space in upper case, a space of 64 characters, a role that is a number, and the role `admin` in the development identity's space and in its `every_space`, and the development identity's answer is taken without its `every_space`, so that only its principal tells it from a listed credential's; then with the role `owner`, the role `dev` in a listed credential's space and in its `every_space`, and the principal `listed:ci` in the development identity's answer.
 ///
 /// Expected behavior:
 /// - the three answers pass, and so does each with a member more, on the answer or on its item;
 /// - the development identity's answer passes its own case alone, the third;
-/// - each answer planted with a fault of form, or with a role in the development identity's answer, has a complaint;
+/// - each answer planted with a fault of form, or with a role in the development identity's answer, has a complaint, and so has the development identity's answer without its `every_space`;
 /// - each answer planted with a later role, or read as one, has none.
 #[test]
 fn what_whoami_answers_passes_its_schema() {
@@ -69,11 +69,18 @@ fn what_whoami_answers_passes_its_schema() {
         (&every, "/every_space", json!("dev")),
         (&dev, "/principal", json!("listed:ci")),
     ];
+    let mut no_every_space = dev.clone();
+    no_every_space
+        .as_object_mut()
+        .unwrap()
+        .remove("every_space");
     for (answer, pointer, value) in planted {
         let mut planted = answer.clone();
         *planted.pointer_mut(pointer).unwrap() = value;
         assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
     }
+    let complaints = complaints_at(SCHEMA, &no_every_space);
+    assert_ne!(complaints, Ok(Vec::new()), "{no_every_space}");
     for (answer, pointer, value) in later {
         let mut later = answer.clone();
         *later.pointer_mut(pointer).unwrap() = value;
