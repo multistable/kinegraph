@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a double is as a JSON number, by types §2.6, and no other arithmetic: a whole number where it has no fraction and its magnitude is at most 2^53, [`MOST_WHOLE`], so that `100` is written `100` and never `100.0`, and `-0` is `0`; else the double itself, where it is finite. Either is one value with the double, as the canonical form writes it.
+//! What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: a whole number where it has no fraction and its magnitude is at most 2^53, [`MOST_WHOLE`], so that `100` is written `100` and never `100.0`, and `-0` is `0`; else the double itself, where it is finite. Either is one value with the double, as the canonical form writes it.
 //!
-//! A double that is not finite is no JSON number, and [`json`] gives none: what that means is its reader's to say, as an expression's failure or a number that no double holds. The crate knows no failure of any reader.
+//! A double that is not finite is no JSON number, and [`json`] gives none: what that means is its reader's to say, as an expression's failure or a number that no double holds. The crate knows no failure of any reader: `read_whole` refuses only what the type that it reads refuses once a number of no fraction is written whole, though not always in that type's words.
+//!
+//! A JSON number is read as the whole number that it is, by types §2.6, where "`1` and `1.0` are the same value": [`whole_number`] gives the whole number of 64 bits, with a sign or with none, that a number written whole or a double of no fraction is, past 2^53 too, where [`whole`] stops, since a double of no fraction is a whole value however large it is; and [`read_whole`] reads a field so, leaving its range and its zero to its type's own reader.
 //!
 //! ```
 //! use kinegraph_number::{json, whole};
@@ -11,7 +13,9 @@
 //! assert_eq!(json(f64::NAN), None);
 //! ```
 
-use serde_json::Number;
+use serde::de::{DeserializeOwned, Error as _};
+use serde::{Deserialize, Deserializer};
+use serde_json::{Number, Value};
 
 /// The largest magnitude to which every whole number is a double: 2^53 (types §2.6).
 pub const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
@@ -40,4 +44,91 @@ pub fn json(double: f64) -> Option<Number> {
         Some(whole) => Some(Number::from(whole)),
         None => Number::from_f64(double),
     }
+}
+
+/// A whole number of 64 bits that a JSON number is: one of no sign, or one below zero.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whole {
+    /// One of no sign.
+    Unsigned(u64),
+    /// One below zero.
+    Signed(i64),
+}
+
+/// The first double past the whole numbers of 64 bits of no sign, 2 to the 64th.
+const PAST_UNSIGNED: f64 = 18_446_744_073_709_551_616.0;
+
+/// The least whole number of 64 bits with a sign, -2 to the 63rd, as a double.
+const LEAST_SIGNED: f64 = -9_223_372_036_854_775_808.0;
+
+/// Returns the whole number of 64 bits that a double is, where it has no fraction and stands
+/// within the range of a whole number of 64 bits, with a sign or with none, so that `1.0` is `1`
+/// (types §2.6), `-0` as `0`; none where it has a fraction, stands past that range, or is not
+/// finite.
+///
+/// It reads a double past 2^53 too: one with no fraction is a whole number however large within
+/// 64 bits, as `1e19` is, and where the text that it was read from named another, the double had
+/// already rounded it, since a whole number is exact up to 2^53 alone (types §2.6), so the number
+/// read is the double's.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the double has no fraction and stands within the type's range, so the cast is exact"
+)]
+#[must_use]
+pub fn whole_number_of(double: f64) -> Option<Whole> {
+    // The fraction of a double that is not finite is NaN, which is not 0, so it is none here too.
+    if double.fract() != 0.0 {
+        None
+    } else if (0.0..PAST_UNSIGNED).contains(&double) {
+        Some(Whole::Unsigned(double as u64))
+    } else if (LEAST_SIGNED..0.0).contains(&double) {
+        Some(Whole::Signed(double as i64))
+    } else {
+        None
+    }
+}
+
+/// Returns the whole number that a JSON number is: one written whole, or a double that
+/// [`whole_number_of`] reads as one; none otherwise.
+#[must_use]
+pub fn whole_number(number: &Number) -> Option<Whole> {
+    if let Some(unsigned) = number.as_u64() {
+        Some(Whole::Unsigned(unsigned))
+    } else if let Some(signed) = number.as_i64() {
+        Some(Whole::Signed(signed))
+    } else {
+        number.as_f64().and_then(whole_number_of)
+    }
+}
+
+/// Reads a `T` from a value that is first written whole where it is a number that
+/// [`whole_number`] reads as a whole number (types §2.6), so that a field of a whole type, an
+/// option of one among them, takes `2.0` as `2`, and refuses `2.5`, a number past its range, or
+/// `0` for a type of no zero, as `T`'s own reader does. For `#[serde(deserialize_with = "…")]`.
+///
+/// It reads no deeper than the value itself: any other value, a list or an object among them,
+/// goes to `T`'s reader as it stands, so a number inside it is read as `T` reads it.
+///
+/// # Errors
+///
+/// Fails where `T`'s reader refuses the value, or where the value is not read as a JSON value at
+/// all. The error is not always the one that `T`'s reader would give alone:
+/// - a number of no fraction is refused as the whole number that it is, so `0.0` for a type of
+///   no zero is refused as an "invalid value: integer `0`";
+/// - where the deserializer places an error, as `serde_json::from_str` does, it is placed where
+///   the value ends;
+/// - the value is read whole before `T`'s reader sees it, so a list nested past `serde_json`'s
+///   limit of depth fails with "recursion limit exceeded", where `T`'s reader may have refused
+///   the list at once.
+pub fn read_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+    deserializer: D,
+) -> Result<T, D::Error> {
+    let value = Value::deserialize(deserializer)?;
+    let value = match value.as_number().and_then(whole_number) {
+        Some(Whole::Unsigned(unsigned)) => Value::from(unsigned),
+        Some(Whole::Signed(signed)) => Value::from(signed),
+        None => value,
+    };
+    T::deserialize(value).map_err(D::Error::custom)
 }

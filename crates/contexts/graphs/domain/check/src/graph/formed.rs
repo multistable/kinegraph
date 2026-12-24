@@ -38,7 +38,7 @@ pub struct Expression {
 }
 
 /// A guard (document §4): an expression, which gives a run its yes or no, or a predicate over
-/// paths. A guard in CEL is refused, since this build does not check one.
+/// paths.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Guard {
     /// An expression in `JSONata`.

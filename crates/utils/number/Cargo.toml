@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-number"
-description = "What a double is as a JSON number, by types §2.6, and no other arithmetic: a whole number where it has no fraction and its magnitude is at most 2^53, else the double, and none where it is not finite."
+description = "What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: a whole number where it has no fraction and its magnitude is at most 2^53, else the double, and none where it is not finite; and a whole number of 64 bits where a number is written whole or is a double of no fraction."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,14 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# serde_json's number is what a double is made.
+# serde_json's number is what a double is made, and serde reads a field whole.
 [dependencies]
+serde = { version = "1.0.228", default-features = false, features = ["std"] }
 serde_json.workspace = true
+
+# serde derives the readers of the fields that `read_whole` reads, and proptest runs the
+# property over the values that json-strategies generates.
+[dev-dependencies]
+json-strategies.workspace = true
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }

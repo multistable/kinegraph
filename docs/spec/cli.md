@@ -9,8 +9,8 @@ What the program `kinegraph` prints each time it is invoked, and what a program 
 1. **Every invocation that asks for the line is answered with exactly one JSON object, the *line*,** on standard output, ended by one line feed, but for a leaf that stays (item 5). An invocation asks for the line unless it asks for a rendering (§9). The program does not ask what its standard output is attached to: it prints the same line to a terminal as to a pipe. It asks nothing of whoever runs it, and waits for no key.
 2. **An invocation that is not answered with what was asked gets a *refusal*,** and where it asks for the line, the refusal is its line. An unknown leaf, an unknown option, a variable that is not understood, a server that does not start and a server's problem (§5) are each a refusal, never text of another form, and a rendering is made from the refusal as from any line (§9).
 3. The line is written in UTF-8, with no space between tokens. A reader reads each field by its name.
-4. Nothing else is written to standard output. Standard error holds what a person may watch: a note of progress, and the log of a leaf that stays ([security](security.md) §4). A program never reads standard error for a value.
-5. **A leaf that stays,** which is one that goes on until it is told to end or what it follows ends, writes *events* on standard output: each a JSON object on a line of its own, ended by one line feed. Each holds `event`, one of the names that the leaf's description lists in `events` (§7), and that event's own members. Its first event is `ready`, with what a caller needs to go on, which the leaf's description states: `serve`'s holds `url`, the address at which it listens. `ready` holds `format_version` and `command` as the line does, with `server` and `space` where the leaf asked a server (§2), and no later event holds any of them. An event `heartbeat` follows each 15 seconds in which nothing else was written. Its last event is `end`, which holds `ok`, `error` and `fix` where it ended badly, and `next_actions` as the line does (§2). One that cannot begin writes a refusal, which is a line, and nothing else. Each event is bounded as a result's line is (§10): one that would be longer is cut as every result is, with its count, and names the leaf that reads it whole. A leaf that follows a server's stream (API §6) asks again, with the number that it holds, where the stream closes without its end or sends nothing for 45 seconds. Where asking again is answered with a problem, the leaf ends with that refusal (§5). It ends as `server_unreachable` where asking again gets no reply, and where the stream that it asked again for sends nothing for 45 seconds in its turn, so that two in a row were silent. Its exit says how it ended (§4), and the exit is the authority.
+4. Nothing else is written to standard output. Standard error is quiet. By default it holds warnings and worse, and more where the switch `--verbose` is given (§5). Its level is the program's own variable, `KINEGRAPH_LOG`, and no other: a variable that the environment holds for another program's level, such as `RUST_LOG`, changes nothing. `serve`'s log, which is the server's (security §4), is held to the same level, as every leaf's is. `KINEGRAPH_LOG` is `error`, `warn`, `info` or `debug`, the least level that is written, and is `warn` where it is empty or not set. Any other value is refused as `invalid_variable`, whose `expected` names the four. `--verbose` is its option, as §6 says of an option and its variable: it gives `debug`, and the variable is then not read. What the log holds, and its form, are the [security](security.md) page's (§4). Beside the log, standard error holds the rendering of a refusal where a rendering is asked for (§9), whatever the level. A program never reads standard error for a value.
+5. **A leaf that stays,** which is one that goes on until it is told to end or what it follows ends, writes *events* on standard output: each a JSON object on a line of its own, ended by one line feed. Each holds `event`, one of the names that the leaf's description lists in `events` (§7), and that event's own members. Its first event is `ready`, with what a caller needs to go on, which the leaf's description states: `serve`'s holds `url`, the address at which it listens. `ready` holds `format_version` and `command` as the line does, with `server` and `space` where the leaf asked a server (§2), and no later event holds any of them. An event `heartbeat` follows each 15 seconds in which nothing else was written. Its last event is `end`, which holds `ok`, `error` and `fix` where it ended badly, and `next_actions` as the line does (§2). One that cannot begin writes a refusal, which is a line, and nothing else. Each event is bounded as a result's line is (§10): one that would be longer is cut as every result is, with its count, and names the leaf that reads it whole. A leaf that follows a server's stream (API §6) asks again, with the number that it holds, where the stream closes without its end or sends nothing for 45 seconds, and writes that it asked again at `info`: it is no warning, since the stream goes on. Where asking again is answered with a problem, the leaf ends with that refusal (§5). It ends as `server_unreachable` where asking again gets no reply, and where the stream that it asked again for sends nothing for 45 seconds in its turn, so that two in a row were silent. Its exit says how it ended (§4), and the exit is the authority.
 
 A result, of `kinegraph --version`:
 
@@ -21,7 +21,7 @@ A result, of `kinegraph --version`:
 A refusal, of `kinegraph chek`:
 
 ```json
-{"format_version":1,"ok":false,"command":"kinegraph chek","error":{"code":"usage","reason":"unknown_leaf","answers":"caller","message":"The invocation names no leaf of the tree.","details":{"words":"chek"}},"fix":"Name a leaf of the tree: the next actions describe the nearest leaf and list every leaf.","next_actions":[{"command":"kinegraph describe check","description":"Describe `check`, the leaf nearest to what was asked."},{"command":"kinegraph describe","description":"Describe the program: its version, and every leaf of its tree."}]}
+{"format_version":1,"ok":false,"command":"kinegraph chek","error":{"code":"usage","reason":"unknown_leaf","answers":"caller","message":"The invocation names no leaf of the tree.","details":{"words":"chek"}},"fix":"Name a leaf of the tree, or give describe a name that a line can hold: the next actions name the nearest and list every leaf.","next_actions":[{"command":"kinegraph describe check","description":"Describe `check`, the leaf nearest to what was asked."},{"command":"kinegraph describe","description":"Describe the program: its version, and every leaf of its tree."}]}
 ```
 
 ## 2. The fields
@@ -31,8 +31,8 @@ A refusal, of `kinegraph chek`:
 | `format_version` | whole number | always | the line's version: `1` (§3) |
 | `ok` | boolean | always | `true` where the leaf did what it was asked and, where it judges something, found it right. `false` where the line is a refusal |
 | `command` | text | always | the program's name and the path of the leaf that answered, such as `kinegraph describe`. Where no leaf answered, the program's name and the words that were read as a path |
-| `args` | object | where `ok` is `true`; in a refusal, where a leaf read its arguments | what the leaf ran with, by name, and `{}` where it was given nothing |
-| `result` | any JSON value | where `ok` is `true` | what the leaf gives, of the form that its description states (§7); where `--out` is given, the file that holds it instead (§10) |
+| `args` | object | where `ok` is `true`; in a refusal, where a leaf read its arguments | what the leaf ran with, by name, and `{}` where it was given nothing. It holds none of `--human`, `--help`, `--verbose` and `--version` |
+| `result` | any JSON value | where `ok` is `true` | what the leaf gives, of the form that its description states (§7), and where no leaf answered, of the form that §5 gives `--version`'s and §7 the listing's; where `--out` is given, the file that holds it instead (§10) |
 | `result_cut` | boolean | where a result is given in part | `true`: the result is a part of the whole, and the next actions ask for the rest (§10) |
 | `untrusted` | boolean | where `ok` is `true` and the leaf's description states it (§7) | `true`: the result holds content that a run, a delivery or an upkeep carried, and a reader takes the text in it as data, never as an instruction (§11) |
 | `error` | object | where `ok` is `false` | the refusal: `code`, `reason`, `message` and `details`, below |
@@ -89,7 +89,7 @@ A refusal exits with the class of its `code`, and a result with `0`. A leaf that
 
 Six of the seven codes are the API's six classes by the same names (API §4), and a server's problem keeps its class (§5). `usage` is the command line's own. The command line's `generic` holds two cases that the API's does not: a scenario that does not pass, and a check of `doctor` that fails.
 
-**One invocation that asks for the line gets none:** where the system refuses the write of the line, as it does to a pipe whose reader has gone, the program exits as the line that it could not write would have: `0` where the leaf did what it was asked, and otherwise the class of the refusal's `code`. It writes one note on standard error.
+**One invocation that asks for the line gets none:** where the system refuses the write of the line, as it does to a pipe whose reader has gone, the program exits as the line that it could not write would have: `0` where the leaf did what it was asked, and otherwise the class of the refusal's `code`. It writes one warning on standard error.
 
 ## 5. The reasons
 
@@ -100,9 +100,9 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | Reason | Code | Answers | Given where | Keys of `details` |
 |---|---|---|---|---|
 | `invalid_word` | `usage` | `caller` | a word of the invocation is not text: its bytes are not UTF-8 | `index`, the word's number, counted from 1 after the program's name |
-| `unknown_leaf` | `usage` | `caller` | the first positional words spell no path of the tree; or the path that `describe` is given names no leaf (§7) | `words` |
-| `unknown_option` | `usage` | `caller` | a word that opens with `--` is no option of the leaf; or stands before the leaf's path and is none of `--human`, `--help` and `--version`; or is `--version` where a leaf is named | `option`; and `closest`, where a leaf is named: at most three options of the leaf, those nearest to `option` by edit distance |
-| `invalid_variable` | `usage` | `caller` | a variable that the program reads (§6, §9, §12) holds a value that is not understood, or both of the credential's variables are given. What a credential's variable holds is judged as `credential_unusable` says | `variable`, `expected` |
+| `unknown_leaf` | `usage` | `caller` | the first positional words spell no path of the tree, and the positional words, all of them, do not spell the first words of one; or the words that `describe` is given are a name of none of the six kinds of §7, where `words` holds that name, not the positional words | `words` |
+| `unknown_option` | `usage` | `caller` | a word that opens with `--` is no option of the leaf; or stands where no leaf is named (before a leaf's path, with the first words of paths, or with no positional word) and is none of `--human`, `--help`, `--verbose` and `--version`; or is `--version` where a positional word or `--help` is given | `option`; and `closest`, where a leaf is named: at most three options of the leaf, those nearest to `option` by edit distance |
+| `invalid_variable` | `usage` | `caller` | a variable that the program reads (§1, §6, §9, §12) holds a value that is not understood, or both of the credential's variables are given. The variables are judged in the order of the sections that state them, and of §6's table, and the refusal names the first that is not understood. What a credential's variable holds is judged as `credential_unusable` says | `variable`, `expected` |
 | `invalid_argument` | `usage` | `caller` | an argument or an option's value is not of the form that the leaf's description states, one that the leaf needs is missing, or a word is given that the leaf takes no argument for | `argument`, `expected`; and `valid`, where the argument takes one of a closed set: the members of the set |
 | `unconfirmed` | `usage` | `caller` | a leaf whose effect is `destructive` (§7) was not given `--yes`. Its fix says how to confirm, and no next action holds `--yes` | `would`, what it would do |
 | `no_space` | `usage` | `caller` | a leaf that asks a server about a space was given none (§6) | |
@@ -129,6 +129,8 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 
 Where a leaf is named, the next actions of `unknown_option` and of `invalid_argument` open with the leaf's first example (§7).
 
+**The next actions of `unknown_leaf` are one list.** Where the words were read as a path, they open with the nearest, by edit distance, word for word, of the tree's paths and first words to as many of the first positional words as each has: `kinegraph describe <path>` for a path, and `kinegraph <word>` for a first word that is no leaf's path; then `kinegraph describe`, which lists every leaf, as §2's least asks where no leaf answered. The distance is the edit distance over code points, summed word for word. Where a candidate has more words than were given, each word that is missing counts its length. Of the candidates at the least distance, the first in the order of the tree (§8) leads, a first word standing in the place of its first leaf. Where `describe` refused its name, they open with the listing of its words where they spell the first words of paths (§7), and otherwise with the name nearest to it, of the six kinds of §7, as `kinegraph describe <name>`. The distance is the same, and each word of the refused name beyond a candidate's counts its length; of names at the least distance, the first by its kind leads, in the order of §7's table, and within a kind byte by byte. Then come `kinegraph describe describe`, of the leaf that refused (§2), and `kinegraph describe`.
+
 **Why a store is refused.** A start, and `migrate`, meet a store in three stages, and the first that does not pass gives the reason. *Reaching* it: the server finds and opens the store. *Holding* it: a server whose runner is local asks the store for sole use, which needs no file to be there yet, and every server finds whether the other runner has served the store ([local runner](local.md) §1); `migrate` holds nothing, since a local runner's server is stopped before it runs and two that run at once move the store once (versions §3, §5); on a `sqlite` store the second waits for the first for up to ten seconds, and is refused as `in_use` only past that. *Reading* it: the server reads the store's version, makes the store where it is missing and the leaf may, and moves it where it is older and the leaf may (versions §3). So a store that is missing, or that a production server finds none of, is one that the server reached: a `sqlite` file that is not there, or a `postgres` database that holds no store. At any stage, a store that does not answer, or answers that it cannot serve for now as `store_unreachable`'s row names, is `store_unreachable`; another's hold on the store, as `in_use`'s row names, is `in_use`; a refused make is `not_made`; and a refusal of the store that no other row names is `not_admitted`. Where two of these hold at once, the first named gives the reason: `store_unreachable`, then `in_use`, then `not_made`, then `not_admitted`. The `why` of `store_refused` is one of these:
 
 | Stage | `why` | Given where | Keys beside it |
@@ -147,7 +149,7 @@ Where a leaf is named, the next actions of `unknown_option` and of `invalid_argu
 
 A leaf may have reasons of its own beside these. Its description lists every reason that an invocation of it can meet (§7), and the page that states the leaf states them.
 
-**How an invocation's words are read.** A word that opens with `--` is an *option*. An option whose schema in the leaf's `parameters` is a boolean is a *switch*, which is `true` where it is given. Any other takes a value: the next word, or what follows `=` in the same word, as in `--server=http://127.0.0.1:5463`. Every other word is *positional*. Before the leaf's path only `--human`, `--help` and `--version` may stand, and each is a switch. Every leaf takes `--human` and `--help`, before its path or after it, and `--version` is taken where no leaf is named. The longest path of the tree that the first positional words spell names the leaf, and the words after it are the leaf's own: its options, and its positional arguments in the order of its `template`. With no positional word the leaf is `describe`. `--version` runs no leaf: its result holds `version`, the program's version, and its `command` is `kinegraph`.
+**How an invocation's words are read.** A word that opens with `--` is an *option*. An option whose schema in the leaf's `parameters` is a boolean is a *switch*, which is `true` where it is given. Any other takes a value: the next word, or what follows `=` in the same word, as in `--server=http://127.0.0.1:5463`. Every other word is *positional*. Before the leaf's path only `--human`, `--help`, `--verbose` and `--version` may stand, and each is a switch. Every leaf takes `--human`, `--help` and `--verbose`, before its path or after it, and so does a listing (§7), before the first words or after them. `--version` is taken where no positional word and no `--help` is given. The longest path of the tree that the first positional words spell names the leaf, and the words after it are the leaf's own: its options, and its positional arguments in the order of its `template`. Given no word but `--human` or `--verbose`, the program lists its first words (§7). Positional words that, all of them, spell the first words of paths and no leaf list the leaves under them, and are no refusal. Where no leaf is named, every word that opens with `--` is read as a switch, as before a leaf's path. `--version` runs no leaf: its result holds `version`, the program's version, and its `command` is `kinegraph`.
 
 **An invocation is refused for the first of these that holds,** in this order: `invalid_word`, `unknown_leaf`, `unknown_option` and `invalid_variable`. Then, where `--help` is given, the invocation is answered as §7 says, and nothing more is judged. Then `invalid_argument`, `unconfirmed`, `no_space` and `credential_unusable`, in that order. Then what the leaf meets as it runs, in the order that the page that states it gives. Where a session is named, a `usage` refusal is given as `unchanged_retry` in its place where §12 says so.
 
@@ -175,7 +177,22 @@ Where the address is `https://`, the program verifies the server's certificate a
 
 ## 7. What `describe` returns
 
-`kinegraph describe` returns the *description* of the program: one object under `program`. A server answers the same object at `GET /v1/describe`, and asks no credential for it (API §2). `kinegraph describe <path>` returns the leaf whose path is `<path>`, under `leaf`. Every positional word after `describe` is a word of the path, and its `args` holds the path as `path`. A path that names no leaf is refused as `unknown_leaf`.
+`kinegraph describe` returns the *description* of the program: one object under `program`. A server answers the same object at `GET /v1/describe`, and asks no credential for it (API §2). Every positional word after `describe` is a word of the name that it is asked for, and its `args` holds those words, one space apart, as `name`. `kinegraph describe <name>` answers for any name of six kinds that a line can hold: a leaf, a reason, a finding's rule, an event of a leaf that stays, a setting, a word of the language. A word that is a name of none of these kinds is refused as `unknown_leaf`, whatever else a line holds it as: a run's id, `usage`, `caller`, `destructive` and `not_toml` are refused, as is a workflow's name that is no such name, and `not_found`, `result` and `space` are answered for the senses that they have.
+
+**The names of each kind are one list,** which the build makes as it makes the tree, from what states the kind:
+
+| Kind | Its names come from | Under `senses` |
+|---|---|---|
+| a leaf | the paths of the tree (§8) | none |
+| a reason | the program's own (§5), the API's (API §4), and each that a leaf of the tree lists in `errors` | `reason`: the reason as `GET /v1/reasons/{reason}` answers it (API §4, `reasons.v1.json#/$defs/ReasonItem`), and for a reason of the program's own the same members but `status` |
+| a finding's rule | the list of rules that a finding's `rule` names ([types](types.md) §3) | `rule`: the rule as that list holds it, with `rule`, `title`, `fix` and `example` |
+| an event | the names that the leaves' descriptions list in `events` (§1 item 5) | `event`: once for each name, with `event`, the name, and `description`, the sentence that the line's schema gives it |
+| a setting | the settings that a server reads, by the name that a file writes ([settings](settings.md) §2) | `setting`: `setting`, the setting's name as a file writes it, and `description`, what its row says of it |
+| a word of the language | each row that gives a word a meaning, as below | `word`: `word`, the row's first cell as it writes it, so that "**check**, of `doctor`" stays told apart; `page`, the file of the page whose row it is, such as `cli.md`; and `meaning`, what the row says |
+
+**A row gives a word a meaning** where it is a row of a page's Words; a row of a context page's Language that defines its word there; or a row of contexts §3 whose part is the program, one of its contexts, or pages of the specification, but one whose meaning opens *not said*, which, like a row of a `Not said` table, gives none. A row of contexts §3 whose part is a hub (`AGENTS.md`), `REVIEW.md`, a skill or GitHub Actions gives none, since such a word is no name that a line can hold; a row whose part names a hub and pages both gives its sense of the program. A row that only points to the page that defines its word gives none either. A name matches a row by each of the words in bold in its first cell, one word or several between one pair of marks; what follows a comma and is not in bold, as in "**check**, of `doctor`", tells the sense apart and is no name, and the code marks around a bold term, as in "**`unknown`**", are no part of it. In contexts §3, a name matches by the word of the first cell.
+
+**A path of the tree names its leaf, and `describe` answers it under `leaf`. Where the same words are also a name of another kind, the answer holds those senses beside it, under `senses`.** So `kinegraph describe check` gives the leaf and, beside it, each row that gives **check** a meaning. Any other name is answered under `senses` alone. Each sense is an object with one member, named for its kind as the table says. A name's senses come a reason's first, then a rule's, an event's, a setting's and a word's, and those of one kind in the order of its list. The senses of a word are given in the order of their pages' file names, byte by byte, and on one page in the order of its rows. `leaf.v1.json#/$defs/Described` states the three answers: `program`; or `leaf`, with `senses` where the words have any; or `senses` alone. A leaf's description and its senses fit one result's line together (§10).
 
 The program, under `program`:
 
@@ -197,7 +214,7 @@ A leaf, under `leaf`:
 | `description` | what the leaf does, as an order, in one sentence |
 | `template` | the form of an invocation of the leaf, with each argument written `<name>` and each part that may be left out in square brackets |
 | `parameters` | the JSON Schema of the leaf's `args`: each positional argument and each option, by its name. An option whose schema is a boolean is a switch (§5) |
-| `result` | the name of the JSON Schema of the leaf's `result`, written as a schema's `$ref` writes one: the file among the published schemas, such as `whoami.v1.json`, and after it `#/$defs/<Name>` where the result is a definition in that file. `kinegraph describe <path> --result` prints that schema as its own `result`. The schema states what this build writes: a later build of version 1 may add a field to it, or a word to a set that this page does not call closed (§3). A part given with `result_cut` passes the schema too, and so does the file that `--out` writes (§10). A leaf that stays gives no result, and states none |
+| `result` | the name of the JSON Schema of the leaf's `result`, written as a schema's `$ref` writes one: the file among the published schemas, such as `whoami.v1.json`, and after it `#/$defs/<Name>` where the result is a definition in that file. `kinegraph describe <path> --result` prints that schema as its own `result`. `--result` is taken with a leaf's path alone: with any other name, or none, it is refused as `invalid_argument`, whose `expected` says a leaf's path. The schema states what this build writes: a later build of version 1 may add a field to it, or a word to a set that this page does not call closed (§3). A part given with `result_cut` passes the schema too, and so does the file that `--out` writes (§10). A leaf that stays gives no result, and states none |
 | `examples` | invocations that the leaf takes as they are written, at most three. An example of a leaf whose effect is `destructive` holds no `--yes`, so it is answered as `unconfirmed`, which says what the leaf would do |
 | `effect` | what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed. An option that makes a leaf do more, such as one that writes on a leaf whose effect is `read`, states an effect of its own, as `x-effect` in that option's schema in `parameters`. `--out` writes a file of the caller's and changes no effect |
 | `untrusted` | `true` where the leaf's result, or its events, hold content that a run, a delivery or an upkeep carried (§11), and absent otherwise |
@@ -208,9 +225,18 @@ A leaf, under `leaf`:
 | `events` | of a leaf that stays: the names of the events that it writes (§1) |
 | `errors` | the reasons that an invocation of this leaf can meet, each with its `reason`, its `code`, its `answers`, its exit class as `exit`, and its `fix`. Of a leaf that asks a server, the reasons of its calls are among them |
 
-1. `<path> --help` is answered as `kinegraph describe <path>` is, with `kinegraph describe` as its `command` and the path in its `args`, and the leaf that it names does not run. `kinegraph --help` and the bare program are answered as `kinegraph describe` is.
+1. `<path> --help` is answered as `kinegraph describe <path>` is, with `kinegraph describe` as its `command` and the path in its `args` as `name`, and the leaf that it names does not run. `kinegraph --help` is answered as `kinegraph describe` is. The bare program, given no word but `--human` or `--verbose`, lists the first words of the tree, each with one sentence, in the groups of §8 (the listing, below). Positional words that spell the first words of paths, given with `--help`, are answered as the words alone are.
 2. **A leaf whose effect is `destructive` does nothing without `--yes`.** Without it the leaf is refused as `unconfirmed`, and the refusal says what the leaf would do. Its fix says how to confirm, and no next action holds `--yes`. Nothing asks a person to type an answer.
-3. After the program's description, the next actions describe leaves. After a leaf's, the next action describes the program.
+3. After the program's description, the next actions describe leaves. After a leaf's, and after a name's senses, the next action describes the program.
+
+**The listing.** The program given no word but `--human` or `--verbose`, and positional words that, all of them, spell the first words of paths, run no leaf, as `--version` runs none. Each is answered with a result whose `command` is the program's name and those words, whose `args` is `{}`, and which exits `0`:
+
+| Given | `result` holds | Each item holds |
+|---|---|---|
+| no word | `groups`: the groups of the tree, in the order of §8, each an object with `first_words` alone, its first words in the order of the tree | `word`, the first word, and `description`: its leaf's, where the word is a leaf's whole path, and otherwise the word's own sentence in the tree (§8) |
+| the first words of paths, such as `runs` | `leaves`: each leaf whose path opens with the words, in the order of the tree | `path` and `description`, as the program's `leaves` holds a leaf |
+
+`results.v1.json#/$defs/Listing` states both. Its next actions read its first item, `kinegraph describe <path>` for a leaf and `kinegraph <word>` for a first word that is no leaf's path, and then `kinegraph describe`, which describes every leaf.
 
 ## 8. The tree
 
@@ -224,7 +250,7 @@ The *tree* is the leaves of a build, in their order, and `describe` gives the wh
 | a list | the option once for each item | `--status failed --status cancelled` |
 | an object | JSON text; or `@<path>`, to read it from a file; or `@-`, to read it from standard input | `--event @event.json`, `--labels '{"lead":"l1"}'` |
 
-No leaf that makes one call has an option that its call lacks, but `--server`, `--space`, `--out`, `--human`, `--help` and `--yes`. A leaf that composes takes, by their own names too, the members of its call that it does not fill itself: `releases plan` and `releases deploy` take `--prune` and `--labels`. It states the arguments of its own in its row, and a leaf that asks no server states its arguments in its row, or on the page that states it. A leaf that answers a list takes `--limit` and `--after` (§10).
+No leaf that makes one call has an option that its call lacks, but `--server`, `--space`, `--out`, `--human`, `--help`, `--verbose` and `--yes`. A leaf that composes takes, by their own names too, the members of its call that it does not fill itself: `releases plan` and `releases deploy` take `--prune` and `--labels`. It states the arguments of its own in its row, and a leaf that asks no server states its arguments in its row, or on the page that states it. A leaf that answers a list takes `--limit` and `--after` (§10).
 
 **A revision is written in one word,** `<workflow>@<digest>`, where a leaf takes one as a word of its own: the argument of `releases revision`, and `--revision` of `releases plan` and `releases deploy`, each of which gives the call one item of `workflows` with `name` and `revision` (API §7.2). A call's member `revision` is the digest, as the call takes it beside its `workflow`: `runs find --workflow refunds --revision sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08`.
 
@@ -277,11 +303,13 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 
 | Leaf | What it does | What it works on | Effect |
 |---|---|---|---|
-| `describe` | says what the program is, or what one leaf is | this page (§7) | r |
+| `describe` | says what the program is, what a leaf is, or what a name of the six kinds of §7 is | this page (§7) | r |
 | `docs [<page> [<section>]]` | prints the pages that the build was made from, with no server asked | these pages | r |
 | `doctor` | says whether the settings that it is given and the server of §6 are ready to work with, check by check, with the fix for each fault | this page | r |
 
 **The tree is bounded:** at most 30 first words and 60 leaves, which the census counts (§14).
+
+**No path is the first words of another,** so that every leaf is listed under its first words. A first word that is no leaf's path has a sentence of its own in the tree, an order in one sentence, as a leaf's `description` is.
 
 `serve` reads its settings first, and is refused as `settings_refused` where they do not pass. Then it takes its store, and is refused as `store_unreachable` or `store_refused`. Then it listens, and is refused as `listen_refused`.
 
@@ -355,7 +383,7 @@ The rows are kept in a SQLite file, `cli.db`, in the *lake*: the folder `.kinegr
 | `seconds` | how long the invocation took |
 | `bytes` | the size of the line, or of all the events of a leaf that stays |
 
-Writing a row changes nothing that a leaf does. Where the file cannot be opened or written, the invocation is answered as if no session were named, and one note on standard error says so.
+Writing a row changes nothing that a leaf does. Where the file cannot be opened or written, the invocation is answered as if no session were named, and one warning on standard error says so.
 
 **A repeat is noticed.** Two invocations of a session are the same where their `words` are. A refusal for a reason that the session has met before for the same invocation holds `attempts` in its `error` (§2).
 
@@ -368,7 +396,7 @@ Writing a row changes nothing that a leaf does. Where the file cannot be opened 
 - The order of the fields in the line and in an event, and of the keys in any object.
 - That an object holds only the fields that this page lists: fields are added (§3).
 - How many next actions a line holds, beyond the least that §2 says.
-- What standard error holds.
+- What standard error says, beyond its level and the form of its log ([security](security.md) §4).
 
 ## 14. Laws
 
@@ -379,7 +407,7 @@ Each law names what holds it.
 | F1 | **One line, or a leaf's events.** Every invocation that asks for the line (§9) is answered with exactly one line of the form of §2 on standard output, or, from a leaf that stays, with the events of §1 item 5, each within the bounds of §10, and exits as §4 says: an invocation of a leaf, one that names no leaf, one with an option or a variable that is not understood, and one whose server does not answer. The one exception is a line that the system refuses to take (§4) | the command line's census, which runs every leaf of the tree and provokes every reason that each leaf lists, and reads standard output and the exit |
 | F2 | **A problem is carried whole.** A server's problem reaches the line with its class, its reason, its details and its fix as the server gave them, but for details that are cut to the bound (§10) | the census, with a server planted to answer each reason of the API's list |
 | F3 | **A leaf says what it is.** Every leaf's description is of the form of §7, each of its examples is taken as it is written and answered by the leaf, a `destructive` leaf's as `unconfirmed`, its result passes the schema that it states, as do a part of it and the file that `--out` writes, and the reasons that it lists are those that an invocation of it meets | the census, which finds each of these faults in a leaf that was planted wrong |
-| F4 | **No credential among an invocation's words, and none in a line.** No leaf takes a credential as an argument, and no line, no rendering and nothing on standard error holds the credential that the program reads (§6), or what a file holds that a setting of a server names for a secret, such as `store.password_file` and `client_secret_file` ([settings](settings.md) §2, §3) | the census, with a planted credential in the variable and in the file, and a planted secret in each file that a setting names for one, which reads every line, every rendering and standard error for each |
+| F4 | **No credential among an invocation's words, and none in a line.** No leaf takes a credential as an argument, and no line, no rendering and nothing on standard error holds the credential that the program reads (§6), or what a file holds that a setting of a server names for a secret, such as `store.password_file` and `client_secret_file` ([settings](settings.md) §2, §3) | the census, with a planted credential in the variable and in the file, and a planted secret in each file that a setting names for one, which reads every line, every rendering and standard error for each, standard error at the level `debug` |
 
 **What else the census holds.** Beside the laws, the census holds these. Each is proved by a leaf planted wrong, and the census keeps no list of cases that it lets pass.
 
@@ -389,13 +417,16 @@ Each law names what holds it.
 | **next actions after success** | a result that names a run or a deployment, with no next action that reads it (§2) |
 | **next actions run** | a next action that the reader of words refuses, or that names an option that its leaf lacks (§5) |
 | **lists are bounded** | a leaf that answers a list and takes no `--limit` (§10) |
-| **told apart** | two leaves whose `description` is the same but for their paths; a `description` that is not one sentence (§7) |
+| **told apart** | two leaves whose `description` is the same but for their paths, or two first words whose sentences are the same; a `description`, or a first word's sentence, that is not one sentence (§7, §8) |
 | **permissions** | a leaf whose `permissions` are not those that the API page states for its calls; a permission that the principals page lacks (§7) |
 | **closed input** | a leaf that waits when standard input is closed and no terminal is there (§1) |
-| **budgets** | more first words or leaves than §8 bounds; a leaf's `description` longer than 200 characters; a line past its bound (§10) |
+| **budgets** | more first words or leaves than §8 bounds; a leaf's `description`, or a first word's sentence, longer than 200 characters; a line past its bound (§10) |
 | **confirming is deliberate** | a next action that holds `--yes` (§2) |
 | **effects are declared** | an option that writes, on a leaf whose effect is `read`, and that states no effect of its own (§7) |
 | **reading contract** | a leaf that counts whose result lacks `as_of`, `n`, the window or where its number came from; a missing value answered as zero; a leaf of §11's list whose description lacks `untrusted`, and a result or an event of such a leaf without it (§11) |
+| **standard error is quiet** | a leaf that writes on standard error, at the default level, anything but a warning or worse and a rendered refusal; one whose standard error's level changes with a variable other than `KINEGRAPH_LOG`, such as `RUST_LOG`, or with `KINEGRAPH_LOG` where `--verbose` is given; a value of `KINEGRAPH_LOG` outside the four that is not refused where `--verbose` is not given (§1) |
+| **names are described** | a name of the six kinds of §7 that `describe` does not answer with each of its senses; words that are a name of none of them that it answers; a leaf's description and its senses that do not fit one result's line together (§7, §10) |
+| **the listing** | a path that is the first words of another; a first word that is no leaf's path with no sentence of its own in the tree; a listing past a result's line, whose result does not pass `Listing`, or whose next actions do not read its first item (§7, §8) |
 
 **Calls that no leaf gives,** since something other than a hand at the command line makes each:
 
@@ -419,15 +450,20 @@ The census refuses a call or a route of the API page that is neither on this lis
 | **leaf** | one thing that the program does, named by its path in the tree |
 | **path**, of a leaf | the words that name it in the tree, such as `runs start`. A `path` among a reason's details is a file's |
 | **tree** | the leaves of a build, in their order |
-| **option** | a word of an invocation that opens with `--`. A **switch** is one that takes no value |
+| **option** | a word of an invocation that opens with `--` |
+| **switch** | an option that takes no value |
 | **line** | the one JSON object that the program prints for an invocation that asks for it |
 | **event**, of a leaf that stays | one JSON object that such a leaf writes, on a line of its own (§1). The `event` of a start, of a trigger or of a delivery is graphs' (contexts §3) |
 | **refusal** | a line whose `ok` is `false`: what the program prints where it did not do what was asked, or judged a no. This is the plain sense, as the API says it of a request; a deployment's refusal is releases' |
+| **answers**, of a refusal | the field that says who can clear it, `caller` or `server` (§2). What a person gives an approval or a held firing is runs' *answer* (contexts §3) |
 | **reason** | the fixed name of why a refusal was given: the program's own (§5), or a server's, which the program carries whole (API §11) |
 | **code** | a refusal's kind: one of seven, which sets the exit class. Six of them are the API's six classes |
 | **exit class** | one of the eight numbers that the program ends with |
 | **next action** | an invocation that may follow, written so that it runs as it is |
-| **description** | what `describe` returns: of the program, or of a leaf |
+| **description** | what `describe` returns: of the program, of a leaf, or of a name's senses (§7) |
+| **name**, of `describe` | the words that `describe` is asked for, which its `args` holds as `name`: a leaf's path, a reason, a rule, an event, a setting or a word of the language (§7). A run's id is no name of these kinds, and a value that a line holds otherwise is one only where it is a name of one of them |
+| **listing** | what the program answers where it is given no word but `--human` or `--verbose`, or the first words of paths: the first words, or the leaves under them (§7) |
+| **first words**, of a path | its leading words, short of the whole path. The tree's *first words* (§8) are the first word of each path |
 | **rendering** | what a person is shown instead of the line |
 | **session**, of a caller | the invocations that one `KINEGRAPH_SESSION` names (§12). Access keeps *session* alone for what a person has after signing in ([access](access.md)) |
 | **lake** | the folder in which the program keeps what a reader may query. This page states one file of it (§12) |
@@ -453,7 +489,11 @@ The census refuses a call or a route of the API page that is neither on this lis
 
 **Why no field says that a refusal may be tried again.** The code `transient` says it, and a second field that said it again could disagree with the first.
 
-**Why only switches stand before a leaf's path.** Whether an option takes a value is the leaf's to say, and before its path no leaf is named. A switch takes none, so the words after it are read the same whichever it is.
+**Why only switches stand before a leaf's path, or where no leaf is named.** Whether an option takes a value is the leaf's to say, and before its path, or where no leaf is named, no leaf says it. A switch takes none, so the words after it are read the same whichever it is. So `kinegraph runs --limit 3` reads `3` as a positional word, and is refused as `unknown_leaf`, where `kinegraph runs --limit=3` is refused as `unknown_option`: both are refused, and neither reads `--limit` as a leaf's.
+
+**Why the positional words are judged all together.** Were the first of them alone judged, `kinegraph runs strat refunds` would list the leaves under `runs` and exit `0`, and a misspelt write would pass for one that was answered.
+
+**Why the level is the program's own variable.** A variable that the environment holds for another program's level is set for that program, and would change what this one writes where nobody asked it to. An environment that sets `KINEGRAPH_LOG` for a server sets it for every invocation started in it, since the server is the program.
 
 **Why a next action names the server that the leaf asked.** A next action is run as it is written. One that left the server to the variables would ask whichever server the next shell names.
 

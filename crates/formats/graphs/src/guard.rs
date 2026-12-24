@@ -7,39 +7,16 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Number;
 
-use crate::Literal;
+use crate::{Expression, Literal};
 
 /// A node's, an edge's or a case's guard (document §4).
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum Guard {
-    /// An expression that gives a boolean, in `jsonata` or in `cel`.
-    Expression(GuardExpression),
+    /// An expression that gives a boolean.
+    Expression(Expression),
     /// A predicate.
     Predicate(Predicate),
-}
-
-/// An expression that stands as a guard. Only a guard may say `cel`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-#[schemars(deny_unknown_fields)]
-pub struct GuardExpression {
-    /// The expression's text.
-    #[serde(rename = "$expr")]
-    #[schemars(length(max = crate::bounds::MOST_EXPRESSION_CHARACTERS))]
-    pub expr: String,
-    /// The language of the text. Left out, `jsonata`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub lang: Option<Lang>,
-}
-
-/// The language that a guard's expression is written in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Lang {
-    /// `jsonata`, the language of every expression.
-    Jsonata,
-    /// CEL, with the functions of its standard definitions alone.
-    Cel,
 }
 
 /// A predicate: three operators join other predicates, and the rest test one subject, which is a path (document §4).
