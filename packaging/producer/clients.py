@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from producer.archives import tar_gz, write_bytes
+from producer.image import found
 from producer.release import EPOCH_SECONDS, ROOT, Release
 
 PYTHON = ROOT / "python" / "kinegraph"
@@ -248,9 +249,11 @@ def pypi_action_checked(release: Release, skopeo: str = "skopeo") -> str:
     """The digest of the image of the action that uploads to PyPI, as `skopeo inspect --raw`
     reads its manifest, tried three times, refused unless it is the digest that
     `release.toml` holds. A skopeo that fails is refused for itself, and so is one that
-    writes nothing: no image was read, and nothing is said of its digest."""
+    writes nothing: no image was read, and nothing is said of its digest. So is a skopeo that
+    is not on the `PATH`."""
     image, held = release.pypi_action["image"], release.pypi_action["digest"]
-    command = [skopeo, "inspect", "--retry-times", "3", "--raw", f"docker://{image}"]
+    reads = found(skopeo, "`pypi-action check` reads the action's image with it")
+    command = [reads, "inspect", "--retry-times", "3", "--raw", f"docker://{image}"]
     read = subprocess.run(command, check=False, stdout=subprocess.PIPE)
     if read.returncode != 0:
         sys.exit(
@@ -263,10 +266,10 @@ def pypi_action_checked(release: Release, skopeo: str = "skopeo") -> str:
             f"package.py: `skopeo inspect --raw` wrote nothing, where it writes the manifest "
             f"of `{image}`: the image was not read."
         )
-    found = f"sha256:{hashlib.sha256(manifest).hexdigest()}"
-    if found != held:
+    digest = f"sha256:{hashlib.sha256(manifest).hexdigest()}"
+    if digest != held:
         sys.exit(
-            f"package.py: the image `{image}` is `{found}`, and `packaging/release.toml` "
+            f"package.py: the image `{image}` is `{digest}`, and `packaging/release.toml` "
             f"holds `{held}`: read the action's release before taking the new digest."
         )
-    return found
+    return digest

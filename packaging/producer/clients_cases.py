@@ -27,6 +27,7 @@ from producer.clients import (
     pypi_action_checked,
     typescript_client,
 )
+from producer.image_cases import refused
 from producer.release import ROOT, Release
 from producer.sums import pypi_files
 
@@ -177,7 +178,9 @@ PLANTED_SKOPEO = """#!/bin/sh
 here=$(dirname "$0")
 printf '%s\\n' "$@" > "$here/asked"
 [ -f "$here/manifest" ] && cat "$here/manifest"
-exit "$(cat "$here/code")"
+code=$(cat "$here/code")
+[ "$code" = 0 ] || echo "planted: unauthorized" >&2
+exit "$code"
 """
 
 
@@ -197,10 +200,12 @@ def pypi_action_cases(release: Release) -> Cases:
         skopeo.chmod(0o755)
         environment = {**os.environ, "PATH": f"{root}{os.pathsep}{os.environ.get('PATH', '')}"}
 
-        def checked(read: bytes | None, *, code: int = 0) -> tuple[int, str]:
+        def checked(
+            read: bytes | None, *, code: int = 0, path: str = environment["PATH"]
+        ) -> tuple[int, str]:
             """How `package.py pypi-action check` ends, and what it says on standard error,
             skopeo having written `read`, or nothing where it is none, and ended with
-            `code`."""
+            `code`, with `path` as the `PATH`."""
             (root / "manifest").unlink(missing_ok=True)
             if read is not None:
                 (root / "manifest").write_bytes(read)
@@ -214,7 +219,7 @@ def pypi_action_cases(release: Release) -> Cases:
                     "check",
                 ],
                 cwd=root,
-                env=environment,
+                env={**environment, "PATH": path},
                 check=False,
                 capture_output=True,
                 text=True,
@@ -224,6 +229,13 @@ def pypi_action_cases(release: Release) -> Cases:
         (root / "manifest").write_bytes(manifest)
         (root / "code").write_text("0", encoding="utf-8")
         passed = pypi_action_checked(held, str(skopeo)) == held.pypi_action["digest"]
+        (root / "manifest").write_bytes(manifest + b"\n")
+        off = refused(
+            lambda: pypi_action_checked(held, str(skopeo)),
+            "read the action's release before taking the new digest",
+        )
+        (root / "none").mkdir()
+        missing = checked(manifest, path=str(root / "none"))
         empty = checked(None)
         other = checked(manifest)
         failed = checked(manifest, code=1)
@@ -242,6 +254,18 @@ def pypi_action_cases(release: Release) -> Cases:
         (
             "a skopeo that ends in failure is refused for itself, with how it ended",
             failed[0] == 1 and "`skopeo inspect`" in failed[1] and "ended with 1" in failed[1],
+        ),
+        (
+            "skopeo's own lines stand above the refusal of a skopeo that fails",
+            "planted: unauthorized" in failed[1]
+            and failed[1].index("planted: unauthorized") < failed[1].index("ended with 1"),
+        ),
+        ("a manifest one byte off the held digest is refused", off),
+        (
+            "no skopeo on the `PATH` is refused by a line that says what reads with it",
+            missing[0] == 1
+            and "no `skopeo` is on the `PATH`, and `pypi-action check` reads" in missing[1]
+            and "Traceback" not in missing[1],
         ),
         (
             "skopeo is asked for the manifest of the action's image, by its tag, three times",

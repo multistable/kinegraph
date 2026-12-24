@@ -4,6 +4,8 @@
 import contextlib
 import io
 import json
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -14,13 +16,12 @@ from producer.bills import (
     boms_cover,
     cut,
     differ,
-    linked,
     linked_crates,
     named_crates,
     notices,
 )
 from producer.image_cases import refused
-from producer.release import Release
+from producer.release import ROOT, Release
 
 Cases = list[tuple[str, bool]]
 
@@ -95,7 +96,7 @@ def cover_cases() -> Cases:
 PLANTED_CARGO = """#!/bin/sh
 here=$(dirname "$0")
 printf '%s\\n' "$@" > "$here/asked"
-[ "$1 $2" = "about generate" ] || exit 2
+[ "$1 $2" = "about generate" ] || { echo "planted: no tree" >&2; exit 2; }
 while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
 [ -f "$here/written" ] && cp "$here/written" "$out"
 exit "$(cat "$here/code")"
@@ -108,15 +109,27 @@ ABOUT = (
 SEPARATOR = "\n" + "-" * 78 + "\nThe web page\n\n"
 
 
+# Runs `linked`, in a process of its own, on the target and with the `cargo` that its
+# arguments after the folder of `producer` give.
+LINKED = (
+    "import sys; sys.path.insert(0, sys.argv[1]); from producer.bills import linked; "
+    "linked(sys.argv[2], sys.argv[3])"
+)
+
+
 def notices_written_cases(release: Release) -> Cases:
     """The cases of `notices`, each with a planted `cargo` and what is linked stubbed: the
-    last platform alone links `memchr`, so that the notices are held to the crates of any
-    platform."""
-    last = release.platforms[-1]["target"]
+    last platform alone links `memchr`, and the first alone `itoa`, so that the notices are
+    held to the crates of any platform, and not of one platform or of every one."""
+    first, last = release.platforms[0]["target"], release.platforms[-1]["target"]
 
     def links(target: str) -> set[str]:
         """What the program links on `target`, as the stub has it."""
-        return {"serde 1.0.0"} | ({"memchr 2.7.0"} if target == last else set())
+        return (
+            {"serde 1.0.0"}
+            | ({"memchr 2.7.0"} if target == last else set())
+            | ({"itoa 1.0.0"} if target == first else set())
+        )
 
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
@@ -138,13 +151,24 @@ def notices_written_cases(release: Release) -> Cases:
             with contextlib.redirect_stdout(io.StringIO()):
                 return refused(lambda: notices(release, page, out, str(cargo), links), words)
 
-        held = not written("- serde 1.0.0\n- memchr 2.7.0\n")
+        held = not written("- serde 1.0.0\n- memchr 2.7.0\n- itoa 1.0.0\n")
         made = out.read_bytes() if out.is_file() else b""
         asked = (root / "asked").read_text(encoding="utf-8")
-        tree = refused(
-            lambda: linked(last, str(cargo)),
-            f"`cargo tree` of what the program links on {last} ended with 2",
+        tree = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                LINKED,
+                str(ROOT / "packaging"),
+                last,
+                str(cargo),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
         )
+        ended = f"`cargo tree` of what the program links on {last} ended with 2"
         page.write_text("# The page\n- memchr 2.7.0\n", encoding="utf-8")
         return [
             (
@@ -154,7 +178,8 @@ def notices_written_cases(release: Release) -> Cases:
                 ),
                 held
                 and made
-                == f"- serde 1.0.0\n- memchr 2.7.0\n{SEPARATOR}".encode() + b"# The page\r\n\xff\n",
+                == f"- serde 1.0.0\n- memchr 2.7.0\n- itoa 1.0.0\n{SEPARATOR}".encode()
+                + b"# The page\r\n\xff\n",
             ),
             (
                 "cargo-about is asked with the arguments that the workflows gave it",
@@ -162,27 +187,36 @@ def notices_written_cases(release: Release) -> Cases:
             ),
             (
                 "notices of a cargo-about that ended in failure are refused",
-                written("- serde 1.0.0\n- memchr 2.7.0\n", code=1),
+                written("- serde 1.0.0\n- memchr 2.7.0\n- itoa 1.0.0\n", code=1),
             ),
             ("empty notices are refused", written("")),
             (
                 "a cargo-about that ends with 0 and writes nothing is refused for itself",
                 written(None, words="ended with 0 and wrote no"),
             ),
-            ("a `cargo tree` that fails is refused, with how it ended", tree),
-            ("notices that leave a linked crate out are refused", written("- serde 1.0.0\n")),
+            (
+                "a `cargo tree` that fails is refused, with how it ended, under its own lines",
+                tree.returncode == 1
+                and ended in tree.stderr
+                and "planted: no tree" in tree.stderr
+                and tree.stderr.index("planted: no tree") < tree.stderr.index(ended),
+            ),
+            (
+                "notices that leave a linked crate out are refused",
+                written("- serde 1.0.0\n- itoa 1.0.0\n"),
+            ),
             (
                 "notices that name a crate the program does not link are refused",
-                written("- serde 1.0.0\n- memchr 2.7.0\n- h2 0.4.20\n"),
+                written("- serde 1.0.0\n- memchr 2.7.0\n- itoa 1.0.0\n- h2 0.4.20\n"),
             ),
             (
                 "notices are held before the page is added, whose lines may name a crate",
-                written("- serde 1.0.0\n"),
+                written("- serde 1.0.0\n- itoa 1.0.0\n"),
             ),
             (
                 "notices with no page written are refused",
                 written(
-                    "- serde 1.0.0\n- memchr 2.7.0\n",
+                    "- serde 1.0.0\n- memchr 2.7.0\n- itoa 1.0.0\n",
                     page=root / "none.md",
                     words="the page's build wrote no",
                 ),
