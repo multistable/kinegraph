@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The adapter passes the port's suite, over a database in a file and over one in memory.
+//! The adapter passes the suite of the port that keeps the runs, and that of the port that keeps what a live run goes on from, each over a database in a file and over one in memory.
 
 use access::Space;
 use at_once::at_once;
@@ -43,6 +43,40 @@ fn in_memory_it_keeps_to_the_port_of_the_runs() {
 
     assert_eq!(
         at_once(kept_runs::suite(&in_memory(), &space, &other)),
+        Some(Ok(()))
+    );
+}
+
+/// The adapter keeps to the port that keeps what a live run goes on from, and to the port that keeps the runs, over a file.
+///
+/// Scenario: the live runs' suite is run over the adapter on a new database in a file, with runs' tables made in it.
+///
+/// Expected behavior:
+/// - it passes each of its clauses when it is first asked.
+#[test]
+fn over_a_file_it_keeps_to_the_port_of_the_live_runs() {
+    let path = database("live-on-a-file");
+    let tables = Tables::new(connection(&path, PATIENT));
+    let (space, other) = spaces();
+
+    assert_eq!(
+        at_once(kept_live_runs::suite(&tables, &space, &other)),
+        Some(Ok(()))
+    );
+}
+
+/// The adapter keeps to the port that keeps what a live run goes on from, and to the port that keeps the runs, in memory.
+///
+/// Scenario: the live runs' suite is run over the adapter on a new database in memory, with runs' tables made in it.
+///
+/// Expected behavior:
+/// - it passes each of its clauses when it is first asked.
+#[test]
+fn in_memory_it_keeps_to_the_port_of_the_live_runs() {
+    let (space, other) = spaces();
+
+    assert_eq!(
+        at_once(kept_live_runs::suite(&in_memory(), &space, &other)),
         Some(Ok(()))
     );
 }
