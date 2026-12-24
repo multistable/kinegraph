@@ -109,7 +109,7 @@ fn a_part_s_place_keeps_a_node_s_firings_together_and_tokens_in_their_order() {
     );
 }
 
-/// A part's order is its kind, then its place, then its name, each compared byte by byte: a store gives a record's parts in that order.
+/// A part's order among a record's parts is its kind, then its place, then its name, each compared byte by byte.
 ///
 /// Scenario: parts are made by hand: a token at place 1 named `t10` and one at place 0 named `t9`; two parts of a kind that no build names, at one place, named `b` and `a`; a firing of `é` and one of `z`; and the run's own part. They are sorted by their order.
 ///

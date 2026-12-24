@@ -74,7 +74,7 @@ pub struct PartText {
 }
 
 impl PartText {
-    /// Returns where the part stands among a record's parts (record §7) in the order in which a store gives them: by its kind, then its place, then its name, each compared byte by byte, as a `str` compares.
+    /// Returns the part's place in the order of a record's parts: its kind, then its place, then its name, each compared byte by byte.
     #[must_use]
     pub fn order(&self) -> (&str, &str, &str) {
         (self.kind.as_str(), &self.place, &self.name)

@@ -46,7 +46,7 @@ pub trait KeptRuns {
         start: &KeptStart,
     ) -> impl Future<Output = Result<Keep, NotKept>> + Send;
 
-    /// Returns the record of `run` in `space`, or none where no run of that id is kept in the space: its number, and each part whose `changed` is greater than `after`, or each part where `after` is none, in the order of their kinds, and then of their places, and then of their names, each compared byte by byte. Where `after` is not below the number, it holds no part.
+    /// Returns the record of `run` in `space`, or none where no run of that id is kept in the space: its number, and each part whose `changed` is greater than `after`, or each part where `after` is none, in the order of [`PartText::order`]. Where `after` is not below the number, it holds no part.
     fn parts(
         &self,
         space: &Space,
@@ -98,7 +98,7 @@ pub enum Keep {
 pub struct KeptParts {
     /// The record's number.
     pub number: NonZeroU64,
-    /// The parts, in the order of their kinds, and then of their places, and then of their names, each compared byte by byte.
+    /// The parts, in the order of [`PartText::order`].
     pub parts: Vec<PartText>,
 }
 

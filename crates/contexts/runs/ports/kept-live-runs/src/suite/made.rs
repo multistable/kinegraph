@@ -347,7 +347,7 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// Returns the record as `KeptRuns::parts` gives it whole: its parts in the order of their kinds, then of their places, then of their names.
+    /// Returns the record as `KeptRuns::parts` gives it whole: its parts in the order of [`PartText::order`].
     pub(super) fn parts(&self) -> kept_runs::KeptParts {
         let mut parts = self.record.parts();
         parts.sort_by(|one, other| one.order().cmp(&other.order()));
