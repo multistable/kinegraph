@@ -382,27 +382,26 @@
           "properties": {
             "leaf": {
               "$ref": "#/$defs/LeafDescription"
-            }
+            },
+            "program": false
           },
           "required": [
             "leaf"
           ],
-          "additionalProperties": false,
           "description": "One leaf, by `kinegraph describe <path>`."
         },
         {
           "type": "object",
           "title": "DescribedLater",
-          "description": "Of a case that a later build adds: what `describe` gives of a name of another kind, under the one key that names that kind (command line §7).",
+          "description": "Of a case that a later build adds: an answer of `describe` that holds neither `program` nor `leaf`, such as a name's senses under `senses` alone, which command line §7 states and this build does not give.",
           "properties": {
             "program": false,
             "leaf": false
           },
-          "minProperties": 1,
-          "maxProperties": 1
+          "minProperties": 1
         }
       ],
-      "description": "What `describe` gives: the program, or one leaf, under the name of what it describes. Its cases are told apart by their one key, `program` or `leaf`: an object of one member of another name is what a later build gives of a name of another kind (command line §7)."
+      "description": "What `describe` gives: the program, or one leaf, under the name of what it describes. Command line §7 states three answers: `program`; or `leaf`, with `senses` beside it where the words are also a name of another kind; or `senses` alone. This build gives the first two, and no senses. The cases are told apart by which of `program` and `leaf` they hold: the leaf's reads past what stands beside `leaf`, as a reader reads past a member that it does not know (versions §2, command line §3), and an answer that holds neither is one that this build does not give, such as `senses` alone."
     },
     "Program": {
       "type": "object",

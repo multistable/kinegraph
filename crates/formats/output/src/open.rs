@@ -39,25 +39,6 @@ pub(crate) const CLOSED: [(&str, &str); 4] = [
 /// The description of the case that a sum takes of a later build.
 const LATER_CASE: &str = "Of a case that a later build adds: the members that every case holds.";
 
-/// Adds to `schema`, a sum whose cases are told apart by their one key, the case of one that a later build adds: an object of one member under a key that none of the cases holds, titled `title` and described by `said`. The cases are those of its `oneOf`, each an object that requires its one key.
-pub(crate) fn add_one_key_later(schema: &mut schemars::Schema, title: &str, said: &str) {
-    let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
-        return;
-    };
-    let keys: Map<String, Value> = (cases.iter())
-        .filter_map(|case| case.pointer("/required/0").and_then(Value::as_str))
-        .map(|key| (key.to_owned(), Value::Bool(false)))
-        .collect();
-    cases.push(json!({
-        "type": "object",
-        "title": title,
-        "description": said,
-        "properties": keys,
-        "minProperties": 1,
-        "maxProperties": 1,
-    }));
-}
-
 /// Returns the schema `text` as the contract of a reader of its version: every set of words that a reader reads, but those of [`CLOSED`], is opened, and so is every sum under a tag. `sent` names the definitions of what a client sends beside the reply, which stay as they are, with what they alone reach.
 pub(crate) fn opened(text: &str, sent: &[&str]) -> String {
     let Ok(Value::Object(mut schema)) = serde_json::from_str::<Value>(text) else {

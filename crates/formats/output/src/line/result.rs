@@ -6,6 +6,7 @@
 use access::Whoami;
 use schemars::JsonSchema;
 use serde::Serialize;
+use serde_json::{Map, Value, json};
 
 use crate::{Described, NoneFailed};
 
@@ -54,8 +55,21 @@ pub enum Listing {
 
 /// Adds to the listing the case of one that a later build gives: an object of one member, named neither `groups` nor `leaves`.
 fn listing_later(schema: &mut schemars::Schema) {
-    let said = "Of a case that a later build adds: a listing of another kind, under the one key that names that kind (command line §7).";
-    crate::open::add_one_key_later(schema, "ListingLater", said);
+    let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
+        return;
+    };
+    let keys: Map<String, Value> = (cases.iter())
+        .filter_map(|case| case.pointer("/required/0").and_then(Value::as_str))
+        .map(|key| (key.to_owned(), Value::Bool(false)))
+        .collect();
+    cases.push(json!({
+        "type": "object",
+        "title": "ListingLater",
+        "description": "Of a case that a later build adds: a listing of another kind, under the one key that names that kind (command line §7).",
+        "properties": keys,
+        "minProperties": 1,
+        "maxProperties": 1,
+    }));
 }
 
 /// A group of the tree: its first words, in the order of the tree.
