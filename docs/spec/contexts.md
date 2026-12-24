@@ -86,7 +86,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | failure | releases | not said of a deployment that is not made: a **refusal** |
 | failure | rehearsals | not said of a scenario: a rehearsal reports a **difference**, never a failed run |
 | failure | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
-| finding | graphs | what the check reports of a document that it refuses: where, and what is wrong, in the form that the [types](types.md) page states (§3) |
+| finding | graphs | what the check reports of a document, a manifest, a lock file or a scenario that it refuses: where, and what is wrong, in the form that the [types](types.md) page states (§3) |
 | finding | the repository, in [`AGENTS.md`](../../AGENTS.md) | the report of one fault in the tree, which `verify` makes, and so does a reader |
 | held | runs | of a firing whose job ran out of attempts, and which waits for a person: a **held firing** |
 | held | the program, on the [API](api.md) page | of a request or a stream that a server keeps open, which the setting `held` bounds (§6) |
