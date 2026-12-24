@@ -2,7 +2,7 @@
 
 What a workflow's document says, and whether it is right: the document, the graph it states, the kinds its nodes are of, and the check that turns a document into a checked graph or refuses it, and that refuses a manifest or a lock file, each with findings, and gives the findings of a scenario's file that it cannot parse, whose refusal is rehearsals' (scenario §6).
 
-**What it may use:** access alone, to know in which space a document is read.
+**What it may use:** access alone: to know in which space a document is read, and what a secret's name is.
 
 ## Language
 
