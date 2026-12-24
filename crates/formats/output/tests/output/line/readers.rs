@@ -264,7 +264,7 @@ fn store_details(schema: &Value) -> Option<&Value> {
 }
 
 /// Returns the keys that a cell of the table's last column names: its quoted words that are keys, never a kind of store, a setting or a database's code.
-fn keys(cell: &str) -> Vec<String> {
+fn quoted_keys(cell: &str) -> Vec<String> {
     quoted(cell)
         .into_iter()
         .filter(|word| {
@@ -330,7 +330,7 @@ fn the_store_refused_schema_is_section_5s_table() {
         tabled
     );
     for (cells, (word, then)) in rows.iter().skip(1).zip(&cases) {
-        let mut named = keys(&cells[4]);
+        let mut named = quoted_keys(&cells[4]);
         let mut stated: Vec<String> = (then["properties"].as_object().unwrap().keys())
             .filter(|key| *key != "why")
             .cloned()

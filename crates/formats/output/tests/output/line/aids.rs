@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tests of the line and of `describe` share: the keys that a value writes, and the next action that describes the program.
+//! What the tests of the line, of `describe` and of `doctor`'s checks share: the keys that a value writes, which all three take, and the next action that describes the program, which the line's take.
 
 use kinegraph_output::NextAction;
 use serde::Serialize;
