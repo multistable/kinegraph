@@ -9,7 +9,8 @@ use crate::connection_texts::{admitted, refused};
 use crate::instant_texts::{ADMITTED as INSTANTS, REFUSED_FOR_CALENDAR, REFUSED_FOR_FORM};
 use crate::schemas::{complaints_at, complaints_of_at, with};
 use crate::space_texts::{ADMITTED, REFUSED};
-use crate::worker_values::{self as calls, written};
+use crate::values::written;
+use crate::worker_values as calls;
 
 /// Where the crate writes the schema of the worker's calls.
 const SCHEMA: &str = "contracts/schemas/worker.v1.json";

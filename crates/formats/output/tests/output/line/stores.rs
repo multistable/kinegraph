@@ -6,6 +6,7 @@ use kinegraph_output::{
 };
 use serde_json::{Value, json};
 
+use crate::line::aids::keys;
 use crate::tables::{quoted, table};
 
 /// The page that states the reasons, as the repository holds it.
@@ -18,19 +19,11 @@ const NOT_WRITTEN: [&str; 2] = ["not_verified", "other_runner"];
 const NOT_KEYS: [&str; 4] = ["sqlstate", "schema", "sqlite", "postgres"];
 
 /// Returns the words that a cell of keys quotes and that this build writes as keys.
-fn keys(cell: &str) -> Vec<String> {
+fn quoted_keys(cell: &str) -> Vec<String> {
     quoted(cell)
         .into_iter()
         .filter(|quoted| !NOT_KEYS.contains(&quoted.as_str()))
         .collect()
-}
-
-/// Returns the keys that `details` write, in their order.
-fn written(details: &impl serde::Serialize) -> Vec<String> {
-    let Value::Object(written) = serde_json::to_value(details).unwrap() else {
-        return Vec::new();
-    };
-    written.keys().cloned().collect()
 }
 
 /// Returns a case of each `why` that this build writes, each with every key that it can write: `not_moved` twice, once with each of its two keys of which one is written.
@@ -116,7 +109,7 @@ fn tabled_reasons(page: &str) -> Option<Vec<(String, String, Vec<String>)>> {
             Some((
                 quoted(name).first()?.clone(),
                 quoted(code).first()?.clone(),
-                keys(details),
+                quoted_keys(details),
             ))
         })
         .collect::<Option<Vec<_>>>()?;
@@ -134,7 +127,7 @@ fn tabled_whys(page: &str) -> Option<Vec<(String, Vec<String>)>> {
             let [_, _, why, _, beside, _] = cells.as_slice() else {
                 return None;
             };
-            Some((quoted(why).first()?.clone(), keys(beside)))
+            Some((quoted(why).first()?.clone(), quoted_keys(beside)))
         })
         .filter(|row| {
             row.as_ref()
@@ -154,7 +147,7 @@ fn typed_reasons() -> Vec<(String, String, Vec<String>)> {
             let keys = if reason == ProgramReason::StoreRefused {
                 vec!["why".to_owned()]
             } else {
-                written(refusal)
+                keys(refusal)
             };
             (
                 reason.name().to_owned(),
@@ -172,7 +165,7 @@ fn typed_whys() -> Vec<(String, Vec<String>)> {
     let mut typed: Vec<(String, Vec<String>)> = Vec::new();
     for refused in every_why() {
         let name = why(&refused);
-        let beside = written(&refused).into_iter().filter(|key| key != "why");
+        let beside = keys(&refused).into_iter().filter(|key| key != "why");
         match typed.iter_mut().find(|(named, _)| *named == name) {
             Some((_, keys)) => {
                 for key in beside {

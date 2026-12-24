@@ -28,6 +28,7 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
 use graphs::{Digest, Example, Finding, KindAndVersion, KindName, KindVersion, Rule};
+use number::{Whole, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -295,8 +296,9 @@ fn lock_file(findings: &mut Findings, value: &Value) -> Option<LockFile> {
         .ok()?;
     let version = findings
         .required(&at, object, Object::LockFile, "lock")
-        .ok();
-    if version.is_some_and(|version| version.as_f64() != Some(1.0)) {
+        .ok()
+        .map(|version| version.as_number().and_then(whole_number));
+    if version.is_some_and(|version| version != Some(Whole::Unsigned(1))) {
         let message = "This format is at version 1, and the lock file states another.";
         findings.add(at.key("lock"), Rule::WrongFormatVersion, message.to_owned());
     }
