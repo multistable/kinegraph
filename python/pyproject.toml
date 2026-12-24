@@ -202,6 +202,9 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
 ]
 # The tests' fixtures, which pytest loads by their file's path, as it collects a test file.
 "kinegraph/conftest.py" = ["INP001"]
+# The script by which the release reads the program's answer with the built client: it is run
+# by its path, and is no module of a package.
+"kinegraph/release/read.py" = ["INP001"]
 "../packaging/**" = [
     # A script says what it did on its output.
     "T201",
