@@ -74,7 +74,7 @@ Each reply to a `settle` says what became of it. `accepted` means that the attem
 
 **An attempt ends by its deadline.** `deadline` is the instant at which the attempt was handed out and its `timeout_seconds` after it. The engine settles as failed an attempt that has not ended by then.
 
-**An attempt that no worker takes waits.** It waits for a worker that carries its kind and version for its `timeout_seconds`, counted from the instant at which it may start (its `ready_at`, [record](record.md) §2.3). Then the engine settles it as failed. The wait and the deadline are two limits of that one length: an attempt may wait that long, and then take that long.
+**An attempt that no worker is handed waits.** It waits for a worker that carries its kind and version for its `timeout_seconds`, counted from the instant at which it may start (its `ready_at`, [record](record.md) §2.3). Then the engine settles it as failed. The wait and the deadline are two limits of that one length: an attempt may wait that long, and then take that long.
 
 **A cancelled attempt is told at its next beat.** The machine's `cancel` ends the attempt, and reaches the worker as `stop`. A worker that is told `stop` ends the work as soon as it can and settles nothing. What it had already done stays done: the key is what keeps a later attempt from doing it twice.
 

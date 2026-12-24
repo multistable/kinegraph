@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The record after an attempt is handed out (record §1, §2.3, local §4): the attempt says when, and which worker took it where one did; the run's job says that it is handed out; and a step after it keeps what it wrote.
+//! The record after an attempt is handed out (record §1, §2.3, local §4): the attempt says when, and which worker it was handed out to, where it was handed out to one; the run's job says that it is handed out; and a step after it keeps what it wrote.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
@@ -53,11 +53,12 @@ fn handed_out(record: &Record) -> Vec<bool> {
 
 /// A hand-out writes the attempt's worker and the instant at which it was handed out, says that its job is handed out, and changes the firing and the run's own fields, each at the record's next number, and no other part (record §1, §2.3).
 ///
-/// Scenario: a run of `refunding` starts at 09:30, so `refund`'s attempt 1 is asked for; it is handed out 10 seconds later to the worker `w1` of the build `b1`.
+/// Scenario: a run of `refunding` starts at 09:30, so `refund`'s attempt 1 is asked for; it is handed out 10 seconds later to the worker `w1` of the build `b1`, and, from the same record, to the worker `w2` of the build `b2` instead.
 ///
 /// Expected behavior:
 /// - the record's number goes from 2, after the run's first step, to 3;
 /// - `refund`'s attempt 1 names `w1` of `b1`, was handed out 10 seconds after 09:30, is ready at 09:30 as it was, and has not ended; `refund` is changed at 3;
+/// - handed out to `w2` of `b2` instead, it names `w2` of `b2`;
 /// - the run's job says that it is handed out, and the run's own fields are changed at 3, and are otherwise as they were;
 /// - `start`, `after` and every token are as they were, at 2;
 /// - every part passes its definition in the published schema.
@@ -81,6 +82,12 @@ fn a_hand_out_writes_the_worker_and_the_instant_and_changes_two_parts() {
             failure: None,
         }]
     );
+    let other = Worker {
+        name: "w2".to_owned(),
+        build: "b2".to_owned(),
+    };
+    let elsewhere = record_handed_out(first, &refund(1), Some(&other), after(10));
+    assert_eq!(attempts(&elsewhere)[0].worker, Some(other));
     assert_eq!(firing(&handed, "refund").changed, number(3));
     assert_eq!(
         (handed_out(first), handed_out(&handed)),

@@ -35,7 +35,7 @@ engine_error_types! {
     AttemptLost = "attempt.lost",
     /// The attempt had not ended by its deadline (errors §3.1).
     AttemptTimedOut = "attempt.timed_out",
-    /// No worker took the attempt in time (errors §3.1).
+    /// The attempt was handed out to no worker in time (errors §3.1).
     AttemptNoWorker = "attempt.no_worker",
     /// The kind is mounted under a runner that is not the server's (errors §3.1).
     AttemptNoRunner = "attempt.no_runner",
