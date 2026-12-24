@@ -545,7 +545,11 @@ jobs:
           helm get values kinegraph --namespace kinegraph --output yaml > "$RUNNER_TEMP/values.yaml"
           helm uninstall kinegraph --namespace kinegraph
           kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
-          kubectl get persistentvolumeclaim kinegraph --namespace kinegraph
+          deleting=$(kubectl get persistentvolumeclaim kinegraph --namespace kinegraph --output jsonpath='{.metadata.deletionTimestamp}')
+          if [ -n "$deleting" ]; then
+            echo "the uninstall removed the claim: it is being deleted since $deleting"
+            exit 1
+          fi
           kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
           left=$(jq '.items | length' "$RUNNER_TEMP/pods")
           if [ "$left" != 0 ]; then
@@ -579,7 +583,7 @@ jobs:
           restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw (its type, the pod, its phase, and whether it is being deleted), or that the pod before the rollout was not deleted within 90 seconds, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
           upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw, or that the pod before the rollout was not deleted within 90 seconds, or what `migrate` printed in the new pod.
           copy: Its last lines say that `kubectl wait` timed out on the pod that the upgrade to 0 stopped, or how many pods of the release were there once the wait had returned, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
-          reinstall: Its last lines say that `kubectl wait` timed out on the pod that an uninstall stopped, or that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`, or how many pods of the release were there once the uninstall and the wait had returned, or what `migrate` printed after the install.
+          reinstall: Its last lines say that `kubectl wait` timed out on the pod that an uninstall stopped, or that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`: `kubectl get` says that the claim is not found, or the step says that it is being deleted since an instant; or how many pods of the release were there once the uninstall and the wait had returned, or what `migrate` printed after the install.
           READ
       - name: Say what the cluster saw
         if: failure()

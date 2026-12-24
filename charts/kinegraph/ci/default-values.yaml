@@ -8,7 +8,7 @@ replicas: 1
 store:
   volume:
     size: 13Mi
-    storageClassName: the-class
+    storageClassName: the.class-1
 # The SHA-256 of the text `the chart's test credential`.
 access:
   credentials:
