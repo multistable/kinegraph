@@ -4,7 +4,7 @@
 use kinegraph_graphs::{One, StatedProtocol, Unspoken};
 use serde_json::{Value, json};
 
-use crate::version_texts::{ones, others};
+use crate::version_texts::{no_whole_numbers, ones, others};
 
 /// The version 1 is read from `1` and from `1.0`, and every other value is refused.
 ///
@@ -69,7 +69,7 @@ fn an_object_states_one_another_whole_number_or_none() {
             "{text}"
         );
     }
-    for text in others().into_iter().skip(5) {
+    for text in no_whole_numbers() {
         assert_eq!(stated(Some(text)), StatedProtocol::Unstated, "{text}");
     }
     assert_eq!(stated(None), StatedProtocol::Unstated);

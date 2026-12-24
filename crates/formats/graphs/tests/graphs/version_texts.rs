@@ -6,14 +6,19 @@ pub(crate) fn ones() -> [&'static str; 4] {
     ["1", "1.0", "1e0", "10e-1"]
 }
 
-/// Returns values that are no version 1, each read from its text: other whole numbers, numbers with a fraction, and what is no number.
-pub(crate) fn others() -> [&'static str; 14] {
+/// Returns values that are no version 1, each read from its text: [`other_whole_numbers`], then [`no_whole_numbers`].
+pub(crate) fn others() -> impl Iterator<Item = &'static str> {
+    other_whole_numbers().into_iter().chain(no_whole_numbers())
+}
+
+/// Returns whole numbers other than 1, each read from its text.
+pub(crate) fn other_whole_numbers() -> [&'static str; 5] {
+    ["2", "0", "-1", "2.0", "1e30"]
+}
+
+/// Returns values that are no whole number, each read from its text: numbers with a fraction, and what is no number.
+pub(crate) fn no_whole_numbers() -> [&'static str; 9] {
     [
-        "2",
-        "0",
-        "-1",
-        "2.0",
-        "1e30",
         "1.5",
         "0.9999999999999999",
         "\"1\"",
