@@ -127,7 +127,7 @@ CREATE TABLE runs_attempts (
     run TEXT NOT NULL,
     kind TEXT NOT NULL,
     version TEXT NOT NULL,
-    ready_at TEXT NOT NULL CHECK (length(ready_at) = 30),
+    ready_at TEXT NOT NULL CHECK (length(ready_at) = 30 AND length(CAST(ready_at AS BLOB)) = 30),
     handed_out_at TEXT,
     ended INTEGER NOT NULL CHECK (ended IN (0, 1)),
     attempt TEXT,
@@ -144,7 +144,7 @@ CREATE TABLE runs_timers (
     space TEXT NOT NULL,
     run TEXT NOT NULL,
     key TEXT NOT NULL,
-    at TEXT NOT NULL CHECK (length(at) = 30),
+    at TEXT NOT NULL CHECK (length(at) = 30 AND length(CAST(at AS BLOB)) = 30),
     PRIMARY KEY (space, run, key),
     FOREIGN KEY (space, run) REFERENCES runs_records (space, run)
 ) STRICT;
