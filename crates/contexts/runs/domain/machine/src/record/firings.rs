@@ -33,64 +33,52 @@ pub(super) fn written(
     (state.firings.iter())
         .map(|(key, reached)| {
             let was = before.get(&(&key.node, &key.tag)).copied();
-            let work = work(
-                was.and_then(|was| was.work.clone()),
-                key,
-                graph,
-                occurrence,
-                step,
-                now,
-            );
-            let firing = Firing {
+            let mut firing = Firing {
                 node: key.node.clone(),
                 tag: key.tag.clone(),
                 phase: phase(reached, was.map(|was| &was.phase), now),
-                work,
+                work: was.and_then(|was| was.work.clone()),
                 changed: next,
             };
+            work(&mut firing, key, graph, occurrence, step, now);
             stamped(firing, was, next)
         })
         .collect()
 }
 
-/// Returns the work of the firing `firing` after `step`, made at `now` from `occurrence`, where the record before held `work` of it: the attempt whose settlement the step took ended, and each attempt that it asks `run` for added, the first with the configuration and the secrets that its `run` carries.
+/// Writes the work of `firing`, the firing of `key` as the record holds it, after `step`, made at `now` from `occurrence`, where it holds the work that the record before held of it: the attempt whose settlement the step took ended, and each attempt that the step asks `run` for added, the first with the configuration and the secrets that its `run` carries.
 fn work(
-    mut work: Option<OutsideWork>,
-    firing: &runs::Firing,
+    firing: &mut Firing,
+    key: &runs::Firing,
     graph: &Graph,
     occurrence: &Occurrence,
     step: &Step,
     now: Instant,
-) -> Option<OutsideWork> {
-    if let (
-        Some(work),
-        Occurrence::AttemptSettled {
-            key: settled,
-            settlement,
-        },
-    ) = (work.as_mut(), occurrence)
+) {
+    if let Occurrence::AttemptSettled {
+        key: settled,
+        settlement,
+    } = occurrence
         && (step.state.taken).contains(&Taken::AttemptSettled {
             key: settled.clone(),
         })
     {
-        let job = job_key(&step.state.run, &firing.node, &firing.tag);
-        if let Some(newest) = work.attempts.last_mut().filter(|newest| {
+        let job = job_key(&step.state.run, &key.node, &key.tag);
+        if let Some(newest) = firing.newest_mut().filter(|newest| {
             newest.ended_at.is_none() && attempt_key(&job, newest.attempt) == *settled
         }) {
             newest.ended_at = Some(now);
-            newest.failure = failure(graph, &firing.node, settlement);
+            newest.failure = failure(graph, &key.node, settlement);
         }
     }
     for command in &step.commands {
         let asked = match command {
-            Command::Run(attempt) if attempt.node == firing.node && attempt.tag == firing.tag => {
-                attempt
-            }
+            Command::Run(attempt) if attempt.node == key.node && attempt.tag == key.tag => attempt,
             Command::Run(_)
             | Command::SetTimer { key: _, at: _ }
             | Command::Finish { key: _, ended: _ } => continue,
         };
-        (work.get_or_insert_with(|| OutsideWork {
+        (firing.work.get_or_insert_with(|| OutsideWork {
             config: asked.config.clone(),
             secrets: asked.secrets.clone(),
             attempts: Vec::new(),
@@ -105,7 +93,6 @@ fn work(
             failure: None,
         });
     }
-    work
 }
 
 /// Returns the phase that the record holds of a firing that has reached `reached`, at a step made at `now`, where it held `before` at the write before, or none.

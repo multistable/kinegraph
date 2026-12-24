@@ -6,7 +6,7 @@ use kept_runs::KeptRuns;
 use runs::MaxJobs;
 
 use super::held::{answers, built, read, same};
-use super::made::{Ended, Made, Walk};
+use super::made::{AttemptStands, Made, Walk};
 use super::ready::{ready_of, refunds, waiting};
 use super::{Broken, Clause, fires, holds, live_of, settles, started, stepped, timers_of};
 use crate::{KeptLiveRuns, ReadyAttempts};
@@ -56,8 +56,8 @@ async fn apart<A: KeptRuns + KeptLiveRuns>(
         read(adapter.attempt(&there.space, &refund).await, clause)?,
     );
     let as_kept = (
-        here.kept_attempt("refund", Some(at), Ended::Attempt),
-        there.kept_attempt("refund", None, Ended::Open),
+        here.kept_attempt("refund", Some(at), AttemptStands::Ended),
+        there.kept_attempt("refund", None, AttemptStands::Open),
     );
     same(&kept, &as_kept, clause)?;
     let ready = (

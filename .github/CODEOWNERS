@@ -3,10 +3,13 @@
 # project's terms. `GOVERNANCE.md` says what that asks of a change. The last line that
 # matches a file counts.
 
-# What judges a change: the workflows and this file, the repository's own tool with its
-# rules, pins and hooks, the members and their checks, the map, and perch's rules and the
-# pin of the program that asks them.
+# What judges a change: the workflows and this file, the files by which the release reads
+# the program's answer with the built clients, the repository's own tool with its rules,
+# pins and hooks, the members and their checks, the map, and perch's rules and the pin of
+# the program that asks them.
 /.github/ @raufer
+/python/kinegraph/release/ @raufer
+/typescript/kinegraph/release/ @raufer
 /.perch/ @raufer
 /tools/ @raufer
 /members.toml @raufer

@@ -100,7 +100,7 @@ fn a_file_that_is_no_database_is_said_to_be_none() {
 /// Expected behavior:
 /// - the first folder's five read as 5, 0, 0, `Missing` and `NotADatabase`, and the folder holds the same files after, each with the same bytes;
 /// - the file whose writer stopped reads as 1, its journal is gone, and it holds the bytes that it held before the writer's transaction;
-/// - the one in the folder that no one may write is `Refused`, its journal beside it;
+/// - the one in the folder that no one may write is `Refused`, rolled back into the bytes that it held before the writer's transaction, its journal beside it;
 /// - the file that no one may write is `Refused`.
 #[cfg(unix)]
 #[test]
@@ -125,7 +125,7 @@ fn a_file_s_version_is_read_with_no_setting_given_it() {
     let unwritten = hot(&stopped, 1);
     let kept_in = folder("version-in-kept");
     let kept = kept_in.join("kept.db");
-    hot(&kept, 1);
+    let unwritten_kept = hot(&kept, 1);
     fs::set_permissions(&kept_in, fs::Permissions::from_mode(0o555)).unwrap();
     let closed = folder("version-in-closed").join("kept.db");
     journaled(&closed, 0);
@@ -168,6 +168,7 @@ fn a_file_s_version_is_read_with_no_setting_given_it() {
             .collect::<Vec<_>>(),
         ["kept.db", "kept.db-journal"]
     );
+    assert_eq!(fs::read(&kept).unwrap(), unwritten_kept);
     assert_eq!(refused, Err(Fault::Refused));
 }
 

@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 use kinegraph_store::{Opened, StoreRefusal, migrate, served};
 use output::StoreRefused;
 use settings::{Mode, Store};
-use sqlite::{Connection, forward, make, open, version};
+use sqlite::{forward, make, open, version};
 
-use crate::journals::{hot, journaled, listing};
+use crate::journals::{hot, journaled, listing, tables};
 use crate::shared::{PATIENT, folder};
 
 /// The two moves of these tests, each making a table.
@@ -43,17 +43,6 @@ fn versions(opened: Result<Opened, StoreRefusal>) -> Result<(Option<u32>, u32), 
 /// Returns the version of the file at `path`, which is there.
 fn at(path: &Path) -> u32 {
     version(&open(path, PATIENT).unwrap()).unwrap()
-}
-
-/// Returns how many tables the database that `connection` reaches holds.
-fn tables(connection: &Connection) -> u32 {
-    connection
-        .query_row(
-            "SELECT count(*) FROM sqlite_schema WHERE type = 'table'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
 }
 
 /// Returns `store_refused` with `version`, of a build at `server`, and the store at `store` where there is a store.
@@ -106,7 +95,7 @@ fn a_server_in_development_makes_and_moves_a_store_that_is_older_or_not_there() 
     let moved_on = versions(served(&older_store, &MOVES, Mode::Development, PATIENT));
 
     assert_eq!((made.found, made.left), (None, 2));
-    assert_eq!(tables(&made.connection), 2);
+    assert_eq!(tables(&made.connection).len(), 2);
     assert_eq!(moved_on, Ok((Some(1), 2)));
     assert_eq!((at(&missing), at(&older)), (2, 2));
 }
@@ -164,7 +153,7 @@ fn a_store_in_memory_is_made_anew_and_moved_by_every_move() {
     let opened = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
 
     assert_eq!((opened.found, opened.left), (None, 2));
-    assert_eq!(tables(&opened.connection), 2);
+    assert_eq!(tables(&opened.connection).len(), 2);
 }
 
 /// A store whose connection does not keep a setting that it is given is not admitted, with that setting.

@@ -125,8 +125,7 @@ pub(super) fn handed_out(firings: &[Firing], node: &Name, tag: &Tag) -> bool {
     firings.iter().any(|firing| {
         firing.node == *node
             && firing.tag == *tag
-            && (firing.work.as_ref())
-                .and_then(|work| work.attempts.last())
+            && (firing.newest())
                 .is_some_and(|newest| newest.handed_out_at.is_some() && newest.ended_at.is_none())
     })
 }

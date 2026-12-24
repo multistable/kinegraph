@@ -16,7 +16,7 @@ use std::future::Future;
 use runs::record::Record;
 use runs::{Command, RunId};
 
-pub use case::Case;
+pub use case::{Case, graph_of};
 pub use cases::cases;
 pub use observed::{CommandSeen, FiringSeen, Observed, PhaseSeen, RunSeen, TokenSeen, observed};
 

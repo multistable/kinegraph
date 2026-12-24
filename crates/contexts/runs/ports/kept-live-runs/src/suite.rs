@@ -18,7 +18,7 @@ use runs::{MaxJobs, Occurrence, RunId, Settled};
 use self::attempts::{hand_out, never_handed_out, settled_once};
 use self::ended::ended;
 use self::held::{answers, built, read, same};
-use self::made::{Ended, Made, Walk, unknown_timer};
+use self::made::{AttemptStands, Made, Walk, unknown_timer};
 use self::ready::{ready, ready_of, refunds, waiting};
 use self::spaces::spaces;
 use self::steps::{moved, not_next};
@@ -114,7 +114,7 @@ async fn stepped(
     let (step, stepped) = built(walk.next_step(), clause)?;
     let answer = adapter.step(&walk.space, &step).await;
     answers(answer, &Ok(()), clause)?;
-    walk.took(stepped);
+    walk.stepped(stepped);
     Ok(())
 }
 
@@ -202,7 +202,7 @@ async fn empty(adapter: &impl KeptLiveRuns, space: &Space, made: &Made) -> Resul
     let at = made.at(0, 0);
     let mut ghost = built(Walk::start(&made.thin, space, "ghost", at), clause)?;
     let (step, stepped) = built(ghost.next_step(), clause)?;
-    ghost.took(stepped);
+    ghost.stepped(stepped);
     let key = built(ghost.attempt("refund"), clause)?.key.clone();
     let read_all = (
         read(adapter.live().await, clause)?,
@@ -237,7 +237,7 @@ async fn empty(adapter: &impl KeptLiveRuns, space: &Space, made: &Made) -> Resul
     answers(fired.await, &Err(NotFired::NotSet), clause)?;
     let (hand_out, _) = built(ghost.hand_out("refund", None, at), clause)?;
     let handed = adapter.hand_out(space, &hand_out).await;
-    answers(handed, &Err(NotHandedOut::NotReady), clause)?;
+    answers(handed, &Err(NotHandedOut::NotWaiting), clause)?;
     same(&read(adapter.live().await, clause)?, &Vec::new(), clause)
 }
 
@@ -275,7 +275,7 @@ async fn step<A: KeptRuns + KeptLiveRuns>(
     let kept = read(adapter.attempt(space, &refund).await, clause)?;
     same(
         &kept,
-        &thin.kept_attempt("refund", None, Ended::Open),
+        &thin.kept_attempt("refund", None, AttemptStands::Open),
         clause,
     )?;
     same(

@@ -108,9 +108,9 @@ fn a_value_of_each_form_passes_where_a_value_stands() {
     assert_eq!(refused(File::Document, &document(), &cases), Ok(Vec::new()));
 }
 
-/// A document's schema refuses, in a node's configuration, an object with the key `$expr` that is neither an expression nor a guard's, at any depth, and a configuration that is an expression as a whole.
+/// A document's schema refuses, in a node's configuration, an object with the key `$expr` that is no expression, at any depth, and a configuration that is an expression as a whole.
 ///
-/// Scenario: a node's configuration, which passes, is given, one at a time, a field that holds an expression whose text is a number, one with another key beside it, a guard that names its language with `lang`, such a guard inside an object inside a list, and such an expression inside a list inside an object; and then the node's configuration is an expression.
+/// Scenario: a node's configuration, which passes, is given, one at a time, a field that holds an expression whose text is a number, one with another key beside it, one with `lang` beside its text, such an expression inside an object inside a list, and an expression whose text is a number inside a list inside an object; and then the node's configuration is an expression.
 ///
 /// Expected behavior:
 /// - each of the documents is refused.
@@ -125,15 +125,15 @@ fn an_object_with_the_key_expr_that_is_no_expression_is_refused_in_a_configurati
                 json!({"$expr": "input.a", "note": "x"}),
             ),
             (
-                "a guard that names its language",
+                "an expression with `lang` beside its text",
                 json!({"$expr": "input.a", "lang": "cel"}),
             ),
             (
-                "a list of objects, one of which holds a guard that names its language",
+                "a list of objects, one of which holds an expression with `lang` beside its text",
                 json!([{"port": "large", "when": {"$expr": "input.a", "lang": "jsonata"}}]),
             ),
             (
-                "an object that holds such an expression in a list",
+                "an object that holds an expression whose text is a number in a list",
                 json!({"a": [{"$expr": 1}]}),
             ),
         ],

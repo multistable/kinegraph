@@ -85,7 +85,7 @@ fn each_fault_is_the_command_line_s_refusal_of_it() {
                 at: 1,
                 said: said(),
             },
-            not_moved(MoveNotMade::Failed { said: said() }),
+            not_moved(MoveNotMade::Refused { said: said() }),
         ),
         (
             Fault::Dangling {

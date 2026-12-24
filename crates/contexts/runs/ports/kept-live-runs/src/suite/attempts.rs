@@ -5,7 +5,7 @@ use access::Space;
 use kept_runs::KeptRuns;
 
 use super::held::{answers, built, read, same};
-use super::made::{Ended, Made, Walk, unknown_attempt};
+use super::made::{AttemptStands, Made, Walk, unknown_attempt};
 use super::ready::{ready_of, waiting};
 use super::{Broken, Clause, holds, settles, started, stepped};
 use crate::{KeptLiveRuns, NotHandedOut, NotSettled};
@@ -42,7 +42,7 @@ pub(super) async fn settled_once<A: KeptRuns + KeptLiveRuns>(
     let kept = read(adapter.attempt(space, &key).await, clause)?;
     same(
         &kept,
-        &walk.kept_attempt("refund", Some(at), Ended::Attempt),
+        &walk.kept_attempt("refund", Some(at), AttemptStands::Ended),
         clause,
     )
 }
@@ -70,7 +70,7 @@ pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
     let kept = read(adapter.attempt(space, &key).await, clause)?;
     same(
         &kept,
-        &walk.kept_attempt("refund", None, Ended::Open),
+        &walk.kept_attempt("refund", None, AttemptStands::Open),
         clause,
     )?;
     settles(
@@ -118,7 +118,7 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     let kept = read(adapter.attempt(space, &key("refund")?).await, clause)?;
     same(
         &kept,
-        &walk.kept_attempt("refund", Some(at), Ended::Open),
+        &walk.kept_attempt("refund", Some(at), AttemptStands::Open),
         clause,
     )?;
 
@@ -130,7 +130,7 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
         holds(adapter, &walk, clause).await?;
         let ready = ready_of(adapter, &walk, at, clause).await?;
         let kept = read(adapter.attempt(space, &key("again")?).await, clause)?;
-        let open = walk.kept_attempt("again", None, Ended::Open);
+        let open = walk.kept_attempt("again", None, AttemptStands::Open);
         same(&(ready, kept), &(again_alone.clone(), open), clause)?;
     }
 
@@ -144,7 +144,7 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     .await?;
     let (again, _) = built(walk.hand_out("again", None, made.at(10, 2)), clause)?;
     let answer = adapter.hand_out(space, &again).await;
-    answers(answer, &Err(NotHandedOut::NotReady), clause)?;
+    answers(answer, &Err(NotHandedOut::NotWaiting), clause)?;
     holds(adapter, &walk, clause).await?;
 
     let mut second = built(Walk::start(&made.both, space, "hand-2", at), clause)?;

@@ -3,7 +3,7 @@
 //!
 //! The body is read as a server reads it, as `start`'s is: a member that the call does not take is refused, and so is one in another form, null among them; `after` and `wait_seconds` are each read as the whole number where they are written with a zero fraction (types §2.6). A wait with no `after` is refused too, since the page makes it `malformed` (API §7.1), and the schema states the same by `dependentRequired`.
 //!
-//! The reply holds the record's number, the run's own fields where they are in it, and the seven lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings and tokens (record §2.2, §2.4); messages, receipts, what a process asked for and the summaries of turns are each read past by a client as a part of a form that a later edition states (API §9), and no runner of this build writes one; where a store keeps one, the reply holds it as it was kept. In [`ReadReply`], each of their five lists, `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, is an [`Unwritten`], which its type writes `[]`; its schema states a list and no more, so that a client takes the parts that a later build writes there.
+//! The reply holds the record's number, the run's own fields where they are in it, and the seven lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings and tokens (record §2.2, §2.4); messages, receipts, what a process asked for and the summaries of turns are each read past by a client as a part of a form that a later edition states (API §9), and no runner of this build writes one; where a store keeps one, the reply holds it as it was kept. In [`ReadReply`], each of their five lists, `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, is a [`NotYetWritten`], which its type writes `[]`; its schema states a list and no more, so that a client takes the parts that a later build writes there.
 //!
 //! A server writes the reply from the texts that its store keeps of the record's parts, [`ReadReply::written_from`], and never reads a part back: each text goes out as it was kept, so a member that a later build wrote in a part is passed on whole. [`ReadReply`] is the reply's schema, and the value that its writer's tests lay beside it.
 
@@ -44,7 +44,7 @@ struct Written {
     #[serde(default, deserialize_with = "super::present_whole")]
     after: Option<NonZeroU64>,
     /// How long the server is to hold the request.
-    #[serde(default, deserialize_with = "super::present")]
+    #[serde(default, deserialize_with = "crate::present")]
     wait_seconds: Option<WaitSeconds>,
 }
 
@@ -80,15 +80,15 @@ pub struct ReadReply {
     /// The tokens that the reply holds (record §2.4).
     pub tokens: Vec<Token>,
     /// The messages that the reply holds (record §2.5). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept.
-    pub messages: Unwritten,
+    pub messages: NotYetWritten,
     /// The receipts that the reply holds (record §2.5). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept.
-    pub receipts: Unwritten,
+    pub receipts: NotYetWritten,
     /// The jobs that a process asked for, which the reply holds (record §2.7). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept.
-    pub asked_jobs: Unwritten,
+    pub asked_jobs: NotYetWritten,
     /// The approvals that a process asked for, which the reply holds (record §2.7). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept.
-    pub asked_approvals: Unwritten,
+    pub asked_approvals: NotYetWritten,
     /// The summaries of turns that the reply holds (record §2.8). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept.
-    pub turn_summaries: Unwritten,
+    pub turn_summaries: NotYetWritten,
 }
 
 impl ReadReply {
@@ -96,8 +96,8 @@ impl ReadReply {
     ///
     /// # Errors
     ///
-    /// [`NotWritten`] where the text of a part that the reply holds is not one JSON object, or where the reply would nest deeper than [`nesting::DEEPEST`]: such a text is not what a runner wrote.
-    pub fn written_from(number: NonZeroU64, parts: &[PartText]) -> Result<String, NotWritten> {
+    /// [`Unwritten`] where the text of a part that the reply holds is not one JSON object, or where the reply would nest deeper than [`nesting::DEEPEST`]: such a text is not what a runner wrote.
+    pub fn written_from(number: NonZeroU64, parts: &[PartText]) -> Result<String, Unwritten> {
         let mut kept = Kept {
             number,
             run: None,
@@ -116,9 +116,9 @@ impl ReadReply {
                 None => {}
             }
         }
-        let reply = serde_json::to_string(&kept).map_err(|_| NotWritten)?;
+        let reply = serde_json::to_string(&kept).map_err(|_| Unwritten)?;
         if nesting::past(reply.as_bytes(), nesting::DEEPEST).is_some() {
-            return Err(NotWritten);
+            return Err(Unwritten);
         }
         Ok(reply)
     }
@@ -126,7 +126,7 @@ impl ReadReply {
 
 /// Why a reply is not written from a record's kept parts: a part's text is not one JSON object, or the reply would nest deeper than anything that is read may (bounds §1). Such a text is not what a runner wrote.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NotWritten;
+pub struct Unwritten;
 
 /// The reply as [`ReadReply::written_from`] writes it: each part as its kept text, in [`ReadReply`]'s order of members.
 #[derive(Serialize)]
@@ -181,34 +181,34 @@ impl<'t> Kept<'t> {
     }
 }
 
-/// Returns `text` as the one JSON object that it writes, with no white space before or after it, or [`NotWritten`] where it writes no one JSON object. How deep it nests is judged once, on the reply that holds it.
-fn one_object(text: &str) -> Result<&RawValue, NotWritten> {
-    let value: &RawValue = serde_json::from_str(text).map_err(|_| NotWritten)?;
+/// Returns `text` as the one JSON object that it writes, with no white space before or after it, or [`Unwritten`] where it writes no one JSON object. How deep it nests is judged once, on the reply that holds it.
+fn one_object(text: &str) -> Result<&RawValue, Unwritten> {
+    let value: &RawValue = serde_json::from_str(text).map_err(|_| Unwritten)?;
     if value.get().starts_with('{') {
         Ok(value)
     } else {
-        Err(NotWritten)
+        Err(Unwritten)
     }
 }
 
-/// A list of a record's parts that this build does not write: it is written `[]`, and holds nothing.
+/// A list of a record's parts that this build does not write yet: it is written `[]`, and holds nothing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Unwritten;
+pub struct NotYetWritten;
 
-impl Serialize for Unwritten {
+impl Serialize for NotYetWritten {
     /// Writes the empty list.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_seq(Some(0))?.end()
     }
 }
 
-impl JsonSchema for Unwritten {
+impl JsonSchema for NotYetWritten {
     fn inline_schema() -> bool {
         true
     }
 
     fn schema_name() -> Cow<'static, str> {
-        "Unwritten".into()
+        "NotYetWritten".into()
     }
 
     /// States a list and no more, in place: a later build writes parts there, which a client reads past (API §9). The member that holds one says which parts it is the list of.

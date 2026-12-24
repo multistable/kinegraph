@@ -35,6 +35,14 @@ pub struct Record {
     pub tokens: Vec<Token>,
 }
 
+impl Record {
+    /// Returns the firing of `node` under `tag`, which its node and its tag name among the record's firings (record §2.2); none where the record holds none.
+    #[must_use]
+    pub fn firing(&self, node: &Name, tag: &Tag) -> Option<&Firing> {
+        (self.firings.iter()).find(|firing| firing.node == *node && firing.tag == *tag)
+    }
+}
+
 /// The run's own fields (record §2.1): one part of its record.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[schemars(transform = edition_from_the_first_step)]
