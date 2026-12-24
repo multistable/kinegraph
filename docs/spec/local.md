@@ -108,6 +108,8 @@ A server that starts on a store that holds live runs goes on from the store alon
 
 Nothing ends a run from outside under this runner, so no run here is `terminated` or `timed_out` (foundations §2.3). One ending is the runner's to write. Where a step cannot be made, because the machine's own code fails at it, or because what the store holds of the run cannot be read, the runner writes the run as `failed`, with the error `engine.failed` and with `written_by` as `runner` (record §3). It ends each attempt and each timer of the run that was open, removes the run's occurrences and its snapshot, and, where the run was called, records `called_run_ended` for the caller, as the run's own end would have.
 
+Where it is the run's record that cannot be read, the runner cannot write that ending, nor anything else that writes the record: a record keeps what its run's state holds no longer, and each write of it comes after the one before (record §1). So it makes no step of the run and hands out no attempt of it. What is recorded for the run stays recorded, and is taken once a step can be made. The server says so in its log, at `error`, naming the space and the run (security §4), and it answers a request that needs the record, or a step of the run, as a fault of its own (`internal_error`, API §4). A server that starts tries again.
+
 ## 8. Laws
 
 Each law names what holds it. L2 and L13 of the [foundations](foundations.md) hold this runner as they hold the Temporal one, and the runners' shared suite holds it to L13 and R2 as it holds every runner. The laws below are this runner's alone: this runner's suite holds them, and they are no part of the shared suite.
