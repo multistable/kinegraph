@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use output::{MoveNotMade, ProgramRefusal, StoreRefused, StoreUnreachable};
 use settings::{Mode, Store};
-use sqlite::{Connection, Fault, forward, make, memory, open, version, version_in};
+use sqlite::{Connection, Fault, forward, make, memory, open, version, version_in, version_of};
 
 /// How long a connection to a `sqlite` store waits for a lock that another holds, such as that of another `migrate` that moves the same store, before the store is `in_use`.
 pub const BUSY: Duration = Duration::from_secs(10);
@@ -193,11 +193,6 @@ const fn found(reached: &Reached, at: u32) -> Option<u32> {
         (Reached::Missing, 0) => None,
         (Reached::There | Reached::Missing, _) => Some(at),
     }
-}
-
-/// Returns the version of the store that a build of `moves` is at: their count, which a list of moves past 2³² − 1 does not reach.
-fn version_of(moves: &[&str]) -> u32 {
-    u32::try_from(moves.len()).unwrap_or(u32::MAX)
 }
 
 /// Returns the refusal of the `sqlite` store in the file at `path`, of a build at `server_version`, for what SQLite met there (command line §5).

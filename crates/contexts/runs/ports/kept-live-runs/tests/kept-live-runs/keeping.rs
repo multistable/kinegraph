@@ -322,19 +322,24 @@ impl Keeping {
         if run.ended {
             return Err(NotHandedOut::Ended);
         }
-        let ready = (run.attempts.get(hand_out.attempt())).is_some_and(|row| {
+        let waits = (run.attempts.get(hand_out.attempt())).is_some_and(|row| {
             (row.handed_out_at.is_none() && !row.ended) || self.has(Fault::MarkIgnored)
         });
-        if !ready {
+        if !waits {
             if self.has(Fault::HandOutButKept) {
                 let _kept = self.wrote(place, run, hand_out.record().record());
             }
-            return Err(NotHandedOut::NotReady);
+            return Err(NotHandedOut::NotWaiting);
         }
         let (from, number) = (hand_out.record().made_from(), place.number());
         let above = self.has(Fault::AboveHandedOut) && from > number;
         let held = matches!(self.held(number, hand_out.record()), Held::Yes);
         if !(held || above || self.has(Fault::FromIgnored)) {
+            if let Some(row) = (run.attempts.get_mut(hand_out.attempt()))
+                .filter(|_| self.has(Fault::MovedButMarked) && from > number)
+            {
+                row.handed_out_at = Some(hand_out.at());
+            }
             return Err(NotHandedOut::Moved);
         }
         if let Some(row) = run.attempts.get_mut(hand_out.attempt()) {

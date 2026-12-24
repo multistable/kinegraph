@@ -8,7 +8,7 @@ use std::num::NonZeroU64;
 use std::num::NonZeroU32;
 
 use machine::{attempt_key, finish_key, job_key, record_handed_out};
-use runs::record::{Open, Record, RecordWrite, Status, Worker};
+use runs::record::{Firing, Open, Record, RecordWrite, Status, Worker};
 use runs::{Attempt, AttemptKey, Command, Ended, Instant, JobKey, RunId, TimerKey};
 
 /// A write of a live run's record that is the next after the record that it was made from (record §1, §7): it names the run of both records; its number is the record's and it holds no part, or its number is the record's plus one and it holds a part, and every part that it holds was changed at that number; and a write that ends the run holds a part, since a run's end changes its own fields.
@@ -193,9 +193,7 @@ fn open_as_asked(attempt: &Attempt, run: &RunId, after: &Record) -> bool {
     let job = job_key(run, &attempt.node, &attempt.tag);
     let keys = attempt.job == job && attempt.key == attempt_key(&job, attempt.attempt);
     let job_open = jobs(after).any(|(key, handed_out, _)| *key == job && !handed_out);
-    let newest = (after.firings.iter())
-        .find(|firing| firing.node == attempt.node && firing.tag == attempt.tag)
-        .and_then(|firing| firing.work.as_ref()?.attempts.last());
+    let newest = (after.firing(&attempt.node, &attempt.tag)).and_then(Firing::newest);
     keys && job_open
         && newest.is_some_and(|newest| {
             newest.attempt == attempt.attempt
@@ -241,10 +239,8 @@ fn jobs(record: &Record) -> impl Iterator<Item = (&JobKey, bool, Option<NonZeroU
             kind: _,
             handed_out,
         } => {
-            let newest = (record.firings.iter())
-                .find(|firing| firing.node == *node && firing.tag == *tag)
-                .and_then(|firing| firing.work.as_ref()?.attempts.last())
-                .map(|newest| newest.attempt);
+            let newest =
+                (record.firing(node, tag).and_then(Firing::newest)).map(|newest| newest.attempt);
             Some((key, *handed_out, newest))
         }
         Open::Timer {

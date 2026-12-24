@@ -8,9 +8,11 @@ use std::time::Duration;
 
 use kinegraph_sqlite::{Connection, Fault, Moved, forward, make, memory, open, version};
 
+use crate::damaging::damaged_past_its_first_page;
 use crate::files::{PATIENT, folder};
+use crate::journals::tables;
 
-/// The moves of these tests: each makes one table, so that a move made twice fails.
+/// The moves of these tests: each makes one table, so that a move made twice is refused.
 const MOVES: [&str; 3] = [
     "CREATE TABLE one (a INTEGER) STRICT",
     "CREATE TABLE two (b INTEGER) STRICT",
@@ -19,19 +21,6 @@ const MOVES: [&str; 3] = [
 
 /// How many times a mover of `two_that_move_one_database_at_once_make_each_move_once` tries again for one lock, sleeping a millisecond between tries, before it is answered busy: about ten seconds, far more than the other's moves take with a slow disk's syncs, and few enough that a move that waits on what never comes fails the test rather than holding it.
 const TRIES: i32 = 10_000;
-
-/// Returns the names of the tables of the database that `connection` reaches, in the order of their names.
-#[cfg(test)]
-fn tables(connection: &Connection) -> Vec<String> {
-    let mut statement = connection
-        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
-        .unwrap();
-    statement
-        .query_map([], |row| row.get(0))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap()
-}
 
 /// Each move is made in order, and the version is then their count; a database at that count is left as it is.
 ///
@@ -79,14 +68,14 @@ fn a_database_goes_on_from_its_version() {
 /// - it is `Unmoved` at 1, with what SQLite said;
 /// - the version is 1, and the tables are `one` alone: no `four`.
 #[test]
-fn a_move_that_fails_is_made_not_at_all() {
+fn a_move_that_sqlite_refuses_is_made_not_at_all() {
     let mut kept = memory().unwrap();
-    let failing = [
+    let refused = [
         MOVES[0],
         "CREATE TABLE four (d INTEGER) STRICT; CREATE TABLE one (a INTEGER) STRICT",
     ];
 
-    let moved = forward(&mut kept, &failing);
+    let moved = forward(&mut kept, &refused);
 
     assert!(
         matches!(moved, Err(Fault::Unmoved { at: 1, ref said }) if said.contains("one")),
@@ -94,6 +83,30 @@ fn a_move_that_fails_is_made_not_at_all() {
     );
     assert_eq!(version(&kept), Ok(1));
     assert_eq!(tables(&kept), ["one"]);
+}
+
+/// A move that meets a damaged page is a file that is no database, as outside a move, and not a move that the database refused.
+///
+/// Scenario: a database in a file is moved by the first move, which makes the table `one`, and closed; its pages past its first are damaged; then it is opened and moved by a second move that reads `one`.
+///
+/// Expected behavior:
+/// - the move is `NotADatabase`, and not `Unmoved`;
+/// - the version stays 1.
+#[test]
+fn a_move_over_a_damaged_page_is_not_a_database() {
+    let path = folder("moving-damaged").join("kept.db");
+    {
+        let mut kept = make(&path, PATIENT).unwrap();
+        forward(&mut kept, &MOVES[..1]).unwrap();
+    }
+    damaged_past_its_first_page(&path);
+    let mut kept = open(&path, PATIENT).unwrap();
+    let reading = [MOVES[0], "CREATE TABLE copied AS SELECT a FROM one"];
+
+    let moved = forward(&mut kept, &reading);
+
+    assert_eq!(moved, Err(Fault::NotADatabase));
+    assert_eq!(version(&kept), Ok(1));
 }
 
 /// A move that meets a full database is the failure that it meets, as outside a move, and not a move that the database refused: it is made not at all, and is made once there is room.

@@ -31,6 +31,19 @@ pub struct Firing {
     pub changed: NonZeroU64,
 }
 
+impl Firing {
+    /// Returns the newest attempt at the firing's work: the last of its attempts, which [`OutsideWork::attempts`] holds in the order of their numbers; none where the firing holds no work done outside the machine, or no attempt.
+    #[must_use]
+    pub fn newest(&self) -> Option<&Attempt> {
+        self.work.as_ref()?.attempts.last()
+    }
+
+    /// Returns the firing's newest attempt, as [`Firing::newest`] does, to change.
+    pub fn newest_mut(&mut self) -> Option<&mut Attempt> {
+        self.work.as_mut()?.attempts.last_mut()
+    }
+}
+
 /// A firing's phase (foundations §2.3), with what the phase holds: the instants at which the firing started and settled, the ports that a firing that succeeded made active, and the error of one that failed. It is written under the member `phase`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "phase", rename_all = "snake_case")]

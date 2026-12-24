@@ -9,6 +9,7 @@ use kept_runs::{KeptRuns, NotKept, NotRead};
 use kinegraph_runs_sqlite::Tables;
 use runs::RunId;
 
+use crate::damaging::damaged_past_its_first_page;
 use crate::files::{connection, database};
 use crate::made::{key, orders, part, shop, start, write};
 use crate::shared::PATIENT;
@@ -222,13 +223,7 @@ fn each_call_over_a_damaged_page_is_unreadable() {
         drop(tables);
         path
     };
-    assert!(!path.with_extension("db-wal").exists());
-    let mut file = fs::read(&path).unwrap();
-    assert!(file.len() > 4096, "{} bytes", file.len());
-    for byte in file.iter_mut().skip(4096) {
-        *byte = 0xff;
-    }
-    fs::write(&path, file).unwrap();
+    damaged_past_its_first_page(&path);
     let tables = Tables::new(connection(&path, PATIENT));
 
     assert_eq!(answers(&tables), [Answer::Unreadable; 4]);

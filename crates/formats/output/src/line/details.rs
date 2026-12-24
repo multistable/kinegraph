@@ -48,7 +48,7 @@ pub struct InvalidVariable {
 /// The details of `invalid_argument`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct InvalidArgument {
-    /// The argument's name, or the option's.
+    /// The argument's name, or the option's; or, for a word that the leaf takes no argument for, that word as it was given, cut as command line §10 item 3 says.
     pub argument: String,
     /// What it is to be, as a phrase.
     pub expected: String,

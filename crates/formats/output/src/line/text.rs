@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The line as it is printed, and each event of a leaf that stays as it is: JSON in UTF-8 with no space between tokens, each character escaped that could end a line or steer a terminal, one line feed at its end, and within its bound (command line §1, §10).
+//! The line as it is printed, and each event of a leaf that stays as it is: JSON in UTF-8 with no white space outside a text but one line feed at its end, each character escaped that could end a line or steer a terminal, and within its bound (command line §1, §10).
 //!
 //! The writer says that a line does not fit, and never cuts it: what to cut, and how to say so, is the leaf's (command line §10), so it is the program that makes a line which fits. That each character of §10 is escaped, and that the bounds are the page's, is held by `each_character_of_section_10_is_escaped` and `the_bounds_are_the_pages`.
 

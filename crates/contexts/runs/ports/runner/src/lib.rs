@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What runs asks of a runner (foundations §5): to carry out a run whose start was written, and the suite that each runner's tests run, by which two runners give the same run (foundations §3, L13).
+//! What runs asks of a runner (foundations §5): to carry out a run whose start was written, and the suite that each runner's tests run, by which two runners give the same run (foundations §3, L13); and the wall's clock that runs reads and waits on, [`Clock`], with its suite and a clock that the test moves.
 //!
 //! A start is written before it is carried out: with its `started`, in one transaction of the server's store, under either runner (local §2, Temporal runner §2). [`Runner::carry_out`] is what follows the write. The local runner and the Temporal runner each implement it, from `processes`, and the host hands runs' application the one that its settings name.
 //!
@@ -7,6 +7,7 @@
 //!
 //! [`suite`] is what each runner's tests run, the rehearsal's among them, which implements no [`Runner`]: the cases of the thin workflow and of two waits, run whole through the runner by a [`Driver`] of the runner's own tests, which give the observations of foundations §3 and the commands in their order. This crate's own tests run it over the machine's steps with no runner around them, and the rehearsal's tests over the rehearsal; the local runner's and the Temporal runner's take it as each lands, which a reader holds. Each runner holds in its own tests what [`suite`] cannot: the local runner its laws J1 to J3 (local §8), and the Temporal runner E1 to E4 (Temporal runner §11); R2's clause, a write lost at each step (record §8), is held by neither yet, and joins the suite with the first runner that writes a record through a store.
 
+pub mod clock;
 mod suite;
 
 use std::future::Future;
@@ -14,9 +15,10 @@ use std::future::Future;
 use access::Space;
 use runs::RunId;
 
+pub use clock::Clock;
 pub use suite::{
     Broken, Case, Clause, CommandSeen, Driver, FiringSeen, Observed, PhaseSeen, Ran, RunSeen,
-    TokenSeen, Unfinished, cases, observed, suite,
+    TokenSeen, Unfinished, cases, graph_of, observed, suite,
 };
 
 /// A runner: what carries out the machine's commands and keeps its occurrences (foundations §5), here the local runner or the Temporal runner.
