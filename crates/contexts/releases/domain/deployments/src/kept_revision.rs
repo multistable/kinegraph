@@ -18,7 +18,7 @@ pub(crate) fn kind_key(kind: &KindName, version: &KindVersion) -> (String, Strin
     (kind.0.clone(), version.0.clone())
 }
 
-/// A kept revision: its document and its manifests in the order kept, each as the check's parse read its kept text, so that the check runs on them and each finding keeps its line and its column in that text; and the digest of each manifest by its kind. It is not checked, so it may hold what today's check refuses.
+/// A kept revision: its document and its manifests in the order kept, each as the check's parse read its kept text, so that the check runs on them as on a document given; and the digest of each manifest by its kind. It is not checked, so it may hold what today's check refuses.
 #[derive(Clone, Debug, PartialEq)]
 pub struct KeptRevision {
     /// Its document, a JSON object that names its workflow.

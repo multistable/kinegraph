@@ -59,7 +59,7 @@ pub struct Kept {
 pub enum Unmade {
     /// The deployment is refused, by the first stage that finds a reason (deployments §8): the person who deploys can mend it.
     Refused(Refusal),
-    /// The texts given back as the revision kept under `revision` of `workflow` are not that revision's: [`Kept::revision`] does not read them, or, of one stated by its digest, they pass the check and make another digest. It is so wherever they are read: of one stated by its digest, at the second stage, before any of its reasons; of a live one that a revision stated replaces, once both stages have passed. It is no reason of deployments §8, since the person who deploys cannot mend it: it is the store's fault or the build's (versions §3), which its caller answers as a fault of the server's own.
+    /// The texts given back as the revision kept under `revision` of `workflow` are not that revision's: [`Kept::revision`] does not read them, or, of one stated by its digest, they pass the check and make another digest. It is so wherever they are read: of one stated by its digest, at the second stage, before any of its reasons; of a live one that a revision stated replaces, once both stages have passed. It is no reason of deployments §8, since the person who deploys cannot mend it: it is the store's fault or the build's (versions §2, U1), which its caller answers as a fault of the server's own.
     KeptAstray {
         /// The workflow of the revision kept.
         workflow: WorkflowName,

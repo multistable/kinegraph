@@ -171,9 +171,9 @@ fn a_revision_not_kept_for_its_workflow_under_its_digest_is_not_found() {
     assert_eq!(ask(&other, &orders, &orders), Err(NotAnswered::NotFound));
 }
 
-/// Kept texts that are not read as the revision that they were kept as are a fault of the server's own, as they are wherever they are read; each case by one rule alone.
+/// Kept texts that are not read as the revision that they were kept as are a fault of the server's own, as they are wherever they are read: a document that names no workflow, texts that the parse refuses, a kind and version kept twice, and texts that make another digest.
 ///
-/// Scenario: revisions of `refunds` that name `shop.pay@1` are kept in `shop`, each in an adapter of its own, under the digest that a reader keeping the last of two keys makes of their texts: a document that is a list; one that is no JSON; its document with `name` written twice, as `refunds` both times; its manifest no JSON; its manifest kept twice; and its document and manifest under the digest of another manifest of `shop.pay@1`. `revision` is asked for each.
+/// Scenario: revisions of `refunds` that name `shop.pay@1` are kept in `shop`, each in an adapter of its own: a document that is a list, under the digest that it makes; one that is no JSON; its document with `name` written twice, as `refunds` both times, under the digest that a reader keeping the last of two keys makes of it; its manifest no JSON, which is kept, as the document that is no JSON is, under the digest of the document's text; its manifest kept twice, under the digest that it makes; and its document and manifest under the digest of another manifest of `shop.pay@1`. The list fails the hold on the name alone, the manifest kept twice the kind kept twice alone, and the last the digest alone; the parse refuses the other three, and the manifest that is no JSON fails the digest too. `revision` is asked for each.
 ///
 /// Expected behavior:
 /// - each is `Unreadable`.
