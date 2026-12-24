@@ -59,13 +59,13 @@ afterAll(async () => {
   }
 });
 
-/** Returns the address that the server gives in the line that it prints once it is ready. */
+/** Returns the address that the server gives in its `ready`, the event that it writes once it listens. */
 function address([line]: unknown[]): string {
   const ready: unknown = JSON.parse(String(line));
   if (typeof ready === "object" && ready !== null && "url" in ready) {
     return String(ready.url);
   }
-  throw new Error(`the server's line gives no address: ${String(line)}`);
+  throw new Error(`the server's ready gives no address: ${String(line)}`);
 }
 
 /** Returns the program's description that the line of `describe` holds under `result`. */

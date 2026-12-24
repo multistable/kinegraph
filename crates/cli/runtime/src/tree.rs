@@ -3,7 +3,7 @@
 //!
 //! Written again from `Tree` in `src/command/mod.rs` of the crate `munus-cli` of <https://github.com/multistable/munus> at 5788f814411d9ab7c18b1f502f3bcaed481468a1, as `ORIGIN.md` says.
 //!
-//! A path is found by its words, and the tree knows its longest path, so that a search for the path that an invocation's words spell is bounded by the tree and not by the words. A tree is made only where it is one that the listing can list: no path is given to two leaves, since a path names its leaf (command line §5, §7); no path is the first words of another, so that every leaf is listed under its first words (command line §8); the leaves of a first word stand in one group, so that the listing names each first word once, which is this crate's own rule; and each first word that is no leaf's path has its sentence, which the listing gives it (command line §7, §8).
+//! A path is found by its words, and the tree knows its longest path, so that a search for the path that an invocation's words spell is bounded by the tree and not by the words. A tree is made only where it is one that the listing can list: no path is given to two leaves, since a path names its leaf (command line §5, §7, §8); no path is the first words of another, so that every leaf is listed under its first words (command line §8); the leaves of a first word stand in one group, so that the listing names each first word once (command line §8); and each first word that is no leaf's path has its sentence, which the listing gives it (command line §7, §8).
 
 use output::LeafDescription;
 

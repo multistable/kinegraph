@@ -22,7 +22,7 @@ kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,a
 
 - On the first install, on an empty volume, the line's `result` is `{"left":<version>}`, with no `found`: the store was made there.
 - Each time the server starts again, after `kubectl rollout restart deployment kinegraph --namespace kinegraph`, the line's `result` is `{"left":<version>,"found":<version>}`: the store is the one that the volume kept.
-- After an upgrade that starts a new pod, it prints the version that it found and the one that it left. `found` is the version before the upgrade, and `left` the image's.
+- After an upgrade that starts a new pod, the line's `result` is `{"left":<version>,"found":<version>}`, where `found` is the version before the upgrade, and `left` the image's.
 
 Where `migrate` is refused, the pod does not start. Kubernetes runs `migrate` again, waiting longer each time, and `kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph` shows the pod's status as `Init:Error`, then as `Init:CrashLoopBackOff`. The line that `migrate` printed names the reason and the fix, and the `kubectl logs` line above shows it.
 
@@ -107,7 +107,7 @@ The schema holds each credential alone, and compares none with another: two cred
 
 In CI, the job `cluster` installs the chart in a new cluster, whose namespace refuses a pod that is not restricted. `ci/pod.jq` then holds the running pod to this page: its one container and its image, its init container `migrate` with the same image and resources, what each is asked and how `migrate` ended, the settings' file that they read, the ConfigMap, the claim and the folder that they mount, its port, its probes, how long a stop may take, its user, its group and its security. Then the job runs the lines of "The store", and holds what each prints:
 
-1. the first install, on an empty volume: `migrate` printed no `found`;
+1. the first install, on an empty volume: the `result` of `migrate`'s line holds no `found`;
 2. the server started again by a rollout: `ci/rollout.jq` holds, of every pod that Kubernetes reported while it ran, that two that could run a server were never there at once: a pod counts from its first event until it is deleted or each of its containers has ended, and one that is being deleted and still runs counts; the new pod is held to `ci/pod.jq` once more, and `migrate` found the version that the first start left;
 3. an upgrade with another list of credentials, which starts a new pod: `ci/rollout.jq` holds the same of it, and `migrate` found the same version;
 4. the three lines of "Before an upgrade, copy the store", with another list of credentials in place of another image: after the first two, the upgrade to 0 and the wait, no pod of the release is there; the last starts a pod that `ci/pod.jq` passes, and its `migrate` found the same version;
