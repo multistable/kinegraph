@@ -56,14 +56,14 @@ fn after_why(refused: Option<&StoreRefused>) -> Option<StoreRefused> {
         }) => Some(StoreRefused::NotMoved {
             server_version: 1,
             store_version: 0,
-            cause: MoveNotMade::Failed {
+            cause: MoveNotMade::Refused {
                 said: "table releases_deployments already exists".to_owned(),
             },
         }),
         Some(StoreRefused::NotMoved {
             server_version: _,
             store_version: _,
-            cause: MoveNotMade::Failed { said: _ },
+            cause: MoveNotMade::Refused { said: _ },
         }) => Some(StoreRefused::NotMoved {
             server_version: 2,
             store_version: 1,

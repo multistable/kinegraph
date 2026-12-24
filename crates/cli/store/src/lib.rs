@@ -238,7 +238,7 @@ pub fn refusal(fault: Fault, path: &Path, server_version: u32) -> StoreRefusal {
         Fault::Unmoved { at, said } => StoreRefused::NotMoved {
             server_version,
             store_version: at,
-            cause: MoveNotMade::Failed { said },
+            cause: MoveNotMade::Refused { said },
         },
         Fault::Dangling { at, table } => StoreRefused::NotMoved {
             server_version,

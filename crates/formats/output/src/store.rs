@@ -59,7 +59,7 @@ pub enum StoreRefused {
 #[serde(untagged)]
 pub enum MoveNotMade {
     /// The database refused the move, from its first statement to its commit, for what a statement says or for what the store holds.
-    Failed {
+    Refused {
         /// What the database said as it refused, in its words.
         said: String,
     },
