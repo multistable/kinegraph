@@ -11,11 +11,11 @@ use runs::{Command, Ended, Instant, Started, Tag};
 use super::{Seen, stamped};
 use crate::Step;
 
-/// Returns the run's own fields after `step`, made at `now`, as the write numbered `next` holds them, of the run whose fields were `before`, or of one that had none where `before` is none.
+/// Returns the run's own fields after `step`, made at `now`, as the write numbered `next` holds them, of the run whose fields were `before`.
 ///
 /// What the state holds of the run comes from the state, and what the runner saw from `seen`. A job is handed out where the firings after the step, `firings`, say so of its firing ([`handed_out`]). Its status is `running` from the run's first step, which ends a `pending` record's wait, until the step that asks `finish`, which gives how the run ended, `completed`, `failed` or `cancelled`, with `now` as its end; after that it stays as it stood, since nothing is open after a run's end and no step asks `finish` again (machine §5.10).
 pub(super) fn written(
-    before: Option<&Run>,
+    before: &Run,
     graph: &Graph,
     firings: &[Firing],
     step: &Step,
@@ -38,8 +38,7 @@ pub(super) fn written(
             ended_at: now,
         },
         (Some(Ended::Cancelled), _) => Status::Cancelled { ended_at: now },
-        (None, Some(before)) => went_on(&before.status),
-        (None, None) => Status::Running,
+        (None, _) => went_on(&before.status),
     };
     let jobs = state.jobs.iter().filter_map(|(key, job)| {
         let node = graph.node(&job.firing.node)?;
@@ -74,7 +73,7 @@ pub(super) fn written(
         open: jobs.chain(timers).collect(),
         changed: next,
     };
-    stamped(run, before, next)
+    stamped(run, Some(before), next)
 }
 
 /// Returns the status that a step which asks no `finish` leaves of the status `before`: `running` after `pending`, since the step that takes `started` starts the run, and else `before` as it stood.

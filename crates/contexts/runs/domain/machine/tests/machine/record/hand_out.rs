@@ -64,10 +64,10 @@ fn handed_out(record: &Record) -> Vec<bool> {
 /// Scenario: a run of `refunding` starts at 09:30, so `refund`'s attempt 1 is asked for; it is handed out 10 seconds later to the worker `w1` of the build `b1`.
 ///
 /// Expected behavior:
-/// - the record's number goes from 1 to 2;
-/// - `refund`'s attempt 1 names `w1` of `b1`, was handed out 10 seconds after 09:30, is ready at 09:30 as it was, and has not ended; `refund` is changed at 2;
-/// - the run's job says that it is handed out, and the run's own fields are changed at 2, and are otherwise as they were;
-/// - `start`, `after` and every token are as they were, at 1;
+/// - the record's number goes from 2, after the run's first step, to 3;
+/// - `refund`'s attempt 1 names `w1` of `b1`, was handed out 10 seconds after 09:30, is ready at 09:30 as it was, and has not ended; `refund` is changed at 3;
+/// - the run's job says that it is handed out, and the run's own fields are changed at 3, and are otherwise as they were;
+/// - `start`, `after` and every token are as they were, at 2;
 /// - every part passes its definition in the published schema.
 #[test]
 fn a_hand_out_writes_the_worker_and_the_instant_and_changes_two_parts() {
@@ -77,7 +77,7 @@ fn a_hand_out_writes_the_worker_and_the_instant_and_changes_two_parts() {
         &seen(),
     )[0];
     let handed = record_handed_out(first, &refund(1), Some(&worker()), after(10));
-    assert_eq!((first.number, handed.number), (number(1), number(2)));
+    assert_eq!((first.number, handed.number), (number(2), number(3)));
     assert_eq!(
         attempts(&handed),
         [Attempt {
@@ -89,12 +89,12 @@ fn a_hand_out_writes_the_worker_and_the_instant_and_changes_two_parts() {
             failure: None,
         }]
     );
-    assert_eq!(firing(&handed, "refund").changed, number(2));
+    assert_eq!(firing(&handed, "refund").changed, number(3));
     assert_eq!(
         (handed_out(first), handed_out(&handed)),
         (vec![false], vec![true])
     );
-    assert_eq!(handed.run.changed, number(2));
+    assert_eq!(handed.run.changed, number(3));
     let mut run = handed.run.clone();
     for open in &mut run.open {
         if let Open::Job {
@@ -108,7 +108,7 @@ fn a_hand_out_writes_the_worker_and_the_instant_and_changes_two_parts() {
             *handed_out = false;
         }
     }
-    run.changed = number(1);
+    run.changed = number(2);
     assert_eq!(run, first.run);
     for node in ["start", "after"] {
         assert_eq!(firing(&handed, node), firing(first, node));
@@ -231,7 +231,7 @@ fn a_step_after_a_hand_out_keeps_what_it_wrote() {
         &seen(),
     );
     let handed = record_handed_out(&steps[0].1, &refund(1), Some(&worker()), after(10));
-    let settled_record = record_after(Some(&handed), &graph, &busy, hour(1), &steps[1].0, &seen());
+    let settled_record = record_after(&handed, &graph, &busy, hour(1), &steps[1].0, &seen());
     let [one, two] = attempts(&settled_record).try_into().unwrap();
     assert_eq!(
         (one.worker, one.handed_out_at, one.ended_at),
@@ -247,7 +247,7 @@ fn a_step_after_a_hand_out_keeps_what_it_wrote() {
     );
     assert_eq!(handed_out(&again), [true]);
     assert_eq!(steps[2].0.state, steps[1].0.state);
-    let quiet = record_after(Some(&again), &graph, &busy, hour(2), &steps[2].0, &seen());
+    let quiet = record_after(&again, &graph, &busy, hour(2), &steps[2].0, &seen());
     assert_eq!(quiet, again);
 }
 
@@ -284,7 +284,7 @@ fn a_hand_out_says_its_own_job_is_handed_out_and_no_other() {
     assert_eq!(handed_out(&handed), [true, false]);
     assert_eq!(firing(&handed, "second"), firing(first, "second"));
 
-    let settled_record = record_after(Some(&handed), &graph, &busy, hour(1), &steps[1].0, &seen());
+    let settled_record = record_after(&handed, &graph, &busy, hour(1), &steps[1].0, &seen());
 
     assert_eq!(handed_out(&settled_record), [true, false]);
 }

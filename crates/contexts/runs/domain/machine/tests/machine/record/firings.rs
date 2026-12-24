@@ -298,7 +298,7 @@ fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
         key: runs::TimerKey("nothing".to_owned()),
     };
     let seen = seen();
-    let after = record_after(Some(first), &graph, &nothing, hour(1), &cancelled, &seen);
+    let after = record_after(first, &graph, &nothing, hour(1), &cancelled, &seen);
     assert_eq!(after.run.status, Status::Cancelled { ended_at: hour(1) });
     assert_eq!(after.run.open, []);
     assert_eq!(
@@ -321,7 +321,7 @@ fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
     let late = settled("refund", 1, Settlement::Result(json!({"refund_id": "x1"})));
     let quiet = step_at(&graph, Some(&cancelled.state), &late, hour(2)).unwrap();
     assert_eq!(quiet.state, cancelled.state);
-    let again = record_after(Some(&after), &graph, &late, hour(2), &quiet, &seen);
+    let again = record_after(&after, &graph, &late, hour(2), &quiet, &seen);
     assert_eq!(again, after);
 }
 
