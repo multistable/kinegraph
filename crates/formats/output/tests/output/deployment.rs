@@ -79,9 +79,9 @@ fn each_written_refusal_passes_the_published_definition() {
     }
 }
 
-/// Each member that a written refusal holds is required, but a manifest's `kind`, which `manifest_refused` may leave out: a refusal without its stage or its reasons, a reason without any member that it writes, and a finding without `at` or `message`, is not taken.
+/// Each member that a written refusal holds is required, but a manifest's `kind`, which `manifest_refused` may leave out: a refusal without its stage or its reasons, a reason without any member that it writes, and a finding without `at`, `rule` or `message`, is not taken.
 ///
-/// Scenario: from each of the thirteen written refusals, each member that it writes is taken out, one at a time: `stage` and `reasons`, then each member of its reason, then `at` and `message` of its finding where it has one; `kind` of `manifest_refused` alone is left in.
+/// Scenario: from each of the thirteen written refusals, each member that it writes is taken out, one at a time: `stage` and `reasons`, then each member of its reason, then `at`, `rule` and `message` of its finding where it has one; `kind` of `manifest_refused` alone is left in.
 ///
 /// Expected behavior:
 /// - each refusal with a member taken out has a complaint.
@@ -104,7 +104,7 @@ fn each_member_that_a_case_writes_is_required() {
             }
         }
         if reason.get("finding").is_some() {
-            for member in ["at", "message"] {
+            for member in ["at", "rule", "message"] {
                 taken.push(with(&refusal, "/reasons/0/finding", member, None));
             }
         }
@@ -123,7 +123,8 @@ fn each_member_that_a_case_writes_is_required() {
 /// - each has at least one complaint.
 #[test]
 fn what_the_pages_do_not_allow_is_not_taken() {
-    let found = json!({"at": "/nodes", "message": "Give `nodes` a list of nodes."});
+    let found =
+        json!({"at": "/nodes", "rule": "wrong_form", "message": "Give `nodes` a list of nodes."});
     let refused = |stage: &str, reason: Value| json!({"stage": stage, "reasons": [reason]});
     let faults = [
         refused(

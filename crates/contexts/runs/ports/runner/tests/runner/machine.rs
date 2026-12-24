@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A driver over the machine's own steps, with no runner around them: it judges the case's start, applies each occurrence at its instant as a runner takes them, soonest first and in the order owed where two are due at once, settles each attempt as the case says, and works the record out after each step. A plant gives it one fault of a runner. It is the port's own driver in its tests, as `keeping.rs` is the kept deployments port's own adapter in theirs: a loop of its own over `apply`, with a run id of its own choosing and plants inside the loop, which no real runner can be given; the rehearsal passes the same suite in its own tests.
+//! A driver over the machine's own steps, with no runner around them: it judges the case's start, applies each occurrence at its instant as a runner takes them, soonest first and in the order owed where two are due at once, settles each attempt as the case says, and writes the record as the start is taken and works it out after each step. A plant gives it one fault of a runner. It is the port's own driver in its tests, as `keeping.rs` is the kept deployments port's own adapter in theirs: a loop of its own over `apply`, with a run id of its own choosing and plants inside the loop, which no real runner can be given; the rehearsal passes the same suite in its own tests.
 
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
@@ -8,7 +8,7 @@ use std::num::NonZeroU32;
 use access::Space;
 use graphs::ErrorType;
 use kinegraph_runner::{Case, Driver, Ran, Unfinished};
-use machine::{Seen, apply, judge_start, record_after};
+use machine::{Seen, apply, judge_start, record_after, record_at_start};
 use runs::record::{Phase, Record, Status};
 use runs::{
     Attempt, Command, Error, Failure, Instant, Made, Occurrence, RunId, Settled, Settlement,
@@ -91,7 +91,6 @@ impl Machine {
         let at: Instant = "2026-12-23T09:00:00Z".parse().unwrap();
         let run = RunId(self.run.to_owned());
         let started = judge_start(&graph, run.clone(), space, None, case.event.clone())
-            .map(Occurrence::Started)
             .map_err(|_| Unfinished)?;
         let seen = Seen {
             workflow: graph.name().clone(),
@@ -99,8 +98,10 @@ impl Machine {
             started_by: None,
             labels: runs::Labels::default(),
         };
+        let pending = record_at_start(&digest, &started, at, &seen);
+        let started = Occurrence::Started(started);
         let mut step = apply(&graph, &digest, None, &started, at).map_err(|_| Unfinished)?;
-        let mut record = record_after(None, &graph, &started, at, &step, &seen);
+        let mut record = record_after(&pending, &graph, &started, at, &step, &seen);
         let mut due = BTreeMap::new();
         let mut owed = 0_u64;
         let mut commands = Vec::new();
@@ -136,7 +137,7 @@ impl Machine {
             let state = step.state;
             step =
                 apply(&graph, &digest, Some(&state), &occurrence, now).map_err(|_| Unfinished)?;
-            record = record_after(Some(&record), &graph, &occurrence, now, &step, &seen);
+            record = record_after(&record, &graph, &occurrence, now, &step, &seen);
         }
     }
 

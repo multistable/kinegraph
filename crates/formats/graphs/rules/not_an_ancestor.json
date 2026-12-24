@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"a\", \"kind\": \"transform@1\", \"with\": {\"value\": 1}}, {\"id\": \"b\", \"kind\": \"transform@1\", \"with\": {\"value\": {\"$expr\": \"steps.a.output.value\"}}}], \"edges\": [{\"from\": \"start\", \"to\": \"a\"}, {\"from\": \"start\", \"to\": \"b\"}]}"
+  },
+  "found": [
+    {
+      "rule": "not_an_ancestor",
+      "of": "document",
+      "at": "/nodes/2/with/value"
+    }
+  ]
+}

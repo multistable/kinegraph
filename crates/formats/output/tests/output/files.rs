@@ -84,6 +84,7 @@ fn every_committed_file_is_what_its_type_says() {
             "contracts/schemas/whoami.v1.json",
             "contracts/schemas/worker.v1.json",
             "contracts/reasons.json",
+            "contracts/rules.json",
         ]
     );
     for file in files {

@@ -3,6 +3,7 @@
 //! the version of the format, a description and a label in their forms, and on a node of the
 //! four kinds no field of work done in attempts or of a connection (kinds §1).
 
+use graphs::Rule;
 use serde_json::json;
 
 use crate::document::{changed, document, found, refused, refused_with};
@@ -31,7 +32,10 @@ fn a_field_that_an_object_does_not_take_is_refused_where_it_is_written() {
         ),
     ];
     for (at, message) in fields {
-        assert_eq!(refused_with(at, Some(json!(1))), [found(at, message)]);
+        assert_eq!(
+            refused_with(at, Some(json!(1))),
+            [found(at, Rule::FieldNotTaken, message)]
+        );
     }
 }
 
@@ -48,12 +52,15 @@ fn a_field_that_an_object_does_not_take_is_refused_where_it_is_written() {
 #[test]
 fn a_document_states_the_version_1_of_its_format() {
     let message = "A document states \"kinegraph\", and this one does not.";
-    assert_eq!(refused_with("/kinegraph", None), [found("", message)]);
+    assert_eq!(
+        refused_with("/kinegraph", None),
+        [found("", Rule::FieldNotStated, message)]
+    );
     let message = "This format is at version 1, and the document states another.";
     for version in [json!(2), json!("1")] {
         assert_eq!(
             refused_with("/kinegraph", Some(version)),
-            [found("/kinegraph", message)]
+            [found("/kinegraph", Rule::WrongFormatVersion, message)]
         );
     }
     let fraction = changed(document(), "/kinegraph", Some(json!(1.0)));
@@ -75,15 +82,18 @@ fn a_description_is_text_and_a_label_at_most_120_characters() {
     let document = changed(document, "/nodes/3/description", Some(json!([])));
     let text = "This field holds text, and this value is not text.";
     let expected = [
-        found("/nodes/3/description", text),
-        found("/description", text),
+        found("/nodes/3/description", Rule::WrongForm, text),
+        found("/description", Rule::WrongForm, text),
     ];
     assert_eq!(refused(&document), expected);
     let message = "A label is text of 120 characters at most, and this value is not.";
-    for label in [json!("\u{e9}".repeat(121)), json!(1)] {
+    for (label, rule) in [
+        (json!("\u{e9}".repeat(121)), Rule::OutOfBounds),
+        (json!(1), Rule::WrongForm),
+    ] {
         assert_eq!(
             refused_with("/nodes/3/label", Some(label)),
-            [found("/nodes/3/label", message)]
+            [found("/nodes/3/label", rule, message)]
         );
     }
     let label = json!("\u{e9}".repeat(120));
@@ -109,10 +119,15 @@ fn a_node_of_the_four_kinds_takes_no_retry_timeout_or_connection() {
         )
     };
     let expected = [
-        found("/nodes/3/retry", &attempts("retry")),
-        found("/nodes/3/timeout_seconds", &attempts("timeout_seconds")),
+        found("/nodes/3/retry", Rule::FieldNotTaken, &attempts("retry")),
+        found(
+            "/nodes/3/timeout_seconds",
+            Rule::FieldNotTaken,
+            &attempts("timeout_seconds"),
+        ),
         found(
             "/nodes/3/connection",
+            Rule::FieldNotTaken,
             "A node of \"wait@1\" takes no \"connection\", since its kind acts under none.",
         ),
     ];

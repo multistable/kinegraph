@@ -47,6 +47,11 @@ pub(crate) fn no_path(id: &str) -> String {
     )
 }
 
+/// Returns the finding of a read of `id`, which the document holds no node of.
+pub(crate) fn no_node(id: &str) -> String {
+    format!("The document holds no node \"{id}\".")
+}
+
 /// Returns the finding of a read that starts at `source`, which is no source.
 pub(crate) fn no_source(source: &str) -> String {
     format!(

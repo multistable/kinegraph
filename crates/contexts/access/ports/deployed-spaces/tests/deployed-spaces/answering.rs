@@ -6,19 +6,19 @@ use std::future::{Future, ready};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kinegraph_access::Space;
-use kinegraph_deployed_spaces::{DeployedSpaces, Unavailable};
+use kinegraph_deployed_spaces::{DeployedSpaces, NotRead};
 
 /// An adapter that answers with what it was given, and counts how often it is asked.
 pub(crate) struct Answering {
     /// What it answers.
-    answer: Result<BTreeSet<Space>, Unavailable>,
+    answer: Result<BTreeSet<Space>, NotRead>,
     /// How often it was asked.
     pub(crate) asked: AtomicUsize,
 }
 
 impl Answering {
     /// Returns an adapter that answers `answer`, and has not been asked.
-    pub(crate) const fn new(answer: Result<BTreeSet<Space>, Unavailable>) -> Self {
+    pub(crate) const fn new(answer: Result<BTreeSet<Space>, NotRead>) -> Self {
         Self {
             answer,
             asked: AtomicUsize::new(0),
@@ -27,7 +27,7 @@ impl Answering {
 }
 
 impl DeployedSpaces for Answering {
-    fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, Unavailable>> + Send {
+    fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, NotRead>> + Send {
         self.asked.fetch_add(1, Ordering::Relaxed);
         ready(self.answer.clone())
     }

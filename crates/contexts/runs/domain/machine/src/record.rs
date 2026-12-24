@@ -36,51 +36,28 @@ pub struct Seen {
     pub labels: Labels,
 }
 
-/// Returns the record after `step`, which `occurrence`, recorded at `now`, made of the run whose record was `before`, or of a run that had none where `before` is none; `graph` is the checked graph of the run's revision, which the step was applied with, and `seen` what the runner saw (record §1).
+/// Returns the record after `step`, which `occurrence`, recorded at `now`, made of the run whose record was `before`; `graph` is the checked graph of the run's revision, which the step was applied with, and `seen` what the runner saw (record §1). Before the run's first step, `before` is the record that the start wrote ([`record_at_start`]).
 ///
-/// A record with none before has the number 1, and each of its parts is changed at 1. Otherwise a part that is the same as it stood before keeps the number that it had, and every other part is changed at the next number, which the record then has; where no part changed, the record is `before` as it stood. So a step that changes nothing, as a duplicate does (law 4), writes no new number.
+/// A part that is the same as it stood before keeps the number that it had, and every other part is changed at the next number, which the record then has; where no part changed, the record is `before` as it stood. So a step that changes nothing, as a duplicate does (law 4), writes no new number.
 ///
 /// The function reads nothing but its arguments: the same arguments give the same record.
 #[must_use]
 pub fn record_after(
-    before: Option<&Record>,
+    before: &Record,
     graph: &Graph,
     occurrence: &Occurrence,
     now: Instant,
     step: &Step,
     seen: &Seen,
 ) -> Record {
-    let next = before.map_or(NonZeroU64::MIN, |before| before.number.saturating_add(1));
-    let firings = firings::written(
-        before.map_or(&[][..], |before| &before.firings),
-        graph,
-        occurrence,
-        step,
-        now,
-        next,
-    );
-    let run = run::written(
-        before.map(|before| &before.run),
-        graph,
-        &firings,
-        step,
-        now,
-        seen,
-        next,
-    );
-    let tokens = tokens::written(
-        before.map_or(&[][..], |before| &before.tokens),
-        &step.state.tokens,
-        now,
-        next,
-    );
+    let next = before.number.saturating_add(1);
+    let firings = firings::written(&before.firings, graph, occurrence, step, now, next);
+    let run = run::written(&before.run, graph, &firings, step, now, seen, next);
+    let tokens = tokens::written(&before.tokens, &step.state.tokens, now, next);
     let changed = run.changed == next
         || firings.iter().any(|firing| firing.changed == next)
         || tokens.iter().any(|token| token.changed == next);
-    let number = match before {
-        Some(before) if !changed => before.number,
-        Some(_) | None => next,
-    };
+    let number = if changed { next } else { before.number };
     Record {
         number,
         run,

@@ -6,36 +6,47 @@ use std::collections::{BTreeMap, BTreeSet};
 use check::digest;
 use graphs::{Digest, KindAndVersion, KindName, KindVersion, Name};
 use releases::Differs;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use crate::live::Compared;
+use crate::kept_revision::Kinds;
 
-/// Returns what differs between `before` and `after`, two revisions of one workflow (deployments §6): each node, by its id, that only one of the two documents has or whose objects differ; each other field of the document that only one has or whose values differ; and each kind, with its version, that only one names or whose manifest differs. Two values differ where their canonical forms do, as their digests say. Each list stands in the order of its names as text, and a kind by its name and then its version.
-pub(crate) fn differs(before: &Compared, after: &Compared) -> Differs {
+/// Returns what differs between `before` and `after`, two revisions of one workflow, each given as its document's members and the digest of each of its manifests by its kind (deployments §6): each node, by its id, that only one of the two documents has or whose objects differ; each other field of the document that only one has or whose values differ; and each kind, with its version, that only one names or whose manifest differs. Two values differ where their canonical forms do, as their digests say. Each list stands in the order of its names as text, and a kind by its name and then its version.
+pub(crate) fn differs<'b, 'a>(
+    before: (
+        impl Iterator<Item = (&'b String, &'b Value)> + Clone,
+        &Kinds,
+    ),
+    after: (
+        impl Iterator<Item = (&'a String, &'a Value)> + Clone,
+        &Kinds,
+    ),
+) -> Differs {
     Differs {
-        nodes: differing(&nodes(&before.document), &nodes(&after.document))
+        nodes: differing(&nodes(before.0.clone()), &nodes(after.0.clone()))
             .into_iter()
             .map(Name)
             .collect(),
-        fields: differing(&fields(&before.document), &fields(&after.document)),
-        kinds: differing_kinds(&before.kinds, &after.kinds),
+        fields: differing(&fields(before.0), &fields(after.0)),
+        kinds: differing_kinds(before.1, after.1),
     }
 }
 
-/// Returns a document's nodes, by their ids.
-fn nodes(document: &Map<String, Value>) -> BTreeMap<String, Digest> {
-    (document
-        .get("nodes")
-        .and_then(Value::as_array)
+/// Returns the nodes of a document of `members`, by their ids.
+fn nodes<'d>(
+    mut members: impl Iterator<Item = (&'d String, &'d Value)>,
+) -> BTreeMap<String, Digest> {
+    (members
+        .find(|(name, _)| name.as_str() == "nodes")
+        .and_then(|(_, nodes)| nodes.as_array())
         .into_iter()
         .flatten())
     .filter_map(|node| Some((node.get("id")?.as_str()?.to_owned(), digest(node))))
     .collect()
 }
 
-/// Returns a document's fields other than `nodes`, by their names.
-fn fields(document: &Map<String, Value>) -> BTreeMap<String, Digest> {
-    (document.iter())
+/// Returns the fields other than `nodes` of a document of `members`, by their names.
+fn fields<'d>(members: impl Iterator<Item = (&'d String, &'d Value)>) -> BTreeMap<String, Digest> {
+    members
         .filter(|(name, _)| name.as_str() != "nodes")
         .map(|(name, value)| (name.clone(), digest(value)))
         .collect()
@@ -51,10 +62,7 @@ fn differing<K: Ord + Clone>(one: &BTreeMap<K, Digest>, other: &BTreeMap<K, Dige
 }
 
 /// Returns each kind, with its version, that only one of `one` and `other` names or whose manifest differs, written as a node writes it.
-fn differing_kinds(
-    one: &BTreeMap<(String, String), Digest>,
-    other: &BTreeMap<(String, String), Digest>,
-) -> Vec<KindAndVersion> {
+fn differing_kinds(one: &Kinds, other: &Kinds) -> Vec<KindAndVersion> {
     (differing(one, other).into_iter())
         .map(|(kind, version)| KindAndVersion::of(&KindName(kind), &KindVersion(version)))
         .collect()

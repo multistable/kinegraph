@@ -4,6 +4,7 @@
 //! the length of time that it may last; a wait's `until` is refused with a finding that says
 //! that this build does not check it.
 
+use graphs::Rule;
 use kinegraph_check::Shape;
 use serde_json::json;
 
@@ -30,14 +31,24 @@ const NOT_A_SCHEMA: &str =
 fn a_transform_states_its_value_and_each_schema_is_an_object() {
     let message = "The configuration of a transform states \"value\", and this one does not.";
     let refused = refused_with("/nodes/1/with/value", None);
-    assert_eq!(refused, [found("/nodes/1/with", message)]);
+    assert_eq!(
+        refused,
+        [found("/nodes/1/with", Rule::FieldNotStated, message)]
+    );
     let at = "/nodes/1/with/value_schema";
     assert_eq!(
         refused_with(at, Some(json!("number"))),
-        [found(at, NOT_A_SCHEMA)]
+        [found(at, Rule::WrongForm, NOT_A_SCHEMA)]
     );
     let start = refused_with("/nodes/0/with", Some(json!({"event_schema": []})));
-    assert_eq!(start, [found("/nodes/0/with/event_schema", NOT_A_SCHEMA)]);
+    assert_eq!(
+        start,
+        [found(
+            "/nodes/0/with/event_schema",
+            Rule::WrongForm,
+            NOT_A_SCHEMA
+        )]
+    );
     let with = json!({"event_schema": {"type": "object"}, "input_mapping": {"$expr": "event"}});
     let start = checked(&changed(document(), "/nodes/0/with", Some(with.clone()))).unwrap();
     let Shape::Trigger(trigger) = start.nodes()[0].shape() else {
@@ -61,10 +72,17 @@ fn a_transform_states_its_value_and_each_schema_is_an_object() {
 fn a_switch_s_mode_is_one_of_two_and_each_case_states_its_guard() {
     let message = "\"mode\" is one of first_match, all_matches, and this value is none of them.";
     let mode = refused_with("/nodes/2/with/mode", Some(json!("any")));
-    assert_eq!(mode, [found("/nodes/2/with/mode", message)]);
+    assert_eq!(mode, [found("/nodes/2/with/mode", Rule::NotOneOf, message)]);
     let message = "A case of a switch states \"when\", and this one does not.";
     let guard = refused_with("/nodes/2/with/cases/0/when", None);
-    assert_eq!(guard, [found("/nodes/2/with/cases/0", message)]);
+    assert_eq!(
+        guard,
+        [found(
+            "/nodes/2/with/cases/0",
+            Rule::FieldNotStated,
+            message
+        )]
+    );
 }
 
 /// A wait states one of its two fields, and a literal length of time is a whole number of
@@ -85,21 +103,29 @@ fn a_wait_states_one_field_and_lasts_from_1_second_to_30_days() {
                    both.";
     let refused = refused_with("/nodes/3/with", Some(both));
     assert!(
-        refused.contains(&found("/nodes/3/with", message)),
+        refused.contains(&found("/nodes/3/with", Rule::BothStated, message)),
         "{refused:?}"
     );
     let message = "A wait states one of \"duration_seconds\" and \"until\", and this one states \
                    neither.";
     let neither = refused_with("/nodes/3/with", Some(json!({})));
-    assert_eq!(neither, [found("/nodes/3/with", message)]);
+    assert_eq!(
+        neither,
+        [found("/nodes/3/with", Rule::FieldNotStated, message)]
+    );
     let at = "/nodes/3/with/duration_seconds";
     let message = "A wait lasts a whole number of seconds from 1 to 2,592,000, and this value is \
                    not one.";
-    for seconds in [json!(0), json!(2_592_001), json!(1.5), json!("60")] {
-        assert_eq!(refused_with(at, Some(seconds)), [found(at, message)]);
+    for (seconds, rule) in [
+        (json!(0), Rule::OutOfBounds),
+        (json!(2_592_001), Rule::OutOfBounds),
+        (json!(1.5), Rule::WrongForm),
+        (json!("60"), Rule::WrongForm),
+    ] {
+        assert_eq!(refused_with(at, Some(seconds)), [found(at, rule, message)]);
     }
     let object = refused_with(at, Some(json!({"$expr": 60})));
-    assert_eq!(object, [found(at, NO_EXPRESSION)]);
+    assert_eq!(object, [found(at, Rule::WrongForm, NO_EXPRESSION)]);
     for seconds in [
         json!(1),
         json!(2_592_000),
@@ -120,5 +146,8 @@ fn a_wait_s_until_is_refused_as_not_checked() {
     let until = json!({"until": "2027-01-01T00:00:00Z"});
     let refused = refused_with("/nodes/3/with", Some(until));
     let message = "This build does not check \"until\".";
-    assert_eq!(refused, [found("/nodes/3/with/until", message)]);
+    assert_eq!(
+        refused,
+        [found("/nodes/3/with/until", Rule::NotChecked, message)]
+    );
 }
