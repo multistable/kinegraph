@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The documents that the rehearsal's tests rehearse: the thin workflow, alone or with a node of another kind that it never reaches, a document of two waits or one of three, and one of a transform that reads the run's space.
+//! The documents that the rehearsal's tests rehearse: the runners' suite's thin workflow, alone or with a node of another kind that it never reaches, a document of two waits or one of three, and one of a transform that reads the run's space.
 
 use serde_json::{Value, json};
 
@@ -32,32 +32,10 @@ impl Document {
     }
 }
 
-/// Returns the text of the document `thin`, the thin workflow: a start; a transform `shape` that reads the input's `cents`; a switch `route` that makes `big` active where they are more than 100, and else its default `small`; the effect `refund` of `shop.refund@1` on `big`; and the wait `pause` of 30 days on `small`. The run's output is `{"done": true}`, and its input holds `cents`.
+/// Returns the text of the document `thin`, the thin workflow of the runners' suite, as its cases describe it ([`runner::cases`]).
 #[cfg(test)]
 fn thin() -> String {
-    json!({
-        "kinegraph": 1,
-        "name": "thin",
-        "input_schema": {"type": "object", "required": ["cents"]},
-        "nodes": [
-            {"id": "start", "kind": "on_start@1"},
-            {"id": "shape", "kind": "transform@1", "with": {"value": {"cents": {"$expr": "input.cents"}}}},
-            {"id": "route", "kind": "switch@1", "with": {
-                "cases": [{"port": "big", "when": {"$expr": "steps.shape.output.value.cents > 100"}}],
-                "default_port": "small"
-            }},
-            {"id": "refund", "kind": "shop.refund@1", "with": {"order_id": "o1"}},
-            {"id": "pause", "kind": "wait@1", "with": {"duration_seconds": 2_592_000}}
-        ],
-        "edges": [
-            {"from": "start", "to": "shape"},
-            {"from": "shape", "to": "route"},
-            {"from": "route", "port": "big", "to": "refund"},
-            {"from": "route", "port": "small", "to": "pause"}
-        ],
-        "output": {"done": true}
-    })
-    .to_string()
+    crate::case("thin_big").document.to_owned()
 }
 
 /// Returns the text of the thin workflow ([`thin`]) with one more case of its switch, `never`, which is never made active, and the effect `cancel` of `shop.cancel@1` on it. So the revision holds the manifest of `shop.cancel` before that of `shop.refund`, by their kinds' order.

@@ -854,6 +854,7 @@ name = "kinegraph-rehearsal"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-at-once",
  "kinegraph-canonical",
  "kinegraph-check",
  "kinegraph-deployments",
@@ -864,6 +865,7 @@ dependencies = [
  "kinegraph-pointer",
  "kinegraph-predicate",
  "kinegraph-rehearsals",
+ "kinegraph-runner",
  "kinegraph-runs",
  "kinegraph-validator",
  "proptest",

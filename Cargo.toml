@@ -96,6 +96,7 @@ rehearsals = { package = "kinegraph-rehearsals", path = "crates/formats/rehearsa
 releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
 releases-sqlite = { package = "kinegraph-releases-sqlite", path = "crates/contexts/releases/infrastructure/releases-sqlite" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
+runner = { package = "kinegraph-runner", path = "crates/contexts/runs/ports/runner" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
 sqlite = { package = "kinegraph-sqlite", path = "crates/utils/sqlite" }

@@ -52,8 +52,9 @@ impl WaitSeconds {
 impl<'de> Deserialize<'de> for WaitSeconds {
     /// Reads a wait from its seconds, and refuses one that is longer than [`WaitSeconds::MOST`].
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Self::new(u8::deserialize(deserializer)?)
-            .ok_or_else(|| D::Error::custom("a wait longer than 60 seconds"))
+        Self::new(u8::deserialize(deserializer)?).ok_or_else(|| {
+            D::Error::custom(format_args!("a wait longer than {} seconds", Self::MOST.0))
+        })
     }
 }
 
