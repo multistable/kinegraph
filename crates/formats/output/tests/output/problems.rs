@@ -120,6 +120,19 @@ fn a_problem_is_made_of_every_reason_but_one() {
     assert_eq!(none, NOT_YET);
 }
 
+/// The details of `version_unspoken` list the versions that this build speaks: 1 alone.
+///
+/// Scenario: the problem of `version_unspoken` is written as JSON.
+///
+/// Expected behavior:
+/// - its details are `{"speaks": [1]}`.
+#[test]
+fn an_unspoken_version_s_details_list_the_one_spoken() {
+    let problem = written(Reason::VersionUnspoken).unwrap();
+
+    assert_eq!(problem["details"], json!({"speaks": [1]}));
+}
+
 /// A problem writes its seven members in the page's order, each its reason's, and details under its reason's keys alone.
 ///
 /// Scenario: the problem of each reason of which one can be made is written as JSON, with every key of details that the reason states; and those of `forbidden`, `sender_unproven` and `start_refused` with the key that may be left out left out.
