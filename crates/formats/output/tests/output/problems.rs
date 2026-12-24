@@ -24,6 +24,19 @@ pub(crate) const SCHEMA: &str = "contracts/schemas/problem.v1.json";
 /// The reason that the registry lists and of which no code can make a problem yet: `answer_refused` waits for its route.
 pub(crate) const NOT_YET: [Reason; 1] = [Reason::AnswerRefused];
 
+/// Returns the problem of a reason that a later version could add, `gone`, with no details: the schema takes it and names it in no clause.
+pub(crate) fn gone() -> Value {
+    json!({
+        "type": "/v1/reasons/gone",
+        "status": 410,
+        "title": "It is gone.",
+        "code": "not_found",
+        "reason": "gone",
+        "details": {},
+        "fix": "Ask for another.",
+    })
+}
+
 /// Returns a refusal for the reason, with every key of details that the reason states, or none where no problem can be made of the reason.
 fn refusal(reason: Reason) -> Option<Refusal> {
     Some(match reason {
@@ -174,15 +187,7 @@ fn every_problem_passes_its_schema() {
             reason.name()
         );
     }
-    let later = json!({
-        "type": "/v1/reasons/gone",
-        "status": 410,
-        "title": "It is gone.",
-        "code": "not_found",
-        "reason": "gone",
-        "details": {"since": 3},
-        "fix": "Ask for another.",
-    });
+    let later = with(&gone(), "", "details", Some(json!({"since": 3})));
     assert_eq!(complaints_at(SCHEMA, &later), Ok(Vec::new()));
     let mut wider = written(Reason::StartRefused).unwrap();
     wider["details"]["violation"]["hint"] = json!("a later member");
@@ -260,15 +265,7 @@ fn a_finding_that_a_problem_holds_keeps_its_form() {
 /// - each planted problem has a complaint, which only the member's own form can give.
 #[test]
 fn a_problem_of_a_later_reason_keeps_the_form_of_its_members() {
-    let later = json!({
-        "type": "/v1/reasons/gone",
-        "status": 410,
-        "title": "It is gone.",
-        "code": "not_found",
-        "reason": "gone",
-        "details": {},
-        "fix": "Ask for another.",
-    });
+    let later = gone();
     assert_eq!(complaints_at(SCHEMA, &later), Ok(Vec::new()));
 
     for (member, value) in [

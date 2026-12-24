@@ -21,7 +21,7 @@ const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 /// Where the crate writes the schema of the line.
 const SCHEMA: &str = "contracts/schemas/line.v1.json";
 
-/// Returns the line of `refusal`, as JSON.
+/// Returns the line of `refusal`, as JSON, with no `attempts`, as `Refused::from` writes it: the whole-number test of `numbers::whole` writes its own refusal, which holds one.
 pub(crate) fn refusal(refusal: &ProgramRefusal) -> Value {
     let line = Line::new(
         "kinegraph serve".to_owned(),

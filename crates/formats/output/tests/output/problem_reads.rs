@@ -4,25 +4,17 @@
 use kinegraph_output::{Class, ProblemRead, Reason};
 use serde_json::{Value, json};
 
-use crate::problems::{NOT_YET, SCHEMA, written};
-use crate::schemas::{complaints_at, validator_at};
+use crate::problems::{NOT_YET, SCHEMA, gone, written};
+use crate::schemas::{complaints_at, validator_at, with};
 
 /// Returns `value` read as a problem, or none where it is refused.
 fn read(value: &Value) -> Option<ProblemRead> {
     serde_json::from_value(value.clone()).ok()
 }
 
-/// Returns the problem of a reason that a later version could add, `gone`, which the schema takes and names in no clause.
+/// Returns the problem of `gone`, a reason that a later version could add, with a detail of its own.
 fn later() -> Value {
-    json!({
-        "type": "/v1/reasons/gone",
-        "status": 410,
-        "title": "It is gone.",
-        "code": "not_found",
-        "reason": "gone",
-        "details": {"since": 3},
-        "fix": "Ask for another.",
-    })
+    with(&gone(), "", "details", Some(json!({"since": 3})))
 }
 
 /// Every problem that the crate writes is read, with the members that it wrote, and names its reason.

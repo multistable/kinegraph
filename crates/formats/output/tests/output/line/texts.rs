@@ -7,7 +7,7 @@ use kinegraph_output::{
 use serde_json::{Map, Value, json};
 
 use crate::line::aids::describe;
-use crate::problems::{NOT_YET, written as problem};
+use crate::problems::{NOT_YET, gone, written as problem};
 
 /// The page that states the line, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
@@ -274,15 +274,7 @@ fn a_known_reason_with_another_code_or_answers_is_refused() {
 /// - each line reads back as the line that was written.
 #[test]
 fn every_carried_problem_reads_back() {
-    let gone = json!({
-        "type": "/v1/reasons/gone",
-        "status": 410,
-        "title": "It is gone.",
-        "code": "not_found",
-        "reason": "gone",
-        "details": {},
-        "fix": "Ask for another.",
-    });
+    let gone = gone();
     let problems: Vec<Value> = (Reason::ALL.into_iter())
         .filter(|reason| !NOT_YET.contains(reason))
         .map(|reason| problem(reason).unwrap())
