@@ -32,6 +32,8 @@ enum Fault {
     Ahead,
     /// Its wait ends by a count of its own, which a pass moves while the wall stays where it stood.
     OwnCount,
+    /// Its wait ends a second after its instant, also where its instant had come when it was asked for.
+    Late,
 }
 
 /// A clock that the test moves, planted with a fault where one is given, and the driver that gives it to the suite.
@@ -70,11 +72,13 @@ impl Clock for Planted {
         let fault = self.fault;
         let wall = self.wall.until(at);
         let count = self.count.until(at);
+        let late = self.wall.until(at.later_by(Duration::from_secs(1)));
         async move {
             match fault {
                 Some(Fault::Early) => {}
                 Some(Fault::Never) if !came => pending().await,
                 Some(Fault::OwnCount) => count.await,
+                Some(Fault::Late) => late.await,
                 Some(Fault::Never | Fault::Ahead) | None => wall.await,
             }
         }
@@ -180,6 +184,22 @@ fn a_clock_whose_wait_never_ends_does_not_pass() {
     assert_eq!(at_once(suite(&Planted::new(Some(Fault::Never)))), None);
 }
 
+/// A clock whose wait of an instant that has come does not end on its first poll breaks the clause of `until`.
+///
+/// Scenario: the suite is run over a clock whose wait ends a second after its instant, also where the instant had come.
+///
+/// Expected behavior:
+/// - it breaks `until`, at the wait of the instant at which the clock stands.
+#[test]
+fn a_clock_whose_wait_of_an_instant_that_has_come_waits_breaks_until() {
+    assert_eq!(
+        at_once(suite(&Planted::new(Some(Fault::Late)))),
+        Some(Err(Broken {
+            clause: Clause::Until
+        }))
+    );
+}
+
 /// A clock that does not read the wall breaks the clause of `now`.
 ///
 /// Scenario: the suite is run over a clock that reads one second ahead of the wall.
@@ -214,10 +234,10 @@ fn a_clock_whose_wait_ends_by_its_own_count_breaks_until() {
 
 /// One move wakes every wait at or before it, each once, and leaves the others.
 ///
-/// Scenario: waits on a clock that the test moves at one, two and three seconds on, the first polled twice before the move; the clock is moved to two seconds on.
+/// Scenario: waits on a clock that the test moves at one, two and three seconds on, the first polled twice before the move; the clock is moved to two seconds on, and there again before the waits are polled.
 ///
 /// Expected behavior:
-/// - the waits at one and two seconds are woken once each, the first too, and each then ends;
+/// - the waits at one and two seconds are woken once each, the first too, though two moves reached them, and each then ends;
 /// - the wait at three seconds is not woken, and does not end.
 #[test]
 fn a_move_wakes_each_wait_that_it_reaches_once() {
@@ -229,6 +249,7 @@ fn a_move_wakes_each_wait_that_it_reaches_once() {
     for wait in &mut waits {
         assert!(!wait.ended());
     }
+    clock.move_to(at(2));
     clock.move_to(at(2));
     let woken: Vec<usize> = waits.iter().map(Polled::woken).collect();
     assert_eq!(woken, vec![1, 1, 0]);
