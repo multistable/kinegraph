@@ -266,6 +266,9 @@ def test_a_value_that_its_model_refuses_leaves_no_part_of_it_in_the_violation(
 
     assert isinstance(failure, dict)
     assert failure["type"] == "given.violated"
+    details = failure["details"]
+    assert isinstance(details, dict)
+    assert details["at"] == "/config/key"
     written = json.dumps(failure)
     assert [
         value[at : at + 4] for at in range(len(value) - 3) if value[at : at + 4] in written
