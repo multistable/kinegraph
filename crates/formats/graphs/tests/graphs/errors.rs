@@ -137,13 +137,13 @@ fn another_attempt_is_the_last_column_of_the_page() {
 #[test]
 fn a_row_says_in_retryable_what_its_last_column_says() {
     for (word, cell) in page().expect("errors §3 has its four tables") {
-        let expected = match cell.as_deref() {
-            Some("allowed") => Some(Some(true)),
-            Some("not allowed") => Some(Some(false)),
-            Some("as the failure said") => Some(None),
-            Some("") | None => None,
-            Some(other) => panic!("§3.1's last column holds {other:?}"),
-        };
+        let expected = column(cell.as_deref())
+            .expect("§3.1's last column holds one of its four texts")
+            .map(|another| match another {
+                AnotherAttempt::Allowed => Some(true),
+                AnotherAttempt::NotAllowed => Some(false),
+                AnotherAttempt::AsTheFailureSaid => None,
+            });
         let case =
             EngineErrorType::of(&ErrorType(word.clone())).expect("the page's word is a case");
         assert_eq!(
