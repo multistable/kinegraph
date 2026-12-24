@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use graphs::{ErrorType, Name};
 use kinegraph_runs::{
-    AttemptKey, Error, Failure, Made, Occurrence, RunId, Settled, Settlement, TimerKey,
+    AttemptKey, Error, Failure, Made, Occurrence, RunId, Settled, Settlement, Started, TimerKey,
 };
 use serde_json::{Value, json};
 
@@ -42,13 +42,13 @@ fn lost() -> Failure {
 fn literals() -> Option<[(Occurrence, Value); 6]> {
     Some([
         (
-            Occurrence::Started {
+            Occurrence::Started(Started {
                 run: RunId("run-1".to_owned()),
                 trigger: Name("on_order".to_owned()),
                 event: json!({"order": "A-1"}),
                 input: json!({"order": "A-1", "amount": 12.5}),
                 space: "shop".parse().ok()?,
-            },
+            }),
             json!({
                 "occurrence": "started",
                 "run": "run-1",

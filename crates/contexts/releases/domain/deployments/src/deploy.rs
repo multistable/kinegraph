@@ -50,7 +50,7 @@ pub struct Kept {
     pub digest: Digest,
     /// Its document's text.
     pub document: String,
-    /// Its manifests' texts: one for each kind that its document names and that is not kinegraph's own, and no other, since its digest is made of those (deployments §1). Whoever keeps a revision keeps it so: texts that make another digest are kept astray.
+    /// Its manifests' texts, as they were kept: the revision's digest is made of the document's and of theirs (deployments §1). Whoever keeps a revision keeps it so: texts that make another digest are kept astray.
     pub manifests: Vec<String>,
 }
 
@@ -59,7 +59,7 @@ pub struct Kept {
 pub enum Unmade {
     /// The deployment is refused, by the first stage that finds a reason (deployments §8): the person who deploys can mend it.
     Refused(Refusal),
-    /// The texts given back as the revision kept under `revision` of `workflow` are not that revision's: [`Kept::revision`] does not read them, or, of one stated by its digest, they pass the check and make another digest. It is so wherever they are read: of one stated by its digest, at the second stage, before any of its reasons; of a live one that a revision stated replaces, once both stages have passed. It is no reason of deployments §8, since the person who deploys cannot mend it: it is the store's fault or the build's (versions §3), which its caller answers as a fault of the server's own.
+    /// The texts given back as the revision kept under `revision` of `workflow` are not that revision's: [`Kept::revision`] does not read them, or, of one stated by its digest, they pass the check and make another digest. It is so wherever they are read: of one stated by its digest, at the second stage, before any of its reasons; of a live one that a revision stated replaces, once both stages have passed. It is no reason of deployments §8, since the person who deploys cannot mend it: it is the store's fault or the build's (versions §2, U1), which its caller answers as a fault of the server's own.
     KeptAstray {
         /// The workflow of the revision kept.
         workflow: WorkflowName,
@@ -276,7 +276,7 @@ fn alone(lock_file: &LockFile, found: &[Found<'_>]) -> Result<Vec<Revision>, Unm
 }
 
 /// Returns whether the document of which `named` was read asks for a manifest of `kind`: whether one of its nodes names `kind`, which is not kinegraph's own. This build reads no `node_kinds`, so a kind that a node lists only in the field so marked is not asked for.
-pub(crate) fn asks(named: &Named, kind: &KindAndVersion) -> bool {
+fn asks(named: &Named, kind: &KindAndVersion) -> bool {
     !kind.kind().is_own() && named.kinds().contains(kind)
 }
 

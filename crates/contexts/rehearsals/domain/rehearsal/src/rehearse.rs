@@ -8,6 +8,7 @@
 mod answer;
 mod due;
 mod expect;
+mod steps;
 
 use access::Space;
 use machine::{NotApplied, NotCarriedOut, Seen, Step, apply, judge_start, record_after};
@@ -23,13 +24,15 @@ use self::answer::answered;
 use self::due::Due;
 use self::expect::differences;
 
+pub use self::steps::{StepMade, Steps};
+
 /// The id of the run that is rehearsed, and the name that its record writes for who acted (scenario §1).
 const REHEARSAL: &str = "rehearsal";
 
 /// The instant at which the run starts where the scenario names none (scenario §1).
 const AT_LEFT_OUT: &str = "2000-01-01T00:00:00Z";
 
-/// Why a scenario that fits its document is not rehearsed: what this build does not carry out, which the rehearsal answers in place of a result, or a fault of the program's own.
+/// Why a scenario that fits its document is not rehearsed: what this build does not carry out, which the rehearsal answers in place of what a rehearsal gives, or a fault of the program's own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotRehearsed {
     /// The scenario, or its graph, holds what this build does not carry out, and its start is not refused: each such thing, the graph's first, as the machine's start names them, then each arrival in the list's order. It is answered once the start is judged, and nothing after the start is applied. It is this build's limit and the rehearsal's own answer, which nothing published says, and the set of scenarios that it is given for only shrinks.
@@ -54,24 +57,36 @@ pub enum Uncarried {
 ///
 /// The run has the id `rehearsal`, the revision that `fitted` holds, and the scenario's `space`, `at` and `event`, or `rehearsal`, `2000-01-01T00:00:00Z` and an empty object where it leaves each out; its record names `rehearsal` as who started it (scenario §1). A start that is refused gives `refused`, whatever else the scenario holds. A run that ends gives `ended`, and its expectations are read against its record: `status`, and `tokens` in order (scenario §5). Where the machine asks for the work of a node that has neither a stand-in nor an example, the rehearsal stops there as `unanswered`, and compares nothing.
 ///
-/// It reads nothing but its argument: the same scenario, with the same revision, gives the same result (law N1).
+/// It reads nothing but its argument: the same scenario, with the same revision, gives the same (law N1).
 ///
 /// # Errors
 ///
 /// [`NotRehearsed::NotCarriedOut`], where the scenario or its graph holds what this build does not carry out; and [`NotRehearsed::Fault`], where the program meets a fault of its own, which no input is known to reach.
 pub fn rehearse(fitted: &Fitted) -> Result<Rehearsed, NotRehearsed> {
+    rehearse_steps(fitted).map(|steps| steps.rehearsed)
+}
+
+/// Rehearses `fitted` as [`rehearse`] does, and gives also the steps that the rehearsal made: each occurrence that it gave the machine, in the order given, with its instant and the commands that its step asked for. A start that is refused makes no step; a run that ends gives each step through the one that asked `finish`; and one that stops as `unanswered`, each through the one that asked for the attempt that nothing answers.
+///
+/// # Errors
+///
+/// As [`rehearse`]'s.
+pub fn rehearse_steps(fitted: &Fitted) -> Result<Steps, NotRehearsed> {
     let scenario = &fitted.scenario;
     let graph = fitted.revision.graph();
     let (space, at) = left_out(scenario).map_err(NotRehearsed::Fault)?;
     let event = (scenario.event.clone()).unwrap_or_else(|| Value::Object(Map::new()));
     let run = RunId(REHEARSAL.to_owned());
     let started = match judge_start(graph, run, space, Some(&fitted.trigger), event) {
-        Ok(started) => started,
+        Ok(started) => Occurrence::Started(started),
         Err(refusal) => {
-            return Ok(Rehearsed::Refused {
-                scenario: scenario.name.clone(),
-                refusal,
-                differences: [],
+            return Ok(Steps {
+                rehearsed: Rehearsed::Refused {
+                    scenario: scenario.name.clone(),
+                    refusal,
+                    differences: [],
+                },
+                made: Vec::new(),
             });
         }
     };
@@ -79,13 +94,19 @@ pub fn rehearse(fitted: &Fitted) -> Result<Rehearsed, NotRehearsed> {
         workflow: graph.name().clone(),
         key: None,
         started_by: Some(REHEARSAL.to_owned()),
+        labels: runs::Labels::default(),
     };
     let mut step = first_step(fitted, &started, at)?;
     let mut record = record_after(None, graph, &started, at, &step, &seen);
+    let mut made = vec![StepMade {
+        occurrence: started,
+        at,
+        commands: step.commands.clone(),
+    }];
     let mut due = Due::default();
     loop {
-        if let Some(stopped) = owe(fitted, &mut due, &step, &record)? {
-            return Ok(stopped);
+        if let Some(rehearsed) = owe(fitted, &mut due, &step, &record)? {
+            return Ok(Steps { rehearsed, made });
         }
         let Some((now, occurrence)) = due.next() else {
             return Err(NotRehearsed::Fault(Fault::NothingDue));
@@ -100,6 +121,11 @@ pub fn rehearse(fitted: &Fitted) -> Result<Rehearsed, NotRehearsed> {
         )
         .map_err(|not| NotRehearsed::Fault(Fault::NotApplied(not)))?;
         record = record_after(Some(&before.1), graph, &occurrence, now, &step, &seen);
+        made.push(StepMade {
+            occurrence,
+            at: now,
+            commands: step.commands.clone(),
+        });
     }
 }
 

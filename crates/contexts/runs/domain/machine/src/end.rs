@@ -109,15 +109,17 @@ mod tests {
     use std::num::NonZeroU32;
     use std::time::Duration;
 
+    use access::Space;
     use graphs::{EngineErrorType, Name};
     use runs::{
-        Command, Ended, Firing, Instant, Occurrence, Reached, RunId, State, Status, TimerName,
+        Command, Ended, Firing, Instant, Occurrence, Reached, RunId, Started, State, Status,
+        TimerName,
     };
     use serde_json::json;
 
     use super::end;
     use crate::ready::fire_ready;
-    use crate::start::{Started, start};
+    use crate::start::start;
     use crate::timer::timer_fired;
     use crate::{apply, finish_key, root_tag, timer_key};
 
@@ -150,13 +152,13 @@ mod tests {
         )
         .unwrap();
         let digest = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
-        let started = Occurrence::Started {
+        let started = Occurrence::Started(Started {
             run: RunId("r1".to_owned()),
             trigger: Name("start".to_owned()),
             event: json!({}),
             input: json!({}),
             space: "shop".parse().unwrap(),
-        };
+        });
         let now = "2026-12-21T09:30:00Z".parse().unwrap();
         let state = apply(&graph, &digest, None, &started, now).unwrap().state;
         (graph, state)
@@ -264,18 +266,18 @@ mod tests {
     fn the_end_of_a_run_that_completes_settles_no_firing() {
         let digest = format!("sha256:{}", "a".repeat(64)).parse().unwrap();
         let now: Instant = "2026-12-21T09:30:00Z".parse().unwrap();
-        let (run, trigger, event, space) = (
+        let (run, trigger, event, space): (RunId, Name, _, Space) = (
             RunId("r1".to_owned()),
             Name("start".to_owned()),
             json!({}),
             "shop".parse().unwrap(),
         );
         let started = Started {
-            run: &run,
-            trigger: &trigger,
-            event: &event,
-            input: &event,
-            space: &space,
+            run: run.clone(),
+            trigger: trigger.clone(),
+            event: event.clone(),
+            input: event.clone(),
+            space: space.clone(),
         };
         let at_once = checked(&json!({
             "kinegraph": 1,
@@ -296,13 +298,13 @@ mod tests {
             ],
             "edges": [{"from": "start", "to": "hold"}, {"from": "hold", "to": "done"}]
         }));
-        let occurrence = Occurrence::Started {
+        let occurrence = Occurrence::Started(Started {
             run: run.clone(),
             trigger,
             event: json!({}),
             input: json!({}),
             space,
-        };
+        });
         let waiting = apply(&held, &digest, None, &occurrence, now).unwrap().state;
         let key = timer_key(
             &run,

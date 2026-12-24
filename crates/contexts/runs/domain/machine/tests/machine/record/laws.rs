@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What every record of a generated run holds (record §1, §2, §8), over the generated cases of the machine's laws, each run's record worked out after each of its steps from the record before it, and each attempt that waits handed out after that step, at the step's instant where it is ready then and at its own `ready_at` where it is not ([`writes`]).
+//! What every record of a generated run holds (record §1, §2, §7, §8), over the generated cases of the machine's laws, each run's record worked out after each of its steps from the record before it, and each attempt that waits handed out after that step, at the step's instant where it is ready then and at its own `ready_at` where it is not ([`writes`]).
 
 mod writes;
 
@@ -38,19 +38,20 @@ const fn phase(phase: &Phase) -> runs::Phase {
     }
 }
 
-/// Returns the status that a record holds, without what it holds.
-const fn status(status: &Status) -> runs::Status {
+/// Returns the status that a record holds, without what it holds, as a state holds it; none for `pending`, which no state holds (machine §1).
+const fn status(status: &Status) -> Option<runs::Status> {
     match status {
-        Status::Running => runs::Status::Running,
+        Status::Pending => None,
+        Status::Running => Some(runs::Status::Running),
         Status::Completed {
             output: _,
             ended_at: _,
-        } => runs::Status::Completed,
+        } => Some(runs::Status::Completed),
         Status::Failed {
             error: _,
             ended_at: _,
-        } => runs::Status::Failed,
-        Status::Cancelled { ended_at: _ } => runs::Status::Cancelled,
+        } => Some(runs::Status::Failed),
+        Status::Cancelled { ended_at: _ } => Some(runs::Status::Cancelled),
     }
 }
 
@@ -194,13 +195,13 @@ fn a_record_holds_what_the_state_holds_after_each_step() {
                     (
                         &state.run,
                         &state.revision,
-                        state.edition,
+                        Some(state.edition),
                         &state.trigger,
                         &state.input,
                         state.started_at
                     )
                 );
-                prop_assert_eq!(status(&run.status), state.status);
+                prop_assert_eq!(status(&run.status), Some(state.status));
                 let open: Vec<String> = (run.open.iter())
                     .map(|open| match open {
                         Open::Job {
@@ -454,6 +455,31 @@ fn every_part_passes_its_definition_in_the_published_schema() {
                 for (_, record) in write.pairs() {
                     prop_assert_eq!(definitions.unmet(record), Vec::new());
                 }
+            }
+            Ok(())
+        })
+        .unwrap();
+}
+
+/// Each part's text that a store keeps reads back, as JSON, as the part written as a value: no part is written as the empty text in place of what it holds (record §7).
+///
+/// Scenario: 256 generated cases; the texts of the parts of each record are made, and each is read as JSON.
+///
+/// Expected behavior:
+/// - the texts are read back as the run's own fields, then each firing and each token, each written as a JSON value, in the record's order.
+#[test]
+fn each_part_s_text_reads_back_as_the_part_written_as_a_value() {
+    TestRunner::default()
+        .run(&cases(), |case| {
+            for Write { after, .. } in writes(&case) {
+                let read: Vec<Option<Value>> = (after.parts().iter())
+                    .map(|part| serde_json::from_str(&part.text).ok())
+                    .collect();
+                let mut written = vec![serde_json::to_value(&after.run).ok()];
+                written
+                    .extend((after.firings.iter()).map(|firing| serde_json::to_value(firing).ok()));
+                written.extend((after.tokens.iter()).map(|token| serde_json::to_value(token).ok()));
+                prop_assert_eq!(read, written);
             }
             Ok(())
         })

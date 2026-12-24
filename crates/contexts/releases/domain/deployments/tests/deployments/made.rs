@@ -6,7 +6,7 @@ use kinegraph_deployments::{Live, Revision, make};
 use releases::{Change, Differs};
 use serde_json::{Value, json};
 
-use crate::{document, kept, revision};
+use crate::{document, kept_written, revision};
 
 /// Returns the revision of the workflow `name`, whose transform gives `value`.
 fn of(name: &str, value: i64) -> Revision {
@@ -177,7 +177,8 @@ fn of_two_revisions_of_one_workflow_the_later_stands() {
         }]
     );
     assert_eq!(made.revisions(), std::slice::from_ref(&later));
-    let as_kept = |value: i64| kept(&document("refunds", &json!(value)), &[], Value::to_string);
+    let as_kept =
+        |value: i64| kept_written(&document("refunds", &json!(value)), &[], Value::to_string);
     let read = Live::read([&as_kept(1), &as_kept(2)]);
     assert_ne!(Live::new([first.clone()]), Live::new([later.clone()]));
     assert_eq!(

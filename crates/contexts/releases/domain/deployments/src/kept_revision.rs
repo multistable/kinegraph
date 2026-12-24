@@ -8,7 +8,6 @@ use graphs::{Digest, KindAndVersion, KindName, KindVersion};
 use serde_json::{Map, Value};
 
 use crate::Kept;
-use crate::deploy::asks;
 use crate::revision::named_by;
 
 /// The digest of the manifest of each kind of a revision, by the kind's name and then its version, each as text: the order in which what differs names kinds (deployments §6).
@@ -19,7 +18,7 @@ pub(crate) fn kind_key(kind: &KindName, version: &KindVersion) -> (String, Strin
     (kind.0.clone(), version.0.clone())
 }
 
-/// A kept revision: its document and its manifests in the order kept, each as the check's parse read its kept text, so that the check runs on them and each finding keeps its line and its column in that text; and the digest of each manifest by its kind. It is not checked, so it may hold what today's check refuses.
+/// A kept revision: its document and its manifests in the order kept, each as the check's parse read its kept text, so that the check runs on them as on a document given; and the digest of each manifest by its kind. It is not checked, so it may hold what today's check refuses.
 #[derive(Clone, Debug, PartialEq)]
 pub struct KeptRevision {
     /// Its document, a JSON object that names its workflow.
@@ -33,12 +32,11 @@ pub struct KeptRevision {
 impl Kept {
     /// Returns the revision that its texts are, read by the check's parse and held to its workflow and its digest, and not checked: the one way in which kept texts are read.
     ///
-    /// None where its document is not a JSON object that names its workflow, where a manifest is not a JSON object that states a kind and a version, each as a node writes them, states the kind and the version of another, or states a kind that the document does not ask for, as the first stage reads what a document asks for, or where the texts make another digest than the one that it was kept under, worked out as a revision's is (deployments §1): those texts are not what was kept, wherever they are read.
+    /// None where its document is not a JSON object that names its workflow, where a manifest is not a JSON object that states a kind and a version, each as a node writes them, or states the kind and the version of another, or where the texts make another digest than the one that it was kept under, worked out as a revision's is (deployments §1): those texts are not what was kept, wherever they are read.
     #[must_use]
     pub fn revision(&self) -> Option<KeptRevision> {
         let document = parse(&self.document, None).ok()?;
-        let names = named(&document);
-        if !document.value().is_object() || names.name() != Some(&self.workflow) {
+        if named(&document).name() != Some(&self.workflow) {
             return None;
         }
         let (mut manifests, mut kinds, mut named_as) = (Vec::new(), Kinds::new(), Vec::new());
@@ -48,11 +46,7 @@ impl Kept {
             let text = |member: &str| value.get(member).and_then(Value::as_str);
             let kind = text("kind").and_then(KindName::written)?;
             let version = text("version").and_then(KindVersion::written)?;
-            let kind_and_version = KindAndVersion::of(&kind, &version);
-            if !asks(&names, &kind_and_version) {
-                return None;
-            }
-            named_as.push((kind_and_version, digest(value)));
+            named_as.push((KindAndVersion::of(&kind, &version), digest(value)));
             if kinds
                 .insert(kind_key(&kind, &version), digest(value))
                 .is_some()

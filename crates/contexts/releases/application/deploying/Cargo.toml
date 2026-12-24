@@ -13,9 +13,9 @@ publish.workspace = true
 workspace = true
 
 # `access` gives a space's name; `check` reads a stated document and manifest as a file is
-# read; `deployments` judges a deployment and reads back a revision as it was kept; `graphs`
-# a workflow's name and a digest; `kept-deployments` is the port that the use cases ask;
-# `releases` the calls' bodies and replies; `serde_json` writes a stated object as text.
+# read; `deployments` judges a deployment and reads and holds a revision as it was kept;
+# `graphs` a workflow's name and a digest; `kept-deployments` is the port that the use cases
+# ask; `releases` the calls' bodies and replies; `serde_json` writes a stated object as text.
 [dependencies]
 access.workspace = true
 check.workspace = true

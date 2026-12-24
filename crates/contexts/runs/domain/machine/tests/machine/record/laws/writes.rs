@@ -29,12 +29,13 @@ impl Write<'_> {
     }
 }
 
-/// Returns what the runner saw of every generated run: the workflow `graph`, with no key and no principal.
+/// Returns what the runner saw of every generated run: the workflow `graph`, with no key, no principal and no label.
 pub(super) fn seen() -> Seen {
     Seen {
         workflow: WorkflowName::written("graph").unwrap(),
         key: None,
         started_by: None,
+        labels: runs::Labels::default(),
     }
 }
 
