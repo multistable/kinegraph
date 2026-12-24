@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The writer of a server's events, on a thread of its own, so that what the server serves never waits on its standard output (command line §1).
 //!
-//! The thread takes one event at a time, and no event waits for it: `ready` is handed to it before the server serves, and a `heartbeat` that it cannot take at once, since it is still writing the event before, is not written, so that none waits behind another. Once the system refuses a write, as it does once standard output's reader has gone, the thread writes no event more, and the server says so once on standard error, at its next beat or as it ends. `end` is written where the thread takes it at once, and the program then waits for its write no longer than [`ENDING`]; where the thread is still writing, `end` is not written and the program does not wait, so that a write held by a full pipe does not hold the exit, which is the authority.
+//! The thread takes one event at a time, and no event waits for it: `ready` is handed to it before the server serves, and a `heartbeat` that it cannot take at once, since it is still writing the event before, is not written, so that none waits behind another. Once the system refuses a write, as it does once standard output's reader has gone, the thread writes no event more, and the server says so once on standard error, at its next beat or as it ends. `end` is the last event: the thread writes it once it has written what it took, whatever it was doing when the server was told to end, and the program waits for that no longer than [`ENDING`], so that a write held by a full pipe holds the exit no longer, since the exit is the authority (command line §1 item 5).
 
 use std::io::Write;
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
@@ -9,13 +9,15 @@ use std::time::Duration;
 
 use output::{Event, PROGRAM};
 
-/// How long the program waits, as it ends, for the writer to write the `end` that it took: a write that a stream takes ends within microseconds, so a writer that has not ended by then is held by its stream.
+/// How long the program waits, as it ends, for the writer to write `end`: a write that a stream takes ends within microseconds, so a writer that has not ended by then is held by its stream.
 const ENDING: Duration = Duration::from_secs(1);
 
 /// The writer of a server's events.
 pub(crate) struct Teller {
     /// What hands the thread an event: it holds none, so that an event is taken only where the thread waits for one.
     events: SyncSender<Event>,
+    /// What hands the thread `end`, which it writes once `events` has gone and it has written what it took.
+    last: SyncSender<Event>,
     /// What the thread says went wrong, for standard error.
     said: Receiver<String>,
     /// What says that the thread has ended.
@@ -29,17 +31,18 @@ impl Teller {
     ///
     /// The system's refusal of a thread.
     pub(crate) fn start(out: impl Write + Send + 'static) -> std::io::Result<Self> {
-        let (events, taken) = sync_channel(0);
+        let ((events, taken), (last, ending)) = (sync_channel(0), sync_channel(1));
         let (say, said) = channel();
         let (end, ended) = sync_channel(1);
         std::thread::Builder::new()
             .name("events".to_owned())
             .spawn(move || {
-                written(&taken, out, &say);
+                written(&taken, &ending, out, &say);
                 let _ended = end.send(());
             })?;
         Ok(Self {
             events,
+            last,
             said,
             ended,
         })
@@ -57,18 +60,17 @@ impl Teller {
         taken
     }
 
-    /// Hands `end`, the last event, to the writer where it takes it at once, and then waits no longer than [`ENDING`] for it to be written; says on `stderr` what the writer said went wrong.
+    /// Hands `end`, the last event, to the writer, which writes it once it has written what it took; waits no longer than [`ENDING`] for that, and says on `stderr` what the writer said went wrong.
     pub(crate) fn end(self, end: Event, stderr: &mut impl Write) {
         let Self {
             events,
+            last,
             said: told,
             ended,
         } = self;
-        let taken = events.try_send(end).is_ok();
+        let _handed = last.try_send(end);
         drop(events);
-        if taken {
-            let _ended = ended.recv_timeout(ENDING);
-        }
+        let _ended = ended.recv_timeout(ENDING);
         said(&told, stderr);
     }
 }
@@ -80,9 +82,14 @@ fn said(told: &Receiver<String>, stderr: &mut impl Write) {
     }
 }
 
-/// Writes each event that `taken` gives on `out` until it gives none more, or until the system refuses a write, and tells `say` what went wrong.
-fn written(taken: &Receiver<Event>, mut out: impl Write, say: &Sender<String>) {
-    for event in taken {
+/// Writes each event that `taken` gives on `out` until it gives none more, then the one that `ending` holds, unless the system refuses a write first; and tells `say` what went wrong.
+fn written(
+    taken: &Receiver<Event>,
+    ending: &Receiver<Event>,
+    mut out: impl Write,
+    say: &Sender<String>,
+) {
+    for event in taken.iter().chain(ending.try_iter()) {
         match cli_runtime::print_event(&event, &mut out) {
             Ok(Ok(())) => {}
             Ok(Err(error)) => {
@@ -189,6 +196,50 @@ mod tests {
         }
     }
 
+    /// A stream that holds what is written on it, tells `begun` as each write begins, and returns from each a while later, as a stream takes a write in its own time.
+    struct Slow {
+        /// What was written.
+        bytes: Arc<Mutex<Vec<u8>>>,
+        /// Where each write is told as it begins.
+        begun: Sender<()>,
+        /// A channel on which nothing is sent, which paces each write.
+        pace: Receiver<()>,
+    }
+
+    impl Write for Slow {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.begun.send(()).unwrap();
+            let _paced = self.pace.recv_timeout(Duration::from_millis(50));
+            self.bytes.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// How long a test waits for what it runs on the writer before it fails: far past a write that a stream takes, and past `ENDING`.
+    const PATIENCE: Duration = Duration::from_secs(5);
+
+    /// Returns what `body` returns, run on a thread of its own, and fails the test where it has not returned within [`PATIENCE`], so that a wait that does not end is a failure and not a hang.
+    fn bounded<T: Send + 'static>(body: impl FnOnce() -> T + Send + 'static) -> T {
+        let (tell, told) = channel();
+        std::thread::spawn(move || {
+            let _told = tell.send(body());
+        });
+        told.recv_timeout(PATIENCE)
+            .expect("the test waited on the writer past its patience")
+    }
+
+    /// Returns the name of each event that `bytes` hold, one line each.
+    fn names(bytes: &Mutex<Vec<u8>>) -> Vec<String> {
+        let lines = String::from_utf8(bytes.lock().unwrap().clone()).unwrap();
+        (lines.lines())
+            .map(|line| line.split('"').nth(3).unwrap().to_owned())
+            .collect()
+    }
+
     /// The writer writes `ready`, a heartbeat that it takes, and `end`, in their order, and says nothing on standard error.
     ///
     /// Scenario: `ready` is handed to a writer on a stream that takes every write; once it is written, a heartbeat, told again until the writer takes it; once that is written, `end`.
@@ -204,28 +255,57 @@ mod tests {
             wrote,
         })
         .unwrap();
-        let mut stderr = Vec::new();
 
-        teller.first(ready());
-        written.recv().unwrap();
-        while !teller.tell(heartbeat(), &mut stderr) {}
-        written.recv().unwrap();
-        teller.end(end(), &mut stderr);
+        let stderr = bounded(move || {
+            let mut stderr = Vec::new();
+            teller.first(ready());
+            written.recv().unwrap();
+            while !teller.tell(heartbeat(), &mut stderr) {}
+            written.recv().unwrap();
+            teller.end(end(), &mut stderr);
+            stderr
+        });
 
-        let lines = String::from_utf8(bytes.lock().unwrap().clone()).unwrap();
-        let events: Vec<&str> = (lines.lines())
-            .map(|line| line.split('"').nth(3).unwrap())
-            .collect();
-        assert_eq!(events, ["ready", "heartbeat", "end"]);
+        assert_eq!(names(&bytes), ["ready", "heartbeat", "end"]);
         assert_eq!(stderr, b"");
     }
 
-    /// While a full stream holds the writer, no heartbeat waits for it, none waits behind another, and `end` does not hold the exit.
+    /// `end` is the last event written wherever the stream takes its writes, though the writer is still writing as the server is told to end.
+    ///
+    /// Scenario: `ready` is handed to a writer on a stream that takes each write 50 milliseconds after it begins; once its write is begun, `end` is handed over.
+    ///
+    /// Expected behavior:
+    /// - the stream holds `ready`, then `end`;
+    /// - nothing is said on standard error.
+    #[test]
+    fn end_is_written_last_though_the_writer_is_still_writing() {
+        let (bytes, (told, begun)) = (Arc::new(Mutex::new(Vec::new())), channel());
+        let (_paced, pace) = channel();
+        let teller = Teller::start(Slow {
+            bytes: Arc::clone(&bytes),
+            begun: told,
+            pace,
+        })
+        .unwrap();
+
+        let stderr = bounded(move || {
+            let mut stderr = Vec::new();
+            teller.first(ready());
+            begun.recv().unwrap();
+            teller.end(end(), &mut stderr);
+            stderr
+        });
+
+        assert_eq!(names(&bytes), ["ready", "end"]);
+        assert_eq!(stderr, b"");
+    }
+
+    /// While a full stream holds the writer, no heartbeat waits for it, none waits behind another, and `end` holds the exit no longer than `ENDING`.
     ///
     /// Scenario: `ready` is handed to a writer on a stream that holds each write; once its write is begun, three heartbeats are told, then `end`; the stream then gives way.
     ///
     /// Expected behavior:
-    /// - the three heartbeats are not taken, and they and `end` return within 5 seconds while the stream holds `ready`, `end` with no wait;
+    /// - the three heartbeats are not taken, and they and `end` return while the stream holds `ready`, within 5 seconds;
     /// - `ready` is the one write that was begun by then;
     /// - nothing is said on standard error.
     #[test]
@@ -239,20 +319,18 @@ mod tests {
         })
         .unwrap();
 
-        teller.first(ready());
-        begun.recv().unwrap();
-        let (tell, told) = channel();
-        std::thread::spawn(move || {
+        let counted = Arc::clone(&count);
+        let (taken, stderr, begun) = bounded(move || {
             let mut stderr = Vec::new();
+            teller.first(ready());
+            begun.recv().unwrap();
             let taken = [(); 3].map(|()| teller.tell(heartbeat(), &mut stderr));
             teller.end(end(), &mut stderr);
-            tell.send((taken, stderr)).unwrap();
+            let begun = *counted.lock().unwrap();
+            (taken, stderr, begun)
         });
-        let returned = told.recv_timeout(Duration::from_secs(5));
-        let begun = *count.lock().unwrap();
         drop(give);
 
-        let (taken, stderr) = returned.expect("a heartbeat or `end` waited on the stream");
         assert_eq!(taken, [false; 3]);
         assert_eq!(begun, 1);
         assert_eq!(stderr, b"");
@@ -260,7 +338,7 @@ mod tests {
 
     /// Once the system refuses a write, the writer writes no event more, and the server says so once.
     ///
-    /// Scenario: `ready` is handed to a writer on a stream that refuses every write; heartbeats are told until the server says something on standard error; then two more events are handed to it, each waiting until the writer takes it or has ended; then `end`.
+    /// Scenario: `ready` is handed to a writer on a stream that refuses every write; then two heartbeats, each handed over once the writer takes it or has ended; then `end`.
     ///
     /// Expected behavior:
     /// - one write was tried, that of `ready`;
@@ -269,15 +347,15 @@ mod tests {
     fn once_a_write_is_refused_no_event_is_written_and_it_is_said_once() {
         let tried = Arc::new(Mutex::new(0));
         let teller = Teller::start(Gone(Arc::clone(&tried))).unwrap();
-        let mut stderr = Vec::new();
 
-        teller.first(ready());
-        while stderr.is_empty() {
-            let _taken = teller.tell(heartbeat(), &mut stderr);
-        }
-        teller.first(heartbeat());
-        teller.first(heartbeat());
-        teller.end(end(), &mut stderr);
+        let stderr = bounded(move || {
+            let mut stderr = Vec::new();
+            teller.first(ready());
+            teller.first(heartbeat());
+            teller.first(heartbeat());
+            teller.end(end(), &mut stderr);
+            stderr
+        });
 
         let said = String::from_utf8(stderr).unwrap();
         assert_eq!(*tried.lock().unwrap(), 1);
