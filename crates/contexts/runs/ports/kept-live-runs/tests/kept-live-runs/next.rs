@@ -2,6 +2,7 @@
 //! A write is the next after the record that it was made from, and of its run, by its type; a step writes what its commands ask for, each open in the record after it, and each that the record after it opens; and a hand-out is made by the machine's own function, of one attempt that may be handed out.
 
 use std::num::{NonZeroU32, NonZeroU64};
+use std::time::Duration;
 
 use check::Graph;
 use kinegraph_kept_live_runs::{HandOut, NextWrite, StepWrite, Write};
@@ -50,20 +51,58 @@ fn walked(graph: &Graph, run: &str) -> Walked {
         event,
     )
     .unwrap();
-    let seen = Seen {
-        workflow: graph.name().clone(),
-        key: None,
-        started_by: None,
-        labels: Labels::default(),
-    };
-    let before = record_at_start(graph.digest(), &started, at(), &seen);
+    let before = record_at_start(graph.digest(), &started, at(), &seen(graph));
     let started = Occurrence::Started(started);
     let step = apply(graph, graph.digest(), None, &started, at()).unwrap();
-    let after = record_after(&before, graph, &started, at(), &step, &seen);
+    let after = record_after(&before, graph, &started, at(), &step, &seen(graph));
     Walked {
         before,
         after,
         step,
+    }
+}
+
+/// Returns what a runner saw of a run of `graph` that it started with no key.
+fn seen(graph: &Graph) -> Seen {
+    Seen {
+        workflow: graph.name().clone(),
+        key: None,
+        started_by: None,
+        labels: Labels::default(),
+    }
+}
+
+/// Returns the step that takes the settlement of `run`'s first attempt that the runners' case `thin_retried` gives, a failure that is retried, a second after [`at`], and the record after it, in which the job is still open and its newest attempt is the retry.
+fn retried(graph: &Graph, run: &Walked) -> (Step, Record) {
+    let ours = asked(&run.step);
+    let case = (runner::cases().into_iter())
+        .find(|case| case.name == "thin_retried")
+        .unwrap();
+    let settlement = case.settlement(&ours.node, NonZeroU32::MIN).unwrap();
+    let settled = Occurrence::AttemptSettled {
+        key: ours.key,
+        settlement: settlement.clone(),
+    };
+    let later = at().later_by(Duration::from_secs(1));
+    let step = apply(
+        graph,
+        graph.digest(),
+        Some(&run.step.state),
+        &settled,
+        later,
+    )
+    .unwrap();
+    let after = record_after(&run.after, graph, &settled, later, &step, &seen(graph));
+    (step, after)
+}
+
+/// Returns the command `finish` of the run `run`, completed with the output that [`completed`] writes, or with `ended` where one is given.
+fn finish(run: &str, ended: Option<Ended>) -> Command {
+    Command::Finish {
+        key: finish_key(&RunId(run.to_owned())),
+        ended: ended.unwrap_or(Ended::Completed {
+            output: serde_json::json!({}),
+        }),
     }
 }
 
@@ -184,12 +223,13 @@ fn a_write_that_is_not_the_next_after_its_record_is_refused() {
 
 /// A step writes each command's write, in their order, and nothing for `finish`, where each is open in the record after it, and the record's write is the next.
 ///
-/// Scenario: steps of the thin run `r1` that take occurrence 1 and write its first step's record: with the commands that the step asked for; with those and a timer whose key and instant the record after it also holds open; and a step that asks only `finish` and writes that record completed, with nothing open.
+/// Scenario: steps of the thin run `r1` that take occurrence 1 and write its first step's record: with the commands that the step asked for; with those and a timer whose key and instant the record after it also holds open; and a step that asks only `finish`, completed, and writes that record completed, with nothing open. Then the step from that first step's record that takes the settlement of its attempt as a failure that is retried, with the retry's commands.
 ///
 /// Expected behavior:
 /// - the first is made, with its number, the attempt that the step asked for as its one write, and its record's write;
 /// - the second writes that attempt and then the timer;
-/// - the third is made, and writes nothing.
+/// - the third is made, and writes nothing;
+/// - the retry's step is made, and writes the retry's one attempt.
 #[test]
 fn a_step_writes_what_its_commands_ask_for_open() {
     let graph = thin();
@@ -198,14 +238,13 @@ fn a_step_writes_what_its_commands_ask_for_open() {
     let set = [&commands[..], &[set_timer()]].concat();
     let mut ended = completed(&run.after);
     ended.run.open.clear();
-    let finish = Command::Finish {
-        key: finish_key(&RunId("r1".to_owned())),
-        ended: Ended::Cancelled,
-    };
+    let (retry, retry_after) = retried(&graph, &run);
 
     let made = StepWrite::new(NonZeroU64::MIN, commands, &run.before, &run.after).unwrap();
     let with_timer = StepWrite::new(NonZeroU64::MIN, &set, &run.before, &with_set).unwrap();
-    let finished = StepWrite::new(NonZeroU64::MIN, &[finish], &run.before, &ended).unwrap();
+    let finish = [finish("r1", None)];
+    let finished = StepWrite::new(NonZeroU64::MIN, &finish, &run.before, &ended).unwrap();
+    let again = StepWrite::new(NonZeroU64::MIN, &retry.commands, &run.after, &retry_after);
 
     let attempt = Write::Attempt(Box::new(asked(&run.step)));
     assert_eq!(
@@ -222,11 +261,13 @@ fn a_step_writes_what_its_commands_ask_for_open() {
     };
     assert_eq!(with_timer.writes(), &[attempt, timer][..]);
     assert_eq!(finished.writes(), &[][..]);
+    let retried = Write::Attempt(Box::new(asked(&retry)));
+    assert_eq!(again.unwrap().writes(), &[retried][..]);
 }
 
-/// A step is not made where its record's write is not the next, where it ends the run beside a command's write, or where an attempt that it writes is not of its record's run or is not open in the record after it as it asks for it.
+/// A step is not made where its record's write is not the next, where it asks `finish` and does not end the run with it alone, as the record ends it, or ends the run with no `finish`, or where an attempt that it writes is not of its record's run or is not open in the record after it as it asks for it.
 ///
-/// Scenario: steps of the thin run `r1` that take occurrence 1, made from its first record: to the record after the first step of the run `r2`, with that step's commands; to `r1`'s first step's record numbered 3, and that record completed, with the step's commands; and to that record, asking for the attempt that the step asked for and, beside it: the one that `r2`'s first step asked for; `r1`'s with the job of `r2`'s; `r1`'s with the key of `r2`'s; `r1`'s numbered 2, its key made again; and `r1`'s ready a second early.
+/// Scenario: steps of the thin run `r1` that take occurrence 1, made from its first record: to the record after the first step of the run `r2`, with that step's commands; to `r1`'s first step's record numbered 3, with the step's commands; to that record completed, with the step's attempt and `finish`, completed, beside it; to that record completed with nothing open: with `finish` cancelled, with `finish` of `r2`, and with no command; to `r1`'s first step's record, with the step's attempt and `finish` beside it; from that record to the one after its attempt is handed out, with `finish` alone; and to `r1`'s first step's record, asking for the attempt that the step asked for and, beside it: the one that `r2`'s first step asked for; `r1`'s with the job of `r2`'s; `r1`'s with the key of `r2`'s; `r1`'s numbered 2, its key made again; and `r1`'s ready a second early.
 ///
 /// Expected behavior:
 /// - none is made.
@@ -261,10 +302,20 @@ fn a_step_whose_write_or_attempt_is_not_its_record_s_is_refused() {
         StepWrite::new(NonZeroU64::MIN, commands, &run.before, after)
     };
 
+    let mut ended = completed(&run.after);
+    ended.run.open.clear();
+    let handed = record_handed_out(&run.after, &ours.key, None, at());
+    let beside = [Command::Run(ours.clone()), finish("r1", None)];
+
     let mut made = vec![
         step(&other.step.commands, &other.after),
         step(commands, &numbered(&run.after, 3)),
-        step(commands, &completed(&run.after)),
+        step(&beside, &completed(&run.after)),
+        step(&[finish("r1", Some(Ended::Cancelled))], &ended),
+        step(&[finish("r2", None)], &ended),
+        step(&[], &ended),
+        step(&beside, &run.after),
+        StepWrite::new(NonZeroU64::MIN, &[finish("r1", None)], &run.after, &handed),
     ];
     made.extend(asking.map(|attempt| {
         let beside = [Command::Run(ours.clone()), Command::Run(attempt)];
@@ -273,13 +324,13 @@ fn a_step_whose_write_or_attempt_is_not_its_record_s_is_refused() {
 
     assert_eq!(
         made.iter().map(Option::is_none).collect::<Vec<_>>(),
-        [true; 8]
+        [true; 13]
     );
 }
 
 /// A step is not made where the record after it does not hold open, as the step writes it, an attempt or a timer that it writes, or holds one open that the record before it did not and the step does not write.
 ///
-/// Scenario: steps of the thin run `r1` that take occurrence 1, from its first record, with the commands that its first step asked for, to that step's record with: the attempt's job closed; the job handed out; the attempt handed out; the attempt ended; and the attempt as it stands, with a timer set beside it. Then that step's record with nothing asked for; and that record with a timer open, with the step's commands alone.
+/// Scenario: steps of the thin run `r1` that take occurrence 1, from its first record, with the commands that its first step asked for, to that step's record with: the attempt's job closed; the job handed out; the attempt handed out; the attempt ended; and the attempt as it stands, with a timer set beside it. Then that step's record with nothing asked for; that record with a timer open, with the step's commands alone; and, from that step's record, the step that takes the settlement of its attempt as a failure that is retried, with nothing asked for, though the record after it opens the retry.
 ///
 /// Expected behavior:
 /// - none is made.
@@ -318,10 +369,17 @@ fn a_step_whose_writes_are_not_those_open_after_it_is_refused() {
     made.push(step(&set, &run.after));
     made.push(step(&[], &run.after));
     made.push(step(commands, &timed(&run.after)));
+    let (_, retry_after) = retried(&graph, &run);
+    made.push(StepWrite::new(
+        NonZeroU64::MIN,
+        &[],
+        &run.after,
+        &retry_after,
+    ));
 
     assert_eq!(
         made.iter().map(Option::is_none).collect::<Vec<_>>(),
-        [true; 7]
+        [true; 8]
     );
 }
 
