@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod files;
 #[cfg(test)]
+mod journals;
+#[cfg(test)]
 mod moving;
 #[cfg(test)]
 mod opening;

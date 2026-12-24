@@ -52,7 +52,7 @@ fn a_lock_file_holds_each_manifest_by_its_kind_and_version_in_any_order() {
 /// Expected behavior:
 /// - each is refused with its one finding, at the value or field that is wrong, or at the lock
 ///   file where a field is left out;
-/// - `lock` written `1.0` is taken, since a number is compared as a double.
+/// - `lock` written `1.0` is taken, since `1` and `1.0` are the same value (types §2.6).
 #[test]
 fn a_lock_file_is_an_object_of_lock_1_and_a_list_of_kinds() {
     let message = "A lock file is an object, and this value is not one.";

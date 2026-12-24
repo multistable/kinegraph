@@ -1,6 +1,6 @@
 # Graphs
 
-What a workflow's document says, and whether it is right: the document, the graph it states, the kinds its nodes are of, and the check that turns a document into a checked graph or refuses it with findings.
+What a workflow's document says, and whether it is right: the document, the graph it states, the kinds its nodes are of, and the check that turns a document into a checked graph or refuses it, and that refuses a manifest, a lock file or a scenario, each with findings.
 
 **What it may use:** access alone, to know in which space a document is read.
 
@@ -75,14 +75,14 @@ Owns, defined here:
 
 | Word | Meaning |
 |---|---|
-| **finding** | what the check reports of a document that it refuses: where, and what is wrong. The [types](types.md) page states its form (§3) |
+| **finding** | what the check reports of a document, a manifest, a lock file or a scenario that it refuses: where, and what is wrong. The [types](types.md) page states its form (§3) |
 | **provider** | code whose kinds an outside system's catalogue defines, which serves that system and runs outside the server. Its kinds have manifests, as every kind that is not kinegraph's own has |
 
 **Reads from below:** a space and a principal from access, when a document is checked for one, and a connection, which a node names.
 
 Never says what these pages list as never said, and says what they say instead: [document](document.md), [manifest](manifest.md), [types](types.md), [errors](errors.md), the [foundations](foundations.md) and [kinds](kinds.md).
 
-**Translates at:** **finding**: the tool's own word, in the root hub, is a report of a fault in the tree; here it is what the check says of a document. **rule**: the tools' own word, in `tools/AGENTS.md`, is a norm that code is held to; here, of a finding, it is the name of what the check found. **port**: here a node's named output; in the code's layers, a trait that an adapter or a runner implements. **process**: here a node that stays open while its work waits for events; in the code's layers, the layer `processes`, of long coordination that keeps state across events. **event**: intake delivers an event; graphs says only what type it has.
+**Translates at:** **finding**: the repository's own word, in the root hub, is a report of a fault in the tree; here it is what the check says of a document, a manifest, a lock file or a scenario. **rule**: the tools' own word, in `tools/AGENTS.md`, is a norm that code is held to; here, of a finding, it is the name of what the check found. **port**: here a node's named output; in the code's layers, a trait that an adapter or a runner implements. **process**: here a node that stays open while its work waits for events; in the code's layers, the layer `processes`, of long coordination that keeps state across events. **event**: intake delivers an event; graphs says only what type it has.
 
 ## Laws
 

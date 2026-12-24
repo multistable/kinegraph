@@ -5,8 +5,9 @@ use kinegraph_output::{
     Check, CheckId, CheckOutcome, Checks, Found, LineReason, NoneFailed, NotAsChecked, NotReady,
     NotRun, ProgramReason,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 
+use crate::line::aids::keys;
 use crate::schemas::{complaints_at, with};
 use crate::tables::{quoted, table};
 
@@ -145,13 +146,7 @@ fn the_checks_are_section_8s_table() {
                 )
                 .is_ok()
             });
-            let keys = found.map_or_else(Vec::new, |found| {
-                let Value::Object(keys) = serde_json::to_value(found).unwrap() else {
-                    return Vec::new();
-                };
-                keys.keys().cloned().collect()
-            });
-            (id.name().to_owned(), keys)
+            (id.name().to_owned(), found.map_or_else(Vec::new, keys))
         })
         .collect();
 

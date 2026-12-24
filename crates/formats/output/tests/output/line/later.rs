@@ -8,7 +8,7 @@ use crate::line::readers::{carried, refusal};
 use crate::record_values;
 use crate::rehearsal_values as values;
 use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
-use crate::worker_values::written;
+use crate::values::written;
 
 /// Where the crate writes the schema of the line.
 const SCHEMA: &str = "contracts/schemas/line.v1.json";

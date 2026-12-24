@@ -19,7 +19,7 @@ fn values() -> Vec<(&'static str, &'static str)> {
 type Stated = (String, String, String, Vec<String>);
 
 /// Returns the words that the cell of keys of the reason `name` quotes as keys, each once, in their order.
-fn keys(name: &str, cell: &str) -> Vec<String> {
+fn quoted_keys(name: &str, cell: &str) -> Vec<String> {
     let mut keys: Vec<String> = Vec::new();
     for quoted in quoted(cell) {
         if !values().contains(&(name, quoted.as_str())) && !keys.contains(&quoted) {
@@ -39,7 +39,7 @@ fn tabled(page: &str) -> Option<Vec<Stated>> {
                 return None;
             };
             let name = quoted(name).first()?.clone();
-            let keys = keys(&name, details);
+            let keys = quoted_keys(&name, details);
             Some((
                 name,
                 quoted(code).first()?.clone(),
