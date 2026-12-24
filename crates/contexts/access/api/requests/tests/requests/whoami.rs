@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use access::Role;
-use deployed_spaces::Unavailable;
+use deployed_spaces::NotRead;
 use output::Reason;
 use serde_json::json;
 
@@ -88,20 +88,41 @@ fn whoami_takes_nothing_and_is_asked_with_post() {
     assert_eq!(problem_of(&got), Some(Reason::UnknownRoute));
 }
 
-/// A credential for every space is answered `unavailable` where the deployments cannot be read; one for one space is answered without them.
+/// A credential for every space and the development identity are refused where the port does not say the spaces: `unavailable` where what keeps the deployments did not serve the call, and `internal_error` where what it holds of them cannot be read back; one for one space is answered without them.
 ///
-/// Scenario: with a port that does not answer, `whoami` is asked by the admin's credential for every space and by the admin's for `north`.
+/// Scenario: with a port that answers that it is unavailable, and then with one that answers that what it holds is unreadable, `whoami` is asked by the admin's credential for every space, by the admin's for `north`, and, in development mode, with no credential.
 ///
 /// Expected behavior:
-/// - the first is `unavailable`;
-/// - the second is answered with `north`.
+/// - the admin's for every space and the development identity are each `unavailable`, with status 503, beside the port that is unavailable, and `internal_error`, with status 500, beside the one that is unreadable;
+/// - the admin's for `north` is answered beside either.
 #[test]
-fn whoami_is_unavailable_where_the_deployments_cannot_be_read() {
-    let deployed = Answering::new(Err(Unavailable));
+fn whoami_says_why_the_deployments_were_not_read() {
+    for (not_read, reason, status) in [
+        (NotRead::Unavailable, Reason::Unavailable, 503),
+        (NotRead::Unreadable, Reason::InternalError, 500),
+    ] {
+        let deployed = Answering::new(Err(not_read));
 
-    let every = whoami(Some(&bearer(Role::Admin, For::Every)), "", &deployed).unwrap();
-    assert_eq!(problem_of(&every), Some(Reason::Unavailable));
+        let every = whoami(Some(&bearer(Role::Admin, For::Every)), "", &deployed).unwrap();
+        assert_eq!(
+            (problem_of(&every), every.status),
+            (Some(reason), status),
+            "{not_read:?}"
+        );
 
-    let one = whoami(Some(&bearer(Role::Admin, For::Own)), "", &deployed).unwrap();
-    assert_eq!(one.status, 200);
+        let one = whoami(Some(&bearer(Role::Admin, For::Own)), "", &deployed).unwrap();
+        assert_eq!(one.status, 200, "{not_read:?}");
+
+        let dev = served(
+            &development().unwrap(),
+            &deployed,
+            &Asked::post("/v1/access/whoami"),
+        )
+        .unwrap();
+        assert_eq!(
+            (problem_of(&dev), dev.status),
+            (Some(reason), status),
+            "development, {not_read:?}"
+        );
+    }
 }

@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod files;
 #[cfg(test)]
+mod inside;
+#[cfg(test)]
 mod one_state;
 #[cfg(test)]
 mod one_step;
