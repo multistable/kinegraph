@@ -59,7 +59,7 @@ impl Line {
     }
 }
 
-/// Returns how many bytes `value` takes where a line holds it: its JSON, with each character that [`is_escaped`] names written as its escape. A program that fits a list of a line to its bound adds what each item takes (command line §10).
+/// Returns how many bytes `value` takes where a line holds it: its JSON, with each character that a line escapes written as its escape. A program that fits a list of a line to its bound adds what each item takes (command line §10).
 ///
 /// # Errors
 ///
