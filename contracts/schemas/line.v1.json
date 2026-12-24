@@ -776,7 +776,7 @@
                 "properties": {
                   "why": {
                     "type": "string",
-                    "description": "The words that this build writes, of a set that a later build may add to: `memory`: Reaching it: `migrate` is asked to move a `memory` store. `not_verified`: Reaching it: the server does not verify a `postgres` database's certificate or its name. `not_a_store`: At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version a number below 0. `not_admitted`: At any stage: the store answers and refuses the server for a cause that no other word names. It holds `sqlstate` for a `postgres` store, or `path` for a `sqlite` one, with `setting` where the file does not keep a setting that the server gives its connection. `in_use`: Holding it, or at any stage: another server, or another program, holds the store. `other_runner`: Holding it: the server finds that the other runner has served the store. `not_made`: Reading it: the store is missing, and the system or the database refuses to make it. It holds `path` for a `sqlite` store, or `schema` for a `postgres` one. `version`: Reading it: the store is at a version that the build does not serve, or a server in production finds none. `not_moved`: Reading it: a move of the store to the next version was begun and was not made, so the store stays at the version before it. It holds `said` where the database refused the move, or `table` where a row of that table references no row once the move's statements have run.",
+                    "description": "The words that this build writes, of a set that a later build may add to: `memory`: Reaching it: `migrate` is asked to move a `memory` store, which it refuses (versions §3). `not_verified`: Reaching it: the server does not verify a `postgres` database's certificate or its name (settings §2). `not_a_store`: At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version (versions §3) a number below 0, which no move writes. `not_admitted`: At any stage: the store answers and refuses the server for a cause that no other `why` and no reason for now names: a `postgres` database refuses its connection or its use of the store's schema and tables, or the system refuses it the writing of a `sqlite` store's file that is there, or that file does not keep a setting that the server gives its connection and rests on. `in_use`: Holding it, or at any stage: another server, or another program, holds the store: it does not give a server whose runner is local sole use, or, at any stage, it holds the store locked against whoever meets it: a `sqlite` file, or a `postgres` store's tables, where the database answers that the lock is not to be had (`sqlstate` `55P03`) or ends a deadlock (`40P01`). `other_runner`: Holding it: a server finds that the other runner has served the store (local runner §1). `not_made`: Reading it: the store is missing, and the system or the database refuses to make it: the file of a `sqlite` store, or the schema and tables of a `postgres` one. `version`: Reading it: the store is at a version that the build does not serve, or a server in production finds none. `not_moved`: Reading it: a move of the store to the next version was begun and was not made, so the store stays at the version before it (versions §3): the database refuses the move, from its first statement to its commit, for what a statement says or for what the store holds, or a row of a table references no row once the move's statements have run. A move that fails for another cause, as on a full disk, is answered as that cause is at any stage: `store_unreachable`, or the `why` that names it.",
                     "examples": [
                       "memory",
                       "not_verified",
@@ -809,7 +809,7 @@
                       "required": [
                         "why"
                       ],
-                      "description": "Reaching it: `migrate` is asked to move a `memory` store.",
+                      "description": "Reaching it: `migrate` is asked to move a `memory` store, which it refuses (versions §3).",
                       "properties": {}
                     }
                   },
@@ -829,7 +829,7 @@
                         "why",
                         "host"
                       ],
-                      "description": "Reaching it: the server does not verify a `postgres` database's certificate or its name.",
+                      "description": "Reaching it: the server does not verify a `postgres` database's certificate or its name (settings §2).",
                       "properties": {
                         "host": {
                           "type": "string",
@@ -854,7 +854,7 @@
                         "why",
                         "path"
                       ],
-                      "description": "At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version a number below 0.",
+                      "description": "At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version (versions §3) a number below 0, which no move writes.",
                       "properties": {
                         "path": {
                           "type": "string",
@@ -887,7 +887,7 @@
                           ]
                         }
                       ],
-                      "description": "At any stage: the store answers and refuses the server for a cause that no other word names. It holds `sqlstate` for a `postgres` store, or `path` for a `sqlite` one, with `setting` where the file does not keep a setting that the server gives its connection.",
+                      "description": "At any stage: the store answers and refuses the server for a cause that no other `why` and no reason for now names: a `postgres` database refuses its connection or its use of the store's schema and tables, or the system refuses it the writing of a `sqlite` store's file that is there, or that file does not keep a setting that the server gives its connection and rests on.",
                       "properties": {
                         "setting": {
                           "type": "string",
@@ -922,7 +922,7 @@
                       "required": [
                         "why"
                       ],
-                      "description": "Holding it, or at any stage: another server, or another program, holds the store.",
+                      "description": "Holding it, or at any stage: another server, or another program, holds the store: it does not give a server whose runner is local sole use, or, at any stage, it holds the store locked against whoever meets it: a `sqlite` file, or a `postgres` store's tables, where the database answers that the lock is not to be had (`sqlstate` `55P03`) or ends a deadlock (`40P01`).",
                       "properties": {
                         "sqlstate": {
                           "type": "string",
@@ -946,7 +946,7 @@
                       "required": [
                         "why"
                       ],
-                      "description": "Holding it: the server finds that the other runner has served the store.",
+                      "description": "Holding it: a server finds that the other runner has served the store (local runner §1).",
                       "properties": {}
                     }
                   },
@@ -974,7 +974,7 @@
                           ]
                         }
                       ],
-                      "description": "Reading it: the store is missing, and the system or the database refuses to make it. It holds `path` for a `sqlite` store, or `schema` for a `postgres` one.",
+                      "description": "Reading it: the store is missing, and the system or the database refuses to make it: the file of a `sqlite` store, or the schema and tables of a `postgres` one.",
                       "properties": {
                         "schema": {
                           "type": "string",
@@ -1045,7 +1045,7 @@
                           ]
                         }
                       ],
-                      "description": "Reading it: a move of the store to the next version was begun and was not made, so the store stays at the version before it. It holds `said` where the database refused the move, or `table` where a row of that table references no row once the move's statements have run.",
+                      "description": "Reading it: a move of the store to the next version was begun and was not made, so the store stays at the version before it (versions §3): the database refuses the move, from its first statement to its commit, for what a statement says or for what the store holds, or a row of a table references no row once the move's statements have run. A move that fails for another cause, as on a full disk, is answered as that cause is at any stage: `store_unreachable`, or the `why` that names it.",
                       "properties": {
                         "table": {
                           "type": "string",

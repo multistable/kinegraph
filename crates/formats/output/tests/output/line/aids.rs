@@ -40,8 +40,12 @@ pub(crate) fn cell_keys(cell: &str) -> Vec<String> {
 
 /// A row of command line §5's table of a refused store.
 pub(crate) struct Why {
+    /// The stage that gives it: `reaching`, `holding`, `reading`, `any`, or `holding, or any`.
+    pub(crate) stage: String,
     /// Its word.
     pub(crate) why: String,
+    /// Where it is given, as the page writes it.
+    pub(crate) given: String,
     /// The keys beside it, as [`cell_keys`] reads them from its last cell.
     pub(crate) keys: Vec<String>,
     /// Its last cell, the keys beside it.
@@ -54,11 +58,13 @@ pub(crate) fn whys(page: &str) -> Option<Vec<Why>> {
     rows.iter()
         .skip(1)
         .map(|cells| {
-            let [_, _, why, _, beside, _] = cells.as_slice() else {
+            let [_, stage, why, given, beside, _] = cells.as_slice() else {
                 return None;
             };
             Some(Why {
+                stage: stage.clone(),
                 why: quoted(why).first()?.clone(),
+                given: given.clone(),
                 keys: cell_keys(beside),
                 beside: beside.clone(),
             })

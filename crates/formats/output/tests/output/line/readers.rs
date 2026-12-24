@@ -10,7 +10,7 @@ use kinegraph_output::{
 use serde_json::{Map, Value, json};
 
 use crate::doctor::checks::not_ready;
-use crate::line::aids::{describe, whys};
+use crate::line::aids::{Why, describe, whys};
 use crate::problems::written;
 use crate::schemas::{complaints_at, schema_at, with};
 
@@ -254,6 +254,33 @@ fn store_details(schema: &Value) -> Option<&Value> {
     }
 }
 
+/// Returns the description that the line's schema gives the case of `row`'s word: its stage, then where the row says that it is given, each link written as its text alone, as one sentence or more.
+fn described(row: &Why) -> String {
+    let stage = match row.stage.as_str() {
+        "reaching" => "Reaching it",
+        "holding" => "Holding it",
+        "reading" => "Reading it",
+        "any" => "At any stage",
+        "holding, or any" => "Holding it, or at any stage",
+        other => other,
+    };
+    let mut given = String::new();
+    let mut rest = row.given.as_str();
+    while let Some((before, after)) = rest.split_once('[') {
+        let Some((text, after)) = after.split_once("](") else {
+            break;
+        };
+        let Some((_, after)) = after.split_once(')') else {
+            break;
+        };
+        given.push_str(before);
+        given.push_str(text);
+        rest = after;
+    }
+    given.push_str(rest);
+    format!("{stage}: {given}.")
+}
+
 /// Returns whether the cell gives its first key always: it names no other key in its place, and says no "where" of it.
 fn always(cell: &str, key: &str) -> bool {
     let after = cell
@@ -263,12 +290,13 @@ fn always(cell: &str, key: &str) -> bool {
     !cell.contains(" or `") && !said.contains("where")
 }
 
-/// The schema of `store_refused`'s details is §5's table of a refused store: its words are the table's `why` column in its order, each word's case states the keys that its row names beside it, and a key that a row always gives, in a cell that offers no choice of keys, is required. The keys of a row whose cell offers a choice, as `not_moved`'s does, are held by `each_why_of_the_stores_table_passes_the_schema`.
+/// The schema of `store_refused`'s details is §5's table of a refused store: its words are the table's `why` column in its order, each word's case is described by its row's stage and where the row says that it is given, and states the keys that its row names beside it, and a key that a row always gives, in a cell that offers no choice of keys, is required. The keys of a row whose cell offers a choice, as `not_moved`'s does, are held by `each_why_of_the_stores_table_passes_the_schema`.
 ///
-/// Scenario: the line's schema is read for the words of `store_refused`'s `why` and the case of each, and §5's table for its `why` column and the keys of its last column; then, of each row whose first key is always given, a line is given the row's details without that key.
+/// Scenario: the line's schema is read for the words of `store_refused`'s `why` and the case of each, and §5's table for its `why` column, its stages, where each row is given and the keys of its last column; then, of each row whose first key is always given, a line is given the row's details without that key.
 ///
 /// Expected behavior:
 /// - the schema's words, and the words of its cases, are the table's, in its order;
+/// - each case's description is its row's stage, then where its row is given, each link written as its text, as the row's own words;
 /// - each case states the keys of its row, and no other;
 /// - each line without a key that its row always gives fails: those of `not_verified`, `not_a_store` and `version`.
 #[test]
@@ -314,6 +342,7 @@ fn the_store_refused_schema_is_section_5s_table() {
         named.sort();
         stated.sort();
         assert_eq!(stated, named, "{word}");
+        assert_eq!(then["description"], json!(described(row)), "{word}");
         let Some(first) = first.filter(|first| always(&row.beside, first)) else {
             continue;
         };
