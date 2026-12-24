@@ -15,7 +15,6 @@ use crate::line::details::{
     ScenarioRefused, ServerUnreachable, ServerUnverified, SettingsRefused, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption,
 };
-use crate::line::open::open_tag;
 use crate::problem::{REASON_PATTERN, details as problem_details};
 use crate::{Answers, Code, Event, Line, NotReady, ProgramReason, Reason, StoreUnreachable};
 
@@ -158,7 +157,7 @@ fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Sc
     }
 }
 
-/// Returns the schema of `store_refused`'s details from §5's table of `why`: each word that the table names, with the keys beside it, whether or not this build writes it, and any other word with any keys, since the page does not call the set closed.
+/// Returns the schema of `store_refused`'s details from §5's table of `why`: each word that the table names, with the keys beside it, whether or not this build writes it. The line's schema takes any other word with any keys, as it takes a later word of every set that the page does not call closed.
 fn store_refused() -> Schema {
     let text = |description: &str| json!({"type": "string", "description": description});
     let version =
@@ -197,7 +196,7 @@ fn store_refused() -> Schema {
             either(case("not_moved", "Reading it: a move of the store to the next version was begun and was not made, so the store stays at the version before it. It holds `said` where the database refused the move, or `table` where a row of that table references no row once the move's statements have run.", json!({"server_version": version("The version of the store that the build is at."), "store_version": version("The store's version: the one before the move that was not made."), "said": text("What the database said as it refused, in its words."), "table": text("The table of the row that references no row, as the database names it.")}), &["server_version", "store_version"]), "said", "table"),
         ],
     });
-    let Ok(schema) = Schema::try_from(open_tag(&cases, "why")) else {
+    let Ok(schema) = Schema::try_from(cases) else {
         return json_schema!({"type": "object"});
     };
     schema

@@ -299,7 +299,7 @@ fn refund(example: Example) -> Value {
     manifest
 }
 
-/// Returns the manifest of the effect `shop.cancel`: `shop.refund`'s as the reader's tests have it, under another name, with an example whose output holds the `refund_id` `c0`, which `shop.refund`'s port takes too.
+/// Returns the manifest of the effect `shop.cancel`: `shop.refund`'s as the runners' suite has it ([`crate::refund`]), under another name, with an example whose output holds the `refund_id` `c0`, which `shop.refund`'s port takes too.
 #[cfg(test)]
 fn cancel() -> Value {
     let mut manifest = crate::refund();
