@@ -77,7 +77,15 @@
       "type": "object",
       "properties": {
         "verdict": {
-          "$ref": "#/$defs/StartVerdict",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StartVerdict"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "Whether the start made a run, or its key names one already."
         },
         "run": {

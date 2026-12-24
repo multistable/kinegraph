@@ -39,7 +39,7 @@ pub enum Whoami {
     },
 }
 
-/// What `whoami` answers: the principal, and its role in each space that its credential is for.
+/// What `whoami` answers: the principal, and its role in each space that its credential is for. Its cases are told apart by the principal, the development identity's or another, and by whether `every_space` is there.
 #[derive(Serialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(rename = "Whoami")]
@@ -47,14 +47,16 @@ enum Written<'a> {
     /// A credential for some spaces: its role in each, and no `every_space`.
     #[schemars(extend("not" = {"required": ["every_space"]}))]
     Spaces {
-        /// The principal's name.
+        /// The principal's name, which is not the development identity's.
+        #[schemars(extend("not" = {"$ref": "#/$defs/Dev"}))]
         principal: &'a str,
         /// Each space that the credential is for, with the role that it gives there.
         spaces: Vec<RoleInSpace<'a>>,
     },
     /// A credential for every space: each space in which something was deployed, with the role that the credential gives in every space.
     EverySpace {
-        /// The principal's name.
+        /// The principal's name, which is not the development identity's.
+        #[schemars(extend("not" = {"$ref": "#/$defs/Dev"}))]
         principal: &'a str,
         /// Each space in which something was deployed, with that role.
         spaces: Vec<RoleInSpace<'a>>,
@@ -145,12 +147,26 @@ impl JsonSchema for RoleOrDev {
     }
 }
 
-/// The development identity, which has every permission in every space, written `dev`.
-#[derive(Serialize, JsonSchema)]
+/// The development identity, which has every permission in every space, written `dev`. Its schema states it as one constant and not as a set of one word: it is the one name of a principal, written where a role is written, which is no role (principals §2.4, API §7), and no page says of it that a later build may add a word, as versions §2 says of a set.
+#[derive(Serialize)]
 enum Dev {
     /// `dev`.
     #[serde(rename = "dev")]
     Dev,
+}
+
+impl JsonSchema for Dev {
+    fn schema_name() -> Cow<'static, str> {
+        Cow::Borrowed("Dev")
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        schemars::json_schema!({
+            "type": "string",
+            "const": "dev",
+            "description": "The development identity, which has every permission in every space, written `dev`.",
+        })
+    }
 }
 
 impl Serialize for Whoami {

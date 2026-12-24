@@ -53,7 +53,15 @@
         "permissions": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Permission"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Permission"
+              },
+              {
+                "type": "string",
+                "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+              }
+            ]
           },
           "description": "The permissions that the leaf's calls need, and none for a leaf that asks no server."
         },
@@ -73,7 +81,15 @@
         "events": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/EventName"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EventName"
+              },
+              {
+                "type": "string",
+                "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+              }
+            ]
           },
           "description": "Of a leaf that stays: the names of the events that it writes, each once, in the order in which the page lists them.",
           "uniqueItems": true
@@ -366,16 +382,26 @@
           "properties": {
             "leaf": {
               "$ref": "#/$defs/LeafDescription"
-            }
+            },
+            "program": false
           },
           "required": [
             "leaf"
           ],
-          "additionalProperties": false,
           "description": "One leaf, by `kinegraph describe <path>`."
+        },
+        {
+          "type": "object",
+          "title": "DescribedLater",
+          "description": "Of a case that a later build adds: an answer of `describe` that holds neither `program` nor `leaf`, such as a name's senses under `senses` alone, which command line §7 states and this build does not give.",
+          "properties": {
+            "program": false,
+            "leaf": false
+          },
+          "minProperties": 1
         }
       ],
-      "description": "What `describe` gives: the program, or one leaf, under the name of what it describes."
+      "description": "What `describe` gives: the program, or one leaf, under the name of what it describes. Command line §7 states three answers: `program`; or `leaf`, with `senses` beside it where the words are also a name of another kind; or `senses` alone. This build gives the first two, and no senses. The cases are told apart by which of `program` and `leaf` they hold: the leaf's reads past what stands beside `leaf`, as a reader reads past a member that it does not know (versions §2, command line §3), and an answer that holds neither is one that this build does not give, such as `senses` alone."
     },
     "Program": {
       "type": "object",
@@ -395,7 +421,15 @@
         "contexts": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Context"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Context"
+              },
+              {
+                "type": "string",
+                "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+              }
+            ]
           },
           "description": "The contexts that the program is designed in, from the top down. One is listed before it has code."
         }

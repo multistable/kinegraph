@@ -10,6 +10,7 @@ mod described;
 mod doctor;
 mod generated;
 mod line;
+mod open;
 mod problem;
 mod problem_read;
 mod reason;

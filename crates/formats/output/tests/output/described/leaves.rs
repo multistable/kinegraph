@@ -346,9 +346,9 @@ fn a_leaf_error_is_its_reasons() {
     assert_eq!(written[1]["exit"], 4);
 }
 
-/// Each leaf's description passes the schema that the crate writes for it, and what `describe` gives passes its definition; the schema refuses a fourth example, a path that is no path, and what §7 rules out of a leaf that stays, of one that does not, and of one that asks no server.
+/// Each leaf's description passes the schema that the crate writes for it, and what `describe` gives passes its definition in each of the three answers of command line §7: `program`; `leaf`, with `senses` beside it; and `senses` alone, which this build does not give. The schema refuses a fourth example, a path that is no path, an effect that is none of the three, which the page calls closed, what §7 rules out of a leaf that stays, of one that does not, and of one that asks no server, and what `describe` gives holding both `program` and `leaf`, with a leaf out of form, or out of form.
 ///
-/// Scenario: the two leaves of the test are validated against `leaf.v1.json`, and each, and the program, under the name of what it describes, against `Described`; then a leaf is given a fourth example, and another a path with a capital letter; then the leaf that stays is given a `result` and a `timeout_seconds`, the leaf that does not stay is given `events` and loses its `result`, and the leaf that asks no server is given a permission; then the leaf that stays loses its `events`, and is given `heartbeat` alone as its events, and the leaf that does not stay loses its `result`, and then its `timeout_seconds`.
+/// Scenario: the two leaves of the test are validated against `leaf.v1.json`, and each, and the program, under the name of what it describes, against `Described`, and so are a leaf with the senses of its words beside it, and senses alone; then a leaf is given a fourth example, another a path with a capital letter, and another the effect `archive`; then the leaf that stays is given a `result` and a `timeout_seconds`, the leaf that does not stay is given `events` and loses its `result`, and the leaf that asks no server is given a permission; then the leaf that stays loses its `events`, and is given `heartbeat` alone as its events, and the leaf that does not stay loses its `result`, and then its `timeout_seconds`. Then `Described` is given the program and a leaf together, a leaf with senses and the program beside them, a leaf with senses whose effect is `archive`, a program that is a number, and an empty object.
 ///
 /// Expected behavior:
 /// - each passes;
@@ -381,6 +381,7 @@ fn each_leaf_description_passes_the_leaf_schema() {
     for planted in [
         with(&leaves[0], "", "examples", Some(examples)),
         with(&leaves[1], "", "path", Some(json!("Serve"))),
+        with(&leaves[0], "", "effect", Some(json!("archive"))),
         with(&stays_with_a_result, "", "timeout_seconds", Some(json!(60))),
         with(&finishes_with_events, "", "result", None),
         with(&leaves[1], "", "permissions", Some(json!(["read"]))),
@@ -390,6 +391,28 @@ fn each_leaf_description_passes_the_leaf_schema() {
         with(&leaves[0], "", "timeout_seconds", None),
     ] {
         assert_ne!(complaints_at(SCHEMA, &planted), Ok(Vec::new()), "{planted}");
+    }
+    let senses = json!([{"word": {"word": "check", "page": "cli.md", "meaning": "what is found"}}]);
+    let with_senses = json!({"leaf": leaves[0], "senses": senses});
+    let senses_alone = json!({"senses": senses});
+    for answer in [&with_senses, &senses_alone] {
+        let complaints = complaints_of_at(SCHEMA, "Described", answer);
+        assert_eq!(complaints, Ok(Vec::new()), "{answer}");
+    }
+    for planted in [
+        with(&program, "", "leaf", Some(leaves[0].clone())),
+        with(
+            &with_senses,
+            "",
+            "program",
+            Some(program["program"].clone()),
+        ),
+        with(&with_senses, "/leaf", "effect", Some(json!("archive"))),
+        json!({"program": 1}),
+        json!({}),
+    ] {
+        let complaints = complaints_of_at(SCHEMA, "Described", &planted);
+        assert_ne!(complaints, Ok(Vec::new()), "{planted}");
     }
 }
 

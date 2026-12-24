@@ -22,12 +22,12 @@ fn row(given: &str) -> (Vec<String>, Vec<String>) {
 
 /// The listing writes the members of §7's table: `groups`, each with `first_words` alone, of `word` and `description`, where no word is given; and `leaves`, of `path` and `description`, where the first words of paths are given; and each passes its definition.
 ///
-/// Scenario: a listing of one group of two first words, and a listing of one leaf, are written, and their members are compared with the words in backticks of the table's two rows.
+/// Scenario: a listing of one group of two first words, and a listing of one leaf, are written, and their members are compared with the words in backticks of the table's two rows; then each, a later listing, and listings of both members, of none and of groups that are a number, are judged by the definition.
 ///
 /// Expected behavior:
 /// - the first writes `groups`, each group `first_words` alone, and each first word `word` and `description`, as the row of no word names them first;
 /// - the second writes `leaves`, each leaf `path` and `description`, as the row of the first words names them;
-/// - each passes `Listing` in `results.v1.json`, which the listing names as its schema, and a listing that writes both members, or none, does not.
+/// - each passes `Listing` in `results.v1.json`, which the listing names as its schema, and so does a listing of a later build under one key of its own, `workflows`; a listing that writes both members, or none, or groups that are no list, does not.
 #[test]
 fn the_listing_writes_the_members_of_section_7() {
     let groups = Listing::Groups(vec![Group {
@@ -74,4 +74,6 @@ fn the_listing_writes_the_members_of_section_7() {
     let both = json!({"groups": groups["groups"], "leaves": leaves["leaves"]});
     assert_ne!(complaints(&both), Vec::<String>::new());
     assert_ne!(complaints(&json!({})), Vec::<String>::new());
+    assert_eq!(complaints(&json!({"workflows": []})), Vec::<String>::new());
+    assert_ne!(complaints(&json!({"groups": 1})), Vec::<String>::new());
 }

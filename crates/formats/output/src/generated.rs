@@ -3,7 +3,7 @@
 //!
 //! Other languages read these files and never the Rust source, so a committed file that differs from its type would tell them something false. Writing and checking share one answer, [`Generated::stale`]: the example `schemas` writes the files, and CI and the tests ask whether one is stale.
 //!
-//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states; [`start_schema`] and [`read_schema`] give those of runs' calls `start` and `read`, so that whatever holds a call's body to its schema holds it to exactly what its file states.
+//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states; [`start_schema`] and [`read_schema`] give those of runs' calls `start` and `read`, as their files state them opened, so that whatever holds a call's body to its schema holds it to exactly what its file states.
 
 use std::borrow::Cow;
 
@@ -18,7 +18,7 @@ use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
 use serde_json::{Map, Value, json};
 
-use crate::line::opened;
+use crate::open::opened;
 use crate::{
     Described, LeafDescription, Line, Listing, Migrated, NoneFailed, Problem, Program, Reasons,
     Version,
@@ -41,78 +41,39 @@ impl Generated {
     }
 }
 
-/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example.
+/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, in the order of their paths, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example. Each file of `replies`, which holds what a server or the program writes, a reply, a line or an event, is written opened. The others are written as their types give them: the files that an author keeps, and the schema of the worker's calls, the replies to the worker's three calls among them.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
-    vec![
-        Generated {
-            path: "contracts/schemas/describe.v1.json",
-            text: schema::<Program>(),
-        },
-        Generated {
-            path: "contracts/schemas/doctor.v1.json",
-            text: schema::<NoneFailed>(),
-        },
-        Generated {
-            path: "contracts/schemas/document.v1.json",
-            text: schema::<Document>(),
-        },
-        Generated {
-            path: "contracts/schemas/manifest.v1.json",
-            text: schema::<Manifest>(),
-        },
-        Generated {
-            path: "contracts/schemas/leaf.v1.json",
-            text: schema::<LeafParts>(),
-        },
-        Generated {
-            path: "contracts/schemas/line.v1.json",
-            text: opened(&written(&read_past(tightened::<Line>(), &[]))),
-        },
-        Generated {
-            path: "contracts/schemas/lock.v1.json",
-            text: schema::<LockFile>(),
-        },
-        Generated {
-            path: "contracts/schemas/problem.v1.json",
-            text: written(&read_past(tightened::<Problem>(), &[])),
-        },
-        Generated {
-            path: "contracts/schemas/reasons.v1.json",
-            text: schema::<Reasons>(),
-        },
-        Generated {
-            path: "contracts/schemas/read.v1.json",
-            text: written(&read_schema()),
-        },
-        Generated {
-            path: "contracts/schemas/record.v1.json",
-            text: written(&read_past(tightened::<RecordParts>(), &[])),
-        },
-        Generated {
-            path: "contracts/schemas/rehearsal.v1.json",
-            text: written(&read_past(tightened::<Rehearsal>(), &[])),
-        },
-        Generated {
-            path: "contracts/schemas/results.v1.json",
-            text: schema::<Results>(),
-        },
-        Generated {
-            path: "contracts/schemas/scenario.v1.json",
-            text: written(&scenario_schema()),
-        },
-        Generated {
-            path: "contracts/schemas/start.v1.json",
-            text: written(&start_schema()),
-        },
-        Generated {
-            path: "contracts/schemas/whoami.v1.json",
-            text: schema::<Whoami>(),
-        },
-        Generated {
-            path: "contracts/schemas/worker.v1.json",
-            text: schema::<WorkerCalls>(),
-        },
+    let opened = replies().into_iter().map(|reply| Generated {
+        path: reply.path,
+        text: opened(&reply.schema, reply.sent),
+    });
+    let mut files: Vec<Generated> = opened
+        .chain([
+            Generated {
+                path: "contracts/schemas/document.v1.json",
+                text: schema::<Document>(),
+            },
+            Generated {
+                path: "contracts/schemas/manifest.v1.json",
+                text: schema::<Manifest>(),
+            },
+            Generated {
+                path: "contracts/schemas/lock.v1.json",
+                text: schema::<LockFile>(),
+            },
+            Generated {
+                path: "contracts/schemas/scenario.v1.json",
+                text: written(&scenario_schema()),
+            },
+            Generated {
+                path: "contracts/schemas/worker.v1.json",
+                text: schema::<WorkerCalls>(),
+            },
+        ])
+        .collect();
+    files.sort_by_key(|file| file.path);
+    files.extend([
         Generated {
             path: "contracts/reasons.json",
             text: format!("{:#}\n", json!(Reasons::all())),
@@ -121,6 +82,76 @@ pub fn generated() -> Vec<Generated> {
             path: "contracts/rules.json",
             text: format!("{:#}\n", rules()),
         },
+    ]);
+    files
+}
+
+/// The schema of a reply, a line or an event, as its types give it, before it is opened.
+pub(crate) struct Reply {
+    /// Where its file stands, from the repository's root.
+    pub(crate) path: &'static str,
+    /// The schema that its types give, with what no object refuses taken out where its file is a protocol's.
+    pub(crate) schema: String,
+    /// The definitions of what a client sends, beside the reply in its file, which stay as they are.
+    pub(crate) sent: &'static [&'static str],
+}
+
+/// Returns the schema of each reply, line and event that a file states, before it is opened: each holds what a server or the program writes, which a later build may add a word to (versions §2).
+pub(crate) fn replies() -> Vec<Reply> {
+    let reply = |path, schema, sent| Reply { path, schema, sent };
+    vec![
+        reply(
+            "contracts/schemas/describe.v1.json",
+            schema::<Program>(),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/doctor.v1.json",
+            schema::<NoneFailed>(),
+            &[],
+        ),
+        reply("contracts/schemas/leaf.v1.json", schema::<LeafParts>(), &[]),
+        reply(
+            "contracts/schemas/line.v1.json",
+            read_past(&schema::<Line>(), &[]),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/problem.v1.json",
+            read_past(&schema::<Problem>(), &[]),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/reasons.v1.json",
+            schema::<Reasons>(),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/read.v1.json",
+            read_past(&schema::<ReadCall>(), &["Read"]),
+            &["Read"],
+        ),
+        reply(
+            "contracts/schemas/record.v1.json",
+            read_past(&schema::<RecordParts>(), &[]),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/rehearsal.v1.json",
+            read_past(&schema::<Rehearsal>(), &[]),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/results.v1.json",
+            schema::<Results>(),
+            &[],
+        ),
+        reply(
+            "contracts/schemas/start.v1.json",
+            read_past(&schema::<StartCall>(), &["Start"]),
+            &["Start"],
+        ),
+        reply("contracts/schemas/whoami.v1.json", schema::<Whoami>(), &[]),
     ]
 }
 
@@ -298,7 +329,7 @@ pub fn scenario_schema() -> Value {
     tightened::<Scenario>()
 }
 
-/// Returns the schema of runs' call `start` (API §7.1, starts §1 to §3), as JSON: the one from which `contracts/schemas/start.v1.json` is written, its body under `$defs/Start` and its reply under `$defs/StartReply`, so that whatever holds a body to its schema holds it to exactly what the file states.
+/// Returns the schema of runs' call `start` (API §7.1, starts §1 to §3), as JSON: the one from which `contracts/schemas/start.v1.json` is written, opened, its body under `$defs/Start` as its type gives it and its reply under `$defs/StartReply`, so that whatever holds a body to its schema holds it to exactly what the file states.
 ///
 /// # Examples
 ///
@@ -311,10 +342,10 @@ pub fn scenario_schema() -> Value {
 /// ```
 #[must_use]
 pub fn start_schema() -> Value {
-    read_past(tightened::<StartCall>(), &["Start"])
+    published("contracts/schemas/start.v1.json")
 }
 
-/// Returns the schema of runs' call `read` (API §6, §7.1), as JSON: the one from which `contracts/schemas/read.v1.json` is written, its body under `$defs/Read` and its reply under `$defs/ReadReply`, so that whatever holds a body to its schema holds it to exactly what the file states.
+/// Returns the schema of runs' call `read` (API §6, §7.1), as JSON: the one from which `contracts/schemas/read.v1.json` is written, opened, its body under `$defs/Read` as its type gives it and its reply under `$defs/ReadReply`, so that whatever holds a body to its schema holds it to exactly what the file states.
 ///
 /// # Examples
 ///
@@ -327,7 +358,15 @@ pub fn start_schema() -> Value {
 /// ```
 #[must_use]
 pub fn read_schema() -> Value {
-    read_past(tightened::<ReadCall>(), &["Read"])
+    published("contracts/schemas/read.v1.json")
+}
+
+/// Returns the schema of the reply whose file is `path`, opened as [`generated`] writes it, as JSON; null where no reply's file is `path`, which each caller here names.
+fn published(path: &str) -> Value {
+    (replies().into_iter())
+        .find(|reply| reply.path == path)
+        .and_then(|reply| serde_json::from_str(&opened(&reply.schema, reply.sent)).ok())
+        .unwrap_or(Value::Null)
 }
 
 /// Returns the JSON Schema of `T`, of the 2020-12 draft, as a file holds it.
@@ -349,8 +388,11 @@ fn written(schema: &Value) -> String {
     format!("{schema:#}\n")
 }
 
-/// Returns `schema`, a protocol's file, with no member stated as refused, whatever type stated it, but in the definitions under `$defs` that `leaves` names: no object refuses a member that it does not know, and no object states a member `false`. A reader of a record or of a problem reads past a member that it does not know (API §1, §9), and so does a reader of what a rehearsal gives (scenario §6) and of the line (command line §3); a protocol changes by adding alone (versions §2), so a member that one case of this build refuses may be one that a later build adds to it. Each of the files says so of every object in it, and this is the one place that says it. A `oneOf` whose cases stated a member `false` is then an `anyOf`, since a value of one case may now pass another, and is judged by the case that it is. A file that states a call's body beside its reply leaves the body's definition, since the server refuses a member that the call does not take (API §1), and a reply's objects, which a client reads, are read past as every other. A body that comes to hold an object of its own names that definition in `leaves` too, or its refusals are taken out with the rest. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
-fn read_past(mut schema: Value, leaves: &[&str]) -> Value {
+/// Returns the schema `text` of a protocol's file with no member stated as refused, whatever type stated it, but in the definitions under `$defs` that `leaves` names: no object refuses a member that it does not know, and no object states a member `false`. A reader of a record or of a problem reads past a member that it does not know (API §1, §9), and so does a reader of what a rehearsal gives (scenario §6) and of the line (command line §3); a protocol changes by adding alone (versions §2), so a member that one case of this build refuses may be one that a later build adds to it. Each of the files says so of every object in it, and this is the one place that says it. A `oneOf` whose cases stated a member `false` is then an `anyOf`, since a value of one case may now pass another, and is judged by the case that it is. A file that states a call's body beside its reply leaves the body's definition, since the server refuses a member that the call does not take (API §1), and a reply's objects, which a client reads, are read past as every other. A body that comes to hold an object of its own names that definition in `leaves` too, or its refusals are taken out with the rest. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
+fn read_past(text: &str, leaves: &[&str]) -> String {
+    let Ok(mut schema) = serde_json::from_str::<Value>(text) else {
+        return text.to_owned();
+    };
     let mut objects = vec![&mut schema];
     while let Some(value) = objects.pop() {
         match value {
@@ -377,7 +419,7 @@ fn read_past(mut schema: Value, leaves: &[&str]) -> Value {
             Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
         }
     }
-    schema
+    format!("{schema:#}\n")
 }
 
 /// Takes from `object` each member that it states `false`; where its `oneOf` has a case that stated one, the cases become an `anyOf`, since a value of a case may now pass another.
