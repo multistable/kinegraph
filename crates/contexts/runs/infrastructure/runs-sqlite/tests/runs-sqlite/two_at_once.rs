@@ -14,7 +14,7 @@ use crate::files::{at, connection, database};
 use crate::made::shop;
 use crate::racing::raced;
 use crate::shared::PATIENT;
-use crate::walked::{Walking, begin, made};
+use crate::walked::{Walking, begin, kit};
 
 /// Returns `answers` in the order of `first` and then any other: so that of two answers, whichever was made first, the one that is kept comes first.
 pub(crate) fn kept_first<T: PartialEq>((one, other): (T, T), first: &T) -> (T, T) {
@@ -35,8 +35,8 @@ pub(crate) fn kept_first<T: PartialEq>((one, other): (T, T), first: &T) -> (T, T
 #[test]
 fn of_two_steps_that_take_one_occurrence_at_once_one_is_kept() {
     let path = database("two-steps");
-    let made = made();
-    let (mut a, start) = begin(&made.thin, "a", at(0));
+    let kit = kit();
+    let (mut a, start) = begin(&kit.thin, "a", at(0));
     let tables = Tables::new(connection(&path, PATIENT));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     let step = Arc::new(a.step());
@@ -68,12 +68,12 @@ fn of_two_steps_that_take_one_occurrence_at_once_one_is_kept() {
 #[test]
 fn of_two_hand_outs_of_one_attempt_at_once_one_is_kept() {
     let path = database("two-hand-outs");
-    let made = made();
-    let (mut a, start) = begin(&made.thin, "a", at(0));
+    let kit = kit();
+    let (mut a, start) = begin(&kit.thin, "a", at(0));
     let tables = Tables::new(connection(&path, PATIENT));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &a.step())).unwrap().unwrap();
-    let hand_out = Arc::new(a.handing(at(0)));
+    let hand_out = Arc::new(a.handing(&kit.worker, at(0)));
     let handing = || {
         let hand_out = Arc::clone(&hand_out);
         move |own: &Tables| at_once(own.hand_out(&shop(), &hand_out))
@@ -101,18 +101,18 @@ fn of_two_hand_outs_of_one_attempt_at_once_one_is_kept() {
 #[test]
 fn of_two_settlements_of_one_attempt_at_once_one_is_recorded() {
     let path = database("two-settlements");
-    let made = made();
-    let (mut a, start) = begin(&made.thin, "a", at(0));
+    let kit = kit();
+    let (mut a, start) = begin(&kit.thin, "a", at(0));
     let tables = Tables::new(connection(&path, PATIENT));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &a.step())).unwrap().unwrap();
-    at_once(tables.hand_out(&shop(), &a.handing(at(0))))
+    at_once(tables.hand_out(&shop(), &a.handing(&kit.worker, at(0))))
         .unwrap()
         .unwrap();
     let called = Arc::new((
         a.run.clone(),
         a.attempt("refund").unwrap().key.clone(),
-        made.refunded.clone(),
+        kit.refunded.clone(),
     ));
     let settling = || {
         let called = Arc::clone(&called);
@@ -144,8 +144,8 @@ fn of_two_settlements_of_one_attempt_at_once_one_is_recorded() {
 #[test]
 fn of_two_firings_of_one_timer_at_once_one_is_recorded() {
     let path = database("two-firings");
-    let made = made();
-    let (mut b, start) = begin(&made.two_waits, "b", at(0));
+    let kit = kit();
+    let (mut b, start) = begin(&kit.two_waits, "b", at(0));
     let tables = Tables::new(connection(&path, PATIENT));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &b.step())).unwrap().unwrap();

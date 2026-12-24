@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the tables of live runs hold and the adapter cannot read back as it was kept is answered as unreadable by the local runner's own port, the first time and each time after: a row that this adapter could not have written, a table or a column that is gone, and a damaged page.
+//! What the tables of live runs hold and the adapter cannot read back as it was kept is answered as unreadable by the local runner's own port, the first time and each time after: a row that this adapter could not have written, a table or a column that is gone, a damaged page, and a file that is no database.
 
 use std::path::PathBuf;
 
@@ -14,8 +14,8 @@ use crate::damaging::damaged_past_its_first_page;
 use crate::files::{at, connection, database};
 use crate::made::shop;
 use crate::shared::PATIENT;
-use crate::unreadable::{Answer, answered};
-use crate::walked::{Walking, begin, made};
+use crate::unreadable::{Answer, answered, made_no_database};
+use crate::walked::{Walking, begin, kit};
 
 /// What the tests ask of the store: a step, a hand-out, a settlement and a timer's firing, each of a live run and each kept were the store readable, and what the reads name.
 struct Asks {
@@ -41,22 +41,22 @@ struct Asks {
 fn kept(name: &str) -> (Tables, PathBuf, Asks) {
     let path = database(name);
     let tables = Tables::new(connection(&path, PATIENT));
-    let made = made();
-    let (mut a, start) = begin(&made.both, "a", at(0));
+    let kit = kit();
+    let (mut a, start) = begin(&kit.both, "a", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &a.step())).unwrap().unwrap();
-    at_once(tables.hand_out(&shop(), &a.handing(at(0))))
+    at_once(tables.hand_out(&shop(), &a.handing(&kit.worker, at(0))))
         .unwrap()
         .unwrap();
     let key = a.attempt("refund").unwrap().key.clone();
-    let settlement = made.refunded.clone();
+    let settlement = kit.refunded.clone();
     at_once(tables.record_settled(&shop(), &a.run, &key, &settlement, at(1)))
         .unwrap()
         .unwrap();
     a.recorded(Occurrence::AttemptSettled { key, settlement }, at(1));
     let again = a.attempt("again").unwrap().clone();
     let hand_out = a.hand_out("again", None, at(2)).unwrap().0;
-    let (mut b, start) = begin(&made.two_waits, "b", at(0));
+    let (mut b, start) = begin(&kit.two_waits, "b", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &b.step())).unwrap().unwrap();
     let asks = Asks {
@@ -65,7 +65,7 @@ fn kept(name: &str) -> (Tables, PathBuf, Asks) {
         step: a.step(),
         hand_out,
         again: again.key.clone(),
-        settlement: made.no_worker.clone(),
+        settlement: kit.no_worker.clone(),
         timer: b.timer("early"),
         kinds: [KindAndVersion::of(&again.kind, &again.version)],
     };
@@ -171,7 +171,8 @@ fn each_read_that_meets_a_row_not_as_written_is_unreadable_each_time() {
     connection(&path, PATIENT)
         .execute_batch(&timer_next)
         .unwrap();
-    assert_eq!(answered(at_once(tables.timers(at(0)))), Answer::Unreadable);
+    let next = || answered(at_once(tables.timers(at(0))));
+    assert_eq!([next(), next()], [Answer::Unreadable; 2]);
 }
 
 /// Each call of the port over the tables of live runs, gone, answers that what is kept cannot be read, the first time and each time after, from an adapter that was open before they went.
@@ -231,6 +232,21 @@ fn each_call_over_a_damaged_page_is_unreadable_each_time() {
     drop(tables);
     damaged_past_its_first_page(&path);
     let tables = Tables::new(connection(&path, PATIENT));
+
+    let answers = answers(&tables, &asks);
+    assert_eq!(answers, vec![Answer::Unreadable; 18]);
+}
+
+/// Each call of the port over a file that is no database answers that what is kept cannot be read, the first time and each time after.
+///
+/// Scenario: in a database as `kept` leaves it, the file is made one that is no database, as `made_no_database` says; then the adapter, open throughout, is asked each read twice, and then each write twice.
+///
+/// Expected behavior:
+/// - each answers that what is kept cannot be read, both times.
+#[test]
+fn each_call_over_a_file_that_is_no_database_is_unreadable_each_time() {
+    let (tables, path, asks) = kept("live-no-database");
+    made_no_database(&path);
 
     let answers = answers(&tables, &asks);
     assert_eq!(answers, vec![Answer::Unreadable; 18]);

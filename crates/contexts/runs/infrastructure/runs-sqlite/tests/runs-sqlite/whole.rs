@@ -17,7 +17,7 @@ use runs::{MaxJobs, Occurrence};
 use crate::files::{at, connection, database};
 use crate::made::shop;
 use crate::shared::PATIENT;
-use crate::walked::{Walking, begin, made};
+use crate::walked::{Walking, begin, kit};
 
 /// Returns every row of every table of the database at `path`, each table's rows in the order of their columns, written as SQLite gives each value.
 pub(crate) fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
@@ -98,21 +98,21 @@ fn stopped_at_each_step<T: PartialEq + Debug>(
 fn each_write_stopped_at_any_of_its_steps_keeps_nothing() {
     let path = database("stopped");
     let tables = Tables::new(connection(&path, PATIENT));
-    let made = made();
-    let (mut a, start) = begin(&made.thin, "a", at(0));
+    let kit = kit();
+    let (mut a, start) = begin(&kit.thin, "a", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     let unstepped = Some(Err(NotStepped::Unavailable));
 
     let first = a.step();
     let stepped = stopped_at_each_step(&path, |own| at_once(own.step(&shop(), &first)), &unstepped);
-    let hand_out = a.handing(at(0));
+    let hand_out = a.handing(&kit.worker, at(0));
     let handed = stopped_at_each_step(
         &path,
         |own| at_once(own.hand_out(&shop(), &hand_out)),
         &Some(Err(NotHandedOut::Unavailable)),
     );
     let key = a.attempt("refund").unwrap().key.clone();
-    let settlement = made.refunded.clone();
+    let settlement = kit.refunded.clone();
     let settled = stopped_at_each_step(
         &path,
         |own| at_once(own.record_settled(&shop(), &a.run, &key, &settlement, at(1))),
@@ -121,7 +121,7 @@ fn each_write_stopped_at_any_of_its_steps_keeps_nothing() {
     a.recorded(Occurrence::AttemptSettled { key, settlement }, at(1));
     let last = a.step();
     let ended = stopped_at_each_step(&path, |own| at_once(own.step(&shop(), &last)), &unstepped);
-    let (mut b, start) = begin(&made.two_waits, "b", at(0));
+    let (mut b, start) = begin(&kit.two_waits, "b", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     let setting = b.step();
     let set = stopped_at_each_step(
@@ -164,12 +164,12 @@ fn each_write_stopped_at_any_of_its_steps_keeps_nothing() {
 fn each_read_that_sqlite_interrupts_is_unavailable() {
     let path = database("stopped-reads");
     let tables = Tables::new(connection(&path, PATIENT));
-    let made = made();
-    let (mut a, start) = begin(&made.both, "a", at(0));
+    let kit = kit();
+    let (mut a, start) = begin(&kit.both, "a", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &a.step())).unwrap().unwrap();
     let attempt = a.attempt("again").unwrap().clone();
-    at_once(tables.record_settled(&shop(), &a.run, &attempt.key, &made.no_worker, at(1)))
+    at_once(tables.record_settled(&shop(), &a.run, &attempt.key, &kit.no_worker, at(1)))
         .unwrap()
         .unwrap();
     let kinds = [graphs::KindAndVersion::of(&attempt.kind, &attempt.version)];

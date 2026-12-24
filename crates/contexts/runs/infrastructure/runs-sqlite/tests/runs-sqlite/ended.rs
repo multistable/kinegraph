@@ -5,15 +5,14 @@ use std::path::Path;
 
 use at_once::at_once;
 use kept_live_runs::KeptLiveRuns;
-use kept_live_runs::walking::{Made, Walk};
+use kept_live_runs::walking::{Kit, Walk};
 use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
-use runs::Occurrence;
 
 use crate::files::{at, connection, database};
 use crate::made::shop;
 use crate::shared::PATIENT;
-use crate::walked::{Walking, begin, made};
+use crate::walked::{Walking, begin, kit, settled};
 
 /// What the tables hold of a run beyond its record: how many occurrences beside the start's `started`, timers and progress rows; each attempt's key, whether it holds a text, and its ended mark; and the run's own ended mark.
 type Rows = (i64, i64, i64, Vec<(String, bool, i64)>, i64);
@@ -57,38 +56,18 @@ fn rows_of(path: &Path, run: &str) -> Rows {
     )
 }
 
-/// Walks the run `run` of the thin workflow in `tables` to its one attempt settled, handed out and recorded, not yet taken; returns the walk.
-fn settled<'a>(tables: &Tables, made: &'a Made, run: &str) -> Walk<'a> {
-    let (mut walk, start) = begin(&made.thin, run, at(0));
-    at_once(tables.start(&shop(), &start)).unwrap().unwrap();
-    at_once(tables.step(&shop(), &walk.step()))
-        .unwrap()
-        .unwrap();
-    let hand_out = walk.handing(at(0));
-    at_once(tables.hand_out(&shop(), &hand_out))
-        .unwrap()
-        .unwrap();
-    let key = walk.attempt("refund").unwrap().key.clone();
-    let settlement = made.refunded.clone();
-    at_once(tables.record_settled(&shop(), &walk.run, &key, &settlement, at(1)))
-        .unwrap()
-        .unwrap();
-    walk.recorded(Occurrence::AttemptSettled { key, settlement }, at(1));
-    walk
-}
-
 /// Keeps the run `live` of the suite's own document in `tables`: started and stepped once, which opens two attempts and sets a timer, with its attempt at `refund` handed out and its settlement recorded; returns what the tables of the database at `path` hold of it.
-fn kept_live(path: &Path, tables: &Tables, made: &Made) -> Rows {
-    let (mut walk, start) = begin(&made.both, "live", at(0));
+fn kept_live(path: &Path, tables: &Tables, kit: &Kit) -> Rows {
+    let (mut walk, start) = begin(&kit.both, "live", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &walk.step()))
         .unwrap()
         .unwrap();
-    at_once(tables.hand_out(&shop(), &walk.handing(at(0))))
+    at_once(tables.hand_out(&shop(), &walk.handing(&kit.worker, at(0))))
         .unwrap()
         .unwrap();
     let key = walk.attempt("refund").unwrap().key.clone();
-    at_once(tables.record_settled(&shop(), &walk.run, &key, &made.refunded, at(1)))
+    at_once(tables.record_settled(&shop(), &walk.run, &key, &kit.refunded, at(1)))
         .unwrap()
         .unwrap();
     rows_of(path, "live")
@@ -106,10 +85,10 @@ fn kept_live(path: &Path, tables: &Tables, made: &Made) -> Rows {
 fn a_run_that_a_step_ends_and_one_that_a_write_ends_leave_the_same_rows() {
     let path = database("ended-by-both");
     let tables = Tables::new(connection(&path, PATIENT));
-    let made = made();
-    let mut a = settled(&tables, &made, "a");
-    let b = settled(&tables, &made, "b");
-    let live = kept_live(&path, &tables, &made);
+    let kit = kit();
+    let mut a = settled(&tables, &kit, "a");
+    let b = settled(&tables, &kit, "b");
+    let live = kept_live(&path, &tables, &kit);
 
     at_once(tables.step(&shop(), &a.step())).unwrap().unwrap();
     let ended = at_once(tables.write(&shop(), &b.run, &b.ending())).unwrap();
@@ -138,15 +117,15 @@ fn a_run_that_a_step_ends_and_one_that_a_write_ends_leave_the_same_rows() {
 fn a_write_that_ends_a_run_clears_its_waiting_attempt_and_its_timers() {
     let path = database("ended-by-a-write");
     let tables = Tables::new(connection(&path, PATIENT));
-    let made = made();
-    let (mut c, start) = begin(&made.thin, "c", at(0));
+    let kit = kit();
+    let (mut c, start) = begin(&kit.thin, "c", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &c.step())).unwrap().unwrap();
-    let (mut d, start) = begin(&made.two_waits, "d", at(0));
+    let (mut d, start) = begin(&kit.two_waits, "d", at(0));
     at_once(tables.start(&shop(), &start)).unwrap().unwrap();
     at_once(tables.step(&shop(), &d.step())).unwrap().unwrap();
     let before = rows_of(&path, "d").1;
-    let live = kept_live(&path, &tables, &made);
+    let live = kept_live(&path, &tables, &kit);
 
     for walk in [&c, &d] {
         let ended = at_once(tables.write(&shop(), &walk.run, &walk.ending()));
