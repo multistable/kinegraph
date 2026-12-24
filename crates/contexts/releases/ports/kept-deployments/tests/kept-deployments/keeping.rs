@@ -63,6 +63,8 @@ pub(crate) enum Fault {
     AfterUnknown,
     /// It answers the live revision of a workflow by the digest of the revision of it kept last.
     LiveOfLastKept,
+    /// It answers the live revision of a workflow by the digest of the revision of it kept first.
+    LiveOfFirstKept,
     /// It answers the live revision of a workflow by that of the first live workflow whose name begins with the one asked.
     LiveOfBeginning,
     /// It answers the live revision of a workflow by that of the first space, in the order of their names, in which the workflow has one.
@@ -309,6 +311,11 @@ impl KeptDeployments for Keeping {
             }
             if self.has(Fault::LiveOfLastKept) {
                 return (kept.revisions.iter().rev())
+                    .find(|revision| revision.workflow.as_str() == name)
+                    .map(|revision| revision.digest.clone());
+            }
+            if self.has(Fault::LiveOfFirstKept) {
+                return (kept.revisions.iter())
                     .find(|revision| revision.workflow.as_str() == name)
                     .map(|revision| revision.digest.clone());
             }
