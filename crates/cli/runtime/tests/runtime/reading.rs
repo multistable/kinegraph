@@ -20,14 +20,13 @@ fn run(line: &str) -> (String, Result<Value, String>) {
 
 /// A leaf's words become its arguments by their members' names: a value as the next word or after `=`, a switch as `true`, a list's items in their order, and positional words in the order of the template.
 ///
-/// Scenario: `serve` is given its two options, one of them with `=`; `runs start` its positional argument, a list twice, a switch and an option with a hyphen, and then its switch twice; `describe` is given a name of two words, and nothing; `check`, whose template writes a switch before its positional argument, is given both, and its positional argument alone; and a value that opens with `--` is given as the next word.
+/// Scenario: `serve` is given its two options, one of them with `=`; `runs start` its positional argument, a list twice, a switch and an option with a hyphen, and then its switch twice; `describe` is given a name of two words, and nothing; and `check`, whose template writes a switch before its positional argument, is given both, and its positional argument alone.
 ///
 /// Expected behavior:
 /// - `serve` runs with `config` and `listen` as they were written;
 /// - `runs start` runs with `workflow`, `label` as its two items, `wait` as `true` and `started_from` for `--started-from`, and, given `--wait` twice, with `wait` `true`;
 /// - `describe runs start` runs with `name` `runs start`, and `describe` alone with no argument;
-/// - `check --strict doc.json` runs with `strict` `true` and `document` `doc.json`, and `check doc.json` with `document` alone;
-/// - `serve --config --listen` runs with `config` `--listen`, the next word, whatever it holds.
+/// - `check --strict doc.json` runs with `strict` `true` and `document` `doc.json`, and `check doc.json` with `document` alone.
 #[test]
 fn a_leafs_words_become_its_arguments_by_name() {
     assert_eq!(
@@ -57,10 +56,6 @@ fn a_leafs_words_become_its_arguments_by_name() {
         Ok(json!({"strict": true, "document": "doc.json"}))
     );
     assert_eq!(run("check doc.json").1, Ok(json!({"document": "doc.json"})));
-    assert_eq!(
-        run("serve --config --listen").1,
-        Ok(json!({"config": "--listen"}))
-    );
 }
 
 /// `--human`, `--help` and `--verbose` stand before a leaf's path or after it, and `--help` is answered in place of the leaf, whatever its arguments are.
@@ -225,5 +220,37 @@ fn a_switch_given_a_value_is_refused_as_invalid_argument_wherever_it_stands() {
     assert_eq!(
         words("runs --human=1 --help").unwrap().asked(),
         &Asked::Listing(vec!["runs".to_owned()])
+    );
+}
+
+/// A word that opens with `--` is never an option's value: it is read as an option, and a value that opens with `--` is given after `=`.
+///
+/// Scenario: `serve`'s `--config` is followed by `--listen`, by `--help` and by `--bogus`; it is given `-`, a word of one hyphen, and `--listen` after `=`.
+///
+/// Expected behavior:
+/// - `serve --config --listen` holds `invalid_argument` of `--config`, whose `expected` says that a value which opens with `--` is given after `=`;
+/// - `serve --config --help` asks for the help of `serve`;
+/// - `serve --config --bogus` is refused as `unknown_option` of `--bogus`;
+/// - `serve --config -` runs with `config` `-`, and `serve --config=--listen` with `config` `--listen`.
+#[test]
+fn a_word_that_opens_with_two_hyphens_is_never_an_options_value() {
+    assert_eq!(
+        Value::Object(held("serve --config --listen").refusal().details()),
+        json!({"argument": "--config", "expected": "a value; one that opens with `--` is given after `=`"})
+    );
+    assert_eq!(
+        words("serve --config --help").unwrap().asked(),
+        &Asked::Help(vec!["serve".to_owned()])
+    );
+    let misread = words("serve --config --bogus").unwrap_err();
+    assert_eq!(misread.refusal().reason().name(), "unknown_option");
+    assert_eq!(
+        Value::Object(misread.refusal().details())["option"],
+        "--bogus"
+    );
+    assert_eq!(run("serve --config -").1, Ok(json!({"config": "-"})));
+    assert_eq!(
+        run("serve --config=--listen").1,
+        Ok(json!({"config": "--listen"}))
     );
 }

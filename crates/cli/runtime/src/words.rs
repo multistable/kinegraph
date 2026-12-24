@@ -3,7 +3,7 @@
 //!
 //! Written again from `src/line/mod.rs` and `src/line/options.rs` of the crate `munus-cli` of <https://github.com/multistable/munus> at 5788f814411d9ab7c18b1f502f3bcaed481468a1, as `ORIGIN.md` says.
 //!
-//! A word that opens with `--` is an option, and every other word is positional. The longest path of the tree that the first positional words spell names the leaf, and no search is longer than the tree's longest path. Before the path, and where no leaf is named, only `--human`, `--help`, `--verbose` and `--version` may stand, each a switch. After it, the words are the leaf's own: its options, by [`parameters`](crate::parameters)' rule, and its positional arguments in the order of its template, with `--human`, `--help` and `--verbose`, which every leaf takes. Positional words that, all of them, spell the first words of paths and no leaf ask for the listing of the leaves under them, and none for the listing of the first words.
+//! A word that opens with `--` is an option, and every other word is positional. The longest path of the tree that the first positional words spell names the leaf, and no search is longer than the tree's longest path. Before the path, and where no leaf is named, only `--human`, `--help`, `--verbose` and `--version` may stand, each a switch. After it, the words are the leaf's own: its options, by [`parameters`](crate::parameters)' rule, and its positional arguments in the order of its template, with `--human`, `--help` and `--verbose`, which every leaf takes. An option that takes a value takes the next word only where that word does not open with `--`, so a value that does is given after `=`. Positional words that, all of them, spell the first words of paths and no leaf ask for the listing of the leaves under them, and none for the listing of the first words.
 //!
 //! The words are refused for the first of these that holds: `invalid_word`, `unknown_leaf`, `unknown_option`. Then `--help` is answered, and nothing more is judged; then a leaf's arguments are judged, as `invalid_argument`, in the order of the words: a switch given a value, wherever it stands, an option given no value, or a second where it takes one, and a positional word that the leaf takes no argument for; and where every word fits, the first argument that the leaf needs and was not given, in the order of `required` in its `parameters`. A value is passed on as it is written, and its leaf judges it.
 
@@ -262,7 +262,7 @@ fn leaf_words(
         rest: None,
         misfit,
     };
-    let mut words = words.iter().copied();
+    let mut words = words.iter().copied().peekable();
     while let Some(word) = words.next() {
         if !is_option(word) {
             gathered.positional(word);
@@ -277,9 +277,13 @@ fn leaf_words(
         } else if let Some((_, option)) = options.iter().find(|(given, _)| given == name) {
             let value = match option.takes {
                 Takes::Nothing => inline.map_or(Ok(Value::Bool(true)), |_| Err(SWITCH)),
-                Takes::Value | Takes::List => (inline.or_else(|| words.next()))
-                    .map(|value| Value::String(value.to_owned()))
-                    .ok_or(VALUE),
+                Takes::Value | Takes::List => {
+                    match inline.or_else(|| words.next_if(|next| !is_option(next))) {
+                        Some(value) => Ok(Value::String(value.to_owned())),
+                        None if words.peek().is_some() => Err(DASHED),
+                        None => Err(VALUE),
+                    }
+                }
             };
             let added =
                 value.map(|value| add(&mut gathered.args, &option.member, option.takes, value));
@@ -371,6 +375,8 @@ impl<'g> Gathered<'g> {
 const SWITCH: &str = "no value, since it is a switch";
 /// What an option that is given no value is to be.
 const VALUE: &str = "a value: the word after it, or what follows `=`";
+/// What an option that is given no value is to be, where the word after it opens with `--`.
+const DASHED: &str = "a value; one that opens with `--` is given after `=`";
 /// What an option that takes one value, and is given twice, is to be.
 const ONCE: &str = "given once, since it takes one value";
 /// What a positional word that the leaf takes no argument for is to be.
