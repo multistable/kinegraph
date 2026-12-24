@@ -6,18 +6,18 @@
 use std::collections::BTreeMap;
 
 use access::Whoami;
-use deployed_spaces::{DeployedSpaces, Unavailable};
+use deployed_spaces::{DeployedSpaces, NotRead};
 use principals::{Principal, Spaces, Standing};
 
 /// Returns what `whoami` answers `principal`, asking `deployed` for the spaces in which something was deployed where the principal is in every space.
 ///
 /// # Errors
 ///
-/// [`Unavailable`] where the port does not answer.
+/// [`NotRead`], as the port answers it, where the port does not say the spaces.
 pub async fn whoami(
     principal: &Principal,
     deployed: &impl DeployedSpaces,
-) -> Result<Whoami, Unavailable> {
+) -> Result<Whoami, NotRead> {
     Ok(match principal.standing() {
         Standing::Development => Whoami::Development {
             deployed: deployed.spaces().await?,

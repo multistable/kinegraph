@@ -5,13 +5,13 @@ use std::collections::BTreeSet;
 use std::future::{Future, ready};
 
 use access::Space;
-use deployed_spaces::{DeployedSpaces, Unavailable};
+use deployed_spaces::{DeployedSpaces, NotRead};
 
 /// The adapter of a server that cannot deploy: nothing was deployed in any space.
 pub(crate) struct NothingDeployed;
 
 impl DeployedSpaces for NothingDeployed {
-    fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, Unavailable>> + Send {
+    fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, NotRead>> + Send {
         ready(Ok(BTreeSet::new()))
     }
 }

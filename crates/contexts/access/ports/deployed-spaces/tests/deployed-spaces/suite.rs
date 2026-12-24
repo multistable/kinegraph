@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite catches an adapter that names other spaces than those in which something was deployed, or that does not answer.
+//! The suite catches an adapter that names other spaces than those in which something was deployed, or that answers that they are not known.
 
 use std::collections::BTreeSet;
 
 use at_once::at_once;
-use kinegraph_deployed_spaces::{Broken, Unavailable, suite};
+use kinegraph_deployed_spaces::{Broken, NotRead, suite};
 
 use crate::answering::Answering;
 use crate::by_name::spaces;
@@ -32,15 +32,15 @@ fn an_adapter_that_names_what_was_deployed_passes() {
     );
 }
 
-/// An adapter that names a space more or a space fewer, or that does not answer, is caught.
+/// An adapter that names a space more or a space fewer, or that answers that the spaces are not known, is caught.
 ///
-/// Scenario: after deployments in `a` and `b`, the suite is run over an adapter that names `a`, `b` and `c`, one that names `a` alone, and one that answers that it is unavailable.
+/// Scenario: after deployments in `a` and `b`, the suite is run over an adapter that names `a`, `b` and `c`, one that names `a` alone, one that answers that it is unavailable, and one that answers that what it holds is unreadable.
 ///
 /// Expected behavior:
 /// - the first two break `Named`, with what they named and what was deployed;
-/// - the third breaks `Unavailable`.
+/// - the last two break `NotRead`, each with what it answered.
 #[test]
-fn an_adapter_that_names_other_spaces_or_does_not_answer_is_caught() {
+fn an_adapter_that_names_other_spaces_or_does_not_know_them_is_caught() {
     let deployed = spaces(&["a", "b"]).unwrap();
 
     for named in [spaces(&["a", "b", "c"]).unwrap(), spaces(&["a"]).unwrap()] {
@@ -52,8 +52,10 @@ fn an_adapter_that_names_other_spaces_or_does_not_answer_is_caught() {
             }))
         );
     }
-    assert_eq!(
-        at_once(suite(&Answering::new(Err(Unavailable)), &deployed)),
-        Some(Err(Broken::Unavailable))
-    );
+    for not_read in [NotRead::Unavailable, NotRead::Unreadable] {
+        assert_eq!(
+            at_once(suite(&Answering::new(Err(not_read)), &deployed)),
+            Some(Err(Broken::NotRead(not_read)))
+        );
+    }
 }
