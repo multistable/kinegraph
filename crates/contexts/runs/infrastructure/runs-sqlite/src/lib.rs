@@ -152,7 +152,7 @@ CREATE TABLE runs_timers (
 CREATE INDEX runs_timers_in_order ON runs_timers (at, key, space, run);
 ";
 
-/// runs' tables in one SQLite database, through one connection that the calls take in turn: the adapter of [`KeptRuns`].
+/// runs' tables in one SQLite database, through one connection that the calls take in turn: the adapter of [`KeptRuns`] and of [`KeptLiveRuns`].
 #[derive(Debug)]
 pub struct Tables {
     /// The connection to the database, which one call holds at a time.

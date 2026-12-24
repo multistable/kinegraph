@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The module of the local runner's own port: [`KeptLiveRuns`] over the tables of what a live run goes on from, `runs_occurrences`, `runs_progress`, `runs_attempts` and `runs_timers`, beside what the store's module keeps of every run. Every statement of those four tables is this module's; it reads and writes the store's tables through the store's functions over its own transaction, and the store calls [`cleared`] as a run ends.
 //!
-//! Each write of the port is one transaction that takes the write lock at its start (local §3, J1): it reads, through the store, the run's digest and ended mark; then this module's rows; then it writes the record through the store, made only from the number that the store holds; then its own rows; and, where the write ends the run, the store's end of it, which clears this module's rows. Each read of more than one statement is one transaction that reads one state of the database.
+//! Each write of the port is one transaction that takes the write lock at its start (local §3, J1). A step and a hand-out read, through the store, the run's digest and ended mark; then this module's rows; then they write the record through the store, made only from the number that the store holds; then their own rows; and, where a step ends the run, the store's end of it, which clears this module's rows. A recording of a settlement or of a firing writes no record: its statements, in their order, are the crate's head's, under "The calls". Each read of more than one statement is one transaction that reads one state of the database.
 
 mod instants;
 mod reading;
