@@ -541,12 +541,18 @@ jobs:
         id: reinstall
         run: |
           helm get values kinegraph --namespace kinegraph --output yaml > "$RUNNER_TEMP/values.yaml"
-          helm uninstall kinegraph --namespace kinegraph --wait
+          helm uninstall kinegraph --namespace kinegraph --wait --cascade foreground --timeout 90s
           kubectl get persistentvolumeclaim kinegraph --namespace kinegraph
+          kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --output json > "$RUNNER_TEMP/pods"
+          left=$(jq '.items | length' "$RUNNER_TEMP/pods")
+          if [ "$left" != 0 ]; then
+            echo "$left pods of the release were there once the uninstall had returned, and not 0"
+            exit 1
+          fi
           helm install kinegraph charts/kinegraph --namespace kinegraph --values "$RUNNER_TEMP/values.yaml" --wait --timeout 90s
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
           jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
-          helm uninstall kinegraph --namespace kinegraph --wait
+          helm uninstall kinegraph --namespace kinegraph --wait --cascade foreground --timeout 90s
           kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph --wait
       - name: Say what to read
         if: failure()
@@ -569,7 +575,7 @@ jobs:
           restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw (its type, the pod, its phase, and whether it is being deleted), or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
           upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw, or what `migrate` printed in the new pod.
           copy: Its last lines say how many pods of the release were there once the upgrade to 0 had stopped the server and `kubectl wait` had waited for its pod, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
-          reinstall: Its last lines say that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`, or what `migrate` printed after the install.
+          reinstall: Its last lines say that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`, or how many pods of the release were there once the uninstall had returned, or what `migrate` printed after the install.
           READ
       - name: Say what the cluster saw
         if: failure()

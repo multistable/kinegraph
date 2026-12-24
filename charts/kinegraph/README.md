@@ -26,9 +26,15 @@ kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph -
 
 Where `migrate` is refused, the pod does not start, and the line that it printed names the reason and the fix: `kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate` shows it.
 
-**One server.** The server has sole use of its store while it runs ([local runner](../../docs/spec/local.md) §1). So `replicas` is 1, and the schema takes no other number. An upgrade stops the pod before it starts the next one (the Deployment's strategy is `Recreate`), so a rollout never runs two servers on the file. A pod that is deleted by hand, or evicted, is replaced while it is still stopping, so for as long as a stop may take, the next pod can start beside it. The chart does not prevent that: to start the server again, use `kubectl rollout restart deployment kinegraph --namespace kinegraph`, which stops the pod first. While no pod runs, nothing is answered.
+**One server.** A store is one server's at a time ([local runner](../../docs/spec/local.md) §1), and the server takes no hold on its store that refuses a second. So the chart runs one: `replicas` is 1 while the server runs, and the schema takes no number above it. An upgrade stops the pod before it starts the next one (the Deployment's strategy is `Recreate`), so a rollout never runs two servers on the file. A pod that is deleted outside a rollout, by hand or as its node is drained, is replaced while it is still stopping, so for as long as a stop may take, the next pod can start beside it. Neither the chart nor the server prevents that: to start the server again, use `kubectl rollout restart deployment kinegraph --namespace kinegraph`, which stops the pod first. While no pod runs, nothing is answered.
 
-**The volume outlives the release.** `helm uninstall kinegraph --namespace kinegraph` leaves the claim `kinegraph`, and `helm install` of the same name finds the store on it. To remove the store, remove the claim:
+**The volume outlives the release.** An uninstall leaves the claim `kinegraph`, and `helm install` of the same name finds the store on it. Uninstall with:
+
+```sh
+helm uninstall kinegraph --namespace kinegraph --wait --cascade foreground --timeout 90s
+```
+
+It returns once the pod is gone: without `--cascade foreground`, Helm deletes in the background, and returns while the server still stops. Install the same name again only once that line has returned, so that the next server does not start beside the one that stops. To remove the store, remove the claim:
 
 ```sh
 kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph
@@ -102,4 +108,4 @@ In CI, the job `cluster` installs the chart in a new cluster, whose namespace re
 2. the server started again by a rollout: `ci/rollout.jq` holds, of every pod that Kubernetes reported while it ran, that two that could run a server were never there at once: a pod counts from its first event until it is deleted or each of its containers has ended, and one that is being deleted and still runs counts; the new pod is held to `ci/pod.jq` once more, and `migrate` found the version that the first start left;
 3. an upgrade with another list of credentials, which starts a new pod: `ci/rollout.jq` holds the same of it, and `migrate` found the same version;
 4. the three lines of "Before an upgrade, copy the store", with another list of credentials in place of another image: after the first, no pod of the release is there; the last starts a pod that `ci/pod.jq` passes, and its `migrate` found the same version;
-5. an uninstall: the claim is still there; an install of the same name: `migrate` found the same version. The job then removes the claim.
+5. an uninstall: the claim is still there, and no pod of the release; an install of the same name: `migrate` found the same version. The job then removes the claim.
