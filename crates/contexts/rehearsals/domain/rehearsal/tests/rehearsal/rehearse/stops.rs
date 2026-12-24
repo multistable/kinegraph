@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a rehearsal stops (scenario §1, §4, §6): a run that ends on the held clock, with the space and the event that it starts with, a start that is refused, the difference of `status`, and what this build does not carry out.
+//! How a rehearsal stops (scenario §1, §4, §6): a run that ends on the held clock, with the space and the event that it starts with, a start that is refused, the difference of `status`, what this build does not carry out, and how the record that it stops with is numbered.
 
 use kinegraph_rehearsal::{NotRehearsed, Uncarried, rehearse};
 use kinegraph_rehearsals::{Difference, Rehearsed};
@@ -82,6 +82,58 @@ fn a_run_that_ends_is_rehearsed_to_its_end_on_the_held_clock() {
             ])
         );
     }
+}
+
+/// A rehearsed record is numbered as a runner that keeps its runs numbers it: the start writes the record numbered 1, and the run's first step the one numbered 2 (record §1, scenario §6).
+///
+/// Scenario: `thin` is rehearsed with 5 cents, so the run waits 30 days and then completes.
+///
+/// Expected behavior:
+/// - the record is numbered 3, after the start's write and two steps;
+/// - the run's own fields, `pause` and `pause`'s token, which the timer's step changed or added, are changed at 3; `start`, `shape`, `route` and `refund`, which the switch skipped, and the tokens of the first three, at 2, by the run's first step.
+#[test]
+fn a_rehearsed_record_is_numbered_from_the_start_s_write() {
+    let rehearsed = rehearse(&fitted("small")).unwrap();
+    let Rehearsed::Ended {
+        scenario: _,
+        record,
+        differences: _,
+    } = &rehearsed
+    else {
+        panic!("{rehearsed:?}");
+    };
+    let mut changed = vec![("run".to_owned(), record.run.changed.get())];
+    changed.extend(
+        (record.firings.iter()).map(|firing| (firing.node.0.clone(), firing.changed.get())),
+    );
+    changed.extend((record.tokens.iter()).map(|token| {
+        (
+            format!("{} {}", token.node.0, token.port.0),
+            token.changed.get(),
+        )
+    }));
+    let at = |pairs: &[(&str, u64)]| {
+        (pairs.iter())
+            .map(|(part, number)| ((*part).to_owned(), *number))
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(record.number.get(), 3);
+    assert_eq!(
+        changed,
+        at(&[
+            ("run", 3),
+            ("pause", 3),
+            ("refund", 2),
+            ("route", 2),
+            ("shape", 2),
+            ("start", 2),
+            ("start main", 2),
+            ("shape main", 2),
+            ("route small", 2),
+            ("pause main", 3),
+        ]),
+    );
 }
 
 /// The run's space and its event are the scenario's, or, where it leaves each out, `rehearsal` and the empty object (scenario §1).
