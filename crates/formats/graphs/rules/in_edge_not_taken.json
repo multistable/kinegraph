@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"again\", \"kind\": \"on_start@1\"}], \"edges\": [{\"from\": \"start\", \"to\": \"again\"}]}"
+  },
+  "found": [
+    {
+      "rule": "in_edge_not_taken",
+      "of": "document",
+      "at": "/edges/0/to"
+    }
+  ]
+}

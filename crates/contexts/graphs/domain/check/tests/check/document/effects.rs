@@ -4,11 +4,13 @@
 //! `timeout_seconds`, its configuration against `config`, what this build does not check of it,
 //! and the manifests that a graph holds.
 
-use graphs::{Join, Name};
+use graphs::{Join, Name, Rule};
 use kinegraph_check::{LockFile, Shape};
 use serde_json::{Map, Value, json};
 
-use crate::document::{NO_EXPRESSION, changed, checked, checked_beside, document, form, found};
+use crate::document::{
+    Found, NO_EXPRESSION, changed, checked, checked_beside, document, form, found,
+};
 use crate::lock::{lock_file, pick, projects, refund};
 use crate::reads::SECRET_POSITION;
 
@@ -52,13 +54,13 @@ fn refunds() -> Value {
 
 /// Returns the findings that refuse the [`refunds`] document, with `value` at `at`, or with
 /// nothing there where `value` is none, beside the lock file of the page's effect and process.
-fn refused_with(at: &str, value: Option<Value>) -> Vec<(String, String)> {
+fn refused_with(at: &str, value: Option<Value>) -> Vec<Found> {
     checked_beside(&changed(refunds(), at, value), &lock()).unwrap_err()
 }
 
 /// Returns the findings that refuse the [`refunds`] document whose refund is a node of `kind`
 /// configured with `with`, beside `lock_file`; none where it is checked.
-fn configured(kind: &str, with: &Value, lock_file: &LockFile) -> Vec<(String, String)> {
+fn configured(kind: &str, with: &Value, lock_file: &LockFile) -> Vec<Found> {
     let node = json!({"id": "done", "kind": kind, "join": "any_success", "with": with});
     let document = changed(refunds(), "/nodes/4", Some(node));
     checked_beside(&document, lock_file)
@@ -118,15 +120,13 @@ fn a_kind_whose_manifest_the_lock_file_does_not_hold_is_refused() {
              namespace: add the manifest that the kind's code gives to the lock file."
         )
     };
+    let no_manifest = |kind: &str| [found("/nodes/4/kind", Rule::NoManifest, &message(kind))];
     let none = checked_beside(&refunds(), &LockFile::empty()).unwrap_err();
-    assert_eq!(none, [found("/nodes/4/kind", &message("shop.refund@1"))]);
+    assert_eq!(none, no_manifest("shop.refund@1"));
     let second = refused_with("/nodes/4/kind", Some(json!("shop.refund@2")));
-    assert_eq!(second, [found("/nodes/4/kind", &message("shop.refund@2"))]);
+    assert_eq!(second, no_manifest("shop.refund@2"));
     let hold = refused_with("/nodes/4/kind", Some(json!("shop.hold@v2.1-beta_1")));
-    assert_eq!(
-        hold,
-        [found("/nodes/4/kind", &message("shop.hold@v2.1-beta_1"))]
-    );
+    assert_eq!(hold, no_manifest("shop.hold@v2.1-beta_1"));
 }
 
 /// A node of a kind whose manifest is a process's or a trigger's is refused as not checked.
@@ -140,14 +140,14 @@ fn a_kind_whose_manifest_the_lock_file_does_not_hold_is_refused() {
 fn a_node_of_a_process_or_a_trigger_is_refused_as_not_checked() {
     let process = refused_with("/nodes/4/kind", Some(json!("shop.pick@1")));
     let says = "This build does not check \"shop.pick@1\".";
-    assert_eq!(process, [found("/nodes/4/kind", says)]);
+    assert_eq!(process, [found("/nodes/4/kind", Rule::NotChecked, says)]);
     let trigger = json!({"shape": "trigger", "kind": "shop.on_order", "version": "1"});
     let lock_file = projects::lock_file(&[refund(), pick(), trigger]);
     let document = changed(refunds(), "/nodes/4/kind", Some(json!("shop.on_order@1")));
     let says = "This build does not check \"shop.on_order@1\".";
     assert_eq!(
         checked_beside(&document, &lock_file).unwrap_err(),
-        [found("/nodes/4/kind", says)]
+        [found("/nodes/4/kind", Rule::NotChecked, says)]
     );
 }
 
@@ -171,19 +171,23 @@ fn an_effect_s_node_takes_retry_and_timeout_seconds_each_of_its_form() {
         [
             found(
                 "/nodes/4/retry/attempts",
+                Rule::OutOfBounds,
                 "\"attempts\" is a whole number from 1 to 4,294,967,295, and this value is not \
                  one."
             ),
             found(
                 "/nodes/4/retry/exhausted",
+                Rule::NotOneOf,
                 "\"exhausted\" is one of fail, hold, and this value is none of them."
             ),
             found(
                 "/nodes/4/retry/x",
+                Rule::FieldNotTaken,
                 "The field \"retry\" takes no field \"x\"."
             ),
             found(
                 "/nodes/4/timeout_seconds",
+                Rule::OutOfBounds,
                 "\"timeout_seconds\" is a whole number of seconds from 1 to 4,294,967,295, and \
                  this value is not one."
             ),
@@ -233,19 +237,19 @@ fn what_an_effect_s_node_or_manifest_states_that_is_not_checked_is_refused() {
         );
         assert_eq!(
             checked_beside(&refunds(), &projects::lock_file(&[manifest])).unwrap_err(),
-            [found("/nodes/4/kind", &says)]
+            [found("/nodes/4/kind", Rule::NotChecked, &says)]
         );
     }
     let at = "/nodes/4/retry/non_retryable_error_types";
     let says = "This build does not check \"non_retryable_error_types\".";
     assert_eq!(
         refused_with(at, Some(json!(["shop.busy"]))),
-        [found(at, says)]
+        [found(at, Rule::NotChecked, says)]
     );
     let says = "This build does not check \"connection\".";
     assert_eq!(
         refused_with("/nodes/4/connection", Some(json!("shop"))),
-        [found("/nodes/4/connection", says)]
+        [found("/nodes/4/connection", Rule::NotChecked, says)]
     );
 }
 
@@ -265,18 +269,28 @@ fn an_effect_s_configuration_holds_the_fields_that_config_declares() {
     let named = "The configuration of a node of this kind";
     let extra = refused_with("/nodes/4/with/x", Some(json!(1)));
     let takes = format!("{named} takes no field \"x\".");
-    assert_eq!(extra, [found("/nodes/4/with/x", &takes)]);
+    assert_eq!(
+        extra,
+        [found("/nodes/4/with/x", Rule::FieldNotTaken, &takes)]
+    );
     let left = refused_with("/nodes/4/with/cents", None);
     let states = |field: &str| format!("{named} states \"{field}\", and this one does not.");
-    assert_eq!(left, [found("/nodes/4/with", &states("cents"))]);
+    assert_eq!(
+        left,
+        [found(
+            "/nodes/4/with",
+            Rule::FieldNotStated,
+            &states("cents")
+        )]
+    );
     let list = refused_with("/nodes/4/with", Some(json!([])));
     let object = format!("{named} is an object, and this value is not one.");
-    assert_eq!(list, [found("/nodes/4/with", &object)]);
+    assert_eq!(list, [found("/nodes/4/with", Rule::WrongForm, &object)]);
     assert_eq!(
         refused_with("/nodes/4/with", None),
         [
-            found("/nodes/4", &states("cents")),
-            found("/nodes/4", &states("order_id"))
+            found("/nodes/4", Rule::FieldNotStated, &states("cents")),
+            found("/nodes/4", Rule::FieldNotStated, &states("order_id"))
         ]
     );
 }
@@ -322,14 +336,10 @@ fn each_field_holds_a_form_that_its_position_takes() {
         configured("shop.refund@1", &with, &lock)
     };
     let at = |field: &str| format!("/nodes/4/with/{field}");
-    assert_eq!(
-        refund("note", &json!("hi")),
-        [found(&at("note"), &not("\"template\""))]
-    );
-    assert_eq!(
-        refund("note", &expression),
-        [found(&at("note"), &not("\"template\""))]
-    );
+    let untaken = |field: &str| [found(&at(field), Rule::ExpressionNotTaken, none)];
+    let unchecked = [found(&at("note"), Rule::NotChecked, &not("\"template\""))];
+    assert_eq!(refund("note", &json!("hi")), unchecked);
+    assert_eq!(refund("note", &expression), unchecked);
     assert_eq!(refund("order_id", &json!("o1")), []);
     for value in [
         json!({"$expr": 5}),
@@ -337,7 +347,11 @@ fn each_field_holds_a_form_that_its_position_takes() {
         json!({"$expr": "input.cents > 1", "lang": "cel"}),
     ] {
         let refused = refund("order_id", &value);
-        assert_eq!(refused, [found(&at("order_id"), NO_EXPRESSION)], "{value}");
+        assert_eq!(
+            refused,
+            [found(&at("order_id"), Rule::WrongForm, NO_EXPRESSION)],
+            "{value}"
+        );
     }
     let config = json!({
         "type": "object",
@@ -361,22 +375,22 @@ fn each_field_holds_a_form_that_its_position_takes() {
     ]);
     let label =
         |field: &str, value: &Value| configured("shop.label@1", &json!({field: value}), &labels);
-    assert_eq!(label("size", &expression), [found(&at("size"), none)]);
+    assert_eq!(label("size", &expression), untaken("size"));
     assert_eq!(label("size", &json!(3)), []);
     let refused = label("size", &json!({"$expr": 5}));
-    assert_eq!(refused, [found(&at("size"), NO_EXPRESSION)]);
+    assert_eq!(
+        refused,
+        [found(&at("size"), Rule::WrongForm, NO_EXPRESSION)]
+    );
     assert_eq!(label("data_schema", &json!({"type": "string"})), []);
     assert_eq!(
         label("data_schema", &json!(3)),
-        [found(&at("data_schema"), schema)]
+        [found(&at("data_schema"), Rule::WrongForm, schema)]
     );
-    assert_eq!(
-        label("data_schema", &expression),
-        [found(&at("data_schema"), none)]
-    );
+    assert_eq!(label("data_schema", &expression), untaken("data_schema"));
     assert_eq!(
         label("address", &json!("x")),
-        [found(&at("address"), SECRET_POSITION)]
+        [found(&at("address"), Rule::WrongForm, SECRET_POSITION)]
     );
     assert_eq!(
         configured("shop.tag@1", &json!({"tag": expression}), &labels),
@@ -405,7 +419,7 @@ fn an_edge_leaves_the_port_error_only_of_a_node_that_says_on_error_continue() {
                 says so has an edge on its port \"error\".";
     assert_eq!(
         checked_beside(&document, &lock()).unwrap_err(),
-        [found("/edges/5/port", says)]
+        [found("/edges/5/port", Rule::ErrorEdgeWithoutContinue, says)]
     );
     let fails = changed(
         document.clone(),
@@ -414,7 +428,7 @@ fn an_edge_leaves_the_port_error_only_of_a_node_that_says_on_error_continue() {
     );
     assert_eq!(
         checked_beside(&fails, &lock()).unwrap_err(),
-        [found("/edges/5/port", says)]
+        [found("/edges/5/port", Rule::ErrorEdgeWithoutContinue, says)]
     );
     let continues = changed(
         document.clone(),
@@ -426,7 +440,7 @@ fn an_edge_leaves_the_port_error_only_of_a_node_that_says_on_error_continue() {
     let says = "\"on_error\" is one of fail_run, continue, and this value is none of them.";
     assert_eq!(
         checked_beside(&neither, &lock()).unwrap_err(),
-        [found("/nodes/4/on_error", says)]
+        [found("/nodes/4/on_error", Rule::NotOneOf, says)]
     );
 }
 

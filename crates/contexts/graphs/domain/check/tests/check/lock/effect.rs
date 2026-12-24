@@ -3,6 +3,7 @@
 //! its fields and their forms, none of a process's, `main` alone, its failures, `retry`,
 //! `timeout_seconds` and `connection`, and examples of literals.
 
+use graphs::Rule;
 use serde_json::json;
 
 use super::{checked, lock_file, refused, refused_with, taken_with};
@@ -23,20 +24,34 @@ fn an_effect_s_manifest_takes_its_fields_and_states_the_required_ones() {
     let message = "The manifest of an effect takes no field \"x\".";
     assert_eq!(
         refused_with("/kinds/0/x", Some(json!(1))),
-        [found("/kinds/0/x", message)]
+        [found("/kinds/0/x", Rule::FieldNotTaken, message)]
     );
     let message = "This format is at version 1, and the manifest states another.";
     let version = refused_with("/kinds/0/manifest", Some(json!(2)));
-    assert_eq!(version, [found("/kinds/0/manifest", message)]);
+    assert_eq!(
+        version,
+        [found(
+            "/kinds/0/manifest",
+            Rule::WrongFormatVersion,
+            message
+        )]
+    );
     assert!(taken_with("/kinds/0/manifest", Some(json!(1.0))));
     let message = "This field holds text, and this value is not text.";
     let description = refused_with("/kinds/0/description", Some(json!(7)));
-    assert_eq!(description, [found("/kinds/0/description", message)]);
+    assert_eq!(
+        description,
+        [found("/kinds/0/description", Rule::WrongForm, message)]
+    );
     for field in ["manifest", "description", "config", "ports"] {
         let message =
             format!("The manifest of an effect states \"{field}\", and this one does not.");
         let refused = refused_with(&format!("/kinds/0/{field}"), None);
-        assert_eq!(refused, [found("/kinds/0", &message)], "{field}");
+        assert_eq!(
+            refused,
+            [found("/kinds/0", Rule::FieldNotStated, &message)],
+            "{field}"
+        );
     }
 }
 
@@ -62,7 +77,7 @@ fn an_effect_holds_none_of_the_fields_of_a_process() {
         let message = format!("An effect holds no \"{field}\", which {who}.");
         assert_eq!(
             refused_with(&at, Some(json!({}))),
-            [found(&at, &message)],
+            [found(&at, Rule::FieldNotTaken, &message)],
             "{field}"
         );
     }
@@ -83,14 +98,20 @@ fn an_effect_states_main_alone_with_its_schema() {
     let at = "/kinds/0/ports";
     let message = "An effect's \"ports\" is an object of its ports by name, and this value is not \
                    one.";
-    assert_eq!(refused_with(at, Some(json!([]))), [found(at, message)]);
+    assert_eq!(
+        refused_with(at, Some(json!([]))),
+        [found(at, Rule::WrongForm, message)]
+    );
     let schema = json!({"schema": {"type": "object"}});
     let reply = refused_with(at, Some(json!({"reply": schema})));
     let another = "An effect states one port, \"main\", and this is another.";
     let left_out = "An effect states the port \"main\", and these ports do not.";
     assert_eq!(
         reply,
-        [found(at, left_out), found("/kinds/0/ports/reply", another)]
+        [
+            found(at, Rule::FieldNotStated, left_out),
+            found("/kinds/0/ports/reply", Rule::FieldNotTaken, another)
+        ]
     );
     let given = json!({"main": schema, "error": schema, "failed": schema});
     let message = |name: &str| {
@@ -99,8 +120,16 @@ fn an_effect_states_main_alone_with_its_schema() {
     assert_eq!(
         refused_with(at, Some(given)),
         [
-            found("/kinds/0/ports/error", &message("error")),
-            found("/kinds/0/ports/failed", &message("failed")),
+            found(
+                "/kinds/0/ports/error",
+                Rule::PortReserved,
+                &message("error")
+            ),
+            found(
+                "/kinds/0/ports/failed",
+                Rule::PortReserved,
+                &message("failed")
+            ),
         ]
     );
     let main = json!({"main": {"schema": {"type": "object"}, "closes": true, "cap": 2}});
@@ -109,19 +138,36 @@ fn an_effect_states_main_alone_with_its_schema() {
     assert_eq!(
         refused_with(at, Some(main)),
         [
-            found("/kinds/0/ports/main/closes", &message("closes")),
-            found("/kinds/0/ports/main/cap", &message("cap")),
+            found(
+                "/kinds/0/ports/main/closes",
+                Rule::FieldNotTaken,
+                &message("closes")
+            ),
+            found(
+                "/kinds/0/ports/main/cap",
+                Rule::FieldNotTaken,
+                &message("cap")
+            ),
         ]
     );
     let message = "A port of an effect takes no field \"x\".";
     let other = refused_with("/kinds/0/ports/main/x", Some(json!(1)));
-    assert_eq!(other, [found("/kinds/0/ports/main/x", message)]);
+    assert_eq!(
+        other,
+        [found("/kinds/0/ports/main/x", Rule::FieldNotTaken, message)]
+    );
     let message = "A port of an effect states \"schema\", and this one does not.";
     let no_schema = refused_with("/kinds/0/ports/main/schema", None);
-    assert_eq!(no_schema, [found("/kinds/0/ports/main", message)]);
+    assert_eq!(
+        no_schema,
+        [found("/kinds/0/ports/main", Rule::FieldNotStated, message)]
+    );
     let message = "A port of an effect is an object, and this value is not one.";
     let listed = refused_with("/kinds/0/ports/main", Some(json!([])));
-    assert_eq!(listed, [found("/kinds/0/ports/main", message)]);
+    assert_eq!(
+        listed,
+        [found("/kinds/0/ports/main", Rule::WrongForm, message)]
+    );
 }
 
 /// A kind's failures are its own code's alone: an error type that the engine makes is refused
@@ -144,12 +190,15 @@ fn an_error_type_that_the_engine_makes_is_refused_among_a_kind_s_failures() {
     let at = "/kinds/0/failures/attempt.crashed";
     assert_eq!(
         refused_with(at, Some(failure.clone())),
-        [found(at, message)]
+        [found(at, Rule::ErrorTypeNotOwn, message)]
     );
     let failures = json!({"attempt.crashed": failure, "attempt.stuck": failure});
     let lock_file = changed(lock_file(), "/kinds/0/kind", Some(json!("attempt.refund")));
     let lock_file = changed(lock_file, "/kinds/0/failures", Some(failures));
-    assert_eq!(refused(&lock_file), [found(at, message)]);
+    assert_eq!(
+        refused(&lock_file),
+        [found(at, Rule::ErrorTypeNotOwn, message)]
+    );
 }
 
 /// Each failure is named by an error type that opens with the kind's namespace, and states its
@@ -170,7 +219,10 @@ fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
     let at = "/kinds/0/failures";
     let message = "\"failures\" is an object of failures by their error types, and this value is \
                    not one.";
-    assert_eq!(refused_with(at, Some(json!([]))), [found(at, message)]);
+    assert_eq!(
+        refused_with(at, Some(json!([]))),
+        [found(at, Rule::WrongForm, message)]
+    );
     let failure = json!({"description": "Closed."});
     let not_a_type = "This is not an error type, which is two or more parts joined by dots, each \
                       a lower-case letter and then lower-case letters, digits and `_`.";
@@ -178,7 +230,7 @@ fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
         let at = format!("/kinds/0/failures/{name}");
         assert_eq!(
             refused_with(&at, Some(failure.clone())),
-            [found(&at, not_a_type)]
+            [found(&at, Rule::NotAName, not_a_type)]
         );
     }
     let at = "/kinds/0/failures/billing.busy";
@@ -186,7 +238,7 @@ fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
         "A kind's own error type opens with its namespace, \"shop\", and this one does not.";
     assert_eq!(
         refused_with(at, Some(failure.clone())),
-        [found(at, message)]
+        [found(at, Rule::ErrorTypeNotOwn, message)]
     );
     let regional = changed(lock_file(), "/kinds/0/kind", Some(json!("shop.eu.refund")));
     let named = |name: &str| {
@@ -196,29 +248,32 @@ fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
     };
     assert!(checked(&named("shop.busy")).is_ok());
     let at = "/kinds/0/failures/eu.busy";
-    assert_eq!(refused(&named("eu.busy")), [found(at, message)]);
+    assert_eq!(
+        refused(&named("eu.busy")),
+        [found(at, Rule::ErrorTypeNotOwn, message)]
+    );
     let at = "/kinds/0/failures/shop.busy";
     let message = "A failure takes no field \"x\".";
     assert_eq!(
         refused_with(&format!("{at}/x"), Some(json!(1))),
-        [found(&format!("{at}/x"), message)]
+        [found(&format!("{at}/x"), Rule::FieldNotTaken, message)]
     );
     let message = "A failure states \"description\", and this one does not.";
     assert_eq!(
         refused_with(&format!("{at}/description"), None),
-        [found(at, message)]
+        [found(at, Rule::FieldNotStated, message)]
     );
     let description = format!("{at}/description");
     let message = "This field holds text, and this value is not text.";
     assert_eq!(
         refused_with(&description, Some(json!(7))),
-        [found(&description, message)]
+        [found(&description, Rule::WrongForm, message)]
     );
     let details = format!("{at}/details");
     let message = "An error's details are an object, and this schema's \"type\" does not say \
                    \"object\".";
     let text = refused_with(&details, Some(json!({"type": "string"})));
-    assert_eq!(text, [found(&details, message)]);
+    assert_eq!(text, [found(&details, Rule::SchemaNotTaken, message)]);
     assert!(taken_with(&details, Some(json!({"type": "object"}))));
 }
 
@@ -238,54 +293,62 @@ fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
 ///   taken.
 #[test]
 fn retry_and_timeout_seconds_hold_their_forms() {
+    let (out, form) = (Rule::OutOfBounds, Rule::WrongForm);
     let at = "/kinds/0/retry";
     let message = "The field \"retry\" takes no field \"x\".";
     assert_eq!(
         refused_with(&format!("{at}/x"), Some(json!(1))),
-        [found(&format!("{at}/x"), message)]
+        [found(&format!("{at}/x"), Rule::FieldNotTaken, message)]
     );
     let (count, hold) = (
         "a whole number from 1 to 4,294,967,295",
         "a whole number of seconds from 60 to 2,592,000",
     );
     let wrong = [
-        ("attempts", json!(0), count),
-        ("attempts", json!(1.5), count),
-        ("attempts", json!(4_294_967_296_u64), count),
-        ("first_seconds", json!(-1), "a number of 0 or more"),
-        ("factor", json!(0.5), "a number of 1 or more"),
-        ("hold_seconds", json!(59), hold),
-        ("hold_seconds", json!(2_592_001), hold),
-        ("hold_seconds", json!(60.5), hold),
+        ("attempts", json!(0), out, count),
+        ("attempts", json!(1.5), form, count),
+        ("attempts", json!(4_294_967_296_u64), out, count),
+        ("first_seconds", json!(-1), out, "a number of 0 or more"),
+        ("factor", json!(0.5), out, "a number of 1 or more"),
+        ("hold_seconds", json!(59), out, hold),
+        ("hold_seconds", json!(2_592_001), out, hold),
+        ("hold_seconds", json!(60.5), form, hold),
     ];
-    for (field, value, form) in wrong {
+    for (field, value, rule, form) in wrong {
         let at = format!("{at}/{field}");
         let message = format!("\"{field}\" is {form}, and this value is not one.");
         assert_eq!(
             refused_with(&at, Some(value.clone())),
-            [found(&at, &message)],
+            [found(&at, rule, &message)],
             "{field} {value}"
         );
     }
     let message = "\"exhausted\" is one of fail, hold, and this value is none of them.";
     let exhausted = refused_with(&format!("{at}/exhausted"), Some(json!("stop")));
-    assert_eq!(exhausted, [found(&format!("{at}/exhausted"), message)]);
+    assert_eq!(
+        exhausted,
+        [found(&format!("{at}/exhausted"), Rule::NotOneOf, message)]
+    );
     let types = format!("{at}/non_retryable_error_types");
     let message = "This field holds a list, and this value is not one.";
     assert_eq!(
         refused_with(&types, Some(json!("shop.busy"))),
-        [found(&types, message)]
+        [found(&types, form, message)]
     );
     let message = "This field holds text, and this value is not text.";
     let number = refused_with(&types, Some(json!(["shop.busy", 7])));
-    assert_eq!(number, [found(&format!("{types}/1"), message)]);
+    assert_eq!(number, [found(&format!("{types}/1"), form, message)]);
     let timeout = "/kinds/0/timeout_seconds";
     let message = "\"timeout_seconds\" is a whole number of seconds from 1 to 4,294,967,295, and \
                    this value is not one.";
-    for value in [json!(0), json!(1.5), json!(4_294_967_296_u64)] {
+    for (value, rule) in [
+        (json!(0), out),
+        (json!(1.5), form),
+        (json!(4_294_967_296_u64), out),
+    ] {
         assert_eq!(
             refused_with(timeout, Some(value)),
-            [found(timeout, message)]
+            [found(timeout, rule, message)]
         );
     }
     let bounds = json!({
@@ -315,7 +378,7 @@ fn connection_is_required_or_optional() {
     let message = "\"connection\" is one of required, optional, and this value is none of them.";
     assert_eq!(
         refused_with(at, Some(json!("always"))),
-        [found(at, message)]
+        [found(at, Rule::NotOneOf, message)]
     );
     for value in ["optional", "required"] {
         assert!(taken_with(at, Some(json!(value))), "{value}");
@@ -339,51 +402,72 @@ fn connection_is_required_or_optional() {
 ///   that it is not text.
 #[test]
 fn an_example_holds_literals_a_port_by_its_name_and_what_the_port_gave() {
+    let expression_not_taken =
+        |at: &str, message: &str| found(at, Rule::ExpressionNotTaken, message);
     let message = "This field holds a list, and this value is not one.";
     let examples = refused_with("/kinds/0/examples", Some(json!({})));
-    assert_eq!(examples, [found("/kinds/0/examples", message)]);
+    assert_eq!(
+        examples,
+        [found("/kinds/0/examples", Rule::WrongForm, message)]
+    );
     let at = "/kinds/0/examples/0";
     let message = "An example takes no field \"x\".";
     assert_eq!(
         refused_with(&format!("{at}/x"), Some(json!(1))),
-        [found(&format!("{at}/x"), message)]
+        [found(&format!("{at}/x"), Rule::FieldNotTaken, message)]
     );
     let with = format!("{at}/with");
     let message = "An example's \"with\" is an object, and this value is not one.";
     assert_eq!(
         refused_with(&with, Some(json!([]))),
-        [found(&with, message)]
+        [found(&with, Rule::WrongForm, message)]
     );
     let message = "An example's configuration holds literals alone, and this object is written as \
                    an expression is.";
     let expression = json!({"order_id": [{"$expr": "input.order_id"}], "cents": 500});
     let refused = refused_with(&with, Some(expression));
-    assert_eq!(refused, [found(&format!("{with}/order_id/0"), message)]);
+    assert_eq!(
+        refused,
+        [expression_not_taken(&format!("{with}/order_id/0"), message)]
+    );
     let three = json!({
         "order_id": {"a": {"$expr": "input.a"}},
         "cents": [{"$expr": "input.b"}, {"$expr": "input.c"}]
     });
     let expected = [
-        found(&format!("{with}/order_id/a"), message),
-        found(&format!("{with}/cents/0"), message),
-        found(&format!("{with}/cents/1"), message),
+        expression_not_taken(&format!("{with}/order_id/a"), message),
+        expression_not_taken(&format!("{with}/cents/0"), message),
+        expression_not_taken(&format!("{with}/cents/1"), message),
     ];
     assert_eq!(refused_with(&with, Some(three)), expected);
     let message = "An expression is an object with the one key \"$expr\", whose value is text, \
                    and this object, which holds \"$expr\", is not one.";
     let object = json!({"order_id": {"$expr": 5}, "cents": 500});
     let refused = refused_with(&with, Some(object));
-    assert_eq!(refused, [found(&format!("{with}/order_id"), message)]);
+    assert_eq!(
+        refused,
+        [found(&format!("{with}/order_id"), Rule::WrongForm, message)]
+    );
     let message = "This is not a name, which is one or more of letters, digits, `_` and `-`.";
     let port = refused_with(&format!("{at}/port"), Some(json!("no port")));
-    assert_eq!(port, [found(&format!("{at}/port"), message)]);
+    assert_eq!(
+        port,
+        [found(&format!("{at}/port"), Rule::NotAName, message)]
+    );
     for field in ["with", "port", "output"] {
         let message = format!("An example states \"{field}\", and this one does not.");
         let refused = refused_with(&format!("{at}/{field}"), None);
-        assert_eq!(refused, [found(at, &message)], "{field}");
+        assert_eq!(
+            refused,
+            [found(at, Rule::FieldNotStated, &message)],
+            "{field}"
+        );
     }
     let object = json!({"order_id": "o1", "cents": 500, "note": {"expr": "input"}});
     let message = "The kind's \"config\" takes text here, and this value is an object.";
     let refused = refused_with(&with, Some(object));
-    assert_eq!(refused, [found(&format!("{with}/note"), message)]);
+    assert_eq!(
+        refused,
+        [found(&format!("{with}/note"), Rule::DoesNotPass, message)]
+    );
 }

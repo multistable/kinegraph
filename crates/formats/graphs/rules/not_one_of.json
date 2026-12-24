@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"next\", \"kind\": \"transform@1\", \"join\": \"some\", \"with\": {\"value\": 1}}], \"edges\": [{\"from\": \"start\", \"to\": \"next\"}]}"
+  },
+  "found": [
+    {
+      "rule": "not_one_of",
+      "of": "document",
+      "at": "/nodes/1/join"
+    }
+  ]
+}

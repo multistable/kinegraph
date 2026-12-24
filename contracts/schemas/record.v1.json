@@ -84,18 +84,15 @@
         "open",
         "changed"
       ],
-      "oneOf": [
+      "description": "The run's own fields (record §2.1): one part of its record.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
             "status": {
               "type": "string",
               "const": "pending"
-            },
-            "output": false,
-            "ended_at": false,
-            "error": false,
-            "edition": false
+            }
           },
           "required": [
             "status"
@@ -108,10 +105,7 @@
             "status": {
               "type": "string",
               "const": "running"
-            },
-            "output": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "status",
@@ -132,8 +126,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            },
-            "error": false
+            }
           },
           "required": [
             "status",
@@ -157,8 +150,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            },
-            "output": false
+            }
           },
           "required": [
             "status",
@@ -178,9 +170,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            },
-            "output": false,
-            "error": false
+            }
           },
           "required": [
             "status",
@@ -189,8 +179,7 @@
           ],
           "description": "The run was asked to stop, and stopped."
         }
-      ],
-      "description": "The run's own fields (record §2.1): one part of its record."
+      ]
     },
     "RunId": {
       "type": "string",
@@ -284,7 +273,8 @@
       "description": "The name of a run's label, written as a space's name is (principals §1)."
     },
     "Open": {
-      "oneOf": [
+      "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4).",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -311,9 +301,7 @@
             "handed_out": {
               "type": "boolean",
               "description": "Whether an attempt at the job is handed out (worker §4)."
-            },
-            "name": false,
-            "at": false
+            }
           },
           "required": [
             "open",
@@ -351,9 +339,7 @@
             "at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the timer is due."
-            },
-            "kind": false,
-            "handed_out": false
+            }
           },
           "required": [
             "open",
@@ -365,8 +351,7 @@
           ],
           "description": "A timer that a firing set."
         }
-      ],
-      "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4)."
+      ]
     },
     "Tag": {
       "type": "string",
@@ -436,18 +421,29 @@
         "tag",
         "changed"
       ],
-      "oneOf": [
+      "dependentRequired": {
+        "config": [
+          "secrets",
+          "attempts"
+        ],
+        "secrets": [
+          "config",
+          "attempts"
+        ],
+        "attempts": [
+          "config",
+          "secrets"
+        ]
+      },
+      "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
             "phase": {
               "type": "string",
               "const": "pending"
-            },
-            "started_at": false,
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase"
@@ -464,10 +460,7 @@
             "started_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the firing started."
-            },
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase",
@@ -497,8 +490,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            },
-            "error": false
+            }
           },
           "required": [
             "phase",
@@ -526,8 +518,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            },
-            "ports": false
+            }
           },
           "required": [
             "phase",
@@ -543,11 +534,7 @@
             "phase": {
               "type": "string",
               "const": "skipped"
-            },
-            "started_at": false,
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase"
@@ -560,11 +547,7 @@
             "phase": {
               "type": "string",
               "const": "upstream_failed"
-            },
-            "started_at": false,
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase"
@@ -585,9 +568,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            },
-            "ports": false,
-            "error": false
+            }
           },
           "required": [
             "phase",
@@ -595,22 +576,7 @@
           ],
           "description": "It was cancelled, whether it had started or not (foundations §2.4)."
         }
-      ],
-      "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.",
-      "dependentRequired": {
-        "config": [
-          "secrets",
-          "attempts"
-        ],
-        "secrets": [
-          "config",
-          "attempts"
-        ],
-        "attempts": [
-          "config",
-          "secrets"
-        ]
-      }
+      ]
     },
     "SecretRead": {
       "type": "object",

@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"next\", \"kind\": \"transform@1\", \"with\": {\"value\": {\"$expr\": \"input.(\"}}}], \"edges\": [{\"from\": \"start\", \"to\": \"next\"}]}"
+  },
+  "found": [
+    {
+      "rule": "not_parsed",
+      "of": "document",
+      "at": "/nodes/1/with/value"
+    }
+  ]
+}

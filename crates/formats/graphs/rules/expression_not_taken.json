@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\", \"with\": {\"event_schema\": {\"default\": {\"$expr\": \"input\"}}}}]}"
+  },
+  "found": [
+    {
+      "rule": "expression_not_taken",
+      "of": "document",
+      "at": "/nodes/0/with/event_schema/default"
+    }
+  ]
+}

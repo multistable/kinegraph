@@ -1,0 +1,575 @@
+{
+  "items": [
+    {
+      "rule": "not_json",
+      "title": "The file is not JSON, or holds no value.",
+      "fix": "Write the file as JSON, mending what the finding's message says is wrong.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1,}"
+        },
+        "found": [
+          {
+            "rule": "not_json",
+            "of": "document",
+            "at": ""
+          }
+        ]
+      }
+    },
+    {
+      "rule": "not_unicode",
+      "title": "A `\\u` escape in the file writes half of a surrogate pair alone, which no Unicode text can hold.",
+      "fix": "Write the high half, `\\uD800` to `\\uDBFF`, and at once after it the low half, `\\uDC00` to `\\uDFFF`, or write the character itself.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"\\ud800\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}]}"
+        },
+        "found": [
+          {
+            "rule": "not_unicode",
+            "of": "document",
+            "at": ""
+          }
+        ]
+      }
+    },
+    {
+      "rule": "out_of_bounds",
+      "title": "A number, a length, a depth or a count is outside the bounds that its page states.",
+      "fix": "Bring the value within the bounds that the page of the file's format states for its place.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": []}"
+        },
+        "found": [
+          {
+            "rule": "out_of_bounds",
+            "of": "document",
+            "at": "/nodes"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "wrong_format_version",
+      "title": "The file states a version of its format other than 1, the one version that the format has.",
+      "fix": "Write the format's version as 1, and the rest of the file in the form that version 1 gives it.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 2, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}]}"
+        },
+        "found": [
+          {
+            "rule": "wrong_format_version",
+            "of": "document",
+            "at": "/kinegraph"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "stated_twice",
+      "title": "The file states twice what it may state once.",
+      "fix": "Keep one of the two, or tell them apart where both are meant, and mend what names the one that changes.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}]}"
+        },
+        "found": [
+          {
+            "rule": "stated_twice",
+            "of": "document",
+            "at": "/kinegraph"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "field_not_taken",
+      "title": "An object holds a field that it does not take where it stands.",
+      "fix": "Take the field out, or write it where the page of the file's format takes it, by the name that the page gives it.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\", \"note\": \"first\"}]}"
+        },
+        "found": [
+          {
+            "rule": "field_not_taken",
+            "of": "document",
+            "at": "/nodes/0/note"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "field_not_stated",
+      "title": "An object does not state a field that it must state.",
+      "fix": "State the field that the finding names, in the form that the page of the file's format gives it.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}]}"
+        },
+        "found": [
+          {
+            "rule": "field_not_stated",
+            "of": "document",
+            "at": ""
+          }
+        ]
+      }
+    },
+    {
+      "rule": "both_stated",
+      "title": "An object states both of two fields, of which it takes one.",
+      "fix": "Keep the field that is meant, and take the other out.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"hold\", \"kind\": \"wait@1\", \"with\": {\"duration_seconds\": 60, \"until\": {\"$expr\": \"now\"}}}], \"edges\": [{\"from\": \"start\", \"to\": \"hold\"}]}"
+        },
+        "found": [
+          {
+            "rule": "both_stated",
+            "of": "document",
+            "at": "/nodes/1/with"
+          },
+          {
+            "rule": "not_checked",
+            "of": "document",
+            "at": "/nodes/1/with/until"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "wrong_form",
+      "title": "A value is not of the form that its place takes.",
+      "fix": "Write the value in the form that the page of the file's format gives its place.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": {}}"
+        },
+        "found": [
+          {
+            "rule": "wrong_form",
+            "of": "document",
+            "at": "/nodes"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "not_one_of",
+      "title": "A word is not one of those that its place takes.",
+      "fix": "Write one of the words that the finding lists.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"next\", \"kind\": \"transform@1\", \"join\": \"some\", \"with\": {\"value\": 1}}], \"edges\": [{\"from\": \"start\", \"to\": \"next\"}]}"
+        },
+        "found": [
+          {
+            "rule": "not_one_of",
+            "of": "document",
+            "at": "/nodes/1/join"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "not_a_name",
+      "title": "A name is not written in its form.",
+      "fix": "Write the name in the form that the page of the file's format gives it, and mend what names it.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"Example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}]}"
+        },
+        "found": [
+          {
+            "rule": "not_a_name",
+            "of": "document",
+            "at": "/name"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "not_parsed",
+      "title": "The text of an expression, of a path or of a pattern does not parse.",
+      "fix": "Write the text in its language's grammar, mended where the finding says that it stops.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"next\", \"kind\": \"transform@1\", \"with\": {\"value\": {\"$expr\": \"input.(\"}}}], \"edges\": [{\"from\": \"start\", \"to\": \"next\"}]}"
+        },
+        "found": [
+          {
+            "rule": "not_parsed",
+            "of": "document",
+            "at": "/nodes/1/with/value"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "expression_not_allowed",
+      "title": "An expression writes what no expression may: a function, a name that it may not call, `??` or `?:`, or `$toMillis` otherwise than as the document page states.",
+      "fix": "Write the expression without it, in the form that the document page gives in its place.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"next\", \"kind\": \"transform@1\", \"with\": {\"value\": {\"$expr\": \"$now()\"}}}], \"edges\": [{\"from\": \"start\", \"to\": \"next\"}]}"
+        },
+        "found": [
+          {
+            "rule": "expression_not_allowed",
+            "of": "document",
+            "at": "/nodes/1/with/value"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "expression_not_taken",
+      "title": "An expression stands where only a literal may.",
+      "fix": "Write a literal in its place.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\", \"with\": {\"event_schema\": {\"default\": {\"$expr\": \"input\"}}}}]}"
+        },
+        "found": [
+          {
+            "rule": "expression_not_taken",
+            "of": "document",
+            "at": "/nodes/0/with/event_schema/default"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "path_as_text",
+      "title": "A literal text is a path from a source, where an expression may stand, and a text is never read as an expression.",
+      "fix": "Write the path as an expression: an object whose one key, `$expr`, holds the path without its opening `$.`.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"next\", \"kind\": \"transform@1\", \"with\": {\"value\": \"$.input.cents\"}}], \"edges\": [{\"from\": \"start\", \"to\": \"next\"}]}"
+        },
+        "found": [
+          {
+            "rule": "path_as_text",
+            "of": "document",
+            "at": "/nodes/1/with/value"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "no_source",
+      "title": "A read names no source.",
+      "fix": "Start each read at the key of a source, naming after `steps` a node's id and then `output`, `successful`, `skipped`, `upstream_failed` or `error`; write no `%` as a step; and call a function at the whole of what the expression is given by its own name, with its arguments, as the document page states.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"next\", \"kind\": \"transform@1\", \"with\": {\"value\": {\"$expr\": \"$\"}}}], \"edges\": [{\"from\": \"start\", \"to\": \"next\"}]}"
+        },
+        "found": [
+          {
+            "rule": "no_source",
+            "of": "document",
+            "at": "/nodes/1/with/value"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "read_not_allowed",
+      "title": "A read names a source or a port that its reader may not read where it stands.",
+      "fix": "Read only what the document page lets this reader read where it stands.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"next\", \"kind\": \"transform@1\", \"with\": {\"value\": {\"$expr\": \"event.body\"}}}], \"edges\": [{\"from\": \"start\", \"to\": \"next\"}]}"
+        },
+        "found": [
+          {
+            "rule": "read_not_allowed",
+            "of": "document",
+            "at": "/nodes/1/with/value"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "not_an_ancestor",
+      "title": "A read names a node from which no path of edges leads to its reader.",
+      "fix": "Read a node from which a path of edges leads to the reader, or lead such a path from the node that is read.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"a\", \"kind\": \"transform@1\", \"with\": {\"value\": 1}}, {\"id\": \"b\", \"kind\": \"transform@1\", \"with\": {\"value\": {\"$expr\": \"steps.a.output.value\"}}}], \"edges\": [{\"from\": \"start\", \"to\": \"a\"}, {\"from\": \"start\", \"to\": \"b\"}]}"
+        },
+        "found": [
+          {
+            "rule": "not_an_ancestor",
+            "of": "document",
+            "at": "/nodes/2/with/value"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "unknown_reference",
+      "title": "The file names a node, a port, a field or a kind that is not there.",
+      "fix": "Name one that is there, or state the one that is named.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}], \"edges\": [{\"from\": \"start\", \"to\": \"nowhere\"}]}"
+        },
+        "found": [
+          {
+            "rule": "unknown_reference",
+            "of": "document",
+            "at": "/edges/0/to"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "no_manifest",
+      "title": "The lock file holds no manifest of a kind with a namespace that the document names.",
+      "fix": "Add the kind's manifest to the lock file and check again: its worker's program gives it when started with `--manifests`, and a provider's kind has its from the provider's catalogue, as the manifest page says.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"refund\", \"kind\": \"shop.refund@1\"}], \"edges\": [{\"from\": \"start\", \"to\": \"refund\"}]}"
+        },
+        "found": [
+          {
+            "rule": "no_manifest",
+            "of": "document",
+            "at": "/nodes/1/kind"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "own_kind_manifest",
+      "title": "The lock file holds a manifest of one of kinegraph's own kinds, whose manifest the check carries.",
+      "fix": "Take the manifest out of the lock file.",
+      "example": {
+        "given": {
+          "lock_file": "{\"lock\": 1, \"kinds\": [{\"manifest\": 1, \"kind\": \"transform\", \"version\": \"1\", \"shape\": \"process\"}]}"
+        },
+        "found": [
+          {
+            "rule": "own_kind_manifest",
+            "of": "lock_file",
+            "at": "/kinds/0/kind"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "cycle",
+      "title": "The edges make a cycle, and a graph has none.",
+      "fix": "Take out an edge of the cycle, or lead it to a node from which no path comes back.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"a\", \"kind\": \"transform@1\", \"with\": {\"value\": 1}}], \"edges\": [{\"from\": \"start\", \"to\": \"a\"}, {\"from\": \"a\", \"to\": \"a\"}]}"
+        },
+        "found": [
+          {
+            "rule": "cycle",
+            "of": "document",
+            "at": "/edges/1"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "no_trigger",
+      "title": "The document holds no trigger, and a run starts from one.",
+      "fix": "Add a trigger, and lead an edge from it to the node where a run begins.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"a\", \"kind\": \"transform@1\", \"with\": {\"value\": 1}}]}"
+        },
+        "found": [
+          {
+            "rule": "no_trigger",
+            "of": "document",
+            "at": "/nodes"
+          },
+          {
+            "rule": "no_in_edge",
+            "of": "document",
+            "at": "/nodes/0"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "in_edge_not_taken",
+      "title": "An edge enters a node that takes no in-edge.",
+      "fix": "Lead the edge to another node, or take it out.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"again\", \"kind\": \"on_start@1\"}], \"edges\": [{\"from\": \"start\", \"to\": \"again\"}]}"
+        },
+        "found": [
+          {
+            "rule": "in_edge_not_taken",
+            "of": "document",
+            "at": "/edges/0/to"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "no_in_edge",
+      "title": "No edge enters a node that takes one.",
+      "fix": "Lead an edge to the node from one before it, or take the node out.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"a\", \"kind\": \"transform@1\", \"with\": {\"value\": 1}}]}"
+        },
+        "found": [
+          {
+            "rule": "no_in_edge",
+            "of": "document",
+            "at": "/nodes/1"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "no_out_edge",
+      "title": "No edge leaves a port that must have an out-edge, as each port that a switch's case or default names must.",
+      "fix": "Lead an edge from the port, or take out what names the port.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"route\", \"kind\": \"switch@1\", \"with\": {\"cases\": [{\"port\": \"yes\", \"when\": {\"$expr\": \"true\"}}]}}], \"edges\": [{\"from\": \"start\", \"to\": \"route\"}]}"
+        },
+        "found": [
+          {
+            "rule": "no_out_edge",
+            "of": "document",
+            "at": "/nodes/1/with/cases/0/port"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "error_edge_without_continue",
+      "title": "An edge leaves the port `error` of a node that does not say `on_error: continue`.",
+      "fix": "Say `\"on_error\": \"continue\"` on the node that the edge leaves, or take the edge out.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"a\", \"kind\": \"transform@1\", \"with\": {\"value\": 1}}, {\"id\": \"b\", \"kind\": \"transform@1\", \"with\": {\"value\": 1}}], \"edges\": [{\"from\": \"start\", \"to\": \"a\"}, {\"from\": \"a\", \"port\": \"error\", \"to\": \"b\"}]}"
+        },
+        "found": [
+          {
+            "rule": "error_edge_without_continue",
+            "of": "document",
+            "at": "/edges/1/port"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "port_reserved",
+      "title": "A port is named `error` or `failed`, a name that the node's shape gives a port of its own.",
+      "fix": "Give the port another name.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"route\", \"kind\": \"switch@1\", \"with\": {\"cases\": [{\"port\": \"error\", \"when\": {\"$expr\": \"true\"}}]}}], \"edges\": [{\"from\": \"start\", \"to\": \"route\"}]}"
+        },
+        "found": [
+          {
+            "rule": "port_reserved",
+            "of": "document",
+            "at": "/nodes/1/with/cases/0/port"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "error_type_not_own",
+      "title": "A failure's error type is one that the engine makes, or does not open with its kind's namespace.",
+      "fix": "Name the failure by an error type of the kind's own code, which opens with the kind's namespace.",
+      "example": {
+        "given": {
+          "manifest": "{\"manifest\": 1, \"kind\": \"shop.refund\", \"version\": \"1\", \"shape\": \"effect\", \"description\": \"Refund an order.\", \"config\": {\"type\": \"object\", \"additionalProperties\": false}, \"ports\": {\"main\": {\"schema\": {\"type\": \"object\"}}}, \"failures\": {\"other.refused\": {\"description\": \"The order cannot be refunded.\"}}}"
+        },
+        "found": [
+          {
+            "rule": "error_type_not_own",
+            "of": "manifest",
+            "at": "/failures/other.refused"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "schema_unread",
+      "title": "The check cannot read a schema.",
+      "fix": "Mend the schema where the finding points and as its message says, so that it is one document, in the 2020-12 draft or in Draft 7, that the check reads.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}], \"input_schema\": {\"$ref\": \"#/nowhere\"}}"
+        },
+        "found": [
+          {
+            "rule": "schema_unread",
+            "of": "document",
+            "at": "/input_schema"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "schema_not_taken",
+      "title": "A schema can be read, and is not of the form that its place takes.",
+      "fix": "Write the schema in the form that the manifest page gives its place.",
+      "example": {
+        "given": {
+          "manifest": "{\"manifest\": 1, \"kind\": \"shop.refund\", \"version\": \"1\", \"shape\": \"effect\", \"description\": \"Refund an order.\", \"config\": {\"type\": \"object\"}, \"ports\": {\"main\": {\"schema\": {\"type\": \"object\"}}}}"
+        },
+        "found": [
+          {
+            "rule": "schema_not_taken",
+            "of": "manifest",
+            "at": "/config"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "does_not_pass",
+      "title": "A value does not pass the schema that it is held to.",
+      "fix": "Give a value that passes the schema, mended where the finding points.",
+      "example": {
+        "given": {
+          "manifest": "{\"manifest\": 1, \"kind\": \"shop.refund\", \"version\": \"1\", \"shape\": \"effect\", \"description\": \"Refund an order.\", \"config\": {\"type\": \"object\", \"additionalProperties\": false}, \"ports\": {\"main\": {\"schema\": {\"type\": \"object\"}}}, \"examples\": [{\"with\": {\"cents\": 1}, \"port\": \"main\", \"output\": {}}]}"
+        },
+        "found": [
+          {
+            "rule": "does_not_pass",
+            "of": "manifest",
+            "at": "/examples/0/with/cents"
+          }
+        ]
+      }
+    },
+    {
+      "rule": "not_checked",
+      "title": "This build does not check what stands here, and says nothing of whether it is right.",
+      "fix": "Leave out what this build does not check, or check the file with a build that checks it.",
+      "example": {
+        "given": {
+          "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}], \"messages\": [{}]}"
+        },
+        "found": [
+          {
+            "rule": "not_checked",
+            "of": "document",
+            "at": "/messages"
+          }
+        ]
+      }
+    }
+  ]
+}
