@@ -5,7 +5,7 @@ use access::Space;
 use kinegraph_runs::{ConnectionNotFound, Found, Pointer, SecretNotFound, SecretWhat, Violation};
 use serde_json::{Value, json};
 
-use crate::calls::{self, JOB, written};
+use super::values::{self, JOB, written};
 
 /// A `take` writes the protocol's version and what the worker says, and leaves out a wait that it does not give.
 ///
@@ -17,11 +17,11 @@ use crate::calls::{self, JOB, written};
 #[test]
 fn a_take_writes_what_the_worker_says() {
     assert_eq!(
-        written(&calls::bare_take()),
+        written(&values::bare_take()),
         json!({"protocol": 1, "name": "refunds-1", "build": "4fc4313", "kinds": ["shop.refund@1"], "max_jobs": 1})
     );
     assert_eq!(
-        written(&calls::take()),
+        written(&values::take()),
         json!({
             "protocol": 1,
             "name": "refunds-1",
@@ -44,7 +44,7 @@ fn a_take_writes_what_the_worker_says() {
 fn an_attempt_at_an_effect_carries_its_configuration_and_its_texts() {
     let space: Space = "team-a".parse().unwrap();
 
-    let reply = written(&calls::take_reply(&space));
+    let reply = written(&values::take_reply(&space));
 
     let bare = json!({
         "key": JOB,
@@ -76,11 +76,11 @@ fn an_attempt_at_an_effect_carries_its_configuration_and_its_texts() {
 #[test]
 fn a_beat_names_its_attempt_and_is_answered_with_a_verdict() {
     assert_eq!(
-        written(&calls::beat()),
+        written(&values::beat()),
         json!({"protocol": 1, "key": JOB, "attempt": 1})
     );
     assert_eq!(
-        calls::beat_replies().map(|reply| written(&reply)),
+        values::beat_replies().map(|reply| written(&reply)),
         [
             json!({"verdict": "go_on"}),
             json!({"verdict": "stop"}),
@@ -99,7 +99,7 @@ fn a_beat_names_its_attempt_and_is_answered_with_a_verdict() {
 /// - the third's failure holds `details` and `retry_after_seconds` too.
 #[test]
 fn a_settle_holds_a_result_or_a_failure() {
-    let [result, bare, full] = calls::settles().map(|settle| written(&settle));
+    let [result, bare, full] = values::settles().map(|settle| written(&settle));
 
     assert_eq!(
         result,
@@ -136,7 +136,7 @@ fn a_settle_holds_a_result_or_a_failure() {
 #[test]
 fn a_settle_is_answered_with_a_verdict_and_a_violation_beside_violated() {
     assert_eq!(
-        calls::settle_replies().map(|reply| written(&reply)),
+        values::settle_replies().map(|reply| written(&reply)),
         [
             json!({"verdict": "accepted"}),
             json!({"verdict": "ended"}),

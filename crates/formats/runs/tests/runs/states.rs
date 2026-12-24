@@ -12,8 +12,7 @@ use kinegraph_runs::{
 };
 use serde_json::{Map, Value, json};
 
-use crate::calls::JOB;
-use crate::calls::written;
+use crate::worker::values::{JOB, written};
 use crate::literals::{ATTEMPT, TIMER, read};
 
 /// The digest of the revision that the literal names.

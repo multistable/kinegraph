@@ -10,7 +10,7 @@ use kinegraph_runs::{
 use pointer::Pointer;
 use serde_json::{Map, Value, json};
 
-use crate::calls::{JOB, written};
+use crate::worker::values::{JOB, written};
 use crate::literals::{ATTEMPT, FINISH, TIMER, read};
 
 /// Returns a first attempt at a refund, with its configuration and its one read of a secret, or none where a text in it is not read.

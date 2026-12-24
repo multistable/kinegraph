@@ -94,6 +94,6 @@ mod values;
 mod whoami;
 mod worker;
 #[cfg(test)]
-#[path = "../../../runs/tests/runs/calls.rs"]
+#[path = "../../../runs/tests/runs/worker/values.rs"]
 mod worker_values;
 mod written;
