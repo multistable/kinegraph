@@ -17,7 +17,6 @@ use crate::{Labels, RunId, StartKey};
 #[serde(deny_unknown_fields)]
 pub struct Start {
     /// The name of the workflow that the start asks for a run of.
-    #[serde(deserialize_with = "workflow")]
     pub workflow: WorkflowName,
     /// The event that the start carries. Left out, it is an empty object (starts §1).
     #[serde(
@@ -66,12 +65,6 @@ pub enum StartVerdict {
     Started,
     /// The start's key names a run of the workflow in the space already, and the start made none (starts §3).
     Duplicate,
-}
-
-/// Reads a workflow's name, and refuses a text that is not written as one is (document §1).
-fn workflow<'de, D: Deserializer<'de>>(deserializer: D) -> Result<WorkflowName, D::Error> {
-    let text = String::deserialize(deserializer)?;
-    WorkflowName::written(&text).ok_or_else(|| D::Error::custom("not a workflow's name"))
 }
 
 /// Reads a trigger's id, which is a node's id, and refuses a text that is not written as one is (document §2).

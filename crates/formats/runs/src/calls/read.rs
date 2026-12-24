@@ -181,8 +181,8 @@ impl<'t> Kept<'t> {
     }
 }
 
-/// Returns `text` as the one JSON object that it writes, with no white space before or after it, or [`Unwritten`] where it writes no one JSON object. How deep it nests is judged once, on the reply that holds it.
-fn one_object(text: &str) -> Result<&RawValue, Unwritten> {
+/// Returns `text` as the one JSON object that it writes, with no white space before or after it, or [`Unwritten`] where it writes no one JSON object: the one judgment of a kept part's text as JSON, which [`ReadReply::written_from`] and [`Record::from_parts`](crate::record::Record::from_parts) each make. It judges neither whether an object names a key twice nor how deep it nests: [`ReadReply::written_from`] judges the depth once, on the reply that holds the text.
+pub(crate) fn one_object(text: &str) -> Result<&RawValue, Unwritten> {
     let value: &RawValue = serde_json::from_str(text).map_err(|_| Unwritten)?;
     if value.get().starts_with('{') {
         Ok(value)

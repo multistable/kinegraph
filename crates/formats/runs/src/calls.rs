@@ -20,6 +20,7 @@ pub use beat::{Beat, BeatReply, BeatVerdict};
 pub use job::{Job, SecretRead, Work};
 pub use labels::{LabelName, Labels, NotALabelName};
 pub use max_jobs::MaxJobs;
+pub(crate) use read::one_object;
 pub use read::{NotYetWritten, Read, ReadReply, Unwritten};
 pub use settle::{Settle, SettleReply, Settlement};
 pub use start::{Start, StartReply, StartVerdict};
