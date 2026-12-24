@@ -3,7 +3,7 @@
 //!
 //! Written again from `Tree` in `src/command/mod.rs` of the crate `munus-cli` of <https://github.com/multistable/munus> at 5788f814411d9ab7c18b1f502f3bcaed481468a1, as `ORIGIN.md` says.
 //!
-//! A path is found by its words, and the tree knows its longest path, so that a search for the path that an invocation's words spell is bounded by the tree and not by the words. A tree is made only where each of its first words that is no leaf's path has its sentence, which the listing gives it (command line §7).
+//! A path is found by its words, and the tree knows its longest path, so that a search for the path that an invocation's words spell is bounded by the tree and not by the words. A tree is made only where it is one that the listing can list: no path is given to two leaves, since a path names its leaf (command line §5, §7); no path is the first words of another, so that every leaf is listed under its first words (command line §8); the leaves of a first word stand in one group, so that the listing names each first word once, which is this crate's own rule; and each first word that is no leaf's path has its sentence, which the listing gives it (command line §7, §8).
 
 use output::LeafDescription;
 
@@ -23,6 +23,12 @@ pub struct Tree {
 /// Why a tree is not made.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotATree {
+    /// The path is given to two leaves.
+    TwoLeaves(String),
+    /// The path is the first words of another.
+    Opens(String),
+    /// The first word's leaves stand in two groups.
+    Parted(String),
     /// The first word, which is no leaf's path, has no sentence of its own.
     Unsaid(String),
 }
@@ -30,6 +36,15 @@ pub enum NotATree {
 impl std::fmt::Display for NotATree {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::TwoLeaves(path) => write!(formatter, "the path `{path}` is given to two leaves"),
+            Self::Opens(path) => write!(
+                formatter,
+                "the path `{path}` is the first words of another, which the listing would not list"
+            ),
+            Self::Parted(word) => write!(
+                formatter,
+                "the leaves of the first word `{word}` stand in two groups, which the listing would name it in twice"
+            ),
             Self::Unsaid(word) => write!(
                 formatter,
                 "the first word `{word}` is no leaf's path, and has no sentence of its own"
@@ -45,12 +60,42 @@ impl Tree {
     ///
     /// # Errors
     ///
-    /// [`NotATree::Unsaid`] where a first word that is no leaf's path has no sentence in `sentences`.
+    /// Of the first leaf, in the order of the tree, that makes no tree:
+    /// - [`NotATree::TwoLeaves`] where its path is an earlier leaf's;
+    /// - [`NotATree::Opens`] where its path is the first words of another's;
+    /// - [`NotATree::Parted`] where its first word is that of a leaf in another group;
+    /// - [`NotATree::Unsaid`] where its first word is no leaf's path and has no sentence in `sentences`.
     pub fn new(
         groups: Vec<Vec<LeafDescription>>,
         sentences: &[(&str, &str)],
     ) -> Result<Self, NotATree> {
         let sizes = groups.iter().map(Vec::len).collect();
+        let placed: Vec<(usize, &str)> = (groups.iter().enumerate())
+            .flat_map(|(group, leaves)| {
+                (leaves.iter()).map(move |leaf| (group, leaf.leaf().path.as_str()))
+            })
+            .collect();
+        for (at, (group, path)) in placed.iter().enumerate() {
+            let words: Vec<&str> = path.split(' ').collect();
+            let earlier = placed.get(..at).unwrap_or_default();
+            if earlier.iter().any(|(_, other)| other == path) {
+                return Err(NotATree::TwoLeaves((*path).to_owned()));
+            }
+            let opens = (placed.iter()).any(|(_, other)| {
+                let others: Vec<&str> = other.split(' ').collect();
+                others.len() > words.len() && others.starts_with(&words)
+            });
+            if opens {
+                return Err(NotATree::Opens((*path).to_owned()));
+            }
+            let first = words.first().copied().unwrap_or(path);
+            let parted = (placed.iter()).any(|(elsewhere, other)| {
+                elsewhere != group && other.split(' ').next() == Some(first)
+            });
+            if parted {
+                return Err(NotATree::Parted(first.to_owned()));
+            }
+        }
         let leaves: Vec<LeafDescription> = groups.into_iter().flatten().collect();
         let longest = (leaves.iter())
             .map(|leaf| leaf.leaf().path.split(' ').count())

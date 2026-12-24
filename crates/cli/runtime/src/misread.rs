@@ -5,7 +5,9 @@
 //!
 //! A refusal's next actions are made from the tree alone: a leaf's path and first example, a first word, and the program's description, never a word as the caller wrote it (command line §10). A text that the caller gave is carried in the details no longer than its first 128 characters.
 //!
-//! `describe`'s refusal of a name that is no leaf's path holds the name in its `args`, since the leaf read its arguments. It opens with the listing of the name's words where they spell the first words of paths, and otherwise with the path nearest to the name, each word on either side with none in its place counting its length, of paths as near the first byte by byte; then come `kinegraph describe describe`, of the leaf that refused, but where it led already, and `kinegraph describe` (command line §5).
+//! `describe`'s refusal of a name that is no leaf's path holds the name in its `args`, since the leaf read its arguments. It opens with the listing of the name's words where they spell the first words of paths, and otherwise with the path nearest to the name, each word on either side with none in its place counting its length, of paths as near the first byte by byte; then come `kinegraph describe describe`, of the leaf that refused, and `kinegraph describe` (command line §5).
+//!
+//! A refusal's list holds each command once, where it first stands, as every line's does.
 
 use std::num::NonZeroU32;
 
@@ -16,7 +18,7 @@ use output::{
 use serde_json::{Map, Value};
 
 use crate::Tree;
-use crate::actions::{describe, describe_leaf, list};
+use crate::actions::{describe_leaf, describe_program, list, once};
 use crate::cut::{carried, cut};
 use crate::described::{DESCRIBE, named};
 use crate::nearest::{Candidate, closest, nearest, nearest_path};
@@ -77,9 +79,9 @@ pub(crate) fn invalid_word(at: usize) -> Misread {
     refused(PROGRAM.to_owned(), refusal, Vec::new())
 }
 
-/// Returns the refusal of `command` for `refusal`, its next actions `first` and then the one that describes the program.
+/// Returns the refusal of `command` for `refusal`, its next actions `first` and then the one that describes the program, each command once.
 fn refused(command: String, refusal: ProgramRefusal, first: Vec<NextAction>) -> Misread {
-    let next_actions = first.into_iter().chain([describe()]).collect();
+    let next_actions = once(first.into_iter().chain([describe_program()])).into();
     Misread {
         command,
         refusal,
@@ -100,14 +102,7 @@ pub(crate) fn unknown_name(tree: &Tree, name: &str) -> Misread {
         })
     };
     let refusal = ProgramRefusal::UnknownLeaf(UnknownLeaf { words: cut(name) });
-    let refusing = describe_leaf(DESCRIBE);
-    let led = first
-        .iter()
-        .any(|action| action.command == refusing.command);
-    let first = first
-        .into_iter()
-        .chain((!led).then_some(refusing))
-        .collect();
+    let first = first.into_iter().chain([describe_leaf(DESCRIBE)]).collect();
     Misread {
         args: Some(Box::new(carried(&named(Value::String(name.to_owned()))))),
         ..refused(format!("{PROGRAM} {DESCRIBE}"), refusal, first)

@@ -7,7 +7,7 @@ use output::{FirstWord, Group, LeafItem, Line, Listing, NextAction, Ran, Unwritt
 use serde_json::Map;
 
 use crate::Tree;
-use crate::actions::{describe, describe_leaf, list};
+use crate::actions::{answered, describe_leaf, describe_program, list};
 use crate::cut::cut;
 use crate::words::PROGRAM;
 
@@ -28,8 +28,11 @@ pub fn listing_line(tree: &Tree, words: &[String]) -> Result<Line, Unwritten> {
         format!("{PROGRAM} {}", cut(&words.join(" ")))
     };
     let ran = Ran::of(Map::new(), &listing)?;
-    let next_actions = first.into_iter().chain([describe()]).collect();
-    Ok(Line::of_result(command, ran, next_actions))
+    Ok(answered(
+        command,
+        ran,
+        first.into_iter().chain([describe_program()]),
+    ))
 }
 
 /// Returns the line of the program's version, `version`.
@@ -42,7 +45,7 @@ pub fn version_line(version: &str) -> Result<Line, Unwritten> {
         version: version.to_owned(),
     };
     let ran = Ran::of(Map::new(), &version)?;
-    Ok(Line::of_result(PROGRAM.to_owned(), ran, vec![describe()]))
+    Ok(answered(PROGRAM.to_owned(), ran, [describe_program()]))
 }
 
 /// Returns the listing of the tree's first words, in its groups, and the next action that reads its first item.

@@ -15,7 +15,7 @@ pub(crate) fn cut(text: &str) -> String {
     }
 }
 
-/// Returns `args`, a leaf's arguments by name, as a line carries them: each text, a value or an item of a list, no longer than its first 128 characters and followed by `…` where it was cut, and every other value as it is.
+/// Returns `args`, a leaf's arguments by name, as a line carries them: each text, a value or one within a list or an object, no longer than its first 128 characters and followed by `…` where it was cut, and every other value as it is.
 #[must_use]
 pub fn carried(args: &Map<String, Value>) -> Map<String, Value> {
     (args.iter())
@@ -23,11 +23,12 @@ pub fn carried(args: &Map<String, Value>) -> Map<String, Value> {
         .collect()
 }
 
-/// Returns `value` as a line carries it: a text cut, each item of a list carried, and every other value as it is.
+/// Returns `value` as a line carries it: a text cut, each item of a list and each member of an object carried, and every other value as it is.
 fn carried_value(value: &Value) -> Value {
     match value {
         Value::String(text) => Value::String(cut(text)),
         Value::Array(items) => Value::Array(items.iter().map(carried_value).collect()),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => value.clone(),
+        Value::Object(members) => Value::Object(carried(members)),
+        Value::Null | Value::Bool(_) | Value::Number(_) => value.clone(),
     }
 }

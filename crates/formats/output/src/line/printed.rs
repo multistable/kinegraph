@@ -73,19 +73,20 @@ impl Line {
     ///
     /// [`Unmade::NoNextAction`] where it says a refusal and `next_actions` is empty.
     pub fn new(command: String, said: Said, next_actions: Vec<NextAction>) -> Result<Self, Unmade> {
-        match &said {
+        match said {
             Said::Refusal(_) if next_actions.is_empty() => Err(Unmade::NoNextAction),
-            Said::Refusal(_) | Said::Result(_) => Ok(Self {
+            Said::Refusal(_) => Ok(Self {
                 command,
                 said,
                 server: None,
                 space: None,
                 next_actions,
             }),
+            Said::Result(ran) => Ok(Self::of_result(command, ran, next_actions)),
         }
     }
 
-    /// Returns the line of `command`, which says the result `ran`, followed by `next_actions`, with no server and no space: a result's line is made whatever its next actions.
+    /// Returns the line of `command`, which says the result `ran`, followed by `next_actions`, with no server and no space; it stands beside [`Line::new`] since a result's line cannot fail to be made, whatever its next actions.
     #[must_use]
     pub const fn of_result(command: String, ran: Ran, next_actions: Vec<NextAction>) -> Self {
         Self {

@@ -101,6 +101,31 @@ fn the_first_words_of_paths_list_the_leaves_under_them() {
     );
 }
 
+/// The bare program of a tree whose first item is a first word that is no leaf's path reads that word's listing next.
+///
+/// Scenario: the listing of no word is made of a tree of two groups: `runs start` and `runs find`, under `runs`, which is no leaf's path; then `serve`.
+///
+/// Expected behavior:
+/// - its next actions list the leaves under `runs`, the first item, as `kinegraph runs`, and then describe the program.
+#[test]
+fn a_first_item_that_is_no_leafs_path_is_listed_next() {
+    let empty = json!({"type": "object", "properties": {}});
+    let tree = Tree::new(
+        vec![
+            vec![
+                leaf("runs start", "kinegraph runs start", &empty, &[]),
+                leaf("runs find", "kinegraph runs find", &empty, &[]),
+            ],
+            vec![leaf("serve", "kinegraph serve", &empty, &[])],
+        ],
+        &[RUNS],
+    )
+    .unwrap();
+    let (line, _) = printed(&listing_line(&tree, &[]).unwrap());
+
+    assert_eq!(commands(&line), ["kinegraph runs", "kinegraph describe"]);
+}
+
 /// The version's line is the page's own example, byte for byte.
 ///
 /// Scenario: the line of the version `0.1.0` is printed, and the page's example of `kinegraph --version` is taken from its first block.
@@ -224,37 +249,54 @@ fn describe_refuses_a_name_that_is_no_leafs_path() {
     assert_eq!(line["error"]["details"]["words"], line["args"]["name"]);
 }
 
-/// A tree is made only where each first word that is no leaf's path has its sentence.
+/// A tree is made only where the listing can list it: no path given to two leaves, no path the first words of another, the leaves of each first word in one group, and each first word that is no leaf's path with its sentence.
 ///
-/// Scenario: a tree of `runs start` alone is made with no sentence, then with the sentence of `runs`; and a tree of `serve` alone with none.
+/// Scenario: trees are made of `check` twice; of `serve` and `serve now`; of `runs start`, `check` and `runs find` in three groups; and of `runs start` alone with no sentence, then with the sentence of `runs`; and of `serve` alone with none.
 ///
 /// Expected behavior:
-/// - the first is refused as `Unsaid` of `runs`;
-/// - the second and the third are made.
+/// - the first is refused as `TwoLeaves` of `check`, the second as `Opens` of `serve`, the third as `Parted` of `runs`, and the fourth as `Unsaid` of `runs`;
+/// - the last two are made.
 #[test]
 fn a_tree_is_made_only_where_each_first_word_that_is_no_leafs_path_has_its_sentence() {
     let empty = json!({"type": "object", "properties": {}});
-    let start = || {
-        vec![vec![leaf(
-            "runs start",
-            "kinegraph runs start",
-            &empty,
-            &[],
-        )]]
-    };
+    let of = |path: &str| leaf(path, &format!("kinegraph {path}"), &empty, &[]);
+    let start = || vec![vec![of("runs start")]];
 
+    for (groups, refused) in [
+        (
+            vec![vec![of("check"), of("check")]],
+            NotATree::TwoLeaves("check".to_owned()),
+        ),
+        (
+            vec![vec![of("serve"), of("serve now")]],
+            NotATree::Opens("serve".to_owned()),
+        ),
+        (
+            vec![
+                vec![of("runs start")],
+                vec![of("check")],
+                vec![of("runs find")],
+            ],
+            NotATree::Parted("runs".to_owned()),
+        ),
+    ] {
+        assert_eq!(
+            Tree::new(groups, &[RUNS]).err(),
+            Some(refused.clone()),
+            "{refused}"
+        );
+    }
     assert_eq!(
         Tree::new(start(), &[]).unwrap_err(),
         NotATree::Unsaid("runs".to_owned())
     );
     assert!(Tree::new(start(), &[RUNS]).is_ok());
-    let serve = vec![vec![leaf("serve", "kinegraph serve", &empty, &[])]];
-    assert!(Tree::new(serve, &[]).is_ok());
+    assert!(Tree::new(vec![vec![of("serve")]], &[]).is_ok());
 }
 
-/// A leaf's arguments are carried with each text no longer than its first 128 characters, a list's items too, and every other value as it is.
+/// A leaf's arguments are carried with each text no longer than its first 128 characters, within a list or an object too, and every other value as it is.
 ///
-/// Scenario: arguments with a text of 200 letters, a list of one such text and one short, a switch, and a short text are carried.
+/// Scenario: arguments with a text of 200 letters, a list of one such text and one short, an object whose one member is such a text, a switch, and a short text are carried.
 ///
 /// Expected behavior:
 /// - each long text is its first 128 letters and `…`, and every other value is as it was given.
@@ -263,13 +305,13 @@ fn a_leafs_arguments_are_carried_no_longer_than_128_characters() {
     let long = "a".repeat(200);
     let cut = format!("{}…", "a".repeat(128));
     let args: Map<String, Value> =
-        json!({"text": long, "list": [long, "b"], "wait": true, "short": "c"})
+        json!({"text": long, "list": [long, "b"], "labels": {"lead": long}, "wait": true, "short": "c"})
             .as_object()
             .cloned()
             .unwrap();
 
     assert_eq!(
         Value::Object(carried(&args)),
-        json!({"text": cut, "list": [cut, "b"], "wait": true, "short": "c"})
+        json!({"text": cut, "list": [cut, "b"], "labels": {"lead": cut}, "wait": true, "short": "c"})
     );
 }
