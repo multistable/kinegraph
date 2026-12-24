@@ -19,8 +19,8 @@ use proptest::test_runner::TestRunner;
 use serde_json::json;
 
 use super::{instants, named_as_a_space, objects, secrets, texts, values};
-use crate::calls::{self, written};
-use crate::literals::read;
+use crate::literals::{read, written};
+use crate::worker::values as worker;
 
 /// Returns attempts at an effect's work, with or without a connection, each read of a secret at a key of the configuration.
 fn jobs() -> impl Strategy<Value = Job> {
@@ -154,29 +154,29 @@ fn each_reply_of_beat_and_settle_reads_back_as_it_was_written() {
 #[test]
 fn a_member_that_a_reply_does_not_know_is_read_past() {
     let space = "team-a".parse().unwrap();
-    let mut take = written(&calls::take_reply(&space));
+    let mut take = written(&worker::take_reply(&space));
     take["later"] = json!(1);
     for job in take["jobs"].as_array_mut().into_iter().flatten() {
         job["later"] = json!({"a": [1]});
         job["given"]["later"] = json!(null);
     }
-    let [go_on, ..] = calls::beat_replies();
-    let mut violated = written(&SettleReply::Violated(calls::violation()));
+    let [go_on, ..] = worker::beat_replies();
+    let mut violated = written(&SettleReply::Violated(worker::violation()));
     violated["later"] = json!("text");
     violated["violation"]["later"] = json!(true);
 
-    assert_eq!(read::<TakeReply>(&take), Some(calls::take_reply(&space)));
+    assert_eq!(read::<TakeReply>(&take), Some(worker::take_reply(&space)));
     assert_eq!(
         read::<BeatReply>(&json!({"verdict": "go_on", "later": 1})),
         Some(go_on)
     );
     assert_eq!(
         read::<SettleReply>(&violated),
-        Some(SettleReply::Violated(calls::violation()))
+        Some(SettleReply::Violated(worker::violation()))
     );
     assert_eq!(
         read::<SettleReply>(
-            &json!({"verdict": "accepted", "violation": written(&calls::violation())})
+            &json!({"verdict": "accepted", "violation": written(&worker::violation())})
         ),
         Some(SettleReply::Accepted)
     );
@@ -193,7 +193,7 @@ fn a_verdict_that_a_reply_does_not_have_is_refused() {
     assert_eq!(read::<BeatReply>(&json!({"verdict": "pause"})), None);
     for reply in [
         json!({"verdict": "lost"}),
-        json!({"verdict": "lost", "violation": written(&calls::violation())}),
+        json!({"verdict": "lost", "violation": written(&worker::violation())}),
         json!({"verdict": "violated"}),
         json!({"verdict": "Accepted"}),
     ] {
@@ -210,7 +210,7 @@ fn a_verdict_that_a_reply_does_not_have_is_refused() {
 /// - a job written as a text is refused as what is not a job.
 #[test]
 fn a_job_whose_secret_fills_the_whole_configuration_is_refused() {
-    let mut job = written(&calls::full_job("team-a".parse().unwrap()));
+    let mut job = written(&worker::full_job("team-a".parse().unwrap()));
     job["secrets"][0]["at"] = json!("");
 
     let refused = serde_json::from_value::<Job>(job.clone()).map_err(|refusal| refusal.to_string());

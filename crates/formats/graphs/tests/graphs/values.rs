@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Values of every type of the published language, each with what may be left out left out and each with every field given, and how a value is written as JSON, built once for the two crates whose tests write them: the graphs crate asserts their JSON, and the output crate the schemas' verdict on it.
+//! Values of every type of the published language, each with what may be left out left out and each with every field given, and how a value is written as JSON, built once for the two crates whose tests write them: the graphs crate asserts their JSON, and the output crate the schemas' verdict on it; the output crate's tests take their `written` from here.
 
 use std::collections::BTreeMap;
 
