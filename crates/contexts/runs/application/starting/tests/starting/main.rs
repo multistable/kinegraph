@@ -155,3 +155,30 @@ fn shop() -> Space {
 fn instant(text: &str) -> Instant {
     text.parse().unwrap()
 }
+
+/// What `start` and `read` give is a future that can be sent to another thread, over ports whose adapters can be shared between threads, as a host's runtime runs a request's on any of its threads.
+///
+/// Scenario: a `start` and a `read`, each over the server's adapters, are handed to a function that takes a value that can be sent.
+///
+/// Expected behavior:
+/// - it compiles; and both are dropped unasked.
+#[test]
+fn what_start_and_read_give_can_be_sent_between_threads() {
+    fn sent<T: Send>(_: T) {}
+    let server = Server::default();
+    let body: Start = serde_json::from_value(json!({"workflow": "orders"})).unwrap();
+    let asked: Read =
+        serde_json::from_value(json!({"run": "r", "after": 1, "wait_seconds": 1})).unwrap();
+    let space = shop();
+    sent(start(
+        &server.runs,
+        &server.deployments,
+        &server.graphs,
+        &server.runner,
+        &server.clock,
+        &space,
+        PRINCIPAL,
+        &body,
+    ));
+    sent(server.read(&space, &asked));
+}

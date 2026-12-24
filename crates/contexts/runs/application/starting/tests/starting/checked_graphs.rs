@@ -50,23 +50,23 @@ fn a_revision_s_graph_is_checked_once_and_read_from_the_map_after() {
 
 /// The map keeps as many graphs as it was made to, and drops the one read least recently to keep another; by default it keeps [`CHECKED_GRAPHS`], 256.
 ///
-/// Scenario: in `shop`, `orders` and `refunds` are live, and each is started in turn, `orders`, `refunds`, `orders`, over a map that keeps one graph and over one that keeps two.
+/// Scenario: in `shop`, `orders`, `refunds` and `cherries` are live, and are started in turn, `orders`, `refunds`, `orders`, `cherries`, `orders`, over a map that keeps one graph and over one that keeps two.
 ///
 /// Expected behavior:
-/// - over the map of one, the texts are read at each of the three starts;
-/// - over the map of two, at the first two alone;
+/// - over the map of one, the texts are read at each of the five starts;
+/// - over the map of two, at the first start of each workflow alone, since `cherries`' graph takes the place of `refunds`', read less recently than `orders`';
 /// - the default count is 256.
 #[test]
 fn the_map_keeps_as_many_graphs_as_it_was_made_to() {
-    for (count, read) in [(1, 3), (2, 2)] {
+    for (count, read) in [(1, 5), (2, 3)] {
         let server = Server {
             graphs: CheckedGraphs::new(NonZeroUsize::new(count).unwrap()),
             ..Server::default()
         };
-        let revisions = ["orders", "refunds"]
+        let revisions = ["cherries", "orders", "refunds"]
             .map(|name| kept(name, &document(name, &json!(1)).to_string(), &[]));
         server.deployments.deploy(&shop(), &revisions);
-        for workflow in ["orders", "refunds", "orders"] {
+        for workflow in ["orders", "refunds", "orders", "cherries", "orders"] {
             server
                 .start(&shop(), json!({"workflow": workflow}))
                 .unwrap();

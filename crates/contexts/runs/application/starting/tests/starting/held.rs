@@ -161,7 +161,7 @@ fn a_held_read_whose_time_is_up_is_answered_with_nothing_new() {
 /// Scenario: in `shop`, `orders` is started; its run is read after 1 with no `wait_seconds`, and with `wait_seconds` 0.
 ///
 /// Expected behavior:
-/// - each is answered at once, numbered 1, with no `run`.
+/// - each is answered at once, numbered 1, with no `run`, from one read of what keeps the runs.
 #[test]
 fn a_read_that_asks_no_wait_is_answered_at_once() {
     let (server, _) = Server::shop();
@@ -174,6 +174,7 @@ fn a_read_that_asks_no_wait_is_answered_at_once() {
         assert_eq!(reply["number"], json!(1), "{body}");
         assert_eq!(reply.get("run"), None, "{body}");
     }
+    assert_eq!(server.runs.calls.counted()["parts"], 2);
 }
 
 /// What keeps the runs, over runs' tables, that, at the first read, answers the record as it stood and then has it written again and the waiters told, as a runner that writes between a held read's waiter and its first read does.
