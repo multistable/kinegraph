@@ -2,7 +2,7 @@
 
 What an error is, which errors the engine makes, and what a kind states of its own.
 
-Every way in which the work of a run fails has a name, its *error type*. The engine makes some errors itself, and §3 names every one of them. The others are a kind's own, and the kind's manifest states them (§4). So whatever reads a run's error, a node's rule for retries, a guard, a caller or a person, can know the whole of what it may be under the build that runs the run, before any run.
+Every way in which the work of a run fails has a name, its *error type*. The engine makes some errors itself, and §3 names every one of them. The others are a kind's own, and the kind's manifest states them (§4). So whatever reads a run's error, a node's rule for retries, a guard, a caller or a person, can know the whole of what it may be under a build before that build takes a step of any run. A run that a later build goes on with ([versions](versions.md) §2) may meet an error that the later build adds, and a client that does not know it takes it as §3 says.
 
 ## 1. An error, a failure and a violation
 
@@ -148,7 +148,7 @@ Where a law has a holder in this build, its cell names it after "so far", and th
 
 **Why a kind states its failures.** An error type that nothing states is a text that anyone may misspell: in a rule for retries it then stops nothing, and in a guard it is never true, and no check could say so. A port's payload has a schema for the same reason (types §2.5): there is no field for a schema that nothing enforces.
 
-**Why the engine's errors are one whole list.** A client that shows an error, and an author who branches on one, both need every case of the build that runs a run before the run meets it. A list that the engine could add to in passing would be learned from failed runs.
+**Why the engine's errors are one whole list.** A client that shows an error, and an author who branches on one, both need every case of a build before that build takes a step of a run. A list that the engine could add to in passing would be learned from failed runs.
 
 **Why a violation is the details, and never the message.** A message is for a person, and nothing may decide by it. What reads a violation, a test, a screen or a guard, reads its keys.
 
