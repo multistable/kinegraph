@@ -72,6 +72,8 @@ pub(crate) enum Fault {
     KeyDropped,
     /// It leaves a run that a step ended unmarked as ended.
     EndUnmarked,
+    /// It answers a settlement of an attempt that the run never had as unknown, though the run has ended.
+    UnknownAfterTheEnd,
     /// It reads a run's occurrences by its id alone, whatever its space.
     OneSpace,
     /// It gives the ready attempts of every space.
@@ -319,6 +321,9 @@ impl Keeping {
         (key, settled): (&AttemptKey, &Settled),
         now: Instant,
     ) -> Result<NonZeroU64, NotSettled> {
+        if self.has(Fault::UnknownAfterTheEnd) && !run.attempts.contains_key(key) {
+            return Err(NotSettled::Unknown);
+        }
         if run.ended {
             return Err(NotSettled::Ended);
         }

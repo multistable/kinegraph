@@ -5,7 +5,7 @@ use access::Space;
 use kept_runs::KeptRuns;
 
 use super::held::{answers, built, read, same};
-use super::made::{Ended, Made, Walk, unknown_timer};
+use super::made::{Ended, Made, Walk, unknown_attempt, unknown_timer};
 use super::{Broken, Clause, live_of, settles, started, stepped};
 use crate::{KeptLiveRuns, NotFired, NotHandedOut, NotSettled, NotStepped, Occurrences};
 
@@ -58,6 +58,9 @@ async fn after_the_end<A: KeptRuns + KeptLiveRuns>(
     let key = built(walk.attempt("refund"), clause)?.key.clone();
     let settled = adapter.record_settled(space, run, &key, &made.refunded, later);
     answers(settled.await, &Err(NotSettled::Ended), clause)?;
+    let never_asked = unknown_attempt();
+    let unknown = adapter.record_settled(space, run, &never_asked, &made.refunded, later);
+    answers(unknown.await, &Err(NotSettled::Ended), clause)?;
     let never = unknown_timer();
     let fired = adapter.record_fired(space, run, &never, later);
     answers(fired.await, &Err(NotFired::Ended), clause)?;

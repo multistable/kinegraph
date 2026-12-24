@@ -66,6 +66,7 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
         (Fault::HandedOutReady, Clause::HandOut),
         (Fault::KeyDropped, Clause::Ended),
         (Fault::EndUnmarked, Clause::Ended),
+        (Fault::UnknownAfterTheEnd, Clause::Ended),
         (Fault::OneSpace, Clause::Spaces),
         (Fault::AnySpace, Clause::Spaces),
     ];
