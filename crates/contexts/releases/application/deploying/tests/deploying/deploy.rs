@@ -97,13 +97,13 @@ fn live(adapter: &impl KeptDeployments) -> LiveKept {
     at_once(adapter.live(&shop())).unwrap().unwrap()
 }
 
-/// A first deployment adds each workflow that it states, is numbered 1, and keeps each revision made from a document as the text written of the object stated.
+/// A first deployment adds each workflow that it states, is numbered 1, and keeps each revision made from a document as the text written of the object stated, and the texts written of the manifests stated of the kinds that it names.
 ///
 /// Scenario: in an empty `shop`, a deployment states a document of `orders`, and one of `refunds` that names `shop.pay@1`, whose transform gives a whole number written as a double, `1.0`, with that kind's manifest; what is live is then read, and `refunds`' revision is asked for.
 ///
 /// Expected behavior:
 /// - it is numbered 1, and adds `orders` and then `refunds`, each with the digest of deployments §1 of what states it;
-/// - the text live for each workflow is the text written of the object stated, `refunds`' with `1.0` and all, and not one written again from what the check's parse read;
+/// - the texts live for each workflow are the text written of the document stated, `refunds`' with `1.0` and all, and not one written again from what the check's parse read, and the text written of the manifest of each kind that it names: none for `orders`, `shop.pay@1`'s for `refunds`;
 /// - `refunds`' revision is answered as its document and its manifest, each as the check's parse reads its text, which reads `1.0` as the whole number 1.
 #[test]
 fn a_first_deployment_adds_each_workflow_and_is_numbered_1() {
@@ -125,21 +125,31 @@ fn a_first_deployment_adds_each_workflow_and_is_numbered_1() {
             ],
         })
     );
-    let texts: Vec<(String, String)> = (live(&adapter).revisions.into_iter())
-        .map(|kept| (kept.workflow.as_str().to_owned(), kept.document))
+    let texts: Vec<(String, String, Vec<String>)> = (live(&adapter).revisions.into_iter())
+        .map(|kept| {
+            (
+                kept.workflow.as_str().to_owned(),
+                kept.document,
+                kept.manifests,
+            )
+        })
         .collect();
     let written = |value: &Value| serde_json::to_string(&object(value.clone())).unwrap();
     assert_eq!(
         texts,
         vec![
-            ("orders".to_owned(), written(&orders)),
-            ("refunds".to_owned(), written(&refunds)),
+            ("orders".to_owned(), written(&orders), vec![]),
+            (
+                "refunds".to_owned(),
+                written(&refunds),
+                vec![written(&pay())]
+            ),
         ]
     );
     assert!(
         texts
             .iter()
-            .any(|(_, text)| text.contains(r#""value":1.0"#))
+            .any(|(_, text, _)| text.contains(r#""value":1.0"#))
     );
     let asked = RevisionBody {
         workflow: WorkflowName::written("refunds").unwrap(),
