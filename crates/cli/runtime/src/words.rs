@@ -80,10 +80,10 @@ struct Switches {
     verbose: bool,
 }
 
-impl Invocation<'_> {
+impl<'t> Invocation<'t> {
     /// Returns what the words ask for.
     #[must_use]
-    pub const fn asked(&self) -> &Asked<'_> {
+    pub const fn asked(&self) -> &Asked<'t> {
         &self.asked
     }
 
