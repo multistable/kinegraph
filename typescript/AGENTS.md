@@ -17,6 +17,7 @@
 - `typescript/kinegraph/package.json`: the package, its scripts, and its tools at their versions.
 - `typescript/kinegraph/generate.ts`: writes the types from the schemas of `contracts/`.
 - `typescript/kinegraph/src/`: the modules, and `typescript/kinegraph/tests/` their tests.
+- `typescript/kinegraph/release/read.ts`: the release types the program's answer with it, copied beside the built package; `tsc` reads it with the source.
 
 ## Commands
 

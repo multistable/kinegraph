@@ -9,8 +9,10 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::client_values::reads;
+use crate::problems::gone;
 use crate::rehearsal_values::bare_scenario;
-use crate::worker_values::{JOB, take_reply, written};
+use crate::values::written;
+use crate::worker_values::{JOB, take_reply};
 
 /// How a reader is given a value: the text of a line, or the value itself.
 type Reader = fn(&Value) -> Option<String>;
@@ -29,7 +31,7 @@ fn line(value: &Value) -> Option<String> {
         .map(|read| format!("{read:?}"))
 }
 
-/// Returns a refusal of `usage`, as command line §2 writes one, met twice in a session.
+/// Returns a refusal of `usage`, as command line §2 writes one, met twice in a session. It holds `attempts` (command line §12), which the line that `line::readers::refusal` writes of a refusal leaves out.
 fn refusal() -> Value {
     json!({
         "format_version": 1,
@@ -45,19 +47,6 @@ fn refusal() -> Value {
         },
         "fix": "Name a leaf of the tree.",
         "next_actions": [{"command": "kinegraph describe", "description": "Describe the program."}]
-    })
-}
-
-/// Returns a problem of a reason that a later version could add, `gone`.
-fn problem() -> Value {
-    json!({
-        "type": "/v1/reasons/gone",
-        "status": 410,
-        "title": "It is gone.",
-        "code": "not_found",
-        "reason": "gone",
-        "details": {},
-        "fix": "Ask for another.",
     })
 }
 
@@ -105,7 +94,7 @@ fn state() -> Value {
     })
 }
 
-/// Returns `value` with the number at `at`, a JSON Pointer, put back as `written`.
+/// Returns `value` with the number at `at`, a JSON Pointer, put back as `written`, and as it is where `at` leads nowhere: each row's place is held to hold a whole number before it is read. `schemas::with` sets a member under a parent instead, and fails where it leads nowhere.
 fn with(value: &Value, at: &str, written: f64) -> Value {
     let mut value = value.clone();
     if let Some(place) = value.pointer_mut(at) {
@@ -173,7 +162,7 @@ fn following(space: &Space) -> [Row; 8] {
         ("a line's `attempts`", refusal(), "/error/attempts", line),
         (
             "a problem's `status`",
-            problem(),
+            gone(),
             "/status",
             read::<ProblemRead>,
         ),

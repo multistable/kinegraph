@@ -10,6 +10,7 @@ use kinegraph_output::{
 use serde_json::{Map, Value, json};
 
 use crate::doctor::checks::not_ready;
+use crate::line::aids::describe;
 use crate::problems::written;
 use crate::schemas::{complaints_at, schema_at, with};
 use crate::tables::{quoted, table};
@@ -20,16 +21,12 @@ const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 /// Where the crate writes the schema of the line.
 const SCHEMA: &str = "contracts/schemas/line.v1.json";
 
-/// Returns the line of `refusal`, as JSON.
+/// Returns the line of `refusal`, as JSON, with no `attempts`, as `Refused::from` writes it: the whole-number test of `numbers::whole` writes its own refusal, which holds one.
 pub(crate) fn refusal(refusal: &ProgramRefusal) -> Value {
-    let describe = NextAction {
-        command: "kinegraph describe".to_owned(),
-        description: "Describe the program: its version, and every leaf of its tree.".to_owned(),
-    };
     let line = Line::new(
         "kinegraph serve".to_owned(),
         Said::Refusal(Refused::from(refusal)),
-        vec![describe],
+        vec![describe()],
     )
     .unwrap();
     serde_json::to_value(line).unwrap()
@@ -267,7 +264,7 @@ fn store_details(schema: &Value) -> Option<&Value> {
 }
 
 /// Returns the keys that a cell of the table's last column names: its quoted words that are keys, never a kind of store, a setting or a database's code.
-fn keys(cell: &str) -> Vec<String> {
+fn quoted_keys(cell: &str) -> Vec<String> {
     quoted(cell)
         .into_iter()
         .filter(|word| {
@@ -333,7 +330,7 @@ fn the_store_refused_schema_is_section_5s_table() {
         tabled
     );
     for (cells, (word, then)) in rows.iter().skip(1).zip(&cases) {
-        let mut named = keys(&cells[4]);
+        let mut named = quoted_keys(&cells[4]);
         let mut stated: Vec<String> = (then["properties"].as_object().unwrap().keys())
             .filter(|key| *key != "why")
             .cloned()
