@@ -5,13 +5,11 @@ use access::Space;
 use graphs::One;
 use kinegraph_output::{Line, ProblemRead};
 use kinegraph_runs::{Beat, Command, MaxJobs, Read, Settle, State, Take, TakeReply, WaitSeconds};
-use rehearsals::Scenario;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::client_values::reads;
 use crate::problems::gone;
-use crate::rehearsal_values::bare_scenario;
 use crate::values::written;
 use crate::worker_values::{JOB, beat, settles, take, take_reply};
 
@@ -121,7 +119,7 @@ fn number_at(value: &Value, at: &str) -> f64 {
 
 /// Each reader of the formats reads a whole number written with a zero fraction as that number, and the three that are stricter refuse it.
 ///
-/// Scenario: each reader is given a value that it reads, with the whole number at one place written `n`, `n.0` and `n.5`: a line's `attempts`, a problem's `status`, a job's `attempt` in `take`'s reply, `read`'s `after` and `wait_seconds`, a count of jobs and a wait alone, a scenario's version, the version 1 alone, `take`'s `protocol` and `max_jobs`, and `beat`'s and `settle`'s `attempt`; then a line's `format_version`, a command's `attempt` and `timeout_seconds`, and a state's `edition` and an open job's `attempt`.
+/// Scenario: each reader is given a value that it reads, with the whole number at one place written `n`, `n.0` and `n.5`: a line's `attempts`, a problem's `status`, a job's `attempt` in `take`'s reply, `read`'s `after` and `wait_seconds`, a count of jobs and a wait alone, the version 1 alone, which a scenario's version is read as, `take`'s `protocol` and `max_jobs`, and `beat`'s and `settle`'s `protocol` and `attempt`; then a line's `format_version`, a command's `attempt` and `timeout_seconds`, and a state's `edition` and an open job's `attempt`.
 ///
 /// Expected behavior:
 /// - each of the first reads `n.0` as it reads `n`, and refuses `n.5`;
@@ -158,7 +156,7 @@ fn each_reader_reads_a_zero_fraction_as_the_whole_number_or_says_why_it_does_not
 type Row = (&'static str, Value, &'static str, Reader);
 
 /// Returns the readers that follow types §2.6, a job's in `space`, each with a value that it reads and the place of a whole number in it.
-fn following(space: &Space) -> [Row; 13] {
+fn following(space: &Space) -> [Row; 14] {
     [
         ("a line's `attempts`", refusal(), "/error/attempts", line),
         (
@@ -187,12 +185,6 @@ fn following(space: &Space) -> [Row; 13] {
         ),
         ("a count of jobs", json!(100), "", read::<MaxJobs>),
         ("a wait", json!(60), "", read::<WaitSeconds>),
-        (
-            "a scenario's version",
-            written(&bare_scenario()),
-            "/scenario",
-            read::<Scenario>,
-        ),
         ("the version 1", json!(1), "", read::<One>),
         (
             "`take`'s `protocol`",
@@ -205,6 +197,18 @@ fn following(space: &Space) -> [Row; 13] {
             written(&take()),
             "/max_jobs",
             read::<Take>,
+        ),
+        (
+            "`beat`'s `protocol`",
+            written(&beat()),
+            "/protocol",
+            read::<Beat>,
+        ),
+        (
+            "`settle`'s `protocol`",
+            written(&settles()[0]),
+            "/protocol",
+            read::<Settle>,
         ),
         (
             "`beat`'s `attempt`",

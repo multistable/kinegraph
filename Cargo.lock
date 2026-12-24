@@ -906,7 +906,6 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-graphs",
- "kinegraph-number",
  "kinegraph-own-members",
  "kinegraph-pointer",
  "kinegraph-runs",
