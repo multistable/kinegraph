@@ -75,7 +75,7 @@ Owns, defined here:
 
 | Word | Meaning |
 |---|---|
-| **finding** | what the check reports of a document, a manifest, a lock file or a scenario that it refuses: where, and what is wrong. The [types](types.md) page states its form (§3) |
+| **finding** | what the check reports of a document, a manifest or a lock file that it refuses, or of a scenario's file that it cannot parse: where, and what is wrong. The [types](types.md) page states its form (§3) |
 | **provider** | code whose kinds an outside system's catalogue defines, which serves that system and runs outside the server. Its kinds have manifests, as every kind that is not kinegraph's own has |
 
 **Reads from below:** a space and a principal from access, when a document is checked for one, and from access a secret's name and how long it may be, which a configuration reads; and a connection, which a node names.
