@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! releases' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the move that makes them, and [`Tables`], the adapter of the port that keeps the deployments of each space and, from the same tables, of access's port that names the spaces in which something was deployed.
 //!
-//! **The move.** [`MAKE_TABLES`] makes releases' four tables, each `STRICT`, so that a column holds values of its own type alone, and each named `releases_` and then what it holds. A host puts it in the one list of moves that it hands `kinegraph-sqlite`'s `forward`, and hands [`Tables::new`] a connection to a database that the list has moved; the adapter makes no table itself. Like every move, it begins and ends no transaction, since `forward` refuses a move that does; and a later move of releases' that rebuilds a table that another references keeps its rows, since `forward` runs a move with foreign keys off, and is refused as `Dangling` where a row then references no row.
+//! **The move.** [`MAKE_TABLES`] makes releases' four tables, each `STRICT`, so that a column holds values of its own type alone, and each named `releases_` and then what it holds. A host puts it in the one list of moves that it hands `kinegraph-store`'s `migrate`, which moves a store by `kinegraph-sqlite`'s `forward`, and hands [`Tables::new`] a connection to a database that the list has moved; the adapter makes no table itself. Like every move, it begins and ends no transaction, since `forward` refuses a move that does; and a later move of releases' that rebuilds a table that another references keeps its rows, since `forward` runs a move with foreign keys off, and is refused as `Dangling` where a row then references no row.
 //!
 //! - `releases_deployments` holds each deployment kept, by its space and its number, from 1 to 2³² − 1: a space's last number is the greatest that it holds.
 //! - `releases_revisions` holds each revision kept, by its space, its workflow and its digest, with its document's text; its digest is written as deployments §1 writes one.
@@ -12,7 +12,7 @@
 //!
 //! **The calls.** Each call is one transaction on the one connection, which the calls take in turn: [`KeptDeployments::keep`] one that takes the write lock at its start, so that comparing its `after` with the space's last number and keeping it are one step, and each other one that reads one state of the database throughout. The work is done before the future is returned, so each future is ready at once; that work blocks the thread that calls, for as long as SQLite runs, waits its busy time, or another call holds the connection, and on which thread it runs is the host's to decide. A revision is written only where it is not kept yet, so a revision kept already keeps the texts that it was first kept with. Names are ordered as SQLite's `BINARY` collation compares texts: byte by byte.
 //!
-//! A call answers [`NotRead::Unreadable`], or [`NotKept::Unreadable`] where a keep reads it, where what the database holds cannot be read back as it was kept, and nothing that the call read is given: a row, such as a text that is not UTF-8, a value of another type than its column's, a space's name, a workflow's name or a digest not of its form, a number past 2³² − 1, a live revision of no revision kept, which `live` cannot give, or a revision's manifests whose places do not run from 0 with no gap; a table or a column that is gone, from the first call that meets it and each after; or a damaged page or a file that is no database. `workflows` lists a live revision of no revision kept as it stands, since it reads the name and the digest alone; the tables' foreign key refuses such a row, and a call answers [`NotRead::Unreadable`] only for what it reads itself. Where SQLite fails it otherwise, as where another connection holds the database past the connection's busy time, it answers [`NotRead::Unavailable`], or [`NotKept::Unavailable`], and nothing of it is kept; a keep over a space whose last number is 2³² − 1, after which there is none, is unavailable too. access's port, which tells neither apart, is answered that the spaces are unavailable. The adapter never panics on a row, and writes none that it cannot read: a workflow's name and a space's name are each held by its type, and it places its manifests from 0. What another tool writes is outside what the port promises.
+//! A call answers [`NotRead::Unreadable`], or [`NotKept::Unreadable`] where a keep reads it, where what the database holds cannot be read back as it was kept, and nothing that the call read is given: a row, such as a text that is not UTF-8, a value of another type than its column's, a space's name, a workflow's name or a digest not of its form, a number past 2³² − 1, a live revision of no revision kept, which `live` cannot give, or a revision's manifests whose places do not run from 0 with no gap; a table or a column that is gone, from the first call that meets it and each after; or a damaged page or a file that is no database. `workflows` lists a live revision of no revision kept as it stands, since it reads the name and the digest alone; the tables' foreign key refuses such a row, and a call answers [`NotRead::Unreadable`] only for what it reads itself. Where SQLite fails it otherwise, as where another connection holds the database past the connection's busy time, it answers [`NotRead::Unavailable`], or [`NotKept::Unavailable`], and nothing of it is kept; a keep over a space whose last number is 2³² − 1, after which there is none, is unavailable too. access's port is answered the same of the spaces: unreadable, or unavailable. The adapter never panics on a row, and writes none that it cannot read: a workflow's name and a space's name are each held by its type, and it places its manifests from 0. What another tool writes is outside what the port promises.
 
 mod keeping;
 mod reading;
@@ -152,12 +152,13 @@ impl KeptDeployments for Tables {
 impl DeployedSpaces for Tables {
     fn spaces(
         &self,
-    ) -> impl Future<Output = Result<BTreeSet<Space>, deployed_spaces::Unavailable>> + Send {
+    ) -> impl Future<Output = Result<BTreeSet<Space>, deployed_spaces::NotRead>> + Send {
         ready(
             (self.connection())
                 .and_then(|connection| reading::spaces(&connection))
                 .map_err(|not_read| match not_read {
-                    NotRead::Unavailable | NotRead::Unreadable => deployed_spaces::Unavailable,
+                    NotRead::Unavailable => deployed_spaces::NotRead::Unavailable,
+                    NotRead::Unreadable => deployed_spaces::NotRead::Unreadable,
                 }),
         )
     }

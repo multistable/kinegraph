@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The calls of runs that this build states: the worker's three, `take`, `beat` and `settle`, and two that a client makes, `start` and `read` (API §7.1). Of each, the body, and what the engine answers; and two members that bodies hold, a request's [`WaitSeconds`], which `take` and `read` take, and a run's [`Labels`], which `start` carries.
+//! The calls of runs that this build states: the worker's three, `take`, `beat` and `settle`, and two that a client makes, `start` and `read` (API §7.1). Of each, the body, and what the engine answers; and three members that bodies hold, a request's [`WaitSeconds`], which `take` and `read` take, how many jobs `take` asks for, [`MaxJobs`], and a run's [`Labels`], which `start` carries.
 //!
 //! A worker's body names the protocol's version and holds no member that its call does not take, as the server refuses such a member. Each reply may hold members that a worker does not know, and the worker reads past them (API §9); so each reply is read, as a worker reads it, past such a member, and a verdict that its type does not have is refused. A worker's body is not read here; a client's is read as a server reads it, and its reply is written. The calls are written so over HTTP; the Temporal runner hands the same attempt over and takes the same result or failure back by its own means (worker §5).
 
 mod beat;
 mod job;
 mod labels;
+mod max_jobs;
 mod read;
 mod settle;
 mod start;
@@ -17,6 +18,7 @@ use serde::{Deserialize, Deserializer};
 pub use beat::{Beat, BeatReply, BeatVerdict};
 pub use job::{Job, SecretRead, Work};
 pub use labels::{LabelName, Labels, NotALabelName};
+pub use max_jobs::MaxJobs;
 pub use read::{Read, ReadReply, Unwritten};
 pub use settle::{Settle, SettleReply, Settlement};
 pub use start::{Start, StartReply, StartVerdict};

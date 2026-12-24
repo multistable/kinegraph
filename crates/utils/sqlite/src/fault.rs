@@ -16,7 +16,7 @@ pub enum Fault {
     Refused,
     /// Another connection held the database locked for longer than the busy time; or, as a file is switched to the write-ahead log, took its write lock again in the instant after this connection had waited for it.
     Busy,
-    /// A setting that the connection was given reads back as another value, so that a commit on it might be answered before it is kept.
+    /// A setting that the connection was given reads back as another value, so the connection does not hold what a caller of this crate rests on.
     Unsettled {
         /// The setting, as SQLite's `PRAGMA` names it.
         setting: &'static str,
@@ -35,10 +35,19 @@ pub enum Fault {
         /// How many moves were given.
         moves: u32,
     },
-    /// After a move, a row of `table` references no row, so the move was not made. The row may have been there before the move: `PRAGMA foreign_key_check`, asked of the database as it stands, then lists it, and the database is moved no further until the row is mended.
+    /// After a move, a row of `table` references no row, so the move was not made and the database stays at `at`. The row may have been there before the move: `PRAGMA foreign_key_check`, asked of the database as it stands, then lists it, and the database is moved no further until the row is mended.
     Dangling {
+        /// The version at which the move was begun, which the database keeps.
+        at: u32,
         /// The table, as SQLite's `PRAGMA foreign_key_check` names it.
         table: String,
+    },
+    /// A move was begun at version `at`, and SQLite, or the driver before it, refused it for what a statement of it says or for what the database holds, so the move was not made and the database stays at `at`. It covers what runs from the first statement of the move's text to its commit: the text, the check of references, the writing of the version and the commit. What SQLite fails there for another cause, as on a full disk, is the case that names that cause, as outside a move.
+    Unmoved {
+        /// The version at which the move was begun, which the database keeps.
+        at: u32,
+        /// What SQLite says, in its words.
+        said: String,
     },
     /// SQLite failed for another cause, among them a lock that a statement of the same connection holds, which no wait frees.
     Failed {
@@ -47,7 +56,7 @@ pub enum Fault {
     },
 }
 
-/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory.
+/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory, outside a move, or in a move for a cause that [`unmoved`] does not take.
 pub(crate) fn fault(error: &Error) -> Fault {
     let code = error.sqlite_error_code();
     if code == Some(ErrorCode::DatabaseBusy) {
@@ -67,6 +76,30 @@ pub(crate) fn fault(error: &Error) -> Fault {
         Fault::Failed {
             said: error.to_string(),
         }
+    }
+}
+
+/// Returns the fault that `error` is, where SQLite failed a move begun at version `at`: [`Fault::Unmoved`] where it refused the move for what a statement of it says or for what the database holds, and what [`fault`] answers otherwise.
+///
+/// SQLite refuses for what a statement says or the database holds with its plain error, a constraint, a mismatch of types, its authorizer's refusal, or a value too big. An error that carries no code of SQLite's is one too: the driver's own refusal of the text, or SQLite's plain error where it names a place in the text.
+pub(crate) fn unmoved(error: &Error, at: u32) -> Fault {
+    let stated = error.sqlite_error_code().is_none_or(|code| {
+        matches!(
+            code,
+            ErrorCode::Unknown
+                | ErrorCode::ConstraintViolation
+                | ErrorCode::TypeMismatch
+                | ErrorCode::AuthorizationForStatementDenied
+                | ErrorCode::TooBig
+        )
+    });
+    if stated {
+        Fault::Unmoved {
+            at,
+            said: error.to_string(),
+        }
+    } else {
+        fault(error)
     }
 }
 
