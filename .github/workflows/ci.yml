@@ -553,7 +553,7 @@ jobs:
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
           jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
           helm uninstall kinegraph --namespace kinegraph --wait --cascade foreground --timeout 90s
-          kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph --wait
+          kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph --wait --timeout 90s
       - name: Say what to read
         if: failure()
         env:
@@ -571,9 +571,9 @@ jobs:
           pod: Each annotation is one thing that the pod has otherwise. `charts/kinegraph/ci/pod.jq` holds them.
           answers: Its last lines name the two answers that differ, or the request that failed.
           browser: The failed test is in its log, and stands in `ui/app/browser/`.
-          made: Its last lines are what `migrate` printed on the first start. A `found` there means that the claim was not empty. Nothing at all means that `migrate` was refused, which the step `Say what the cluster saw` shows.
-          restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw (its type, the pod, its phase, and whether it is being deleted), or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
-          upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw, or what `migrate` printed in the new pod.
+          made: Its last lines are what `migrate` printed on the first start. A `found` there means that the claim was not empty. Nothing at all means that `kubectl logs` found no pod or no container `migrate`: its error stands above jq's. A refused `migrate` turns the step `chart` red, not this one.
+          restart: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw (its type, the pod, its phase, and whether it is being deleted), or that the pod before the rollout was not deleted within 90 seconds, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
+          upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, then each event that the watch saw, or that the pod before the rollout was not deleted within 90 seconds, or what `migrate` printed in the new pod.
           copy: Its last lines say how many pods of the release were there once the upgrade to 0 had stopped the server and `kubectl wait` had waited for its pod, or what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
           reinstall: Its last lines say that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`, or how many pods of the release were there once the uninstall had returned, or what `migrate` printed after the install.
           READ
