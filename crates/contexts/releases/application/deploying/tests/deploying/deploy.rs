@@ -260,11 +260,17 @@ fn a_refused_deployment_is_said_so_and_nothing_of_it_is_kept() {
     let second = deployed(&adapter, &body(vec![by_document(&broken)], &[]));
 
     assert!(
-        matches!(first, Err(NotDeployed::Refused(Refusal::Given { reasons: _ }))),
+        matches!(
+            first,
+            Err(NotDeployed::Refused(Refusal::Given { reasons: _ }))
+        ),
         "{first:?}"
     );
     assert!(
-        matches!(second, Err(NotDeployed::Refused(Refusal::Alone { reasons: _ }))),
+        matches!(
+            second,
+            Err(NotDeployed::Refused(Refusal::Alone { reasons: _ }))
+        ),
         "{second:?}"
     );
     assert_eq!(
