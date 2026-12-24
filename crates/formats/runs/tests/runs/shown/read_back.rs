@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A record read back from the texts of its parts (record §7): what is read, what is read past, and each fault that makes parts no record that this build reads, one at a time.
+//! A record read back from the texts of its parts (record §7): what is read, of each status and each phase, what is read past, and each fault that makes parts no record that this build reads, one at a time.
 
 use std::num::NonZeroU64;
 
-use kinegraph_runs::record::{NotARecord, PartKind, PartText, Record};
+use kinegraph_runs::record::{NotARecord, PartKind, PartText, Phase, Record, Status};
 use serde_json::{Map, Value, json};
 
 use super::record_values as values;
@@ -82,14 +82,25 @@ fn a_part_of_a_kind_that_this_build_does_not_read_is_refused_by_its_kind() {
 
 /// A part whose text does not read as its kind is refused as unreadable of its kind, a status or a phase that this build does not know among them.
 ///
-/// Scenario: the parts of a running run's record are read back, each time with one fault: the pending firing's text holds no `tag`; it is not JSON; the run's status is `paused`, which this build does not know; the pending firing's phase is `held`, which it does not know.
+/// Scenario: the parts of a running run's record are read back, each time with one fault: the pending firing's text holds no `tag`; it is not JSON; the run's status is `paused`, which this build does not know; the pending firing's phase is `held`, which it does not know; the token's text is the list of its members, in their order, and no object.
 ///
 /// Expected behavior:
-/// - the firing's faults are `Unreadable` of `firings`, and the status's is `Unreadable` of `run`.
+/// - the firing's faults are `Unreadable` of `firings`, the status's is `Unreadable` of `run`, and the token's is `Unreadable` of `tokens`.
 #[test]
 fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
     let mut not_json = record().parts();
     not_json[1].text = "{\"node\": ".to_owned();
+    let mut listed = record().parts();
+    listed[3].text = json!([
+        r#"[["total",[]],"main"]"#,
+        "total",
+        "[]",
+        "main",
+        {"value": 300},
+        "2026-12-22T09:30:00Z",
+        2
+    ])
+    .to_string();
     let faults = [
         edited(1, |firing| {
             firing.remove("tag");
@@ -101,6 +112,7 @@ fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
         edited(1, |firing| {
             firing.insert("phase".to_owned(), json!("held"));
         }),
+        listed,
     ];
 
     assert_eq!(
@@ -110,13 +122,29 @@ fn a_part_whose_text_does_not_read_as_its_kind_is_unreadable_of_its_kind() {
             Err(NotARecord::Unreadable(PartKind::FIRINGS)),
             Err(NotARecord::Unreadable(PartKind::RUN)),
             Err(NotARecord::Unreadable(PartKind::FIRINGS)),
+            Err(NotARecord::Unreadable(PartKind::TOKENS)),
         ]
     );
 }
 
+/// A run past `pending` with no edition is unreadable: it holds its edition from its first step (record §2.1).
+///
+/// Scenario: the parts of a running run's record are read back with `edition` taken out of the run's own fields.
+///
+/// Expected behavior:
+/// - it is `Unreadable` of `run`.
+#[test]
+fn a_run_past_pending_with_no_edition_is_unreadable() {
+    let parts = edited(0, |run| {
+        run.remove("edition");
+    });
+
+    assert_eq!(read(&parts), Err(NotARecord::Unreadable(PartKind::RUN)));
+}
+
 /// A firing's work is read whole or not at all: some of its members and not all, or one whose value does not read, `null` among them, make the firing unreadable.
 ///
-/// Scenario: the parts of a running run's record are read back, each time with one fault in the running firing's work: its `attempts` taken out, so that it holds two of the three; its attempt numbered 0; its `config` written `null`.
+/// Scenario: the parts of a running run's record are read back, each time with one fault in the running firing's work: its `attempts` taken out, so that it holds two of the three; its attempt numbered 0; its `config` written `null`; its `secrets` holding an object that is no secret's read.
 ///
 /// Expected behavior:
 /// - each is `Unreadable` of `firings`.
@@ -130,11 +158,12 @@ fn a_firing_s_work_is_read_whole_or_the_firing_is_unreadable() {
         edited(2, |firing| {
             firing.insert("config".to_owned(), Value::Null);
         }),
+        edited(2, |firing| firing["secrets"] = json!([{}])),
     ];
 
     assert_eq!(
         faults.map(|parts| read(&parts)),
-        [const { Err(NotARecord::Unreadable(PartKind::FIRINGS)) }; 3]
+        [const { Err(NotARecord::Unreadable(PartKind::FIRINGS)) }; 4]
     );
 }
 
@@ -155,4 +184,114 @@ fn parts_with_no_run_or_two_are_not_one_run() {
         (read(&none), read(&two)),
         (Err(NotARecord::NotOneRun), Err(NotARecord::NotOneRun))
     );
+}
+
+/// A record of each status that the types hold reads back, with each firing of each phase alone, and an attempt handed out to no worker.
+///
+/// Scenario: a record is made of each run's own fields, pending, running, completed with an output, failed, cancelled, and completed with no key, no `started_by` and no labels; each with one firing of each phase alone: pending, running with its attempt open, succeeded after two attempts handed out, failed, skipped, failed because of what came before it, cancelled after it started, and cancelled before it did; and each with the running firing whose open attempt was handed out at 09:30:00.5 to no worker. Each record's parts are read back.
+///
+/// Expected behavior:
+/// - each of the 54 records is read back as it was.
+#[test]
+fn a_record_of_each_status_and_each_phase_reads_back() {
+    let mut handed = values::firings()[1].clone();
+    let attempt = handed.newest_mut().unwrap();
+    attempt.handed_out_at = Some(values::instant("2026-12-22T09:30:00.5Z"));
+    assert_eq!(attempt.worker, None);
+    let pending = values::run(Status::Pending, Vec::new());
+    let runs = [pending, values::running_run()]
+        .into_iter()
+        .chain(values::ended_runs());
+    let firings: Vec<_> = values::firings().into_iter().chain([handed]).collect();
+    let mut records = Vec::new();
+    for run in runs {
+        for firing in &firings {
+            let mut record = values::record(run.clone());
+            record.firings = vec![firing.clone()];
+            records.push(record);
+        }
+    }
+    let cancelled = (records.iter()).filter(|record| {
+        matches!(
+            record.firings[0].phase,
+            Phase::Cancelled {
+                started_at: None,
+                ..
+            }
+        )
+    });
+    assert_eq!((records.len(), cancelled.count()), (54, 6));
+
+    for record in records {
+        assert_eq!(read(&record.parts()), Ok(record));
+    }
+}
+
+/// Two parts of a kind at one place are misplaced, whatever order they are given in.
+///
+/// Scenario: to the parts of a running run's record is added a second firing at the place of `pause`'s, whose text is `pause` skipped; the parts are read back as given and reversed.
+///
+/// Expected behavior:
+/// - each is `Misplaced` of `firings`.
+#[test]
+fn two_parts_of_a_kind_at_one_place_are_misplaced() {
+    let mut parts = record().parts();
+    let mut skipped: Map<String, Value> = serde_json::from_str(&parts[1].text).unwrap();
+    skipped.insert("phase".to_owned(), json!("skipped"));
+    let mut second = parts[1].clone();
+    second.text = Value::Object(skipped).to_string();
+    parts.push(second);
+    let reversed: Vec<_> = parts.iter().rev().cloned().collect();
+
+    assert_eq!(
+        (read(&parts), read(&reversed)),
+        (
+            Err(NotARecord::Misplaced(PartKind::FIRINGS)),
+            Err(NotARecord::Misplaced(PartKind::FIRINGS))
+        )
+    );
+}
+
+/// Two firings whose places are swapped are misplaced: a firing stands at its node and its tag.
+///
+/// Scenario: the parts of a running run's record are read back with the places of the firings of `pause` and `refund` swapped.
+///
+/// Expected behavior:
+/// - it is `Misplaced` of `firings`.
+#[test]
+fn firings_whose_places_are_swapped_are_misplaced() {
+    let mut parts = record().parts();
+    let pause = parts[1].place.clone();
+    parts[1].place = parts[2].place.clone();
+    parts[2].place = pause;
+
+    assert_eq!(read(&parts), Err(NotARecord::Misplaced(PartKind::FIRINGS)));
+}
+
+/// A token whose place is not its position among the tokens is misplaced.
+///
+/// Scenario: the parts of a running run's record are read back with its one token at the place of the second position, `00000000000000000001`.
+///
+/// Expected behavior:
+/// - it is `Misplaced` of `tokens`.
+#[test]
+fn a_token_out_of_its_sequence_is_misplaced() {
+    let mut parts = record().parts();
+    parts[3].place = format!("{:020}", 1);
+
+    assert_eq!(read(&parts), Err(NotARecord::Misplaced(PartKind::TOKENS)));
+}
+
+/// A part whose name is not the one that its text is written under is misplaced.
+///
+/// Scenario: the parts of a running run's record are read back with the run's own fields named `run`, where their name is empty.
+///
+/// Expected behavior:
+/// - it is `Misplaced` of `run`.
+#[test]
+fn a_part_named_otherwise_than_its_text_is_misplaced() {
+    let mut parts = record().parts();
+    parts[0].name = "run".to_owned();
+
+    assert_eq!(read(&parts), Err(NotARecord::Misplaced(PartKind::RUN)));
 }
