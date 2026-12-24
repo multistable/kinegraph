@@ -35,6 +35,7 @@ mod malformed;
 /// The line, the codes of its refusals, the program's own reasons and the events of a leaf that stays (command line §1, §2, §4, §5).
 #[cfg(test)]
 mod line {
+    pub(crate) mod aids;
     mod codes;
     mod events;
     mod later;

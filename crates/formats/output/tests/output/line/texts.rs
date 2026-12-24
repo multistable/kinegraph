@@ -2,23 +2,15 @@
 //! The line as it is printed and read: its escapes and its bounds against command line §10, and its version against §3.
 
 use kinegraph_output::{
-    Line, NextAction, NotALine, ProblemRead, ProgramRefusal, Ran, Reason, Refused, Said,
-    UnknownLeaf, Unwritten,
+    Line, NotALine, ProblemRead, ProgramRefusal, Ran, Reason, Refused, Said, UnknownLeaf, Unwritten,
 };
 use serde_json::{Map, Value, json};
 
+use crate::line::aids::describe;
 use crate::problems::{NOT_YET, written as problem};
 
 /// The page that states the line, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
-
-/// Returns the next action that describes the program.
-fn describe() -> NextAction {
-    NextAction {
-        command: "kinegraph describe".to_owned(),
-        description: "Describe the program: its version, and every leaf of its tree.".to_owned(),
-    }
-}
 
 /// Returns a result's line whose result is `result`, with `args` as what the leaf ran with.
 fn result(args: Map<String, Value>, result: Value) -> Line {
