@@ -38,6 +38,7 @@ pub use line::{
     ReplyUnread, Said, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
     ServerUnverified, SettingRefusal, SettingsRefused, Source, SpaceAsked, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy, Unwritten, Version,
+    written_bytes,
 };
 pub use problem::Problem;
 pub use problem_read::ProblemRead;

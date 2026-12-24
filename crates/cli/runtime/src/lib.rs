@@ -47,6 +47,7 @@
 mod actions;
 mod cut;
 mod described;
+mod fit;
 mod listing;
 mod misread;
 mod nearest;
