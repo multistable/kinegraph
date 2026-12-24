@@ -1,33 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The version of a format or of a protocol, against versions §1 and types §2.6: what [`One`] reads, and the three cases that [`StatedVersion`] tells apart in an object.
+//! The version of a format or of a protocol, against versions §1 and types §2.6: what [`One`] reads, and the three cases that [`StatedProtocol`] tells apart in an object.
 
-use kinegraph_graphs::{One, StatedVersion, Unspoken};
+use kinegraph_graphs::{One, StatedProtocol, Unspoken};
 use serde_json::{Value, json};
 
-/// Returns the values that the version 1 is written as: whole, and with a zero fraction, in three forms.
-fn ones() -> [&'static str; 4] {
-    ["1", "1.0", "1e0", "10e-1"]
-}
-
-/// Returns values that are no version 1, each read from its text: other whole numbers, numbers with a fraction, and what is no number.
-fn others() -> [&'static str; 14] {
-    [
-        "2",
-        "0",
-        "-1",
-        "2.0",
-        "1e30",
-        "1.5",
-        "0.9999999999999999",
-        "\"1\"",
-        "true",
-        "null",
-        "[1]",
-        "{}",
-        "{\"version\": 1}",
-        "\"one\"",
-    ]
-}
+use crate::version_texts::{ones, others};
 
 /// The version 1 is read from `1` and from `1.0`, and every other value is refused.
 ///
@@ -57,11 +34,11 @@ fn the_version_one_is_read_from_one_and_one_point_zero_alone() {
 
 /// An object states version 1, another whole number, or no version, and each is told apart before anything else of it is read.
 ///
-/// Scenario: objects whose `protocol` holds each form of 1, other whole numbers, numbers with a fraction and what is no number, and one with no `protocol`, are read for the version that they state; each holds a member `note` that no body takes beside it.
+/// Scenario: objects whose `protocol` holds each form of 1, other whole numbers, the most and the least of them that are read whole, numbers with a fraction and what is no number, and one with no `protocol`, are read for the version that they state; each holds a member `note` that no body takes beside it.
 ///
 /// Expected behavior:
 /// - each form of 1 states `One`, as [`One`] reads it;
-/// - `2`, `0`, `-1`, `2.0` and `1e30` each state an unspoken version;
+/// - `2`, `0`, `-1`, `2.0`, `1e30`, and the most and the least that a JSON number is read as whole, each state an unspoken version;
 /// - a number with a fraction, a text, a boolean, null, a list, an object and a missing member state none.
 #[test]
 fn an_object_states_one_another_whole_number_or_none() {
@@ -70,23 +47,32 @@ fn an_object_states_one_another_whole_number_or_none() {
         if let Some(text) = protocol {
             body["protocol"] = serde_json::from_str(text).unwrap();
         }
-        StatedVersion::of(body.as_object().unwrap(), "protocol")
+        StatedProtocol::of(body.as_object().unwrap())
     };
 
     for text in ones() {
-        assert_eq!(stated(Some(text)), StatedVersion::One, "{text}");
+        assert_eq!(stated(Some(text)), StatedProtocol::One, "{text}");
     }
-    for text in ["2", "0", "-1", "2.0", "1e30"] {
+    let unspoken = [
+        "2",
+        "0",
+        "-1",
+        "2.0",
+        "1e30",
+        "18446744073709551615",
+        "-9223372036854775808",
+    ];
+    for text in unspoken {
         assert_eq!(
             stated(Some(text)),
-            StatedVersion::Unspoken(Unspoken),
+            StatedProtocol::Unspoken(Unspoken),
             "{text}"
         );
     }
     for text in others().into_iter().skip(5) {
-        assert_eq!(stated(Some(text)), StatedVersion::Unstated, "{text}");
+        assert_eq!(stated(Some(text)), StatedProtocol::Unstated, "{text}");
     }
-    assert_eq!(stated(None), StatedVersion::Unstated);
+    assert_eq!(stated(None), StatedProtocol::Unstated);
 }
 
 /// A version that is not spoken says which are: 1 alone.

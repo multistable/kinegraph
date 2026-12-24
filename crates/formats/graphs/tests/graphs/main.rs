@@ -15,5 +15,6 @@ mod stated_bounds;
 mod tables;
 #[cfg(test)]
 mod values;
+mod version_texts;
 mod versions;
 mod written;
