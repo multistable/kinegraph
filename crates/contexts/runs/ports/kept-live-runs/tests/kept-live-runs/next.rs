@@ -145,10 +145,10 @@ fn a_write_that_is_not_the_next_after_its_record_is_refused() {
 
 /// A step writes only attempts of its record's run.
 ///
-/// Scenario: steps of the thin run `r1` that take occurrence 1 and write its first step's record: with the attempt that the step asked for; and with the attempt that the first step of the run `r2` asked for.
+/// Scenario: steps of the thin run `r1` that take occurrence 1 and write its first step's record: with the attempt that the step asked for; with the attempt that the first step of the run `r2` asked for; with `r1`'s attempt whose job is `r2`'s; and with `r1`'s attempt whose key is `r2`'s.
 ///
 /// Expected behavior:
-/// - the first is made, with its number, its writes and its record's write; the second is not.
+/// - the first is made, with its number, its writes and its record's write; none of the other three is.
 #[test]
 fn a_step_writes_only_attempts_of_its_record_s_run() {
     let graph = thin();
@@ -169,16 +169,27 @@ fn a_step_writes_only_attempts_of_its_record_s_run() {
             &record
         )
     );
-    assert_eq!(step(asked(&other.step)), None);
+    let job_of_other = Attempt {
+        job: asked(&other.step).job,
+        ..asked(&run.step)
+    };
+    let key_of_other = Attempt {
+        key: asked(&other.step).key,
+        ..asked(&run.step)
+    };
+    assert_eq!(
+        [asked(&other.step), job_of_other, key_of_other].map(|attempt| step(attempt).is_none()),
+        [true; 3]
+    );
 }
 
 /// A hand-out is made by the machine's own function, of an attempt that may be handed out, with the record after it.
 ///
-/// Scenario: hand-outs from the record after the thin run `r1`'s first step: of its attempt at `refund`, to a worker, at the step's instant; of an attempt that the run never had; of the attempt a second before it is ready; and of the attempt again, from the record after its hand-out.
+/// Scenario: hand-outs from the record after the thin run `r1`'s first step: of its attempt at `refund`, to a worker, at the step's instant; of an attempt that the run never had; of the attempt a second before it is ready; of the attempt again, from the record after its hand-out; and of the attempt from that first record with the run completed, which the machine changes and whose write ends the run.
 ///
 /// Expected behavior:
 /// - the first is made, with its attempt, its instant, the write of the record that the machine gives after it, and that record;
-/// - none of the other three is made.
+/// - none of the other four is made.
 #[test]
 fn a_hand_out_is_made_only_of_an_attempt_that_may_be_handed_out() {
     let graph = thin();
@@ -207,9 +218,10 @@ fn a_hand_out_is_made_only_of_an_attempt_that_may_be_handed_out() {
         [
             HandOut::new(&run.after, never, None, at()),
             HandOut::new(&run.after, key.clone(), None, early),
-            HandOut::new(&after, key, None, at()),
+            HandOut::new(&after, key.clone(), None, at()),
+            HandOut::new(&completed(&run.after), key, None, at()),
         ]
         .map(|made| made.is_none()),
-        [true; 3]
+        [true; 4]
     );
 }
