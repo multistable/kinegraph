@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """A problem: the body of a reply that refuses (API §4).
 
-The model is for reading a problem that a server wrote. A member that a reason's schema refuses
-stands here as a member that may hold any value: no server writes one. A value that holds one is
-read with it and written back with it, though the schema refuses it there.
+The model is for reading a problem that a server wrote. A reason's own model, such as a
+deployment's refusal or a reason's details, reads past a member that its reason does not hold,
+whether another reason holds it or none does, and does not write it back (API §9). `Problem`
+holds `details` as the server wrote them, with any member in them.
 
 Written from `contracts/schemas/problem.v1.json`, and never by hand, by:
 
@@ -168,13 +169,21 @@ class Violation(Model):
 
 
 class Finding(Model):
-    """One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of, and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).
+    """One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of; `file`, `line` and `column`, where the check read a file; `rule`, the name of what the check found, one of a list that is generated for every client; and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).
 
-    The check's own finding is this one with its place in a file, `file`, `line` and `column`, where it read one. A finding of a deployment has no such place, since a deployment gives its documents and its manifests in a request (types §3, deployments §2).
+    A finding of a deployment has no file, line or column, since a deployment gives its documents and its manifests in a request (types §3, deployments §2).
     """
 
     at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
     """A JSON Pointer (RFC 6901) into the document, the manifest, the lock file or the scenario that the finding is of."""
+    file: str | None = None
+    """The file's name, as the check was given it."""
+    line: Annotated[int | None, Field(ge=1)] = None
+    """The line, from 1."""
+    column: Annotated[int | None, Field(ge=1)] = None
+    """The column, from 1, in code points."""
+    rule: Annotated[str, Field(pattern="^[a-z]+(_[a-z]+)*$")]
+    """The name of what the check found, one of a list that is generated for every client, `contracts/rules.json`, each rule with what it means, how it is mended and an example. A later release may add rules, and a reader takes a finding whose rule it does not know by its `at` and its `message`."""
     message: str
     """One sentence that says what is wrong, and the mend where a page states one."""
 
@@ -201,7 +210,6 @@ class DeploymentPlaceholder(Model):
         Field(max_length=1, min_length=1),
     ]
     """The workflow that the document names: the schema states exactly one, and the writer keeps it."""
-    finding: JsonValue | None = None
 
 
 class DeploymentCalleeNotLive(Model):
@@ -313,15 +321,14 @@ class StartRefusal(Model):
 class DeploymentAloneRefusal(Model):
     """Refused at the second stage, `alone`: each document alone, which the check reads beside the manifests."""
 
-    stage: Literal["alone"]
     reasons: Annotated[list[DeploymentDocumentRefused | DeploymentPlaceholder], Field(min_length=1)]
-    """Every reason that the stage found: the schema states at least one, and the writer keeps it."""
+    """Every reason that the stage found."""
+    stage: Literal["alone"]
 
 
 class DeploymentTogetherRefusal(Model):
     """Refused at the third stage, `together`: the workflows together, over what the deployment would leave."""
 
-    stage: Literal["together"]
     reasons: Annotated[
         list[
             DeploymentCalleeNotLive
@@ -332,7 +339,8 @@ class DeploymentTogetherRefusal(Model):
         ],
         Field(min_length=1),
     ]
-    """Every reason that the stage found: the schema states at least one, and the writer keeps it."""
+    """Every reason that the stage found."""
+    stage: Literal["together"]
 
 
 class DeploymentNameTwice(Model):
@@ -344,8 +352,6 @@ class DeploymentNameTwice(Model):
         Field(max_length=1, min_length=1),
     ]
     """The name that two of the workflows have: the schema states exactly one, and the writer keeps it."""
-    kind: JsonValue | None = None
-    finding: JsonValue | None = None
 
 
 class DeploymentDigestUnknown(Model):
@@ -357,8 +363,6 @@ class DeploymentDigestUnknown(Model):
         Field(max_length=1, min_length=1),
     ]
     """The workflow that is stated so: the schema states exactly one, and the writer keeps it."""
-    kind: JsonValue | None = None
-    finding: JsonValue | None = None
 
 
 class DeploymentManifestUnasked(Model):
@@ -377,7 +381,6 @@ class DeploymentManifestUnasked(Model):
         ),
     ]
     """The manifest's kind with its version, as a node writes them."""
-    finding: JsonValue | None = None
 
 
 class DeploymentManifestRefused(Model):
@@ -414,7 +417,6 @@ class MalformedDetails(Model):
 class DeploymentGivenRefusal(Model):
     """Refused at the first stage, `given`: what the deployment was given, the workflows that it states and the manifests."""
 
-    stage: Literal["given"]
     reasons: Annotated[
         list[
             DeploymentNameTwice
@@ -424,11 +426,12 @@ class DeploymentGivenRefusal(Model):
         ],
         Field(min_length=1),
     ]
-    """Every reason that the stage found: the schema states at least one, and the writer keeps it."""
+    """Every reason that the stage found."""
+    stage: Literal["given"]
 
 
 class DeploymentRefusal(
     RootModel[DeploymentGivenRefusal | DeploymentAloneRefusal | DeploymentTogetherRefusal]
 ):
     root: DeploymentGivenRefusal | DeploymentAloneRefusal | DeploymentTogetherRefusal
-    """A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, and the writer keeps it."""
+    """A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, of every stage, since the page says it of every refusal, and the writer keeps it."""

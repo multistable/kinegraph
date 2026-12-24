@@ -55,7 +55,7 @@ fn a_planted_schema_is_stale() {
 /// Scenario: each file that the crate generates is compared with the one at its path in the repository.
 ///
 /// Expected behavior:
-/// - there are eighteen: the schemas of `describe`'s program, of `doctor`'s checks, of a document, of a manifest, of a leaf's description, of the line, of a lock file, of a problem, of the list of reasons, of the call `read`, of a run's record, of what a rehearsal gives with a scenario's refusal, of the program's own results, of a scenario, of the call `start`, of what `whoami` answers and of the worker's calls, each under `contracts/schemas/`, and the list of reasons itself;
+/// - the files are those of the list below, in its order, each under `contracts/`;
 /// - no committed file is stale.
 #[test]
 fn every_committed_file_is_what_its_type_says() {
@@ -84,6 +84,7 @@ fn every_committed_file_is_what_its_type_says() {
             "contracts/schemas/whoami.v1.json",
             "contracts/schemas/worker.v1.json",
             "contracts/reasons.json",
+            "contracts/rules.json",
         ]
     );
     for file in files {
@@ -292,12 +293,14 @@ fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
 ///
 /// A case holds a member where its `properties` give the member a schema other than `false`: a member given `false` is one that the case refuses, so a set whose cases are already closed is still seen as one whose cases differ. A case refuses a member where its `properties` give it `false`, or where it states `additionalProperties: false`. A case with no `properties` of its own, a `$ref` or an `allOf`, is held to this like any other. A file is a schema where it states `$schema`.
 ///
-/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases holding members under different names is judged, and the cases of each are read for a member that another case holds and they neither hold nor refuse. Then `problem.v1.json` is planted with one fault: the first case of `DeploymentGivenReason` loses the `false` of `finding`.
+/// The files of a protocol state no such set, since each of their cases reads past a member that it does not hold (`no_file_of_a_protocol_states_a_member_as_refused`); a leaf's result does.
+///
+/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases holding members under different names is judged, and the cases of each are read for a member that another case holds and they neither hold nor refuse. Then `doctor.v1.json` is planted with one fault: the first case of `DoctorCheck`, `passed`, loses the `false` of `fix`.
 ///
 /// Expected behavior:
-/// - the walk judges `DeploymentGivenReason` and `DeploymentAloneReason` of `problem.v1.json`, and `Run` of `record.v1.json`;
+/// - the walk judges `DoctorCheck` of `doctor.v1.json`;
 /// - no case of any judged set takes another case's member;
-/// - with the fault planted, the walk names the first case of `DeploymentGivenReason` and the member `finding`, and nothing else.
+/// - with the fault planted, the walk names the first case of `DoctorCheck` and the member `fix`, and nothing else.
 #[test]
 fn no_case_of_a_generated_schema_takes_another_case_s_member() {
     let schemas: Vec<(&str, serde_json::Value)> = generated()
@@ -317,10 +320,7 @@ fn no_case_of_a_generated_schema_takes_another_case_s_member() {
     };
     let definition = |name: &str| Pointer::root().key("$defs").key(name);
 
-    let problem = judged("contracts/schemas/problem.v1.json");
-    assert!(problem.contains(&definition("DeploymentGivenReason")));
-    assert!(problem.contains(&definition("DeploymentAloneReason")));
-    assert!(judged("contracts/schemas/record.v1.json").contains(&definition("Run")));
+    assert!(judged("contracts/schemas/doctor.v1.json").contains(&definition("DoctorCheck")));
     for (path, schema) in &schemas {
         let taking: Taken = taken(schema, &Pointer::root())
             .into_iter()
@@ -329,23 +329,23 @@ fn no_case_of_a_generated_schema_takes_another_case_s_member() {
         assert_eq!(taking, Taken::new(), "{path}");
     }
 
-    let (_, problem) = schemas
+    let (_, doctor) = schemas
         .iter()
-        .find(|(path, _)| *path == "contracts/schemas/problem.v1.json")
+        .find(|(path, _)| *path == "contracts/schemas/doctor.v1.json")
         .unwrap();
-    let mut planted = problem.clone();
-    let first = "/$defs/DeploymentGivenReason/oneOf/0/properties";
+    let mut planted = doctor.clone();
+    let first = "/$defs/DoctorCheck/oneOf/0/properties";
     let properties = planted.pointer_mut(first).unwrap().as_object_mut().unwrap();
     assert_eq!(
-        properties.remove("finding"),
+        properties.remove("fix"),
         Some(serde_json::Value::Bool(false))
     );
     let taking: Vec<(Pointer, String)> = taken(&planted, &Pointer::root())
         .into_iter()
         .flat_map(|(_, takes)| takes)
         .collect();
-    let case = definition("DeploymentGivenReason").key("oneOf").index(0);
-    assert_eq!(taking, [(case, "finding".to_owned())]);
+    let case = definition("DoctorCheck").key("oneOf").index(0);
+    assert_eq!(taking, [(case, "fix".to_owned())]);
 }
 
 /// Returns the names of the definitions of `schema` that end in a digit.

@@ -38,11 +38,8 @@ const AN_INSTANT_OF_THE_CALENDAR: &str = "an instant that the calendar has";
 ///
 /// [`NotRead::Refused`], where the scenario does not meet item 1; [`NotRead::Fault`], where the validator does not read the published schema, or a value that it takes is not read by the type.
 pub fn read(text: &str) -> Result<Scenario, NotRead> {
-    let parsed = check::parse(text, None).map_err(|findings| {
-        NotRead::refused(Unfit::FileRefused {
-            findings: findings.into_iter().map(Into::into).collect(),
-        })
-    })?;
+    let parsed = check::parse(text, None)
+        .map_err(|findings| NotRead::refused(Unfit::FileRefused { findings }))?;
     let validator = (SCENARIO.as_ref())
         .map_err(|unread| NotRead::Fault(Fault::SchemaUnread(unread.clone())))?;
     if let Some(violation) = violated(validator, parsed.value()) {

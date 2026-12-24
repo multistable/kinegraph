@@ -173,7 +173,7 @@ A scenario is held to these in their order, and the refusal says what the first 
 | `record` | the run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (§2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`. A start that was refused has none |
 | `differences` | each way in which what happened is not what was expected |
 
-**What a rehearsal gives, and a scenario's refusal, change by adding alone.** A later release may add a field to either, and a reader ignores a field that it does not know, as the reader of a line does ([command line](cli.md) §3). A scenario is read exactly: a field that this page does not name is refused (§1).
+**What a rehearsal gives, and a scenario's refusal, change by adding alone.** A later release may add a field to either, and a reader ignores a field that it does not know, as the reader of a line does ([command line](cli.md) §3). A later release may add a rule of a finding too, and a reader takes a finding whose rule it does not know by its `at` and its `message` ([types](types.md) §3). A scenario is read exactly: a field that this page does not name is refused (§1).
 
 Where the run ends while arrivals are still due, the rehearsal makes each of them at its instant, and each is answered as the API answers it of a run that has ended. Then it stops.
 

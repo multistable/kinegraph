@@ -23,7 +23,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graphs::{Name, OnError};
+use graphs::{Name, OnError, Rule};
 use pointer::Pointer;
 use serde_json::Value;
 
@@ -51,7 +51,7 @@ pub(crate) fn judge(
                 "Another node has the id {}, and an id names one node.",
                 quoted(id)
             );
-            findings.add(read.at.key("id"), message);
+            findings.add(read.at.key("id"), Rule::StatedTwice, message);
         } else {
             ids.insert(id, read);
         }
@@ -73,7 +73,7 @@ pub(crate) fn judge(
                 "This edge leaves and enters {}, and an edge enters another node than it leaves.",
                 quoted(from)
             );
-            findings.add(edge.at.clone(), message);
+            findings.add(edge.at.clone(), Rule::Cycle, message);
         }
         if let Some(to) = edge.to.as_ref().filter(|to| closed(to)) {
             refused.insert(index);
@@ -81,7 +81,7 @@ pub(crate) fn judge(
                 "The node {} is a trigger, and no edge enters a trigger.",
                 quoted(to)
             );
-            findings.add(edge.at.key("to"), message);
+            findings.add(edge.at.key("to"), Rule::InEdgeNotTaken, message);
         }
         let (Some(from), Some((port, _)), Some(to)) = (&edge.from, &edge.port, &edge.to) else {
             continue;
@@ -92,7 +92,7 @@ pub(crate) fn judge(
             let message = format!(
                 "Another edge leaves the port {port} of {from} for {to}, and no two edges share all three."
             );
-            findings.add(edge.at.clone(), message);
+            findings.add(edge.at.clone(), Rule::StatedTwice, message);
         }
     }
     if let Some(edges) = edges {
@@ -109,7 +109,11 @@ pub(crate) fn judge(
     });
     if checked && !trigger && !nodes.is_empty() {
         let message = "The document holds no trigger, and a run starts from one.";
-        findings.add(Pointer::root().key("nodes"), message.to_owned());
+        findings.add(
+            Pointer::root().key("nodes"),
+            Rule::NoTrigger,
+            message.to_owned(),
+        );
     }
 }
 
@@ -123,7 +127,7 @@ fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEd
             continue;
         };
         let message = format!("The document holds no node {}.", quoted(id));
-        findings.add(edge.at.key(end), message);
+        findings.add(edge.at.key(end), Rule::UnknownReference, message);
     }
     let Some(from) = edge.from.as_ref().and_then(|from| ids.get(from)) else {
         return;
@@ -136,11 +140,15 @@ fn ends(findings: &mut Findings, ids: &BTreeMap<&Name, &ReadNode>, edge: &ReadEd
         let listed: Vec<String> = ports.iter().map(|(named, _)| quoted(named)).collect();
         let (port, listed) = (quoted(port), listed.join(", "));
         let message = format!("The node it leaves has no port {port}, and its ports are {listed}.");
-        findings.add(at.clone(), message);
+        findings.add(at.clone(), Rule::UnknownReference, message);
     } else if *port == Name::error() && from.on_error == Some(OnError::FailRun) {
         let message = "The node it leaves does not say \"on_error\": \"continue\", and only a node \
                        that says so has an edge on its port \"error\".";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(
+            at.clone(),
+            Rule::ErrorEdgeWithoutContinue,
+            message.to_owned(),
+        );
     }
 }
 
@@ -169,7 +177,7 @@ fn entered(
         if every_to && entered_by_edges(*checked) && entering.count() == 0 {
             let message = "No edge enters this node, and every node but a trigger and a receive \
                            has one.";
-            findings.add(read.at.clone(), message.to_owned());
+            findings.add(read.at.clone(), Rule::NoInEdge, message.to_owned());
         }
         let counted = edges
             .iter()
@@ -178,7 +186,7 @@ fn entered(
             .count();
         if counted > 1 && !read.states_join {
             let message = "More than one edge enters this node, and such a node names its join.";
-            findings.add(read.at.clone(), message.to_owned());
+            findings.add(read.at.clone(), Rule::FieldNotStated, message.to_owned());
         }
         match checked {
             Checked::Core(Core::Switch) => leads(findings, id, ports.as_ref(), edges),
@@ -212,7 +220,7 @@ fn leads(findings: &mut Findings, id: &Name, ports: Option<&Ports>, edges: &[Rea
                  leads somewhere.",
                 quoted(port)
             );
-            findings.add(at.clone(), message);
+            findings.add(at.clone(), Rule::NoOutEdge, message);
         }
     }
 }
@@ -271,7 +279,7 @@ fn cycles(findings: &mut Findings, nodes: &[ReadNode], edges: &[ReadEdge]) -> Ve
                     let message =
                         format!("This edge closes a cycle, {through}, and a graph has none.");
                     if let Some(edge) = edges.get(*edge) {
-                        findings.add(edge.at.clone(), message);
+                        findings.add(edge.at.clone(), Rule::Cycle, message);
                     }
                     closing.push(*edge);
                 }

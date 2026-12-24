@@ -1,0 +1,12 @@
+{
+  "given": {
+    "manifest": "{\"manifest\": 1, \"kind\": \"shop.refund\", \"version\": \"1\", \"shape\": \"effect\", \"description\": \"Refund an order.\", \"config\": {\"type\": \"object\"}, \"ports\": {\"main\": {\"schema\": {\"type\": \"object\"}}}}"
+  },
+  "found": [
+    {
+      "rule": "schema_not_taken",
+      "of": "manifest",
+      "at": "/config"
+    }
+  ]
+}

@@ -13,17 +13,19 @@
 //!
 //! **Transactions.** [`write()`] begins a transaction that takes the write lock at its start, so that what it reads stays as it read it until it commits, and no other connection writes in between: a comparison and the write that rests on it are one step. [`read`] begins one that reads one state of the database throughout, while others write.
 //!
-//! What fails as a database is opened, or its version read or moved, is a [`Fault`], in SQLite's terms. What fails in a transaction is SQLite's own [`Error`].
+//! What fails as a database is opened, or its version read or moved, is a [`Fault`], in SQLite's terms. What fails in a transaction is SQLite's own [`Error`], and [`unreadable`] says whether one says that what the database holds cannot be read back as it was kept, which an adapter over SQLite answers otherwise than every other error.
 
 mod fault;
 mod moving;
 mod opening;
+mod unreadable;
 
 pub use rusqlite::{Connection, Error, ErrorCode, OptionalExtension, Row, Transaction, params};
 
 pub use crate::fault::Fault;
 pub use crate::moving::{Moved, forward, version};
 pub use crate::opening::{make, memory, open, version_in};
+pub use crate::unreadable::unreadable;
 
 use rusqlite::TransactionBehavior;
 

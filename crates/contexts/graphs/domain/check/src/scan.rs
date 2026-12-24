@@ -4,17 +4,18 @@
 //! character that JSON writes nowhere, or in a text only as an escape. What stands inside a
 //! text in double quotes is judged as a text's: a bracket there opens nothing.
 
+use graphs::Rule;
 use nesting::DEEPEST;
 
-/// Returns the byte offset and the sentence of the first thing in `text` that the two passes
-/// refuse, where they refuse one: a control character inside a text in double quotes; outside one, a
+/// Returns the byte offset, the rule and the sentence of the first thing in `text` that the two
+/// passes refuse, where they refuse one: a control character inside a text in double quotes; outside one, a
 /// control character but the tab, the line feed and the carriage return, or any character
 /// beyond ASCII; or the bracket or the brace that opens a level past [`DEEPEST`].
-pub(crate) fn refused(text: &str) -> Option<(usize, String)> {
-    let character = characters(text);
+pub(crate) fn refused(text: &str) -> Option<(usize, (Rule, String))> {
+    let character = characters(text).map(|(offset, message)| (offset, (Rule::NotJson, message)));
     match (character, nesting::past(text.as_bytes(), DEEPEST)) {
-        (Some((offset, message)), Some(deep)) if offset < deep => Some((offset, message)),
-        (_, Some(deep)) => Some((deep, too_deep())),
+        (Some((offset, found)), Some(deep)) if offset < deep => Some((offset, found)),
+        (_, Some(deep)) => Some((deep, (Rule::OutOfBounds, too_deep()))),
         (character, None) => character,
     }
 }

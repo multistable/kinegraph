@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The adapter passes the port's suite, over a database in a file and over one in memory.
+
+use access::Space;
+use at_once::at_once;
+use kinegraph_runs_sqlite::Tables;
+
+use crate::files::{connection, database, in_memory};
+use crate::shared::PATIENT;
+
+/// Returns the two spaces that the suite is run over.
+fn spaces() -> (Space, Space) {
+    ("shop".parse().unwrap(), "audit".parse().unwrap())
+}
+
+/// The adapter keeps to the port that keeps the runs, over a file.
+///
+/// Scenario: the port's suite is run over the adapter on a new database in a file, with runs' tables made in it.
+///
+/// Expected behavior:
+/// - it passes when it is first asked.
+#[test]
+fn over_a_file_it_keeps_to_the_port_of_the_runs() {
+    let path = database("kept-on-a-file");
+    let tables = Tables::new(connection(&path, PATIENT));
+    let (space, other) = spaces();
+
+    assert_eq!(
+        at_once(kept_runs::suite(&tables, &space, &other)),
+        Some(Ok(()))
+    );
+}
+
+/// The adapter keeps to the port that keeps the runs, in memory.
+///
+/// Scenario: the port's suite is run over the adapter on a new database in memory, with runs' tables made in it.
+///
+/// Expected behavior:
+/// - it passes when it is first asked.
+#[test]
+fn in_memory_it_keeps_to_the_port_of_the_runs() {
+    let (space, other) = spaces();
+
+    assert_eq!(
+        at_once(kept_runs::suite(&in_memory(), &space, &other)),
+        Some(Ok(()))
+    );
+}

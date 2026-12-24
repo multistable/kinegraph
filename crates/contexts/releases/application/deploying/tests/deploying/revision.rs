@@ -4,35 +4,12 @@
 use at_once::at_once;
 use kinegraph_deploying::{NotAnswered, revision};
 use releases::{RevisionBody, RevisionReply};
-use serde_json::{Map, Value, json};
+use serde_json::json;
 
 use access::Space;
 
 use crate::keeping::{Fault, Keeping};
-use crate::{deploy, document, kept, shop};
-
-/// Returns the JSON object `value`.
-fn object(value: Value) -> Map<String, Value> {
-    serde_json::from_value(value).unwrap()
-}
-
-/// Returns the manifest of the effect `shop.pay@1`.
-fn pay() -> Value {
-    effect("shop.pay", "1")
-}
-
-/// Returns the manifest of the effect `kind` at `version`.
-fn effect(kind: &str, version: &str) -> Value {
-    json!({
-        "manifest": 1,
-        "kind": kind,
-        "version": version,
-        "shape": "effect",
-        "description": "Pay an order.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"main": {"schema": {"type": "object"}}}
-    })
-}
+use crate::{deploy, document, effect, kept, object, pay, shop};
 
 /// A revision is answered as it was kept: its document, and its manifests in the order kept, each read from its text as it was written, across lines and with characters past ASCII.
 ///
@@ -228,7 +205,7 @@ fn kept_texts_not_read_as_the_revision_are_unreadable() {
 
 /// Texts given back under a revision's digest that are not that revision's are a fault of the server's own: a revision is read back and held to its workflow and its digest, as a live one that a deployment replaces is.
 ///
-/// Scenario: in one space, the texts of a revision of `orders` are kept as `refunds`' under the digest that they make; in another, the texts of a revision of `refunds` that gives 1 are kept under the digest of the one that gives 2. `revision` is asked for each as it was kept.
+/// Scenario: each in `shop` of an adapter of its own, the texts of a revision of `orders` are kept as `refunds`' under the digest that they make, and the texts of a revision of `refunds` that gives 1 are kept under the digest of the one that gives 2. `revision` is asked for each as it was kept.
 ///
 /// Expected behavior:
 /// - each is `Unreadable`.

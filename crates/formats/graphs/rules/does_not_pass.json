@@ -1,0 +1,12 @@
+{
+  "given": {
+    "manifest": "{\"manifest\": 1, \"kind\": \"shop.refund\", \"version\": \"1\", \"shape\": \"effect\", \"description\": \"Refund an order.\", \"config\": {\"type\": \"object\", \"additionalProperties\": false}, \"ports\": {\"main\": {\"schema\": {\"type\": \"object\"}}}, \"examples\": [{\"with\": {\"cents\": 1}, \"port\": \"main\", \"output\": {}}]}"
+  },
+  "found": [
+    {
+      "rule": "does_not_pass",
+      "of": "manifest",
+      "at": "/examples/0/with/cents"
+    }
+  ]
+}

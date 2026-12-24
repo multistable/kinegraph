@@ -23,6 +23,7 @@
 
 use std::sync::Arc;
 
+use graphs::Rule;
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::{Unread, Validator};
@@ -141,7 +142,8 @@ pub(crate) fn schema(
                      document.",
                     reading.named()
                 );
-                outside = Some(findings.add(located(at.key(keyword)), message));
+                let place = located(at.key(keyword));
+                outside = Some(findings.add(place, Rule::SchemaUnread, message));
             }
         }
     });
@@ -153,7 +155,7 @@ pub(crate) fn schema(
         let place = within
             .steps()
             .fold(at.clone(), |place, step| place.key(&step));
-        findings.add(located(place), message)
+        findings.add(located(place), Rule::SchemaUnread, message)
     })?;
     Ok(Schema {
         written: schema.clone(),
