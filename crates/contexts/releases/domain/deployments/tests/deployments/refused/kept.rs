@@ -7,7 +7,7 @@ use releases::AloneReason;
 use serde_json::{Value, json};
 
 use super::{at_alone, by_digest, findings, judged, leading_nowhere, one, parsed, undescribed};
-use crate::{effect, kept, named, naming, pay, paying, revision};
+use crate::{effect, kept_written, named, naming, pay, paying, revision};
 
 /// Returns what a deployment answers that states a document of `alpha` that the check refuses and then `refunds` by the digest of `found`, given back as `given`.
 #[cfg(test)]
@@ -30,7 +30,7 @@ fn stated_as(found: &Kept, given: Kept) -> Result<(), Unmade> {
 /// - each makes nothing, and is `KeptAstray` of `refunds` with the digest stated, and not the refusal of `alpha`.
 #[test]
 fn texts_that_make_another_revision_make_nothing_and_are_no_refusal() {
-    let found = kept(
+    let found = kept_written(
         &paying("refunds", &json!(1)),
         &[pay("Pay an order.")],
         Value::to_string,
@@ -84,7 +84,7 @@ fn texts_that_make_another_revision_make_nothing_and_are_no_refusal() {
 /// - it makes nothing, and is `KeptAstray` of `refunds` with the digest of `orders`' revision, and not the refusal of `alpha`.
 #[test]
 fn a_revisions_texts_kept_under_another_workflow_make_nothing() {
-    let orders = kept(
+    let orders = kept_written(
         &paying("orders", &json!(1)),
         &[pay("Pay an order.")],
         Value::to_string,
@@ -119,7 +119,7 @@ fn a_kept_manifest_that_the_check_refuses_now_is_left_out_alone() {
         &[("shop.pay", "1"), ("shop.ship", "1")],
     );
     let ship = effect("shop.ship", "1", "Ship an order.");
-    let found = kept(&named, &[undescribed(), ship.clone()], Value::to_string);
+    let found = kept_written(&named, &[undescribed(), ship.clone()], Value::to_string);
     let stated = Given {
         stated: vec![by_digest("refunds", found.digest.as_str())],
         manifests: Vec::new(),
@@ -147,7 +147,7 @@ fn a_kept_manifest_that_the_check_refuses_now_is_left_out_alone() {
 #[test]
 fn texts_that_are_not_read_as_the_revision_are_astray_wherever_they_are_read() {
     let refunds = paying("refunds", &json!(1));
-    let found = kept(&refunds, &[pay("Pay an order.")], Value::to_string);
+    let found = kept_written(&refunds, &[pay("Pay an order.")], Value::to_string);
     let name_twice = found.document.replacen('{', r#"{"name":"refunds","#, 1);
     let twice: Value = serde_json::from_str(&name_twice).unwrap();
     let cases = [
@@ -204,7 +204,7 @@ fn texts_that_are_not_read_as_the_revision_are_astray_wherever_they_are_read() {
 #[test]
 fn kept_texts_that_pass_the_check_and_make_another_digest_are_astray() {
     let refunds = paying("refunds", &json!(1));
-    let given = kept(
+    let given = kept_written(
         &refunds,
         &[
             pay("Pay an order."),
@@ -238,7 +238,7 @@ fn kept_texts_that_pass_the_check_and_make_another_digest_are_astray() {
 #[test]
 fn a_revision_kept_with_no_manifest_of_a_kind_that_it_names_is_refused_at_its_node() {
     let refunds = paying("refunds", &json!(1));
-    let found = kept(&refunds, &[], Value::to_string);
+    let found = kept_written(&refunds, &[], Value::to_string);
     let stated = Given {
         stated: vec![by_digest("refunds", found.digest.as_str())],
         manifests: Vec::new(),

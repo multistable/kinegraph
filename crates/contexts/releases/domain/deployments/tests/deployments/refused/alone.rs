@@ -7,7 +7,7 @@ use releases::{AloneReason, Refusal};
 use serde_json::{Value, json};
 
 use super::{at_alone, by_digest, findings, given, judged, leading_nowhere, one, undescribed};
-use crate::{document, kept, pay, paying, revision};
+use crate::{document, kept_written, pay, paying, revision};
 
 /// Each finding of a document that the check refuses is `document_refused`, by the workflows' names, a document whose name cannot be read after those whose name can, each document's as the check orders them.
 ///
@@ -140,8 +140,8 @@ fn a_placeholder_and_each_kind_of_the_third_stage_are_refused_at_alone() {
 #[test]
 fn a_revision_stated_by_its_digest_is_checked_again_beside_its_own_manifests() {
     let paid = paying("refunds", &json!(1));
-    let found = kept(&paid, &[pay("Pay an order.")], Value::to_string);
-    let broken = kept(&paid, &[undescribed()], Value::to_string);
+    let found = kept_written(&paid, &[pay("Pay an order.")], Value::to_string);
+    let broken = kept_written(&paid, &[undescribed()], Value::to_string);
     let by = |kept: &Kept| Given {
         stated: vec![by_digest("refunds", kept.digest.as_str())],
         manifests: Vec::new(),

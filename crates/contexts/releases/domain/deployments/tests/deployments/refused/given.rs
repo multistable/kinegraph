@@ -8,7 +8,7 @@ use releases::{GivenReason, Refusal};
 use serde_json::{Value, json};
 
 use super::{at_given, by_digest, given, judged, leading_nowhere, one, parsed, undescribed};
-use crate::{document, effect, kept, naming, pay, paying};
+use crate::{document, effect, kept_written, naming, pay, paying};
 
 /// Each name that two of the workflows stated have is `name_twice`, once, by the names; a name is a document's, where it can be read, or the one stated with a digest.
 ///
@@ -18,8 +18,8 @@ use crate::{document, effect, kept, naming, pay, paying};
 /// - it is refused at `given` with `name_twice` of `audit`, of `orders` and then of `refunds`, and nothing else.
 #[test]
 fn two_workflows_of_one_name_are_name_twice() {
-    let orders = kept(&document("orders", &json!(1)), &[], Value::to_string);
-    let audit = kept(&document("audit", &json!(2)), &[], Value::to_string);
+    let orders = kept_written(&document("orders", &json!(1)), &[], Value::to_string);
+    let audit = kept_written(&document("audit", &json!(2)), &[], Value::to_string);
     let mut nameless = document("refunds", &json!(1));
     nameless["name"] = json!("Refunds");
     let mut stated = given(
@@ -68,7 +68,7 @@ fn two_workflows_of_one_name_are_name_twice() {
 /// - it is refused at `given` with `digest_unknown` of `audit`, `orders` and `refunds`, in that order.
 #[test]
 fn a_digest_that_names_no_kept_revision_of_its_workflow_is_digest_unknown() {
-    let orders = kept(&document("orders", &json!(1)), &[], Value::to_string);
+    let orders = kept_written(&document("orders", &json!(1)), &[], Value::to_string);
     let nothing = format!("sha256:{}", "0".repeat(64));
     let stated = Given {
         stated: vec![
@@ -104,7 +104,7 @@ fn a_digest_that_names_no_kept_revision_of_its_workflow_is_digest_unknown() {
 #[test]
 fn an_unasked_manifest_is_manifest_unasked_once_for_its_kind_and_not_judged_again() {
     let ship = effect("shop.ship", "1", "Ship an order.");
-    let orders = kept(
+    let orders = kept_written(
         &naming("orders", &json!(1), &[("shop.ship", "1")]),
         std::slice::from_ref(&ship),
         Value::to_string,

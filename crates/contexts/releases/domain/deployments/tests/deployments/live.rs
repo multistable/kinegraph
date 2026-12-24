@@ -7,7 +7,7 @@ use kinegraph_deployments::{Kept, Live, Revision, Unmade, make};
 use releases::{Change, Differs};
 use serde_json::{Value, json};
 
-use crate::{document, effect, kept, pay, paying, revision};
+use crate::{document, effect, kept_written, pay, paying, revision};
 
 /// Returns `value` written across lines, as a file is.
 fn across_lines(value: &Value) -> String {
@@ -36,8 +36,8 @@ fn a_revision_read_from_its_texts_is_live_as_the_revision_that_was_kept() {
     let stated = revision(&paying("refunds", &json!(3)), &[pay("Pay an order, once.")]);
 
     let read = Live::read([
-        &kept(&orders, &[], across_lines),
-        &kept(&refunds, std::slice::from_ref(&manifest), across_lines),
+        &kept_written(&orders, &[], across_lines),
+        &kept_written(&refunds, std::slice::from_ref(&manifest), across_lines),
     ]);
     let made = Live::new([kept_orders, kept_refunds]);
 
@@ -81,7 +81,7 @@ fn a_live_revision_is_read_and_not_checked_again() {
     let parsed_manifest = check::parse(&manifest.to_string(), None).unwrap();
     let stated = revision(&paying("refunds", &json!(2)), &[pay("Pay an order.")]);
 
-    let live = Live::read([&kept(&document, &[manifest], across_lines)]);
+    let live = Live::read([&kept_written(&document, &[manifest], across_lines)]);
 
     assert!(check::check(&parsed, &LockFile::empty()).is_err());
     assert!(check::check_manifest(&parsed_manifest).is_err());
@@ -122,7 +122,7 @@ fn a_live_text_is_read_only_where_it_is_replaced() {
         manifests: vec!["{ \"manifest\": 1,\n  not JSON".to_owned()],
     };
     let live = Live::read([
-        &kept(&document("orders", &json!(1)), &[], across_lines),
+        &kept_written(&document("orders", &json!(1)), &[], across_lines),
         &unreadable,
     ]);
     let changed = revision(&document("orders", &json!(2)), &[]);
@@ -177,8 +177,8 @@ fn replaced_live_texts_not_of_their_digest_are_kept_astray() {
         changed.as_object_mut().unwrap().remove(key);
         changed
     };
-    let orders = kept(&document("orders", &json!(1)), &[], across_lines);
-    let good = kept(&refunds, std::slice::from_ref(&manifest), across_lines);
+    let orders = kept_written(&document("orders", &json!(1)), &[], across_lines);
+    let good = kept_written(&refunds, std::slice::from_ref(&manifest), across_lines);
     let document_as = |text: &str| Kept {
         document: text.to_owned(),
         ..good.clone()
