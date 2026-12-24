@@ -60,11 +60,13 @@ impl Tree {
     ///
     /// # Errors
     ///
-    /// Of the first leaf, in the order of the tree, that makes no tree:
-    /// - [`NotATree::TwoLeaves`] where its path is an earlier leaf's;
-    /// - [`NotATree::Opens`] where its path is the first words of another's;
-    /// - [`NotATree::Parted`] where its first word is that of a leaf in another group;
-    /// - [`NotATree::Unsaid`] where its first word is no leaf's path and has no sentence in `sentences`.
+    /// Where a leaf makes no tree:
+    /// - [`NotATree::TwoLeaves`] of its path, where it is an earlier leaf's;
+    /// - [`NotATree::Opens`] of its path, where it is the first words of another's;
+    /// - [`NotATree::Parted`] of its first word, where it is that of a leaf in another group;
+    /// - [`NotATree::Unsaid`] of its first word, where it is no leaf's path and has no sentence in `sentences`.
+    ///
+    /// Of a tree that holds more than one of these, which one is named is not stated.
     pub fn new(
         groups: Vec<Vec<LeafDescription>>,
         sentences: &[(&str, &str)],

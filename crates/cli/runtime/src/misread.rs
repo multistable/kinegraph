@@ -7,7 +7,7 @@
 //!
 //! `describe`'s refusal of a name that is no leaf's path holds the name in its `args`, since the leaf read its arguments. It opens with the listing of the name's words where they spell the first words of paths, and otherwise with the path nearest to the name, each word on either side with none in its place counting its length, of paths as near the first byte by byte; then come `kinegraph describe describe`, of the leaf that refused, and `kinegraph describe` (command line §5).
 //!
-//! A refusal's list holds each command once, where it first stands, as every line's does.
+//! A refusal's list holds each command once, where it first stands, since `refused` puts it together through `once`.
 
 use std::num::NonZeroU32;
 

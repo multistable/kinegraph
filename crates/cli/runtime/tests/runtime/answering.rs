@@ -257,7 +257,7 @@ fn describe_refuses_a_name_that_is_no_leafs_path() {
 /// - the first is refused as `TwoLeaves` of `check`, the second as `Opens` of `serve`, the third as `Parted` of `runs`, and the fourth as `Unsaid` of `runs`;
 /// - the last two are made.
 #[test]
-fn a_tree_is_made_only_where_each_first_word_that_is_no_leafs_path_has_its_sentence() {
+fn a_tree_is_made_only_where_the_listing_can_list_it() {
     let empty = json!({"type": "object", "properties": {}});
     let of = |path: &str| leaf(path, &format!("kinegraph {path}"), &empty, &[]);
     let start = || vec![vec![of("runs start")]];
