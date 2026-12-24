@@ -50,9 +50,9 @@ impl Calls {
 /// A fault that the wrapper of runs' adapter plants, from the call after it is told it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RunsFault {
-    /// Each read answers this: what the adapter's own fault of every call answers, given from a later call on, once something is kept.
+    /// Each read of a record's parts answers this, and the look by key is not touched: what the adapter's own fault of every call answers, given from a later call on, once something is kept.
     Reads(NotRead),
-    /// Each read answers that no run of the id is kept, as where the run is gone from its space.
+    /// Each read of a record's parts answers that no run of the id is kept, as where the run is gone from its space.
     Gone,
     /// It answers a start as one whose run is not kept, which the port never answers a start.
     StartNoRun,
@@ -97,7 +97,7 @@ impl Runs {
         *held(&self.fault) == Some(fault)
     }
 
-    /// Returns what each read answers, where it plants that.
+    /// Returns what each read of a record's parts answers, where it plants that.
     fn read_fault(&self) -> Option<Result<Option<KeptParts>, NotRead>> {
         match *held(&self.fault) {
             Some(RunsFault::Reads(not_read)) => Some(Err(not_read)),

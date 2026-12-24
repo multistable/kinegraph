@@ -23,7 +23,7 @@ pub struct Waiters {
 struct Held {
     /// The number that the next waiter is given.
     next: u64,
-    /// Each waiter that has not ended and was not dropped, by its space and its run, and then by its number.
+    /// Each waiter that is not dropped, by its space and its run, and then by its number; one that a write passed stays, marked, until its drop, and a run's entry goes with its last waiter.
     waiting: BTreeMap<(Space, RunId), BTreeMap<u64, Waiting>>,
 }
 

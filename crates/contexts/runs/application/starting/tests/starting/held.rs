@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A held `read` (API §6): answered at once where the record is past its `after`, and otherwise once a write past it is told to the waiters, or once its time is up, with what changed then; one that asks no wait is answered at once; and one that is dropped takes its waiter out.
+//! A held `read` (API §6): answered at once where the record is past its `after`, and otherwise once a write past it is told to the waiters, or once its time is up, with what changed then; one that asks no wait is answered at once; one write wakes every held `read` of its run; and one that is dropped takes its own waiter out and no other.
 
 use std::future::{Future, ready};
 use std::num::NonZeroU64;
@@ -289,6 +289,68 @@ fn a_held_read_that_is_dropped_takes_its_waiter_out() {
         .waiters
         .moved(&shop(), &run, NonZeroU64::new(2).unwrap());
     assert!(!flag.woken());
+}
+
+/// A held read that is dropped takes out its own waiter and no other: another held read of the same run is still woken by a write past its `after`.
+///
+/// Scenario: in `shop`, `orders` is started; its run is read twice after 1, each held for as long as 30 seconds and polled; the first is dropped; its record is then written again numbered 2, and the waiters are told so.
+///
+/// Expected behavior:
+/// - neither is answered when first polled;
+/// - the second is woken by the write, and is then answered, numbered 2, with the run's own fields.
+#[test]
+fn a_dropped_held_read_takes_out_its_own_waiter_and_no_other() {
+    let (server, _) = Server::shop();
+    let run = server.started();
+    let body = held(&run, 1);
+    let space = shop();
+    let mut first = Box::pin(server.read(&space, &body));
+    let mut second = pin!(server.read(&space, &body));
+    let [first_flag, second_flag] = [Arc::new(Flag::default()), Arc::new(Flag::default())];
+
+    assert_eq!(polled(first.as_mut(), &first_flag), None);
+    assert_eq!(polled(second.as_mut(), &second_flag), None);
+    drop(first);
+    written_again(&server.runs, &run, 2);
+    server
+        .waiters
+        .moved(&shop(), &run, NonZeroU64::new(2).unwrap());
+    assert!(second_flag.woken());
+    let reply = polled(second.as_mut(), &second_flag).unwrap();
+    assert_eq!(reply["number"], json!(2));
+    assert_eq!(reply["run"]["run"], json!(run));
+}
+
+/// One write told wakes every held read of its run that it passes, not the first alone.
+///
+/// Scenario: in `shop`, `orders` is started; its run is read twice after 1, each held for as long as 30 seconds and polled; its record is then written again numbered 2, and the waiters are told so once.
+///
+/// Expected behavior:
+/// - neither is answered when first polled;
+/// - both are woken by the one write, and each is then answered, numbered 2, with the run's own fields.
+#[test]
+fn one_write_told_wakes_every_held_read_of_its_run() {
+    let (server, _) = Server::shop();
+    let run = server.started();
+    let body = held(&run, 1);
+    let space = shop();
+    let mut first = pin!(server.read(&space, &body));
+    let mut second = pin!(server.read(&space, &body));
+    let [first_flag, second_flag] = [Arc::new(Flag::default()), Arc::new(Flag::default())];
+
+    assert_eq!(polled(first.as_mut(), &first_flag), None);
+    assert_eq!(polled(second.as_mut(), &second_flag), None);
+    written_again(&server.runs, &run, 2);
+    server
+        .waiters
+        .moved(&shop(), &run, NonZeroU64::new(2).unwrap());
+    assert!(first_flag.woken());
+    assert!(second_flag.woken());
+    for (read, flag) in [(first.as_mut(), &first_flag), (second.as_mut(), &second_flag)] {
+        let reply = polled(read, flag).unwrap();
+        assert_eq!(reply["number"], json!(2));
+        assert_eq!(reply["run"]["run"], json!(run));
+    }
 }
 
 /// A held read answers what its second read gives, never its first read's record: where its run is gone from its space when it is woken it is `NotFound`, and where what keeps the runs then answers nothing, `Unavailable` or `Unreadable`.

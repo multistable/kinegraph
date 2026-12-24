@@ -73,9 +73,9 @@ const PRINCIPAL: &str = "ci-bot";
 /// What the use cases are handed: what keeps the runs and the deployments, each with no fault until a test plants one, the map of checked graphs and the waiters, a runner that carries every run out until it is told otherwise, and a clock at [`AT`].
 #[cfg(test)]
 struct Server {
-    /// runs' tables.
+    /// What keeps the runs: runs' adapter in memory, in its wrapper.
     runs: Runs,
-    /// releases' tables.
+    /// What keeps the deployments: releases' adapter in memory, in its wrapper.
     deployments: Deployments,
     /// The map of checked graphs.
     graphs: CheckedGraphs,

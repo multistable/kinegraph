@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a test writes a revision's texts and keeps it: the documents and manifests that the tests write, the graph that the check makes of them, the digest of deployments §1 that a document and its manifests make, worked out apart from the crate, and the revision kept under it. It stands once, here, and the tests of the crates that read the deployments' domain include it by its path, naming this crate `kinegraph_deployments`.
+//! How a test writes a revision's texts and keeps it: the documents and manifests that the tests write, the graph that the check makes of them, the digest of deployments §1 that a document and its manifests make, worked out apart from the crate, and the revision kept under it. It stands once, here, and other crates' tests include it by its path, naming this crate `kinegraph_deployments`.
 
 use check::{Graph, LockFile, Parsed, check, check_manifest, parse};
 use graphs::{Digest, Finding, WorkflowName};
