@@ -111,7 +111,7 @@ fn examples() -> Vec<(&'static str, Value)> {
 
 /// A member more at each object that a body's definition closes is refused by the body's reader, and each example that the definition takes is read.
 ///
-/// Scenario: each example of `take`, `beat` and `settle` is walked against its published definition; at each object that the definition closes, a member `note` is planted, one object at a time, and the body is judged by the definition and read by its reader.
+/// Scenario: each example of `take`, `beat` and `settle` is walked against its published definition, which finds an object closed where its schema states `additionalProperties` `false`, as each of the five is closed; at each object that the definition closes, a member `note` is planted, one object at a time, and the body is judged by the definition and read by its reader.
 ///
 /// Expected behavior:
 /// - each example passes its definition, and its reader reads it;
