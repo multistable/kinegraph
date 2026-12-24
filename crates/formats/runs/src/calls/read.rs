@@ -92,7 +92,7 @@ pub struct ReadReply {
 }
 
 impl ReadReply {
-    /// Returns the reply written from the parts that a store keeps of a record numbered `number`, `parts`, in the order in which the store gives them: `number`; `run`, the text of the part of the run's own fields, where it is among them; and the seven lists, each with the text of each part of its kind, in the order given, each written where it is empty. A part of a kind that names none of the seven lists, nor the run's own fields, is left out before its text is read, since the reply has no member for it. Each other part's text goes out as it was kept, read as nothing but one JSON object: what it holds, its spacing within among it, is written as it stands, and white space before and after it is not written. So the reply is the record's, or the update's, as [`ReadReply`] writes it, with each member that a later build wrote in a part passed on: a part's text is the part that the reply holds, written by the same type, under the kind that names its list, with no wrapper, and a store gives the parts of each list in the order in which the reply holds them; the machine's `the_reply_written_from_kept_texts_is_the_typed_reply` holds both over generated records, their parts in a store's order.
+    /// Returns the reply written from the parts that a store keeps of a record numbered `number`, `parts`, in the order in which the store gives them: `number`; `run`, the text of the part of the run's own fields, where it is among them; and the seven lists, each with the text of each part of its kind, in the order given, each written where it is empty. A part of a kind that names none of the seven lists, nor the run's own fields, is left out before its text is read, since the reply has no member for it. Each other part's text goes out as it was kept, read as nothing but one JSON object: what it holds is written as it stands, the spacing within it too, and white space before and after it is not written. So the reply is the record's, or the update's, as [`ReadReply`] writes it, with each member that a later build wrote in a part passed on: a part's text is the part that the reply holds, written by the same type, under the kind that names its list, with no wrapper, and a store gives the parts of each list in the order in which the reply holds them; the machine's `the_reply_written_from_kept_texts_is_the_typed_reply` holds both over generated records, their parts in a store's order.
     ///
     /// # Errors
     ///
@@ -181,15 +181,9 @@ impl<'t> Kept<'t> {
     }
 }
 
-/// Returns `text` as the one JSON object that it writes, with no white space before or after it, or [`NotWritten`] where it writes no one JSON object, or nests deeper than [`nesting::DEEPEST`]. Its nesting is counted first, so that it is read with `serde_json`'s own bound on depth switched off, which is lower.
+/// Returns `text` as the one JSON object that it writes, with no white space before or after it, or [`NotWritten`] where it writes no one JSON object. How deep it nests is judged once, on the reply that holds it.
 fn one_object(text: &str) -> Result<&RawValue, NotWritten> {
-    if nesting::past(text.as_bytes(), nesting::DEEPEST).is_some() {
-        return Err(NotWritten);
-    }
-    let mut reader = serde_json::Deserializer::from_str(text);
-    reader.disable_recursion_limit();
-    let value = <&RawValue>::deserialize(&mut reader).map_err(|_| NotWritten)?;
-    reader.end().map_err(|_| NotWritten)?;
+    let value: &RawValue = serde_json::from_str(text).map_err(|_| NotWritten)?;
     if value.get().starts_with('{') {
         Ok(value)
     } else {
