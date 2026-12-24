@@ -3,6 +3,8 @@
 //!
 //! [`migrate`] is what `kinegraph migrate` does of a store. A `memory` store is refused, since no other invocation reaches it. A `sqlite` store is opened where its file is there, and made where it is missing, with the folders above it; then each move past its version is made, as [`sqlite::forward`] makes them, and the opened connection is given back, with the version that was found, where there was a store, and the version that was left.
 //!
+//! [`served`] is what `kinegraph serve` does of its store as it starts, before it listens: the store that a server serves, by the table of versions §3. A store at the build's version, or at the next, is served as it stands, and nothing is moved, in either mode. One that is older, or not there, is made and moved as `migrate` makes and moves it, by a server in development, and refused as `version` by one in production, which makes and moves nothing. One newer than the next is refused as `version` in either mode. A `memory` store, which a server in development alone may have (settings §4), is made anew at each start and moved by every move, and has no version to read.
+//!
 //! The moves are the host's: one list, in their one order, each the text of its statements, and a store's version is how many of them it holds. So the version of the store that the build is at is the count of the moves.
 //!
 //! What fails is one of the command line's two reasons of a store, `store_refused` with its `why`, or `store_unreachable`, a [`StoreRefusal`], which a host makes the program's refusal of that reason; [`refusal`] says which, for each way in which SQLite fails.
@@ -11,8 +13,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use output::{MoveNotMade, ProgramRefusal, StoreRefused, StoreUnreachable};
-use settings::Store;
-use sqlite::{Connection, Fault, forward, make, open};
+use settings::{Mode, Store};
+use sqlite::{Connection, Fault, forward, make, memory, open, version};
 
 /// How long a connection to a `sqlite` store waits for a lock that another holds, such as that of another `migrate` that moves the same store, before the store is `in_use`.
 pub const BUSY: Duration = Duration::from_secs(10);
@@ -36,14 +38,14 @@ impl From<StoreRefusal> for ProgramRefusal {
     }
 }
 
-/// A store reached and moved: the connection opened on it, and the versions that were found and left.
+/// A store reached, and moved where it was to be: the connection opened on it, and the versions that were found and left.
 #[derive(Debug)]
 pub struct Opened {
     /// The connection to the store, still open.
     pub connection: Connection,
-    /// The version that the store was found at, or none where no file was there as it was reached and no move had been made of it: the store was made here. Where another made and moved it meanwhile, the version that the other left.
+    /// The version that the store was found at, or none where no file was there as it was reached and no move had been made of it: the store was made here, as a store in memory always is. Where another made and moved it meanwhile, the version that the other left.
     pub found: Option<u32>,
-    /// The version that the store was left at: the count of the moves.
+    /// The version that the store was left at: the count of the moves where it was moved, or made; the version found where it is served as it stands, at the build's version or at the next.
     pub left: u32,
 }
 
@@ -61,15 +63,77 @@ pub fn migrate(store: &Store, moves: &[&str], busy: Duration) -> Result<Opened, 
         Store::Sqlite { data } => data,
     };
     let refused = |fault| refusal(fault, path, server_version);
-    let (mut connection, reached) = match open(path, busy) {
-        Ok(connection) => (connection, Reached::There),
-        Err(Fault::Missing) => (make(path, busy).map_err(refused)?, Reached::Missing),
-        Err(fault) => return Err(refused(fault)),
+    let (connection, reached) = made(path, busy).map_err(refused)?;
+    moved(connection, &reached, moves).map_err(refused)
+}
+
+/// Reaches the store that `store` names, as a server in `mode` serves it as it starts, and returns it opened, with the version found and the version left (versions §3, its table).
+///
+/// - A store at the version of the build of `moves`, their count, or at the next, is served as it stands, in either mode, and nothing is moved.
+/// - A store that is older, or not there, is made and moved by a server in development as [`migrate`] makes and moves it, and refused by one in production, which makes and moves nothing.
+/// - A store newer than the next is refused, in either mode.
+/// - A `memory` store is made anew, and moved by every move: it has no version to read, and no version is found.
+///
+/// A connection to its file waits `busy` for a lock that another holds.
+///
+/// # Errors
+///
+/// `version` where the store is at a version that the server does not serve, or where a server in production finds none, with the store's version where there is a store; and otherwise the refusal that [`refusal`] gives of what SQLite met, as [`migrate`] answers it.
+pub fn served(
+    store: &Store,
+    moves: &[&str],
+    mode: Mode,
+    busy: Duration,
+) -> Result<Opened, StoreRefusal> {
+    let server_version = version_of(moves);
+    let path = match store {
+        Store::Memory => {
+            let refused = |fault| refusal(fault, Path::new(IN_MEMORY), server_version);
+            let connection = memory().map_err(refused)?;
+            return moved(connection, &Reached::Missing, moves).map_err(refused);
+        }
+        Store::Sqlite { data } => data,
     };
-    let versions = forward(&mut connection, moves).map_err(refused)?;
+    let refused = |fault| refusal(fault, path, server_version);
+    let (connection, reached) = match mode {
+        Mode::Development => made(path, busy),
+        Mode::Production => open(path, busy).map(|connection| (connection, Reached::There)),
+    }
+    .map_err(refused)?;
+    let at = version(&connection).map_err(refused)?;
+    let unserved = StoreRefusal::Refused(StoreRefused::Version {
+        server_version,
+        store_version: Some(at),
+    });
+    match (mode, at.checked_sub(server_version)) {
+        (Mode::Development | Mode::Production, Some(0 | 1)) => Ok(Opened {
+            connection,
+            found: found(&reached, at),
+            left: at,
+        }),
+        (Mode::Development | Mode::Production, Some(_)) | (Mode::Production, None) => Err(unserved),
+        (Mode::Development, None) => moved(connection, &reached, moves).map_err(refused),
+    }
+}
+
+/// The name that SQLite gives a database in memory, which stands for a path in a refusal of one.
+const IN_MEMORY: &str = ":memory:";
+
+/// Opens the `sqlite` store in the file at `path`, and makes it where it is missing, with the folders above it; a connection waits `busy` for a lock that another holds. Returns the connection, and whether a file was there.
+fn made(path: &Path, busy: Duration) -> Result<(Connection, Reached), Fault> {
+    match open(path, busy) {
+        Ok(connection) => Ok((connection, Reached::There)),
+        Err(Fault::Missing) => make(path, busy).map(|connection| (connection, Reached::Missing)),
+        Err(fault) => Err(fault),
+    }
+}
+
+/// Makes each of `moves` past the version of the store that `connection` reaches, reached as `reached`, and returns it opened, with the version found and the version left: the count of `moves`.
+fn moved(mut connection: Connection, reached: &Reached, moves: &[&str]) -> Result<Opened, Fault> {
+    let versions = forward(&mut connection, moves)?;
     Ok(Opened {
         connection,
-        found: found(&reached, versions.found),
+        found: found(reached, versions.found),
         left: versions.left,
     })
 }
@@ -78,7 +142,7 @@ pub fn migrate(store: &Store, moves: &[&str], busy: Duration) -> Result<Opened, 
 enum Reached {
     /// A file was there, and was opened.
     There,
-    /// No file was there, and one was made, or opened where another made it meanwhile.
+    /// No file was there, and one was made, or opened where another made it meanwhile; or the store is in memory, and was made anew.
     Missing,
 }
 

@@ -7,13 +7,14 @@
 - **A setting is one row of `settings/src/table.rs`,** with the name, the variable and the option that settings §2 gives it, and the type that its value is read into, which says what it takes. A host takes the options from that table, and writes them nowhere else. Held by `each_setting_is_named_as_the_page_names_it`, and in the host by `serve_takes_the_options_of_the_settings_table`.
 - **A start says every refusal that it finds,** not the first alone (settings §4), and judges a rule only over settings that were read. Held by `settings_with_several_faults_are_refused_with_every_one`.
 - **A refusal names its setting as the file writes it, and the layer that gave it,** says the change to make, and never repeats the value that it refuses. Held by a reader.
-- **What SQLite meets on a store is refused in one place, `store::refusal`, as the command line's reason and `why` for it** (command line §5); `migrate` answers nothing else of it. Held, that each fault has its refusal, by `each_fault_is_the_command_line_s_refusal_of_it`; that `migrate` answers nothing else, by a reader.
+- **What SQLite meets on a store is refused in one place, `store::refusal`, as the command line's reason and `why` for it** (command line §5); `migrate` and `served` answer nothing else of it. Held, that each fault has its refusal, by `each_fault_is_the_command_line_s_refusal_of_it`; that the two answer nothing else, by a reader.
+- **`store::served` is the store that a server serves as it starts, by versions §3's table, row by row:** at the build's version or the next, served as it stands in either mode; older or not there, made and moved as `migrate` does in development, and `version` in production, which makes and moves nothing; newer than the next, `version` in either mode; `memory`, made anew. `migrate` and `served` share what they share by private functions. Held by `a_store_at_the_build_s_version_or_the_next_is_served_as_it_stands`, `a_server_in_development_makes_and_moves_a_store_that_is_older_or_not_there`, `a_server_in_production_refuses_a_store_that_is_older_or_not_there`, `a_store_newer_than_the_next_is_refused_in_either_mode` and `a_store_in_memory_is_made_anew_and_moved_by_every_move`.
 - **Change this file in the change that adds a crate to the row, or a rule of its own.**
 
 ## Map
 
 - `settings`: a server's settings, read once as it starts (settings §1 to §4): the table of the settings read, the file walked strictly, the listed credentials, the store and its rules, and the rules that rest on more than one setting.
-- `store`: a server's store, as its settings name it: reached, made where it is missing, its version read, and moved forward by the moves that a host hands it (versions §3), or refused with the reason that the command line gives (command line §5).
+- `store`: a server's store, as its settings name it: reached, made where it is missing, its version read, and moved forward by the moves that a host hands it, for `migrate`, or served as a server finds it as it starts (versions §3); or refused with the reason that the command line gives (command line §5).
 
 ## Language
 
