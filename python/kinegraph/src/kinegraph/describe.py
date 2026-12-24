@@ -30,7 +30,7 @@ class Context(StrEnum):
     """Who is asking, in which space, and may they."""
 
 
-class Description(Model):
+class Program(Model):
     """What the program says of itself."""
 
     name: str

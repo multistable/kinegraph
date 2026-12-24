@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The one page: each thing that the program says of itself, by its name, with the browser's own styles.
-import type { Description } from "kinegraph/describe";
+import type { Program } from "kinegraph/describe";
 
 import type { Said } from "./ask.ts";
 
@@ -27,7 +27,7 @@ function shown(said: Said) {
 }
 
 /** What the program says of itself. */
-function Described({ description }: { readonly description: Description }) {
+function Described({ description }: { readonly description: Program }) {
   return (
     <dl>
       <dt>Name</dt>

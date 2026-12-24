@@ -22,18 +22,13 @@ fn describe() -> NextAction {
 
 /// Returns a result's line whose result is `result`, with `args` as what the leaf ran with.
 fn result(args: Map<String, Value>, result: Value) -> Line {
-    let given = Ran {
+    let ran = Ran {
         args,
         result,
         result_cut: false,
         untrusted: false,
     };
-    Line::new(
-        "kinegraph".to_owned(),
-        Said::Result(given),
-        vec![describe()],
-    )
-    .unwrap()
+    Line::new("kinegraph".to_owned(), Said::Result(ran), vec![describe()]).unwrap()
 }
 
 /// Returns a refusal's line of `unknown_leaf`, whose words are `words`.
