@@ -90,7 +90,7 @@ pub trait KeptLiveRuns {
         key: &AttemptKey,
     ) -> impl Future<Output = Result<Option<KeptAttempt>, NotRead>> + Send;
 
-    /// Hands out the attempt `hand_out.attempt()` of the run `run` of `space` at `hand_out.at()`, and writes the run's record by `hand_out.record()`, in one transaction, before the reply leaves (local §4, worker §4). The worker that took it, where one did, is in the record's write alone, in the attempt's part (record §2.3): no call of this port reads it back. One call hands out one attempt.
+    /// Hands out the attempt `hand_out.attempt()` of the run `run` of `space` at `hand_out.at()`, and writes the run's record by `hand_out.record()`, in one transaction, before the reply leaves (local §4, worker §4). The worker that it was handed out to, where it was handed out to one, is in the record's write alone, in the attempt's part (record §2.3): no call of this port reads it back. One call hands out one attempt.
     ///
     /// # Errors
     ///

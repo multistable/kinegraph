@@ -67,7 +67,7 @@ pub enum Write {
     },
 }
 
-/// One attempt handed out (local §4), with the write of the record after it, which names the worker that took it where one did.
+/// One attempt handed out (local §4), with the write of the record after it, which names the worker that it was handed out to, where it was handed out to one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HandOut {
     /// The attempt's key.

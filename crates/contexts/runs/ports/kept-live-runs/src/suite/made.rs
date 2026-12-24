@@ -55,9 +55,9 @@ pub(super) struct Made {
     pub(super) refunded: Settled,
     /// A worker's refund that failed as `shop.busy`, retryable, as the fixture's case `thin_retried` settles its first attempt.
     pub(super) busy: Settled,
-    /// The engine's failure of an attempt that no worker took in time, `attempt.no_worker`.
+    /// The engine's failure of an attempt that was handed out to no worker in time, `attempt.no_worker`.
     pub(super) no_worker: Settled,
-    /// The worker that takes the attempts that the suite hands out to one.
+    /// The worker that the suite hands an attempt out to, where it hands one out to a worker.
     pub(super) worker: Worker,
     /// The instant from which the suite counts.
     first: Instant,
@@ -84,7 +84,7 @@ impl Made {
         let no_worker = runs::Made::new(Failure {
             error: Error {
                 error_type: graphs::ErrorType("attempt.no_worker".to_owned()),
-                message: "No worker took the attempt in time.".to_owned(),
+                message: "The attempt was handed out to no worker in time.".to_owned(),
                 details: None,
             },
             retryable: true,
