@@ -74,7 +74,7 @@ pub(crate) enum Work {
 /// What ended the task's wait.
 enum Woken {
     /// The queue gave what a runner asked, or none where every runner is dropped.
-    Asked(Option<Asked>),
+    Asked(Option<Box<Asked>>),
     /// The instant came.
     Came,
 }
@@ -139,7 +139,7 @@ where
                 let _ = idle.send(wake);
             }
             match woken(&mut self.asked, &*self.clock, wake).await {
-                Woken::Asked(Some(asked)) => self.receive(asked),
+                Woken::Asked(Some(asked)) => self.receive(*asked),
                 Woken::Asked(None) => return,
                 Woken::Came => {}
             }
@@ -248,11 +248,11 @@ async fn woken(
 ) -> Woken {
     let received = pin!(asked.recv());
     let Some(at) = wake else {
-        return Woken::Asked(received.await);
+        return Woken::Asked(received.await.map(Box::new));
     };
     let came = pin!(clock.until(at));
     match select(received, came).await {
-        Either::Left((asked, _)) => Woken::Asked(asked),
+        Either::Left((asked, _)) => Woken::Asked(asked.map(Box::new)),
         Either::Right(((), _)) => Woken::Came,
     }
 }

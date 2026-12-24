@@ -975,6 +975,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-runner-local"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "futures-util",
+ "getrandom 0.4.3",
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-check",
+ "kinegraph-deploying",
+ "kinegraph-deployments",
+ "kinegraph-graphs",
+ "kinegraph-kept-deployments",
+ "kinegraph-kept-live-runs",
+ "kinegraph-kept-runs",
+ "kinegraph-machine",
+ "kinegraph-releases",
+ "kinegraph-runner",
+ "kinegraph-runs",
+ "kinegraph-runs-sqlite",
+ "kinegraph-sqlite",
+ "kinegraph-starting",
+ "kinegraph-validator",
+ "log",
+ "lru",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "kinegraph-runs"
 version = "0.1.0-alpha.0"
 dependencies = [

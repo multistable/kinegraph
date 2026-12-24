@@ -95,7 +95,7 @@ where
             match written {
                 Write::Attempt(_) => self.opened(&run.0),
                 Write::Timer { key: _, at } => {
-                    self.next_timer = earliest(self.next_timer, Some(*at))
+                    self.next_timer = earliest(self.next_timer, Some(*at));
                 }
             }
         }

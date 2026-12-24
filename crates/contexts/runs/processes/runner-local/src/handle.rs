@@ -43,7 +43,7 @@ impl LocalRunner {
         &self,
         space: &Space,
         take: &Take,
-    ) -> impl Future<Output = Result<TakeReply, Unavailable>> + Send + 'static {
+    ) -> impl Future<Output = Result<TakeReply, Unavailable>> + Send + use<> {
         let (reply, answer) = oneshot::channel();
         let sent = (self.asked)
             .send(Asked::Take(Taking {
@@ -69,7 +69,7 @@ impl LocalRunner {
         &self,
         space: &Space,
         settle: &Settle,
-    ) -> impl Future<Output = Result<SettleReply, Unavailable>> + Send + 'static {
+    ) -> impl Future<Output = Result<SettleReply, Unavailable>> + Send + use<> {
         let (reply, answer) = oneshot::channel();
         let sent = (self.asked)
             .send(Asked::Settle(Settling {
@@ -93,7 +93,7 @@ impl LocalRunner {
     /// [`Unavailable`] where the task has ended.
     pub fn idle(
         &self,
-    ) -> impl Future<Output = Result<Option<Instant>, Unavailable>> + Send + 'static {
+    ) -> impl Future<Output = Result<Option<Instant>, Unavailable>> + Send + use<> {
         let (reply, answer) = oneshot::channel();
         let sent = self.asked.send(Asked::Idle(reply)).is_ok();
         async move {
