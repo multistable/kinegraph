@@ -307,3 +307,30 @@ def test_a_member_that_a_reason_s_schema_refuses_is_kept_and_written_back() -> N
     assert written == refusal
     with pytest.raises(jsonschema.ValidationError):
         validate(written, definition("problem.v1.json", "DeploymentRefusal"))
+
+
+def test_a_status_written_with_a_zero_fraction_is_read_as_that_number() -> None:
+    """A problem's `status` written `410.0` is read as `410`, as the Rust library reads it.
+
+    Types §2.6 makes `1` and `1.0` the same value.
+
+    Scenario: a problem of `gone`, a reason that a later version could add, is read with its
+    `status` written `410.0`, and then `410.5`.
+
+    Expected behavior:
+    - `410.0` is read as the number 410;
+    - `410.5` is refused, as pydantic's `ValidationError`.
+    """
+    gone = {
+        "type": "/v1/reasons/gone",
+        "status": 410.0,
+        "title": "It is gone.",
+        "code": "not_found",
+        "reason": "gone",
+        "details": {},
+        "fix": "Ask for another.",
+    }
+
+    assert problem.Problem.model_validate_json(json.dumps(gone)).status == 410
+    with pytest.raises(ValidationError):
+        problem.Problem.model_validate_json(json.dumps({**gone, "status": 410.5}))

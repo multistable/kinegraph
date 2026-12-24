@@ -94,6 +94,26 @@ def test_an_attempt_is_read_as_the_engine_writes_it() -> None:
     assert taken.written() == TAKEN
 
 
+def test_an_attempt_s_number_written_with_a_zero_fraction_is_read_as_that_number() -> None:
+    """An attempt's number written `2.0` is read as `2`, as the Rust library reads it.
+
+    Types §2.6 makes `1` and `1.0` the same value.
+
+    Scenario: what `take` replies is read with its attempt's number written `2.0`, and then `2.5`.
+
+    Expected behavior:
+    - `2.0` is read as the number 2;
+    - `2.5` is refused, as pydantic's `ValidationError`.
+    """
+    reply = json.loads(TAKEN)
+    reply["jobs"][0]["attempt"] = 2.0
+
+    assert TakeReply.model_validate_json(json.dumps(reply)).jobs[0].root.attempt == 2
+    reply["jobs"][0]["attempt"] = 2.5
+    with pytest.raises(ValidationError):
+        TakeReply.model_validate_json(json.dumps(reply))
+
+
 CRASHED = Failure(type="attempt.crashed", message="the code ended", retryable=True)
 
 
