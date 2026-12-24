@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Every file of a reply, a line or an event that the crate generates takes a later build's word wherever a reader reads a set of words that no page calls closed, and a later build's case in every sum but one whose cases leave no value for it (versions §2). The rule is held from the files, not from a list of the sets; `files` holds each the same as its committed copy.
+//! Every file of a reply, a line or an event that the crate generates takes a later build's word wherever a reader reads a set of words that no page calls closed, and a later build's case in every sum but one whose cases leave no value for it: versions §2 says the first of a set and of a sum's tag, and the page of each other sum says it of its cases. The rule is held from the files, not from a list of the sets; `files` holds each the same as its committed copy.
 
 use serde_json::{Value, json};
 
@@ -51,7 +51,7 @@ fn is_set(schema: &Value) -> bool {
     (schema.get("enum").and_then(Value::as_array)).is_some_and(|words| words.iter().all(word))
 }
 
-/// Of a sum of two objects or more: whether it holds a later case. A sum whose cases state a member as a constant of another form than a text, as `ok` is `true` or `false`, is none, and none is given.
+/// Of a sum of two objects or more: whether it holds a later case. A sum whose cases are told apart by a member stated as a constant of another form than a text, as `ok` is `true` in one and `false` in another, leaves no value for a later case, and none is given. A constant that every case shares, as each event's `untrusted` is `true`, tells nothing apart, and exempts nothing.
 fn sum(schema: &Value) -> Option<bool> {
     let cases = (schema.get("oneOf").or_else(|| schema.get("anyOf"))).and_then(Value::as_array)?;
     let objects = (cases.iter()).all(|case| case.get("properties").is_some_and(Value::is_object));
@@ -64,13 +64,16 @@ fn sum(schema: &Value) -> Option<bool> {
         .and_then(|case| case.get("properties"))
         .and_then(Value::as_object)
         .map_or_default(|members| members.keys().cloned().collect::<Vec<_>>());
-    let other_constant = members.iter().any(|name| {
-        (known.iter()).all(|case| {
-            (case.pointer(&format!("/properties/{name}/const")))
-                .is_some_and(|value| !value.is_string())
+    let told_by_other_constant = members.iter().any(|name| {
+        let constants: Option<Vec<&Value>> = (known.iter())
+            .map(|case| case.pointer(&format!("/properties/{name}/const")))
+            .collect();
+        constants.is_some_and(|constants| {
+            let differ = constants.windows(2).any(|pair| pair[0] != pair[1]);
+            differ && constants.iter().all(|value| !value.is_string())
         })
     });
-    (objects && known.len() > 1 && !other_constant).then_some(later)
+    (objects && known.len() > 1 && !told_by_other_constant).then_some(later)
 }
 
 /// Returns the pointer of each schema, from `at` down, that a reader reads otherwise than the rule says, with what is wrong: a reference to a set of `sets`, or a set stated in place, that takes no later word; a reference to a set that a page calls closed that takes one; and a sum with no later case, but at a pointer of `whole`. A definition of `skipped`, and what a `not` or an `if` states, are not walked, and a definition that is a set is judged where it is read, not where it is stated.
@@ -143,14 +146,14 @@ fn faults_of(schema: &Value, sent: &[&str], whole: &[&str]) -> Vec<String> {
     faults(schema, "", &sets, &skipped, whole)
 }
 
-/// Every file of a reply, a line or an event that the crate generates reads each set of words with a later word, but what a page calls closed, and gives each sum a later case, but one whose cases leave no value for it: every sum has something that tells its cases apart, and a later build may add a case under a value of it that this build does not state (versions §2; scenario §6; command line §7, §8).
+/// Every file of a reply, a line or an event that the crate generates reads each set of words with a later word, but what a page calls closed, and gives each sum a later case, but one whose cases leave no value for it: every sum has something that tells its cases apart, and a later build may add a case under a value of it that this build does not state, as versions §2 says of a tag's word and the page of each other sum says of its cases.
 ///
-/// Scenario: each file of a reply, a line or an event that the crate generates is walked; then the line's schema is planted, one at a time, with a definition that reads, under `x`, a set of words by reference and one stated in place, a sum under the tag `open` and a sum of two objects with no tag, each once as the rule says and once otherwise, and a set that the page calls closed, `Code`, read with a later word.
+/// Scenario: each file of a reply, a line or an event that the crate generates is walked; then the line's schema is planted, one at a time, with a definition that reads, under `x`, a set of words by reference and one stated in place, a sum under the tag `open`, the same whose cases share `untrusted: true`, and a sum of two objects with no tag, each once as the rule says and once otherwise, a sum told apart by `ok`, `true` or `false`, and a set that the page calls closed, `Code`, read with a later word.
 ///
 /// Expected behavior:
 /// - no file has a fault, and the line's codes and `answers` are each a `oneOf` of their words, seven and two;
-/// - each planted schema that the rule refuses has one fault, at `x`: a set read with no later word, a sum under a tag and one with no tag with no later case, and a closed set read open;
-/// - each planted schema that the rule takes has none.
+/// - each planted schema that the rule refuses has one fault, at `x`: a set read with no later word, a sum under a tag, one whose cases share a constant and one with no tag with no later case, and a closed set read open;
+/// - each planted schema that the rule takes has none, the sum told apart by `ok` among them, whose cases leave no value for a later case.
 #[test]
 fn each_reply_reads_a_later_word_and_a_later_case_and_nothing_else() {
     for &(path, sent) in REPLIES.iter().chain(&CALLS) {
@@ -187,6 +190,9 @@ fn each_reply_reads_a_later_word_and_a_later_case_and_nothing_else() {
         "required": ["open"],
         "description": "Of a case that a later build adds: the members that every case holds.",
     });
+    let shared =
+        |tag: &str| json!({"properties": {"open": {"const": tag}, "untrusted": {"const": true}}});
+    let ok = |told: bool| json!({"properties": {"ok": {"const": told}}});
     let at = json!({"properties": {"at": {"const": "/a"}}});
     let found = json!({"properties": {"at": {"const": "/b"}}});
     let later_at = json!({
@@ -198,6 +204,10 @@ fn each_reply_reads_a_later_word_and_a_later_case_and_nothing_else() {
         (numbers.clone(), "a set read closed"),
         (
             json!({"anyOf": [job.clone(), timer.clone()]}),
+            "a sum with no later case",
+        ),
+        (
+            json!({"anyOf": [shared("job"), shared("timer")]}),
             "a sum with no later case",
         ),
         (
@@ -214,6 +224,7 @@ fn each_reply_reads_a_later_word_and_a_later_case_and_nothing_else() {
         json!({"anyOf": [numbers, later_number]}),
         json!({"anyOf": [job, timer, later_open]}),
         json!({"anyOf": [at, found, later_at]}),
+        json!({"oneOf": [ok(true), ok(false)]}),
         json!({"$ref": "#/$defs/Code"}),
     ];
 
