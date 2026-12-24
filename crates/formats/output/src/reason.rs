@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The reasons: every fixed name of why a request is refused, in one closed list (API §4).
+//! The reasons: every fixed name of why a request is refused that this build answers, in one list (API §4). A later server may add one, which a client takes by its class (API §9).
 //!
 //! Each reason has one status, one [`Class`], one [`Answers`], a title, a fix, the keys of its details, and the challenge that a reply refusing for it carries, where there is one. The title and the fix are the same each time, and stand in `reason/texts.rs`; what differs from one refusal to the next is in the details alone. A reason is added by a member of [`Reason`], its place in [`Reason::ALL`], and an arm in each `match` here and in `reason/texts.rs`, which the compiler asks for. The test `the_reasons_are_the_apis_table` holds the list to the table of `docs/spec/api.md` §4.
 //!

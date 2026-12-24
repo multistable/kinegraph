@@ -41,10 +41,33 @@ def test_the_model_reads_the_program_s_line_and_writes_it_again() -> None:
     assert described.model_dump_json() == LINE
 
 
+def test_a_context_that_a_later_build_adds_reads_as_its_word() -> None:
+    """A context that this build does not write reads as its word, and the others as before.
+
+    The contexts are a set that no page calls closed, so a later build may add one, which a reader
+    takes as a name (versions §2).
+
+    Scenario: the line with the context `graphs` called `billing` is read.
+
+    Expected behavior:
+    - the fifth context reads as the text `billing`;
+    - each other context equals its member of `Context` by `==`.
+    """
+    described = Program.model_validate_json(LINE.replace('"graphs"', '"billing"'))
+
+    assert described.contexts[4] == "billing"
+    assert [described.contexts[i] for i in (0, 1, 2, 3, 5)] == [
+        Context.intake,
+        Context.rehearsals,
+        Context.runs,
+        Context.releases,
+        Context.access,
+    ]
+
+
 @pytest.mark.parametrize(
     ("there", "planted", "at"),
     [
-        ('"graphs"', '"billing"', ("contexts", 4)),
         ('"version"', '"release"', ("version",)),
         ('"licence"', '"license"', ("licence",)),
     ],
@@ -52,10 +75,10 @@ def test_the_model_reads_the_program_s_line_and_writes_it_again() -> None:
 def test_a_line_that_the_schema_refuses_is_refused(
     there: str, planted: str, at: tuple[str | int, ...]
 ) -> None:
-    """A line with a context that the schema lacks, or without a field that it requires, is refused.
+    """A line without a field that the schema requires is refused.
 
-    Scenario: one fault at a time is planted in the line: the context `graphs` is called `billing`,
-    the field `version` is called `release`, and the field `licence` is called `license`.
+    Scenario: one fault at a time is planted in the line: the field `version` is called `release`,
+    and the field `licence` is called `license`.
 
     Expected behavior:
     - each is refused, with the one place of its fault.
