@@ -787,6 +787,9 @@ version = "0.1.0-alpha.0"
 name = "kinegraph-number"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-json-strategies",
+ "proptest",
+ "serde",
  "serde_json",
 ]
 
@@ -799,6 +802,7 @@ dependencies = [
  "kinegraph-found",
  "kinegraph-graphs",
  "kinegraph-nesting",
+ "kinegraph-number",
  "kinegraph-own-members",
  "kinegraph-pointer",
  "kinegraph-rehearsals",
@@ -878,6 +882,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-graphs",
+ "kinegraph-number",
  "kinegraph-own-members",
  "kinegraph-pointer",
  "kinegraph-runs",
