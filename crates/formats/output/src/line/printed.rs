@@ -169,13 +169,13 @@ impl Serialize for Line {
         line.serialize_entry("ok", &self.ok())?;
         line.serialize_entry("command", &self.command)?;
         match &self.said {
-            Said::Result(given) => {
-                line.serialize_entry("args", &given.args)?;
-                line.serialize_entry("result", &given.result)?;
-                if given.result_cut {
+            Said::Result(ran) => {
+                line.serialize_entry("args", &ran.args)?;
+                line.serialize_entry("result", &ran.result)?;
+                if ran.result_cut {
                     line.serialize_entry("result_cut", &true)?;
                 }
-                if given.untrusted {
+                if ran.untrusted {
                     line.serialize_entry("untrusted", &true)?;
                 }
             }
@@ -199,7 +199,7 @@ impl Serialize for Line {
 }
 
 /// A refusal's `error`, as the line writes it: its parts in the page's order, each that the page gives "where" something holds only where it does.
-struct Written<'a>(&'a LineError);
+pub(crate) struct Written<'a>(pub(crate) &'a LineError);
 
 impl Serialize for Written<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

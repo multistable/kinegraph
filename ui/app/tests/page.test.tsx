@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The page as HTML, with no browser.
-import type { Description } from "kinegraph/describe";
+import type { Program } from "kinegraph/describe";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
@@ -21,7 +21,7 @@ function html(said: Said): string {
  * - the name, the version, the licence and the contexts are shown, each after its own word, the contexts in their order.
  */
 test("the page shows each field of the description", () => {
-  const description: Description = {
+  const description: Program = {
     name: "kinegraph",
     version: "1.2.3",
     licence: "Apache-2.0",

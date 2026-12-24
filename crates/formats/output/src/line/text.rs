@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The line as it is printed: JSON in UTF-8 with no space between tokens, each character escaped that could end a line or steer a terminal, one line feed at its end, and within its bound (command line §1, §10).
+//! The line as it is printed, and each event of a leaf that stays as it is: JSON in UTF-8 with no space between tokens, each character escaped that could end a line or steer a terminal, one line feed at its end, and within its bound (command line §1, §10).
 //!
 //! The writer says that a line does not fit, and never cuts it: what to cut, and how to say so, is the leaf's (command line §10), so it is the program that makes a line which fits. That each character of §10 is escaped, and that the bounds are the page's, is held by `each_character_of_section_10_is_escaped` and `the_bounds_are_the_pages`.
 
 use std::fmt::Write as _;
+
+use serde::Serialize;
 
 use crate::Line;
 
@@ -53,21 +55,25 @@ impl Line {
     ///
     /// [`Unwritten`] where a value cannot be written as JSON, where the line nests deeper than anything that is read may, or where it is longer than its bound.
     pub fn text(&self) -> Result<String, Unwritten> {
-        let json = serde_json::to_string(self).map_err(|_| Unwritten::NotJson)?;
-        let mut text = escaped(&json);
-        text.push('\n');
-        if nesting::past(text.as_bytes(), nesting::DEEPEST).is_some() {
-            return Err(Unwritten::TooDeep);
-        }
-        let bound = self.bound();
-        if text.len() > bound {
-            return Err(Unwritten::PastBound {
-                bytes: text.len(),
-                bound,
-            });
-        }
-        Ok(text)
+        printed(self, self.bound())
     }
+}
+
+/// Returns `value` as the program prints a line or an event: JSON with each character that [`is_escaped`] names written as its escape, ended by one line feed, no deeper than anything that is read and no longer than `bound`.
+pub(crate) fn printed(value: &impl Serialize, bound: usize) -> Result<String, Unwritten> {
+    let json = serde_json::to_string(value).map_err(|_| Unwritten::NotJson)?;
+    let mut text = escaped(&json);
+    text.push('\n');
+    if nesting::past(text.as_bytes(), nesting::DEEPEST).is_some() {
+        return Err(Unwritten::TooDeep);
+    }
+    if text.len() > bound {
+        return Err(Unwritten::PastBound {
+            bytes: text.len(),
+            bound,
+        });
+    }
+    Ok(text)
 }
 
 /// Returns whether a character could end a line for some reader or steer a terminal, and is written as its escape though JSON does not ask it: U+007F to U+009F, U+2028, U+2029, and the bidirectional controls U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069 (command line §10).

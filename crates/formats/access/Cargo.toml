@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-access"
-description = "The published language of access: a space's name, the roles, the permissions, a credential's longest and its checks, what `whoami` answers, and the names of a secret and of a connection."
+description = "The published language of access: a space's name, the roles, the permissions, a credential's longest and its checks, what `whoami` answers and gives a principal in a space, and the names of a secret and of a connection."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
