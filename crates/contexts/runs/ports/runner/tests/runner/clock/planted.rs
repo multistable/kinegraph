@@ -137,8 +137,8 @@ impl Clock for Planted {
                 Some(Fault::SecondPoll) => second_poll(moved, at).await,
                 Some(Fault::HalfEarly) => early_by(moved, at, Duration::from_millis(500)).await,
                 Some(Fault::TenthEarly) => early_by(moved, at, Duration::from_millis(100)).await,
-                Some(Fault::NoWake) => reading_the_wall(moved, at, false).await,
-                Some(Fault::WakesAtFirstPoll) => reading_the_wall(moved, at, true).await,
+                Some(Fault::NoWake) => reading_the_wall(moved, at).await,
+                Some(Fault::WakesAtFirstPoll) => wakes_at_first_poll(moved, at).await,
                 Some(Fault::OneWaker) => one_waker(moved, one, at).await,
                 Some(
                     Fault::Never
@@ -234,17 +234,28 @@ fn early_by(wall: &MovedClock, at: Instant, by: Duration) -> impl Future<Output 
     })
 }
 
-/// Returns a wait on `wall` that reads it at each poll, ends at a poll where `at` has come, and keeps no waker: where `wakes`, it wakes its task at its first poll, and never again.
-fn reading_the_wall(wall: &MovedClock, at: Instant, wakes: bool) -> impl Future<Output = ()> {
+/// Returns a wait on `wall` that reads it at each poll, ends at a poll where `at` has come, and keeps no waker.
+fn reading_the_wall(wall: &MovedClock, at: Instant) -> impl Future<Output = ()> {
+    poll_fn(move |_| {
+        if wall.now() >= at {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    })
+}
+
+/// Returns a wait on `wall` that reads it at each poll, ends at a poll where `at` has come, and keeps no waker, but wakes its task at its first poll, and never again.
+fn wakes_at_first_poll(wall: &MovedClock, at: Instant) -> impl Future<Output = ()> {
     let mut polled = false;
     poll_fn(move |context| {
         if wall.now() >= at {
             return Poll::Ready(());
         }
-        if wakes && !polled {
+        if !polled {
+            polled = true;
             context.waker().wake_by_ref();
         }
-        polled = true;
         Poll::Pending
     })
 }
