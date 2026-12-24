@@ -174,11 +174,12 @@ fn migrate(
         Ok(settings) => settings,
         Err(not_read) => return unread(stderr, not_read),
     };
-    match migrate::line(&settings) {
-        Ok(line) => {
+    match migrate::migrated(&settings).map(|migrated| serde_json::to_string(&migrated)) {
+        Ok(Ok(line)) => {
             writeln!(stdout, "{line}")?;
             Ok(ExitCode::SUCCESS)
         }
+        Ok(Err(fault)) => faulted(stderr, fault),
         Err(refusal) => refused::refused(stderr, &refusal),
     }
 }

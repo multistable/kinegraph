@@ -84,23 +84,48 @@ fn describe_prints_its_line_with_the_programs_description() {
     );
 }
 
-/// `describe <path>` and `<path> --help` print the description of the leaf, and `--help` alone the program's, each as `describe` prints it, with the time that each leaf that finishes states.
+/// `describe <path>` and `<path> --help` print the description of the leaf, and `--help` alone the program's, each as `describe` prints it, with what each leaf does, how it lasts, its examples and the reasons that it may be refused for.
 ///
 /// Scenario: the program is run with `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
-/// - `serve` stays and writes `ready`, `heartbeat` and `end`; `migrate` finishes within 300 seconds, and `describe` within 10;
+/// - `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
+/// - `serve`'s examples are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description and a leaf's;
+/// - `serve`'s reasons are those of its words, its settings, its store and its address; `migrate`'s the same but its address; `describe`'s those of its words and of a name that is no leaf's path; each in that order;
 /// - `--help` alone prints the line that `describe` prints.
 #[test]
 fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
-    for (path, lasting) in [
+    const STARTING: [&str; 8] = [
+        "unknown_option",
+        "invalid_argument",
+        "settings_refused",
+        "no_file",
+        "read_refused",
+        "file_unreadable",
+        "store_refused",
+        "store_unreachable",
+    ];
+    let serving: Vec<&str> = STARTING.into_iter().chain(["listen_refused"]).collect();
+    for (path, lasting, examples, errors) in [
         (
             "serve",
-            json!({"stays": true, "events": ["ready", "heartbeat", "end"]}),
+            json!({"effect": "write", "stays": true, "events": ["ready", "heartbeat", "end"]}),
+            json!(["kinegraph serve"]),
+            serving,
         ),
-        ("migrate", json!({"stays": false, "timeout_seconds": 300})),
-        ("describe", json!({"stays": false, "timeout_seconds": 10})),
+        (
+            "migrate",
+            json!({"effect": "write", "stays": false, "timeout_seconds": 300}),
+            json!(["kinegraph migrate --config settings.toml"]),
+            STARTING.to_vec(),
+        ),
+        (
+            "describe",
+            json!({"effect": "read", "stays": false, "timeout_seconds": 10}),
+            json!(["kinegraph describe", "kinegraph describe serve"]),
+            vec!["unknown_option", "invalid_argument", "unknown_leaf"],
+        ),
     ] {
         let (described, exit) = line(&["describe", path]);
         let (helped, helped_exit) = line(&[path, "--help"]);
@@ -114,6 +139,11 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
         for (field, value) in lasting.as_object().unwrap() {
             assert_eq!(&leaf[field], value, "{path} {field}");
         }
+        assert_eq!(leaf["examples"], examples, "{path}");
+        let reasons: Vec<&str> = (leaf["errors"].as_array().unwrap().iter())
+            .map(|error| error["reason"].as_str().unwrap())
+            .collect();
+        assert_eq!(reasons, errors, "{path}");
         assert_eq!(commands(&described), ["kinegraph describe"], "{path}");
     }
     assert_eq!(line(&["--help"]), line(&["describe"]));
@@ -179,13 +209,14 @@ fn the_version_is_printed_as_its_line() {
 
 /// Words that name no leaf, an option that a leaf lacks, a value that is missing or given twice, and a word that is not text are each refused in a line, and exit 2.
 ///
-/// Scenario: the program is run with `explain`; with `describe workflow.json`; with `serve --port 80`; with `serve --listen` and no value; with `--listen` given twice; and with a word whose one byte is not UTF-8.
+/// Scenario: the program is run with `explain`; with `describe workflow.json`; with `serve --port 80`; with `describe --foo`; with `serve --listen` and no value; with `--listen` given twice; with `serve --config` followed by a word that opens with `--`; and with a word whose one byte is not UTF-8.
 ///
 /// Expected behavior:
 /// - each prints one line that passes the line's schema, with nothing on standard error, and exits 2, `usage`;
 /// - `explain` is `unknown_leaf` of the word, led by the nearest path; `describe workflow.json` is `describe`'s `unknown_leaf` of the name, which its `args` hold;
 /// - `--port` is `unknown_option`, with the three options of `serve` nearest to it, and opens with `serve`'s first example;
-/// - the missing value and the second `--listen` are `invalid_argument` of `--listen`;
+/// - `--foo` is `describe`'s `unknown_option`, whose next actions give `kinegraph describe`, its first example and the description of the program, once and first, then `kinegraph describe describe`;
+/// - the missing value and the second `--listen` are `invalid_argument` of `--listen`, and `--config` before a word that opens with `--` is `invalid_argument` of `--config`, since such a word is no option's value;
 /// - the word that is not text is `invalid_word` of the first word.
 #[test]
 fn words_that_the_tree_does_not_take_are_refused_in_a_line() {
@@ -220,14 +251,24 @@ fn words_that_the_tree_does_not_take_are_refused_in_a_line() {
         3
     );
     assert_eq!(commands(&port)[0], "kinegraph serve");
-    for words in [
-        &["serve", "--listen"][..],
-        &["serve", "--listen", "[::1]:1", "--listen=[::1]:2"],
+    let foo = refused(&["describe", "--foo"]);
+    assert_eq!(foo["error"]["reason"], "unknown_option");
+    assert_eq!(
+        commands(&foo),
+        ["kinegraph describe", "kinegraph describe describe"]
+    );
+    for (words, argument) in [
+        (&["serve", "--listen"][..], "--listen"),
+        (
+            &["serve", "--listen", "[::1]:1", "--listen=[::1]:2"],
+            "--listen",
+        ),
+        (&["serve", "--config", "--listen=[::1]:1"], "--config"),
     ] {
-        let listen = refused(words);
-        assert_eq!(listen["error"]["reason"], "invalid_argument", "{words:?}");
+        let refusal = refused(words);
+        assert_eq!(refusal["error"]["reason"], "invalid_argument", "{words:?}");
         assert_eq!(
-            listen["error"]["details"]["argument"], "--listen",
+            refusal["error"]["details"]["argument"], argument,
             "{words:?}"
         );
     }
