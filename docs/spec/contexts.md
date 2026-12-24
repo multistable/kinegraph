@@ -170,7 +170,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | version | graphs | **version, of a kind**: what follows `@` in a kind's name |
 | version | releases | not said of a workflow: a workflow has **revisions** |
 | version | runs | not said of the engine's rules: they have an **edition** |
-| version | the program, on the [versions](versions.md) page | never said alone: whose version it is, a format's, a protocol's, a kind's, the store's or the program's |
+| version | the program, on the [versions](versions.md) page | never said alone: whose version it is, as versions §7 says |
 | wait | graphs, on the [kinds](kinds.md) page | `wait`, a kind of node: a timer, which settles once |
 | wait | runs | the plain sense alone: runs owns no other word "wait" |
 | window | runs | how long a wait for a person lasts: an approval's, which the [kinds](kinds.md) page states, or a held firing's, which `hold_seconds` states ([document](document.md) §2) |
