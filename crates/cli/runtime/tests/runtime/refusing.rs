@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Why an invocation's words are refused, in command line §5's order, with the details and the next actions of each reason, and a text that the caller gave carried no longer than 128 characters.
+
+use kinegraph_cli_runtime::Asked;
+use serde_json::{Value, json};
+
+use crate::planted::{next, read_os, refused, words};
+
+/// A word that is not text is refused as `invalid_word`, before any other reason, with its number among the words.
+///
+/// Scenario: an unknown option, then a word whose bytes are not UTF-8.
+///
+/// Expected behavior:
+/// - the words are refused as `invalid_word`, at index 2, and not as `unknown_option`.
+#[cfg(unix)]
+#[test]
+fn a_word_that_is_not_text_is_refused_before_all_else() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt as _;
+
+    let not_text = [OsString::from("--bogus"), OsString::from_vec(vec![0xff])];
+    let misread = read_os(&not_text).unwrap_err();
+    assert_eq!(misread.refusal().reason().name(), "invalid_word");
+    assert_eq!(
+        Value::Object(misread.refusal().details()),
+        json!({"index": 2})
+    );
+}
+
+/// After `invalid_word`, the words are refused for the first that holds of `unknown_leaf` and `unknown_option`; `--help` is answered after them, and `invalid_argument` is judged after `--help`.
+///
+/// Scenario: words that hold two reasons each, the one later in the page's order standing first among the words: an unknown option before words that name no leaf; an argument that does not fit before an option that `runs start` lacks; and an argument that does not fit beside `--help`.
+///
+/// Expected behavior:
+/// - the first is `unknown_leaf`;
+/// - the second is `unknown_option`, of the option that the leaf lacks;
+/// - the third is answered as `--help` of `runs start`.
+#[test]
+fn the_words_are_refused_in_the_pages_order() {
+    assert_eq!(refused("--bogus chek").0, "unknown_leaf");
+    let (reason, details) = refused("runs start refunds --wait=yes --wiat");
+    assert_eq!(
+        (reason.as_str(), &details["option"]),
+        ("unknown_option", &json!("--wiat"))
+    );
+    assert_eq!(
+        words("runs start refunds --wait=yes --help")
+            .unwrap()
+            .asked(),
+        &Asked::Help(vec!["runs".to_owned(), "start".to_owned()]),
+    );
+}
+
+/// `unknown_leaf` holds the words that were read as a path, and its next actions open with the path or the first word nearest to them, measured word for word, then describe the program.
+///
+/// Scenario: words that name no leaf: one slip from `serve`; one slip from `migrate`; one slip from the first word `runs`, which is no leaf's path; and `runs` with a slip from `start`, which the first word `runs` is nearer to, being measured on its one word.
+///
+/// Expected behavior:
+/// - `serv` is led by `kinegraph describe serve`, and holds `words` `serv`;
+/// - `migrat` is led by `kinegraph describe migrate`;
+/// - `rns` and `runs strat` are led by `kinegraph runs`, and `runs strat` holds `words` `runs strat` with `--human` among the words;
+/// - each list ends with `kinegraph describe`, and the line's `command` is the program's name and the words.
+#[test]
+fn an_unknown_leaf_is_led_by_the_nearest_path_or_first_word() {
+    assert_eq!(
+        next("serv"),
+        ["kinegraph describe serve", "kinegraph describe"]
+    );
+    assert_eq!(refused("serv").1, json!({"words": "serv"}));
+    assert_eq!(
+        next("migrat"),
+        ["kinegraph describe migrate", "kinegraph describe"]
+    );
+    assert_eq!(next("rns"), ["kinegraph runs", "kinegraph describe"]);
+    assert_eq!(next("runs strat"), ["kinegraph runs", "kinegraph describe"]);
+    assert_eq!(
+        refused("runs strat --human").1,
+        json!({"words": "runs strat"})
+    );
+    assert_eq!(
+        words("runs strat").unwrap_err().command(),
+        "kinegraph runs strat"
+    );
+}
+
+/// Of candidates at the least distance, the first in the order of the tree leads, a first word standing in the place of its first leaf, before it.
+///
+/// Scenario: `zzzzzzz` is 7 from `serve`, from `migrate` and from the first word `runs`, and further from `describe`; `rns start` is 1 from the first word `runs` and 1 from `runs start`, its first leaf.
+///
+/// Expected behavior:
+/// - `zzzzzzz` is led by `kinegraph describe serve`, the first of the three in the tree;
+/// - `rns start` is led by `kinegraph runs`.
+#[test]
+fn of_candidates_at_one_distance_the_first_in_the_tree_leads() {
+    assert_eq!(next("zzzzzzz")[0], "kinegraph describe serve");
+    assert_eq!(next("rns start")[0], "kinegraph runs");
+}
+
+/// `unknown_option` names the option, and, where a leaf is named, at most three of the leaf's options nearest to it, and opens its next actions with the leaf's first example; before a leaf's path and where none is named, only the four switches stand.
+///
+/// Scenario: `serve` is given `--lisen`; an option with a value before `serve`'s path; `--version` with a leaf; the first word `runs` with `--limit=3`; and the program alone with `--bogus`, and `--version` with `--help`.
+///
+/// Expected behavior:
+/// - `--lisen` holds `closest` with three options, `--listen` first, and is followed by `serve`'s first example, its description and the program's;
+/// - `--human=1` before `serve` is refused, its value left out of `option`;
+/// - `serve --version` is refused, and so is `--version --help`;
+/// - `runs --limit=3` is refused as `unknown_option` of `--limit`, with no `closest`, since no leaf is named;
+/// - `--bogus` alone is refused, followed by the program's description alone.
+#[test]
+fn an_unknown_option_names_the_nearest_of_the_leafs_options() {
+    let (reason, details) = refused("serve --lisen 127.0.0.1:5463");
+    assert_eq!(reason, "unknown_option");
+    assert_eq!(details["option"], "--lisen");
+    assert_eq!(details["closest"][0], "--listen");
+    assert_eq!(details["closest"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        next("serve --lisen 127.0.0.1:5463"),
+        [
+            "kinegraph serve --listen 127.0.0.1:5463",
+            "kinegraph describe serve",
+            "kinegraph describe"
+        ],
+    );
+    assert_eq!(refused("--human=1 serve").1["option"], "--human");
+    assert_eq!(refused("serve --version").1["option"], "--version");
+    assert_eq!(
+        refused("--version --help").1,
+        json!({"option": "--version"})
+    );
+    assert_eq!(
+        refused("runs --limit=3"),
+        ("unknown_option".to_owned(), json!({"option": "--limit"}))
+    );
+    assert_eq!(next("--bogus"), ["kinegraph describe"]);
+}
+
+/// An option's value before a leaf's path is a positional word, so the words spell no path, as the page's own case says.
+///
+/// Scenario: `--listen` and its value stand before `serve`.
+///
+/// Expected behavior:
+/// - the words are refused as `unknown_leaf`, its `words` the value and `serve`.
+#[test]
+fn an_options_value_before_the_path_is_a_positional_word() {
+    assert_eq!(
+        refused("--listen 127.0.0.1:5463 serve"),
+        (
+            "unknown_leaf".to_owned(),
+            json!({"words": "127.0.0.1:5463 serve"})
+        ),
+    );
+}
+
+/// A text that the caller gave is carried no longer than its first 128 characters, followed by `…`, in `command` and in the details.
+///
+/// Scenario: a word of 200 letters names no leaf, and an option of 200 letters is given to `serve`.
+///
+/// Expected behavior:
+/// - `words` and `command` hold the word's first 128 letters and `…`;
+/// - `option` holds the option's first 128 characters and `…`.
+#[test]
+fn a_text_that_the_caller_gave_is_carried_no_longer_than_128_characters() {
+    let long = "a".repeat(200);
+    let carried = format!("{}…", "a".repeat(128));
+    assert_eq!(refused(&long).1, json!({"words": carried}));
+    assert_eq!(
+        words(&long).unwrap_err().command(),
+        format!("kinegraph {}…", "a".repeat(118))
+    );
+    let option = format!("--{long}");
+    assert_eq!(
+        refused(&format!("serve {option}")).1["option"],
+        format!("--{}…", "a".repeat(126))
+    );
+}
