@@ -14,17 +14,20 @@ workspace = true
 
 # found and pointer say a violation's kind and place, and a secret's place; pointer also says
 # where a state read differs from what this build writes. own-members makes each case of a
-# closed set refuse a member that another case states and it does not.
+# closed set refuse a member that another case states and it does not. nesting counts how deep
+# `read`'s reply nests once it is written from a record's kept parts; serde_json holds each
+# part's text as one value and writes it out as it was kept (`raw_value`).
 [dependencies]
 access.workspace = true
 found.workspace = true
 graphs.workspace = true
+nesting.workspace = true
 number.workspace = true
 own-members.workspace = true
 pointer.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 # jiff reads an instant's date and time, so that a day that does not exist is refused.
 jiff.workspace = true
 

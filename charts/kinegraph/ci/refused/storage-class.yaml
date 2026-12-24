@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# A storage class of a blank name, which the claim would write as none, and so take
+# the cluster's default class unsaid.
+# Helm says: at '/store/volume/storageClassName': ' ' does not match pattern
+store:
+  volume:
+    storageClassName: " "

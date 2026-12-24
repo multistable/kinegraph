@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-kept-live-runs"
+description = "The port by which the local runner keeps what a live run goes on from, and writes the run's record with each step and each hand-out, each the next after the record that it was made from; and the suite that each adapter passes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `access` gives a space's name; `graphs` a digest, a kind and its version, and a node's
+# name; `runs` a run's id, an occurrence, an attempt, a timer's key, an instant, the
+# count of jobs that a take asks for, and a record's write. The suite
+# is handed an adapter of `kept-runs` too, since it starts its runs through it; it runs
+# the documents and the settlements of the runners' fixture, which `runner` holds, as a
+# normal dependency because the suite is the port's public code; and it makes every
+# write as a runner does, with `check`'s graph and `machine`'s steps and records. It
+# writes the event that starts its own document from `serde_json`'s values. The port's
+# own types use `machine` and `runs` too: a step's write reads `runs`' commands and
+# records, and makes each attempt's keys again by `machine`'s `job_key` and
+# `attempt_key`; a hand-out is made by `machine`'s `record_handed_out`, of a `runs`
+# record, to a `runs` worker.
+[dependencies]
+access.workspace = true
+check.workspace = true
+graphs.workspace = true
+kept-runs.workspace = true
+machine.workspace = true
+runner.workspace = true
+runs.workspace = true
+serde_json.workspace = true
+
+# `at-once` runs the suite in the port's tests, with no runtime.
+[dev-dependencies]
+at-once.workspace = true

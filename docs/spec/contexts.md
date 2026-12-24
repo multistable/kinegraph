@@ -30,7 +30,7 @@ access
 `cargo xtask map` holds this block to `contexts` and `strangers` in [`crates/map.toml`](../../crates/map.toml): the order from the top, and which contexts share a line. What the rest of this page says of the map is prose, and a reader holds it.
 
 - **releases sits below runs.** Starting a run by its workflow's name needs the live revision, and so does a call, which finds its callee's live revision when it fires.
-- **So releases shows neither runs nor rehearsals.** A deployment's plan is shown with the results of its scenarios and the runs in flight, and the command line and the UI put that view together from each context's API.
+- **So releases shows neither runs nor rehearsals.** A deployment's plan is shown with the results of its scenarios and the runs in flight. The command line puts the results together: where it is given a folder, it rehearses the folder's scenarios before it asks `plan` or `deploy`, unless `--evidence` gives the evidence in their place ([command line](cli.md) §8), and sends the results as the deployment's evidence, which releases keeps and does not read. The runs in flight are runs' to give: a reader asks runs' `find` for them beside the plan. A screen lays out what calls answer, side by side, and computes no status, no timeline, no count and no difference of its own.
 - **intake learns what to listen for from releases.** A trigger is a node of a graph. intake reads the changes that releases makes live, and keeps one registration for each live trigger.
 - **Two contexts build their model on another's.** runs on graphs, since running a graph is its whole work; and rehearsals on runs, since a rehearsal drives the same machine. Each uses the lower context as the map allows; the page says so because the dependence is more than a call.
 
@@ -48,6 +48,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | answer | runs | not said of what an attempt's work gives back: its **result** |
 | answer | rehearsals | the plain sense: what a stand-in gives in place of a node's work: how an attempt ends, or what a process or a called run emits ([scenario](scenario.md) §2). A message and the answer to an approval or a held firing are arrivals (scenario §3) |
 | answer | the program, on the [API](api.md) and [command line](cli.md) pages | not said of what a server gives back: its **reply** |
+| answers | the program, on the [command line](cli.md) page | `answers`, the name of a field of a refusal: who can clear it, `caller` or `server` (§2 there). Never what a person gives, which is runs' **answer** |
 | arrival | runs | whatever reaches a run with an id of its sender's making: a message or an emission |
 | arrival | rehearsals | what a scenario has reach the run at a stated time: a message, a person's answer or a request to stop |
 | asked | runs | **asked**, of a job or an approval: one that a turn of a process asked for |
@@ -85,7 +86,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | failure | releases | not said of a deployment that is not made: a **refusal** |
 | failure | rehearsals | not said of a scenario: a rehearsal reports a **difference**, never a failed run |
 | failure | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
-| finding | graphs | what the check reports of a document that it refuses: where, and what is wrong, in the form that the [types](types.md) page states (§3) |
+| finding | graphs | what the check reports of a document, a manifest, a lock file or a scenario that it refuses: where, and what is wrong, in the form that the [types](types.md) page states (§3) |
 | finding | the repository, in [`AGENTS.md`](../../AGENTS.md) | the report of one fault in the tree, which `verify` makes, and so does a reader |
 | held | runs | of a firing whose job ran out of attempts, and which waits for a person: a **held firing** |
 | held | the program, on the [API](api.md) page | of a request or a stream that a server keeps open, which the setting `held` bounds (§6) |
@@ -129,7 +130,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | record | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | the one line that a read leaves as a comment on the pull request, the newest of which `land` reads |
 | refusal | releases | a deployment that is not made, with why |
 | refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict, which is never raised, and which the record keeps unless the run has ended (foundations §2.5) |
-| refusal | graphs | the plain sense: the check refuses a document, with findings |
+| refusal | graphs | the plain sense: the check refuses a document, a manifest, a lock file or a scenario, with findings |
 | refusal | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
 | refusal | the program, on the [API](api.md) page | a request that is not done, whose body is a **problem** |
 | refusal | the program, on the [command line](cli.md) page | a line whose `ok` is `false`: the program did not do what was asked, or judged a no |
@@ -154,6 +155,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | step | runs | a step of a start's judging: one of the five by whose order a start is settled (starts §2), named in a refusal's `step`. Both senses stay inside runs, since the API's `start_refused` names the member so. A page of runs says which it means where both stand |
 | token | runs | what the machine took in on a port |
 | token | runs | of a model: what a model's service counts of what the model was given and of what it gave back, in a turn's `model` and a firing's `turn_totals` (worker §3, record §2.2). Both senses stay inside runs, since a result and the record name the members `input_tokens` and `output_tokens`. A page of runs says which it means where both stand |
+| token | the program, on the [agent](agent.md) page | of a model, as runs says it: what a turn's `input_tokens` and `output_tokens` count, and what a bound on tokens bounds |
 | token | access | not said of what a caller presents: a **credential** |
 | tool | the program, on the [agent](agent.md) page | a kind that an agent's node names, so that its model may ask for work of that kind |
 | tool | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a program that judges the repository: the tool behind `cargo xtask`, and each pinned tool |
