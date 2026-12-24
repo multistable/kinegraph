@@ -26,7 +26,7 @@ pub trait Clock {
 pub enum Clause {
     /// [`Clock::now`], read between two reads of the wall that the driver gives, is at or after the first and at or before the second.
     Now,
-    /// [`Clock::until`] never ends before its instant, and ends once the clock has come to it, waking its task: a wait has not ended at any poll that the suite makes of it after which the driver's wall stands before its instant; a wait of an instant that has come, or that is past, ends on its first poll; and a wait of an instant one second on, once the driver has let the clock come to that instant, wakes its task and then ends, with [`Clock::now`] then at or after it.
+    /// [`Clock::until`] never ends before its instant, and ends once the clock has come to it, waking its task: a wait has not ended at any poll that the suite makes of it after which the driver's wall stands before its instant; a wait of an instant that has come, or that is past, ends on its first poll; and a wait of an instant one second on, once the driver has let the clock come to that instant, wakes its task and then ends.
     Until,
 }
 
@@ -58,9 +58,9 @@ const AHEAD: Duration = Duration::from_secs(1);
 /// How far ahead of [`Clock::now`] the instant stands of the wait that [`Clause::Until`] requires not to end while the clock comes to the instant [`AHEAD`]: far enough that no host comes to it within the suite.
 const FAR: Duration = Duration::from_hours(1);
 
-/// Holds the driver's clock to [`Clause::Now`] and then to [`Clause::Until`], and returns the first clause that it breaks. Each poll that the suite makes of a wait is made with a waker of its own, which records that it was woken; the wall that the suite judges a poll by is the driver's, read after the poll. A wait need not be pending at a poll, since a right clock on a host that stalls may end it with the wall past its instant.
+/// Holds the driver's clock to [`Clause::Now`] and then to [`Clause::Until`], and returns the first clause that it breaks. Each poll that the suite makes of the two waits that it holds open is made with a waker of its own, which records that it was woken; the wall that the suite judges a poll by is the driver's, read after the poll. A wait need not be pending at a poll, since a right clock on a host that stalls may end it with the wall past its instant.
 ///
-/// The suite polls the wait of an instant one second on twice at once, and asks then for a wait of an instant an hour on and polls it; polls the first twice more once the driver has let the clock come to half of that second, and asks then for a wait of the driver's first read of the wall, which is past; and polls the wait of an hour on again once the driver has let the clock come to the first wait's instant. It then awaits the first wait's wake, where it has not ended, polls it, and reads [`Clock::now`].
+/// The suite polls the wait of an instant one second on once, and asks then for a wait of an instant an hour on and polls it; polls the first once more once the driver has let the clock come to half of that second, and asks then for a wait of the driver's first read of the wall, which is past; polls the first again once the driver has let the clock come to the last instant before its own, and then the wait of an hour on, so that the last poll before the clock comes to the first wait's instant is of the other wait; and polls the wait of an hour on again once the driver has let the clock come there. It then awaits the first wait's wake, where it has not ended, and polls it. The first wait is polled at once and at the half second, though over a clock that the test moves its poll at the last instant before its own refuses whatever those two would: under a wall that passes on its own, that poll comes with the wall at or past the instant, so it lets any end pass, and those two are what refuse an early end there. It does not refuse a wait that sleeps once for longer than its second and reads the wall no more.
 ///
 /// # Errors
 ///
@@ -93,7 +93,7 @@ async fn until_held(driver: &impl Driver, first: Instant) -> bool {
     }
     let (later, far) = (now.later_by(AHEAD), now.later_by(FAR));
     let mut soon = Wait::new(clock.until(later), later);
-    if !(soon.polled(driver) && soon.polled(driver)) {
+    if !soon.polled(driver) {
         return false;
     }
     let mut long = Wait::new(clock.until(far), far);
@@ -101,23 +101,27 @@ async fn until_held(driver: &impl Driver, first: Instant) -> bool {
         return false;
     }
     driver.come_to(now.later_by(AHEAD / 2)).await;
-    if !(soon.polled(driver) && soon.polled(driver)) {
+    if !soon.polled(driver) {
         return false;
     }
     if !ends_on_its_first_poll(clock.until(first)) {
+        return false;
+    }
+    driver
+        .come_to(now.later_by(AHEAD - Duration::from_nanos(1)))
+        .await;
+    if !(soon.polled(driver) && long.polled(driver)) {
         return false;
     }
     driver.come_to(later).await;
     if !long.polled(driver) {
         return false;
     }
-    if !soon.ended {
-        soon.woken.woken().await;
-        if !(soon.polled(driver) && soon.ended) {
-            return false;
-        }
+    if soon.ended {
+        return true;
     }
-    clock.now() >= later
+    soon.woken.woken().await;
+    soon.polled(driver) && soon.ended
 }
 
 /// A wait that the suite polls, with the waker of its polls.
