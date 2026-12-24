@@ -629,7 +629,7 @@ jobs:
           uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" client-env
           uv pip install --no-config --python client-env --require-hashes --only-binary :all: -r "$RUNNER_TEMP/dependencies.txt"
           uv pip install --no-config --python client-env --no-deps --offline "artefacts/$(python3 -I packaging/package.py client-file wheel)"
-          client-env/bin/python -I -c 'import sys; from kinegraph.describe import Description; print(Description.model_validate_json(open(sys.argv[1]).read()))' said.json
+          client-env/bin/python -I -c 'import sys; from kinegraph.describe import Program; print(Program.model_validate_json(open(sys.argv[1]).read()))' said.json
       - name: Check, with twine at its hashes, every file that PyPI would take, by the list its upload names
         run: |
           uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" twine-env
@@ -666,7 +666,7 @@ jobs:
           # Unpacked where a reader's install puts it: the package holds no dependency.
           mkdir -p reader/node_modules/kinegraph
           tar --extract --gzip --strip-components 1 --file "artefacts/$(python3 -I packaging/package.py client-file typescript)" --directory reader/node_modules/kinegraph
-          printf 'import type { Description } from "kinegraph/describe";\nexport const said: Description = %s;\n' "$(cat said.json)" > reader/said.ts
+          printf 'import type { Program } from "kinegraph/describe";\nexport const said: Program = %s;\n' "$(cat said.json)" > reader/said.ts
           typescript/kinegraph/node_modules/.bin/tsc --noEmit --strict --module preserve --moduleResolution bundler --types '' reader/said.ts
       # As in `prove` for each platform's package: each file named from `./`, under the
       # tag read from the version, to an address nothing listens on.
