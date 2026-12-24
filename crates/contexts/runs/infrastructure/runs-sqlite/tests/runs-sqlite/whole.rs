@@ -52,7 +52,7 @@ pub(crate) fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
 
 /// Makes `call` over an adapter of a connection of its own to the database at `path`, which SQLite stops at its first step, then at its second, and so on, until the call is made whole; holds that each that SQLite stopped answered `unavailable` and left every table as it was; and returns the answer of the call made whole.
 ///
-/// SQLite is stopped only before the transaction's commit begins, as its commit hook tells: SQLite asks the progress handler once more as each statement's step returns, so a stop asked for then would answer the commit as interrupted once it is made, which no stop of the call itself does.
+/// SQLite asks the progress handler once more as a commit's step returns, after the commit is made, so a stop asked for then would answer a commit that was made as interrupted, which no stop of the call itself does: that one ask, the first after SQLite's commit hook, is let pass, and every other may stop the call.
 fn stopped_at_each_step<T: PartialEq + Debug>(
     path: &Path,
     call: impl Fn(&Tables) -> T,
@@ -63,8 +63,8 @@ fn stopped_at_each_step<T: PartialEq + Debug>(
     loop {
         at += 1;
         let mut own = connection(path, PATIENT);
-        let committing = Arc::new(AtomicBool::new(false));
-        let told = Arc::clone(&committing);
+        let committed = Arc::new(AtomicBool::new(false));
+        let told = Arc::clone(&committed);
         own.commit_hook(Some(move || {
             told.store(true, Ordering::SeqCst);
             false
@@ -74,7 +74,8 @@ fn stopped_at_each_step<T: PartialEq + Debug>(
         own.progress_handler(
             1,
             Some(move || {
-                !committing.load(Ordering::SeqCst) && steps.fetch_add(1, Ordering::SeqCst) + 1 == at
+                let returning = committed.swap(false, Ordering::SeqCst);
+                !returning && steps.fetch_add(1, Ordering::SeqCst) + 1 == at
             }),
         )
         .unwrap();
