@@ -22,7 +22,7 @@ Code that needs words of two contexts goes in the higher of the two, which may u
 - Starting a run of a workflow by its name needs the live revision (releases) and a run (runs). runs stands above releases, so the use case is runs', and it uses releases.
 - A rehearsal drives the machine of runs with a held clock. rehearsals stands above runs, so the rehearsal is rehearsals', and it calls runs.
 
-When the lower context seems to need the higher one, the design is upside down. Showing a deploy plan with the runs in flight needs runs, which stands above releases, so releases does not do it: the command line puts the results of its scenarios together and sends them as the deployment's evidence, and the runs in flight are runs' to give (contexts §2).
+When the lower context seems to need the higher one, the design is upside down. Showing a deploy plan with the runs in flight needs runs, which stands above releases, so releases does not do it: the command line sends the results of a folder's scenarios as the deployment's evidence, and a reader asks runs for the runs in flight beside the plan (contexts §2).
 
 ## When no context fits
 
