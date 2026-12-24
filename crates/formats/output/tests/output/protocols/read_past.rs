@@ -7,17 +7,15 @@ use serde_json::{Value, json};
 use crate::line::readers::refusal;
 use crate::problems::written as problem;
 use crate::record_values;
-use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
+use crate::schemas::{CALLS, complaints_at, complaints_of_at, schema_at, with};
 use crate::values::written;
 
-/// The files of a protocol: the line, a problem, a record's parts, what a rehearsal gives, and the calls `read` and `start` of runs; each with the definitions that it leaves, a call's body, which the server reads and refuses a member more of (API §1).
-const PROTOCOLS: [(&str, &[&str]); 6] = [
+/// The files of a protocol beside the calls of [`CALLS`]: the line, a problem, a record's parts and what a rehearsal gives, none of which holds a call's body.
+const PROTOCOLS: [(&str, &[&str]); 4] = [
     ("contracts/schemas/line.v1.json", &[]),
     ("contracts/schemas/problem.v1.json", &[]),
     ("contracts/schemas/record.v1.json", &[]),
     ("contracts/schemas/rehearsal.v1.json", &[]),
-    ("contracts/schemas/read.v1.json", &["Read"]),
-    ("contracts/schemas/start.v1.json", &["Start"]),
 ];
 
 /// Returns the pointer of each member, from `at` down, that `schema` states refused: a member of `properties` stated `false`, and `additionalProperties` or `unevaluatedProperties` stated `false` by an object whose keys no pattern states.
@@ -56,7 +54,7 @@ fn refused(schema: &Value, at: &str) -> Vec<String> {
 /// - each planted schema is found where it refuses.
 #[test]
 fn no_file_of_a_protocol_states_a_member_as_refused() {
-    for (path, leaves) in PROTOCOLS {
+    for &(path, leaves) in PROTOCOLS.iter().chain(&CALLS) {
         let mut schema = schema_at(path).unwrap();
         if let Some(Value::Object(definitions)) = schema.get_mut("$defs") {
             definitions.retain(|name, _| !leaves.contains(&name.as_str()));

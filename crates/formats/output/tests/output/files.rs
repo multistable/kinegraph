@@ -4,6 +4,8 @@
 use kinegraph_output::{Generated, generated, scenario_schema};
 use pointer::Pointer;
 
+use crate::schemas::is_later_case;
+
 /// The schema of a scenario, as the repository holds it.
 const SCENARIO: &str = include_str!("../../../../../contracts/schemas/scenario.v1.json");
 
@@ -250,10 +252,6 @@ fn refuses(case: &serde_json::Value, member: &str) -> bool {
 fn known_cases(
     object: &serde_json::Map<String, serde_json::Value>,
 ) -> Option<(&'static str, &[serde_json::Value])> {
-    let later = |case: &serde_json::Value| {
-        (case.get("description").and_then(serde_json::Value::as_str))
-            .is_some_and(|said| said.starts_with("Of a case that a later build adds"))
-    };
     if let Some(serde_json::Value::Array(cases)) = object.get("oneOf") {
         return Some(("oneOf", cases));
     }
@@ -265,7 +263,7 @@ fn known_cases(
             .and_then(serde_json::Value::as_object);
         (members.into_iter().flatten()).any(|(member, _)| refuses(case, member))
     });
-    (later(last) && refusing).then_some(("anyOf", known))
+    (is_later_case(last) && refusing).then_some(("anyOf", known))
 }
 
 /// Returns, from `at` down, each `oneOf`, and each `anyOf` of a sum that takes a later build's case, that lists at least two cases holding members under different names, by the pointer of the schema that it stands in, with each of its cases that takes a member that another case holds and it does not: the case's pointer and the member.

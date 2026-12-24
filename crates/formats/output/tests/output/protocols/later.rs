@@ -1,31 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Every file of a reply, a line or an event that the crate generates takes a later build's word wherever a reader reads a set of words, and a later build's case in every sum under a tag, and stands as its types give it elsewhere (versions §2; command line §3 item 3). The rule is held from the files, not from a list of the sets; `files` holds each the same as its committed copy.
+//! Every file of a reply, a line or an event that the crate generates takes a later build's word wherever a reader reads a set of words that no page calls closed, and a later build's case in every sum but one whose cases leave no value for it (versions §2). The rule is held from the files, not from a list of the sets; `files` holds each the same as its committed copy.
 
 use serde_json::{Value, json};
 
-use crate::schemas::{schema_at, with};
+use crate::schemas::{CALLS, is_later_case, schema_at, with};
 
-/// The files of a reply, a line or an event, each with the definitions of what a client sends beside it, which stay as they are (API §1).
-const REPLIES: [(&str, &[&str]); 12] = [
+/// The files of a reply, a line or an event but those of [`CALLS`], none of which holds what a client sends (API §1).
+const REPLIES: [(&str, &[&str]); 10] = [
     ("contracts/schemas/describe.v1.json", &[]),
     ("contracts/schemas/doctor.v1.json", &[]),
     ("contracts/schemas/leaf.v1.json", &[]),
     ("contracts/schemas/line.v1.json", &[]),
     ("contracts/schemas/problem.v1.json", &[]),
     ("contracts/schemas/reasons.v1.json", &[]),
-    ("contracts/schemas/read.v1.json", &["Read"]),
     ("contracts/schemas/record.v1.json", &[]),
     ("contracts/schemas/rehearsal.v1.json", &[]),
     ("contracts/schemas/results.v1.json", &[]),
-    ("contracts/schemas/start.v1.json", &["Start"]),
     ("contracts/schemas/whoami.v1.json", &[]),
 ];
 
 /// The definitions that a page calls closed: the seven codes and the two values of `answers` (command line §2, §3 item 4), the classes of the reasons (API §4) and what a leaf does (command line §7).
 const CLOSED: [&str; 4] = ["Code", "Answers", "Class", "Effect"];
 
-/// The description of the case that a sum under a tag takes of a later build.
-const LATER_CASE: &str = "Of a case that a later build adds: the members that every case holds.";
+/// The sums whose cases leave no value for a later case, each by its file and its pointer: what `whoami` answers is told apart by the principal, the development identity's or another, and by whether `every_space` is there (principals §2.1, §6 item 4).
+const WHOLE: [(&str, &str); 1] = [("contracts/schemas/whoami.v1.json", "")];
 
 /// The word that a reader takes beside a set of texts.
 fn later_text() -> Value {
@@ -43,11 +41,6 @@ fn is_later_word(schema: &Value) -> bool {
     })
 }
 
-/// Returns whether `schema` is a sum's later case.
-fn is_later_case(schema: &Value) -> bool {
-    schema.get("description") == Some(&json!(LATER_CASE))
-}
-
 /// Returns whether `schema` states a set of words: an `enum` of texts or of whole numbers, or a `oneOf` or an `anyOf` whose cases are each one.
 fn is_set(schema: &Value) -> bool {
     let word = |value: &Value| value.is_string() || value.is_u64();
@@ -58,8 +51,8 @@ fn is_set(schema: &Value) -> bool {
     (schema.get("enum").and_then(Value::as_array)).is_some_and(|words| words.iter().all(word))
 }
 
-/// Of a sum of two objects or more: whether it is under a tag, a member that every case of this build states as one text, and whether it holds a later case. A sum whose cases state a member as a constant of another form, as `ok` is `true` or `false`, is neither, and none is given.
-fn sum(schema: &Value) -> Option<(bool, bool)> {
+/// Of a sum of two objects or more: whether it holds a later case. A sum whose cases state a member as a constant of another form than a text, as `ok` is `true` or `false`, is none, and none is given.
+fn sum(schema: &Value) -> Option<bool> {
     let cases = (schema.get("oneOf").or_else(|| schema.get("anyOf"))).and_then(Value::as_array)?;
     let objects = (cases.iter()).all(|case| case.get("properties").is_some_and(Value::is_object));
     let later = cases.last().is_some_and(is_later_case);
@@ -71,25 +64,35 @@ fn sum(schema: &Value) -> Option<(bool, bool)> {
         .and_then(|case| case.get("properties"))
         .and_then(Value::as_object)
         .map_or_default(|members| members.keys().cloned().collect::<Vec<_>>());
-    let constant = |test: fn(&Value) -> bool| {
-        members.iter().any(|name| {
-            (known.iter())
-                .all(|case| (case.pointer(&format!("/properties/{name}/const"))).is_some_and(test))
+    let other_constant = members.iter().any(|name| {
+        (known.iter()).all(|case| {
+            (case.pointer(&format!("/properties/{name}/const")))
+                .is_some_and(|value| !value.is_string())
         })
-    };
-    let tagged = constant(Value::is_string);
-    (objects && known.len() > 1 && (tagged || !constant(|_| true))).then_some((tagged, later))
+    });
+    (objects && known.len() > 1 && !other_constant).then_some(later)
 }
 
-/// Returns the pointer of each schema, from `at` down, that a reader reads otherwise than the rule says, with what is wrong: a reference to a set of `sets`, or a set stated in place, that takes no later word; a sum under a tag with no later case; and a sum with no tag with one. A definition of `skipped`, and what a `not` or an `if` states, are not walked, and a definition that is a set is judged where it is read, not where it is stated.
-fn faults(schema: &Value, at: &str, sets: &[String], skipped: &[&str]) -> Vec<String> {
+/// Returns the pointer of each schema, from `at` down, that a reader reads otherwise than the rule says, with what is wrong: a reference to a set of `sets`, or a set stated in place, that takes no later word; a reference to a set that a page calls closed that takes one; and a sum with no later case, but at a pointer of `whole`. A definition of `skipped`, and what a `not` or an `if` states, are not walked, and a definition that is a set is judged where it is read, not where it is stated.
+fn faults(
+    schema: &Value,
+    at: &str,
+    sets: &[String],
+    skipped: &[&str],
+    whole: &[&str],
+) -> Vec<String> {
     let mut found = Vec::new();
     match schema {
         Value::Object(object) => {
             let cases = object.get("anyOf").and_then(Value::as_array);
-            if cases
-                .is_some_and(|cases| matches!(cases.as_slice(), [_, later] if is_later_word(later)))
+            if let Some([first, later]) = cases.map(Vec::as_slice)
+                && is_later_word(later)
             {
+                let referred = (first.get("$ref").and_then(Value::as_str))
+                    .and_then(|to| to.strip_prefix("#/$defs/"));
+                if referred.is_some_and(|name| CLOSED.contains(&name)) {
+                    found.push(format!("{at}: a closed set read open"));
+                }
                 return found;
             }
             let referred = (object.get("$ref").and_then(Value::as_str))
@@ -101,14 +104,8 @@ fn faults(schema: &Value, at: &str, sets: &[String], skipped: &[&str]) -> Vec<St
             if is_set(schema) && !definition {
                 found.push(format!("{at}: a set read closed"));
             }
-            match sum(schema) {
-                Some((true, false)) => {
-                    found.push(format!("{at}: a sum under a tag with no later case"));
-                }
-                Some((false, true)) => {
-                    found.push(format!("{at}: a sum with no tag with a later case"));
-                }
-                Some((true, true) | (false, false)) | None => {}
+            if sum(schema) == Some(false) && !whole.contains(&at) {
+                found.push(format!("{at}: a sum with no later case"));
             }
             for (keyword, member) in object {
                 let named = |name: &&String| !skipped.contains(&name.as_str());
@@ -116,16 +113,18 @@ fn faults(schema: &Value, at: &str, sets: &[String], skipped: &[&str]) -> Vec<St
                     && let Value::Object(definitions) = member
                 {
                     for (name, definition) in definitions.iter().filter(|(name, _)| named(name)) {
-                        found.extend(faults(definition, &format!("/$defs/{name}"), sets, skipped));
+                        let at = format!("/$defs/{name}");
+                        found.extend(faults(definition, &at, sets, skipped, whole));
                     }
                 } else if !matches!(keyword.as_str(), "not" | "if") {
-                    found.extend(faults(member, &format!("{at}/{keyword}"), sets, skipped));
+                    let at = format!("{at}/{keyword}");
+                    found.extend(faults(member, &at, sets, skipped, whole));
                 }
             }
         }
         Value::Array(items) => {
             for (index, item) in items.iter().enumerate() {
-                found.extend(faults(item, &format!("{at}/{index}"), sets, skipped));
+                found.extend(faults(item, &format!("{at}/{index}"), sets, skipped, whole));
             }
         }
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
@@ -133,30 +132,38 @@ fn faults(schema: &Value, at: &str, sets: &[String], skipped: &[&str]) -> Vec<St
     found
 }
 
-/// Returns each fault of `schema` by [`faults`]: the definitions of [`CLOSED`] and of `sent` are not walked, and the sets that it reads are its definitions that are sets of words, but those of [`CLOSED`].
-fn faults_of(schema: &Value, sent: &[&str]) -> Vec<String> {
+/// Returns each fault of `schema` by [`faults`]: the definitions of [`CLOSED`] and of `sent` are not walked, the sets that it reads are its definitions that are sets of words, but those of [`CLOSED`], and the sums at the pointers of `whole` leave no value for a later case.
+fn faults_of(schema: &Value, sent: &[&str], whole: &[&str]) -> Vec<String> {
     let definitions = schema.get("$defs").and_then(Value::as_object);
     let sets: Vec<String> = (definitions.into_iter().flatten())
         .filter(|(name, definition)| is_set(definition) && !CLOSED.contains(&name.as_str()))
         .map(|(name, _)| name.clone())
         .collect();
     let skipped: Vec<&str> = CLOSED.iter().chain(sent).copied().collect();
-    faults(schema, "", &sets, &skipped)
+    faults(schema, "", &sets, &skipped, whole)
 }
 
-/// Every file of a reply, a line or an event that the crate generates reads each set of words with a later word, and each sum under a tag with a later case, but what a page calls closed; and a sum with no tag stands as its types give it, with no later case, since it has no word that a later build could add, and a case of a new shape in it is a field given another type, which raises the version (command line §3 item 3).
+/// Every file of a reply, a line or an event that the crate generates reads each set of words with a later word, but what a page calls closed, and gives each sum a later case, but one whose cases leave no value for it: every sum has something that tells its cases apart, and a later build may add a case under a value of it that this build does not state (versions §2; scenario §6; command line §7, §8).
 ///
-/// Scenario: each file of a reply, a line or an event that the crate generates is walked; then the line's schema is planted, one at a time, with a definition that reads, under `x`, a set of words by reference and one stated in place, a sum under the tag `open` and a sum of two objects with no tag, each once as the rule says and once otherwise.
+/// Scenario: each file of a reply, a line or an event that the crate generates is walked; then the line's schema is planted, one at a time, with a definition that reads, under `x`, a set of words by reference and one stated in place, a sum under the tag `open` and a sum of two objects with no tag, each once as the rule says and once otherwise, and a set that the page calls closed, `Code`, read with a later word.
 ///
 /// Expected behavior:
 /// - no file has a fault, and the line's codes and `answers` are each a `oneOf` of their words, seven and two;
-/// - each planted schema that the rule refuses has one fault, at `x`: a set read with no later word, a sum under a tag with no later case, and a sum with no tag with a later case;
+/// - each planted schema that the rule refuses has one fault, at `x`: a set read with no later word, a sum under a tag and one with no tag with no later case, and a closed set read open;
 /// - each planted schema that the rule takes has none.
 #[test]
-fn each_reply_reads_a_later_word_and_a_later_tag_s_case_and_nothing_else() {
-    for (path, sent) in REPLIES {
+fn each_reply_reads_a_later_word_and_a_later_case_and_nothing_else() {
+    for &(path, sent) in REPLIES.iter().chain(&CALLS) {
         let schema = schema_at(path).unwrap();
-        assert_eq!(faults_of(&schema, sent), Vec::<String>::new(), "{path}");
+        let whole: Vec<&str> = (WHOLE.iter())
+            .filter(|(file, _)| *file == path)
+            .map(|(_, at)| *at)
+            .collect();
+        assert_eq!(
+            faults_of(&schema, sent, &whole),
+            Vec::<String>::new(),
+            "{path}"
+        );
     }
     let line = schema_at("contracts/schemas/line.v1.json").unwrap();
     let count = |name: &str| {
@@ -178,33 +185,45 @@ fn each_reply_reads_a_later_word_and_a_later_tag_s_case_and_nothing_else() {
     let later_open = json!({
         "properties": {"open": {"type": "string", "not": {"enum": ["job", "timer"]}}},
         "required": ["open"],
-        "description": LATER_CASE,
+        "description": "Of a case that a later build adds: the members that every case holds.",
     });
-    let at = json!({"properties": {"at": {}}});
-    let found = json!({"properties": {"found": {}}});
-    let later_any = json!({"properties": {}, "description": LATER_CASE});
+    let at = json!({"properties": {"at": {"const": "/a"}}});
+    let found = json!({"properties": {"at": {"const": "/b"}}});
+    let later_at = json!({
+        "properties": {"at": {"not": {"enum": ["/a", "/b"]}}},
+        "description": "Of a case that a later build adds: one of another `at`.",
+    });
     let refused = [
         (status.clone(), "a set read closed"),
         (numbers.clone(), "a set read closed"),
         (
             json!({"anyOf": [job.clone(), timer.clone()]}),
-            "a sum under a tag with no later case",
+            "a sum with no later case",
         ),
         (
-            json!({"anyOf": [at.clone(), found.clone(), later_any]}),
-            "a sum with no tag with a later case",
+            json!({"anyOf": [at.clone(), found.clone()]}),
+            "a sum with no later case",
+        ),
+        (
+            json!({"anyOf": [{"$ref": "#/$defs/Code"}, later_text()]}),
+            "a closed set read open",
         ),
     ];
     let taken = [
         json!({"anyOf": [status, later_text()]}),
         json!({"anyOf": [numbers, later_number]}),
         json!({"anyOf": [job, timer, later_open]}),
-        json!({"anyOf": [at, found]}),
+        json!({"anyOf": [at, found, later_at]}),
+        json!({"$ref": "#/$defs/Code"}),
     ];
 
     let planted = |x: Value| {
         let definition = json!({"properties": {"x": x}});
-        faults_of(&with(&line, "/$defs", "Planted", Some(definition)), &[])
+        faults_of(
+            &with(&line, "/$defs", "Planted", Some(definition)),
+            &[],
+            &[],
+        )
     };
     for (x, fault) in refused {
         let expected = [format!("/$defs/Planted/properties/x: {fault}")];
