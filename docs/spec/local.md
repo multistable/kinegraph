@@ -42,7 +42,7 @@ An occurrence is first *recorded*, and then *taken*. To record it is to write it
 
 An occurrence that arrives twice has one id, and the machine takes the first (L4), but for an `answered` that changed nothing, whose id is not taken (machine §2). Nothing is recorded for a run that has ended: an occurrence would change nothing there (machine §5.10).
 
-**What is recorded is taken.** An occurrence that the store holds for a live run is taken, however the server ends meanwhile (§6), but for one of a run that is not stepped (§7).
+**What is recorded is taken.** An occurrence that the store holds for a live run is taken, however the server ends meanwhile (§6).
 
 **What the server answers.** A `message` and an `answer` (API §7.1) are answered with what the machine made of them. The server records the occurrence, and answers once its step is made: with the message's verdict, or with whether the answer counted, and with the violation where a question's value did not pass (machine §5.6). For a run that has ended it answers as the API page says: `run_ended` for a message, and `not_open` for an answer. A `stop` waits for no step: the server records the occurrence, and answers with the status of the run's record.
 
@@ -95,7 +95,7 @@ Which workers are seen, the API page says (§7.1).
 
 ## 6. When a server starts again
 
-A server that starts on a store that holds live runs goes on from the store alone. Whether the server before it was stopped or ended by force makes no difference: the store holds no step by half (§3). The first two points below hold of each run but a run that is not stepped (§7).
+A server that starts on a store that holds live runs goes on from the store alone. Whether the server before it was stopped or ended by force makes no difference: the store holds no step by half (§3).
 
 - **Each run goes on** from its last snapshot and the occurrences that were taken after it (L2). Those are applied again for the state that they give, and nothing that their steps carried out is carried out again.
 - **Each occurrence that was recorded and not taken is taken,** in the order of its number.
@@ -106,9 +106,9 @@ A server that starts on a store that holds live runs goes on from the store alon
 
 ## 7. An ending that the runner writes
 
-Nothing ends a run from outside under this runner, so no run here is `terminated` or `timed_out` (foundations §2.3). One ending is the runner's to write. Where a step cannot be made, because the machine's own code fails at it, or because what this runner's store holds for the run to go on from (§1) cannot be read, the runner writes the run as `failed`, with the error `engine.failed` and with `written_by` as `runner` (record §3). It ends each attempt and each timer of the run that was open, removes the run's occurrences and its snapshot, and, where the run was called, records `called_run_ended` for the caller, as the run's own end would have.
+Nothing ends a run from outside under this runner, so no run here is `terminated` or `timed_out` (foundations §2.3). One ending is the runner's to write. Where a step cannot be made, because the machine's own code fails at it, or because what the store holds of the run cannot be read, the runner writes the run as `failed`, with the error `engine.failed` and with `written_by` as `runner` (record §3). It ends each attempt and each timer of the run that was open, removes the run's occurrences and its snapshot, and, where the run was called, records `called_run_ended` for the caller, as the run's own end would have.
 
-Where it is the run's record that cannot be read, the runner writes nothing over it: the run is not stepped, and the server says so in its log, with the space and the run and nothing that the record held (security §4), and a caller of it hears nothing of it, and waits as for a run that is live. A server that starts looks at it again.
+Where it is the run's record that cannot be read, the runner can neither write that ending nor tell whether the run is live. It writes nothing over the record: the run is not stepped, and nothing else is done of it. What the pages say of a live run, they say of a run whose record can be read. The server says so in its log, at `error`, with the space and the run and nothing else that the record holds (security §4), and it answers a request that names the run as a fault of its own (`internal_error`, API §4). A caller of the run hears nothing of it, and waits as for a run that is live. A server that starts looks at it again.
 
 ## 8. Laws
 
@@ -117,7 +117,7 @@ Each law names what holds it. L2 and L13 of the [foundations](foundations.md) ho
 | # | Law | Held by |
 |---|---|---|
 | J1 | **A step is whole, or it is not there.** Of one step the store holds everything or nothing: that its occurrence was taken, what each of its commands wrote, the record's write, and its snapshot where one is due | this runner's suite, on a `sqlite` store and on a `postgres` one, with the server ended by force at every write of every step |
-| J2 | **What was recorded is taken, once, in its order.** Every occurrence that the store holds for a live run, but a run that is not stepped (§7), is taken, in the order of its number, and none is taken twice, however often the server is ended meanwhile | this runner's suite, which ends the server at random and reads the order in which each run's occurrences were taken |
+| J2 | **What was recorded is taken, once, in its order.** Every occurrence that the store holds for a live run is taken, in the order of its number, and none is taken twice, however often the server is ended meanwhile | this runner's suite, which ends the server at random and reads the order in which each run's occurrences were taken |
 | J3 | **One server, of one runner.** While a server has sole use of a store, no other server makes a step of a run of that store, and no server of one runner starts on a store that the other has served | this runner's suite, which starts a second server on a `sqlite` store and on a `postgres` one while the first runs, and again after the first was ended by force; and which starts a server of each runner on a store that the other served |
 
 ## 9. Words
