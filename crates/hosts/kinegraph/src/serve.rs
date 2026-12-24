@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The server: it listens, says where, and serves until a signal stops it.
+//! The server: it takes its store, listens, says where, and serves until a signal stops it.
+//!
+//! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken: in development it makes and moves a store that is older or not there, and in production it makes and moves nothing.
 //!
 //! It starts in two steps, so that the line that says where it listens is written only once it does, and once it has taken the signals that stop it: a stop that is sent on that line is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once, unless it drains already. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
 //!
@@ -14,12 +16,15 @@ use std::task::Poll;
 use std::time::Duration;
 
 use listen::{Bounds, Phases, Stop};
+use output::ProgramRefusal;
+use releases_sqlite::Tables;
 use settings::Settings;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{Signal, SignalKind, signal};
 
 use crate::describe;
+use crate::migrate::MOVES;
 use crate::route::{Routes, gate};
 
 /// The bounds that the server holds its callers to, each chosen so:
@@ -44,7 +49,7 @@ const SERVING_ON: Duration = Duration::from_secs(5);
 
 /// A server that listens, and serves once it is asked to.
 pub(crate) struct Listening {
-    /// The runtime that it runs on, of one thread: every answer is in memory already.
+    /// The runtime that it runs on, of one thread: an answer that reads the store is read on it, and waits there no longer than the store's busy time, `store::BUSY`; every other answer is in memory already.
     runtime: Runtime,
     /// The listener.
     listener: TcpListener,
@@ -85,13 +90,24 @@ impl fmt::Display for Unserved {
     }
 }
 
+/// Returns releases' tables in the store that `settings` name, which a server in their mode serves as it starts (versions §3): reached, and made and moved where it is older or not there and the server is in development.
+///
+/// # Errors
+///
+/// The program's refusal of the store's reason, made from what [`store::served`] gives.
+pub(crate) fn store(settings: &Settings) -> Result<Tables, ProgramRefusal> {
+    let opened = store::served(settings.store(), MOVES, settings.mode(), store::BUSY)
+        .map_err(ProgramRefusal::from)?;
+    Ok(Tables::new(opened.connection))
+}
+
 impl Listening {
-    /// Listens where `settings` say, and takes the signals that stop the server.
+    /// Listens where `settings` say, with the routes that read from `store`, and takes the signals that stop the server.
     ///
     /// # Errors
     ///
     /// [`Unserved`] where it does not come to listen.
-    pub(crate) fn start(settings: &Settings) -> Result<Self, Unserved> {
+    pub(crate) fn start(settings: &Settings, store: Tables) -> Result<Self, Unserved> {
         let address = settings.listen();
         let phases = Phases::new();
         let described = describe::line().map_err(|error| Unserved::Unrun(error.into()))?;
@@ -109,7 +125,7 @@ impl Listening {
                 }
             })?;
         let address = listener.local_addr().map_err(Unserved::Unrun)?;
-        let routes = Routes::new(described, phases.clone(), gate(settings, address));
+        let routes = Routes::new(described, phases.clone(), gate(settings, address), store);
         let signals = {
             let _entered = runtime.enter();
             let interrupt = signal(SignalKind::interrupt()).map_err(Unserved::Unrun)?;
