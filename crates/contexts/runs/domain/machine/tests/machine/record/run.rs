@@ -18,8 +18,8 @@ use crate::{begun, digest, ended, graph, settled, started, step_at, wait_timer};
 /// Scenario: a run of `refunding`, which the runner saw started by `ana` with the key `order-42`, starts at 09:30; at 10:30 attempt 1 of `refund` settles with `shop.busy`, which may be tried again, and the step asks for attempt 2.
 ///
 /// Expected behavior:
-/// - after the start, the record's number is 1, and the run's own fields are the run `r1` of the workflow `refunds`, the revision's digest, the edition 1, `running`, written by the machine, from the trigger `start`, started by `ana` with the key `order-42`, the input `{}`, started at 09:30, with `refund`'s job open and not handed out, changed at 1;
-/// - after the settlement, the record's number is 2, and the run's own fields are the same, started at 09:30 and changed at 1, since the job is still open.
+/// - after the run's first step, the record's number is 2, and the run's own fields are the run `r1` of the workflow `refunds`, the revision's digest, the edition 1, `running`, written by the machine, from the trigger `start`, started by `ana` with the key `order-42`, the input `{}`, started at 09:30, with `refund`'s job open and not handed out, changed at 2;
+/// - after the settlement, the record's number is 3, and the run's own fields are the same, started at 09:30 and changed at 2, since the job is still open.
 #[test]
 fn a_run_s_own_fields_are_the_state_s_with_what_the_runner_saw() {
     let graph = refunds(&json!({}));
@@ -51,10 +51,10 @@ fn a_run_s_own_fields_are_the_state_s_with_what_the_runner_saw() {
             kind: KindAndVersion("shop.refund@1".to_owned()),
             handed_out: false,
         }],
-        changed: number(1),
+        changed: number(2),
     };
     let numbers: Vec<u64> = written.iter().map(|record| record.number.get()).collect();
-    assert_eq!(numbers, [1, 2]);
+    assert_eq!(numbers, [2, 3]);
     assert_eq!(written[0].run, run);
     assert_eq!(written[1].run, run);
 }
@@ -197,7 +197,7 @@ fn a_start_writes_a_pending_record_and_its_first_step_a_running_one() {
 
     let pending = record_at_start(&digest(), &begun("start", json!({})), hour(0), &seen);
     let step = step_at(&graph, None, &start, hour(0)).unwrap();
-    let first = record_after(Some(&pending), &graph, &start, hour(0), &step, &seen);
+    let first = record_after(&pending, &graph, &start, hour(0), &step, &seen);
 
     assert_eq!(
         (pending.number, &pending.firings, &pending.tokens),
