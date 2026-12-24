@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use crate::generated::replies;
+use super::replies;
 use crate::open::opened;
 
 /// Returns the schema of runs' call `start` (API §7.1, starts §1 to §3), as JSON: the one from which `contracts/schemas/start.v1.json` is written, opened, its body under `$defs/Start` as its type gives it and its reply under `$defs/StartReply`, so that whatever holds a body to its schema holds it to exactly what the file states.

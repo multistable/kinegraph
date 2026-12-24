@@ -71,7 +71,7 @@ const WITHIN_THE_BOUND: &str = "text of at most 1048576 bytes, written as JSON w
 
 /// Each body that a reader refuses and the schema states, as JSON text: its call, the body, and where it is refused with the kind found there.
 const REFUSED: &[(Of, &str, &str, &str)] = &[
-    (Of::Start, r#"{}"#, "/workflow", "missing"),
+    (Of::Start, "{}", "/workflow", "missing"),
     (Of::Start, r#"{"workflow": null}"#, "/workflow", "null"),
     (Of::Start, r#"{"workflow": 1}"#, "/workflow", "number"),
     (
@@ -158,7 +158,7 @@ const REFUSED: &[(Of, &str, &str, &str)] = &[
         "/trigger",
         "string",
     ),
-    (Of::Read, r#"{}"#, "/run", "missing"),
+    (Of::Read, "{}", "/run", "missing"),
     (Of::Read, r#"{"run": null}"#, "/run", "null"),
     (Of::Read, r#"{"run": 1}"#, "/run", "number"),
     (Of::Read, r#"{"run": "r", "x": 1}"#, "/x", "number"),
