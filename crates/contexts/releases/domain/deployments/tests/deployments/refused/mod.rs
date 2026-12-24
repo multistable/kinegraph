@@ -48,8 +48,7 @@ fn findings(document: &Value, manifests: &[Value]) -> Vec<Finding> {
             .map(|manifest| check_manifest(&parsed(manifest)).unwrap()),
     )
     .unwrap();
-    let found = check(&parsed(document), &lock_file).unwrap_err();
-    found.into_iter().map(Finding::from).collect()
+    check(&parsed(document), &lock_file).unwrap_err()
 }
 
 /// Returns the manifest of `shop.pay@1` with no `description`, which the check refuses.

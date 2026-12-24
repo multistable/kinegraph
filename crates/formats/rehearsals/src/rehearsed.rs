@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use crate::{ExpectedToken, ScenarioName};
 
-/// What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found. The schema of each way refuses a member that only another way holds, so that a `refused` result with a `record` does not pass.
+/// What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "stopped", rename_all = "snake_case")]
 #[schemars(transform = own_members_only)]

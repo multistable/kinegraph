@@ -5,6 +5,7 @@
 //! its text where `JSONata` stopped; a literal text that is a path from a source refused, with
 //! the expression meant.
 
+use graphs::Rule;
 use json_strategies::values;
 use kinegraph_check::{DurationSeconds, Shape, parse};
 use pointer::Pointer;
@@ -154,7 +155,7 @@ fn an_expression_is_refused_one_character_past_its_bound() {
     let message = "An expression holds 8,192 characters at most, and this one holds 8,193.";
     assert_eq!(
         checked(&expressed(&past)).unwrap_err(),
-        [found(VALUE, message)]
+        [found(VALUE, Rule::OutOfBounds, message)]
     );
 }
 
@@ -173,7 +174,7 @@ fn an_expression_is_refused_one_level_past_its_bound() {
     let message = "An expression's tree is 64 levels deep at most, and this one's is deeper.";
     assert_eq!(
         checked(&expressed(&lists("1", 64))).unwrap_err(),
-        [found(VALUE, message)]
+        [found(VALUE, Rule::OutOfBounds, message)]
     );
 }
 
@@ -190,10 +191,12 @@ fn an_expression_is_refused_one_level_past_its_bound() {
 /// `$now`; `$toMillis` with two arguments; `a ?? b`; and `a ?: b`.
 ///
 /// Expected behavior:
-/// - each is refused with one finding, at the value, which says what is wrong with it.
+/// - each is refused with one finding, at the value, which says what is wrong with it: of the
+///   rule `not_parsed` for the first five, which `JSONata` does not read, and
+///   `expression_not_allowed` for the others.
 #[test]
 fn an_expression_that_is_not_read_or_writes_what_it_may_not_is_refused_at_it() {
-    let refusals = [
+    let unread = [
         ("input.a + ", UNREAD),
         ("\"é\" + ", UNREAD),
         (
@@ -208,6 +211,8 @@ fn an_expression_that_is_not_read_or_writes_what_it_may_not_is_refused_at_it() {
             "input.items.0",
             "JSONata reads no expression in this text (S0213).",
         ),
+    ];
+    let refusals = [
         (
             "function($x) { $x }",
             "An expression makes no function, and this one writes one, with \"function\" or \"λ\".",
@@ -233,12 +238,17 @@ fn an_expression_that_is_not_read_or_writes_what_it_may_not_is_refused_at_it() {
             "An expression writes neither \"??\" nor \"?:\", and this one writes \"?:\": a condition in parentheses says what it would, as \"(a ? a : b)\" for \"a ?: b\".",
         ),
     ];
-    for (text, message) in refusals {
-        assert_eq!(
-            checked(&expressed(text)).unwrap_err(),
-            [found(VALUE, message)],
-            "{text}"
-        );
+    for (rule, texts) in [
+        (Rule::NotParsed, &unread[..]),
+        (Rule::ExpressionNotAllowed, &refusals[..]),
+    ] {
+        for &(text, message) in texts {
+            assert_eq!(
+                checked(&expressed(text)).unwrap_err(),
+                [found(VALUE, rule, message)],
+                "{text}"
+            );
+        }
     }
 }
 
@@ -264,8 +274,12 @@ fn an_expression_inside_a_value_is_judged_where_it_stands() {
     assert_eq!(
         refused_with(VALUE, Some(value)),
         [
-            found("/nodes/1/with/value/a/1", operator),
-            found("/nodes/1/with/value/b", NO_EXPRESSION),
+            found(
+                "/nodes/1/with/value/a/1",
+                Rule::ExpressionNotAllowed,
+                operator
+            ),
+            found("/nodes/1/with/value/b", Rule::WrongForm, NO_EXPRESSION),
         ]
     );
 }
@@ -293,30 +307,31 @@ fn a_literal_text_that_is_a_path_from_a_source_is_refused_with_the_expression_me
     };
     assert_eq!(
         refused_with(VALUE, Some(json!("$.input.order_id"))),
-        [found(VALUE, &meant("input.order_id"))]
+        [found(VALUE, Rule::PathAsText, &meant("input.order_id"))]
     );
     let value = json!({"total": "$.steps.amount.output"});
     assert_eq!(
         refused_with(VALUE, Some(value)),
         [found(
             "/nodes/1/with/value/total",
+            Rule::PathAsText,
             &meant("steps.amount.output")
         )]
     );
     let at = "/nodes/3/with/duration_seconds";
     assert_eq!(
         refused_with(at, Some(json!("$.input.seconds"))),
-        [found(at, &meant("input.seconds"))]
+        [found(at, Rule::PathAsText, &meant("input.seconds"))]
     );
     assert_eq!(
         refused_with("/output", Some(json!("$. now"))),
-        [found("/output", &meant("now"))]
+        [found("/output", Rule::PathAsText, &meant("now"))]
     );
     for path in ["run.id", "space", "secrets.key", "event.id"] {
         let written = format!("$.{path}");
         assert_eq!(
             refused_with(VALUE, Some(json!(written))),
-            [found(VALUE, &meant(path))]
+            [found(VALUE, Rule::PathAsText, &meant(path))]
         );
     }
     for text in ["$.order.id", "$.input + 1"] {
@@ -344,7 +359,7 @@ fn a_wait_s_and_an_effect_s_expressions_are_judged_where_they_stand() {
                clock or draw at random, and this one names \"$now\".";
     assert_eq!(
         refused_with(at, Some(json!({"$expr": "$now() + 1"}))),
-        [found(at, now)]
+        [found(at, Rule::ExpressionNotAllowed, now)]
     );
     let config = json!({"config": {
         "type": "object",
@@ -355,7 +370,14 @@ fn a_wait_s_and_an_effect_s_expressions_are_judged_where_they_stand() {
     let operator = "An expression writes neither \"??\" nor \"?:\", and this one writes \"?:\": a \
                     condition in parentheses says what it would, as \"(a ? a : b)\" for \"a ?: \
                     b\".";
-    assert_eq!(refused, [found("/nodes/1/with/note", operator)]);
+    assert_eq!(
+        refused,
+        [found(
+            "/nodes/1/with/note",
+            Rule::ExpressionNotAllowed,
+            operator
+        )]
+    );
 }
 
 /// A wait's length that is an expression is given parsed, with its text.

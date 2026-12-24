@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Every file of a protocol reads past what a later build adds: no object in it refuses a member, whether another case holds it or none does, but a call's body, which the server reads and refuses a member more of (API §1, §9; scenario §6; command line §3; versions §2).
+
+use kinegraph_output::{ProgramRefusal, Reason, ScenarioRefused};
+use serde_json::{Value, json};
+
+use crate::line::readers::refusal;
+use crate::problems::written as problem;
+use crate::record_values;
+use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
+use crate::worker_values::written;
+
+/// The files of a protocol: the line, a problem, a record's parts, what a rehearsal gives, and the calls `read` and `start` of runs; each with the definitions that it leaves, a call's body, which the server reads and refuses a member more of (API §1).
+const PROTOCOLS: [(&str, &[&str]); 6] = [
+    ("contracts/schemas/line.v1.json", &[]),
+    ("contracts/schemas/problem.v1.json", &[]),
+    ("contracts/schemas/record.v1.json", &[]),
+    ("contracts/schemas/rehearsal.v1.json", &[]),
+    ("contracts/schemas/read.v1.json", &["Read"]),
+    ("contracts/schemas/start.v1.json", &["Start"]),
+];
+
+/// Returns the pointer of each member, from `at` down, that `schema` states refused: a member of `properties` stated `false`, and `additionalProperties` or `unevaluatedProperties` stated `false` by an object whose keys no pattern states.
+fn refused(schema: &Value, at: &str) -> Vec<String> {
+    match schema {
+        Value::Object(object) => {
+            let mut found = Vec::new();
+            if let Some(Value::Object(members)) = object.get("properties") {
+                let stated = members.iter().filter(|(_, member)| **member == false);
+                found.extend(stated.map(|(name, _)| format!("{at}/properties/{name}")));
+            }
+            for keyword in ["additionalProperties", "unevaluatedProperties"] {
+                let keyed = object.contains_key("patternProperties");
+                if !keyed && object.get(keyword) == Some(&Value::Bool(false)) {
+                    found.push(format!("{at}/{keyword}"));
+                }
+            }
+            for (key, value) in object {
+                found.extend(refused(value, &format!("{at}/{key}")));
+            }
+            found
+        }
+        Value::Array(items) => (items.iter().enumerate())
+            .flat_map(|(index, item)| refused(item, &format!("{at}/{index}")))
+            .collect(),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Vec::new(),
+    }
+}
+
+/// No file of a protocol states a member as refused: a reader of each reads past a member that it does not know, of another case or of none.
+///
+/// Scenario: each committed file of a protocol is walked, but for the bodies of calls that it leaves; then a schema whose case states `kind` as `false`, and one that states `additionalProperties: false`, are walked.
+///
+/// Expected behavior:
+/// - no file states a member as refused;
+/// - each planted schema is found where it refuses.
+#[test]
+fn no_file_of_a_protocol_states_a_member_as_refused() {
+    for (path, leaves) in PROTOCOLS {
+        let mut schema = schema_at(path).unwrap();
+        if let Some(Value::Object(definitions)) = schema.get_mut("$defs") {
+            definitions.retain(|name, _| !leaves.contains(&name.as_str()));
+        }
+        assert_eq!(refused(&schema, ""), Vec::<String>::new(), "{path}");
+    }
+    let stated = json!({"oneOf": [{"properties": {"kind": false}}]});
+    let closed = json!({"properties": {"at": {}}, "additionalProperties": false});
+    assert_eq!(refused(&stated, ""), ["/oneOf/0/properties/kind"]);
+    assert_eq!(refused(&closed, ""), ["/additionalProperties"]);
+}
+
+/// A case of every file of a protocol takes a key that another case states: a later build may add that key to the case (API §9, scenario §6, command line §3).
+///
+/// Scenario: a line of `scenario_refused` with a scenario refused as `document_unreadable`, with its `at` and with `findings`, which only `document_refused` states, is judged by the line's schema; the same refusal by the definition `ScenarioRefusal` of the rehearsal's schema; a `deployment_refused` problem whose `name_twice` reason holds `kind`, which only `manifest_unasked` and `manifest_refused` state, by the problem's schema; and a running run with an `ended_at`, which only a run that ended states, by the definition `Run` of the record's schema.
+///
+/// Expected behavior:
+/// - each passes.
+#[test]
+fn a_case_takes_a_key_that_another_case_states() {
+    let unreadable = json!({"reasons": [{
+        "reason": "document_unreadable",
+        "at": "/document",
+        "findings": [],
+    }]});
+    let scenario_refused = refusal(&ProgramRefusal::ScenarioRefused(ScenarioRefused {
+        count: 1,
+        scenarios: Vec::new(),
+    }));
+    let line = with(
+        &scenario_refused,
+        "/error/details",
+        "scenarios",
+        Some(json!([unreadable])),
+    );
+    let deployment = problem(Reason::DeploymentRefused).unwrap();
+    let named = Some(json!("shop.refund@1"));
+    let deployment = with(&deployment, "/details/reasons/0", "kind", named);
+    let running = written(&record_values::running_run());
+    let at = Some(json!("2026-12-22T09:31:00Z"));
+
+    assert_eq!(complaints_at(PROTOCOLS[0].0, &line), Ok(Vec::new()));
+    assert_eq!(complaints_at(PROTOCOLS[1].0, &deployment), Ok(Vec::new()));
+    assert_eq!(
+        complaints_of_at(PROTOCOLS[2].0, "Run", &with(&running, "", "ended_at", at)),
+        Ok(Vec::new())
+    );
+    assert_eq!(
+        complaints_of_at(PROTOCOLS[3].0, "ScenarioRefusal", &unreadable),
+        Ok(Vec::new())
+    );
+}

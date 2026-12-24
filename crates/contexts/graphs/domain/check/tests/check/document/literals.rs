@@ -3,13 +3,14 @@
 //! validator, and each part of a literal object or list beside an expression at its own; and a
 //! field that takes no expression, which holds none at any depth (manifest §2, document §4).
 
+use graphs::Rule;
 use serde_json::{Value, json};
 
-use crate::document::{NO_EXPRESSION, checked, effect, form, found, pinged};
+use crate::document::{Found, NO_EXPRESSION, checked, effect, form, found, pinged};
 
 /// Returns the findings that refuse the [`pinged`] graph whose ping writes `with` under a
 /// `config` of `properties`, an exact object; none where it is checked.
-fn pinged_with(properties: &Value, with: &Value) -> Vec<(String, String)> {
+fn pinged_with(properties: &Value, with: &Value) -> Vec<Found> {
     let config = json!({
         "type": "object",
         "properties": properties,
@@ -71,27 +72,30 @@ fn a_literal_in_a_node_s_configuration_is_held_to_config_at_its_position() {
         let least = unfit("a number of at least 1", "a number");
         assert_eq!(
             refused(json!({"count": 0})).unwrap_err(),
-            [found(count, &least)]
+            [found(count, Rule::DoesNotPass, &least)]
         );
         let integer = unfit("an integer", "text");
         assert_eq!(
             refused(json!({"count": "2"})).unwrap_err(),
-            [found(count, &integer)]
+            [found(count, Rule::DoesNotPass, &integer)]
         );
         let most = unfit("text of at most 3 characters", "text");
         let label = "/nodes/1/with/label";
         assert_eq!(
             refused(json!({"label": "long"})).unwrap_err(),
-            [found(label, &most)]
+            [found(label, Rule::DoesNotPass, &most)]
         );
         let id = "This object does not hold \"id\", and the kind's \"config\" takes this key, \
                   which is required here.";
         let pair = refused(json!({"pair": {}})).unwrap_err();
-        assert_eq!(pair, [found("/nodes/1/with/pair", id)]);
+        assert_eq!(pair, [found("/nodes/1/with/pair", Rule::DoesNotPass, id)]);
         let key = "The kind's \"config\" takes an object whose every key is text in which the \
                    pattern \"^x-\" is found here, and this object holds a key that does not fit.";
         let codes = refused(json!({"codes": {"y": 1}})).unwrap_err();
-        assert_eq!(codes, [found("/nodes/1/with/codes", key)]);
+        assert_eq!(
+            codes,
+            [found("/nodes/1/with/codes", Rule::DoesNotPass, key)]
+        );
         let graph = refused(json!({"count": 2, "label": "ok"})).unwrap();
         let configuration = effect(&graph, "ping").configuration();
         let forms: Vec<Value> = configuration.values().map(form).collect();
@@ -149,10 +153,19 @@ fn a_literal_part_beside_expressions_is_held_at_its_own_position() {
         [
             found(
                 &at("headers/accept"),
+                Rule::DoesNotPass,
                 &unfit("one of [\"json\",\"text\"]", "a number")
             ),
-            found(&at("headers/extra"), &unfit("no value", "a number")),
-            found(&at("pair/1"), &unfit("an integer", "text")),
+            found(
+                &at("headers/extra"),
+                Rule::DoesNotPass,
+                &unfit("no value", "a number")
+            ),
+            found(
+                &at("pair/1"),
+                Rule::DoesNotPass,
+                &unfit("an integer", "text")
+            ),
         ]
     );
     let with = json!({"headers": {"x-order": order, "accept": "json"}, "pair": [order, 2]});
@@ -194,10 +207,24 @@ fn a_field_that_takes_no_expression_holds_none_at_any_depth() {
     let note = json!({"note": {"type": "object"}});
     let inside = json!({"note": {"a": {"$expr": "input.x"}}});
     let refused = pinged_with(&note, &inside);
-    assert_eq!(refused, [found("/nodes/1/with/note/a", takes_none)]);
+    assert_eq!(
+        refused,
+        [found(
+            "/nodes/1/with/note/a",
+            Rule::ExpressionNotTaken,
+            takes_none
+        )]
+    );
     let broken = json!({"note": {"a": {"$expr": 5}}});
     let refused = pinged_with(&note, &broken);
-    assert_eq!(refused, [found("/nodes/1/with/note/a", NO_EXPRESSION)]);
+    assert_eq!(
+        refused,
+        [found(
+            "/nodes/1/with/note/a",
+            Rule::WrongForm,
+            NO_EXPRESSION
+        )]
+    );
     let text = json!({"note": {"type": "string"}});
     assert_eq!(pinged_with(&text, &json!({"note": "$.input.x"})), []);
     let data = json!({"type": "object", "properties": {"data": {"x-stated-by": "data_schema"}}});
@@ -211,7 +238,11 @@ fn a_field_that_takes_no_expression_holds_none_at_any_depth() {
     let refused = pinged(&json!({"with": {"data_schema": schema}}), &manifest).unwrap_err();
     assert_eq!(
         refused,
-        [found("/nodes/1/with/data_schema/const", takes_none)]
+        [found(
+            "/nodes/1/with/data_schema/const",
+            Rule::ExpressionNotTaken,
+            takes_none
+        )]
     );
     let held = "A schema is a literal, which holds no expression at any position inside it, and \
                 this object is one.";
@@ -228,7 +259,14 @@ fn a_field_that_takes_no_expression_holds_none_at_any_depth() {
         "edges": [{"from": "start", "to": "made"}]
     });
     let refused = checked(&transform).unwrap_err();
-    assert_eq!(refused, [found("/nodes/1/with/value_schema/default", held)]);
+    assert_eq!(
+        refused,
+        [found(
+            "/nodes/1/with/value_schema/default",
+            Rule::ExpressionNotTaken,
+            held
+        )]
+    );
     let filter = json!({
         "filter": {
             "type": "object",
@@ -281,7 +319,11 @@ fn the_walk_reads_config_in_its_draft() {
     let refused = pinged(&with, &json!({"config": drafted})).unwrap_err();
     assert_eq!(
         refused,
-        [found(&at("pair/1"), &unfit("an integer", "text"))]
+        [found(
+            &at("pair/1"),
+            Rule::DoesNotPass,
+            &unfit("an integer", "text")
+        )]
     );
     let seven = |properties: Value| {
         json!({"config": {
@@ -300,7 +342,11 @@ fn the_walk_reads_config_in_its_draft() {
     let referred = |obj: Value| pinged(&json!({"with": {"obj": obj}}), &referred);
     assert!(referred(json!({"e": order, "a": "text"})).is_ok());
     assert!(referred(json!({"a": "text"})).is_ok());
-    let object = [found(&at("obj"), &unfit("an object", "a number"))];
+    let object = [found(
+        &at("obj"),
+        Rule::DoesNotPass,
+        &unfit("an object", "a number"),
+    )];
     assert_eq!(referred(json!(5)).unwrap_err(), object);
     let listed = seven(json!({
         "pair": {"x-takes": "expression", "prefixItems": [{"type": "string"}], "items": {"type": "integer"}},
@@ -312,8 +358,12 @@ fn the_walk_reads_config_in_its_draft() {
     assert_eq!(
         pinged(&with, &listed).unwrap_err(),
         [
-            found(&at("pair/0"), &unfit("an integer", "text")),
-            found(&at("bare/0"), takes_none),
+            found(
+                &at("pair/0"),
+                Rule::DoesNotPass,
+                &unfit("an integer", "text")
+            ),
+            found(&at("bare/0"), Rule::ExpressionNotTaken, takes_none),
         ]
     );
 }
@@ -348,26 +398,40 @@ fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
     let patterned = json!({"note": {"patternProperties": {"^a": {"x-takes": "expression"}}}});
     let refused = pinged_with(&patterned, &inside);
     let pattern = unread("\"patternProperties\"");
-    assert_eq!(refused, [found("/nodes/1/with/note/a", &pattern)]);
+    assert_eq!(
+        refused,
+        [found("/nodes/1/with/note/a", Rule::NotChecked, &pattern)]
+    );
     let deep = json!({"note": {
         "properties": {"a": {"properties": {"b": {}}}},
         "patternProperties": {"^a": {"properties": {"b": {"x-takes": "expression"}}}}
     }});
     let below = json!({"note": {"a": {"b": {"$expr": "input.x"}}}});
     let refused = pinged_with(&deep, &below);
-    assert_eq!(refused, [found("/nodes/1/with/note/a/b", &pattern)]);
+    assert_eq!(
+        refused,
+        [found("/nodes/1/with/note/a/b", Rule::NotChecked, &pattern)]
+    );
     let joined = json!({"note": {"properties": {"a": {}}, "allOf": [{"properties": {"a": {"x-takes": "expression"}}}]}});
     let refused = pinged_with(&joined, &inside);
     assert_eq!(
         refused,
-        [found("/nodes/1/with/note/a", &unread("\"allOf\""))]
+        [found(
+            "/nodes/1/with/note/a",
+            Rule::NotChecked,
+            &unread("\"allOf\"")
+        )]
     );
     let keys = json!({"note": {"properties": {"a": {}}, "dependencies": {"a": ["b"]}}});
     let takes_none = "This position takes no expression, as the kind's manifest leaves it without \
                       \"x-takes\", and this value is one: write a literal.";
     assert_eq!(
         pinged_with(&keys, &inside),
-        [found("/nodes/1/with/note/a", takes_none)]
+        [found(
+            "/nodes/1/with/note/a",
+            Rule::ExpressionNotTaken,
+            takes_none
+        )]
     );
     let schema = json!({"note": {
         "properties": {"a": {}},
@@ -375,7 +439,11 @@ fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
     }});
     assert_eq!(
         pinged_with(&schema, &inside),
-        [found("/nodes/1/with/note/a", &unread("\"dependencies\""))]
+        [found(
+            "/nodes/1/with/note/a",
+            Rule::NotChecked,
+            &unread("\"dependencies\"")
+        )]
     );
     let drafted = json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -386,5 +454,8 @@ fn an_expression_where_this_build_does_not_read_x_takes_is_refused_as_such() {
     });
     let refused = pinged(&json!({"with": inside}), &json!({"config": drafted})).unwrap_err();
     let referred = unread("a \"$ref\" in Draft 7");
-    assert_eq!(refused, [found("/nodes/1/with/note/a", &referred)]);
+    assert_eq!(
+        refused,
+        [found("/nodes/1/with/note/a", Rule::NotChecked, &referred)]
+    );
 }

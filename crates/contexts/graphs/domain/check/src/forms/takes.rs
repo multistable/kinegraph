@@ -31,6 +31,7 @@
 //! takes one.
 use std::collections::BTreeMap;
 
+use graphs::Rule;
 use graphs::Takes as Word;
 use pointer::Pointer;
 use serde_json::Value;
@@ -303,16 +304,20 @@ pub(crate) fn formed(
             if reads::secret(expression.parsed()).is_some() {
                 Ok(Formed::Expression(expression))
             } else {
-                Err(findings.add(at.clone(), SECRET.to_owned()))
+                Err(findings.add(at.clone(), Rule::WrongForm, SECRET.to_owned()))
             }
         }
-        (Takes::Secret, Form::Literal) => Err(findings.add(at.clone(), SECRET.to_owned())),
-        (Takes::Literal(_) | Takes::Expression | Takes::Secret, Form::NoExpression) => {
-            Err(findings.add(at.clone(), NO_EXPRESSION.to_owned()))
+        (Takes::Secret, Form::Literal) => {
+            Err(findings.add(at.clone(), Rule::WrongForm, SECRET.to_owned()))
         }
-        (Takes::Literal(because), Form::Expression) => Err(match unread {
-            Some(way) => findings.add(at.clone(), unread_takes(way)),
-            None => findings.add(at.clone(), because.finding().to_owned()),
+        (Takes::Literal(_) | Takes::Expression | Takes::Secret, Form::NoExpression) => {
+            Err(findings.add(at.clone(), Rule::WrongForm, NO_EXPRESSION.to_owned()))
+        }
+        (Takes::Literal(because), Form::Expression) => Err(if let Some(way) = unread {
+            findings.add(at.clone(), Rule::NotChecked, unread_takes(way))
+        } else {
+            let message = because.finding().to_owned();
+            findings.add(at.clone(), Rule::ExpressionNotTaken, message)
         }),
         (Takes::Expression, Form::Expression) => {
             expressed(findings, at, value).map(Formed::Expression)
@@ -369,7 +374,7 @@ fn inside(
             })
         }
         Value::String(text) => match path_text(text).filter(|_| takes == Takes::Expression) {
-            Some(meant) => Err(findings.add(at.clone(), meant)),
+            Some(meant) => Err(findings.add(at.clone(), Rule::PathAsText, meant)),
             None => Ok(Formed::Literal(value.clone())),
         },
         Value::Null | Value::Bool(_) | Value::Number(_) => Ok(Formed::Literal(value.clone())),
@@ -410,5 +415,5 @@ const SECRET: &str = "A position that takes a secret holds the read of one alone
 /// build does not check it.
 fn unchecked(findings: &mut Findings, at: &Pointer, what: &str) -> Refused {
     let message = format!("This build does not check what a position that takes a {what} holds.");
-    findings.add(at.clone(), message)
+    findings.add(at.clone(), Rule::NotChecked, message)
 }
