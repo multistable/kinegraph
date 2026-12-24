@@ -58,7 +58,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | call | the program, on the [API](api.md) page | a named request to one context. A worker makes three |
 | change | releases | one difference that a deployment makes, or that a plan shows it would: a workflow added, retired or changed, with what differs in it. Never a change to a running run |
 | change | the repository, in [`AGENTS.md`](../../AGENTS.md) | what a pull request makes to the tree, which `cargo xtask verify` judges and a reader reads |
-| check | graphs | what turns a document into a checked graph, or refuses it |
+| check | graphs | what turns a document into a checked graph, or refuses it, and what refuses a manifest, a lock file or a scenario, each with findings |
 | check | access, on the [principals](principals.md) page | one of the things that a server verifies of a credential, each by its name: those of a signed credential, and `listed` |
 | check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change to a member owes: a section of `members.toml` |
 | check | the program, on the [command line](cli.md) page | **check, of `doctor`**: one thing that `doctor` looks at, by its `id` (command line §8) |
