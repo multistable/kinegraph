@@ -53,8 +53,9 @@ impl MaxJobs {
 impl<'de> Deserialize<'de> for MaxJobs {
     /// Reads a count of jobs, and refuses one that is fewer than [`MaxJobs::FEWEST`] or more than [`MaxJobs::MOST`].
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Self::new(u8::deserialize(deserializer)?)
-            .ok_or_else(|| D::Error::custom("no job, or more than 100 jobs"))
+        Self::new(u8::deserialize(deserializer)?).ok_or_else(|| {
+            D::Error::custom(format_args!("no job, or more than {} jobs", Self::MOST.0))
+        })
     }
 }
 
