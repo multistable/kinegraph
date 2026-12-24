@@ -24,7 +24,7 @@ Run `pnpm --dir ui run boards` from the repository's root. It reads the boards o
 
 1. Name for the maintainer each addition, and each word that a board says for the first time.
 2. The maintainer signs the canvas off, or asks for another round.
-3. Commit the canvas as it was signed off, with its sign-off record, `sign-off.md`, beside it: the date and the maintainer's words, then what the canvas departs from, each by its design rule's ID. From then on the canvas is kept as it was signed off, as `ui/AGENTS.md` says.
+3. Commit the canvas as it was signed off, with its sign-off record, `sign-off.md`, beside it: the date and the maintainer's words, then what the canvas departs from, each by its design rule's ID. From then on the canvas is kept as `ui/AGENTS.md` says.
 
 ## Build a screen from a signed-off board
 

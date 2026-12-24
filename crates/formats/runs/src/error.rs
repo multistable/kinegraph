@@ -4,7 +4,7 @@
 mod details;
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use graphs::ErrorType;
@@ -23,14 +23,7 @@ pub struct Error {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "an_object"
+        deserialize_with = "crate::present"
     )]
     pub details: Option<Map<String, Value>>,
-}
-
-/// Reads details that are there, which are an object: null is refused, since errors §1 leaves out details that are none.
-fn an_object<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Map<String, Value>>, D::Error> {
-    Map::deserialize(deserializer).map(Some)
 }

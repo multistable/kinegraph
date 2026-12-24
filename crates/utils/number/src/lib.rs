@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: a whole number where it has no fraction and its magnitude is at most 2^53, [`MOST_WHOLE`], so that `100` is written `100` and never `100.0`, and `-0` is `0`; else the double itself, where it is finite. Either is one value with the double, as the canonical form writes it.
+//! What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: written as a whole number where it has no fraction and its magnitude is at most 2^53, [`MOST_WHOLE`], so that `100` is written `100` and never `100.0`, and `-0` is `0`; else the double itself, where it is finite. Either is one value with the double, as the canonical form writes it.
 //!
 //! A double that is not finite is no JSON number, and [`json`] gives none: what that means is its reader's to say, as an expression's failure or a number that no double holds. The crate knows no failure of any reader: `read_whole` refuses only what the type that it reads refuses once a number of no fraction is written whole, though not always in that type's words.
 //!
-//! A JSON number is read as the whole number that it is, by types §2.6, where "`1` and `1.0` are the same value": [`whole_number`] gives the whole number of 64 bits, with a sign or with none, that a number written whole or a double of no fraction is, past 2^53 too, where [`whole`] stops, since a double of no fraction is a whole value however large it is; and [`read_whole`] reads a field so, leaving its range and its zero to its type's own reader.
+//! A JSON number is read as the whole number that it is, by types §2.6, where "`1` and `1.0` are the same value": [`whole_number`] gives the whole number of 64 bits, with a sign or with none, that a number written whole or a double of no fraction is, past 2^53 too, where [`exact_whole`] stops, since a double of no fraction is a whole value however large it is; and [`read_whole`] reads a field so, leaving its range and its zero to its type's own reader.
 //!
 //! ```
-//! use kinegraph_number::{json, whole};
+//! use kinegraph_number::{exact_whole, json};
 //!
 //! assert_eq!(json(100.0).map(|number| number.to_string()).as_deref(), Some("100"));
-//! assert_eq!(whole(-0.0), Some(0));
+//! assert_eq!(exact_whole(-0.0), Some(0));
 //! assert_eq!(json(f64::NAN), None);
 //! ```
 
@@ -20,10 +20,11 @@ use serde_json::{Number, Value};
 /// The largest magnitude to which every whole number is a double: 2^53 (types §2.6).
 pub const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
 
-/// Returns `double` as a whole number, where it has no fraction and its magnitude is at most
-/// [`MOST_WHOLE`], `-0` as `0`; none where it is not one, or not finite.
+/// Returns the whole number that `double` holds exactly, where it has no fraction and its
+/// magnitude is at most [`MOST_WHOLE`], `-0` as `0`: a whole number is exact up to 2^53
+/// (types §2.6). None where it has a fraction, its magnitude is past 2^53, or it is not finite.
 #[must_use]
-pub fn whole(double: f64) -> Option<i64> {
+pub fn exact_whole(double: f64) -> Option<i64> {
     if double.fract() != 0.0 || double.abs() > MOST_WHOLE {
         return None;
     }
@@ -35,12 +36,12 @@ pub fn whole(double: f64) -> Option<i64> {
     Some(whole)
 }
 
-/// Returns `double` as a JSON number: the whole number that [`whole`] gives, where it gives one,
-/// so that it is written with no fraction; else the double itself, where it is finite; none
-/// where it is not.
+/// Returns `double` as a JSON number: the whole number that [`exact_whole`] gives, where it
+/// gives one, so that it is written with no fraction; else the double itself, where it is
+/// finite; none where it is not.
 #[must_use]
 pub fn json(double: f64) -> Option<Number> {
-    match whole(double) {
+    match exact_whole(double) {
         Some(whole) => Some(Number::from(whole)),
         None => Number::from_f64(double),
     }
@@ -118,7 +119,7 @@ pub fn whole_number(number: &Number) -> Option<Whole> {
 ///   no zero is refused as an "invalid value: integer `0`";
 /// - where the deserializer places an error, as `serde_json::from_str` does, it is placed where
 ///   the value ends;
-/// - the value is read whole before `T`'s reader sees it, so a list nested past `serde_json`'s
+/// - the value is read entire before `T`'s reader sees it, so a list nested past `serde_json`'s
 ///   limit of depth fails with "recursion limit exceeded", where `T`'s reader may have refused
 ///   the list at once.
 pub fn read_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(

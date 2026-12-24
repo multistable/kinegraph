@@ -22,21 +22,21 @@ pub struct Start {
     /// The event that the start carries. Left out, it is an empty object (starts §1).
     #[serde(
         default,
-        deserialize_with = "super::present",
+        deserialize_with = "crate::present",
         skip_serializing_if = "Option::is_none"
     )]
     pub event: Option<Map<String, Value>>,
     /// The start's key: a text of at least one character (starts §3).
     #[serde(
         default,
-        deserialize_with = "super::present",
+        deserialize_with = "crate::present",
         skip_serializing_if = "Option::is_none"
     )]
     pub key: Option<StartKey>,
     /// The labels that the run is to carry (starts §1).
     #[serde(
         default,
-        deserialize_with = "super::present",
+        deserialize_with = "crate::present",
         skip_serializing_if = "Option::is_none"
     )]
     pub labels: Option<Labels>,

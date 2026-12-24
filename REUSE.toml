@@ -17,14 +17,20 @@ SPDX-License-Identifier = "Apache-2.0"
 # The listener is munus's, changed here, and so are the start and the stop of the
 # server that the program runs, the way its tests run one, what packs the program,
 # the chart that runs it, the steps of CI that pack the program and push its image, and
-# the parts of the repository's own tool that `tools/xtask/ORIGIN.md` lists. The last
-# block that matches a file is the one that counts, so this one names both.
+# the parts of the repository's own tool that `tools/xtask/ORIGIN.md` lists, and of
+# the program's runtime that `crates/cli/runtime/ORIGIN.md` lists. The last block
+# that matches a file is the one that counts, so this one names both.
 [[annotations]]
 path = [
     ".cargo/config.toml",
     ".github/secrets-canary.sh",
     ".github/workflows/ci.yml",
     "charts/kinegraph/**",
+    "crates/cli/runtime/src/misread.rs",
+    "crates/cli/runtime/src/nearest.rs",
+    "crates/cli/runtime/src/parameters.rs",
+    "crates/cli/runtime/src/tree.rs",
+    "crates/cli/runtime/src/words.rs",
     "crates/hosts/kinegraph/src/serve.rs",
     "crates/hosts/kinegraph/tests/kinegraph/running.rs",
     "crates/utils/listen/**",

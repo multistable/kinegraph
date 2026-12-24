@@ -305,7 +305,7 @@ pub(crate) fn refusals() -> [ScenarioRefusal; 6] {
         of_items_three_to_five(),
         ScenarioRefusal {
             reasons: vec![
-                Unfit::NoTrigger { at: pointer("") },
+                Unfit::TriggerNotNamed { at: pointer("") },
                 Unfit::StandInNotTaken {
                     at: pointer("/stand_ins/total"),
                 },

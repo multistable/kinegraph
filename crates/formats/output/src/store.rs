@@ -8,18 +8,18 @@ use serde::Serialize;
 
 /// The details of `store_refused`: why the store is refused, by the first of its three stages that does not pass, reaching, holding and reading it, with the keys beside it (command line §5).
 ///
-/// It writes the details; it states no schema. The line's schema states `store_refused`'s words by hand, in `store_refused()` of `line/schema.rs`, every word of §5's table among them, whether or not this build writes it.
+/// It writes the details; it states no schema. The line's schema states `store_refused`'s words by hand, in `store_refused()` of `line/schema.rs`, every word of §5's table among them, whether or not this build writes it, each described by its row, so a case here names its row and says no more.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "why", rename_all = "snake_case")]
 pub enum StoreRefused {
-    /// Reaching it: `migrate` is asked to move a `memory` store, which it refuses (versions §3).
+    /// The row of `memory` (command line §5).
     Memory,
-    /// At any stage: the file that `store.data` names is there, and is not a SQLite database, or is found damaged, or holds for the store's version a number below 0, which no move writes (versions §3).
+    /// The row of `not_a_store` (command line §5).
     NotAStore {
         /// The file, as the system resolves it.
         path: String,
     },
-    /// At any stage: the store answers and refuses the server for a cause that no other case and no reason for now names: the system refuses it the writing of a `sqlite` store's file that is there, or that file does not keep a setting that the server gives its connection.
+    /// The row of `not_admitted` (command line §5).
     NotAdmitted {
         /// The file, as the system resolves it.
         path: String,
@@ -27,14 +27,14 @@ pub enum StoreRefused {
         #[serde(skip_serializing_if = "Option::is_none")]
         setting: Option<&'static str>,
     },
-    /// Holding it, or at any stage: another server, or another program, holds the store: it does not give a server whose runner is local sole use (local runner §1), or, at any stage, it holds the store locked against whoever meets it: a `sqlite` store's file.
+    /// The row of `in_use` (command line §5).
     InUse,
-    /// Reading it: the store is missing, and the system refuses to make it: the file of a `sqlite` store.
+    /// The row of `not_made` (command line §5).
     NotMade {
         /// The file, as the system resolves it.
         path: String,
     },
-    /// Reading it: the store is at a version that the build does not serve, or a server in production finds none (versions §3).
+    /// The row of `version` (command line §5).
     Version {
         /// The version of the store that the build is at.
         server_version: u32,
@@ -42,7 +42,7 @@ pub enum StoreRefused {
         #[serde(skip_serializing_if = "Option::is_none")]
         store_version: Option<u32>,
     },
-    /// Reading it: a move of the store to the next version was begun and was not made, so the store stays at the version before it (versions §3).
+    /// The row of `not_moved` (command line §5).
     NotMoved {
         /// The version of the store that the build is at.
         server_version: u32,
@@ -59,7 +59,7 @@ pub enum StoreRefused {
 #[serde(untagged)]
 pub enum MoveNotMade {
     /// The database refused the move, from its first statement to its commit, for what a statement says or for what the store holds.
-    Failed {
+    Refused {
         /// What the database said as it refused, in its words.
         said: String,
     },
