@@ -14,17 +14,17 @@ The server runs in production mode, and believes the listed credentials of `acce
 
 The chart's settings keep the store in `/data/kinegraph/store.db`, and no value changes that. `/data` is a volume of the pod's own, a claim that one node mounts, of the size and storage class that `store.volume` gives. Beside the file, SQLite keeps its `-wal` and `-shm` files there.
 
-Before the server starts, the pod's init container `migrate` runs `kinegraph migrate --config /etc/kinegraph/settings.toml`. It makes the store where the volume is empty, moves it forward to the image's version where it is older, and does nothing where it is at that version ([versions](../../docs/spec/versions.md) §3). It prints what it did on one line, which you read with:
+Before the server starts, the pod's init container `migrate` runs `kinegraph migrate --config /etc/kinegraph/settings.toml`. It makes the store where the volume is empty, moves it forward to the image's version where it is older, and does nothing where it is at that version ([versions](../../docs/spec/versions.md) §3). It prints what it did on one line, which you read with the line below. This page's lines are of a release named `kinegraph` in the namespace `kinegraph`. A release of another name has its objects named after it, as the release's name with `-kinegraph` after it, unless that name holds `kinegraph` already, and its pods carry the label `app.kubernetes.io/instance=<release>`.
 
 ```sh
-kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate
+kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate
 ```
 
 - On the first install, on an empty volume, it prints `{"left":<version>}`, with no `found`: the store was made there.
-- Each time the server starts again, after `kubectl rollout restart deployment kinegraph --namespace kinegraph`, it prints `{"found":<version>,"left":<version>}`: the store is the one that the volume kept.
+- Each time the server starts again, after `kubectl rollout restart deployment kinegraph --namespace kinegraph`, it prints `{"left":<version>,"found":<version>}`: the store is the one that the volume kept.
 - After an upgrade that starts a new pod, it prints the version that it found and the one that it left. `found` is the version before the upgrade, and `left` the image's.
 
-Where `migrate` is refused, the pod does not start, and the line that it printed names the reason and the fix: `kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate` shows it.
+Where `migrate` is refused, the pod does not start. Kubernetes runs `migrate` again, waiting longer each time, and `kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph` shows the pod's status as `Init:Error`, then as `Init:CrashLoopBackOff`. The line that `migrate` printed names the reason and the fix, and the `kubectl logs` line above shows it.
 
 **One server.** A store is one server's at a time ([local runner](../../docs/spec/local.md) §1), and the server takes no hold on its store that refuses a second. So the chart runs one: `replicas` is 1 while the server runs, and the schema takes no number above it. An upgrade stops the pod before it starts the next one (the Deployment's strategy is `Recreate`), so a rollout never runs two servers on the file. A pod that is deleted outside a rollout, by hand or as its node is drained, is replaced while it is still stopping, so for as long as a stop may take, the next pod can start beside it. Neither the chart nor the server prevents that: to start the server again, use `kubectl rollout restart deployment kinegraph --namespace kinegraph`, which stops the pod first. While no pod runs, nothing is answered.
 

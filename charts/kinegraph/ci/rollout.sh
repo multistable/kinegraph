@@ -10,7 +10,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 watched=$(mktemp)
-kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph \
+kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph \
   --watch --output-watch-events --output json > "$watched" &
 watch=$!
 trap 'kill "$watch" 2> /dev/null || true' EXIT
