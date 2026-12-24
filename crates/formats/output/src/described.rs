@@ -12,7 +12,7 @@ use serde::Serialize;
 pub use effect::Effect;
 pub use error::LeafError;
 pub use leaf::{Asks, Lasting, Leaf, LeafDescription, NotALeaf, ResultSchema};
-pub use program::Program;
+pub use program::{PROGRAM, Program};
 
 /// What `describe` gives: the program, or one leaf, under the name of what it describes.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]

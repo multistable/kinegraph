@@ -21,7 +21,7 @@ pub use answers::Answers;
 pub use class::Class;
 pub use context::Context;
 pub use described::{
-    Asks, Described, Effect, Lasting, Leaf, LeafDescription, LeafError, NotALeaf, Program,
+    Asks, Described, Effect, Lasting, Leaf, LeafDescription, LeafError, NotALeaf, PROGRAM, Program,
     ResultSchema,
 };
 pub use doctor::{

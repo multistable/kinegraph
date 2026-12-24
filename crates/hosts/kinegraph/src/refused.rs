@@ -4,7 +4,7 @@
 use std::io::Write;
 use std::process::ExitCode;
 
-use output::ProgramRefusal;
+use output::{PROGRAM, ProgramRefusal};
 use serde_json::Value;
 
 /// Says `refusal` on `stderr`, and returns the exit of its reason's class.
@@ -12,7 +12,7 @@ pub(crate) fn refused(
     stderr: &mut impl Write,
     refusal: &ProgramRefusal,
 ) -> std::io::Result<ExitCode> {
-    writeln!(stderr, "kinegraph: {}", said(refusal))?;
+    writeln!(stderr, "{PROGRAM}: {}", said(refusal))?;
     Ok(ExitCode::from(refusal.reason().code().exit_class()))
 }
 

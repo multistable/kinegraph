@@ -9,16 +9,13 @@
 
 use std::ffi::OsString;
 
-use output::LeafDescription;
+use output::{LeafDescription, PROGRAM};
 use serde_json::{Map, Value};
 
 use crate::Tree;
 use crate::cut::cut;
 use crate::misread::{Misread, invalid_argument, invalid_word, unknown_leaf, unknown_option};
 use crate::parameters::{Positional, Takes, options, positionals, required, word_of};
-
-/// The program's name, which opens every invocation that a line names.
-pub const PROGRAM: &str = "kinegraph";
 
 /// The switch that asks for a rendering in place of the line (command line §9).
 pub(crate) const HUMAN: &str = "--human";

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The next actions that describe, each made from the tree alone and never from a word as the caller wrote it (command line §2, §10), and the one rule by which a refusal's next actions are put together: each command once, where it first stands, so that the order in which each first stands is the order that the page gives. A result's next actions are not put through it.
 
-use output::NextAction;
-
-use crate::words::PROGRAM;
+use output::{NextAction, PROGRAM};
 
 /// Returns `actions`, a line's next actions in their order, with each command once, where it first stands.
 pub(crate) fn once(actions: impl IntoIterator<Item = NextAction>) -> Vec<NextAction> {

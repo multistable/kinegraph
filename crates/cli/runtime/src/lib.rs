@@ -57,6 +57,7 @@ pub use cut::carried;
 pub use described::{describe, description_line};
 pub use listing::{listing_line, version_line};
 pub use misread::Misread;
+pub use output::PROGRAM;
 pub use tree::{NotATree, Tree};
-pub use words::{Asked, Invocation, PROGRAM, read};
+pub use words::{Asked, Invocation, read};
 pub use write::{Printed, print};

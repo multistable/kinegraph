@@ -20,7 +20,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use cli_runtime::{Asked, Printed, Tree};
-use output::{Code, LeafDescription, Line, ProgramReason};
+use output::{Code, LeafDescription, Line, PROGRAM, ProgramReason};
 use serde_json::{Map, Value};
 use settings::{Given, NotRead, Settings, Unread};
 
@@ -126,7 +126,7 @@ fn printed(
     match cli_runtime::print(&line, stdout) {
         Ok(Printed::Written { exit }) => Ok(ExitCode::from(exit)),
         Ok(Printed::Refused { exit, error }) => {
-            writeln!(stderr, "kinegraph: the line was not written: {error}")?;
+            writeln!(stderr, "{PROGRAM}: the line was not written: {error}")?;
             Ok(ExitCode::from(exit))
         }
         Err(unwritten) => faulted(stderr, unwritten),
@@ -135,7 +135,7 @@ fn printed(
 
 /// Says `fault`, a fault of the program's own, on `stderr`, and returns the exit 1.
 fn faulted(stderr: &mut impl Write, fault: impl Display) -> std::io::Result<ExitCode> {
-    writeln!(stderr, "kinegraph: {fault}")?;
+    writeln!(stderr, "{PROGRAM}: {fault}")?;
     Ok(ExitCode::FAILURE)
 }
 
