@@ -5,9 +5,11 @@
 
 use std::num::NonZeroU64;
 
+use std::num::NonZeroU32;
+
 use machine::{attempt_key, job_key, record_handed_out};
-use runs::record::{Record, RecordWrite, Worker};
-use runs::{Attempt, AttemptKey, Instant, RunId, TimerKey};
+use runs::record::{Open, Record, RecordWrite, Worker};
+use runs::{Attempt, AttemptKey, Command, Instant, JobKey, RunId, TimerKey};
 
 /// A write of a live run's record that is the next after the record that it was made from (record §1, §7): it names the run of both records; its number is the record's and it holds no part, or its number is the record's plus one and it holds a part, and every part that it holds was changed at that number; and a write that ends the run holds a part, since a run's end changes its own fields.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,29 +62,51 @@ impl NextWrite {
     }
 }
 
-/// One step of a live run, as the store keeps it (local §3): the occurrence that it takes, what each of its commands writes, and the record's write, which names the run; each attempt that it writes is of that run.
+/// One step of a live run, as the store keeps it (local §3): the occurrence that it takes, what each of its commands writes, and the record's write, which names the run. Each attempt and each timer that it writes is open in the record after it, as it writes it, and each that the record after it holds open and the record before it did not is one that it writes: the writes are the step's.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StepWrite {
     /// The number of the occurrence that the step takes.
     taken: NonZeroU64,
     /// What each of the step's commands writes, in the order of the commands (machine §6).
     writes: Vec<Write>,
-    /// The record's write. Where it ends the run, it is the command `finish`, which writes nothing else.
+    /// The record's write. Where it ends the run, the step writes nothing else.
     record: NextWrite,
 }
 
 impl StepWrite {
-    /// Returns the step that takes the occurrence numbered `taken`, writes `writes` in their order, and writes the record by `record`; none where an attempt among `writes` is of another run than the record's, as its keys say when they are made again from the record's run, the attempt's firing and its number (machine §4). A timer's write holds its key alone, of which nothing is read, so a timer is not judged so.
+    /// Returns the step that takes the occurrence numbered `taken`, asks for `commands`, and writes `after`, the record after it, as the next after `before` ([`NextWrite::after`]); it writes, in the order of the commands, an open attempt for each `run` and a timer for each `set_timer`, and nothing for `finish`, which the record's write is.
+    ///
+    /// None where the record's write is not the next; where it ends the run and a command writes beside it; where a `run`'s attempt is not open in `after` as the command asks for it: its job's key and its own are not those made again from the record's run, its firing and its number (machine §4), its job is not open, or is handed out, or its firing's newest attempt in `after` is not of its number, is not ready from its `not_before` (record §2.3), or has been handed out or has ended; where `after` holds no timer open of a `set_timer`'s key and instant; or where `after` holds open an attempt or a timer that `before` did not hold open and no command writes.
     #[must_use]
-    pub fn new(taken: NonZeroU64, writes: Vec<Write>, record: NextWrite) -> Option<Self> {
-        let of_the_run = (writes.iter()).all(|write| match write {
-            Write::Attempt(attempt) => {
-                let job = job_key(record.run(), &attempt.node, &attempt.tag);
-                attempt.key == attempt_key(&job, attempt.attempt) && attempt.job == job
+    pub fn new(
+        taken: NonZeroU64,
+        commands: &[Command],
+        before: &Record,
+        after: &Record,
+    ) -> Option<Self> {
+        let record = NextWrite::after(before, after)?;
+        let mut writes = Vec::new();
+        for command in commands {
+            match command {
+                Command::Run(attempt) => {
+                    if !open_as_asked(attempt, record.run(), after) {
+                        return None;
+                    }
+                    writes.push(Write::Attempt(Box::new(attempt.clone())));
+                }
+                Command::SetTimer { key, at } => {
+                    if !timers(after).any(|(open, due)| open == key && due == *at) {
+                        return None;
+                    }
+                    let (key, at) = (key.clone(), *at);
+                    writes.push(Write::Timer { key, at });
+                }
+                // `finish` writes nothing: the record's write is the run's end.
+                Command::Finish { key: _, ended: _ } => {}
             }
-            Write::Timer { key: _, at: _ } => true,
-        });
-        of_the_run.then_some(Self {
+        }
+        let whole = !record.record.ends || writes.is_empty();
+        (whole && opened_by(&writes, before, after)).then_some(Self {
             taken,
             writes,
             record,
@@ -117,10 +141,10 @@ impl StepWrite {
     }
 }
 
-/// What a step writes for a command (local §3), as this build has the commands: `run` and `set_timer`. The third, `finish`, is the record's write that ends the run.
+/// What a step writes for a command (local §3), as this build has the commands: `run` and `set_timer`. The third, `finish`, is the record's write that ends the run, and writes nothing else.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Write {
-    /// `run`: the attempt, open, for a worker to be handed. It may be handed out from its `not_before`, which is the record's `ready_at` for it (record §2.3). It is boxed, since an attempt's text is many times the size of a timer.
+    /// `run`: the attempt, open, for a worker to be handed. It may be handed out from its `not_before`, which is the record's `ready_at` for it (record §2.3), as [`StepWrite::new`] holds. It is boxed, since an attempt's text is many times the size of a timer.
     Attempt(Box<Attempt>),
     /// `set_timer`: the timer, with its instant.
     Timer {
@@ -129,6 +153,95 @@ pub enum Write {
         /// The instant at which it fires.
         at: Instant,
     },
+}
+
+/// Whether `attempt`, which a step of the run `run` asks for, is open in `after` as it is asked for: its keys are those of `run`, its job is open and not handed out, and its firing's newest attempt is of its number, ready from its `not_before`, and neither handed out nor ended.
+fn open_as_asked(attempt: &Attempt, run: &RunId, after: &Record) -> bool {
+    let job = job_key(run, &attempt.node, &attempt.tag);
+    let keys = attempt.job == job && attempt.key == attempt_key(&job, attempt.attempt);
+    let job_open = jobs(after).any(|(key, handed_out, _)| *key == job && !handed_out);
+    let newest = (after.firings.iter())
+        .find(|firing| firing.node == attempt.node && firing.tag == attempt.tag)
+        .and_then(|firing| firing.work.as_ref()?.attempts.last());
+    keys && job_open
+        && newest.is_some_and(|newest| {
+            newest.attempt == attempt.attempt
+                && newest.ready_at == attempt.not_before
+                && newest.handed_out_at.is_none()
+                && newest.ended_at.is_none()
+        })
+}
+
+/// Whether each attempt and each timer that `after` holds open and `before` did not is one that `writes` writes: a job open in `after` whose firing's newest attempt is not the one of that job open in `before`, and a timer open in `after` whose key `before` did not hold open.
+fn opened_by(writes: &[Write], before: &Record, after: &Record) -> bool {
+    let attempts = jobs(after)
+        .filter(|&(key, _, newest)| {
+            !jobs(before).any(|(was, _, then)| was == key && then == newest)
+        })
+        .all(|(key, _, newest)| {
+            (writes.iter()).any(|write| match write {
+                Write::Attempt(attempt) => attempt.job == *key && Some(attempt.attempt) == newest,
+                Write::Timer { key: _, at: _ } => false,
+            })
+        });
+    let set = timers(after)
+        .filter(|&(key, _)| !timers(before).any(|(was, _)| was == key))
+        .all(|(key, at)| {
+            (writes.iter()).any(|write| match write {
+                Write::Attempt(_) => false,
+                Write::Timer {
+                    key: written,
+                    at: due,
+                } => written == key && *due == at,
+            })
+        });
+    attempts && set
+}
+
+/// Returns each job that `record` holds open: its key, whether it is handed out, and the number of its firing's newest attempt, where the record holds one.
+fn jobs(record: &Record) -> impl Iterator<Item = (&JobKey, bool, Option<NonZeroU32>)> {
+    (record.run.open.iter()).filter_map(|open| match open {
+        Open::Job {
+            node,
+            tag,
+            key,
+            kind: _,
+            handed_out,
+        } => {
+            let newest = (record.firings.iter())
+                .find(|firing| firing.node == *node && firing.tag == *tag)
+                .and_then(|firing| firing.work.as_ref()?.attempts.last())
+                .map(|newest| newest.attempt);
+            Some((key, *handed_out, newest))
+        }
+        Open::Timer {
+            node: _,
+            tag: _,
+            key: _,
+            name: _,
+            at: _,
+        } => None,
+    })
+}
+
+/// Returns each timer that `record` holds open: its key and its instant.
+fn timers(record: &Record) -> impl Iterator<Item = (&TimerKey, Instant)> {
+    (record.run.open.iter()).filter_map(|open| match open {
+        Open::Job {
+            node: _,
+            tag: _,
+            key: _,
+            kind: _,
+            handed_out: _,
+        } => None,
+        Open::Timer {
+            node: _,
+            tag: _,
+            key,
+            name: _,
+            at,
+        } => Some((key, *at)),
+    })
 }
 
 /// One attempt handed out (local §4), with the write of the record after it, which names the worker that it was handed out to, where it was handed out to one.

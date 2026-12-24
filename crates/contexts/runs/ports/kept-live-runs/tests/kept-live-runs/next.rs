@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A write is the next after the record that it was made from, and of its run, by its type; a step writes only attempts of its record's run; and a hand-out is made by the machine's own function, of one attempt that may be handed out.
+//! A write is the next after the record that it was made from, and of its run, by its type; a step writes what its commands ask for, each open in the record after it, and each that the record after it opens; and a hand-out is made by the machine's own function, of one attempt that may be handed out.
 
-use std::num::NonZeroU64;
+use std::num::{NonZeroU32, NonZeroU64};
 
 use check::Graph;
 use kinegraph_kept_live_runs::{HandOut, NextWrite, StepWrite, Write};
-use machine::{Seen, Step, apply, judge_start, record_after, record_at_start, record_handed_out};
-use runs::record::{Record, RecordWrite, Status, Worker};
-use runs::{Attempt, AttemptKey, Command, Instant, Labels, Occurrence, RunId};
+use machine::{
+    Seen, Step, apply, attempt_key, finish_key, judge_start, record_after, record_at_start,
+    record_handed_out,
+};
+use runs::record::{Open, Record, RecordWrite, Status, Worker};
+use runs::{
+    Attempt, AttemptKey, Command, Ended, Instant, Labels, Occurrence, RunId, TimerKey, TimerName,
+};
 
 /// The instant at which each run of these tests starts and takes its first step.
 fn at() -> Instant {
@@ -70,6 +75,40 @@ fn asked(step: &Step) -> Attempt {
             Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => None,
         })
         .unwrap()
+}
+
+/// Returns `record` with the newest attempt of its firing that has outside work changed by `change`.
+fn newest(record: &Record, change: impl FnOnce(&mut runs::record::Attempt)) -> Record {
+    let mut changed = record.clone();
+    let newest = (changed.firings.iter_mut())
+        .find_map(|firing| firing.work.as_mut()?.attempts.last_mut())
+        .unwrap();
+    change(newest);
+    changed
+}
+
+/// Returns `record` with a timer `set` open beside what it holds open, due at [`at`], set by the firing of the attempt that it holds.
+fn timed(record: &Record) -> Record {
+    let mut timed = record.clone();
+    let firing = (record.firings.iter())
+        .find(|firing| firing.work.is_some())
+        .unwrap();
+    timed.run.open.push(Open::Timer {
+        node: firing.node.clone(),
+        tag: firing.tag.clone(),
+        key: TimerKey("set".to_owned()),
+        name: TimerName::Wait,
+        at: at(),
+    });
+    timed
+}
+
+/// Returns the command that sets the timer `set`, due at [`at`].
+fn set_timer() -> Command {
+    Command::SetTimer {
+        key: TimerKey("set".to_owned()),
+        at: at(),
+    }
 }
 
 /// Returns `record` with its number set to `number`.
@@ -143,43 +182,142 @@ fn a_write_that_is_not_the_next_after_its_record_is_refused() {
     );
 }
 
-/// A step writes only attempts of its record's run.
+/// A step writes each command's write, in their order, and nothing for `finish`, where each is open in the record after it, and the record's write is the next.
 ///
-/// Scenario: steps of the thin run `r1` that take occurrence 1 and write its first step's record: with the attempt that the step asked for; with the attempt that the first step of the run `r2` asked for; with `r1`'s attempt whose job is `r2`'s; and with `r1`'s attempt whose key is `r2`'s.
+/// Scenario: steps of the thin run `r1` that take occurrence 1 and write its first step's record: with the commands that the step asked for; with those and a timer whose key and instant the record after it also holds open; and a step that asks only `finish` and writes that record completed, with nothing open.
 ///
 /// Expected behavior:
-/// - the first is made, with its number, its writes and its record's write; none of the other three is.
+/// - the first is made, with its number, the attempt that the step asked for as its one write, and its record's write;
+/// - the second writes that attempt and then the timer;
+/// - the third is made, and writes nothing.
 #[test]
-fn a_step_writes_only_attempts_of_its_record_s_run() {
+fn a_step_writes_what_its_commands_ask_for_open() {
     let graph = thin();
-    let (run, other) = (walked(&graph, "r1"), walked(&graph, "r2"));
-    let record = NextWrite::after(&run.before, &run.after).unwrap();
-    let step = |attempt: Attempt| {
-        let writes = vec![Write::Attempt(Box::new(attempt))];
-        StepWrite::new(NonZeroU64::MIN, writes, record.clone())
+    let run = walked(&graph, "r1");
+    let (commands, with_set) = (&run.step.commands, timed(&run.after));
+    let set = [&commands[..], &[set_timer()]].concat();
+    let mut ended = completed(&run.after);
+    ended.run.open.clear();
+    let finish = Command::Finish {
+        key: finish_key(&RunId("r1".to_owned())),
+        ended: Ended::Cancelled,
     };
 
-    let made = step(asked(&run.step)).unwrap();
+    let made = StepWrite::new(NonZeroU64::MIN, commands, &run.before, &run.after).unwrap();
+    let with_timer = StepWrite::new(NonZeroU64::MIN, &set, &run.before, &with_set).unwrap();
+    let finished = StepWrite::new(NonZeroU64::MIN, &[finish], &run.before, &ended).unwrap();
 
+    let attempt = Write::Attempt(Box::new(asked(&run.step)));
     assert_eq!(
         (made.taken(), made.writes(), made.record()),
         (
             NonZeroU64::MIN,
-            &[Write::Attempt(Box::new(asked(&run.step)))][..],
-            &record
+            &[attempt.clone()][..],
+            &NextWrite::after(&run.before, &run.after).unwrap()
         )
     );
-    let job_of_other = Attempt {
-        job: asked(&other.step).job,
-        ..asked(&run.step)
+    let timer = Write::Timer {
+        key: TimerKey("set".to_owned()),
+        at: at(),
     };
-    let key_of_other = Attempt {
-        key: asked(&other.step).key,
-        ..asked(&run.step)
+    assert_eq!(with_timer.writes(), &[attempt, timer][..]);
+    assert_eq!(finished.writes(), &[][..]);
+}
+
+/// A step is not made where its record's write is not the next, where it ends the run beside a command's write, or where an attempt that it writes is not of its record's run or is not open in the record after it as it asks for it.
+///
+/// Scenario: steps of the thin run `r1` that take occurrence 1, made from its first record: to the record after the first step of the run `r2`; to `r1`'s first step's record completed, with the step's commands; and to that record, with its attempt in place of the one that the step asked for: the one that `r2`'s first step asked for; `r1`'s with the job of `r2`'s; `r1`'s with the key of `r2`'s; `r1`'s numbered 2, its key made again; and `r1`'s ready a second early.
+///
+/// Expected behavior:
+/// - none is made.
+#[test]
+fn a_step_whose_write_or_attempt_is_not_its_record_s_is_refused() {
+    let graph = thin();
+    let (run, other) = (walked(&graph, "r1"), walked(&graph, "r2"));
+    let commands = &run.step.commands;
+    let ours = asked(&run.step);
+    let second = NonZeroU32::new(2).unwrap();
+    let asking = [
+        asked(&other.step),
+        Attempt {
+            job: asked(&other.step).job,
+            ..ours.clone()
+        },
+        Attempt {
+            key: asked(&other.step).key,
+            ..ours.clone()
+        },
+        Attempt {
+            attempt: second,
+            key: attempt_key(&ours.job, second),
+            ..ours.clone()
+        },
+        Attempt {
+            not_before: "2026-12-23T08:59:59Z".parse().unwrap(),
+            ..ours
+        },
+    ];
+    let step = |commands: &[Command], after: &Record| {
+        StepWrite::new(NonZeroU64::MIN, commands, &run.before, after)
     };
+
+    let mut made = vec![
+        step(commands, &other.after),
+        step(commands, &completed(&run.after)),
+    ];
+    made.extend(asking.map(|attempt| step(&[Command::Run(attempt)], &run.after)));
+
     assert_eq!(
-        [asked(&other.step), job_of_other, key_of_other].map(|attempt| step(attempt).is_none()),
-        [true; 3]
+        made.iter().map(Option::is_none).collect::<Vec<_>>(),
+        [true; 7]
+    );
+}
+
+/// A step is not made where the record after it does not hold open, as the step writes it, an attempt or a timer that it writes, or holds one open that the record before it did not and the step does not write.
+///
+/// Scenario: steps of the thin run `r1` that take occurrence 1, from its first record, with the commands that its first step asked for, to that step's record with: the attempt's job closed; the job handed out; the attempt handed out; the attempt ended; and the attempt as it stands, with a timer set beside it. Then that step's record with nothing asked for; and that record with a timer open, with the step's commands alone.
+///
+/// Expected behavior:
+/// - none is made.
+#[test]
+fn a_step_whose_writes_are_not_those_open_after_it_is_refused() {
+    let graph = thin();
+    let run = walked(&graph, "r1");
+    let commands = &run.step.commands;
+    let set = [&commands[..], &[set_timer()]].concat();
+    let mut closed = run.after.clone();
+    closed.run.open.clear();
+    let mut job_handed = run.after.clone();
+    for open in &mut job_handed.run.open {
+        if let Open::Job {
+            node: _,
+            tag: _,
+            key: _,
+            kind: _,
+            handed_out,
+        } = open
+        {
+            *handed_out = true;
+        }
+    }
+    let afters = [
+        closed,
+        job_handed,
+        newest(&run.after, |newest| newest.handed_out_at = Some(at())),
+        newest(&run.after, |newest| newest.ended_at = Some(at())),
+    ];
+    let step = |commands: &[Command], after: &Record| {
+        StepWrite::new(NonZeroU64::MIN, commands, &run.before, after)
+    };
+
+    let mut made: Vec<_> = (afters.iter()).map(|after| step(commands, after)).collect();
+    made.push(step(&set, &run.after));
+    made.push(step(&[], &run.after));
+    made.push(step(commands, &timed(&run.after)));
+
+    assert_eq!(
+        made.iter().map(Option::is_none).collect::<Vec<_>>(),
+        [true; 7]
     );
 }
 

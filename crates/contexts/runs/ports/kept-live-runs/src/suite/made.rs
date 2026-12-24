@@ -16,9 +16,7 @@ use runs::{
 };
 use serde_json::{Value, json};
 
-use crate::{
-    HandOut, KeptAttempt, KeptTimer, LiveRun, NextWrite, Occurrences, Recorded, StepWrite, Write,
-};
+use crate::{HandOut, KeptAttempt, KeptTimer, LiveRun, Occurrences, Recorded, StepWrite};
 
 /// The suite's own document: after its start, two refunds of `shop.refund@1` at once, `refund` and `again`, and a wait of 30 seconds, `pause`. No document of the runners' fixture opens two attempts of one run at once, or an attempt and a timer.
 const BOTH: &str = r#"{
@@ -247,8 +245,7 @@ impl<'a> Walk<'a> {
             &step,
             &self.seen,
         );
-        let record = NextWrite::after(&self.record, &after)?;
-        let written = StepWrite::new(next.number, writes(&step.commands), record)?;
+        let written = StepWrite::new(next.number, &step.commands, &self.record, &after)?;
         let stepped = Stepped {
             state: step.state,
             record: after,
@@ -285,8 +282,8 @@ impl<'a> Walk<'a> {
     /// Returns the step that takes the next occurrence made from the record above the run's, to the record above the one that the step gives: each number, and each part's `changed`, one greater.
     pub(super) fn raised_step(&self) -> Option<StepWrite> {
         let (step, stepped) = self.next_step()?;
-        let record = NextWrite::after(&raised(&self.record)?, &raised(&stepped.record)?)?;
-        StepWrite::new(step.taken(), step.writes().to_vec(), record)
+        let (before, after) = (raised(&self.record)?, raised(&stepped.record)?);
+        StepWrite::new(step.taken(), &stepped.commands, &before, &after)
     }
 
     /// Returns the hand-out of the attempt that the step asked for at `node`, at `at`, to `worker` where one takes it, made from the record above the run's: its number, and each part's `changed`, one greater.
@@ -415,20 +412,6 @@ pub(super) enum Ended {
     Attempt,
     /// Its run has ended.
     Run,
-}
-
-/// Returns what a step writes for `commands`: an open attempt for each `run`, a timer for each `set_timer`, and nothing for `finish`, which is the record's write.
-fn writes(commands: &[Command]) -> Vec<Write> {
-    (commands.iter())
-        .filter_map(|command| match command {
-            Command::Run(attempt) => Some(Write::Attempt(Box::new(attempt.clone()))),
-            Command::SetTimer { key, at } => Some(Write::Timer {
-                key: key.clone(),
-                at: *at,
-            }),
-            Command::Finish { key: _, ended: _ } => None,
-        })
-        .collect()
 }
 
 /// Returns a step that takes `taken` in place of the occurrence that `step` takes, with its writes and its record's.
