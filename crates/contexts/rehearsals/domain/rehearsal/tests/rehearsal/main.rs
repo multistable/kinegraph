@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The reader of a scenario against `docs/spec/scenario.md` §1 and §6: what a scenario's file is read as, and what it is refused for, by the page's five items in their order.
+//! The reader of a scenario against `docs/spec/scenario.md` §1 and §6: what a scenario's file is read as, and what it is refused for, by the page's five items in their order; and the rehearsal on the machine with a held clock (scenario §4, §6, §7), with the runners' suite run over it (foundations L13).
 //!
-//! The scenarios that the published schema's tests take are the formats' own values, shared with this crate by their files, so the reader is held to read each of them.
+//! The scenarios that the published schema's tests take are the formats' own values, shared with this crate by their files, so the reader is held to read each of them. The thin workflow and the manifest of `shop.refund` are the runners' suite's, taken from its cases.
 
 extern crate rehearsals as kinegraph_rehearsals;
 extern crate runs as kinegraph_runs;
@@ -41,46 +41,39 @@ mod rehearse {
     mod documents;
     mod expect;
     mod laws;
+    mod steps;
     mod stops;
 }
+/// The runners' suite, run over the rehearsal.
+mod runners;
 
 use kinegraph_rehearsal::{Beside, Fitted, NotRead, fit, read};
 use kinegraph_rehearsals::Unfit;
+use kinegraph_runs::{Settled, Settlement};
 use pointer::Pointer;
 use serde_json::{Value, json};
 
-/// Returns the manifest of the effect `shop.refund`: its configuration requires a text `order_id`; `main` emits an object with a text `refund_id`; it states `shop.busy`, with no `details`, and `shop.refused`, whose `details` hold a text `reason`.
+/// Returns the runners' suite's case named `name`; the tests name only cases that it has.
+#[cfg(test)]
+fn case(name: &str) -> runner::Case {
+    let found = runner::cases().into_iter().find(|case| case.name == name);
+    found.unwrap_or_else(|| panic!("the runners' suite has no case named {name}"))
+}
+
+/// Returns the stand-in's answer that settles an attempt as `settled` does (scenario §2): its output where it succeeded, and its failure as its `error` where it failed, one that the engine made among them, which the rehearsal takes as made by its type.
+#[cfg(test)]
+fn answer(settled: &Settled) -> Value {
+    match settled {
+        Settled::Given(Settlement::Result(output)) => json!({"output": output}),
+        Settled::Given(Settlement::Failure(failure)) => json!({"error": failure}),
+        Settled::Made(made) => json!({"error": made}),
+    }
+}
+
+/// Returns the manifest of the effect `shop.refund`, as the runners' suite's cases have it beside the thin workflow.
 #[cfg(test)]
 fn refund() -> Value {
-    json!({
-        "manifest": 1,
-        "kind": "shop.refund",
-        "version": "1",
-        "shape": "effect",
-        "description": "Refund an order.",
-        "config": {
-            "type": "object",
-            "properties": {"order_id": {"type": "string"}},
-            "required": ["order_id"],
-            "additionalProperties": false
-        },
-        "ports": {"main": {"schema": {
-            "type": "object",
-            "properties": {"refund_id": {"type": "string"}},
-            "required": ["refund_id"]
-        }}},
-        "failures": {
-            "shop.busy": {"description": "The desk is closed."},
-            "shop.refused": {
-                "description": "The desk refused the refund.",
-                "details": {
-                    "type": "object",
-                    "properties": {"reason": {"type": "string"}},
-                    "required": ["reason"]
-                }
-            }
-        }
-    })
+    serde_json::from_str(case("thin_big").manifests[0]).unwrap()
 }
 
 /// Returns the text of the document `returns`: two triggers, `start` and `again`; `start` leads to the effect `refund` of `shop.refund@1`, and `refund` to the transform `after`; `again` leads to the wait `pause`.

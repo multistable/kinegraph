@@ -105,7 +105,7 @@ A rehearsal starts no run for a call, so it shows none of the four ways in which
 
 A `tag` is written as a record writes one (record §2.2), and is the root tag where left out.
 
-The rehearsal gives the machine the occurrence that the call would record: `message`, `answered` or `hold_answered`, or `stop_requested`. The run judges it as it judges any, and the rehearsal's result says what the call would have been answered (§6). So an arrival may be one that the run refuses: a message that does not pass its receive's schema, a second message with one id, an answer to an approval that is not open.
+The rehearsal gives the machine the occurrence that the call would record: `message`, `answered` or `hold_answered`, or `stop_requested`. The run judges it as it judges any, and what the rehearsal gives says what the call would have been answered (§6). So an arrival may be one that the run refuses: a message that does not pass its receive's schema, a second message with one id, an answer to an approval that is not open.
 
 An approval that no arrival answers waits until its window ends, and its node closes on `timed_out`. A message for a process gets its verdict as any does (machine §5.8), and one that is admitted is taken by no turn (§4).
 
@@ -193,8 +193,8 @@ Expectations are read where the rehearsal stopped as `ended` or as `waiting`. Wh
 
 | | Law | Held by |
 |---|---|---|
-| N1 | **The same scenario, the same result.** One scenario, with one document and one lock file, gives one result, whenever and wherever it is rehearsed | the rehearsals' suite, which rehearses each of its scenarios twice and compares the two results in their canonical form |
-| N2 | **A rehearsal stops.** Every rehearsal stops in one of §6's four ways, after no more occurrences than its document's bounds, its stand-ins and its arrivals allow (foundations §2.6) | a suite over generated graphs and scenarios; so far `a_rehearsal_stops_with_no_more_changes_to_its_record_than_its_document_allows`, over generated documents of transforms, switches, waits and effects with their stand-ins, which bounds the changes to a rehearsal's record: an occurrence that changes nothing, such as a timer given twice, is not counted |
+| N1 | **The same scenario, the same rehearsal.** One scenario, with one document and one lock file, gives the same whenever and wherever it is rehearsed | the rehearsals' suite, which rehearses each of its scenarios twice and compares what the two give, in their canonical form; `the_same_scenario_gives_the_same_each_time_it_is_rehearsed` |
+| N2 | **A rehearsal stops.** Every rehearsal stops in one of §6's four ways, after no more occurrences than its document's bounds, its stand-ins and its arrivals allow (foundations §2.6) | a suite over generated graphs and scenarios; so far `a_rehearsal_stops_after_no_more_occurrences_than_its_document_allows`, over generated documents of transforms, switches, waits and effects with their stand-ins, counting each occurrence that the rehearsal gave the machine, one that asks for nothing among them (`a_step_that_asks_for_nothing_is_given_too`) |
 
 L13 of the [foundations](foundations.md) holds a rehearsal to the two other runners: given the occurrences that a rehearsal gave its machine, each of them gives the same observations.
 
