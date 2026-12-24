@@ -22,7 +22,7 @@ pub fn record_handed_out(
     let next = before.number.saturating_add(1);
     let mut after = before.clone();
     let open = &before.run.open;
-    let Some(newest) = (after.firings.iter_mut()).find_map(|firing| {
+    let Some(firing) = (after.firings.iter_mut()).find_map(|firing| {
         let job = job_key(&before.run.run, &firing.node, &firing.tag);
         let waits = firing.newest().is_some_and(|newest| {
             attempt_key(&job, newest.attempt) == *attempt
@@ -37,7 +37,7 @@ pub fn record_handed_out(
     }) else {
         return before.clone();
     };
-    if let Some(newest) = (newest.work.as_mut()).and_then(|work| work.attempts.last_mut()) {
+    if let Some(newest) = firing.newest_mut() {
         newest.handed_out_at = Some(at);
         newest.worker = worker.cloned();
     }

@@ -10,7 +10,7 @@ use machine::{
     Seen, Step, apply, attempt_key, finish_key, judge_start, record_after, record_at_start,
     record_handed_out,
 };
-use runs::record::{Open, Record, RecordWrite, Status, Worker};
+use runs::record::{Firing, Open, Record, RecordWrite, Status, Worker};
 use runs::{
     Attempt, AttemptKey, Command, Ended, Instant, Labels, Occurrence, RunId, TimerKey, TimerName,
 };
@@ -118,7 +118,7 @@ fn asked(step: &Step) -> Attempt {
 fn newest(record: &Record, change: impl FnOnce(&mut runs::record::Attempt)) -> Record {
     let mut changed = record.clone();
     let newest = (changed.firings.iter_mut())
-        .find_map(|firing| firing.work.as_mut()?.attempts.last_mut())
+        .find_map(Firing::newest_mut)
         .unwrap();
     change(newest);
     changed

@@ -32,10 +32,15 @@ pub struct Firing {
 }
 
 impl Firing {
-    /// Returns the newest attempt at the firing's work: the last of its attempts, which stand in the order of their numbers (record §2.3); none where the firing holds no work done outside the machine, or no attempt.
+    /// Returns the newest attempt at the firing's work: the last of its attempts, which [`OutsideWork::attempts`] holds in the order of their numbers; none where the firing holds no work done outside the machine, or no attempt.
     #[must_use]
     pub fn newest(&self) -> Option<&Attempt> {
         self.work.as_ref()?.attempts.last()
+    }
+
+    /// Returns the firing's newest attempt, as [`Firing::newest`] does, to change.
+    pub fn newest_mut(&mut self) -> Option<&mut Attempt> {
+        self.work.as_mut()?.attempts.last_mut()
     }
 }
 

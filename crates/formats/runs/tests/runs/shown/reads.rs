@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a record finds of its own parts: a firing by its node and its tag (record §2.2), and the newest attempt at a firing's work (record §2.3).
+//! What a record finds of its own parts: a firing by its node and its tag (record §2.2), and the newest attempt at a firing's work (record §2.3), to read and to change.
 
 use graphs::Name;
 use kinegraph_runs::Tag;
@@ -38,6 +38,46 @@ fn a_firing_s_newest_attempt_is_its_last() {
     assert_eq!(newest(&running), Some((1, None, false)));
     assert_eq!(newest(&succeeded), Some((2, Some("w2".to_owned()), true)));
     assert_eq!((newest(&pending), newest(&no_attempt)), (None, None));
+}
+
+/// A firing's newest attempt, to change, is its last too: a change to it leaves every other attempt as it was, and a firing with no work done outside the machine, or with no attempt, has none to change.
+///
+/// Scenario: `refund` succeeded after a first attempt that failed and a second that ended has its newest attempt's worker changed to `w3`; the newest attempt, to change, is asked of `pause` pending with no work and of `refund` with work and no attempt.
+///
+/// Expected behavior:
+/// - the second attempt names `w3`, and the first is as it was;
+/// - the pending firing and the firing with no attempt have none.
+#[test]
+fn a_firing_s_newest_attempt_to_change_is_its_last() {
+    let [mut pending, running, succeeded, ..] = values::firings();
+    let mut no_attempt = Firing {
+        work: (running.work.clone()).map(|work| OutsideWork {
+            attempts: Vec::new(),
+            ..work
+        }),
+        ..running.clone()
+    };
+    let mut changed = succeeded.clone();
+    let newest = changed.newest_mut().unwrap();
+    (newest.worker.as_mut()).unwrap().name = "w3".to_owned();
+    let attempts = |firing: &Firing| (firing.work.clone()).unwrap().attempts;
+    let workers = |firing: &Firing| {
+        (attempts(firing).into_iter())
+            .map(|attempt| {
+                (
+                    attempt.attempt.get(),
+                    attempt.worker.map(|worker| worker.name),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(attempts(&changed)[0], attempts(&succeeded)[0]);
+    assert_eq!(
+        workers(&changed),
+        [(1, Some("w1".to_owned())), (2, Some("w3".to_owned()))]
+    );
+    assert!(pending.newest_mut().is_none() && no_attempt.newest_mut().is_none());
 }
 
 /// A record finds a firing by its node and its tag together: neither alone names it.
