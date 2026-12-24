@@ -21,7 +21,7 @@ pub(super) fn held(scenario: &Scenario, graph: &Graph) -> Result<Result<Name, Ve
         Err(NoTrigger::NotOfTheGraph) => Err(Unfit::UnknownTrigger {
             at: Pointer::root().key("trigger"),
         }),
-        Err(NoTrigger::NoneOfSeveral) => Err(Unfit::NoTrigger {
+        Err(NoTrigger::NoneOfSeveral) => Err(Unfit::TriggerNotNamed {
             at: Pointer::root(),
         }),
     };
