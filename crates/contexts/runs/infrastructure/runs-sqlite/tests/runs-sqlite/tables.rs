@@ -59,7 +59,7 @@ fn every_name_that_runs_move_makes_is_runs_own() {
 
 /// Each table refuses what the crate's head lists, a record's number or a part's `changed` outside 1 to 2⁶³ − 1 among it, and admits a key that begins with U+0000, and a NULL in the two columns that hold one.
 ///
-/// Scenario: in a database with runs' tables and the run `a` kept, a row is written for each: a run numbered 0, one numbered 2⁶³, one whose number is a text, one marked ended 2; a run whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; an empty key; a key, a `started`, a part, an occurrence, a progress, an attempt and a timer of the run `b`, which is not kept; a part changed at 0, and one changed at 2⁶³; an occurrence numbered 1; a progress that took less than none, that gave none, and that took more than it gave; an attempt marked ended 2; an attempt's ready instant, and a timer's instant, as the format writes it and not as a statement compares it, of 30 characters with one of two bytes, and of 30 bytes before a NUL and text after it; and a blob in a text column of each table. A key that begins with U+0000 is written too, which is no empty key. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
+/// Scenario: in a database with runs' tables and the run `a` kept, a row is written for each: a run numbered 0, one numbered 2⁶³, one whose number is a text, one marked ended 2; a run whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; an empty key; a key, a `started`, a part, an occurrence, a progress, an attempt and a timer of the run `b`, which is not kept; a part changed at 0, and one changed at 2⁶³; an occurrence numbered 1; a progress that took less than none, that gave none, and that took more than it gave; an attempt marked ended 2; an attempt's ready instant, and a timer's instant, as the format writes it and not as a statement compares it, of 30 characters with one of two bytes, of 30 bytes with one character of two, and of 30 bytes before a NUL and text after it; and a blob in a text column of each table. A key that begins with U+0000 is written too, which is no empty key. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
 ///
 /// Expected behavior:
 /// - each is refused as a broken constraint, but for the key that begins with U+0000, which is kept, and for a NULL in an attempt's `handed_out_at` or its `attempt`, which is kept.
@@ -165,11 +165,13 @@ fn not_admitted() -> Vec<String> {
         "UPDATE runs_attempts SET ended = 2".to_owned(),
         "UPDATE runs_attempts SET ready_at = '2026-12-23T12:00:00Z'".to_owned(),
         "UPDATE runs_attempts SET ready_at = '2026-12-23T12:00:00.00000000éZ'".to_owned(),
+        "UPDATE runs_attempts SET ready_at = '2026-12-23T12:00:00.0000000éZ'".to_owned(),
         format!("UPDATE runs_attempts SET ready_at = '{COMPARED}' || char(0) || 'x'"),
         "UPDATE runs_attempts SET kind = x'706179'".to_owned(),
         format!("INSERT INTO runs_timers VALUES ('shop', 'b', 't', '{COMPARED}')"),
         "UPDATE runs_timers SET at = '2026-12-23T12:00:00Z'".to_owned(),
         "UPDATE runs_timers SET at = '2026-12-23T12:00:00.00000000éZ'".to_owned(),
+        "UPDATE runs_timers SET at = '2026-12-23T12:00:00.0000000éZ'".to_owned(),
         format!("UPDATE runs_timers SET at = '{COMPARED}' || char(0) || 'x'"),
         "UPDATE runs_timers SET key = x'74'".to_owned(),
     ]
