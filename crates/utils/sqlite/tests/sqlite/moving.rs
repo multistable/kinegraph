@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use kinegraph_sqlite::{Connection, Fault, Moved, forward, make, memory, open, version};
 
+use crate::damaging::damaged_past_its_first_page;
 use crate::files::{PATIENT, folder};
 use crate::journals::tables;
 
@@ -82,6 +83,30 @@ fn a_move_that_fails_is_made_not_at_all() {
     );
     assert_eq!(version(&kept), Ok(1));
     assert_eq!(tables(&kept), ["one"]);
+}
+
+/// A move that meets a damaged page is a file that is no database, as outside a move, and not a move that the database refused.
+///
+/// Scenario: a database in a file is moved by the first move, which makes the table `one`, and closed; its pages past its first are damaged; then it is opened and moved by a second move that reads `one`.
+///
+/// Expected behavior:
+/// - the move is `NotADatabase`, and not `Unmoved`;
+/// - the version stays 1.
+#[test]
+fn a_move_over_a_damaged_page_is_not_a_database() {
+    let path = folder("moving-damaged").join("kept.db");
+    {
+        let mut kept = make(&path, PATIENT).unwrap();
+        forward(&mut kept, &MOVES[..1]).unwrap();
+    }
+    damaged_past_its_first_page(&path);
+    let mut kept = open(&path, PATIENT).unwrap();
+    let reading = [MOVES[0], "CREATE TABLE copied AS SELECT a FROM one"];
+
+    let moved = forward(&mut kept, &reading);
+
+    assert_eq!(moved, Err(Fault::NotADatabase));
+    assert_eq!(version(&kept), Ok(1));
 }
 
 /// A move that meets a full database is the failure that it meets, as outside a move, and not a move that the database refused: it is made not at all, and is made once there is room.

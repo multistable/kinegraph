@@ -3,6 +3,8 @@
 
 use rusqlite::{Error, ErrorCode};
 
+use crate::fault::broken;
+
 /// SQLite's own code of an error that no other code names, `SQLITE_ERROR` with no extended code: the code with which SQLite refuses a statement that names a table or a column that is not there, whether it meets it as the statement is made or as it is made again at a step.
 const NO_SUCH: i32 = 1;
 
@@ -25,10 +27,7 @@ pub fn unreadable(error: &Error) -> bool {
         None
     };
     let held = said.is_some_and(|said| {
-        matches!(
-            said.code,
-            ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase
-        ) || (said.code == ErrorCode::Unknown && said.extended_code == NO_SUCH)
+        broken(said.code) || (said.code == ErrorCode::Unknown && said.extended_code == NO_SUCH)
     });
     value || held
 }
