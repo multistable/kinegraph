@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What releases' use cases answer each call's body, over the port's adapter in memory: a space's workflows in pages, and one revision as it was kept (API §5, §7.2).
+//! What releases' use cases answer each call's body, over the port's adapter in memory: a deployment kept as its space's next, a space's workflows in pages, and one revision as it was kept (deployments §5; API §5, §7.2).
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;

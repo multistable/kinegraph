@@ -24,7 +24,7 @@ pub enum NotDeployed {
 
 /// Keeps in `space` the deployment that `body` states, as `kept`'s next one, and returns its number and the changes that it made: each workflow stated by a document or by a revision's digest, judged with the manifests given against what is live (deployments §3), and each revision that it makes live kept with the texts that state it.
 ///
-/// A document and a manifest, given as JSON objects, are written as text and read by the check's parse, as a file is; a revision made live from a document is kept as that text and the texts of the manifests of the kinds that it names, and one stated by its digest as the texts that were kept under it. Where another deployment was kept in the space since what is live was read, the deployment is judged again against the space as that one left it (deployments §1).
+/// A document and a manifest, given as JSON objects, are written as text and read by the check's parse, as a file is; a revision made live from a document is kept as that text and the texts of the manifests of the kinds that it names, and one stated by its digest as the texts that were kept under it. Where another deployment was kept in the space since what is live was read, the deployment is judged again against the space as that one left it (deployments §5).
 ///
 /// # Errors
 ///

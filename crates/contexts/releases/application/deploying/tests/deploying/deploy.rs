@@ -370,7 +370,7 @@ fn a_digest_that_names_no_revision_of_its_workflow_is_digest_unknown() {
 /// Scenario: in an empty `shop`, a deployment states `orders` that gives 2; between its reading of what is live and its keep, another deployment makes `orders` that gives 9 live.
 ///
 /// Expected behavior:
-/// - it is numbered 2, and changes `orders` from the revision that gives 9 to the one that gives 2, as judged against the space that the other left;
+/// - it is numbered 2, and changes `orders`, where it would add it to the empty space, to the revision that gives 2;
 /// - `orders`' live revision is the one that gives 2.
 #[test]
 fn a_deployment_that_another_was_kept_before_is_judged_again() {
