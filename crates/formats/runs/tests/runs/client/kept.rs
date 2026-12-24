@@ -4,7 +4,7 @@
 use std::num::NonZeroU64;
 
 use kinegraph_runs::record::{PartKind, PartText};
-use kinegraph_runs::{NotWritten, ReadReply};
+use kinegraph_runs::{ReadReply, Unwritten};
 
 /// Returns the number `number`.
 fn number(number: u64) -> NonZeroU64 {
@@ -82,7 +82,7 @@ fn a_text_that_is_not_one_json_object_is_refused() {
     for kind in [PartKind::RUN, PartKind::FIRINGS] {
         assert_eq!(
             texts.map(|text| answer(&kind, text)),
-            [const { Err(NotWritten) }; 8],
+            [const { Err(Unwritten) }; 8],
             "{kind:?}"
         );
     }
@@ -99,6 +99,6 @@ fn a_text_that_is_not_one_json_object_is_refused() {
             answer(&PartKind::RUN, &nested(nesting::DEEPEST)),
             answer(&PartKind::FIRINGS, &nested(nesting::DEEPEST - 1)),
         ],
-        [Err(NotWritten), Err(NotWritten)]
+        [Err(Unwritten), Err(Unwritten)]
     );
 }

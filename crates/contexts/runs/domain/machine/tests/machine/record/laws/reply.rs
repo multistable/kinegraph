@@ -6,7 +6,7 @@ use std::num::NonZeroU64;
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
 use runs::record::{PartText, Record, RecordWrite};
-use runs::{ReadReply, Unwritten};
+use runs::{NotYetWritten, ReadReply};
 
 use super::writes::writes;
 use crate::laws::cases::cases;
@@ -25,11 +25,11 @@ fn typed(record: &Record, after: Option<NonZeroU64>) -> String {
             .filter(|token| changed(token.changed))
             .cloned()
             .collect(),
-        messages: Unwritten,
-        receipts: Unwritten,
-        asked_jobs: Unwritten,
-        asked_approvals: Unwritten,
-        turn_summaries: Unwritten,
+        messages: NotYetWritten,
+        receipts: NotYetWritten,
+        asked_jobs: NotYetWritten,
+        asked_approvals: NotYetWritten,
+        turn_summaries: NotYetWritten,
     };
     serde_json::to_string(&reply).unwrap_or_default()
 }
