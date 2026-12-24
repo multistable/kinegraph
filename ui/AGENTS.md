@@ -19,7 +19,7 @@
 - **The handbook shows every part of the kit, in both themes;** a heading of `page/parts.json` that it does not show yet stands in its list of what is owed. Held by the test "the handbook shows every part of the kit, but the headings owed" in `ui/packages/kit/tests/handbook/handbook.test.tsx`.
 - **The canvas's stylesheet, `canvas/kit/kinegraph.css`, is the one signed off, byte for byte:** it is written from four sources, `tokens.json`, `components/kit.css`, the faces in `fonts/` and their licences, and `kit.css` is copied into it as it stands, so it is laid out by hand and Prettier leaves it. Held by the test "the generated sheet is the signed-off one, byte for byte" in `ui/tools/tests/files.test.ts`.
 - **A design rule is written once, in its leaf, under an ID of its own, with its reason and what holds it,** and `design-rules.md`, written from the leaves, is its index. Held by the test "every leaf is whole" in `ui/tools/tests/files.test.ts`; the check `design-system` keeps the index current, naming `ui/design-system/design-rules.md` stale until it is written again from the leaves; that it is written once, a reader.
-- **A canvas under `ui/design-system/canvases/` is kept as it was signed off, with its sign-off record beside it,** and no screen is built before its canvas is signed off. Held by a reader.
+- **A canvas under `ui/design-system/canvases/` is kept as its sign-off record says, which stands beside it and holds what was signed off and what was changed since on the maintainer's word,** and no screen is built before its canvas is signed off. Held by a reader.
 - **Change this file in the change that adds a package to the workspace, or a word to its language.**
 
 ## Map

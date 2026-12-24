@@ -2049,7 +2049,7 @@
       "properties": {
         "argument": {
           "type": "string",
-          "description": "The argument's name, or the option's."
+          "description": "The argument's name, or the option's; or, for a word that the leaf takes no argument for, that word as it was given, cut as command line §10 item 3 says."
         },
         "expected": {
           "type": "string",
