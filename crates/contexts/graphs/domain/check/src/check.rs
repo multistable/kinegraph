@@ -8,12 +8,11 @@ use graphs::bounds::MOST_LABEL_CHARACTERS;
 use graphs::{
     Finding, Join, KindAndVersion, KindName, KindVersion, Name, OnError, Rule, WorkflowName,
 };
-use number::{Whole, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
 use crate::digest::digest;
-use crate::findings::{Findings, Object, Refused};
+use crate::findings::{Findings, Format, Object, Refused};
 use crate::forms::{self, grouped, guard, optional, reads};
 use crate::graph::{Edge, Graph, Guard, Node, Shape};
 use crate::kinds::{Carried, Checked, Core, Judged, Ports, carried};
@@ -142,18 +141,7 @@ fn document(findings: &mut Findings, value: &Value, lock_file: &LockFile) -> Opt
     let document = findings
         .object(&at, value, Object::Document, &DOCUMENT)
         .ok()?;
-    let version = findings
-        .required(&at, document, Object::Document, "kinegraph")
-        .ok()
-        .map(|version| version.as_number().and_then(whole_number));
-    if version.is_some_and(|version| version != Some(Whole::Unsigned(1))) {
-        let message = "This format is at version 1, and the document states another.";
-        findings.add(
-            at.key("kinegraph"),
-            Rule::WrongFormatVersion,
-            message.to_owned(),
-        );
-    }
+    findings.version(&at, document, Format::Document);
     let name = findings
         .required(&at, document, Object::Document, "name")
         .ok();
