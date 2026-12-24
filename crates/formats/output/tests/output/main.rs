@@ -59,9 +59,10 @@ mod numbers {
 }
 mod pages;
 mod problem_reads;
-/// Every file of a protocol, against what a reader of a later build reads past.
+/// Every file of a protocol, against what a reader of a later build reads past, and the worker's bodies, against what their readers take.
 #[cfg(test)]
 mod protocols {
+    mod bodies;
     mod read_past;
 }
 #[cfg(test)]

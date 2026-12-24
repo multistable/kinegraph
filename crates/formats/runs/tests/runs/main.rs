@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs against its pages: what the worker's calls, a failure and a violation write, a request's wait, how many jobs a `take` asks for, a run's labels and a start's key as a server reads them, what a client's `start` and `read` write and how a server reads their bodies, `read`'s reply as a server writes it from the texts that its store keeps, a failure that the engine made, a firing's phases, a run's statuses, the edition, and the occurrences, the commands, the instants and the state that are read back as they are written, what the calls' schema states of their keys, ids, tags and instants, what a run's record and a start's refusal write, a firing and its newest attempt as a record finds them, and a record's parts as a store keeps them, their order, and a record read back from them.
+//! The published language of runs against its pages: what the worker's calls, a failure and a violation write, how the worker's bodies are read, a request's wait, how many jobs a `take` asks for, a run's labels and a start's key as a server reads them, what a client's `start` and `read` write and how a server reads their bodies, `read`'s reply as a server writes it from the texts that its store keeps, a failure that the engine made, a firing's phases, a run's statuses, the edition, and the occurrences, the commands, the instants and the state that are read back as they are written, what the calls' schema states of their keys, ids, tags and instants, what a run's record and a start's refusal write, a firing and its newest attempt as a record finds them, and a record's parts as a store keeps them, their order, and a record read back from them.
 
 /// What a client asks of runs: the members of its bodies, labels and a key, as a server reads them, the calls `start` and `read`, and `read`'s reply written from kept texts.
 mod client {
@@ -36,9 +36,10 @@ mod shown {
 }
 mod states;
 mod statuses;
-/// What a worker asks of runs and what its calls write: how many jobs a `take` asks for and how long it waits, as a server reads them, the values of every call, and what each call writes.
+/// What a worker asks of runs and what its calls write: how many jobs a `take` asks for and how long it waits, as a server reads them, how each of its bodies is read, the values of every call, and what each call writes.
 mod worker {
     mod jobs;
+    mod read;
     #[cfg(test)]
     pub(crate) mod values;
     mod waits;

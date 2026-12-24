@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The calls of runs that this build states: the worker's three, `take`, `beat` and `settle`, and two that a client makes, `start` and `read` (API §7.1). Of each, the body, and what the engine answers; and three members that bodies hold, a request's [`WaitSeconds`], which `take` and `read` take, how many jobs `take` asks for, [`MaxJobs`], and a run's [`Labels`], which `start` carries.
 //!
-//! A worker's body names the protocol's version and holds no member that its call does not take, as the server refuses such a member. Each reply may hold members that a worker does not know, and the worker reads past them (API §9); so each reply is read, as a worker reads it, past such a member, and a verdict that its type does not have is refused. A worker's body is not read here; a client's is read as a server reads it, and its reply is written. The calls are written so over HTTP; the Temporal runner hands the same attempt over and takes the same result or failure back by its own means (worker §5).
+//! A worker's body names the protocol's version and holds no member that its call does not take. It is read as the call's schema takes it, by its reader alone: from an object alone, each member in the form that the schema states it in, and refused where it holds a member more at any object that the schema closes, a failure's among them. Each reply may hold members that a worker does not know, and the worker reads past them (API §9); so each reply is read, as a worker reads it, past such a member, and a verdict that its type does not have is refused. A client's body is read as a server reads it, and its reply is written. The calls are written so over HTTP; the Temporal runner hands the same attempt over and takes the same result or failure back by its own means (worker §5).
 
 mod beat;
 mod job;
@@ -13,8 +13,12 @@ mod start;
 mod take;
 mod wait;
 
-use serde::Deserializer;
-use serde::de::DeserializeOwned;
+use std::fmt;
+use std::marker::PhantomData;
+
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{DeserializeOwned, MapAccess, Visitor};
+use serde::{Deserialize, Deserializer};
 
 pub use beat::{Beat, BeatReply, BeatVerdict};
 pub use job::{Job, SecretRead, Work};
@@ -32,4 +36,31 @@ fn present_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(
     deserializer: D,
 ) -> Result<Option<T>, D::Error> {
     number::read_whole(deserializer).map(Some)
+}
+
+/// Reads a `T` of a worker's body from a JSON object alone: a reader that serde derives takes the list of an object's members in their order too, which the body's schema does not take. A key that the object names twice is refused as `T`'s own reader refuses it.
+fn object<'de, D: Deserializer<'de>, T: Deserialize<'de>>(deserializer: D) -> Result<T, D::Error> {
+    deserializer.deserialize_map(Object(PhantomData))
+}
+
+/// Reads a member of a worker's body that is there as its value, as [`present`](crate::present) does, from a JSON object alone, as [`object`] does.
+fn present_object<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    object(deserializer).map(Some)
+}
+
+/// What reads a `T` from a JSON object alone.
+struct Object<T>(PhantomData<T>);
+
+impl<'de, T: Deserialize<'de>> Visitor<'de> for Object<T> {
+    type Value = T;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("an object")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<T, A::Error> {
+        T::deserialize(MapAccessDeserializer::new(map))
+    }
 }

@@ -3,15 +3,16 @@
 
 use std::borrow::Cow;
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::{Error as _, Unexpected};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use graphs::One;
+use graphs::{ErrorType, One};
 
-use crate::{Failure, JobKey, Violation};
+use crate::{Error, Failure, JobKey, Violation};
 
 /// The body of `settle`.
 #[derive(Clone, Debug, PartialEq)]
@@ -84,6 +85,85 @@ struct SettleFailure<'a> {
     attempt: NonZeroU32,
     /// Why the work did not succeed.
     failure: &'a Failure,
+}
+
+/// The body of `settle`, as it is written, before one of a result and a failure is taken from it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReadSettle {
+    protocol: One,
+    key: JobKey,
+    #[serde(deserialize_with = "number::read_whole")]
+    attempt: NonZeroU32,
+    #[serde(default, deserialize_with = "crate::present")]
+    result: Option<Value>,
+    #[serde(default, deserialize_with = "super::present_object")]
+    failure: Option<ReadFailure>,
+}
+
+/// A failure as the body of `settle` holds it: with no member that its schema does not state, where a [`Failure`] read alone reads past one. Its error type is read as [`ErrorType::written`] takes it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReadFailure {
+    #[serde(rename = "type", deserialize_with = "error_type")]
+    error_type: ErrorType,
+    message: String,
+    #[serde(default, deserialize_with = "crate::present")]
+    details: Option<Map<String, Value>>,
+    retryable: bool,
+    #[serde(default, deserialize_with = "crate::failure::from_seconds")]
+    retry_after_seconds: Option<Duration>,
+}
+
+/// Reads an error type through [`ErrorType::written`], so a text that it does not take is refused.
+fn error_type<'de, D: Deserializer<'de>>(deserializer: D) -> Result<ErrorType, D::Error> {
+    let text = Cow::<str>::deserialize(deserializer)?;
+    ErrorType::written(&text).ok_or_else(|| D::Error::custom("not an error type"))
+}
+
+impl From<ReadFailure> for Failure {
+    fn from(read: ReadFailure) -> Self {
+        let ReadFailure {
+            error_type,
+            message,
+            details,
+            retryable,
+            retry_after_seconds,
+        } = read;
+        Self {
+            error: Error {
+                error_type,
+                message,
+                details,
+            },
+            retryable,
+            retry_after_seconds,
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Settle {
+    /// Reads a body from an object alone, through the form that it is written in: with each member that the call takes in the form that its schema states and no other member, the failure's own among them. It refuses one that holds both a result and a failure, or neither.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let ReadSettle {
+            protocol: One,
+            key,
+            attempt,
+            result,
+            failure,
+        } = super::object(deserializer)?;
+        let settlement = match (result, failure) {
+            (Some(result), None) => Settlement::Result(result),
+            (None, Some(failure)) => Settlement::Failure(failure.into()),
+            (Some(_), Some(_)) => return Err(D::Error::custom("both a result and a failure")),
+            (None, None) => return Err(D::Error::custom("neither a result nor a failure")),
+        };
+        Ok(Self {
+            key,
+            attempt,
+            settlement,
+        })
+    }
 }
 
 /// What `settle` answers: a verdict, and the violation beside `violated` alone.
