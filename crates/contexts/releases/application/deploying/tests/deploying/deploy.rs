@@ -103,7 +103,7 @@ fn live(adapter: &impl KeptDeployments) -> LiveKept {
 ///
 /// Expected behavior:
 /// - it is numbered 1, and adds `orders` and then `refunds`, each with the digest of deployments §1 of what states it;
-/// - the text live for `refunds` is the text written of the object stated, `1.0` and all, and not one written again from what the check's parse read;
+/// - the text live for each workflow is the text written of the object stated, `refunds`' with `1.0` and all, and not one written again from what the check's parse read;
 /// - `refunds`' revision is answered as its document and its manifest, each as the check's parse reads its text, which reads `1.0` as the whole number 1.
 #[test]
 fn a_first_deployment_adds_each_workflow_and_is_numbered_1() {
@@ -125,14 +125,22 @@ fn a_first_deployment_adds_each_workflow_and_is_numbered_1() {
             ],
         })
     );
-    let kept_refunds = (live(&adapter).revisions.into_iter())
-        .find(|kept| kept.workflow.as_str() == "refunds")
-        .map(|kept| kept.document);
+    let texts: Vec<(String, String)> = (live(&adapter).revisions.into_iter())
+        .map(|kept| (kept.workflow.as_str().to_owned(), kept.document))
+        .collect();
+    let written = |value: &Value| serde_json::to_string(&object(value.clone())).unwrap();
     assert_eq!(
-        kept_refunds,
-        Some(serde_json::to_string(&object(refunds.clone())).unwrap())
+        texts,
+        vec![
+            ("orders".to_owned(), written(&orders)),
+            ("refunds".to_owned(), written(&refunds)),
+        ]
     );
-    assert!(kept_refunds.unwrap().contains(r#""value":1.0"#));
+    assert!(
+        texts
+            .iter()
+            .any(|(_, text)| text.contains(r#""value":1.0"#))
+    );
     let asked = RevisionBody {
         workflow: WorkflowName::written("refunds").unwrap(),
         revision: refunds_revision,
