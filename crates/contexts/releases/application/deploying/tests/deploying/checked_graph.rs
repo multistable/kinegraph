@@ -115,11 +115,10 @@ fn a_revision_that_the_check_refuses_is_refused_with_its_findings() {
             {"id": "mail", "kind": "shop.mail@2"}
         ],
         "edges": [{"from": "start", "to": "pay"}, {"from": "pay", "to": "mail"}]
-    })
-    .to_string();
-    let revision = kept("refunds", &document, &[&refused.to_string()]);
+    });
+    let revision = kept("refunds", &document.to_string(), &[&refused.to_string()]);
     deploy(&adapter, &shop(), std::slice::from_ref(&revision));
-    let findings = check(&parse(&document, None).unwrap(), &LockFile::empty()).unwrap_err();
+    let findings = checked(&document, &[]).unwrap_err();
 
     assert_eq!(findings.len(), 2, "{findings:?}");
     assert_eq!(
