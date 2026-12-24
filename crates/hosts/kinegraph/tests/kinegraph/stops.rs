@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a server that the built program runs writes while it serves, and how it stops: at once on Ctrl-C, and after a drain on `SIGTERM`, writing `end` either way (command line §1).
+//! What a server that the built program runs writes while it serves, and how it stops: at once on Ctrl-C, and after a drain on `SIGTERM`, writing `end` either way; and that what it serves never waits on its standard output (command line §1).
 
 use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use crate::running::{PATIENCE, Running, call, opened, within};
@@ -12,7 +14,7 @@ const END: &str = r#"{"event":"end","ok":true,"next_actions":[]}"#;
 
 /// A server says that it is there after 15 seconds in which it wrote nothing else.
 ///
-/// Scenario: a server is started, and its standard output is read after `ready`, while no one calls it; then it is sent `SIGINT`.
+/// Scenario: a server is started, and its standard output is read after `ready`, while no one calls it; then it is sent `SIGINT`. This is the one test that the program writes its `heartbeat`, and it waits for it in real time; the period itself is held on a stopped clock, in the program's own tests of `serve`.
 ///
 /// Expected behavior:
 /// - nothing is written in the 14 seconds after `ready`;
@@ -92,4 +94,69 @@ fn a_terminated_server_fails_readiness_and_serves_on_before_it_ends() {
     assert!(answer.starts_with("HTTP/1.1 200 "), "{answer}");
     assert_eq!(ended.and_then(|status| status.code()), Some(0));
     assert_eq!(running.rest().0.last().map(String::as_str), Some(END));
+}
+
+/// A server whose standard output is full still serves, and ends on `SIGTERM` within its time to stop: no event that it writes waits there.
+///
+/// Scenario: a server is started with its standard output on a pipe that the test reads up to `ready`, then fills from a thread of its own until the pipe takes no more, and reads no more; `/livez` is asked; then the server is sent `SIGTERM`.
+///
+/// Expected behavior:
+/// - `/livez` is answered 200 while the pipe is full;
+/// - the program ends with 0 within 16 seconds: its 5 of serving on, at most 10 of drain, and the 1 that it waits for `end` at most;
+/// - it says nothing on standard error.
+#[test]
+fn a_server_whose_output_is_full_serves_and_ends() {
+    let (mut running, address, _reader, mut filler) = Running::held();
+    let written = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&written);
+    std::thread::spawn(move || {
+        while filler.write_all(b"x").is_ok() {
+            counted.fetch_add(1, Ordering::Relaxed);
+        }
+    });
+    let mut last = 0;
+    let full = within(PATIENCE, || {
+        let now = written.load(Ordering::Relaxed);
+        let still = now > 0 && now == last;
+        last = now;
+        still
+    });
+
+    let livez = call(address, "GET", "/livez", b"").status;
+    running.signal("TERM");
+    let ended = running.ended(Duration::from_secs(16));
+
+    assert!(full, "the pipe was still taking bytes");
+    assert_eq!(livez, 200);
+    assert_eq!(ended.and_then(|status| status.code()), Some(0));
+    assert_eq!(running.rest().1, "");
+}
+
+/// Once its standard output's reader has gone, a server says so once on standard error, writes no event more, and still ends well.
+///
+/// Scenario: a server is started with its standard output on a pipe that the test reads up to `ready` and then closes; `/livez` is asked; then the server is sent `SIGINT`, so that it tries to write `end`.
+///
+/// Expected behavior:
+/// - `/livez` is answered 200;
+/// - the program ends with 0;
+/// - standard error is one line, which says that standard output refused an event and that no event is written after it.
+#[test]
+fn a_server_whose_reader_has_gone_says_so_once_and_ends() {
+    let (mut running, address, reader, filler) = Running::held();
+    drop((reader, filler));
+
+    let livez = call(address, "GET", "/livez", b"").status;
+    running.signal("INT");
+    let ended = running.ended(PATIENCE);
+
+    let said = running.rest().1;
+    assert_eq!(livez, 200);
+    assert_eq!(ended.and_then(|status| status.code()), Some(0));
+    assert_eq!(said.lines().count(), 1, "{said}");
+    assert!(
+        said.starts_with(
+            "kinegraph: standard output refused an event, and no event is written after it: "
+        ),
+        "{said}"
+    );
 }

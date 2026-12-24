@@ -8,7 +8,7 @@
 //! The two steps and the race of the signals are those of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
 use std::fmt;
-use std::future::{Future as _, poll_fn};
+use std::future::{Future, poll_fn};
 use std::io::{self, ErrorKind};
 use std::net::SocketAddr;
 use std::pin::pin;
@@ -173,7 +173,7 @@ impl Listening {
     }
 
     /// Serves until `SIGINT` or `SIGTERM`, calling `beat` after each [`HEARTBEAT`] in which it did not, and returns once it holds no connection.
-    pub(crate) fn serve(self, mut beat: impl FnMut()) {
+    pub(crate) fn serve(self, beat: impl FnMut()) {
         let (mut interrupt, mut terminate) = self.signals;
         let stop = poll_fn(|context| {
             if interrupt.poll_recv(context).is_ready() {
@@ -185,38 +185,66 @@ impl Listening {
             }
         });
         let routes = Arc::new(self.routes);
-        let mut served = pin!(listen::run(
-            self.listener,
-            routes,
-            BOUNDS,
-            self.phases,
-            stop
-        ));
-        self.runtime.block_on(async {
-            let mut beats = interval_at(Instant::now() + HEARTBEAT, HEARTBEAT);
-            beats.set_missed_tick_behavior(MissedTickBehavior::Delay);
-            poll_fn(|context| {
-                if served.as_mut().poll(context).is_ready() {
-                    return Poll::Ready(());
-                }
-                while beats.poll_tick(context).is_ready() {
-                    beat();
-                }
-                Poll::Pending
-            })
-            .await;
-        });
+        let served = listen::run(self.listener, routes, BOUNDS, self.phases, stop);
+        self.runtime.block_on(beating(served, HEARTBEAT, beat));
     }
+}
+
+/// Awaits `served`, calling `beat` after each `period` in which it did not, and none once `served` has ended.
+async fn beating(served: impl Future<Output = ()>, period: Duration, mut beat: impl FnMut()) {
+    let mut served = pin!(served);
+    let mut beats = interval_at(Instant::now() + period, period);
+    beats.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    poll_fn(|context| {
+        if served.as_mut().poll(context).is_ready() {
+            return Poll::Ready(());
+        }
+        while beats.poll_tick(context).is_ready() {
+            beat();
+        }
+        Poll::Pending
+    })
+    .await;
 }
 
 #[cfg(test)]
 mod tests {
     use std::io::{self, ErrorKind};
     use std::net::{Ipv4Addr, SocketAddr};
+    use std::time::Duration;
 
     use output::{ListenRefused, ListenWhy, ProgramRefusal};
+    use tokio::time::{Instant, sleep};
 
-    use super::{Failed, Unserved, unlistened};
+    use super::{Failed, HEARTBEAT, Unserved, beating, unlistened};
+
+    /// A server beats after each 15 seconds in which it did not, and not once what it serves has ended (command line §1).
+    ///
+    /// Scenario: on a stopped clock, what is served ends after 40 seconds, and the server beats with its period.
+    ///
+    /// Expected behavior:
+    /// - it beats twice, after 15 seconds and after 30, and not before 15;
+    /// - it returns after 40 seconds, and beats no more.
+    #[test]
+    fn a_server_beats_after_each_15_seconds_until_what_it_serves_ends() {
+        let stopped = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()
+            .unwrap();
+
+        let (beats, ended) = stopped.block_on(async {
+            let started = Instant::now();
+            let mut beats = Vec::new();
+            let served = sleep(Duration::from_secs(40));
+            beating(served, HEARTBEAT, || beats.push(started.elapsed())).await;
+            (beats, started.elapsed())
+        });
+
+        let seconds = Duration::from_secs;
+        assert_eq!(beats, [seconds(15), seconds(30)]);
+        assert_eq!(ended, seconds(40));
+    }
 
     /// Each cause that the command line names of an address that a server cannot listen on is `listen_refused` with its word, and any other is the system's refusal (command line §5).
     ///
