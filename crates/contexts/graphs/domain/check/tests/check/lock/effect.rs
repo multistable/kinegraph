@@ -18,7 +18,7 @@ use crate::document::{changed, found};
 /// Expected behavior:
 /// - each is refused with its one finding, at the field, or at the manifest where a field is
 ///   left out;
-/// - `manifest` written `1.0` is taken, since a number is compared as a double.
+/// - `manifest` written `1.0` is taken, since `1` and `1.0` are the same value (types §2.6).
 #[test]
 fn an_effect_s_manifest_takes_its_fields_and_states_the_required_ones() {
     let message = "The manifest of an effect takes no field \"x\".";
@@ -281,14 +281,16 @@ fn a_failure_is_named_by_an_error_type_of_the_kind_s_namespace() {
 /// `timeout_seconds` is a whole number of seconds of 1 or more, each count at most the most that
 /// 32 bits hold, as the format's.
 ///
-/// Scenario: in turn, `retry` holds a field `x`; `attempts` is 0, 1.5 or 4,294,967,296;
+/// Scenario: in turn, `retry` holds a field `x`; `attempts` is -1, 0, 1.5, 4,294,967,296,
+/// 4,294,967,297, 2^64 or `1e30`, the last two past 64 bits;
 /// `first_seconds` is -1; `factor` is 0.5; `hold_seconds` is 59, 2,592,001 or 60.5; `exhausted`
 /// is `stop`; `non_retryable_error_types` is a text, or a list that holds a number; and
 /// `timeout_seconds` is 0, 1.5 or 4,294,967,296. In a lock file that is taken, `retry` holds all
 /// six fields at their bounds, and `timeout_seconds` is 1.
 ///
 /// Expected behavior:
-/// - each is refused with one finding, at the field;
+/// - each is refused with one finding, at the field: `attempts` past 64 bits as outside its
+///   bounds, since a number of no fraction is an integer however large (types §2.6);
 /// - the six fields at their bounds, and an error type among `non_retryable_error_types`, are
 ///   taken.
 #[test]
@@ -307,7 +309,11 @@ fn retry_and_timeout_seconds_hold_their_forms() {
     let wrong = [
         ("attempts", json!(0), out, count),
         ("attempts", json!(1.5), form, count),
+        ("attempts", json!(-1), out, count),
         ("attempts", json!(4_294_967_296_u64), out, count),
+        ("attempts", json!(4_294_967_297_u64), out, count),
+        ("attempts", json!(18_446_744_073_709_551_616.0), out, count),
+        ("attempts", json!(1e30), out, count),
         ("first_seconds", json!(-1), out, "a number of 0 or more"),
         ("factor", json!(0.5), out, "a number of 1 or more"),
         ("hold_seconds", json!(59), out, hold),

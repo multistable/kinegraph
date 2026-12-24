@@ -982,6 +982,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-found",
  "kinegraph-graphs",
+ "kinegraph-nesting",
  "kinegraph-number",
  "kinegraph-own-members",
  "kinegraph-pointer",

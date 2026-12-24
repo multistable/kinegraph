@@ -86,7 +86,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | failure | releases | not said of a deployment that is not made: a **refusal** |
 | failure | rehearsals | not said of a scenario: a rehearsal reports a **difference**, never a failed run |
 | failure | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
-| finding | graphs | what the check reports of a document that it refuses: where, and what is wrong, in the form that the [types](types.md) page states (§3) |
+| finding | graphs | what the check reports of a document, a manifest, a lock file or a scenario that it refuses: where, and what is wrong, in the form that the [types](types.md) page states (§3) |
 | finding | the repository, in [`AGENTS.md`](../../AGENTS.md) | the report of one fault in the tree, which `verify` makes, and so does a reader |
 | held | runs | of a firing whose job ran out of attempts, and which waits for a person: a **held firing** |
 | held | the program, on the [API](api.md) page | of a request or a stream that a server keeps open, which the setting `held` bounds (§6) |
@@ -130,7 +130,7 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | record | a read of a change, in [`REVIEW.md`](../../REVIEW.md) | the one line that a read leaves as a comment on the pull request, the newest of which `land` reads |
 | refusal | releases | a deployment that is not made, with why |
 | refusal | runs | the plain sense: the machine refuses an emission by the first refusal of law 5 that applies, and a message by its verdict, which is never raised, and which the record keeps unless the run has ended (foundations §2.5) |
-| refusal | graphs | the plain sense: the check refuses a document, with findings |
+| refusal | graphs | the plain sense: the check refuses a document, a manifest, a lock file or a scenario, with findings |
 | refusal | intake | not said of a delivery that intake takes no further: a **rejected delivery** |
 | refusal | the program, on the [API](api.md) page | a request that is not done, whose body is a **problem** |
 | refusal | the program, on the [command line](cli.md) page | a line whose `ok` is `false`: the program did not do what was asked, or judged a no |

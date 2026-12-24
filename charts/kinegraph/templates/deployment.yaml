@@ -6,6 +6,12 @@ metadata:
   labels:
     {{- include "kinegraph.labels" . | nindent 4 }}
 spec:
+  # One server, or none while the volume is copied: a store is one server's at a
+  # time, and the server does not refuse a second. `Recreate` stops the pod before
+  # the next one starts, so a rollout never runs two.
+  replicas: {{ .Values.replicas }}
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "kinegraph.selector" . | nindent 6 }}
@@ -23,14 +29,28 @@ spec:
       # Kubernetes would otherwise give the pod a variable for each Service of its
       # namespace, `KINEGRAPH_PORT` among them.
       enableServiceLinks: false
-      # With the container's own below, the `restricted` profile's, as the image's
-      # user 65532.
+      # With the containers' own below, the `restricted` profile's, as the image's
+      # user 65532. The store's volume is given the group 65532, which may write it,
+      # where its root folder does not have that group and the permissions that
+      # Kubernetes expects of it (`OnRootMismatch`).
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      # The store is moved forward by this build before the server starts: made on an
+      # empty volume, and left as it is where it is at this build's version already.
+      initContainers:
+        - name: migrate
+          image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest }}
+          args:
+            - migrate
+            - --config
+            - /etc/kinegraph/settings.toml
+          {{- include "kinegraph.container" . | nindent 10 }}
       # A stop takes 15 seconds at most: the server serves on for 5 with `/readyz`
       # failing, and then lets each call in flight end within 10. Kubernetes gives
       # 30 unless told otherwise, so neither a grace nor a `preStop` hook is set.
@@ -63,24 +83,17 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 25
             failureThreshold: 2
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-          volumeMounts:
-            - name: settings
-              mountPath: /etc/kinegraph
-              readOnly: true
-          {{- with .Values.resources }}
-          resources:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
+          {{- include "kinegraph.container" . | nindent 10 }}
       volumes:
         - name: settings
           configMap:
             name: {{ include "kinegraph.fullname" . }}
+        - name: store
+          persistentVolumeClaim:
+            claimName: {{ include "kinegraph.fullname" . }}
+        # The root is read-only, and SQLite keeps its temporary files in `/tmp`.
+        - name: tmp
+          emptyDir: {}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

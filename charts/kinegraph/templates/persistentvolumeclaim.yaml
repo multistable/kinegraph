@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# The volume of the server's store, mounted at `/data` by one node at a time.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "kinegraph.fullname" . }}
+  labels:
+    {{- include "kinegraph.labels" . | nindent 4 }}
+  annotations:
+    # The store outlives the release: an uninstall leaves the claim, and an install
+    # of the same name finds the store on it.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with .Values.store.volume.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.store.volume.size }}
