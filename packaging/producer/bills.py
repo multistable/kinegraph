@@ -68,12 +68,18 @@ def boms(release: Release, out: Path) -> list[Path]:
     return written
 
 
-def linked(target: str) -> set[str]:
+def linked(target: str, cargo: str = "cargo") -> set[str]:
     """The crates the program links on `target`, as `<name> <version>`: its normal
-    dependencies as `cargo build -p kinegraph --target <target>` resolves them."""
-    command = ["cargo", "tree", "--locked", "-p", PROGRAM, "-e", "normal", "--target", target]
+    dependencies as `cargo build -p kinegraph --target <target>` resolves them. A
+    `cargo tree` that fails is refused, with how it ended."""
+    command = [cargo, "tree", "--locked", "-p", PROGRAM, "-e", "normal", "--target", target]
     command += ["--prefix", "none", "-f", "{p}"]
-    tree = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True)
+    tree = subprocess.run(command, cwd=ROOT, check=False, stdout=subprocess.PIPE, text=True)
+    if tree.returncode != 0:
+        sys.exit(
+            f"package.py: `cargo tree` of what the program links on {target} ended with "
+            f"{tree.returncode}; its lines above say why."
+        )
     return linked_crates(tree.stdout)
 
 
@@ -150,9 +156,9 @@ def notices(
     """Writes the notices into `out`: makes its folder, has `cargo about generate` write the
     notices of the crates that the program links, refuses them unless they name exactly the
     crates that it links on any released target (`links`), and only then adds `page`, the
-    notices of what the web page bundles. The page's file may hold lines of the crates'
-    shape, so they are held before it is added. Empty notices name no crate, and are
-    refused."""
+    notices of what the web page bundles, byte for byte. The page's file may hold lines of
+    the crates' shape, so they are held before it is added. Empty notices name no crate,
+    and are refused."""
     out = out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     command = [cargo, "about", "generate", "--locked", "--config", "packaging/notices/about.toml"]
@@ -161,25 +167,32 @@ def notices(
     ended = subprocess.run(command, cwd=ROOT, check=False).returncode
     if ended != 0:
         sys.exit(f"package.py: `cargo about generate` ended with {ended}; its lines above say why.")
+    if not out.is_file():
+        sys.exit(f"package.py: `cargo about generate` ended with 0 and wrote no `{out}`.")
     named = named_crates(out.read_text(encoding="utf-8"))
     everywhere = {name for p in release.platforms for name in links(p["target"])}
     if said(out.name, *differ(named, everywhere), "the program links"):
         sys.exit("package.py: the notices do not name the crates the program links.")
     if not page.is_file():
         sys.exit(f"package.py: the page's build wrote no `{page}`, the notices of what it bundles.")
-    with out.open("a", encoding="utf-8") as written:
-        written.write(f"\n{'-' * 78}\nThe web page\n\n")
-        written.write(page.read_text(encoding="utf-8"))
+    with out.open("ab") as written:
+        written.write(f"\n{'-' * 78}\nThe web page\n\n".encode())
+        written.write(page.read_bytes())
 
 
 def boms_cover(release: Release, bills: Path, links: Callable[[str], set[str]] = linked) -> None:
     """Refuses a platform's bill that does not name exactly the crates that the binary of
-    that platform links (`links`), but the program itself, which is the bill's subject."""
+    that platform links (`links`), but the program itself, which is the bill's subject. A
+    platform with no bill is refused."""
     program = {f"{PROGRAM} {release.version}"}
     failed = False
     for p in release.platforms:
         target = p["target"]
         name = bill_name(release, target)
+        if not (bills / name).is_file():
+            sys.exit(
+                f"package.py: `{bills}` holds no `{name}`: `boms` writes one for each platform."
+            )
         bill = json.loads((bills / name).read_text(encoding="utf-8"))
         found = differ(bill_crates(bill), links(target) - program)
         failed = said(name, *found, f"the program links on {target}") or failed

@@ -53,7 +53,7 @@ Run with `uv run --no-project packaging/package.py <command>`:
 - `boms --out D` writes into D the bill of materials of the program on each platform.
 - `notices --page P --out F` writes into F the notices of every crate that the
   program links, by cargo-about, refuses them unless they name exactly the crates
-  that it links on every platform, and only then adds the page's notices, P.
+  that it links on any released target, and only then adds the page's notices, P.
 - `boms-cover --boms D` refuses bills that do not name exactly what each platform's
   binary links.
 - `untagged STATUS` prints `untagged=true` or `untagged=false` from the status of
@@ -67,11 +67,9 @@ Run with `uv run --no-project packaging/package.py <command>`:
   package, from what the compiler emitted into E.
 - `client-file wheel|sdist|typescript` prints the name of one of the clients' files.
 - `pypi-files` prints every file that PyPI takes, in the order of its upload.
-- `pypi-action image|digest` prints the image of the action that uploads to PyPI, by
-  its tag, or the digest that tag must give.
-- `pypi-action check` refuses unless what standard input holds, the image's manifest
-  as `skopeo inspect --raw` gives it, has the digest that `release.toml` holds, and
-  refuses empty input as an image not read.
+- `pypi-action check` reads the manifest of the image of the action that uploads to
+  PyPI, by its tag, with `skopeo inspect --raw`, and refuses unless it has the digest
+  that `release.toml` holds; a skopeo that fails, or writes nothing, is refused.
 - `chooser --notices N --out D` writes into D the npm package that chooses among the
   platforms' packages.
 - `npm-tag` prints the dist-tag that npm takes the version under.
@@ -162,10 +160,8 @@ def clients(release: Release, args: argparse.Namespace) -> None:
             print(written)
     elif args.command == "typescript-client":
         print(typescript_client(release, args.emitted, args.out))
-    elif args.command == "pypi-action" and args.name == "check":
-        print(pypi_action_checked(release, sys.stdin.buffer.read()))
     elif args.command == "pypi-action":
-        print(release.pypi_action[args.name])
+        print(pypi_action_checked(release))
     elif args.command == "client-file":
         print(release.client_files()[CLIENT_FILES.index(args.name)])
     elif args.command == "chooser":
@@ -265,7 +261,7 @@ def commands_of() -> argparse.ArgumentParser:
     typed = commands.add_parser("typescript-client")
     typed.add_argument("--emitted", required=True, type=Path)
     typed.add_argument("--out", required=True, type=Path)
-    commands.add_parser("pypi-action").add_argument("name", choices=["image", "digest", "check"])
+    commands.add_parser("pypi-action").add_argument("name", choices=["check"])
     commands.add_parser("client-file").add_argument("name", choices=list(CLIENT_FILES))
     commands.add_parser("pypi-files")
     commands.add_parser("npm-files")

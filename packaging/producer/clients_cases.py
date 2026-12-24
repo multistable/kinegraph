@@ -9,6 +9,9 @@ hatchling and the compiler lay them out.
 
 import copy
 import hashlib
+import os
+import subprocess
+import sys
 import tarfile
 import tempfile
 from pathlib import Path
@@ -24,8 +27,7 @@ from producer.clients import (
     pypi_action_checked,
     typescript_client,
 )
-from producer.image_cases import refused
-from producer.release import Release
+from producer.release import ROOT, Release
 from producer.sums import pypi_files
 
 Cases = list[tuple[str, bool]]
@@ -169,29 +171,81 @@ def typescript_cases(release: Release, root: Path) -> Cases:
     ]
 
 
+# A `skopeo` that writes its arguments into `asked` beside it, then the file `manifest`
+# beside it, where there is one, and ends with what `code` holds.
+PLANTED_SKOPEO = """#!/bin/sh
+here=$(dirname "$0")
+printf '%s\\n' "$@" > "$here/asked"
+[ -f "$here/manifest" ] && cat "$here/manifest"
+exit "$(cat "$here/code")"
+"""
+
+
 def pypi_action_cases(release: Release) -> Cases:
-    """The cases of `pypi-action check`, each with a manifest whose digest `release.toml`
-    is made to hold, or not."""
+    """The cases of `pypi-action check`, with a planted `skopeo`: the command as the release
+    runs it, which holds the real digest, so each of its runs is a refusal; and the image
+    that passes, through the function, with `release.toml` made to hold its digest."""
     manifest = b'{"schemaVersion": 2}'
     held = copy.copy(release)
     held.pypi_action = release.pypi_action | {
         "digest": f"sha256:{hashlib.sha256(manifest).hexdigest()}"
     }
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        skopeo = root / "skopeo"
+        skopeo.write_text(PLANTED_SKOPEO, encoding="utf-8")
+        skopeo.chmod(0o755)
+        environment = {**os.environ, "PATH": f"{root}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+        def checked(read: bytes | None, *, code: int = 0) -> tuple[int, str]:
+            """How `package.py pypi-action check` ends, and what it says on standard error,
+            skopeo having written `read`, or nothing where it is none, and ended with
+            `code`."""
+            (root / "manifest").unlink(missing_ok=True)
+            if read is not None:
+                (root / "manifest").write_bytes(read)
+            (root / "code").write_text(str(code), encoding="utf-8")
+            ran = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    str(ROOT / "packaging" / "package.py"),
+                    "pypi-action",
+                    "check",
+                ],
+                cwd=root,
+                env=environment,
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            return ran.returncode, ran.stderr
+
+        (root / "manifest").write_bytes(manifest)
+        (root / "code").write_text("0", encoding="utf-8")
+        passed = pypi_action_checked(held, str(skopeo)) == held.pypi_action["digest"]
+        empty = checked(None)
+        other = checked(manifest)
+        failed = checked(manifest, code=1)
+        asked = (root / "asked").read_text(encoding="utf-8")
+    image = release.pypi_action["image"]
     return [
-        (
-            "the PyPI action's image whose digest `release.toml` holds passes",
-            pypi_action_checked(held, manifest) == held.pypi_action["digest"],
-        ),
+        ("the PyPI action's image whose digest `release.toml` holds passes", passed),
         (
             "the PyPI action's image of another digest is refused, saying to read its release",
-            refused(
-                lambda: pypi_action_checked(held, manifest + b"\n"),
-                "read the action's release before taking the new digest",
-            ),
+            other[0] == 1 and "read the action's release before taking the new digest" in other[1],
         ),
         (
-            "no manifest of the PyPI action's image is refused, as the image not read",
-            refused(lambda: pypi_action_checked(held, b""), "the image was not read"),
+            "a skopeo that writes nothing is refused, as the image not read",
+            empty[0] == 1 and "the image was not read" in empty[1],
+        ),
+        (
+            "a skopeo that ends in failure is refused for itself, with how it ended",
+            failed[0] == 1 and "`skopeo inspect`" in failed[1] and "ended with 1" in failed[1],
+        ),
+        (
+            "skopeo is asked for the manifest of the action's image, by its tag, three times",
+            asked == f"inspect\n--retry-times\n3\n--raw\ndocker://{image}\n",
         ),
     ]
 

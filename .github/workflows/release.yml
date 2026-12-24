@@ -646,7 +646,7 @@ jobs:
           mapfile -t files < <(python3 -I packaging/package.py pypi-files)
           twine-env/bin/twine check --strict "${files[@]/#/artefacts/}"
       - name: Check that the image of the action that uploads to PyPI is still the one held, by its digest
-        run: skopeo inspect --retry-times 3 --raw "docker://$(python3 -I packaging/package.py pypi-action image)" | python3 -I packaging/package.py pypi-action check
+        run: python3 -I packaging/package.py pypi-action check
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ needs.plan.outputs.node }}
@@ -783,7 +783,7 @@ jobs:
           uv venv --no-config --python "$(python3 -I packaging/package.py runtime client-python)" "$RUNNER_TEMP/twine"
           uv pip install --no-config --python "$RUNNER_TEMP/twine" --require-hashes --only-binary :all: -r packaging/pypi/twine.txt
           "$RUNNER_TEMP/twine/bin/twine" check --strict dists/*
-          skopeo inspect --retry-times 3 --raw "docker://$(python3 -I packaging/package.py pypi-action image)" | python3 -I packaging/package.py pypi-action check
+          python3 -I packaging/package.py pypi-action check
       - name: Publish each file to PyPI, with its attestations
         if: env.RELEASE == 'real'
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

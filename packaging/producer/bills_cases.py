@@ -14,6 +14,7 @@ from producer.bills import (
     boms_cover,
     cut,
     differ,
+    linked,
     linked_crates,
     named_crates,
     notices,
@@ -26,7 +27,7 @@ Cases = list[tuple[str, bool]]
 
 def bills_cases(release: Release) -> Cases:
     """Every case of the bills and of the notices."""
-    return cover_cases() + notices_cases(release) + boms_cover_cases(release)
+    return cover_cases() + notices_written_cases(release) + boms_cover_cases(release)
 
 
 def cover_cases() -> Cases:
@@ -88,14 +89,16 @@ def cover_cases() -> Cases:
     ]
 
 
-# A `cargo` that answers `about generate` alone: it writes into its `-o` the file
-# `written` beside it, and its arguments into `asked`, and ends with what `code` holds.
+# A `cargo` that answers `about generate` alone, and ends with 2 for any other: it writes
+# into its `-o` the file `written` beside it, where there is one, and its arguments into
+# `asked`, and ends with what `code` holds.
 PLANTED_CARGO = """#!/bin/sh
 here=$(dirname "$0")
 printf '%s\\n' "$@" > "$here/asked"
 [ "$1 $2" = "about generate" ] || exit 2
 while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
-cp "$here/written" "$out" && exit "$(cat "$here/code")"
+[ -f "$here/written" ] && cp "$here/written" "$out"
+exit "$(cat "$here/code")"
 """
 # The arguments that the workflows gave cargo-about, each on its line, with the notices'.
 ABOUT = (
@@ -105,38 +108,53 @@ ABOUT = (
 SEPARATOR = "\n" + "-" * 78 + "\nThe web page\n\n"
 
 
-def notices_cases(release: Release) -> Cases:
-    """The cases of `notices`, each with a planted `cargo` and what is linked stubbed."""
-    links = {"serde 1.0.0", "memchr 2.7.0"}
+def notices_written_cases(release: Release) -> Cases:
+    """The cases of `notices`, each with a planted `cargo` and what is linked stubbed: the
+    last platform alone links `memchr`, so that the notices are held to the crates of any
+    platform."""
+    last = release.platforms[-1]["target"]
+
+    def links(target: str) -> set[str]:
+        """What the program links on `target`, as the stub has it."""
+        return {"serde 1.0.0"} | ({"memchr 2.7.0"} if target == last else set())
+
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         cargo = root / "cargo"
         cargo.write_text(PLANTED_CARGO, encoding="utf-8")
         cargo.chmod(0o755)
         page = root / "licenses.md"
-        page.write_text("# The page\n", encoding="utf-8")
+        page.write_bytes(b"# The page\r\n\xff\n")
         out = root / "made" / "THIRD-PARTY-NOTICES"
 
-        def written(text: str, *, code: int = 0, page: Path = page) -> bool:
-            """Whether `notices` refuses, `cargo-about` having written `text` and ended
-            with `code`."""
-            (root / "written").write_text(text, encoding="utf-8")
+        def written(text: str | None, *, code: int = 0, page: Path = page, words: str = "") -> bool:
+            """Whether `notices` refuses, with `words`, `cargo-about` having written `text`,
+            or nothing where it is none, and ended with `code`."""
+            (root / "written").unlink(missing_ok=True)
+            if text is not None:
+                (root / "written").write_text(text, encoding="utf-8")
             (root / "code").write_text(str(code), encoding="utf-8")
             out.unlink(missing_ok=True)
             with contextlib.redirect_stdout(io.StringIO()):
-                return refused(lambda: notices(release, page, out, str(cargo), lambda _: links), "")
+                return refused(lambda: notices(release, page, out, str(cargo), links), words)
 
         held = not written("- serde 1.0.0\n- memchr 2.7.0\n")
-        made = out.read_text(encoding="utf-8") if out.is_file() else ""
+        made = out.read_bytes() if out.is_file() else b""
         asked = (root / "asked").read_text(encoding="utf-8")
+        tree = refused(
+            lambda: linked(last, str(cargo)),
+            f"`cargo tree` of what the program links on {last} ended with 2",
+        )
         page.write_text("# The page\n- memchr 2.7.0\n", encoding="utf-8")
         return [
             (
                 (
-                    "notices that name every linked crate pass, the page's after them, into a "
-                    "folder made for them"
+                    "notices that name every crate linked on any platform pass, the page's "
+                    "after them as its bytes are, into a folder made for them"
                 ),
-                held and made == f"- serde 1.0.0\n- memchr 2.7.0\n{SEPARATOR}# The page\n",
+                held
+                and made
+                == f"- serde 1.0.0\n- memchr 2.7.0\n{SEPARATOR}".encode() + b"# The page\r\n\xff\n",
             ),
             (
                 "cargo-about is asked with the arguments that the workflows gave it",
@@ -147,6 +165,11 @@ def notices_cases(release: Release) -> Cases:
                 written("- serde 1.0.0\n- memchr 2.7.0\n", code=1),
             ),
             ("empty notices are refused", written("")),
+            (
+                "a cargo-about that ends with 0 and writes nothing is refused for itself",
+                written(None, words="ended with 0 and wrote no"),
+            ),
+            ("a `cargo tree` that fails is refused, with how it ended", tree),
             ("notices that leave a linked crate out are refused", written("- serde 1.0.0\n")),
             (
                 "notices that name a crate the program does not link are refused",
@@ -158,7 +181,11 @@ def notices_cases(release: Release) -> Cases:
             ),
             (
                 "notices with no page written are refused",
-                written("- serde 1.0.0\n- memchr 2.7.0\n", page=root / "none.md"),
+                written(
+                    "- serde 1.0.0\n- memchr 2.7.0\n",
+                    page=root / "none.md",
+                    words="the page's build wrote no",
+                ),
             ),
         ]
 
@@ -184,12 +211,25 @@ def boms_cover_cases(release: Release) -> Cases:
             with contextlib.redirect_stdout(io.StringIO()):
                 return refused(lambda: boms_cover(release, root, lambda _: links), "")
 
+        def missing() -> bool:
+            """Whether `boms-cover` refuses, with what to do, where the last bill is gone."""
+            bills("serde 1.0.0", "memchr 2.7.0")
+            (root / bill_name(release, release.platforms[-1]["target"])).unlink()
+            with contextlib.redirect_stdout(io.StringIO()):
+                return refused(
+                    lambda: boms_cover(release, root, lambda _: links), "`boms` writes one"
+                )
+
         return [
             (
                 "bills that name exactly what each platform links pass",
                 not bills("serde 1.0.0", "memchr 2.7.0"),
             ),
             ("a platform's bill that leaves a linked crate out is refused", bills("serde 1.0.0")),
+            (
+                "a platform with no bill is refused",
+                missing(),
+            ),
             (
                 "a platform's bill that names a crate its platform does not link is refused",
                 bills("serde 1.0.0", "memchr 2.7.0", "h2 0.4.20"),
