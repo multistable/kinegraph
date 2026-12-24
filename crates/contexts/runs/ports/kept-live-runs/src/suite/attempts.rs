@@ -5,37 +5,37 @@ use access::Space;
 use kept_runs::KeptRuns;
 
 use super::held::{answers, built, read, same};
-use super::made::{AttemptStands, Made, Walk, unknown_attempt};
 use super::ready::{ready_of, waiting};
 use super::{Broken, Clause, holds, settles, started, stepped};
+use crate::walking::{AttemptStands, Kit, Walk, unknown_attempt};
 use crate::{KeptLiveRuns, NotHandedOut, NotSettled};
 
 /// Holds a second settlement, a worker's and then the engine's, of an attempt that was settled, to [`Clause::SettledOnce`].
 pub(super) async fn settled_once<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::SettledOnce;
-    let at = made.at(7, 0);
-    let mut walk = built(Walk::start(&made.thin, space, "once", at), clause)?;
+    let at = kit.at(7, 0);
+    let mut walk = built(Walk::start(&kit.thin, space, "once", at), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
-    let worker = Some(&made.worker);
+    let worker = Some(&kit.worker);
     let (hand_out, record) = built(walk.hand_out("refund", worker, at), clause)?;
     answers(adapter.hand_out(space, &hand_out).await, &Ok(()), clause)?;
     walk.handed_out(record);
     settles(
         adapter,
         &mut walk,
-        ("refund", &made.refunded),
-        made.at(7, 1),
+        ("refund", &kit.refunded),
+        kit.at(7, 1),
         clause,
     )
     .await?;
     let key = built(walk.attempt("refund"), clause)?.key.clone();
-    for settled in [&made.refunded, &made.no_worker] {
-        let answer = adapter.record_settled(space, &walk.run, &key, settled, made.at(7, 2));
+    for settled in [&kit.refunded, &kit.no_worker] {
+        let answer = adapter.record_settled(space, &walk.run, &key, settled, kit.at(7, 2));
         answers(answer.await, &Err(NotSettled::Ended), clause)?;
     }
     holds(adapter, &walk, clause).await?;
@@ -51,19 +51,19 @@ pub(super) async fn settled_once<A: KeptRuns + KeptLiveRuns>(
 pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::NeverHandedOut;
-    let at = made.at(8, 0);
-    let mut walk = built(Walk::start(&made.thin, space, "never", at), clause)?;
+    let at = kit.at(8, 0);
+    let mut walk = built(Walk::start(&kit.thin, space, "never", at), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
     let key = built(walk.attempt("refund"), clause)?.key.clone();
-    let given = adapter.record_settled(space, &walk.run, &key, &made.refunded, made.at(8, 1));
+    let given = adapter.record_settled(space, &walk.run, &key, &kit.refunded, kit.at(8, 1));
     answers(given.await, &Err(NotSettled::Unknown), clause)?;
     holds(adapter, &walk, clause).await?;
     same(
-        &ready_of(adapter, &walk, made.at(8, 1), clause).await?,
+        &ready_of(adapter, &walk, kit.at(8, 1), clause).await?,
         &waiting(&walk, &["refund"], clause)?,
         clause,
     )?;
@@ -76,15 +76,15 @@ pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
     settles(
         adapter,
         &mut walk,
-        ("refund", &made.no_worker),
-        made.at(8, 2),
+        ("refund", &kit.no_worker),
+        kit.at(8, 2),
         clause,
     )
     .await?;
-    let given = adapter.record_settled(space, &walk.run, &key, &made.refunded, made.at(8, 3));
+    let given = adapter.record_settled(space, &walk.run, &key, &kit.refunded, kit.at(8, 3));
     answers(given.await, &Err(NotSettled::Unknown), clause)?;
     let never = unknown_attempt();
-    for settled in [&made.refunded, &made.no_worker] {
+    for settled in [&kit.refunded, &kit.no_worker] {
         let answer = adapter.record_settled(space, &walk.run, &never, settled, at);
         answers(answer.await, &Err(NotSettled::Unknown), clause)?;
     }
@@ -95,15 +95,15 @@ pub(super) async fn never_handed_out<A: KeptRuns + KeptLiveRuns>(
 pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
-    made: &Made,
+    kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::HandOut;
-    let at = made.at(10, 0);
-    let mut walk = built(Walk::start(&made.both, space, "hand", at), clause)?;
+    let at = kit.at(10, 0);
+    let mut walk = built(Walk::start(&kit.both, space, "hand", at), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
     let stale = walk.clone();
-    let worker = Some(&made.worker);
+    let worker = Some(&kit.worker);
     let (refund, record) = built(walk.hand_out("refund", worker, at), clause)?;
     answers(adapter.hand_out(space, &refund).await, &Ok(()), clause)?;
     walk.handed_out(record);
@@ -137,17 +137,17 @@ pub(super) async fn hand_out<A: KeptRuns + KeptLiveRuns>(
     settles(
         adapter,
         &mut walk,
-        ("again", &made.no_worker),
-        made.at(10, 1),
+        ("again", &kit.no_worker),
+        kit.at(10, 1),
         clause,
     )
     .await?;
-    let (again, _) = built(walk.hand_out("again", None, made.at(10, 2)), clause)?;
+    let (again, _) = built(walk.hand_out("again", None, kit.at(10, 2)), clause)?;
     let answer = adapter.hand_out(space, &again).await;
     answers(answer, &Err(NotHandedOut::NotWaiting), clause)?;
     holds(adapter, &walk, clause).await?;
 
-    let mut second = built(Walk::start(&made.both, space, "hand-2", at), clause)?;
+    let mut second = built(Walk::start(&kit.both, space, "hand-2", at), clause)?;
     started(adapter, &second, clause).await?;
     stepped(adapter, &mut second, clause).await?;
     let (refund, record) = built(second.hand_out("refund", None, at), clause)?;

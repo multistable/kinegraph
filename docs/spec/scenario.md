@@ -149,13 +149,13 @@ A scenario with no `expect` has no difference to find. It is rehearsed to see wh
 
 ## 6. What a rehearsal gives
 
-**A scenario that does not fit its document is refused, and nothing is rehearsed.** The refusal says what the first of the items below that the scenario does not meet finds: each thing with a JSON Pointer into the scenario, and of item 1 with the place that the check's finding or the violation gives. A scenario does not fit where:
+**A scenario that does not fit its document is refused, and nothing is rehearsed.** The refusal says what the first of the items below that the scenario does not meet finds: each thing by its reason, which is named below beside its cause, with a JSON Pointer into the scenario, and of item 1 with the place that the check's finding or the violation gives. A scenario does not fit where:
 
-1. no value can be read from its file, as the check reads one (§1, [bounds](bounds.md) §1), and then the refusal carries the check's findings of the file; or it is not the object that §1 states, or a field holds what this page does not allow there;
-2. its document cannot be read, or the check refuses it, and then the refusal carries the check's findings;
-3. it names no trigger where the document has several, or one that the document does not have;
-4. a stand-in is for a node that the document does not have, or for one that takes none; is an effect's where its node stays open, or the other way round; names a port that the node does not have; or holds a payload that does not pass its port's schema, or an `error` that names an error type that an attempt of its node cannot fail with, that holds details that do not pass, or that says of another attempt what the row of its error type does not (§2, errors §5);
-5. an expectation names a node, a port or a message edge that the document does not have.
+1. no value can be read from its file, as the check reads one (§1, [bounds](bounds.md) §1), and then the refusal carries the check's findings of the file (`file_refused`); or it is not the object that §1 states, or a field holds what this page does not allow there (`malformed`);
+2. its document cannot be read (`document_unreadable`), or the check refuses it, and then the refusal carries the check's findings (`document_refused`);
+3. it names no trigger where the document has several (`trigger_not_named`), or one that the document does not have (`unknown_trigger`);
+4. a stand-in is for a node that the document does not have (`unknown_node`), or for one that takes none (`stand_in_not_taken`); is an effect's where its node stays open, or the other way round (`stand_in_of_another_shape`); names a port that the node does not have (`unknown_port`); or holds a payload that does not pass its port's schema (`payload_refused`), or an `error` that names an error type that an attempt of its node cannot fail with, that holds details that do not pass, or that says of another attempt what the row of its error type does not (`error_refused`; §2, errors §5);
+5. an expectation names a node (`unknown_node`), a port (`unknown_port`) or a message edge (`unknown_edge`) that the document does not have.
 
 An arrival is held to nothing but its form, since the run judges it (§3).
 

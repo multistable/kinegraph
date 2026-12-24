@@ -89,6 +89,7 @@ graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
 kept-deployments = { package = "kinegraph-kept-deployments", path = "crates/contexts/releases/ports/kept-deployments" }
+kept-live-runs = { package = "kinegraph-kept-live-runs", path = "crates/contexts/runs/ports/kept-live-runs" }
 kept-runs = { package = "kinegraph-kept-runs", path = "crates/contexts/runs/ports/kept-runs" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 machine = { package = "kinegraph-machine", path = "crates/contexts/runs/domain/machine" }

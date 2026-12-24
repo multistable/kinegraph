@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runs-sqlite"
-description = "runs' tables in a SQLite database: the move that makes them, and the adapter of the port that keeps the runs of each space, a start with its key and a run's record as the texts of its parts."
+description = "runs' tables in a SQLite database: the move that makes them, and the adapter of the port that keeps the runs of each space, a start with its key and a run's record as the texts of its parts, and of the local runner's own port, which keeps what a live run goes on from."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,12 +20,17 @@ workspace = true
 [dependencies]
 access.workspace = true
 graphs.workspace = true
+kept-live-runs.workspace = true
 kept-runs.workspace = true
 nesting.workspace = true
 runs.workspace = true
 serde_json = { workspace = true, features = ["unbounded_depth"] }
 sqlite.workspace = true
 
-# `at-once` runs the port's suite and the adapter's calls in its tests, with no runtime.
+# `at-once` runs the ports' suites and the adapter's calls in its tests, with no runtime;
+# `machine` and `runner` walk a run of the runners' fixture by the machine's own steps, as a
+# runner makes them, for the writes of the local runner's own port that the tests keep.
 [dev-dependencies]
 at-once.workspace = true
+machine.workspace = true
+runner.workspace = true
