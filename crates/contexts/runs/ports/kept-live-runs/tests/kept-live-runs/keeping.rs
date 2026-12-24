@@ -190,7 +190,7 @@ impl Keeping {
     }
 
     /// Writes `write` of `run`, kept at `place`, by `KeptRuns`' rule, and ends the run where a write that is made ends it.
-    fn wrote(&self, place: Place<'_>, run: &mut Run, write: &RecordWrite) -> Result<(), NotKept> {
+    fn wrote(place: Place<'_>, run: &mut Run, write: &RecordWrite) -> Result<(), NotKept> {
         let made = write.number > place.number();
         place.write(write)?;
         if made && write.ends {
@@ -262,8 +262,7 @@ impl Keeping {
         }
         let mut after = run.clone();
         self.take(&mut after, step);
-        self.wrote(place, &mut after, step.record().record())
-            .map_err(|_| NotStepped::Ended)?;
+        Self::wrote(place, &mut after, step.record().record()).map_err(|_| NotStepped::Ended)?;
         if step.record().record().ends {
             after.ended = !self.has(Fault::EndUnmarked);
             self.end(&mut after);
@@ -328,7 +327,7 @@ impl Keeping {
         });
         if !waits {
             if self.has(Fault::HandOutButKept) {
-                let _kept = self.wrote(place, run, hand_out.record().record());
+                let _kept = Self::wrote(place, run, hand_out.record().record());
             }
             return Err(NotHandedOut::NotWaiting);
         }
@@ -346,8 +345,7 @@ impl Keeping {
         if let Some(row) = run.attempts.get_mut(hand_out.attempt()) {
             row.handed_out_at = Some(hand_out.at());
         }
-        self.wrote(place, run, hand_out.record().record())
-            .map_err(|_| NotHandedOut::Ended)
+        Self::wrote(place, run, hand_out.record().record()).map_err(|_| NotHandedOut::Ended)
     }
 }
 
@@ -424,7 +422,7 @@ impl KeptRuns for Keeping {
         };
         let answer = match runs.get_mut(&(space.clone(), run.clone())) {
             None => place.write(write),
-            Some(row) => self.wrote(place, row, write),
+            Some(row) => Self::wrote(place, row, write),
         };
         ready(answer)
     }
