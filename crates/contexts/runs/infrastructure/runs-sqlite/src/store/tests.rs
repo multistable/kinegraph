@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of the four functions over a caller's transaction, which stand beside them since they are the crate's own: the record's write, made only from the number that the store holds; the run's end; and the reads of the run's first occurrence and of its digest and ended mark.
+//! The tests of the four functions over a caller's transaction, which stand beside them since they are the crate's own, each as the head of `src/store.rs` lists it: the record's write, the run's end, and the reads of the run's first occurrence and of its digest and ended mark.
 
 #[path = "../../tests/runs-sqlite/made.rs"]
 mod made;
@@ -10,7 +10,7 @@ use kept_runs::{Keep, KeptParts, NotRead};
 use runs::{Occurrence, RunId};
 use sqlite::{Connection, forward, memory, read, write};
 
-use super::{first_occurrence, named, parts, record_written, run_ended, run_of, start};
+use super::{Written, first_occurrence, named, parts, record_written, run_ended, run_of, start};
 use crate::MAKE_TABLES;
 use made::{key, numbered, part, revision, shop, start as started};
 
@@ -35,7 +35,7 @@ fn a() -> RunId {
 /// Scenario: on the run `a`, kept at number 1, in one transaction: a write from 2 to 3; a write from 1 to 2 of a firing changed at 2; and a write from 2 to 2 of the run's own fields changed at 1, with another text. Then the record is read.
 ///
 /// Expected behavior:
-/// - the write from 2 is answered that the store held another number, and writes nothing;
+/// - the write from 2 is answered that the store holds another number, and writes nothing;
 /// - the write from 1 is made, and the one from 2 is made and keeps no part, since its part is not greater than the one held;
 /// - the record is numbered 2, with the start's own fields and the firing.
 #[test]
@@ -61,13 +61,97 @@ fn the_record_is_written_only_from_the_number_that_the_store_holds() {
     ];
     writing.commit().unwrap();
 
-    assert_eq!(answers, [Ok(false), Ok(true), Ok(true)]);
+    assert_eq!(
+        answers,
+        [Ok(Written::Moved), Ok(Written::Made), Ok(Written::Made)]
+    );
     assert_eq!(
         parts(&mut connection, &space, &run, None),
         Ok(Some(KeptParts {
             number: numbered(2),
             parts: vec![firing, part("run", "", "", 1)],
         }))
+    );
+}
+
+/// The record's write of a run that has ended writes nothing, whatever number the store holds.
+///
+/// Scenario: on the run `a`, kept at number 1, in one transaction: the run's end, then a write from 1 to 2 of a firing changed at 2, and a write from 2 to 3. Then the record is read.
+///
+/// Expected behavior:
+/// - each write is answered that the run has ended;
+/// - the record is numbered 1, with the start's own fields alone.
+#[test]
+fn the_record_s_write_of_a_run_that_has_ended_writes_nothing() {
+    let mut connection = with_a();
+    let (space, run) = (shop(), a());
+    let firing = part("firings", "pay []", "pay []", 2);
+
+    let writing = write(&mut connection).unwrap();
+    let ended = run_ended(&writing, &space, &run);
+    let answers = [
+        record_written(&writing, &space, &run, numbered(1), numbered(2), &[firing]),
+        record_written(&writing, &space, &run, numbered(2), numbered(3), &[]),
+    ];
+    writing.commit().unwrap();
+
+    assert_eq!(ended, Ok(()));
+    assert_eq!(answers, [Ok(Written::Ended), Ok(Written::Ended)]);
+    assert_eq!(
+        parts(&mut connection, &space, &run, None),
+        Ok(Some(KeptParts {
+            number: numbered(1),
+            parts: vec![part("run", "", "", 1)],
+        }))
+    );
+}
+
+/// The record's write makes the number the greater of the one held and its own.
+///
+/// Scenario: on the run `a`, kept at number 1, in one transaction: a write from 1 to 4, and a write from 4 to 2. Then the record is read.
+///
+/// Expected behavior:
+/// - each is made;
+/// - the record is numbered 4, as the first write left it.
+#[test]
+fn the_record_s_write_keeps_the_greater_number() {
+    let mut connection = with_a();
+    let (space, run) = (shop(), a());
+
+    let writing = write(&mut connection).unwrap();
+    let answers = [
+        record_written(&writing, &space, &run, numbered(1), numbered(4), &[]),
+        record_written(&writing, &space, &run, numbered(4), numbered(2), &[]),
+    ];
+    writing.commit().unwrap();
+
+    assert_eq!(answers, [Ok(Written::Made), Ok(Written::Made)]);
+    assert_eq!(
+        parts(&mut connection, &space, &run, None).map(|record| record.map(|kept| kept.number)),
+        Ok(Some(numbered(4)))
+    );
+}
+
+/// A `started` whose input nests as deep as a value may is read back as it was kept.
+///
+/// Scenario: a run `deep` is started with an input of 128 lists, each in the next, around the number 1, which bounds §1 lets in, so that its `started` nests one level more; then its first occurrence is read.
+///
+/// Expected behavior:
+/// - the first occurrence is the start's `started`, equal to the one kept, with the instant of its start.
+#[test]
+fn a_started_that_nests_as_deep_as_a_value_may_is_read_back_as_it_was_kept() {
+    let mut connection = with_a();
+    let space = shop();
+    let mut deep = started("deep", None);
+    deep.started.input = (0..128).fold(serde_json::json!(1), |inner, _| serde_json::json!([inner]));
+
+    let kept = start(&mut connection, &space, &deep);
+    let reading = read(&mut connection).unwrap();
+
+    assert_eq!(kept, Ok(Keep::Kept));
+    assert_eq!(
+        first_occurrence(&reading, &space, &RunId("deep".to_owned())),
+        Ok(Some((Occurrence::Started(deep.started), deep.at)))
     );
 }
 

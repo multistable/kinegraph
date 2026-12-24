@@ -967,6 +967,7 @@ dependencies = [
  "kinegraph-at-once",
  "kinegraph-graphs",
  "kinegraph-kept-runs",
+ "kinegraph-nesting",
  "kinegraph-runs",
  "kinegraph-sqlite",
  "serde_json",
