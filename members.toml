@@ -133,7 +133,7 @@ fix = "Say what the finding gives instead; a page names a phrase it never says i
 [member.crates.check.map]
 run = "xtask map :!*/src/planted/*"
 report = "cases"
-fix = "Import only what `crates/map.toml` puts below, and name each folder for a context of it."
+fix = "Import only what `crates/map.toml` puts below, and name each folder for a context of it: the mend of a refused import is to put the code where the map allows it. A line of `imports-also` names only a crate of `cli` and the contexts that it imports; to add one changes the map, which no finding asks for, in a pull request of its own."
 
 # The lints are set once, in the root `Cargo.toml`, and a crate takes them wherever it lies. Whatever
 # chooses the checks must count this one as owed by every `Cargo.toml`.
