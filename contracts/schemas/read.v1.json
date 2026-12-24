@@ -73,23 +73,23 @@
         },
         "messages": {
           "type": "array",
-          "description": "The messages that the reply holds (record §2.5). This build writes none."
+          "description": "The messages that the reply holds (record §2.5). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept."
         },
         "receipts": {
           "type": "array",
-          "description": "The receipts that the reply holds (record §2.5). This build writes none."
+          "description": "The receipts that the reply holds (record §2.5). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept."
         },
         "asked_jobs": {
           "type": "array",
-          "description": "The jobs that a process asked for, which the reply holds (record §2.7). This build writes none."
+          "description": "The jobs that a process asked for, which the reply holds (record §2.7). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept."
         },
         "asked_approvals": {
           "type": "array",
-          "description": "The approvals that a process asked for, which the reply holds (record §2.7). This build writes none."
+          "description": "The approvals that a process asked for, which the reply holds (record §2.7). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept."
         },
         "turn_summaries": {
           "type": "array",
-          "description": "The summaries of turns that the reply holds (record §2.8). This build writes none."
+          "description": "The summaries of turns that the reply holds (record §2.8). No runner of this build writes one; where a store keeps one, the reply holds it as it was kept."
         }
       },
       "required": [
