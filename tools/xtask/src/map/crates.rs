@@ -105,21 +105,21 @@ impl Map {
         }
     }
 
-    /// Returns the faults of `imports-also`, each at the line of the map's `text` where TOML read its list: a line for a crate of a row other than `cli`; one that names no crate of `held`, each by its folder under `crates/` with the contexts that it imports; one that names no context; and a name that is no context of the map, or a context of which the crate imports no crate, whose mend is to remove the line where every name of it is refused, and the name otherwise. A name written twice allows what it allows once.
+    /// Returns the faults of `imports-also`, each at the line of the map's `text` where TOML read its list: a line that names no crate of `held`, each by its folder under `crates/` with the contexts that it imports; one for a crate of a row other than `cli`; one that names no context; and a name that is no context of the map, or a context of which the crate imports no crate, whose mend is to remove the line where every name of it is refused, and the name otherwise. A name written twice allows what it allows once.
     fn also(&self, held: &BTreeMap<String, BTreeSet<String>>, text: &str) -> Vec<String> {
         let mut faults = Vec::new();
         for (named, contexts) in &self.imports_also {
             let before = text.get(..contexts.span().start).unwrap_or_default();
             let at = format!("{FILE}:{}", before.matches('\n').count() + 1);
             let contexts = contexts.get_ref();
-            if named.split('/').next() != Some(CLI) {
-                faults.push(format!("{at}: `imports-also` names `{named}`, and only a crate of `{CLI}` takes a line of it; remove the line"));
-                continue;
-            }
             let Some(imported) = held.get(named) else {
                 faults.push(format!("{at}: `imports-also` names `{named}`, which is the folder of no crate of the workspace; write a crate's folder under `crates/`, or remove the line"));
                 continue;
             };
+            if named.split('/').next() != Some(CLI) {
+                faults.push(format!("{at}: `imports-also` names `{named}`, and only a crate of `{CLI}` takes a line of it; remove the line"));
+                continue;
+            }
             if contexts.is_empty() {
                 faults.push(format!(
                     "{at}: `imports-also` names no context for `{named}`; remove the line"
