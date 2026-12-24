@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runner"
-description = "The port by which runs asks a runner to carry out a run that a start wrote, and the suite of cases that each runner's tests run; and the wall's clock that runs reads and waits on, with its suite and a clock that the test moves."
+description = "The port by which runs asks a runner to carry out a run that a start wrote, and the suite of cases that each runner's tests run; and `Clock`, through which runs reads the server's clock and waits on it, with its suite and a clock that the test moves."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,9 +13,10 @@ publish.workspace = true
 workspace = true
 
 # `access` gives a space's name; `runs` a run's id, what a runner is asked and what it
-# writes; `graphs` a node's name and an error's type; `check` the graph that a case's
-# document and manifests make. The suite's cases hold their events, their results and
-# the payloads that they expect as `serde_json`'s values.
+# writes, and the instant that the clock gives; `graphs` a node's name and an error's
+# type; `check` the graph that a case's document and manifests make. The suite's cases
+# hold their events, their results and the payloads that they expect as `serde_json`'s
+# values.
 [dependencies]
 access.workspace = true
 check.workspace = true
@@ -24,7 +25,8 @@ runs.workspace = true
 serde_json.workspace = true
 
 # `at-once` runs the suite in the port's tests, with no runtime, over a driver that
-# `machine` makes: the machine's own steps, with no runner around them.
+# `machine` makes: the machine's own steps, with no runner around them; and the clock's
+# suite, over clocks that the test moves, and a wait of one of them.
 [dev-dependencies]
 at-once.workspace = true
 machine.workspace = true

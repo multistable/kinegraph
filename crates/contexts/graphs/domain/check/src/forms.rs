@@ -43,7 +43,7 @@ pub(crate) enum Form {
 }
 
 /// The finding of an object with the key `$expr` that is no expression.
-pub(crate) const NO_EXPRESSION: &str = "An expression is an object with the one key \"$expr\", \
+const NO_EXPRESSION: &str = "An expression is an object with the one key \"$expr\", \
                                         whose value is text, and this object, which holds \
                                         \"$expr\", is not one.";
 
@@ -117,6 +117,27 @@ pub(crate) fn expressed(
         .and_then(Value::as_str)
         .unwrap_or_default();
     expression(findings, at, text)
+}
+
+/// Returns the expression that `value`, at `at`, writes, where it is of the form of one, parsed
+/// as [`expressed`] parses it; none where it is a literal; and refused, with a finding, where it
+/// is an object with the key `$expr` that is no expression.
+pub(crate) fn expression_of(
+    findings: &mut Findings,
+    at: &Pointer,
+    value: &Value,
+) -> Result<Option<Expression>, Refused> {
+    match form(value) {
+        Form::Literal => Ok(None),
+        Form::Expression => expressed(findings, at, value).map(Some),
+        Form::NoExpression => Err(no_expression(findings, at)),
+    }
+}
+
+/// Adds the finding of an object with the key `$expr` that is no expression, at `at`, and
+/// returns the refusal that it makes.
+fn no_expression(findings: &mut Findings, at: &Pointer) -> Refused {
+    findings.add(at.clone(), Rule::WrongForm, NO_EXPRESSION.to_owned())
 }
 
 /// Returns the finding of `text`, a literal text at a position that takes an expression, where

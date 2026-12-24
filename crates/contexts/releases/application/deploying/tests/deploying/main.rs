@@ -37,9 +37,9 @@ use deployments::Kept;
 #[cfg(test)]
 use kept_deployments::{Deployment, KeptDeployments};
 #[cfg(test)]
-use kept_texts::{kept, named};
+use kept_texts::{checked, document, effect, kept, named, pay, paying, refunds};
 #[cfg(test)]
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 /// Returns the space `shop`.
 #[cfg(test)]
@@ -51,40 +51,6 @@ fn shop() -> Space {
 #[cfg(test)]
 fn object(value: Value) -> Map<String, Value> {
     serde_json::from_value(value).unwrap()
-}
-
-/// Returns the manifest of the effect `shop.pay@1`.
-#[cfg(test)]
-fn pay() -> Value {
-    effect("shop.pay", "1")
-}
-
-/// Returns the manifest of the effect `kind` at `version`.
-#[cfg(test)]
-fn effect(kind: &str, version: &str) -> Value {
-    json!({
-        "manifest": 1,
-        "kind": kind,
-        "version": version,
-        "shape": "effect",
-        "description": "Pay an order.",
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"main": {"schema": {"type": "object"}}}
-    })
-}
-
-/// Returns the document of the workflow `name` whose transform gives `value`.
-#[cfg(test)]
-fn document(name: &str, value: &Value) -> Value {
-    json!({
-        "kinegraph": 1,
-        "name": name,
-        "nodes": [
-            {"id": "start", "kind": "on_start@1"},
-            {"id": "make", "kind": "transform@1", "with": {"value": value}}
-        ],
-        "edges": [{"from": "start", "to": "make"}]
-    })
 }
 
 /// Keeps in `space` of `adapter` a deployment over the space's last that makes `revisions` live.
