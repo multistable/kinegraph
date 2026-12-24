@@ -13,7 +13,12 @@ use output::{Asks, Effect, EventName, Lasting, Leaf, LeafDescription, ResultSche
 use serde_json::{Map, Value, json};
 
 /// Returns the leaf of `path`, with `template`, `parameters` and `examples`, that finishes.
-fn leaf(path: &str, template: &str, parameters: &Value, examples: &[&str]) -> LeafDescription {
+pub(crate) fn leaf(
+    path: &str,
+    template: &str,
+    parameters: &Value,
+    examples: &[&str],
+) -> LeafDescription {
     let parameters: Map<String, Value> = parameters.as_object().cloned().unwrap();
     LeafDescription::new(Leaf {
         path: path.to_owned(),

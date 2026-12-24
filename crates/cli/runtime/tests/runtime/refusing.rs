@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Why an invocation's words are refused, in command line §5's order, with the details and the next actions of each reason, and a text that the caller gave carried no longer than 128 characters.
 
-use kinegraph_cli_runtime::Asked;
+use std::ffi::OsString;
+
+use kinegraph_cli_runtime::{Asked, Tree, read};
 use serde_json::{Value, json};
 
-use crate::planted::{next, read_os, refused, words};
+use crate::planted::{leaf, next, read_os, refused, words};
 
 /// A word that is not text is refused as `invalid_word`, before any other reason, with its number among the words.
 ///
@@ -94,6 +96,26 @@ fn an_unknown_leaf_is_led_by_the_nearest_path_or_first_word() {
 fn of_candidates_at_one_distance_the_first_in_the_tree_leads() {
     assert_eq!(next("zzzzzzz")[0], "kinegraph describe serve");
     assert_eq!(next("rns start")[0], "kinegraph runs");
+}
+
+/// A word of a candidate that has no given word in its place counts its length, so a longer path is no nearer for the words that were not given.
+///
+/// Scenario: a tree in which the path `serve now`, before `serve`, holds `serve` as its first words, which no tree of the program holds, so that this count alone tells the two apart; `sxrve` is given.
+///
+/// Expected behavior:
+/// - `sxrve` is led by `kinegraph describe serve`, which is 1 from it, and not by `serve now`, which is 1 and 3 from it.
+#[test]
+fn a_word_with_no_given_word_in_its_place_counts_its_length() {
+    let empty = json!({"type": "object", "properties": {}});
+    let tree = Tree::new(vec![
+        leaf("serve now", "kinegraph serve now", &empty, &[]),
+        leaf("serve", "kinegraph serve", &empty, &[]),
+    ]);
+    let misread = read(&tree, &[OsString::from("sxrve")]).unwrap_err();
+    assert_eq!(
+        misread.next_actions()[0].command,
+        "kinegraph describe serve"
+    );
 }
 
 /// `unknown_option` names the option, and, where a leaf is named, at most three of the leaf's options nearest to it, and opens its next actions with the leaf's first example; before a leaf's path and where none is named, only the four switches stand.
