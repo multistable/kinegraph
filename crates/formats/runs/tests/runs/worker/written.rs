@@ -149,7 +149,7 @@ fn a_settle_is_answered_with_a_verdict_and_a_violation_beside_violated() {
 
 /// An error's details that a type states are the object that the type writes, and are read back as the type (errors §3.1).
 ///
-/// Scenario: the details of `secret.not_found` with each of its four words, and a violation as the details of `config.violated`, whose pointer holds a key with `/` in it, are each given as an error's details, written by serde, and read back; the details of `connection.not_found` are written by serde and read back.
+/// Scenario: the details of `secret.not_found` with each of its four words, and a violation as the details of `given.violated`, under `config` and at a key with `/` in it, are each given as an error's details, written by serde, and read back; the details of `connection.not_found` are written by serde and read back.
 ///
 /// Expected behavior:
 /// - a secret's details are `name` and `what`, the word being `folder`, `space`, `file` or `text`, which `Display` writes too;
@@ -188,14 +188,14 @@ fn the_details_that_a_type_states_are_the_object_that_it_writes() {
         connection
     );
     let violation = Violation {
-        at: Pointer::root().key("retry").key("a/b"),
+        at: Pointer::root().key("config").key("retry").key("a/b"),
         expected: "an integer".to_owned(),
         found: Found::Missing,
     };
     let details = Value::Object(violation.details());
     assert_eq!(
         details,
-        json!({"at": "/retry/a~1b", "expected": "an integer", "found": "missing"})
+        json!({"at": "/config/retry/a~1b", "expected": "an integer", "found": "missing"})
     );
     assert_eq!(serde_json::to_value(&violation).unwrap(), details);
     assert_eq!(
