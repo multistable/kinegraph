@@ -155,7 +155,8 @@ fn a_revision_is_asked_by_its_digest_and_answered_whole() {
 /// - the two with what they leave out write an empty `workflows`, and no `kind`.
 #[test]
 fn a_refusal_writes_its_stage_and_each_reason_as_the_page_names_them() {
-    let found = json!({"at": "/nodes", "message": "Give `nodes` a list of nodes."});
+    let found =
+        json!({"at": "/nodes", "rule": "wrong_form", "message": "Give `nodes` a list of nodes."});
     let refused = |stage: &str, reason: Value| json!({"stage": stage, "reasons": [reason]});
     let expected = [
         refused(

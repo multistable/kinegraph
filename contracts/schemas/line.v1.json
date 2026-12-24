@@ -136,6 +136,9 @@
             "heartbeat",
             "end"
           ]
+        },
+        "untrusted": {
+          "const": true
         }
       },
       "required": [
@@ -2159,10 +2162,14 @@
             "not_utf8",
             "not_toml"
           ]
+        },
+        "path": {
+          "type": "string"
         }
       },
       "required": [
-        "why"
+        "why",
+        "path"
       ],
       "allOf": [
         {
@@ -2488,6 +2495,10 @@
           "then": {
             "description": "It failed.",
             "properties": {
+              "next": {
+                "description": "A next action, where a leaf shows the fault whole.",
+                "$ref": "#/$defs/NextAction"
+              },
               "found": {
                 "description": "What it read, where its row names keys for it and it read them.",
                 "$ref": "#/$defs/DoctorFound"
@@ -2499,10 +2510,6 @@
               "reason": {
                 "type": "string",
                 "description": "Where a leaf or a call that it asked refused: that refusal's reason, whose fix is then the check's."
-              },
-              "next": {
-                "description": "A next action, where a leaf shows the fault whole.",
-                "$ref": "#/$defs/NextAction"
               }
             },
             "required": [
@@ -2629,14 +2636,11 @@
       ]
     },
     "Dev": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "dev",
-          "description": "`dev`."
-        }
-      ],
-      "description": "The development identity, which has every permission in every space, written `dev`."
+      "type": "string",
+      "description": "The development identity, which has every permission in every space, written `dev`. The words that this build writes, of a set that a later build may add to: `dev`.",
+      "examples": [
+        "dev"
+      ]
     },
     "NextAction": {
       "type": "object",
@@ -2727,6 +2731,25 @@
           "pattern": "^(/([^~/]|~[01])*)*$",
           "description": "A JSON Pointer (RFC 6901) into the document, the manifest, the lock file or the scenario that the finding is of."
         },
+        "file": {
+          "type": "string",
+          "description": "The file's name, as the check was given it."
+        },
+        "line": {
+          "type": "integer",
+          "description": "The line, from 1.",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "description": "The column, from 1, in code points.",
+          "minimum": 1
+        },
+        "rule": {
+          "type": "string",
+          "description": "The name of what the check found, one of a list that is generated for every client, `contracts/rules.json`, each rule with what it means, how it is mended and an example. A later release may add rules, and a reader takes a finding whose rule it does not know by its `at` and its `message`.",
+          "pattern": "^[a-z]+(_[a-z]+)*$"
+        },
         "message": {
           "type": "string",
           "description": "One sentence that says what is wrong, and the mend where a page states one."
@@ -2734,9 +2757,24 @@
       },
       "required": [
         "at",
+        "rule",
         "message"
       ],
-      "description": "One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of, and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).\n\nThe check's own finding is this one with its place in a file, `file`, `line` and `column`, where it read one. A finding of a deployment has no such place, since a deployment gives its documents and its manifests in a request (types §3, deployments §2)."
+      "description": "One thing that the check finds wrong in a document, a manifest, a lock file or a scenario, as it reports one: `at`, a JSON Pointer (RFC 6901) into what it is of; `file`, `line` and `column`, where the check read a file; `rule`, the name of what the check found, one of a list that is generated for every client; and `message`, one sentence that says what is wrong, and the mend where a page states one (types §3).\n\nA finding of a deployment has no file, line or column, since a deployment gives its documents and its manifests in a request (types §3, deployments §2).",
+      "dependentRequired": {
+        "file": [
+          "line",
+          "column"
+        ],
+        "line": [
+          "file",
+          "column"
+        ],
+        "column": [
+          "file",
+          "line"
+        ]
+      }
     },
     "ScenarioRefused": {
       "type": "object",
@@ -2778,7 +2816,7 @@
       "description": "The refusal of a scenario (scenario §6): what the first of the page's items that the scenario does not meet finds, as the page holds a scenario to them in their order. So a refusal holds the reasons of one item, or those of items 3 to 5, which are read together. Of item 1 it holds one: `file_refused`, with the check's findings of the file, or `malformed`, with the one violation that describes the scenario as a value. Of item 2 it holds one: `document_unreadable` or `document_refused`. Of items 3 to 5 it holds each thing, in the order of the scenario's fields (§1): within an object that the page states, in the order of its fields; a list's entries in the list's order; and stand-ins in the order of their nodes' ids, compared byte by byte. `no_trigger` stands where `trigger` would."
     },
     "Unfit": {
-      "description": "One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`. The schema of each reason refuses a member that only another reason holds, so that a `file_refused` with an `at` does not pass.",
+      "description": "One thing that a scenario's refusal finds (scenario §6), by its reason, written under the member `reason`.",
       "type": "object",
       "properties": {
         "reason": {
@@ -2899,11 +2937,6 @@
           "then": {
             "description": "Item 2: the check refuses the document, beside its project's lock file (manifest §5).",
             "properties": {
-              "at": {
-                "type": "string",
-                "pattern": "^(/([^~/]|~[01])*)*$",
-                "description": "`/document`."
-              },
               "findings": {
                 "type": "array",
                 "items": {
@@ -2911,6 +2944,11 @@
                 },
                 "description": "The check's findings, at least one, each with a pointer into the document, the lock file or a manifest that it is of (types §3).",
                 "minItems": 1
+              },
+              "at": {
+                "type": "string",
+                "pattern": "^(/([^~/]|~[01])*)*$",
+                "description": "`/document`."
               }
             },
             "required": [
@@ -3116,14 +3154,14 @@
           "then": {
             "description": "Item 4: an `output` or a `payload` does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2).",
             "properties": {
+              "violation": {
+                "$ref": "#/$defs/Violation",
+                "description": "What does not pass, and where in the payload."
+              },
               "at": {
                 "type": "string",
                 "pattern": "^(/([^~/]|~[01])*)*$",
                 "description": "The `output` or the `payload`."
-              },
-              "violation": {
-                "$ref": "#/$defs/Violation",
-                "description": "What does not pass, and where in the payload."
               }
             },
             "required": [
@@ -3147,14 +3185,14 @@
           "then": {
             "description": "Item 4: an attempt's `error` names an error type that an attempt of its node cannot fail with, holds details that do not pass, or says of another attempt what the row of its error type does not (scenario §2, errors §5).",
             "properties": {
+              "violation": {
+                "description": "The violation, with its place in the error, where the details do not pass or the error does not say of another attempt what its row says; none where the error type is not one that the node can fail with.",
+                "$ref": "#/$defs/Violation"
+              },
               "at": {
                 "type": "string",
                 "pattern": "^(/([^~/]|~[01])*)*$",
                 "description": "The `error`."
-              },
-              "violation": {
-                "description": "The violation, with its place in the error, where the details do not pass or the error does not say of another attempt what its row says; none where the error type is not one that the node can fail with.",
-                "$ref": "#/$defs/Violation"
               }
             },
             "required": [
@@ -3190,44 +3228,17 @@
       ]
     },
     "Found": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "null",
-          "description": "`null`."
-        },
-        {
-          "type": "string",
-          "const": "boolean",
-          "description": "`true` or `false`."
-        },
-        {
-          "type": "string",
-          "const": "number",
-          "description": "A number, whole or not."
-        },
-        {
-          "type": "string",
-          "const": "string",
-          "description": "A string."
-        },
-        {
-          "type": "string",
-          "const": "array",
-          "description": "An array."
-        },
-        {
-          "type": "string",
-          "const": "object",
-          "description": "An object."
-        },
-        {
-          "type": "string",
-          "const": "missing",
-          "description": "No value at all: a key that is required and not there, or no value where the whole value is meant."
-        }
-      ],
-      "description": "The kind of value that stands at a position, or `missing` where no value stands, as at a key that a schema requires. It is written as its word, such as `boolean`."
+      "type": "string",
+      "description": "The kind of value that stands at a position, or `missing` where no value stands, as at a key that a schema requires. It is written as its word, such as `boolean`. The words that this build writes, of a set that a later build may add to: `null`. `boolean`: `true` or `false`. `number`: A number, whole or not. `string`: A string. `array`: An array. `object`: An object. `missing`: No value at all: a key that is required and not there, or no value where the whole value is meant.",
+      "examples": [
+        "null",
+        "boolean",
+        "number",
+        "string",
+        "array",
+        "object",
+        "missing"
+      ]
     },
     "NotPassed": {
       "type": "object",
@@ -3258,7 +3269,7 @@
       "description": "The details of `not_passed`."
     },
     "Rehearsed": {
-      "description": "What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found. The schema of each way refuses a member that only another way holds, so that a `refused` result with a `record` does not pass.",
+      "description": "What a rehearsal gives (scenario §6): the scenario's name, how the rehearsal stopped, written under the member `stopped`, with what that way holds, and the differences that it found.",
       "type": "object",
       "properties": {
         "stopped": {
@@ -3269,10 +3280,18 @@
             "unanswered",
             "refused"
           ]
+        },
+        "scenario": {
+          "$ref": "#/$defs/ScenarioName"
+        },
+        "differences": {
+          "type": "array"
         }
       },
       "required": [
-        "stopped"
+        "stopped",
+        "scenario",
+        "differences"
       ],
       "allOf": [
         {
@@ -3289,6 +3308,13 @@
           "then": {
             "description": "The run ended. The expectations were read against its record.",
             "properties": {
+              "differences": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Difference"
+                },
+                "description": "Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none."
+              },
               "scenario": {
                 "$ref": "#/$defs/ScenarioName",
                 "description": "The scenario's name."
@@ -3296,13 +3322,6 @@
               "record": {
                 "$ref": "#/$defs/Record",
                 "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`."
-              },
-              "differences": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Difference"
-                },
-                "description": "Each way in which what happened is not what was expected, in the order of the expectations. A scenario passes where there is none."
               }
             },
             "required": [
@@ -3327,6 +3346,11 @@
           "then": {
             "description": "The machine asked for the work of a node that has neither a stand-in nor an example. The rehearsal compared nothing.",
             "properties": {
+              "differences": {
+                "type": "array",
+                "maxItems": 0,
+                "description": "None, since the rehearsal compared nothing."
+              },
               "scenario": {
                 "$ref": "#/$defs/ScenarioName",
                 "description": "The scenario's name."
@@ -3338,11 +3362,6 @@
               "record": {
                 "$ref": "#/$defs/Record",
                 "description": "The run's record as it stands when the rehearsal stops (record §2), with the held clock's instants. No job of it is handed out, since a rehearsal has no worker (scenario §2): an attempt names none and has no `handed_out_at`, and where an attempt at an effect's work has ended, its `ended_at` is its `ready_at`. It is not kept as a run's record is (record §5), so it has no `expires_at`."
-              },
-              "differences": {
-                "type": "array",
-                "maxItems": 0,
-                "description": "None, since the rehearsal compared nothing."
               }
             },
             "required": [
@@ -3368,6 +3387,11 @@
           "then": {
             "description": "The start was refused (starts §2), so there is no run and no record. The rehearsal compared nothing.",
             "properties": {
+              "differences": {
+                "type": "array",
+                "maxItems": 0,
+                "description": "None, since the rehearsal compared nothing."
+              },
               "scenario": {
                 "$ref": "#/$defs/ScenarioName",
                 "description": "The scenario's name."
@@ -3375,11 +3399,6 @@
               "refusal": {
                 "$ref": "#/$defs/StartRefusal",
                 "description": "The step at which the start was refused, and its violation, as a start's refusal says both (starts §2)."
-              },
-              "differences": {
-                "type": "array",
-                "maxItems": 0,
-                "description": "None, since the rehearsal compared nothing."
               }
             },
             "required": [
@@ -3488,6 +3507,17 @@
           "type": "integer",
           "description": "The record's number at the write that last changed these fields.",
           "minimum": 1
+        },
+        "status": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `pending`: The run's start is kept, and its first step is not made yet (record §1). `running`: The run has started, and has not ended. `completed`: The run ended with its output worked out. `failed`: The run failed. `cancelled`: The run was asked to stop, and stopped.",
+          "examples": [
+            "pending",
+            "running",
+            "completed",
+            "failed",
+            "cancelled"
+          ]
         }
       },
       "required": [
@@ -3499,102 +3529,136 @@
         "input",
         "started_at",
         "open",
-        "changed"
+        "changed",
+        "status"
       ],
       "description": "The run's own fields (record §2.1): one part of its record.",
-      "anyOf": [
+      "allOf": [
         {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "pending"
-            }
+          "if": {
+            "properties": {
+              "status": {
+                "const": "pending"
+              }
+            },
+            "required": [
+              "status"
+            ]
           },
-          "required": [
-            "status"
-          ],
-          "description": "The run's start is kept, and its first step is not made yet (record §1)."
+          "then": {
+            "description": "The run's start is kept, and its first step is not made yet (record §1).",
+            "properties": {},
+            "required": [
+              "status"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "running"
-            }
+          "if": {
+            "properties": {
+              "status": {
+                "const": "running"
+              }
+            },
+            "required": [
+              "status"
+            ]
           },
-          "required": [
-            "status",
-            "edition"
-          ],
-          "description": "The run has started, and has not ended."
+          "then": {
+            "description": "The run has started, and has not ended.",
+            "properties": {},
+            "required": [
+              "status",
+              "edition"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "completed"
+          "if": {
+            "properties": {
+              "status": {
+                "const": "completed"
+              }
             },
-            "output": {
-              "description": "The run's output."
-            },
-            "ended_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which the run ended."
-            }
+            "required": [
+              "status"
+            ]
           },
-          "required": [
-            "status",
-            "output",
-            "ended_at",
-            "edition"
-          ],
-          "description": "The run ended with its output worked out."
+          "then": {
+            "description": "The run ended with its output worked out.",
+            "properties": {
+              "ended_at": {
+                "$ref": "#/$defs/Instant",
+                "description": "The instant at which the run ended."
+              },
+              "output": {
+                "description": "The run's output."
+              }
+            },
+            "required": [
+              "status",
+              "output",
+              "ended_at",
+              "edition"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "failed"
+          "if": {
+            "properties": {
+              "status": {
+                "const": "failed"
+              }
             },
-            "error": {
-              "$ref": "#/$defs/Error",
-              "description": "Its error (errors §3.3)."
-            },
-            "ended_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which the run ended."
-            }
+            "required": [
+              "status"
+            ]
           },
-          "required": [
-            "status",
-            "error",
-            "ended_at",
-            "edition"
-          ],
-          "description": "The run failed."
+          "then": {
+            "description": "The run failed.",
+            "properties": {
+              "ended_at": {
+                "$ref": "#/$defs/Instant",
+                "description": "The instant at which the run ended."
+              },
+              "error": {
+                "$ref": "#/$defs/Error",
+                "description": "Its error (errors §3.3)."
+              }
+            },
+            "required": [
+              "status",
+              "error",
+              "ended_at",
+              "edition"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "cancelled"
+          "if": {
+            "properties": {
+              "status": {
+                "const": "cancelled"
+              }
             },
-            "ended_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which the run ended."
-            }
+            "required": [
+              "status"
+            ]
           },
-          "required": [
-            "status",
-            "ended_at",
-            "edition"
-          ],
-          "description": "The run was asked to stop, and stopped."
+          "then": {
+            "description": "The run was asked to stop, and stopped.",
+            "properties": {
+              "ended_at": {
+                "$ref": "#/$defs/Instant",
+                "description": "The instant at which the run ended."
+              }
+            },
+            "required": [
+              "status",
+              "ended_at",
+              "edition"
+            ]
+          }
         }
       ]
     },
@@ -3615,8 +3679,10 @@
       "description": "A digest: the SHA-256 of a canonical form, written `sha256:` and then its 64 hexadecimal digits, in lower case (deployments §1). A revision is named by its digest, and a document and a manifest each have one."
     },
     "Edition": {
-      "description": "The edition of the engine's rules that a run keeps (versions §2), written as its number.",
-      "enum": [
+      "type": "integer",
+      "minimum": 0,
+      "description": "The edition of the engine's rules that a run keeps (versions §2), written as its number. The words that this build writes, of a set that a later build may add to: `1`",
+      "examples": [
         1
       ]
     },
@@ -3654,14 +3720,11 @@
       "description": "An error type: two or more parts joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2)."
     },
     "WrittenBy": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "machine",
-          "description": "The machine worked the status out."
-        }
-      ],
-      "description": "Who wrote a run's status (record §3)."
+      "type": "string",
+      "description": "Who wrote a run's status (record §3). The words that this build writes, of a set that a later build may add to: `machine`: The machine worked the status out.",
+      "examples": [
+        "machine"
+      ]
     },
     "Name": {
       "type": "string",
@@ -3691,82 +3754,120 @@
     },
     "Open": {
       "description": "What a run waits for (record §2.6, law 9): what it is, written under the member `open`, its firing, by `node` and `tag`, and its key (machine §4).",
-      "anyOf": [
+      "type": "object",
+      "properties": {
+        "open": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `job`: A job: the work of a firing, done outside the machine. `timer`: A timer that a firing set.",
+          "examples": [
+            "job",
+            "timer"
+          ]
+        },
+        "node": {
+          "$ref": "#/$defs/Name"
+        },
+        "tag": {
+          "$ref": "#/$defs/Tag"
+        },
+        "key": {}
+      },
+      "required": [
+        "open",
+        "node",
+        "tag",
+        "key"
+      ],
+      "allOf": [
         {
-          "type": "object",
-          "properties": {
-            "open": {
-              "type": "string",
-              "const": "job"
+          "if": {
+            "properties": {
+              "open": {
+                "const": "job"
+              }
             },
-            "node": {
-              "$ref": "#/$defs/Name",
-              "description": "The node of the job's firing."
-            },
-            "tag": {
-              "$ref": "#/$defs/Tag",
-              "description": "The tag of the job's firing."
-            },
-            "key": {
-              "$ref": "#/$defs/JobKey",
-              "description": "The job's key."
-            },
-            "kind": {
-              "$ref": "#/$defs/KindAndVersion",
-              "description": "The kind and the version of the node."
-            },
-            "handed_out": {
-              "type": "boolean",
-              "description": "Whether an attempt at the job is handed out (worker §4)."
-            }
+            "required": [
+              "open"
+            ]
           },
-          "required": [
-            "open",
-            "node",
-            "tag",
-            "key",
-            "kind",
-            "handed_out"
-          ],
-          "description": "A job: the work of a firing, done outside the machine."
+          "then": {
+            "description": "A job: the work of a firing, done outside the machine.",
+            "properties": {
+              "handed_out": {
+                "type": "boolean",
+                "description": "Whether an attempt at the job is handed out (worker §4)."
+              },
+              "node": {
+                "$ref": "#/$defs/Name",
+                "description": "The node of the job's firing."
+              },
+              "tag": {
+                "$ref": "#/$defs/Tag",
+                "description": "The tag of the job's firing."
+              },
+              "key": {
+                "$ref": "#/$defs/JobKey",
+                "description": "The job's key."
+              },
+              "kind": {
+                "$ref": "#/$defs/KindAndVersion",
+                "description": "The kind and the version of the node."
+              }
+            },
+            "required": [
+              "open",
+              "node",
+              "tag",
+              "key",
+              "kind",
+              "handed_out"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "open": {
-              "type": "string",
-              "const": "timer"
+          "if": {
+            "properties": {
+              "open": {
+                "const": "timer"
+              }
             },
-            "node": {
-              "$ref": "#/$defs/Name",
-              "description": "The node of the firing that set the timer."
-            },
-            "tag": {
-              "$ref": "#/$defs/Tag",
-              "description": "The tag of the firing that set the timer."
-            },
-            "key": {
-              "$ref": "#/$defs/TimerKey",
-              "description": "The timer's key."
-            },
-            "name": {
-              "$ref": "#/$defs/TimerName",
-              "description": "The timer's name, which says what it is for."
-            },
-            "at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which the timer is due."
-            }
+            "required": [
+              "open"
+            ]
           },
-          "required": [
-            "open",
-            "node",
-            "tag",
-            "key",
-            "name",
-            "at"
-          ],
-          "description": "A timer that a firing set."
+          "then": {
+            "description": "A timer that a firing set.",
+            "properties": {
+              "at": {
+                "$ref": "#/$defs/Instant",
+                "description": "The instant at which the timer is due."
+              },
+              "node": {
+                "$ref": "#/$defs/Name",
+                "description": "The node of the firing that set the timer."
+              },
+              "tag": {
+                "$ref": "#/$defs/Tag",
+                "description": "The tag of the firing that set the timer."
+              },
+              "key": {
+                "$ref": "#/$defs/TimerKey",
+                "description": "The timer's key."
+              },
+              "name": {
+                "$ref": "#/$defs/TimerName",
+                "description": "The timer's name, which says what it is for."
+              }
+            },
+            "required": [
+              "open",
+              "node",
+              "tag",
+              "key",
+              "name",
+              "at"
+            ]
+          }
         }
       ]
     },
@@ -3788,14 +3889,11 @@
       "description": "A timer's key (machine §4): the run's id, the firing, the timer's name and its number. The key of `set_timer`, and the key that `timer_fired` names."
     },
     "TimerName": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "wait",
-          "description": "A wait node's timer (machine §5.5)."
-        }
-      ],
-      "description": "A timer's name, which says what it is for (machine §4)."
+      "type": "string",
+      "description": "A timer's name, which says what it is for (machine §4). The words that this build writes, of a set that a later build may add to: `wait`: A wait node's timer (machine §5.5).",
+      "examples": [
+        "wait"
+      ]
     },
     "Firing": {
       "type": "object",
@@ -3831,12 +3929,26 @@
           "type": "integer",
           "description": "The record's number at the write that last changed the firing.",
           "minimum": 1
+        },
+        "phase": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `pending`: The firing waits for its work to start. `running`: Its work has started, and has not settled. `succeeded`: Its work succeeded. `failed`: It failed. `skipped`: It did no work, and no in-edge failed. `upstream_failed`: It did no work, and an in-edge failed. `cancelled`: It was cancelled, whether it had started or not (foundations §2.4).",
+          "examples": [
+            "pending",
+            "running",
+            "succeeded",
+            "failed",
+            "skipped",
+            "upstream_failed",
+            "cancelled"
+          ]
         }
       },
       "required": [
         "node",
         "tag",
-        "changed"
+        "changed",
+        "phase"
       ],
       "dependentRequired": {
         "config": [
@@ -3853,145 +3965,191 @@
         ]
       },
       "description": "A firing, as a record holds it (record §2.2): one part of the record, by its node and its tag. What a firing emitted is in the record's tokens, not here.",
-      "anyOf": [
+      "allOf": [
         {
-          "type": "object",
-          "properties": {
-            "phase": {
-              "type": "string",
-              "const": "pending"
-            }
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "pending"
+              }
+            },
+            "required": [
+              "phase"
+            ]
           },
-          "required": [
-            "phase"
-          ],
-          "description": "The firing waits for its work to start."
+          "then": {
+            "description": "The firing waits for its work to start.",
+            "properties": {},
+            "required": [
+              "phase"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "phase": {
-              "type": "string",
-              "const": "running"
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "running"
+              }
             },
-            "started_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which the firing started."
-            }
+            "required": [
+              "phase"
+            ]
           },
-          "required": [
-            "phase",
-            "started_at"
-          ],
-          "description": "Its work has started, and has not settled."
+          "then": {
+            "description": "Its work has started, and has not settled.",
+            "properties": {
+              "started_at": {
+                "$ref": "#/$defs/Instant",
+                "description": "The instant at which the firing started."
+              }
+            },
+            "required": [
+              "phase",
+              "started_at"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "phase": {
-              "type": "string",
-              "const": "succeeded"
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "succeeded"
+              }
             },
-            "ports": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {
-                "$ref": "#/$defs/Name"
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "description": "Its work succeeded.",
+            "properties": {
+              "ended_at": {
+                "$ref": "#/$defs/Instant",
+                "description": "The instant at which it settled."
               },
-              "description": "The ports that it made active."
+              "ports": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/Name"
+                },
+                "description": "The ports that it made active."
+              },
+              "started_at": {
+                "$ref": "#/$defs/Instant",
+                "description": "The instant at which the firing started."
+              }
             },
-            "started_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which the firing started."
-            },
-            "ended_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which it settled."
-            }
-          },
-          "required": [
-            "phase",
-            "ports",
-            "started_at",
-            "ended_at"
-          ],
-          "description": "Its work succeeded."
+            "required": [
+              "phase",
+              "ports",
+              "started_at",
+              "ended_at"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "phase": {
-              "type": "string",
-              "const": "failed"
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "failed"
+              }
             },
-            "error": {
-              "$ref": "#/$defs/Error",
-              "description": "Its error (errors §1)."
-            },
-            "started_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which the firing started."
-            },
-            "ended_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which it settled."
-            }
+            "required": [
+              "phase"
+            ]
           },
-          "required": [
-            "phase",
-            "error",
-            "started_at",
-            "ended_at"
-          ],
-          "description": "It failed."
+          "then": {
+            "description": "It failed.",
+            "properties": {
+              "ended_at": {
+                "$ref": "#/$defs/Instant",
+                "description": "The instant at which it settled."
+              },
+              "error": {
+                "$ref": "#/$defs/Error",
+                "description": "Its error (errors §1)."
+              },
+              "started_at": {
+                "$ref": "#/$defs/Instant",
+                "description": "The instant at which the firing started."
+              }
+            },
+            "required": [
+              "phase",
+              "error",
+              "started_at",
+              "ended_at"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "phase": {
-              "type": "string",
-              "const": "skipped"
-            }
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "skipped"
+              }
+            },
+            "required": [
+              "phase"
+            ]
           },
-          "required": [
-            "phase"
-          ],
-          "description": "It did no work, and no in-edge failed."
+          "then": {
+            "description": "It did no work, and no in-edge failed.",
+            "properties": {},
+            "required": [
+              "phase"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "phase": {
-              "type": "string",
-              "const": "upstream_failed"
-            }
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "upstream_failed"
+              }
+            },
+            "required": [
+              "phase"
+            ]
           },
-          "required": [
-            "phase"
-          ],
-          "description": "It did no work, and an in-edge failed."
+          "then": {
+            "description": "It did no work, and an in-edge failed.",
+            "properties": {},
+            "required": [
+              "phase"
+            ]
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "phase": {
-              "type": "string",
-              "const": "cancelled"
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "cancelled"
+              }
             },
-            "started_at": {
-              "description": "The instant at which the firing started, left out where it had not.",
-              "$ref": "#/$defs/Instant"
-            },
-            "ended_at": {
-              "$ref": "#/$defs/Instant",
-              "description": "The instant at which it settled."
-            }
+            "required": [
+              "phase"
+            ]
           },
-          "required": [
-            "phase",
-            "ended_at"
-          ],
-          "description": "It was cancelled, whether it had started or not (foundations §2.4)."
+          "then": {
+            "description": "It was cancelled, whether it had started or not (foundations §2.4).",
+            "properties": {
+              "ended_at": {
+                "$ref": "#/$defs/Instant",
+                "description": "The instant at which it settled."
+              },
+              "started_at": {
+                "description": "The instant at which the firing started, left out where it had not.",
+                "$ref": "#/$defs/Instant"
+              }
+            },
+            "required": [
+              "phase",
+              "ended_at"
+            ]
+          }
         }
       ]
     },
@@ -4228,29 +4386,14 @@
       ]
     },
     "Status": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "running",
-          "description": "The run has started, and has not ended."
-        },
-        {
-          "type": "string",
-          "const": "completed",
-          "description": "The run ended quiet, with nothing that failed it, and with its output worked out."
-        },
-        {
-          "type": "string",
-          "const": "failed",
-          "description": "The run ended quiet, and stalled, or with a failure that nothing answered for, or with an output that could not be worked out."
-        },
-        {
-          "type": "string",
-          "const": "cancelled",
-          "description": "The run was asked to stop, and stopped."
-        }
-      ],
-      "description": "Where a run that has started stands: `running`, or one of the three final statuses that the machine works out (foundations §2.3)."
+      "type": "string",
+      "description": "Where a run that has started stands: `running`, or one of the three final statuses that the machine works out (foundations §2.3). The words that this build writes, of a set that a later build may add to: `running`: The run has started, and has not ended. `completed`: The run ended quiet, with nothing that failed it, and with its output worked out. `failed`: The run ended quiet, and stalled, or with a failure that nothing answered for, or with an output that could not be worked out. `cancelled`: The run was asked to stop, and stopped.",
+      "examples": [
+        "running",
+        "completed",
+        "failed",
+        "cancelled"
+      ]
     },
     "ExpectedToken": {
       "type": "object",
@@ -4317,24 +4460,13 @@
       "description": "Why a start was refused: the step that refused it, by the name that starts §2 gives the step, and the violation where there is one (types §2.5). A start that is refused makes no run."
     },
     "StartStep": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "workflow",
-          "description": "No workflow of the name is live in the space, the workflow has no trigger that takes a start this way, the start names a trigger that is not one of them, or more than one of them takes it and the start names none (starts §1)."
-        },
-        {
-          "type": "string",
-          "const": "event",
-          "description": "The event does not pass the trigger's `event_schema`, or a value's bound (bounds §1)."
-        },
-        {
-          "type": "string",
-          "const": "input",
-          "description": "The trigger's `input_mapping` cannot be worked out, or the input does not pass the workflow's `input_schema` or a value's bound (bounds §1)."
-        }
-      ],
-      "description": "A step of a start's judging that can refuse it, by the name that starts §2 gives it, in the page's order. The first step, a key that the start carries already, answers with a run and refuses nothing."
+      "type": "string",
+      "description": "A step of a start's judging that can refuse it, by the name that starts §2 gives it, in the page's order. The first step, a key that the start carries already, answers with a run and refuses nothing. The words that this build writes, of a set that a later build may add to: `workflow`: No workflow of the name is live in the space, the workflow has no trigger that takes a start this way, the start names a trigger that is not one of them, or more than one of them takes it and the start names none (starts §1). `event`: The event does not pass the trigger's `event_schema`, or a value's bound (bounds §1). `input`: The trigger's `input_mapping` cannot be worked out, or the input does not pass the workflow's `input_schema` or a value's bound (bounds §1).",
+      "examples": [
+        "workflow",
+        "event",
+        "input"
+      ]
     },
     "CredentialRefusedDetails": {
       "type": "object",
@@ -4350,74 +4482,23 @@
       "description": "The details of `credential_refused`."
     },
     "Check": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "form",
-          "description": "The credential is a compact JSON Web Signature of 8 KiB at most. A credential longer than that fails it before anything else of it is read."
-        },
-        {
-          "type": "string",
-          "const": "algorithm",
-          "description": "Its header names `RS256` or `ES256`."
-        },
-        {
-          "type": "string",
-          "const": "issuer",
-          "description": "An identity provider of the settings has its `iss`."
-        },
-        {
-          "type": "string",
-          "const": "key",
-          "description": "That identity provider's keys hold one with its `kid`."
-        },
-        {
-          "type": "string",
-          "const": "signature",
-          "description": "The key proves it."
-        },
-        {
-          "type": "string",
-          "const": "audience",
-          "description": "Its `aud` holds the identity provider's audience."
-        },
-        {
-          "type": "string",
-          "const": "expired",
-          "description": "The server's clock is not past its `exp` by more than 30 seconds, and it has an `exp`."
-        },
-        {
-          "type": "string",
-          "const": "early",
-          "description": "The server's clock is not short of its `nbf` by more than 30 seconds, where it has one."
-        },
-        {
-          "type": "string",
-          "const": "issued",
-          "description": "The server's clock is not short of its `iat` by more than 30 seconds, and it has an `iat`."
-        },
-        {
-          "type": "string",
-          "const": "claims",
-          "description": "The required claims have the values given, and the claim that names the principal is there and not empty."
-        },
-        {
-          "type": "string",
-          "const": "space",
-          "description": "The claim that holds its space is there, and is a space's name."
-        },
-        {
-          "type": "string",
-          "const": "role",
-          "description": "The claim that gives its role is there, and one of its values gives one."
-        },
-        {
-          "type": "string",
-          "const": "listed",
-          "description": "The settings list a credential with the SHA-256 of a credential of the listed form."
-        }
-      ],
-      "description": "A check of a credential: those of a signed credential in their order (principals §2.1), then that of a listed one (§2.3)."
+      "type": "string",
+      "description": "A check of a credential: those of a signed credential in their order (principals §2.1), then that of a listed one (§2.3). The words that this build writes, of a set that a later build may add to: `form`: The credential is a compact JSON Web Signature of 8 KiB at most. A credential longer than that fails it before anything else of it is read. `algorithm`: Its header names `RS256` or `ES256`. `issuer`: An identity provider of the settings has its `iss`. `key`: That identity provider's keys hold one with its `kid`. `signature`: The key proves it. `audience`: Its `aud` holds the identity provider's audience. `expired`: The server's clock is not past its `exp` by more than 30 seconds, and it has an `exp`. `early`: The server's clock is not short of its `nbf` by more than 30 seconds, where it has one. `issued`: The server's clock is not short of its `iat` by more than 30 seconds, and it has an `iat`. `claims`: The required claims have the values given, and the claim that names the principal is there and not empty. `space`: The claim that holds its space is there, and is a space's name. `role`: The claim that gives its role is there, and one of its values gives one. `listed`: The settings list a credential with the SHA-256 of a credential of the listed form.",
+      "examples": [
+        "form",
+        "algorithm",
+        "issuer",
+        "key",
+        "signature",
+        "audience",
+        "expired",
+        "early",
+        "issued",
+        "claims",
+        "space",
+        "role",
+        "listed"
+      ]
     },
     "ForbiddenDetails": {
       "type": "object",
@@ -4523,368 +4604,551 @@
       "description": "The details of `version_unspoken`."
     },
     "DeploymentRefusal": {
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "stage": {
-              "type": "string",
-              "const": "given"
-            },
-            "reasons": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/DeploymentGivenReason"
-              },
-              "description": "Every reason that the stage found: the schema states at least one, and the writer keeps it.",
-              "minItems": 1
-            }
-          },
-          "required": [
-            "stage",
-            "reasons"
-          ],
-          "title": "DeploymentGivenRefusal",
-          "description": "Refused at the first stage, `given`: what the deployment was given, the workflows that it states and the manifests."
+      "properties": {
+        "reasons": {
+          "type": "array",
+          "minItems": 1
         },
-        {
-          "type": "object",
-          "properties": {
-            "stage": {
-              "type": "string",
-              "const": "alone"
-            },
-            "reasons": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/DeploymentAloneReason"
-              },
-              "description": "Every reason that the stage found: the schema states at least one, and the writer keeps it.",
-              "minItems": 1
-            }
-          },
-          "required": [
-            "stage",
-            "reasons"
-          ],
-          "title": "DeploymentAloneRefusal",
-          "description": "Refused at the second stage, `alone`: each document alone, which the check reads beside the manifests."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "stage": {
-              "type": "string",
-              "const": "together"
-            },
-            "reasons": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/DeploymentTogetherReason"
-              },
-              "description": "Every reason that the stage found: the schema states at least one, and the writer keeps it.",
-              "minItems": 1
-            }
-          },
-          "required": [
-            "stage",
-            "reasons"
-          ],
-          "title": "DeploymentTogetherRefusal",
-          "description": "Refused at the third stage, `together`: the workflows together, over what the deployment would leave."
+        "stage": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `given`: Refused at the first stage, `given`: what the deployment was given, the workflows that it states and the manifests. `alone`: Refused at the second stage, `alone`: each document alone, which the check reads beside the manifests. `together`: Refused at the third stage, `together`: the workflows together, over what the deployment would leave.",
+          "examples": [
+            "given",
+            "alone",
+            "together"
+          ]
         }
+      },
+      "description": "A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, of every stage, since the page says it of every refusal, and the writer keeps it.",
+      "type": "object",
+      "required": [
+        "stage",
+        "reasons"
       ],
-      "description": "A deployment that is not made: the stage that refused it, which is the last that judged it, and every reason that the stage found (deployments §3, §8). The schema states that there is at least one, and the writer keeps it."
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "stage": {
+                "const": "given"
+              }
+            },
+            "required": [
+              "stage"
+            ]
+          },
+          "then": {
+            "description": "Refused at the first stage, `given`: what the deployment was given, the workflows that it states and the manifests.",
+            "properties": {
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/DeploymentGivenReason"
+                },
+                "description": "Every reason that the stage found."
+              }
+            },
+            "required": [
+              "stage",
+              "reasons"
+            ],
+            "title": "DeploymentGivenRefusal"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stage": {
+                "const": "alone"
+              }
+            },
+            "required": [
+              "stage"
+            ]
+          },
+          "then": {
+            "description": "Refused at the second stage, `alone`: each document alone, which the check reads beside the manifests.",
+            "properties": {
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/DeploymentAloneReason"
+                },
+                "description": "Every reason that the stage found."
+              }
+            },
+            "required": [
+              "stage",
+              "reasons"
+            ],
+            "title": "DeploymentAloneRefusal"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stage": {
+                "const": "together"
+              }
+            },
+            "required": [
+              "stage"
+            ]
+          },
+          "then": {
+            "description": "Refused at the third stage, `together`: the workflows together, over what the deployment would leave.",
+            "properties": {
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/DeploymentTogetherReason"
+                },
+                "description": "Every reason that the stage found."
+              }
+            },
+            "required": [
+              "stage",
+              "reasons"
+            ],
+            "title": "DeploymentTogetherRefusal"
+          }
+        }
+      ]
     },
     "DeploymentGivenReason": {
-      "description": "A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4). The schema of each reason refuses a member that only another reason holds, so that a `name_twice` with a `kind` does not pass.",
-      "anyOf": [
+      "description": "A reason of the first stage, `given`, by its name in deployments §8 (items 1 to 4).",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `name_twice`, item 1 of deployments §8: \"two of the workflows that it states have one name\". `digest_unknown`, item 2 of deployments §8: \"a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow\". `manifest_unasked`, item 3 of deployments §8: \"a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version\". `manifest_refused`, item 4 of deployments §8: \"a manifest that the check refuses\", with one of the check's findings.",
+          "examples": [
+            "name_twice",
+            "digest_unknown",
+            "manifest_unasked",
+            "manifest_refused"
+          ]
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowName"
+          }
+        }
+      },
+      "required": [
+        "reason",
+        "workflows"
+      ],
+      "allOf": [
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "name_twice"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "name_twice"
+              }
             },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "The name that two of the workflows have: the schema states exactly one, and the writer keeps it.",
-              "minItems": 1,
-              "maxItems": 1
-            }
+            "required": [
+              "reason"
+            ]
           },
-          "required": [
-            "reason",
-            "workflows"
-          ],
-          "title": "DeploymentNameTwice",
-          "description": "`name_twice`, item 1 of deployments §8: \"two of the workflows that it states have one name\"."
+          "then": {
+            "description": "`name_twice`, item 1 of deployments §8: \"two of the workflows that it states have one name\".",
+            "properties": {
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "The name that two of the workflows have: the schema states exactly one, and the writer keeps it.",
+                "minItems": 1,
+                "maxItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "workflows"
+            ],
+            "title": "DeploymentNameTwice"
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "digest_unknown"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "digest_unknown"
+              }
             },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "The workflow that is stated so: the schema states exactly one, and the writer keeps it.",
-              "minItems": 1,
-              "maxItems": 1
-            }
+            "required": [
+              "reason"
+            ]
           },
-          "required": [
-            "reason",
-            "workflows"
-          ],
-          "title": "DeploymentDigestUnknown",
-          "description": "`digest_unknown`, item 2 of deployments §8: \"a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow\"."
+          "then": {
+            "description": "`digest_unknown`, item 2 of deployments §8: \"a workflow is stated with a digest that is not written as §1 says, or that names no revision of that workflow\".",
+            "properties": {
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "The workflow that is stated so: the schema states exactly one, and the writer keeps it.",
+                "minItems": 1,
+                "maxItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "workflows"
+            ],
+            "title": "DeploymentDigestUnknown"
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "manifest_unasked"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "manifest_unasked"
+              }
             },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "Empty: the reason is about a manifest, and about no workflow. The schema states none, and the writer keeps it.",
-              "maxItems": 0
-            },
-            "kind": {
-              "$ref": "#/$defs/KindAndVersion",
-              "description": "The manifest's kind with its version, as a node writes them."
-            }
+            "required": [
+              "reason"
+            ]
           },
-          "required": [
-            "reason",
-            "workflows",
-            "kind"
-          ],
-          "title": "DeploymentManifestUnasked",
-          "description": "`manifest_unasked`, item 3 of deployments §8: \"a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version\"."
+          "then": {
+            "description": "`manifest_unasked`, item 3 of deployments §8: \"a manifest is given of a kind and version that none of the documents it was given names, or of a kind that is kinegraph's own, or two are given of one kind and version\".",
+            "properties": {
+              "kind": {
+                "$ref": "#/$defs/KindAndVersion",
+                "description": "The manifest's kind with its version, as a node writes them."
+              },
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "Empty: the reason is about a manifest, and about no workflow. The schema states none, and the writer keeps it.",
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "reason",
+              "workflows",
+              "kind"
+            ],
+            "title": "DeploymentManifestUnasked"
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "manifest_refused"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "manifest_refused"
+              }
             },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "Empty: the reason is about a manifest, and about no workflow. The schema states none, and the writer keeps it.",
-              "maxItems": 0
-            },
-            "kind": {
-              "description": "The manifest's kind with its version, as a node writes them. It is left out in one case alone: where the manifest states no kind and version that can be read.",
-              "$ref": "#/$defs/KindAndVersion"
-            },
-            "finding": {
-              "$ref": "#/$defs/Finding",
-              "description": "One of the check's findings of the manifest."
-            }
+            "required": [
+              "reason"
+            ]
           },
-          "required": [
-            "reason",
-            "workflows",
-            "finding"
-          ],
-          "title": "DeploymentManifestRefused",
-          "description": "`manifest_refused`, item 4 of deployments §8: \"a manifest that the check refuses\", with one of the check's findings."
+          "then": {
+            "description": "`manifest_refused`, item 4 of deployments §8: \"a manifest that the check refuses\", with one of the check's findings.",
+            "properties": {
+              "finding": {
+                "$ref": "#/$defs/Finding",
+                "description": "One of the check's findings of the manifest."
+              },
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "Empty: the reason is about a manifest, and about no workflow. The schema states none, and the writer keeps it.",
+                "maxItems": 0
+              },
+              "kind": {
+                "description": "The manifest's kind with its version, as a node writes them. It is left out in one case alone: where the manifest states no kind and version that can be read.",
+                "$ref": "#/$defs/KindAndVersion"
+              }
+            },
+            "required": [
+              "reason",
+              "workflows",
+              "finding"
+            ],
+            "title": "DeploymentManifestRefused"
+          }
         }
       ]
     },
     "DeploymentAloneReason": {
-      "description": "A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6). The schema of each reason refuses a member that only another reason holds, so that a `placeholder` with a `finding` does not pass.",
-      "anyOf": [
+      "description": "A reason of the second stage, `alone`, by its name in deployments §8 (items 5 and 6).",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `document_refused`, item 5 of deployments §8: \"a document that the check refuses, with the check's findings as the reasons\": one reason for each finding. `placeholder`, item 6 of deployments §8: \"a document that holds a placeholder\".",
+          "examples": [
+            "document_refused",
+            "placeholder"
+          ]
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowName"
+          }
+        }
+      },
+      "required": [
+        "reason",
+        "workflows"
+      ],
+      "allOf": [
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "document_refused"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "document_refused"
+              }
             },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "The workflow that the document names, or none where the document states no name that can be read: the schema states none or one, and the writer keeps it.",
-              "maxItems": 1
-            },
-            "finding": {
-              "$ref": "#/$defs/Finding",
-              "description": "One of the check's findings of the document."
-            }
+            "required": [
+              "reason"
+            ]
           },
-          "required": [
-            "reason",
-            "workflows",
-            "finding"
-          ],
-          "title": "DeploymentDocumentRefused",
-          "description": "`document_refused`, item 5 of deployments §8: \"a document that the check refuses, with the check's findings as the reasons\": one reason for each finding."
+          "then": {
+            "description": "`document_refused`, item 5 of deployments §8: \"a document that the check refuses, with the check's findings as the reasons\": one reason for each finding.",
+            "properties": {
+              "finding": {
+                "$ref": "#/$defs/Finding",
+                "description": "One of the check's findings of the document."
+              },
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "The workflow that the document names, or none where the document states no name that can be read: the schema states none or one, and the writer keeps it.",
+                "maxItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "workflows",
+              "finding"
+            ],
+            "title": "DeploymentDocumentRefused"
+          }
         },
         {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "placeholder"
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "placeholder"
+              }
             },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "The workflow that the document names: the schema states exactly one, and the writer keeps it.",
-              "minItems": 1,
-              "maxItems": 1
-            }
+            "required": [
+              "reason"
+            ]
           },
-          "required": [
-            "reason",
-            "workflows"
-          ],
-          "title": "DeploymentPlaceholder",
-          "description": "`placeholder`, item 6 of deployments §8: \"a document that holds a placeholder\"."
+          "then": {
+            "description": "`placeholder`, item 6 of deployments §8: \"a document that holds a placeholder\".",
+            "properties": {
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "The workflow that the document names: the schema states exactly one, and the writer keeps it.",
+                "minItems": 1,
+                "maxItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "workflows"
+            ],
+            "title": "DeploymentPlaceholder"
+          }
         }
       ]
     },
     "DeploymentTogetherReason": {
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "callee_not_live"
-            },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
-              "minItems": 1
-            }
-          },
-          "required": [
-            "reason",
-            "workflows"
-          ],
-          "title": "DeploymentCalleeNotLive",
-          "description": "`callee_not_live`, item 7 of deployments §8: \"a call whose callee would not be live, or has no `on_call` trigger\"."
+      "description": "A reason of the third stage, `together`, by its name in deployments §8 (items 7 to 11).",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "The words that this build writes, of a set that a later build may add to: `callee_not_live`, item 7 of deployments §8: \"a call whose callee would not be live, or has no `on_call` trigger\". `caller_unfit`, item 8 of deployments §8: \"a caller that does not fit its callee: in its `arguments`, in a port that is no emit of the callee, in a read that the callee's interface does not type or that does not fit where it goes, or in a message edge whose `receive` is no receive of the callee or whose payload does not fit it\". `call_port_cap`, item 9 of deployments §8: \"a call inside a region with a port for an emit whose `cap` is above 1\". `call_cycle`, item 10 of deployments §8: \"calls that make a cycle\". `slug_twice`, item 11 of deployments §8: \"two triggers with one slug\".",
+          "examples": [
+            "callee_not_live",
+            "caller_unfit",
+            "call_port_cap",
+            "call_cycle",
+            "slug_twice"
+          ]
         },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "caller_unfit"
-            },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
-              "minItems": 1
-            }
-          },
-          "required": [
-            "reason",
-            "workflows"
-          ],
-          "title": "DeploymentCallerUnfit",
-          "description": "`caller_unfit`, item 8 of deployments §8: \"a caller that does not fit its callee: in its `arguments`, in a port that is no emit of the callee, in a read that the callee's interface does not type or that does not fit where it goes, or in a message edge whose `receive` is no receive of the callee or whose payload does not fit it\"."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "call_port_cap"
-            },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
-              "minItems": 1
-            }
-          },
-          "required": [
-            "reason",
-            "workflows"
-          ],
-          "title": "DeploymentCallPortCap",
-          "description": "`call_port_cap`, item 9 of deployments §8: \"a call inside a region with a port for an emit whose `cap` is above 1\"."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "call_cycle"
-            },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
-              "minItems": 1
-            }
-          },
-          "required": [
-            "reason",
-            "workflows"
-          ],
-          "title": "DeploymentCallCycle",
-          "description": "`call_cycle`, item 10 of deployments §8: \"calls that make a cycle\"."
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reason": {
-              "type": "string",
-              "const": "slug_twice"
-            },
-            "workflows": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/WorkflowName"
-              },
-              "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
-              "minItems": 1
-            }
-          },
-          "required": [
-            "reason",
-            "workflows"
-          ],
-          "title": "DeploymentSlugTwice",
-          "description": "`slug_twice`, item 11 of deployments §8: \"two triggers with one slug\"."
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowName"
+          }
         }
+      },
+      "required": [
+        "reason",
+        "workflows"
       ],
-      "description": "A reason of the third stage, `together`, by its name in deployments §8 (items 7 to 11)."
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "callee_not_live"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "`callee_not_live`, item 7 of deployments §8: \"a call whose callee would not be live, or has no `on_call` trigger\".",
+            "properties": {
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "workflows"
+            ],
+            "title": "DeploymentCalleeNotLive"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "caller_unfit"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "`caller_unfit`, item 8 of deployments §8: \"a caller that does not fit its callee: in its `arguments`, in a port that is no emit of the callee, in a read that the callee's interface does not type or that does not fit where it goes, or in a message edge whose `receive` is no receive of the callee or whose payload does not fit it\".",
+            "properties": {
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "workflows"
+            ],
+            "title": "DeploymentCallerUnfit"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "call_port_cap"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "`call_port_cap`, item 9 of deployments §8: \"a call inside a region with a port for an emit whose `cap` is above 1\".",
+            "properties": {
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "workflows"
+            ],
+            "title": "DeploymentCallPortCap"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "call_cycle"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "`call_cycle`, item 10 of deployments §8: \"calls that make a cycle\".",
+            "properties": {
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "workflows"
+            ],
+            "title": "DeploymentCallCycle"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "slug_twice"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "description": "`slug_twice`, item 11 of deployments §8: \"two triggers with one slug\".",
+            "properties": {
+              "workflows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/WorkflowName"
+                },
+                "description": "The workflows that the reason is about: the schema states at least one, and the writer keeps it.",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "reason",
+              "workflows"
+            ],
+            "title": "DeploymentSlugTwice"
+          }
+        }
+      ]
     },
     "SenderUnprovenDetails": {
       "type": "object",

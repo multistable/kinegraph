@@ -21,7 +21,7 @@ mod stated;
 mod structure;
 mod work;
 
-use graphs::Name;
+use graphs::{Name, Rule};
 use jsonata::Step;
 use kinegraph_check::{Effect, Formed, Graph, Guard, LockFile, Shape, check, parse};
 use serde_json::{Value, json};
@@ -80,23 +80,20 @@ pub(crate) fn changed(mut document: Value, at: &str, value: Option<Value>) -> Va
 }
 
 /// Returns the graph that the check makes of `document`, written out and parsed, beside the
-/// lock file of a project of no kinds of its own, or its findings, each as its `at` and its
+/// lock file of a project of no kinds of its own, or its findings, each as its `at`, its rule and its
 /// message.
-pub(crate) fn checked(document: &Value) -> Result<Graph, Vec<(String, String)>> {
+pub(crate) fn checked(document: &Value) -> Result<Graph, Vec<Found>> {
     checked_beside(document, &LockFile::empty())
 }
 
 /// Returns the graph that the check makes of `document`, written out and parsed, beside
-/// `lock_file`, or its findings, each as its `at` and its message.
-pub(crate) fn checked_beside(
-    document: &Value,
-    lock_file: &LockFile,
-) -> Result<Graph, Vec<(String, String)>> {
+/// `lock_file`, or its findings, each as its `at`, its rule and its message.
+pub(crate) fn checked_beside(document: &Value, lock_file: &LockFile) -> Result<Graph, Vec<Found>> {
     let parsed = parse(&document.to_string(), None).unwrap();
     check(&parsed, lock_file).map_err(|findings| {
         findings
             .into_iter()
-            .map(|finding| (finding.at.to_string(), finding.message))
+            .map(|finding| (finding.at.to_string(), finding.rule, finding.message))
             .collect()
     })
 }
@@ -104,7 +101,7 @@ pub(crate) fn checked_beside(
 /// Returns the graph of a start and a node of `shop.ping@1`, whose node states `node` beside
 /// its kind and whose manifest states `manifest` beside its own fields, each an object of fields
 /// to add; or its findings.
-pub(crate) fn pinged(node: &Value, manifest: &Value) -> Result<Graph, Vec<(String, String)>> {
+pub(crate) fn pinged(node: &Value, manifest: &Value) -> Result<Graph, Vec<Found>> {
     let mut ping = json!({"id": "ping", "kind": "shop.ping@1"});
     ping.as_object_mut()
         .unwrap()
@@ -142,13 +139,13 @@ pub(crate) fn effect<'g>(graph: &'g Graph, id: &str) -> &'g Effect {
 }
 
 /// Returns the findings that refuse `document`.
-pub(crate) fn refused(document: &Value) -> Vec<(String, String)> {
+pub(crate) fn refused(document: &Value) -> Vec<Found> {
     checked(document).unwrap_err()
 }
 
 /// Returns the findings that refuse the [`document`] with `value` at `at`, or with nothing
 /// there where `value` is none.
-pub(crate) fn refused_with(at: &str, value: Option<Value>) -> Vec<(String, String)> {
+pub(crate) fn refused_with(at: &str, value: Option<Value>) -> Vec<Found> {
     refused(&changed(document(), at, value))
 }
 
@@ -203,9 +200,12 @@ pub(crate) fn guarded(guard: &Guard) -> Value {
     }
 }
 
-/// Returns a finding at `at` with `message`, as [`refused`] gives one.
-pub(crate) fn found(at: &str, message: &str) -> (String, String) {
-    (at.to_owned(), message.to_owned())
+/// A finding as the tests compare it: where it is, its rule and its sentence.
+pub(crate) type Found = (String, Rule, String);
+
+/// Returns a finding at `at` of `rule` with `message`, as [`refused`] gives one.
+pub(crate) fn found(at: &str, rule: Rule, message: &str) -> Found {
+    (at.to_owned(), rule, message.to_owned())
 }
 
 /// Returns what `validator` finds unmet in `value`: for each unmet keyword, where it stands in

@@ -4,7 +4,7 @@
 //! failures that its kind states (errors §4), and the validators that the check read its kind's
 //! schemas with.
 
-use graphs::ErrorType;
+use graphs::{ErrorType, Rule};
 use kinegraph_check::Effect;
 use serde_json::{Value, json};
 use validator::Validator;
@@ -125,7 +125,10 @@ fn a_field_s_own_x_takes_holds_over_config_s() {
     let manifest = json!({"config": config});
     let refused = pinged(&json!({"with": {"note": {"$expr": "a"}}}), &manifest).unwrap_err();
     let message = "This build does not check what a position that takes a \"template\" holds.";
-    assert_eq!(refused, [found("/nodes/1/with/note", message)]);
+    assert_eq!(
+        refused,
+        [found("/nodes/1/with/note", Rule::NotChecked, message)]
+    );
 }
 
 /// An effect gives the failures that its kind's manifest states, each by its error type, with its

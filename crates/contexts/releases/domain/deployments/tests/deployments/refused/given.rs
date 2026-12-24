@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The first stage, `given`: what a deployment is given, judged before any document is checked (deployments §3, §8).
 
-use check::check_manifest;
-use graphs::{Finding, KindAndVersion};
+use check::{check_manifest, parse};
+use graphs::KindAndVersion;
 use kinegraph_deployments::Given;
 use releases::{GivenReason, Refusal};
 use serde_json::{Value, json};
@@ -146,7 +146,7 @@ fn an_unasked_manifest_is_manifest_unasked_once_for_its_kind_and_not_judged_agai
             .map(|finding| GivenReason::ManifestRefused {
                 workflows: Vec::new(),
                 kind: Some(KindAndVersion("shop.pay@1".to_owned())),
-                finding: Finding::from(finding),
+                finding,
             }),
     );
     assert!(reasons.len() > 3);
@@ -179,7 +179,7 @@ fn each_finding_of_a_refused_manifest_is_manifest_refused() {
             .map(|finding| GivenReason::ManifestRefused {
                 workflows: Vec::new(),
                 kind: found.kind.clone(),
-                finding: Finding::from(finding),
+                finding,
             })
             .collect::<Vec<_>>()
     };
@@ -269,7 +269,7 @@ fn a_kind_named_only_in_a_field_marked_node_kinds_is_manifest_unasked_in_this_bu
                 .map(|finding| GivenReason::ManifestRefused {
                     workflows: Vec::new(),
                     kind: found.kind.clone(),
-                    finding: Finding::from(finding),
+                    finding,
                 }),
         );
     }
@@ -316,4 +316,39 @@ fn a_stage_that_finds_a_reason_is_the_last_and_its_reasons_stand_in_the_page_s_o
     expected.extend(vec!["manifest_refused"; names.len().saturating_sub(3)]);
     assert!(names.len() > 3);
     assert_eq!(names, expected);
+}
+
+/// A deployment's finding of a manifest has no file, line or column, though the check read the manifest as a file's text (types §3, deployments §2).
+///
+/// Scenario: a document names `shop.pay@1`, and the manifest given of it has no description and is parsed as the text of the file `kinds/pay.json`.
+///
+/// Expected behavior:
+/// - the check of that text alone gives each finding a place in the file;
+/// - the deployment is refused at `given` with `manifest_refused` for each finding of the manifest, with `shop.pay@1`, each with its `at` and its message and no place in a file.
+#[test]
+fn a_deployment_s_finding_of_a_manifest_has_no_place_in_a_file() {
+    let as_a_file = parse(&undescribed().to_string(), Some("kinds/pay.json")).unwrap();
+    let mut stated = given(&[paying("refunds", &json!(1))], &[]);
+    stated.manifests.push(as_a_file.clone());
+
+    let refused = judged(&stated, &[]);
+
+    let placed = check_manifest(&as_a_file).unwrap_err();
+    assert!(
+        placed
+            .findings
+            .iter()
+            .all(|finding| finding.location.is_some())
+    );
+    let reasons = (check_manifest(&parsed(&undescribed()))
+        .unwrap_err()
+        .findings)
+        .into_iter()
+        .map(|finding| GivenReason::ManifestRefused {
+            workflows: Vec::new(),
+            kind: Some(KindAndVersion("shop.pay@1".to_owned())),
+            finding,
+        })
+        .collect();
+    assert_eq!(refused, at_given(reasons));
 }

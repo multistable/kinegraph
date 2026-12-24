@@ -19,7 +19,7 @@ use std::time::Duration;
 use check::Graph;
 use graphs::{Name, WorkflowName};
 use kinegraph_machine::{Seen, Step, job_key, record_after, record_at_start, root_tag};
-use runs::record::{Attempt, Firing, Record};
+use runs::record::{Attempt, Firing, Record, Worker};
 use runs::{Instant, JobKey, Labels, Occurrence, RunId, Settlement, StartKey};
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
@@ -44,6 +44,14 @@ pub(super) fn seen() -> Seen {
         key: StartKey::new("order-42".to_owned()),
         started_by: Some("ana".to_owned()),
         labels: Labels::default(),
+    }
+}
+
+/// Returns the worker `w1` of the build `b1`, which the tests hand attempts out to.
+pub(super) fn worker() -> Worker {
+    Worker {
+        name: "w1".to_owned(),
+        build: "b1".to_owned(),
     }
 }
 

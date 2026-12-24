@@ -1,21 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program's own reasons against the command line's table, and beside the API's.
 
-use kinegraph_output::{Answers, ProgramReason, Reason};
+use kinegraph_output::{Answers, CredentialSource, ListenWhy, ProgramReason, Reason};
 
 use crate::tables::{quoted, table};
 
 /// The page that states the program's reasons, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 
-/// The texts that a reason's cell of keys quotes as values, and not as keys, each beside its reason: where `credential_unusable`'s `source` is, and the cases of `listen_refused`'s `why`. A text that the page quotes and that is neither a key nor named here fails the comparison until it is named.
-const VALUES: [(&str, &str); 5] = [
-    ("credential_unusable", "variable"),
-    ("credential_unusable", "file"),
-    ("listen_refused", "in_use"),
-    ("listen_refused", "not_permitted"),
-    ("listen_refused", "not_assigned"),
-];
+/// Returns the texts that a reason's cell of keys quotes as values, and not as keys, each beside its reason, as the types name them: where `credential_unusable`'s `source` is, and the cases of `listen_refused`'s `why`. A text that the page quotes and that is neither a key nor named here fails the comparison until it is named.
+fn values() -> Vec<(&'static str, &'static str)> {
+    let sources = CredentialSource::ALL.map(|source| ("credential_unusable", source.name()));
+    let whys = ListenWhy::ALL.map(|why| ("listen_refused", why.name()));
+    [sources.as_slice(), whys.as_slice()].concat()
+}
 
 /// A reason as one side states it: its name, code, who answers it and the keys of its details.
 type Stated = (String, String, String, Vec<String>);
@@ -24,7 +22,7 @@ type Stated = (String, String, String, Vec<String>);
 fn keys(name: &str, cell: &str) -> Vec<String> {
     let mut keys: Vec<String> = Vec::new();
     for quoted in quoted(cell) {
-        if !VALUES.contains(&(name, quoted.as_str())) && !keys.contains(&quoted) {
+        if !values().contains(&(name, quoted.as_str())) && !keys.contains(&quoted) {
             keys.push(quoted);
         }
     }

@@ -1,0 +1,12 @@
+{
+  "given": {
+    "manifest": "{\"manifest\": 1, \"kind\": \"shop.refund\", \"version\": \"1\", \"shape\": \"effect\", \"description\": \"Refund an order.\", \"config\": {\"type\": \"object\", \"additionalProperties\": false}, \"ports\": {\"main\": {\"schema\": {\"type\": \"object\"}}}, \"failures\": {\"other.refused\": {\"description\": \"The order cannot be refunded.\"}}}"
+  },
+  "found": [
+    {
+      "rule": "error_type_not_own",
+      "of": "manifest",
+      "at": "/failures/other.refused"
+    }
+  ]
+}
