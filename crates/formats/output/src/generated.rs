@@ -38,7 +38,7 @@ impl Generated {
     }
 }
 
-/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, in the order of their paths, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example. The schema of what a server or the program writes, a reply, a line or an event, is each of [`replies`], opened; the others are files that an author keeps, and what a worker's calls say, which are written as their types give them.
+/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, in the order of their paths, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example. The schema of what a server or the program writes, a reply, a line or an event, is each of `replies`, opened; the others are files that an author keeps, and what a worker's calls say, which are written as their types give them.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
     let opened = replies().into_iter().map(|reply| Generated {
