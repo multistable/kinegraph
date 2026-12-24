@@ -67,12 +67,12 @@ fn a_double_with_a_fraction_is_no_whole_number() {
 
 /// A whole number is read within 64 bits, with a sign or with none, past 2^53 too, and `-0` is `0`.
 ///
-/// Scenario: the edges of the range, each read from a double, or from a number written whole: 2^53, 2^63, −2^63, `1e19`, `-0`, 2^64, the double below −2^63, the largest whole numbers of 64 bits written whole, and the doubles that are not finite.
+/// Scenario: the edges of the range, each read from a double, or from a number written whole: 2^53, 2^63, −2^63, `1e19`, `-0`, 2^64, the double below −2^63, the largest and the least whole numbers of 64 bits and −2^63 + 1, each written whole, and the doubles that are not finite.
 ///
 /// Expected behavior:
 /// - 2^53, 2^63 and `1e19` are of no sign, −2^63 below zero, and `-0` is `0`;
 /// - 2^64 and the double below −2^63 stand past the range, and are none, as are the doubles that are not finite;
-/// - `u64::MAX` and `i64::MIN`, written whole, are themselves.
+/// - `u64::MAX`, `i64::MIN` and −2^63 + 1, written whole, are themselves, though the double of −2^63 + 1 is −2^63.
 #[test]
 fn a_whole_number_is_read_within_64_bits_past_2_53_too() {
     for (double, expected) in [
@@ -97,6 +97,10 @@ fn a_whole_number_is_read_within_64_bits_past_2_53_too() {
         whole_number(&Number::from(i64::MIN)),
         Some(Whole::Signed(i64::MIN))
     );
+    assert_eq!(
+        whole_number(&Number::from(i64::MIN + 1)),
+        Some(Whole::Signed(i64::MIN + 1))
+    );
 }
 
 /// A body whose fields `read_whole` reads.
@@ -108,6 +112,9 @@ struct Fields {
     /// A whole number of no zero, which may be left out.
     #[serde(default, deserialize_with = "read_whole")]
     attempt: Option<NonZeroU32>,
+    /// A whole number with a sign, which may be left out.
+    #[serde(default, deserialize_with = "read_whole")]
+    offset: Option<i32>,
 }
 
 /// A list whose field `read_whole` reads.
@@ -120,11 +127,11 @@ struct Listed {
 
 /// A field that `read_whole` reads takes a whole number written with a zero fraction, and leaves the rest to its type: its range, its zero, and what is inside a list.
 ///
-/// Scenario: a count and an attempt are read written `2.0`, `2.5`, past the count's range, `0` for the attempt, null, and `[2.0]`; then a list of counts is read written `[2]` and `[2.0]`.
+/// Scenario: a count and an attempt are read written `2.0`, `2.5`, past the count's range, `0` for the attempt, null, and `[2.0]`, and an offset written `-2.0` and `-2.5`; then a list of counts is read written `[2]` and `[2.0]`.
 ///
 /// Expected behavior:
-/// - `2.0` is read as `2`, for the count and the attempt alike, and an attempt left out or null is none;
-/// - `2.5`, `1e10` for the count, `0.0` for the attempt and `[2.0]` for the count are refused, as each type's own reader refuses them;
+/// - `2.0` is read as `2`, for the count and the attempt alike, `-2.0` as `-2` for the offset, and an attempt or an offset left out or null is none;
+/// - `2.5`, `1e10` for the count, `0.0` for the attempt, `-2.5` for the offset and `[2.0]` for the count are refused, as each type's own reader refuses them;
 /// - a list is read no deeper than itself: `[2]` is read, and `[2.0]` is refused, as a list of counts refuses `2.0`.
 #[test]
 fn a_field_read_whole_takes_a_zero_fraction_and_leaves_the_rest_to_its_type() {
@@ -134,21 +141,32 @@ fn a_field_read_whole_takes_a_zero_fraction_and_leaves_the_rest_to_its_type() {
         read(json!({"count": 2.0, "attempt": 2.0})),
         Some(Fields {
             count: 2,
-            attempt: two
+            attempt: two,
+            offset: None
         })
     );
     assert_eq!(
         read(json!({"count": 2, "attempt": null})),
         Some(Fields {
             count: 2,
-            attempt: None
+            attempt: None,
+            offset: None
         })
     );
     assert_eq!(
         read(json!({"count": 2})),
         Some(Fields {
             count: 2,
-            attempt: None
+            attempt: None,
+            offset: None
+        })
+    );
+    assert_eq!(
+        read(json!({"count": 2, "offset": -2.0})),
+        Some(Fields {
+            count: 2,
+            attempt: None,
+            offset: Some(-2)
         })
     );
     for refused in [
@@ -156,6 +174,7 @@ fn a_field_read_whole_takes_a_zero_fraction_and_leaves_the_rest_to_its_type() {
         json!({"count": 1e10}),
         json!({"count": 2, "attempt": 0.0}),
         json!({"count": 2, "attempt": 2.5}),
+        json!({"count": 2, "offset": -2.5}),
         json!({"count": [2.0]}),
     ] {
         assert_eq!(read(refused.clone()), None, "{refused}");
