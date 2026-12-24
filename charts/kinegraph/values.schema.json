@@ -41,13 +41,15 @@
           "required": ["size", "storageClassName"],
           "properties": {
             "size": {
-              "description": "The size that the claim asks for, as Kubernetes writes a quantity, as `1Gi`.",
+              "description": "The size that the claim asks for, as Kubernetes writes a quantity, as `1Gi`, and more than nothing.",
               "type": "string",
-              "pattern": "^[0-9]+(\\.[0-9]+)?(Ki|Mi|Gi|Ti|k|M|G|T)?$"
+              "pattern": "^([1-9][0-9]*(\\.[0-9]+)?|0\\.[0-9]*[1-9][0-9]*)(Ki|Mi|Gi|Ti|k|M|G|T)?$"
             },
             "storageClassName": {
-              "description": "The storage class of the claim, or empty for the cluster's default.",
-              "type": "string"
+              "description": "The storage class of the claim, as Kubernetes names one, or empty: the claim then names none, and the cluster gives it its default.",
+              "type": "string",
+              "maxLength": 253,
+              "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$"
             }
           }
         }

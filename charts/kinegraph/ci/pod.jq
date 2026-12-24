@@ -47,6 +47,7 @@ else
       ["what the init container asks the program", $migrate.args, ["migrate", "--config", "/etc/kinegraph/settings.toml"]],
       ["the init container's security", $migrate.securityContext, container_security],
       ["what the init container mounts", $migrate.volumeMounts, mounts],
+      ["the init container's resources", $migrate.resources, $server.resources],
       ["how the init container ended", $migrated.state.terminated.exitCode, 0],
       ["the number of the init container's restarts", $migrated.restartCount, 0],
       ["the image", $server.image, $image],

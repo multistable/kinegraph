@@ -10,6 +10,10 @@
 #   another chart, it renders a ConfigMap, a Deployment, a PersistentVolumeClaim and
 #   a Service and nothing else: so no Secret, above all. The Service is of the type
 #   `ClusterIP`.
+# - The Deployment's strategy is `Recreate`, the claim's one access mode is
+#   `ReadWriteOnce`, and the claim carries `helm.sh/resource-policy: keep`: so a
+#   rollout stops the pod before the next one starts, one node mounts the store, and
+#   an uninstall leaves it.
 # - Rendered with two lists of credentials, the Deployment carries the settings'
 #   checksum both times, and the two differ: so a pod whose settings change is
 #   started again.
@@ -84,6 +88,20 @@ credential=(
 renders "every value set" --values "$values"
 renders "the image and a credential alone" "${image[@]}" "${credential[@]}" --set image.repository=registry.example:5000/a__b/c--d.e
 renders "the values that Helm gives a part of another chart" --values "$values" --set global.any=thing
+
+deployment=$(helm template kinegraph "$chart" --values "$values" --show-only templates/deployment.yaml)
+claim=$(helm template kinegraph "$chart" --values "$values" --show-only templates/persistentvolumeclaim.yaml)
+strategy=$(sed -n '/^  strategy:$/,/^  [^ ]/s/^    type: //p' <<< "$deployment")
+if [ "$strategy" != Recreate ]; then
+  finding templates/deployment.yaml "the Deployment's strategy is '$strategy', and not 'Recreate', so a rollout can start a pod beside the one that stops"
+fi
+modes=$(sed -n '/^  accessModes:$/,/^  [^ ]/s/^    - //p' <<< "$claim" | xargs)
+if [ "$modes" != ReadWriteOnce ]; then
+  finding templates/persistentvolumeclaim.yaml "the claim's access modes are '$modes', and not 'ReadWriteOnce' alone"
+fi
+if ! grep --quiet --line-regexp '    helm.sh/resource-policy: keep' <<< "$claim"; then
+  finding templates/persistentvolumeclaim.yaml "the claim does not carry 'helm.sh/resource-policy: keep', so an uninstall removes the store"
+fi
 
 # The settings' checksum, as the Deployment carries it, with the other arguments.
 checksum() {

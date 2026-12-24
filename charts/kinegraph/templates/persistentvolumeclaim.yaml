@@ -14,7 +14,7 @@ spec:
   accessModes:
     - ReadWriteOnce
   {{- with .Values.store.volume.storageClassName }}
-  storageClassName: {{ . }}
+  storageClassName: {{ . | quote }}
   {{- end }}
   resources:
     requests:
