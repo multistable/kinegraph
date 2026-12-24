@@ -37,6 +37,11 @@ pub(crate) fn gone() -> Value {
     })
 }
 
+/// Returns the problem of `gone`, a reason that a later version could add, with a detail of its own.
+pub(crate) fn gone_since() -> Value {
+    with(&gone(), "", "details", Some(json!({"since": 3})))
+}
+
 /// Returns a refusal for the reason, with every key of details that the reason states, or none where no problem can be made of the reason.
 fn refusal(reason: Reason) -> Option<Refusal> {
     Some(match reason {
@@ -187,8 +192,7 @@ fn every_problem_passes_its_schema() {
             reason.name()
         );
     }
-    let later = with(&gone(), "", "details", Some(json!({"since": 3})));
-    assert_eq!(complaints_at(SCHEMA, &later), Ok(Vec::new()));
+    assert_eq!(complaints_at(SCHEMA, &gone_since()), Ok(Vec::new()));
     let mut wider = written(Reason::StartRefused).unwrap();
     wider["details"]["violation"]["hint"] = json!("a later member");
     assert_eq!(complaints_at(SCHEMA, &wider), Ok(Vec::new()));

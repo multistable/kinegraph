@@ -4,17 +4,12 @@
 use kinegraph_output::{Class, ProblemRead, Reason};
 use serde_json::{Value, json};
 
-use crate::problems::{NOT_YET, SCHEMA, gone, written};
-use crate::schemas::{complaints_at, validator_at, with};
+use crate::problems::{NOT_YET, SCHEMA, gone_since, written};
+use crate::schemas::{complaints_at, validator_at};
 
 /// Returns `value` read as a problem, or none where it is refused.
 fn read(value: &Value) -> Option<ProblemRead> {
     serde_json::from_value(value.clone()).ok()
-}
-
-/// Returns the problem of `gone`, a reason that a later version could add, with a detail of its own.
-fn later() -> Value {
-    with(&gone(), "", "details", Some(json!({"since": 3})))
 }
 
 /// Every problem that the crate writes is read, with the members that it wrote, and names its reason.
@@ -58,7 +53,7 @@ fn every_problem_that_is_written_is_read_with_its_members() {
 /// - it names no reason of this build.
 #[test]
 fn a_problem_of_a_reason_that_this_build_does_not_know_is_read_by_its_class() {
-    let mut problem = later();
+    let mut problem = gone_since();
     problem["instance"] = json!("/v1/spaces/team-a");
     let read = read(&problem).unwrap();
 
@@ -77,13 +72,13 @@ fn a_problem_of_a_reason_that_this_build_does_not_know_is_read_by_its_class() {
 /// - each has a complaint from the schema, which the unplanted problem does not.
 #[test]
 fn what_lacks_a_member_or_holds_one_that_the_schema_does_not_take_is_not_a_problem() {
-    assert_eq!(complaints_at(SCHEMA, &later()), Ok(Vec::new()));
+    assert_eq!(complaints_at(SCHEMA, &gone_since()), Ok(Vec::new()));
     let mut planted: Vec<Value> = [
         "type", "status", "title", "code", "reason", "details", "fix",
     ]
     .into_iter()
     .map(|member| {
-        let mut problem = later();
+        let mut problem = gone_since();
         problem.as_object_mut().unwrap().remove(member);
         problem
     })
@@ -105,7 +100,7 @@ fn what_lacks_a_member_or_holds_one_that_the_schema_does_not_take_is_not_a_probl
         ("reason", json!("")),
         ("details", json!([])),
     ] {
-        let mut problem = later();
+        let mut problem = gone_since();
         problem[member] = value;
         planted.push(problem);
     }
@@ -142,7 +137,7 @@ fn a_reasons_name_is_read_exactly_where_the_schema_takes_it() {
             ("reason", json!(text)),
             ("type", json!(format!("/v1/reasons/{text}"))),
         ] {
-            let mut problem = later();
+            let mut problem = gone_since();
             problem[member] = value;
             assert_eq!(
                 read(&problem).is_some(),
@@ -162,9 +157,9 @@ fn a_reasons_name_is_read_exactly_where_the_schema_takes_it() {
 /// - the list is read as the problem, and the schema complains of it.
 #[test]
 fn the_reader_takes_a_zero_fraction_as_the_schema_does_and_a_problem_as_a_list() {
-    let mut fraction = later();
+    let mut fraction = gone_since();
     fraction["status"] = json!(410.0);
-    let problem = later();
+    let problem = gone_since();
     let listed = json!([
         problem["type"],
         problem["status"],
@@ -192,7 +187,7 @@ fn the_reader_takes_a_zero_fraction_as_the_schema_does_and_a_problem_as_a_list()
 #[test]
 fn a_problem_that_no_line_could_carry_is_not_read() {
     let named = |reason: &str, code: &str| {
-        let mut problem = later();
+        let mut problem = gone_since();
         problem["type"] = json!(format!("/v1/reasons/{reason}"));
         problem["reason"] = json!(reason);
         problem["code"] = json!(code);
