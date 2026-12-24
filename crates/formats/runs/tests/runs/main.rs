@@ -35,7 +35,7 @@ mod shown {
 }
 mod states;
 mod statuses;
-/// What a worker asks of runs and what its calls write: how many jobs a `take` asks for and how long it waits, as a server reads them, the values of every call, and what each call writes.
+/// What a worker asks of runs and what its calls write: how many jobs a `take` asks for and how long a `take` or a `read` waits, as a server reads them, the values of every call, and what each call writes.
 mod worker {
     mod jobs;
     #[cfg(test)]
