@@ -17,58 +17,9 @@ mod refused;
 mod revisions;
 
 #[cfg(test)]
-use kept_texts::{kept_written, named};
+use kept_texts::{checked, document, effect, kept_written, named, parsed, pay, paying, refunds};
 #[cfg(test)]
 use serde_json::{Value, json};
-
-/// Returns the manifest of the effect `kind` at `version`, of no configuration, described by `description`.
-#[cfg(test)]
-fn effect(kind: &str, version: &str, description: &str) -> Value {
-    json!({
-        "manifest": 1,
-        "kind": kind,
-        "version": version,
-        "shape": "effect",
-        "description": description,
-        "config": {"type": "object", "additionalProperties": false},
-        "ports": {"main": {"schema": {"type": "object"}}}
-    })
-}
-
-/// Returns the manifest of the effect `shop.pay@1`, of no configuration, described by `description`.
-#[cfg(test)]
-fn pay(description: &str) -> Value {
-    effect("shop.pay", "1", description)
-}
-
-/// Returns the document of the workflow `name`: a start, then a transform `make` that gives `value`.
-#[cfg(test)]
-fn document(name: &str, value: &Value) -> Value {
-    json!({
-        "kinegraph": 1,
-        "name": name,
-        "nodes": [
-            {"id": "start", "kind": "on_start@1"},
-            {"id": "make", "kind": "transform@1", "with": {"value": value}}
-        ],
-        "edges": [{"from": "start", "to": "make"}]
-    })
-}
-
-/// Returns the [`document`] of the workflow `name` with a node `pay` of `shop.pay@1` after `make`.
-#[cfg(test)]
-fn paying(name: &str, value: &Value) -> Value {
-    let mut paying = document(name, value);
-    paying["nodes"]
-        .as_array_mut()
-        .unwrap()
-        .push(json!({"id": "pay", "kind": "shop.pay@1"}));
-    paying["edges"]
-        .as_array_mut()
-        .unwrap()
-        .push(json!({"from": "make", "to": "pay"}));
-    paying
-}
 
 /// Returns the [`document`] of the workflow `name` with a node after `make` for each of `kinds`, each a kind and its version: the first named `k0`, the next `k1`, and so on.
 #[cfg(test)]
@@ -91,7 +42,7 @@ fn naming(name: &str, value: &Value, kinds: &[(&str, &str)]) -> Value {
 /// Returns the revision of `document`, written as `text`, checked beside a lock file of `manifests`.
 #[cfg(test)]
 fn written(text: &str, manifests: &[Value]) -> kinegraph_deployments::Revision {
-    let lock = check::parse(&json!({"lock": 1, "kinds": manifests}).to_string(), None).unwrap();
+    let lock = parsed(&json!({"lock": 1, "kinds": manifests}));
     let lock_file = check::check_lock_file(&lock).unwrap();
     let parsed = check::parse(text, None).unwrap();
     let graph = check::check(&parsed, &lock_file).unwrap();
