@@ -113,7 +113,8 @@ impl StepWrite {
             Command::Finish { key: _, ended: _ } => true,
             Command::Run(_) | Command::SetTimer { key: _, at: _ } => false,
         });
-        let alone = finish == record.record.ends && (!finish || commands.len() == 1);
+        // A `finish` beside a record that does not end the run is refused above, since no ending is a status of a live run.
+        let alone = !record.record.ends || (finish && commands.len() == 1);
         (alone && opened_by(&writes, before, after)).then_some(Self {
             taken,
             writes,
