@@ -5,13 +5,21 @@ import asyncio
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 import pytest
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue, ValidationError
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    JsonValue,
+    ValidationError,
+    model_validator,
+)
 from shop import GIVEN, Reimbursed, Reimbursement, handed, same, settled
 
-from kinegraph import Example, Job, Takes, effect
+from kinegraph import Effect, Example, Job, Takes, effect
 from kinegraph.manifested import violation_of
 from kinegraph.runs.calls import Found
 
@@ -130,8 +138,23 @@ class Itemized(Reimbursement):
     """The cents of each part, which may be given as one text."""
 
 
-# Whether the handler ran.
-RAN: list[Itemized] = []
+class Paired(Reimbursement):
+    """What a reimbursement takes, whose own model refuses an order paid before it was made."""
+
+    made_at: datetime | None = None
+    """When the order was made, which is never after it was paid."""
+
+    @model_validator(mode="after")
+    def _paid_after_it_was_made(self) -> Self:
+        """Refuses the configuration as a whole where the order was paid before it was made."""
+        if self.made_at is not None and self.made_at > self.paid_at:
+            message = "an order is paid after it is made"
+            raise ValueError(message)
+        return self
+
+
+# Whether a handler ran.
+RAN: list[Reimbursement] = []
 
 
 # What the example reimbursement gives.
@@ -148,6 +171,16 @@ async def reimburse(job: Job, config: Itemized) -> Reimbursed:
     return Reimbursed(reimbursement_id=job.key, paidAt=config.paid_at)
 
 
+@effect(
+    "shop.reimburse@1",
+    examples=[Example(Paired.model_validate_json(json.dumps(GIVEN)), REIMBURSED)],
+)
+async def reimburse_paired(job: Job, config: Paired) -> Reimbursed:
+    """Reimburse an order at the shop's payment desk, once it was paid after it was made."""
+    RAN.append(config)
+    return Reimbursed(reimbursement_id=job.key, paidAt=config.paid_at)
+
+
 @pytest.fixture(autouse=True)
 def fresh() -> None:
     """Clears what the handler ran with."""
@@ -155,16 +188,18 @@ def fresh() -> None:
 
 
 @pytest.mark.parametrize(
-    ("config", "violation"),
+    ("config", "violation", "kind"),
     [
         pytest.param(
             {"paid_at": "2026-12-01T09:30:00Z"},
             {"at": "/order_id", "expected": "Field required", "found": "missing"},
+            reimburse,
             id="missing",
         ),
         pytest.param(
             {**GIVEN, "order_id": 7},
             {"at": "/order_id", "expected": "Input should be a valid string", "found": "number"},
+            reimburse,
             id="of-another-kind",
         ),
         pytest.param(
@@ -174,31 +209,37 @@ def fresh() -> None:
                 "expected": "a value that the type's own reader takes",
                 "found": "string",
             },
+            reimburse,
             id="not-an-instant",
         ),
         pytest.param(
             {**GIVEN, "order_id": False},
             {"at": "/order_id", "expected": "Input should be a valid string", "found": "boolean"},
+            reimburse,
             id="a-boolean",
         ),
         pytest.param(
             {**GIVEN, "note": None},
             {"at": "/note", "expected": "Extra inputs are not permitted", "found": "null"},
+            reimburse,
             id="unknown-key",
         ),
         pytest.param(
             {**GIVEN, "lines": [500, 2.5]},
             {"at": "/lines/1", "expected": "Input should be a valid integer", "found": "number"},
+            reimburse,
             id="in-a-list",
         ),
         pytest.param(
             {**GIVEN, "boxes": [[500, 600, 2.5]]},
             {"at": "/boxes/0/2", "expected": "Input should be a valid integer", "found": "number"},
+            reimburse,
             id="in-a-list-of-lists",
         ),
         pytest.param(
             {**GIVEN, "pair": [1]},
             {"at": "/pair/1", "expected": "Field required", "found": "missing"},
+            reimburse,
             id="a-missing-item-of-a-list",
         ),
         pytest.param(
@@ -208,11 +249,13 @@ def fresh() -> None:
                 "expected": "Input should be a valid integer",
                 "found": "array",
             },
+            reimburse,
             id="a-key-that-a-pointer-escapes",
         ),
         pytest.param(
             {**GIVEN, "either": {}},
             {"at": "/either", "expected": "Input should be a valid integer", "found": "object"},
+            reimburse,
             id="in-a-union",
         ),
         pytest.param(
@@ -222,6 +265,7 @@ def fresh() -> None:
                 "expected": "a value that the type's own reader takes",
                 "found": "string",
             },
+            reimburse,
             id="in-a-union-over-a-list",
         ),
         pytest.param(
@@ -231,11 +275,13 @@ def fresh() -> None:
                 "expected": "a value that the type's own reader takes",
                 "found": "string",
             },
+            reimburse,
             id="in-a-tagged-union-whose-tag-names-a-key",
         ),
         pytest.param(
             {**GIVEN, "notice": {"type": "email", "email": "a@example.com"}},
             {"at": "/notice/sent_at", "expected": "Field required", "found": "missing"},
+            reimburse,
             id="missing-in-a-tagged-union-whose-tag-names-a-key",
         ),
         pytest.param(
@@ -245,21 +291,25 @@ def fresh() -> None:
                 "expected": "a value that the type's own reader takes",
                 "found": "string",
             },
+            reimburse,
             id="where-two-places-hold-equal-values",
         ),
         pytest.param(
             {**GIVEN, "cents": "1.5"},
             {"at": "/cents", "expected": "Input should be a valid integer", "found": "string"},
+            reimburse,
             id="of-a-value-that-the-model-made",
         ),
         pytest.param(
             {**GIVEN, "line": {"limit": "5"}, "limit": None},
             {"at": "/line/limit", "expected": "Input should be a valid integer", "found": "string"},
+            reimburse,
             id="of-a-value-that-the-model-made-beside-a-null",
         ),
         pytest.param(
             {**GIVEN, "line": {"limit": 0}, "limit": None},
             {"at": "/line/limit", "expected": "Input should be a valid integer", "found": "number"},
+            reimburse,
             id="of-a-value-that-the-model-made-equal-to-another-place",
         ),
         pytest.param(
@@ -269,11 +319,13 @@ def fresh() -> None:
                 "expected": "Input should be a valid boolean",
                 "found": "number",
             },
+            reimburse,
             id="beside-a-value-that-python-takes-as-equal",
         ),
         pytest.param(
             {**GIVEN, "box": {"parcel": {}}, "parcel": {}},
             {"at": "/box/parcel/grams", "expected": "Field required", "found": "missing"},
+            reimburse,
             id="missing-where-two-places-hold-equal-values",
         ),
         pytest.param(
@@ -283,6 +335,7 @@ def fresh() -> None:
                 "expected": "Input should be a valid integer, unable to parse string as an integer",
                 "found": "object",
             },
+            reimburse,
             id="a-key-that-the-model-refuses",
         ),
         pytest.param(
@@ -292,37 +345,52 @@ def fresh() -> None:
                 "expected": "Input should be a valid integer, unable to parse string as an integer",
                 "found": "object",
             },
+            reimburse,
             id="a-key-that-the-model-refuses-whose-text-another-place-holds",
         ),
         pytest.param(
             {**GIVEN, "parts": "500,x"},
             {"at": "/parts", "expected": "Input should be a valid integer", "found": "string"},
+            reimburse,
             id="inside-a-value-that-the-model-made",
+        ),
+        pytest.param(
+            {**GIVEN, "made_at": "2026-12-02T09:30:00Z"},
+            {
+                "at": "",
+                "expected": "a value that the type's own reader takes",
+                "found": "object",
+            },
+            reimburse_paired,
+            id="the-whole-configuration-that-its-model-refuses",
         ),
     ],
 )
 def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_violation(
-    config: dict[str, JsonValue], violation: dict[str, str]
+    config: dict[str, JsonValue],
+    violation: dict[str, str],
+    kind: Effect[Itemized, Reimbursed] | Effect[Paired, Reimbursed],
 ) -> None:
     """A configuration that its model refuses fails the attempt, and no handler runs.
 
     Scenario: the attempt is handed a configuration that the model refuses at one place, where
     pydantic's place names a union's member, a tag that names a key, a value that the model made,
     a place inside one, or a key that it refuses, and where other places hold a value equal to
-    the one refused.
+    the one refused; and one that a model of its own validator refuses as a whole.
 
     Expected behavior:
     - the attempt fails with `given.violated`, which another attempt may mend;
     - its details are the violation: the fault's own place, as a JSON Pointer counted from
       `given`, under `config`, into the configuration as it arrived, or for a key that the model
       refuses, the object that holds it, and for a place inside a value that the model made, the
-      deepest place above it that the configuration holds, and never a place beside the fault;
-      what was expected; and the kind of what the place holds;
+      deepest place above it that the configuration holds, and never a place beside the fault,
+      and for the whole configuration `config` itself; what was expected; and the kind of what
+      the place holds;
     - its message names the kind, what was expected and the place;
     - the body holds the job's key and the attempt's number, and passes its definition;
     - the handler does not run.
     """
-    body = settled(asyncio.run(reimburse.attempt(handed(config))))
+    body = settled(asyncio.run(kind.attempt(handed(config))))
 
     failure = body["failure"]
     assert isinstance(failure, dict)
