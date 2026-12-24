@@ -3,7 +3,7 @@
 
 use std::num::NonZeroU32;
 use std::ops::RangeInclusive;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -14,6 +14,7 @@ use kept_deployments::{KeptDeployments, NotKept};
 use kinegraph_releases_sqlite::Tables;
 
 use crate::files::{connection, database, over, revision};
+use crate::inside::keep_inside;
 use crate::shared::PATIENT;
 
 /// The counts of SQLite's steps on a keeper's connection after which another keeps from inside the keep: from its first step to past its last, since the keep of one revision runs about 120 of them.
@@ -157,23 +158,14 @@ fn a_keep_compares_and_keeps_in_one_transaction() {
     let counted: Vec<_> = STEPS
         .map(|at| {
             let path = database(&format!("compared-{at}"));
-            let other = Tables::new(connection(&path, Duration::ZERO));
-            let (other_space, made) = (space.clone(), revision("refunds", 2, "{}", &[]));
-            let answered = Arc::new(Mutex::new(None));
-            let told = Arc::clone(&answered);
             let mut own = connection(&path, PATIENT);
-            let steps = AtomicUsize::new(0);
-            own.progress_handler(
-                1,
-                Some(move || {
-                    if steps.fetch_add(1, Ordering::SeqCst) + 1 == at {
-                        let kept = at_once(other.keep(&other_space, &over(0, &[&made])));
-                        *told.lock().unwrap_or_else(PoisonError::into_inner) = kept;
-                    }
-                    false
-                }),
-            )
-            .unwrap();
+            let inside = keep_inside(
+                &mut own,
+                at,
+                Tables::new(connection(&path, Duration::ZERO)),
+                space.clone(),
+                over(0, &[&revision("refunds", 2, "{}", &[])]),
+            );
             let answer = at_once(
                 Tables::new(own).keep(&space, &over(0, &[&revision("orders", 1, "{}", &[])])),
             );
@@ -182,11 +174,7 @@ fn a_keep_compares_and_keeps_in_one_transaction() {
                     row.get(0)
                 })
                 .unwrap();
-            let other = answered
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take();
-            (at, answer, other, deployments)
+            (at, answer, inside.answered(), deployments)
         })
         .collect();
 

@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graphs::{EngineErrorType, ErrorType};
+use graphs::{EngineErrorType, ErrorType, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -91,7 +91,11 @@ pub(super) fn judge(
         .ok();
     if format.is_some_and(|format| format.as_f64() != Some(1.0)) {
         let message = "This format is at version 1, and the manifest states another.";
-        findings.add(at.key("manifest"), message.to_owned());
+        findings.add(
+            at.key("manifest"),
+            Rule::WrongFormatVersion,
+            message.to_owned(),
+        );
     }
     if let Ok(description) = findings.required(at, object, Object::Effect, "description") {
         findings.text(&at.key("description"), description).ok();
@@ -100,7 +104,7 @@ pub(super) fn judge(
         if object.contains_key(field) {
             let quoted = Value::from(field);
             let message = format!("An effect holds no {quoted}, which {who}.");
-            findings.add(at.key(field), message);
+            findings.add(at.key(field), Rule::FieldNotTaken, message);
         }
     }
     let config_at = at.key("config");
@@ -161,7 +165,7 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
         let message = "\"config\" is the schema of an exact object, which says \"type\": \
                        \"object\" and \"additionalProperties\": false, with no \
                        \"patternProperties\", and this schema does not.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::SchemaNotTaken, message.to_owned());
     }
     schemas::positions(config, at, &mut |position, at| {
         let read = match findings
@@ -179,7 +183,7 @@ fn configuration(findings: &mut Findings, at: &Pointer, config: &Map<String, Val
         let (quoted, gives) = read;
         let message =
             format!("\"x-takes\" says {quoted} at a position that text does not fit, and {gives}.");
-        findings.add(at.key("x-takes"), message);
+        findings.add(at.key("x-takes"), Rule::SchemaNotTaken, message);
     });
     !unread
 }
@@ -199,13 +203,13 @@ fn ports(
     let Some(ports) = ports.as_object() else {
         let message = "An effect's \"ports\" is an object of its ports by name, and this value is \
                        not one.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::WrongForm, message.to_owned());
         return (None, BTreeSet::new());
     };
     let mut read = (None, BTreeSet::new());
     if !ports.contains_key("main") {
         let message = "An effect states the port \"main\", and these ports do not.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::FieldNotStated, message.to_owned());
     }
     for (name, port) in ports {
         let at = at.key(name);
@@ -215,10 +219,10 @@ fn ports(
             let quoted = Value::from(name.as_str());
             let message =
                 format!("A manifest states no port named {quoted}, which its shape gives it.");
-            findings.add(at, message);
+            findings.add(at, Rule::PortReserved, message);
         } else {
             let message = "An effect states one port, \"main\", and this is another.";
-            findings.add(at, message.to_owned());
+            findings.add(at, Rule::FieldNotTaken, message.to_owned());
         }
     }
     read
@@ -245,7 +249,7 @@ fn main(
     {
         let quoted = Value::from(field);
         let message = format!("A port of an effect takes no {quoted}, since it emits once.");
-        findings.add(at.key(field), message);
+        findings.add(at.key(field), Rule::FieldNotTaken, message);
     }
     let schema = findings.required(at, port, Object::Port, "schema").ok();
     let schema = schema.and_then(|schema| findings.schema(&at.key("schema"), schema).ok());
@@ -264,12 +268,12 @@ fn main(
                 "A position that \"x-stated-by\" leaves to the node holds that keyword and no \
                  other, and {quoted} stands beside it."
             );
-            findings.add(at.key(keyword), message);
+            findings.add(at.key(keyword), Rule::FieldNotTaken, message);
         }
         let at = at.key("x-stated-by");
         let Some(name) = stated_by.as_str() else {
             let message = "\"x-stated-by\" names a field of \"config\", and this value is no text.";
-            findings.add(at, message.to_owned());
+            findings.add(at, Rule::WrongForm, message.to_owned());
             return;
         };
         named.insert(name.to_owned());
@@ -282,7 +286,7 @@ fn main(
             let message = format!(
                 "\"x-stated-by\" names a field that \"config\" declares, and it declares no {quoted}."
             );
-            findings.add(at, message);
+            findings.add(at, Rule::UnknownReference, message);
             return;
         };
         let field = field.as_object();
@@ -292,14 +296,14 @@ fn main(
             let message = format!(
                 "\"x-stated-by\" names a field that holds an object, and {quoted} does not."
             );
-            findings.add(at.clone(), message);
+            findings.add(at.clone(), Rule::SchemaNotTaken, message);
         }
         let mut covered = [Some(config), field].into_iter().flatten();
         if covered.any(|schema| schema.contains_key("x-takes")) {
             let message = format!(
                 "\"x-stated-by\" names a field that takes no expression, and {quoted} takes one."
             );
-            findings.add(at, message);
+            findings.add(at, Rule::SchemaNotTaken, message);
         }
     });
     if marked {
@@ -329,7 +333,7 @@ fn drafted(findings: &mut Findings, at: &Pointer, schema: &Map<String, Value>) {
                  whose \"$schema\" is not {}, by which the node's schema is read.",
                 Value::from(DRAFT)
             );
-            findings.add(at.key("$schema"), message);
+            findings.add(at.key("$schema"), Rule::NotChecked, message);
         }
     });
 }
@@ -348,7 +352,7 @@ fn failures(
     let Some(failures) = failures.as_object() else {
         let message = "\"failures\" is an object of failures by their error types, and this value \
                        is not one.";
-        findings.add(at.clone(), message.to_owned());
+        findings.add(at.clone(), Rule::WrongForm, message.to_owned());
         return read_details;
     };
     for (error_type, failure) in failures {
@@ -357,11 +361,11 @@ fn failures(
         if written.is_none() {
             let message = "This is not an error type, which is two or more parts joined by dots, \
                            each a lower-case letter and then lower-case letters, digits and `_`.";
-            findings.add(at.clone(), message.to_owned());
+            findings.add(at.clone(), Rule::NotAName, message.to_owned());
         } else if written.as_ref().and_then(EngineErrorType::of).is_some() {
             let message = "The engine makes this error type, and a kind's failures are its own \
                            code's alone.";
-            findings.add(at.clone(), message.to_owned());
+            findings.add(at.clone(), Rule::ErrorTypeNotOwn, message.to_owned());
         } else if let Some(namespace) = namespace
             && !written.is_some_and(|written| written.opens_with(namespace))
         {
@@ -369,7 +373,7 @@ fn failures(
             let message = format!(
                 "A kind's own error type opens with its namespace, {quoted}, and this one does not."
             );
-            findings.add(at.clone(), message);
+            findings.add(at.clone(), Rule::ErrorTypeNotOwn, message);
         }
         let Ok(failure) = findings.object(&at, failure, Object::Failure, &FAILURE) else {
             continue;
@@ -387,7 +391,7 @@ fn failures(
         {
             let message = "An error's details are an object, and this schema's \"type\" does not \
                            say \"object\".";
-            findings.add(at.key("details"), message.to_owned());
+            findings.add(at.key("details"), Rule::SchemaNotTaken, message.to_owned());
         }
         let at = at.key("details");
         if let Some(details) = details.filter(|_| !findings.within(&at))

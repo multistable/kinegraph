@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A file nests at most 256 levels (bounds §1), and the parser's own bound of 512 never decides.
 
+use graphs::Rule;
 use kinegraph_check::parse;
 use nesting::DEEPEST;
 
@@ -63,7 +64,10 @@ fn a_file_nested_as_deep_as_the_bound_is_parsed() {
 fn a_file_nested_one_level_past_the_bound_is_refused_where_that_level_opens() {
     let text = nested(257);
     let column = opened(257).chars().count();
-    assert_eq!(refused(&text), [finding("", 1, column, &too_deep())]);
+    assert_eq!(
+        refused(&text),
+        [finding("", 1, column, Rule::OutOfBounds, &too_deep())]
+    );
 }
 
 /// A file nested past the parser's own bound of 512, and never closed, is refused as one nested one level past 256 is.
@@ -75,7 +79,10 @@ fn a_file_nested_one_level_past_the_bound_is_refused_where_that_level_opens() {
 #[test]
 fn a_file_nested_past_the_parser_s_own_bound_is_refused_alike() {
     let column = opened(257).chars().count();
-    assert_eq!(refused(&opened(600)), [finding("", 1, column, &too_deep())]);
+    assert_eq!(
+        refused(&opened(600)),
+        [finding("", 1, column, Rule::OutOfBounds, &too_deep())]
+    );
 }
 
 /// A file nested far past the parser's own bound is refused where its 257th level opens, and the parser, which meets the text too, stops at its own bound and holds the stack no deeper.
@@ -88,11 +95,14 @@ fn a_file_nested_past_the_parser_s_own_bound_is_refused_alike() {
 #[test]
 fn a_file_nested_far_past_the_parser_s_own_bound_is_refused_where_level_257_opens() {
     let lists = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
-    assert_eq!(refused(&lists), [finding("", 1, 257, &too_deep())]);
+    assert_eq!(
+        refused(&lists),
+        [finding("", 1, 257, Rule::OutOfBounds, &too_deep())]
+    );
     let column = "{\"k\":".len() * 256 + 1;
     assert_eq!(
         refused(&members(100_000)),
-        [finding("", 1, column, &too_deep())]
+        [finding("", 1, column, Rule::OutOfBounds, &too_deep())]
     );
 }
 
@@ -118,10 +128,13 @@ fn a_file_of_members_nested_as_deep_as_the_bound_is_parsed() {
 fn of_a_character_and_a_level_past_the_bound_the_first_written_is_found() {
     let feed = "The file is not JSON: U+000C, a control character, stands outside its texts in double quotes, where JSON's only white space is the space, the tab, the line feed and the carriage return.";
     let before = format!("\u{c}{}", opened(300));
-    assert_eq!(refused(&before), [finding("", 1, 1, feed)]);
+    assert_eq!(refused(&before), [finding("", 1, 1, Rule::NotJson, feed)]);
     let after = format!("{}\u{c}", opened(300));
     let column = opened(257).chars().count();
-    assert_eq!(refused(&after), [finding("", 1, column, &too_deep())]);
+    assert_eq!(
+        refused(&after),
+        [finding("", 1, column, Rule::OutOfBounds, &too_deep())]
+    );
 }
 
 /// Of a fault that the parser refuses and a level past the bound, the one written first is the finding, as the depth is judged apart from the parser.
@@ -145,13 +158,13 @@ fn of_a_fault_of_the_parser_and_a_level_past_the_bound_the_first_written_is_foun
         let text = format!("{before}{levels}");
         assert_eq!(
             refused(&text),
-            [finding("", 1, column, message)],
+            [finding("", 1, column, Rule::NotJson, message)],
             "{before:?}"
         );
     }
     let column = opened(257).chars().count();
     assert_eq!(
         refused(&format!("{levels}// c")),
-        [finding("", 1, column, &too_deep())]
+        [finding("", 1, column, Rule::OutOfBounds, &too_deep())]
     );
 }

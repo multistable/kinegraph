@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"refund\", \"kind\": \"shop.refund@1\"}], \"edges\": [{\"from\": \"start\", \"to\": \"refund\"}]}"
+  },
+  "found": [
+    {
+      "rule": "no_manifest",
+      "of": "document",
+      "at": "/nodes/1/kind"
+    }
+  ]
+}

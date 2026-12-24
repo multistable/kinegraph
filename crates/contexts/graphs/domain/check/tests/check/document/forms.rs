@@ -3,9 +3,10 @@
 //! schema, its nodes and edges as lists of objects, a node's id, kind, join and failure, its
 //! configuration as an object, an edge's ends and port, and a switch's cases and their ports.
 
+use graphs::Rule;
 use serde_json::json;
 
-use crate::document::{changed, document, found, refused, refused_with};
+use crate::document::{Found, changed, document, found, refused, refused_with};
 
 /// The finding of a name that is not one.
 const NOT_A_NAME: &str =
@@ -14,9 +15,9 @@ const NOT_A_NAME: &str =
 /// The finding of a field that holds a list, where it holds another value.
 const NOT_A_LIST: &str = "This field holds a list, and this value is not one.";
 
-/// Returns whether `refused` holds a finding at `at` with `message`.
-fn holds(refused: &[(String, String)], at: &str, message: &str) -> bool {
-    refused.contains(&found(at, message))
+/// Returns whether `refused` holds a finding at `at` of `rule` with `message`.
+fn holds(refused: &[Found], at: &str, rule: Rule, message: &str) -> bool {
+    refused.contains(&found(at, rule, message))
 }
 
 /// A document that is no object is refused, and one with no name, or a name not of a
@@ -32,9 +33,12 @@ fn holds(refused: &[(String, String)], at: &str, message: &str) -> bool {
 #[test]
 fn a_document_and_its_name_are_refused_where_not_of_their_form() {
     let message = "A document is an object, and this value is not one.";
-    assert_eq!(refused(&json!([])), [found("", message)]);
+    assert_eq!(refused(&json!([])), [found("", Rule::WrongForm, message)]);
     let message = "A document states \"name\", and this one does not.";
-    assert_eq!(refused_with("/name", None), [found("", message)]);
+    assert_eq!(
+        refused_with("/name", None),
+        [found("", Rule::FieldNotStated, message)]
+    );
     let message = "This is not a workflow's name, which is groups of lower-case letters and \
                    digits joined by single hyphens.";
     for name in [
@@ -44,7 +48,10 @@ fn a_document_and_its_name_are_refused_where_not_of_their_form() {
         json!(""),
         json!(1),
     ] {
-        assert_eq!(refused_with("/name", Some(name)), [found("/name", message)]);
+        assert_eq!(
+            refused_with("/name", Some(name)),
+            [found("/name", Rule::NotAName, message)]
+        );
     }
 }
 
@@ -58,7 +65,7 @@ fn a_document_and_its_name_are_refused_where_not_of_their_form() {
 fn an_input_schema_that_is_no_object_is_refused() {
     let message = "This field holds a schema, which is an object, and this value is not one.";
     let refused = refused_with("/input_schema", Some(json!(true)));
-    assert_eq!(refused, [found("/input_schema", message)]);
+    assert_eq!(refused, [found("/input_schema", Rule::WrongForm, message)]);
 }
 
 /// The document's `input_schema`, a trigger's `event_schema` and a transform's `value_schema`
@@ -99,13 +106,16 @@ fn a_document_s_schema_that_the_validator_does_not_read_is_refused() {
         };
         let refused = |schema| super::refused(&given(with_a(schema)));
         let ahead = json!({"type": "string", "pattern": "(?=a)"});
-        assert_eq!(refused(ahead), [found(&format!("{a}/pattern"), pattern)]);
+        assert_eq!(
+            refused(ahead),
+            [found(&format!("{a}/pattern"), Rule::SchemaUnread, pattern)]
+        );
         let draft = format!(
             "{field} is a schema of its draft, and the draft's own schema refuses it here."
         );
         assert_eq!(
             refused(json!({"type": 5})),
-            [found(&format!("{a}/type"), &draft)]
+            [found(&format!("{a}/type"), Rule::SchemaUnread, &draft)]
         );
         let nowhere = format!(
             "A \"$ref\" or a \"$dynamicRef\" in {field} leads nowhere inside it, and nothing is \
@@ -113,16 +123,23 @@ fn a_document_s_schema_that_the_validator_does_not_read_is_refused() {
         );
         assert_eq!(
             refused(json!({"$ref": "#/$defs/none"})),
-            [found(at, &nowhere)]
+            [found(at, Rule::SchemaUnread, &nowhere)]
         );
         let another = format!(
             "\"$ref\" leads to a position of {field} alone, and this one names another document."
         );
         let outside = json!({"$ref": "https://other.test/a.json"});
-        assert_eq!(refused(outside), [found(&format!("{a}/$ref"), &another)]);
+        assert_eq!(
+            refused(outside),
+            [found(&format!("{a}/$ref"), Rule::SchemaUnread, &another)]
+        );
         let named = json!({"$schema": "http://json-schema.org/draft-04/schema#", "type": "object"});
         let refused = super::refused(&given(named));
-        assert_eq!(refused, [found(&format!("{at}/$schema"), four)], "{at}");
+        assert_eq!(
+            refused,
+            [found(&format!("{at}/$schema"), Rule::SchemaUnread, four)],
+            "{at}"
+        );
         let defined = given(with_a(json!({"$ref": "#/$defs/n"})));
         let defined = changed(
             defined,
@@ -138,7 +155,11 @@ fn a_document_s_schema_that_the_validator_does_not_read_is_refused() {
         let pattern = json!({"type": "object", "properties": {"a": {"pattern": {"$expr": "x"}}}});
         let refused = super::refused(&changed(configured, at, Some(pattern)));
         let place = format!("{at}/properties/a/pattern");
-        assert_eq!(refused, [found(&place, literal)], "{at}");
+        assert_eq!(
+            refused,
+            [found(&place, Rule::ExpressionNotTaken, literal)],
+            "{at}"
+        );
     }
 }
 
@@ -154,23 +175,27 @@ fn a_document_s_schema_that_the_validator_does_not_read_is_refused() {
 #[test]
 fn nodes_and_edges_that_are_no_list_and_no_node_are_refused() {
     let message = "A document states \"nodes\", and this one does not.";
-    assert_eq!(refused_with("/nodes", None), [found("", message)]);
+    assert_eq!(
+        refused_with("/nodes", None),
+        [found("", Rule::FieldNotStated, message)]
+    );
     assert_eq!(
         refused_with("/nodes", Some(json!({}))),
-        [found("/nodes", NOT_A_LIST)]
+        [found("/nodes", Rule::WrongForm, NOT_A_LIST)]
     );
     let message = "A document holds at least one node, and this list holds none.";
     assert!(holds(
         &refused_with("/nodes", Some(json!([]))),
         "/nodes",
+        Rule::OutOfBounds,
         message
     ));
     assert_eq!(
         refused_with("/edges", Some(json!({}))),
-        [found("/edges", NOT_A_LIST)]
+        [found("/edges", Rule::WrongForm, NOT_A_LIST)]
     );
     let messages = refused_with("/messages", Some(json!("none")));
-    assert_eq!(messages, [found("/messages", NOT_A_LIST)]);
+    assert_eq!(messages, [found("/messages", Rule::WrongForm, NOT_A_LIST)]);
 }
 
 /// A node is an object that states its id, a name, and its kind; what it leaves unread is
@@ -188,20 +213,25 @@ fn a_node_that_is_no_object_or_lacks_an_id_or_a_kind_is_refused() {
     assert!(holds(
         &refused_with("/nodes/3", Some(json!(3))),
         "/nodes/3",
+        Rule::WrongForm,
         message
     ));
     let message = "A node states \"id\", and this one does not.";
     assert!(holds(
         &refused_with("/nodes/3/id", None),
         "/nodes/3",
+        Rule::FieldNotStated,
         message
     ));
     let spaced = refused_with("/nodes/3/id", Some(json!("on hold")));
-    assert!(holds(&spaced, "/nodes/3/id", NOT_A_NAME), "{spaced:?}");
+    assert!(
+        holds(&spaced, "/nodes/3/id", Rule::NotAName, NOT_A_NAME),
+        "{spaced:?}"
+    );
     let message = "A node states \"kind\", and this one does not.";
     assert_eq!(
         refused_with("/nodes/3/kind", None),
-        [found("/nodes/3", message)]
+        [found("/nodes/3", Rule::FieldNotStated, message)]
     );
 }
 
@@ -219,8 +249,8 @@ fn a_join_and_an_on_error_that_name_none_of_theirs_are_refused() {
                 any_success, any_failed, all_failed, and this value is none of them.";
     let on_error = "\"on_error\" is one of fail_run, continue, and this value is none of them.";
     let expected = [
-        found("/nodes/4/join", join),
-        found("/nodes/4/on_error", on_error),
+        found("/nodes/4/join", Rule::NotOneOf, join),
+        found("/nodes/4/on_error", Rule::NotOneOf, on_error),
     ];
     assert_eq!(refused(&document), expected);
 }
@@ -235,7 +265,7 @@ fn a_join_and_an_on_error_that_name_none_of_theirs_are_refused() {
 fn a_configuration_that_is_no_object_is_refused() {
     let message = "The configuration of a wait is an object, and this value is not one.";
     let refused = refused_with("/nodes/3/with", Some(json!([86400])));
-    assert_eq!(refused, [found("/nodes/3/with", message)]);
+    assert_eq!(refused, [found("/nodes/3/with", Rule::WrongForm, message)]);
 }
 
 /// An edge is an object that states its two ends, each a name, and leaves by a port that is a
@@ -251,17 +281,20 @@ fn an_edge_that_is_no_object_or_lacks_an_end_or_whose_port_is_no_name_is_refused
     let message = "An edge is an object, and this value is not one.";
     assert_eq!(
         refused_with("/edges/4", Some(json!("hold"))),
-        [found("/edges/4", message)]
+        [found("/edges/4", Rule::WrongForm, message)]
     );
     let from = refused_with("/edges/4/from", None);
     let message = "An edge states \"from\", and this one does not.";
-    assert_eq!(from, [found("/edges/4", message)]);
+    assert_eq!(from, [found("/edges/4", Rule::FieldNotStated, message)]);
     let to = refused_with("/edges/4/to", None);
     let message = "An edge states \"to\", and this one does not.";
-    assert_eq!(to, [found("/edges/4", message)]);
+    assert_eq!(to, [found("/edges/4", Rule::FieldNotStated, message)]);
     for port in ["late main", ""] {
         let refused = refused_with("/edges/4/port", Some(json!(port)));
-        assert_eq!(refused, [found("/edges/4/port", NOT_A_NAME)]);
+        assert_eq!(
+            refused,
+            [found("/edges/4/port", Rule::NotAName, NOT_A_NAME)]
+        );
     }
 }
 
@@ -279,17 +312,47 @@ fn an_edge_that_is_no_object_or_lacks_an_end_or_whose_port_is_no_name_is_refused
 fn a_switch_s_cases_that_are_no_list_of_cases_each_with_a_port_are_refused() {
     let at = "/nodes/2/with/cases";
     let message = "A switch's cases are a list, and this value is not one.";
-    assert_eq!(refused_with(at, Some(json!({}))), [found(at, message)]);
+    assert_eq!(
+        refused_with(at, Some(json!({}))),
+        [found(at, Rule::WrongForm, message)]
+    );
     let message = "The configuration of a switch states \"cases\", and this one does not.";
-    assert_eq!(refused_with(at, None), [found("/nodes/2/with", message)]);
+    assert_eq!(
+        refused_with(at, None),
+        [found("/nodes/2/with", Rule::FieldNotStated, message)]
+    );
     let message = "A case of a switch is an object, and this value is not one.";
     let case = refused_with("/nodes/2/with/cases/0", Some(json!("large")));
-    assert_eq!(case, [found("/nodes/2/with/cases/0", message)]);
+    assert_eq!(
+        case,
+        [found("/nodes/2/with/cases/0", Rule::WrongForm, message)]
+    );
     let message = "A case of a switch states \"port\", and this one does not.";
     let port = refused_with("/nodes/2/with/cases/0/port", None);
-    assert_eq!(port, [found("/nodes/2/with/cases/0", message)]);
+    assert_eq!(
+        port,
+        [found(
+            "/nodes/2/with/cases/0",
+            Rule::FieldNotStated,
+            message
+        )]
+    );
     let spaced = refused_with("/nodes/2/with/cases/0/port", Some(json!("very large")));
-    assert_eq!(spaced, [found("/nodes/2/with/cases/0/port", NOT_A_NAME)]);
+    assert_eq!(
+        spaced,
+        [found(
+            "/nodes/2/with/cases/0/port",
+            Rule::NotAName,
+            NOT_A_NAME
+        )]
+    );
     let default = refused_with("/nodes/2/with/default_port", Some(json!("very small")));
-    assert_eq!(default, [found("/nodes/2/with/default_port", NOT_A_NAME)]);
+    assert_eq!(
+        default,
+        [found(
+            "/nodes/2/with/default_port",
+            Rule::NotAName,
+            NOT_A_NAME
+        )]
+    );
 }

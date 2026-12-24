@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A text that is not JSON has one finding, the first fault in it: where the pass over its bytes and the parser both refuse it, the one that stands first in the text, and the pass where both stand at one place.
 
+use graphs::Rule;
+
 use crate::parsing::{finding, refused};
 
 /// Returns the sentence of a finding that the parser stopped at, from the part that says what is wrong.
@@ -60,7 +62,7 @@ fn a_fault_that_the_parser_meets_first_is_the_finding() {
     for (text, line, column, message) in cases {
         assert_eq!(
             refused(text),
-            [finding("", line, column, &message)],
+            [finding("", line, column, Rule::NotJson, &message)],
             "{text:?}"
         );
     }
@@ -75,7 +77,10 @@ fn a_fault_that_the_parser_meets_first_is_the_finding() {
 #[test]
 fn a_character_that_the_pass_refuses_first_is_the_finding() {
     let message = "The file is not JSON: a text in double quotes holds U+0009, a control character, which JSON writes in a text only as an escape.";
-    assert_eq!(refused("[\"a\tb\", 'x']"), [finding("", 1, 4, message)]);
+    assert_eq!(
+        refused("[\"a\tb\", 'x']"),
+        [finding("", 1, 4, Rule::NotJson, message)]
+    );
 }
 
 /// Where the pass and the parser refuse a text at one place, the pass has the finding, since it names the character.
@@ -87,5 +92,8 @@ fn a_character_that_the_pass_refuses_first_is_the_finding() {
 #[test]
 fn at_one_place_the_pass_has_the_finding() {
     let message = "The file is not JSON: U+00E9 stands outside its texts in double quotes, where JSON writes only ASCII.";
-    assert_eq!(refused("[\u{e9}]"), [finding("", 1, 2, message)]);
+    assert_eq!(
+        refused("[\u{e9}]"),
+        [finding("", 1, 2, Rule::NotJson, message)]
+    );
 }

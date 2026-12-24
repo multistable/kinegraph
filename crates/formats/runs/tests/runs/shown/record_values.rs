@@ -44,7 +44,7 @@ fn error(error_type: &str, message: &str) -> Error {
     }
 }
 
-/// Returns the run's own fields of the run `rehearsal` of `refunds`, as `status` and `open` leave them, started by `rehearsal` with the key `order-42` and the label `team` of `billing`, last changed at the record's number 3: of edition 1, or of none where it is `pending`, as the schema holds it.
+/// Returns the run's own fields of the run `rehearsal` of `refunds`, as `status` and `open` leave them, started by `rehearsal` with the key `order-42` and the label `team` of `billing`, last changed at the record's number 3: of edition 1, or of none where it is `pending`, which takes its edition at its first step (versions §2).
 pub(crate) fn run(status: Status, open: Vec<Open>) -> Run {
     let edition = match status {
         Status::Pending => None,
