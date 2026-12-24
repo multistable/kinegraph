@@ -50,14 +50,139 @@
       "type": "object",
       "properties": {
         "id": {
-          "$ref": "#/$defs/CheckId",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckId"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "Which check."
         }
       },
       "required": [
         "id"
       ],
-      "oneOf": [
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "settings"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "found"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "server"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "found"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "store"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "found"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "build"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "found": {
+                "$ref": "#/$defs/DoctorFound/anyOf/0"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "credential"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "found": {
+                "$ref": "#/$defs/DoctorFound/anyOf/1"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "id": {
+                "const": "space"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "found": {
+                "$ref": "#/$defs/DoctorFound/anyOf/2"
+              }
+            }
+          }
+        }
+      ],
+      "description": "One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential.",
+      "anyOf": [
         {
           "type": "object",
           "properties": {
@@ -118,7 +243,15 @@
               "const": "not_run"
             },
             "why": {
-              "$ref": "#/$defs/NotRun",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NotRun"
+                },
+                {
+                  "type": "string",
+                  "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                }
+              ],
               "description": "Why not."
             },
             "found": false,
@@ -131,9 +264,34 @@
             "why"
           ],
           "description": "It was not run."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "not_run"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            },
+            "found": {},
+            "fix": {},
+            "reason": {},
+            "next": {},
+            "why": {}
+          },
+          "required": [
+            "outcome"
+          ],
+          "title": "DoctorCheckLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
-      ],
-      "description": "One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential."
+      ]
     },
     "CheckId": {
       "oneOf": [
@@ -215,14 +373,27 @@
             "role"
           ],
           "description": "Of `space`: the principal's role in the space."
+        },
+        {
+          "type": "object",
+          "title": "DoctorFoundLater",
+          "description": "Of a case that a later build adds: what a check that no row of this build names read, under the keys that its row gives (command line §8)."
         }
       ],
-      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds."
+      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, one of a row that names none holds no `found`, and one whose `id` no row of this build names holds any object."
     },
     "RoleOrDev": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Role",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Role"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "A role that a credential gives."
         },
         {
@@ -258,13 +429,8 @@
       "description": "A named set of permissions. A credential gives at most one in a space (principals §3)."
     },
     "Dev": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "dev",
-          "description": "`dev`."
-        }
-      ],
+      "type": "string",
+      "const": "dev",
       "description": "The development identity, which has every permission in every space, written `dev`."
     },
     "NextAction": {

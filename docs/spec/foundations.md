@@ -189,7 +189,7 @@ The model's words:
 | Word | Meaning |
 |---|---|
 | **document** | the file that states a workflow |
-| **check** | what turns a document into a checked graph, or refuses it, and what refuses a manifest, a lock file or a scenario, each with findings. The machine takes a checked graph alone |
+| **check** | what turns a document into a checked graph, or refuses it, and what refuses a manifest or a lock file, each with findings, and gives the findings of a scenario's file that it cannot parse, whose refusal is rehearsals' ([scenario](scenario.md) §6). The machine takes a checked graph alone |
 | **graph** | a workflow's nodes and edges, as its document states them |
 | **node** | a step written in a graph. Always the written thing: the work at a node is a firing |
 | **edge** | a dependency from one node's port to another node |

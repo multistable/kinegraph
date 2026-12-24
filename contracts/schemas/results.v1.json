@@ -60,9 +60,20 @@
           ],
           "additionalProperties": false,
           "description": "Where the first words of paths are given: each leaf whose path opens with them, in the order of the tree."
+        },
+        {
+          "type": "object",
+          "title": "ListingLater",
+          "description": "Of a case that a later build adds: a listing of another kind, under the one key that names that kind (command line §7).",
+          "properties": {
+            "groups": false,
+            "leaves": false
+          },
+          "minProperties": 1,
+          "maxProperties": 1
         }
       ],
-      "description": "What the program lists where it is given no word but `--human` or `--verbose`, or positional words that, all of them, spell the first words of paths (command line §7)."
+      "description": "What the program lists where it is given no word but `--human` or `--verbose`, or positional words that, all of them, spell the first words of paths (command line §7). Its cases are told apart by their one key, `groups` or `leaves`: an object of one member of another name is a listing that a later build gives."
     },
     "Group": {
       "type": "object",

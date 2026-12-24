@@ -115,18 +115,23 @@ fn each_member_that_a_case_writes_is_required() {
     }
 }
 
-/// What the pages do not allow is not taken: a stage or a reason that they do not name, a refusal with no reason, a reason under a stage that does not give it, a reason about workflows that names none, a reason about one workflow that names two, a manifest's reason that names one, a document's reason that names two, a name that is no workflow's, a kind with no version, and a member that another reason of the stage holds and the reason does not.
+/// What the pages do not allow is not taken: a refusal with no reason, a reason about workflows that names none, a reason about one workflow that names two, a manifest's reason that names one, a document's reason that names two, a name that is no workflow's, a kind with no version, and a member that another reason of the stage holds and the reason does not.
 ///
-/// Scenario: eighteen refusals, each with one such fault, are validated against `DeploymentRefusal`: a stage and a reason that the pages do not name; no reason; a reason under a stage that does not give it, `call_cycle` under `given`, `name_twice` under `alone` and `document_refused` under `together`; `name_twice`, `digest_unknown`, `placeholder` and `call_cycle` naming no workflow; `name_twice`, `digest_unknown` and `placeholder` naming two; `manifest_unasked` and `manifest_refused` naming one; `document_refused` naming two; a name with a capital; and `manifest_unasked` with a kind and no version. A `name_twice` with a `kind`, which only `manifest_unasked` and `manifest_refused` hold, passes: a reader of a problem reads past a member that its case does not hold, and `a_case_takes_a_key_that_another_case_states` holds it.
+/// A stage or a reason that the pages do not name is taken, as a later build may add one (versions §2), and so is a reason under a stage that does not give it, which a reader takes as that stage's later reason: a sum under a tag tells a later case by its tag alone.
+///
+/// Scenario: thirteen refusals, each with one such fault, are validated against `DeploymentRefusal`: no reason; `name_twice`, `digest_unknown`, `placeholder` and `call_cycle` naming no workflow; `name_twice`, `digest_unknown` and `placeholder` naming two; `manifest_unasked` and `manifest_refused` naming one; `document_refused` naming two; a name with a capital; and `manifest_unasked` with a kind and no version. A `name_twice` with a `kind`, which only `manifest_unasked` and `manifest_refused` hold, passes: a reader of a problem reads past a member that its case does not hold, and `a_case_takes_a_key_that_another_case_states` holds it.
+///
+/// Then five refusals are validated against it: a stage and a reason that the pages do not name, and `call_cycle` under `given`, `name_twice` under `alone` and `document_refused` under `together`.
 ///
 /// Expected behavior:
-/// - each has at least one complaint.
+/// - each of the thirteen has at least one complaint;
+/// - each of the five has none.
 #[test]
 fn what_the_pages_do_not_allow_is_not_taken() {
     let found =
         json!({"at": "/nodes", "rule": "wrong_form", "message": "Give `nodes` a list of nodes."});
     let refused = |stage: &str, reason: Value| json!({"stage": stage, "reasons": [reason]});
-    let faults = [
+    let later = [
         refused(
             "later",
             json!({"reason": "name_twice", "workflows": ["refund"]}),
@@ -135,7 +140,6 @@ fn what_the_pages_do_not_allow_is_not_taken() {
             "given",
             json!({"reason": "name_thrice", "workflows": ["refund"]}),
         ),
-        json!({"stage": "given", "reasons": []}),
         refused(
             "given",
             json!({"reason": "call_cycle", "workflows": ["refund"]}),
@@ -148,6 +152,9 @@ fn what_the_pages_do_not_allow_is_not_taken() {
             "together",
             json!({"reason": "document_refused", "workflows": ["refund"], "finding": found}),
         ),
+    ];
+    let faults = [
+        json!({"stage": "given", "reasons": []}),
         refused("given", json!({"reason": "name_twice", "workflows": []})),
         refused(
             "given",
@@ -192,6 +199,9 @@ fn what_the_pages_do_not_allow_is_not_taken() {
     for fault in &faults {
         assert!(!complaints(fault).is_empty(), "{fault}");
     }
+    for refusal in &later {
+        assert_eq!(complaints(refusal), Vec::<String>::new(), "{refusal}");
+    }
 }
 
 /// A refused deployment is the problem `deployment_refused`, of status 422 and the class `refused`, whose details are its refusal, and the problem passes its schema.
@@ -229,9 +239,17 @@ fn a_refused_deployment_is_the_problem_deployment_refused() {
     assert_eq!(complaints_at(SCHEMA, &problem), Ok(Vec::new()));
 }
 
-/// Returns the cases of a sum: its `oneOf`, or its `anyOf` where a case of it stated a member that another case holds, which the problem's file reads past.
-fn sum(schema: &Value) -> Option<&Vec<Value>> {
-    (schema.get("oneOf").or_else(|| schema.get("anyOf"))).and_then(Value::as_array)
+/// Returns the cases of a sum under a tag: this build's, and the last, which a later build's case passes.
+fn sum(schema: &Value) -> Option<(&[Value], &Value)> {
+    let cases = schema.get("anyOf").and_then(Value::as_array)?;
+    let (later, known) = cases.split_last()?;
+    Some((known, later))
+}
+
+/// Returns the title of a sum's case of a later build, and the words that its tag `tag` is none of.
+fn later_case(later: &Value, tag: &str) -> (Value, Value) {
+    let not = later.pointer(&format!("/properties/{tag}/not/enum"));
+    (later["title"].clone(), not.cloned().unwrap_or_default())
 }
 
 /// The definitions carry the context's word where they stand beside the server's own reasons: a refusal is one case for each stage, each with its own sum of reasons, and each case is titled with that word, which is the name that a client's model gives it.
@@ -240,8 +258,8 @@ fn sum(schema: &Value) -> Option<&Vec<Value>> {
 ///
 /// Expected behavior:
 /// - the details of `deployment_refused` refer to `DeploymentRefusal`, and no definition is named `Refusal`, `Stage`, `Reason`, `DeploymentStage` or `DeploymentReason`;
-/// - `DeploymentRefusal` is one of three cases, titled `DeploymentGivenRefusal`, `DeploymentAloneRefusal` and `DeploymentTogetherRefusal`, each with its stage's name and a list of its stage's reasons, and the refusal itself holds at least one reason, of every stage (deployments §3);
-/// - each stage's reasons are one of its cases of deployments §8, in the page's order, each titled `Deployment` and its case.
+/// - `DeploymentRefusal` is one of three cases, titled `DeploymentGivenRefusal`, `DeploymentAloneRefusal` and `DeploymentTogetherRefusal`, each with its stage's name and a list of its stage's reasons, or a case of a later build titled `DeploymentRefusalLater`, whose stage is none of the three; and the refusal itself holds at least one reason, of every stage (deployments §3);
+/// - each stage's reasons are one of its cases of deployments §8, in the page's order, each titled `Deployment` and its case, or a case of a later build titled with the sum's name and `Later`, whose reason is none of them.
 #[test]
 fn the_definitions_carry_the_context_s_word() {
     let schema = schema_at(SCHEMA).unwrap_or_default();
@@ -249,7 +267,7 @@ fn the_definitions_carry_the_context_s_word() {
     let details = (schema["allOf"].as_array().into_iter().flatten())
         .find(|item| item["if"]["properties"]["reason"]["const"] == "deployment_refused")
         .map(|item| item["then"]["properties"]["details"].clone());
-    let cases = sum(&defs[REFUSAL]).cloned().unwrap_or_default();
+    let (cases, later) = sum(&defs[REFUSAL]).unwrap();
     let stages: Vec<(Value, Value, Value)> = (cases.iter())
         .map(|case| {
             (
@@ -276,9 +294,15 @@ fn the_definitions_carry_the_context_s_word() {
         assert!(defs.get(other).is_none(), "{other}");
     }
     assert_eq!(stages, expected);
+    let named_stages: Vec<&str> = STAGES.iter().map(|(_, stage)| *stage).collect();
+    assert_eq!(
+        later_case(later, "stage"),
+        (json!("DeploymentRefusalLater"), json!(named_stages))
+    );
     assert_eq!(defs[REFUSAL]["properties"]["reasons"]["minItems"], json!(1));
     for (sum, named) in REASONS {
-        let titled: Vec<(Value, Value)> = (self::sum(&defs[sum]).into_iter().flatten())
+        let (cases, later) = self::sum(&defs[sum]).unwrap();
+        let titled: Vec<(Value, Value)> = (cases.iter())
             .map(|case| {
                 (
                     case["title"].clone(),
@@ -293,6 +317,12 @@ fn the_definitions_carry_the_context_s_word() {
                 .iter()
                 .map(|(title, name)| (json!(title), json!(name)))
                 .collect::<Vec<_>>(),
+            "{sum}"
+        );
+        let reasons: Vec<&str> = named.iter().map(|(_, name)| *name).collect();
+        assert_eq!(
+            later_case(later, "reason"),
+            (json!(format!("{sum}Later")), json!(reasons)),
             "{sum}"
         );
     }

@@ -32,6 +32,8 @@ struct Row {
     ended: bool,
     /// Its text, while its run is live.
     attempt: Option<Attempt>,
+    /// The attempt as its step opened it, which outlives its run's end for the fault that reads it there.
+    opened: Attempt,
 }
 
 /// What it keeps of a run beside its record, which the records' adapter keeps.
@@ -189,13 +191,12 @@ impl Keeping {
         NonZeroU64::new(last).unwrap()
     }
 
-    /// Writes `write` of `run`, kept at `place`, by `KeptRuns`' rule, and ends the run where a write that is made ends it, unless the fault leaves it unmarked.
+    /// Writes `write` of `run`, kept at `place`, by `KeptRuns`' rule, and ends the run where a write that is made ends it, whether a step's or one of `KeptRuns`.
     fn wrote(&self, place: Place<'_>, run: &mut Run, write: &RecordWrite) -> Result<(), NotKept> {
         let made = write.number > place.number();
         place.write(write)?;
         if made && write.ends {
-            run.start = None;
-            run.ended = !self.has(Fault::EndUnmarked);
+            self.end(run);
         }
         Ok(())
     }
@@ -211,6 +212,7 @@ impl Keeping {
                             handed_out_at: None,
                             ended: false,
                             attempt: Some(Attempt::clone(attempt)),
+                            opened: Attempt::clone(attempt),
                         };
                         run.attempts.insert(attempt.key.clone(), row);
                     }
@@ -222,8 +224,10 @@ impl Keeping {
         }
     }
 
-    /// Removes what `run` went on from, once a step ended it.
+    /// Ends `run`, the one place where a run ends: marks it ended, unless the fault leaves it unmarked, and removes its start's `started` and what it went on from.
     fn end(&self, run: &mut Run) {
+        run.start = None;
+        run.ended = !self.has(Fault::EndUnmarked);
         run.occurrences.clear();
         run.timers.clear();
         if self.has(Fault::KeyDropped) {
@@ -264,9 +268,6 @@ impl Keeping {
         self.take(&mut after, step);
         self.wrote(place, &mut after, step.record().record())
             .map_err(|_| NotStepped::Ended)?;
-        if step.record().record().ends {
-            self.end(&mut after);
-        }
         *run = after;
         Ok(())
     }

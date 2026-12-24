@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-kept-live-runs"
-description = "The port by which the local runner keeps what a live run goes on from, and writes the run's record with each step and each hand-out, each the next after the record that it was made from; and the suite that each adapter passes."
+description = "The port by which the local runner keeps what a live run goes on from, and writes the run's record with each step and each hand-out, each the next after the record that it was made from; and the suite that each adapter passes, with the walk of its runs that an adapter's own tests take too."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

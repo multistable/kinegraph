@@ -26,5 +26,5 @@ export interface Program {
   /**
    * The contexts that the program is designed in, from the top down. One is listed before it has code.
    */
-  contexts: Context[];
+  contexts: (Context | string)[];
 }

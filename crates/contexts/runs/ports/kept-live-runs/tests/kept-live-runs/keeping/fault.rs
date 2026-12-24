@@ -56,7 +56,7 @@ pub(crate) enum Fault {
     MovedButMarked,
     /// It removes each attempt's key and marks with its text when the run ends.
     KeyDropped,
-    /// It leaves a run that a step ended unmarked as ended.
+    /// It leaves a run that ended unmarked as ended.
     EndUnmarked,
     /// It answers the engine's settlement of an attempt that the run never had as unknown, though the run has ended.
     UnknownAfterTheEnd,
@@ -78,6 +78,8 @@ pub(crate) enum Fault {
     AboveHandedOut,
     /// It gives an attempt that the engine ended with no hand-out as ready.
     ReadyEnded,
+    /// It gives the next ready instant among the waiting attempts of runs that ended too.
+    NextOfEnded,
     /// It gives the next ready instant among the attempts of every space.
     NextAnySpace,
     /// It finds an attempt by its key in any space.

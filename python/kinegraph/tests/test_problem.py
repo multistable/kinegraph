@@ -4,6 +4,7 @@
 import json
 from pathlib import Path
 
+import jsonschema
 import pytest
 from generated import Checked, checked
 from pydantic import ValidationError
@@ -241,14 +242,21 @@ def test_each_case_of_a_refusal_is_read_as_its_own_class(
     assert json.loads(read.written()) == refusal
 
 
+def test_a_refusal_with_no_reason_is_refused() -> None:
+    """A refusal that holds no reason is not read, since every case of every stage holds one.
+
+    Scenario: a refusal at `given` with no reason is read through `DeploymentRefusal`.
+
+    Expected behavior:
+    - it is refused, as pydantic's `ValidationError`.
+    """
+    with pytest.raises(ValidationError):
+        problem.DeploymentRefusal.model_validate({"stage": "given", "reasons": NO_REASON})
+
+
 @pytest.mark.parametrize(
     "refusal",
     [
-        pytest.param({"stage": "given", "reasons": NO_REASON}, id="no-reason"),
-        pytest.param(
-            {"stage": "given", "reasons": [{"reason": "call_cycle", "workflows": ["refund"]}]},
-            id="a-reason-of-another-stage",
-        ),
         pytest.param(
             {"stage": "given", "reasons": [{"reason": "name_twice", "workflows": NO_WORKFLOW}]},
             id="a-reason-about-no-workflow",
@@ -264,18 +272,69 @@ def test_each_case_of_a_refusal_is_read_as_its_own_class(
         ),
     ],
 )
-def test_a_refusal_that_the_pages_do_not_allow_is_refused(refusal: dict[str, object]) -> None:
-    """A refusal that the pages do not allow is not read.
+def test_a_known_reason_out_of_form_reads_as_a_later_reason_and_the_schema_refuses_it(
+    refusal: dict[str, object],
+) -> None:
+    """A reason of this build that is not in form reads as its stage's later reason.
 
-    Scenario: refusals with no reason, with a reason of another stage, with a reason about
-    workflows that names none, and with a manifest's reason that names a workflow, are read
+    A model does not hold a later case's tag to be none of this build's, so a case that fails its
+    own class reads as the later one: the published schema, which requires that tag to be none of
+    them, is what refuses it.
+
+    Scenario: a `name_twice` about no workflow, and a `manifest_unasked` about a workflow, are read
+    through `DeploymentRefusal`, then judged by the published definition.
+
+    Expected behavior:
+    - each is read as a refusal at `given` whose reason is `DeploymentGivenReasonLater`;
+    - the published definition refuses each.
+    """
+    read = problem.DeploymentRefusal.model_validate(refusal).root
+
+    assert type(read).__name__ == "DeploymentGivenRefusal"
+    assert [type(each).__name__ for each in read.reasons] == ["DeploymentGivenReasonLater"]
+    with pytest.raises(jsonschema.ValidationError):
+        validate(refusal, definition("problem.v1.json", "DeploymentRefusal"))
+
+
+def test_a_reason_that_its_stage_does_not_give_reads_as_the_stage_s_later_reason() -> None:
+    """A reason that this build gives at another stage reads as a later reason of its own stage.
+
+    A stage's reasons are a sum under the tag `reason`, which a later build may add a case to
+    (versions §2), and the case is told by the tag alone.
+
+    Scenario: a `call_cycle`, which this build gives at `together`, at `given` is judged by the
+    published definition and read through `DeploymentRefusal`.
+
+    Expected behavior:
+    - the published definition takes it;
+    - it is read as a refusal at `given` whose reason is `DeploymentGivenReasonLater`.
+    """
+    refusal = {"stage": "given", "reasons": [{"reason": "call_cycle", "workflows": ["refund"]}]}
+
+    validate(refusal, definition("problem.v1.json", "DeploymentRefusal"))
+    read = problem.DeploymentRefusal.model_validate(refusal).root
+
+    assert type(read).__name__ == "DeploymentGivenRefusal"
+    assert [type(each).__name__ for each in read.reasons] == ["DeploymentGivenReasonLater"]
+
+
+def test_a_later_stage_reads_as_the_later_refusal() -> None:
+    """A stage that this build does not write reads as the refusal of a later build.
+
+    Scenario: a refusal at `later`, of one reason, is judged by the published definition and read
     through `DeploymentRefusal`.
 
     Expected behavior:
-    - each is refused, as pydantic's `ValidationError`.
+    - the published definition takes it;
+    - it is read as `DeploymentRefusalLater`, which keeps its stage.
     """
-    with pytest.raises(ValidationError):
-        problem.DeploymentRefusal.model_validate(refusal)
+    refusal = {"stage": "later", "reasons": [{"reason": "name_lost", "workflows": ["refund"]}]}
+
+    validate(refusal, definition("problem.v1.json", "DeploymentRefusal"))
+    read = problem.DeploymentRefusal.model_validate(refusal).root
+
+    assert type(read).__name__ == "DeploymentRefusalLater"
+    assert read.stage == "later"
 
 
 def test_a_member_that_a_reason_does_not_hold_is_read_past() -> None:

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-starting"
+description = "The use cases that answer runs' calls `start` and `read`, the map of checked graphs that a start reads, and the waiters of a held `read`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `access` gives a space's name; `check` the graph that a start is judged by and a run
+# applied with; `deploying` releases' use cases, a workflow's live revision and a kept
+# revision's checked graph; `graphs` a workflow's name and a digest; `kept-deployments` the
+# port that those use cases ask; `kept-runs` the port that keeps the runs; `machine` judges
+# a start and gives the record that it writes; `runner` the runner that carries a run out,
+# and the clock; `runs` the calls' bodies and replies, a record's parts and an instant;
+# `serde_json` a start's event; `lru` the map's order of use; `uuid` a run's id; and `log`
+# the server's lines.
+[dependencies]
+access.workspace = true
+check.workspace = true
+deploying.workspace = true
+graphs.workspace = true
+kept-deployments.workspace = true
+kept-runs.workspace = true
+log.workspace = true
+lru.workspace = true
+machine.workspace = true
+runner.workspace = true
+runs.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+
+# `at-once` runs the use cases in their tests, with no runtime, over the adapters in memory of
+# the two ports and the runner port's clock that the test moves, each included by its path.
+# The deployments' adapter and the texts that its tests write keep a revision through
+# `deployments`, and the adapter lists what `releases` names.
+[dev-dependencies]
+at-once.workspace = true
+deployments.workspace = true
+releases.workspace = true

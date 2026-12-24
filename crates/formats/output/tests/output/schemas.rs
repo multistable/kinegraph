@@ -117,8 +117,23 @@ pub(crate) fn validator_at(path: &str) -> Result<jsonschema::Validator, String> 
     jsonschema::validator_for(&schema_at(path)?).map_err(|error| error.to_string())
 }
 
+/// The files of the calls `read` and `start` of runs, each with the definition of the body that a client sends beside the reply, which stays as it is (API §1).
+pub(crate) const CALLS: [(&str, &[&str]); 2] = [
+    ("contracts/schemas/read.v1.json", &["Read"]),
+    ("contracts/schemas/start.v1.json", &["Start"]),
+];
+
+/// The words with which the description of a sum's later case opens, whether the opening adds it to a sum under a tag or a type states it of a sum that is told apart otherwise.
+const LATER_CASE: &str = "Of a case that a later build adds";
+
+/// Returns whether `schema` is a sum's later case.
+pub(crate) fn is_later_case(schema: &Value) -> bool {
+    (schema.get("description").and_then(Value::as_str))
+        .is_some_and(|said| said.starts_with(LATER_CASE))
+}
+
 /// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.
-fn complaints(schema: &Value, value: &Value) -> Result<Vec<String>, String> {
+pub(crate) fn complaints(schema: &Value, value: &Value) -> Result<Vec<String>, String> {
     let validator = jsonschema::validator_for(schema).map_err(|error| error.to_string())?;
     Ok(validator
         .iter_errors(value)

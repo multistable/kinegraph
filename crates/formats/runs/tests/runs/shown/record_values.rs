@@ -31,7 +31,7 @@ fn number(number: u64) -> NonZeroU64 {
 }
 
 /// Returns the name `name`.
-fn name(name: &str) -> Name {
+pub(crate) fn name(name: &str) -> Name {
     Name(name.to_owned())
 }
 
