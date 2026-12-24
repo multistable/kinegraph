@@ -17,7 +17,7 @@ mod refused;
 mod revisions;
 
 #[cfg(test)]
-use kept_texts::{checked, document, effect, kept_written, named, pay, paying, refunds};
+use kept_texts::{checked, document, effect, kept_written, named, parsed, pay, paying, refunds};
 #[cfg(test)]
 use serde_json::{Value, json};
 

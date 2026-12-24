@@ -4,7 +4,7 @@
 use kinegraph_deployments::{NotItsDocument, Revision};
 use serde_json::json;
 
-use crate::{document, pay, refunds, revision, written};
+use crate::{document, parsed, pay, refunds, revision, written};
 
 /// A revision is named by the digest of an object of `document`, its document's digest, and `kinds`, the digest of each manifest by its kind and version; kinegraph's own kinds are no part of it.
 ///
@@ -16,11 +16,11 @@ use crate::{document, pay, refunds, revision, written};
 /// - each is of the workflow `refunds`.
 #[test]
 fn a_revision_is_named_by_its_document_s_digest_and_its_kinds_manifests() {
-    let paying = refunds();
+    let refunds = refunds();
     let starting = json!({"kinegraph": 1, "name": "refunds", "nodes": [{"id": "start", "kind": "on_start@1"}]});
 
     let (one, other) = (
-        revision(&paying, &[pay("Pay an order.")]),
+        revision(&refunds, &[pay("Pay an order.")]),
         revision(&starting, &[]),
     );
 
@@ -48,9 +48,9 @@ fn a_revision_is_named_by_its_document_s_digest_and_its_kinds_manifests() {
 #[test]
 fn a_document_that_is_not_the_graph_s_makes_no_revision() {
     let one = document("refunds", &json!(1));
-    let parsed = check::parse(&one.to_string(), None).unwrap();
+    let other = parsed(&document("refunds", &json!(2)));
+    let parsed = parsed(&one);
     let graph = check::check(&parsed, &check::LockFile::empty()).unwrap();
-    let other = check::parse(&document("refunds", &json!(2)).to_string(), None).unwrap();
     let text = check::parse("\"refunds\"", None).unwrap();
     let mut reversed = serde_json::Map::new();
     for (key, value) in one.as_object().unwrap().iter().rev() {

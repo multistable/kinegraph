@@ -18,7 +18,7 @@ mod keeping;
 #[path = "../../../../domain/deployments/tests/deployments/kept_texts.rs"]
 #[expect(
     dead_code,
-    reason = "these tests keep a revision from texts that they write themselves, and none by `kept_written`"
+    reason = "these tests keep a revision from texts that they write themselves, and none by `kept_written`, and parse a value only through `checked`, never by `parsed`"
 )]
 mod kept_texts;
 #[cfg(test)]

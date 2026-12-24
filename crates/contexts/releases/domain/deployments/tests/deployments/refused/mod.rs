@@ -8,18 +8,12 @@ mod given;
 #[cfg(test)]
 mod kept;
 
-use check::{Parsed, parse};
 use graphs::{Finding, WorkflowName};
 use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
 use releases::{AloneReason, GivenReason, Refusal};
 use serde_json::{Value, json};
 
-use crate::{checked, document, pay};
-
-/// Returns `value`, written out and parsed by the check.
-fn parsed(value: &Value) -> Parsed {
-    parse(&value.to_string(), None).unwrap()
-}
+use crate::{checked, document, parsed, pay};
 
 /// Returns what a deployment is given that states `documents` and gives `manifests`.
 fn given(documents: &[Value], manifests: &[Value]) -> Given {

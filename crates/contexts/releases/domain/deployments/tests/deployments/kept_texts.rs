@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How a test writes a revision's texts and keeps it: the documents and manifests that the tests write, the graph that the check makes of them, the digest of deployments §1 that a document and its manifests make, worked out apart from the crate, and the revision kept under it. It stands once, here, and deploying's tests include it by its path, naming this crate `kinegraph_deployments`.
 
-use check::{Graph, LockFile, check, check_manifest, parse};
+use check::{Graph, LockFile, Parsed, check, check_manifest, parse};
 use graphs::{Digest, Finding, WorkflowName};
 use kinegraph_deployments::Kept;
 use serde_json::{Map, Value, json};
@@ -61,9 +61,13 @@ pub(crate) fn refunds() -> Value {
     })
 }
 
+/// Returns `value`, written out and parsed by the check.
+pub(crate) fn parsed(value: &Value) -> Parsed {
+    parse(&value.to_string(), None).unwrap()
+}
+
 /// Returns what the check gives of `document` beside a lock file of `manifests`, each of which it takes, each written out and parsed apart from the crates under test: the graph, or the check's findings.
 pub(crate) fn checked(document: &Value, manifests: &[Value]) -> Result<Graph, Vec<Finding>> {
-    let parsed = |value: &Value| parse(&value.to_string(), None).unwrap();
     let taken = (manifests.iter()).map(|manifest| check_manifest(&parsed(manifest)).unwrap());
     check(&parsed(document), &LockFile::of(taken).unwrap())
 }
