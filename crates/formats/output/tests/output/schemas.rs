@@ -4,6 +4,8 @@
 use kinegraph_output::generated;
 use serde_json::{Value, json};
 
+pub(crate) use crate::planting::with;
+
 /// One of the four files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum File {
@@ -113,41 +115,6 @@ fn definition_at(path: &str, definition: &str) -> Result<Value, String> {
 /// Returns the validator of the schema that the crate generates at `path`, made once to judge many values; or why it cannot be made.
 pub(crate) fn validator_at(path: &str) -> Result<jsonschema::Validator, String> {
     jsonschema::validator_for(&schema_at(path)?).map_err(|error| error.to_string())
-}
-
-/// Returns `value` with the member `member` of what `parent`, a JSON Pointer, leads to set to `to`, or taken out where `to` is none: a key of an object, or the index of an item of a list, which is set. The whole-number test of `numbers::whole` puts a number back at a pointer by a `with` of its own, which leaves the value as it is where the pointer leads nowhere.
-///
-/// # Panics
-///
-/// Where `parent` leads nowhere, or to a value that holds no such member to set or to take out, so that a test whose fault or value cannot be planted fails there, and never judges a value that does not hold it.
-pub(crate) fn with(value: &Value, parent: &str, member: &str, to: Option<Value>) -> Value {
-    let mut value = value.clone();
-    let planted = match (value.pointer_mut(parent), to) {
-        (Some(Value::Object(members)), Some(to)) => {
-            members.insert(member.to_owned(), to);
-            true
-        }
-        (Some(Value::Object(members)), None) => members.remove(member).is_some(),
-        (Some(Value::Array(items)), Some(to)) => {
-            match member
-                .parse()
-                .ok()
-                .and_then(|index: usize| items.get_mut(index))
-            {
-                Some(item) => {
-                    *item = to;
-                    true
-                }
-                None => false,
-            }
-        }
-        (Some(_) | None, _) => false,
-    };
-    assert!(
-        planted,
-        "nothing can be planted at {member:?} under {parent:?}"
-    );
-    value
 }
 
 /// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.

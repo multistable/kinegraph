@@ -39,6 +39,7 @@ mod statuses;
 /// What a worker asks of runs and what its calls write: how many jobs a `take` asks for and how long it waits, as a server reads them, how each of its bodies is read, the values of every call, and what each call writes.
 mod worker {
     mod jobs;
+    pub(crate) mod planting;
     mod read;
     #[cfg(test)]
     pub(crate) mod values;

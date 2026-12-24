@@ -5,28 +5,8 @@ use kinegraph_runs::{Beat, Failure, Settle, Settlement, Take};
 use serde_json::{Value, json};
 
 use crate::literals::{read, written};
+use crate::worker::planting::{as_list, with as planted};
 use crate::worker::values;
-
-/// Returns `value` with the member `member` of the object at `at`, a JSON Pointer, set to `to`, or taken out where `to` is none; and `value` as it is where `at` leads to no object, which every test below then reads as the body that was written, and fails.
-fn planted(value: &Value, at: &str, member: &str, to: Option<Value>) -> Value {
-    let mut value = value.clone();
-    if let Some(object) = value.pointer_mut(at).and_then(Value::as_object_mut) {
-        match to {
-            Some(to) => object.insert(member.to_owned(), to),
-            None => object.remove(member),
-        };
-    }
-    value
-}
-
-/// Returns `value` written as the list of its members' values in their order, as serde reads a struct from a list; an empty list where it is no object.
-fn as_list(value: &Value) -> Value {
-    let members = value
-        .as_object()
-        .into_iter()
-        .flat_map(|members| members.values().cloned());
-    Value::Array(members.collect())
-}
 
 /// Each body that a worker writes is read back as itself, and its version and its attempt's number are read where they are written with a zero fraction.
 ///
@@ -57,7 +37,8 @@ fn each_body_is_read_back_as_it_was_written() {
     let beat = planted(&beat, "", "attempt", Some(json!(1.0)));
     assert_eq!(read::<Beat>(&beat), Some(values::beat()));
     let [result, _, _] = values::settles();
-    let settle = planted(&written(&result), "", "attempt", Some(json!(1.0)));
+    let settle = planted(&written(&result), "", "protocol", Some(json!(1.0)));
+    let settle = planted(&settle, "", "attempt", Some(json!(1.0)));
     assert_eq!(read::<Settle>(&settle), Some(result.clone()));
     let null = planted(&settle, "", "result", Some(Value::Null));
     assert_eq!(

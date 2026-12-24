@@ -6,28 +6,25 @@ use kinegraph_runs::{Beat, Settle, Take};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::schemas::with;
+use crate::planting::as_list;
+use crate::schemas::{complaints_of_at, schema_at, with};
 use crate::values::written;
+use crate::version_texts::{ones, others};
 use crate::worker::planted_bodies;
 use crate::worker_values as calls;
 
-/// The published schema of the worker's calls, as it is committed.
-const PUBLISHED: &str = include_str!("../../../../../../contracts/schemas/worker.v1.json");
-
-/// Returns the published schema of the worker's calls.
-fn published() -> Value {
-    serde_json::from_str(PUBLISHED).unwrap_or(Value::Null)
-}
+/// The published schema of the worker's calls.
+const WORKER: &str = "contracts/schemas/worker.v1.json";
 
 /// Returns whether the definition `name` of the published schema, read alone beside the definitions that it names, takes `value`.
+///
+/// # Panics
+///
+/// Where the schema cannot be read, so that a schema that is not there is never taken for one that refuses.
 fn takes(name: &str, value: &Value) -> bool {
-    let schema = published();
-    let alone = json!({
-        "$schema": schema["$schema"],
-        "$defs": schema["$defs"],
-        "$ref": format!("#/$defs/{name}"),
-    });
-    jsonschema::validator_for(&alone).is_ok_and(|validator| validator.is_valid(value))
+    let complaints = complaints_of_at(WORKER, name, value);
+    assert!(complaints.is_ok(), "{complaints:?}");
+    complaints == Ok(Vec::new())
 }
 
 /// Returns whether serde reads `value` as a `T`.
@@ -48,36 +45,44 @@ fn reader(name: &str) -> Option<Reader> {
     }
 }
 
-/// Returns the pointer of each object in `value`, from `at` down, that the schema `node` closes with `additionalProperties` stated `false`. A `$ref` is followed; of an `anyOf`, each case that names a definition which takes the value is walked; a member and an item are walked where the schema states them.
-fn closed(node: &Value, value: &Value, at: &str) -> Vec<String> {
+/// Returns each object in `value`, from `at` down, that the schema `node` closes with `additionalProperties` stated `false`, by the definition that closes it and its pointer. A `$ref` to one of `definitions` is followed; of an `anyOf`, each case that names a definition which takes the value is walked; a member and an item are walked where the schema states them. `named` is the definition that `node` stands in.
+fn closed(
+    definitions: &Value,
+    node: &Value,
+    named: &str,
+    value: &Value,
+    at: &str,
+) -> Vec<(String, String)> {
     let mut found = Vec::new();
     if let Some(name) = node["$ref"]
         .as_str()
         .and_then(|to| to.strip_prefix("#/$defs/"))
     {
-        found.extend(closed(&published()["$defs"][name], value, at));
+        found.extend(closed(definitions, &definitions[name], name, value, at));
     }
     for case in node["anyOf"].as_array().into_iter().flatten() {
         let name = case["$ref"]
             .as_str()
             .and_then(|to| to.strip_prefix("#/$defs/"));
         if name.is_some_and(|name| takes(name, value)) {
-            found.extend(closed(case, value, at));
+            found.extend(closed(definitions, case, named, value, at));
         }
     }
     if let Value::Object(members) = value {
         if node["additionalProperties"] == false {
-            found.push(at.to_owned());
+            found.push((named.to_owned(), at.to_owned()));
         }
         for (member, held) in members {
             if let Some(stated) = node["properties"].get(member) {
-                found.extend(closed(stated, held, &format!("{at}/{member}")));
+                let at = format!("{at}/{member}");
+                found.extend(closed(definitions, stated, named, held, &at));
             }
         }
     }
     if let (Some(items), Value::Array(held)) = (node.get("items"), value) {
         for (index, item) in held.iter().enumerate() {
-            found.extend(closed(items, item, &format!("{at}/{index}")));
+            let at = format!("{at}/{index}");
+            found.extend(closed(definitions, items, named, item, &at));
         }
     }
     found
@@ -110,27 +115,35 @@ fn examples() -> Vec<(&'static str, Value)> {
 ///
 /// Expected behavior:
 /// - each example passes its definition, and its reader reads it;
-/// - the walk finds the body of each call closed, and the failure inside a `settle`;
+/// - the walk finds the body of each call closed, a `settle` with a result and one with a failure each by its own definition, and the failure inside the latter;
 /// - each body with a member more is refused by its definition and by its reader.
 #[test]
 fn a_member_more_at_each_closed_object_is_refused_by_the_reader() {
+    let definitions = schema_at(WORKER).unwrap()["$defs"].clone();
     let mut walked = Vec::new();
     for (name, example) in examples() {
         let read = reader(name).unwrap_or(|_| false);
         assert!(takes(name, &example), "{name}: {example}");
         assert!(read(&example), "{name}: {example}");
-        for at in closed(&json!({"$ref": format!("#/$defs/{name}")}), &example, "") {
-            let mut more = example.clone();
-            more.pointer_mut(&at).unwrap()["note"] = json!("one more");
+        let body = json!({"$ref": format!("#/$defs/{name}")});
+        for (closing, at) in closed(&definitions, &body, name, &example, "") {
+            let more = with(&example, &at, "note", Some(json!("one more")));
             assert!(!takes(name, &more), "{name}: {more}");
             assert!(!read(&more), "{name}: {more}");
-            walked.push(format!("{name}{at}"));
+            walked.push(format!("{closing}{at}"));
         }
     }
     walked.sort();
     walked.dedup();
 
-    assert_eq!(walked, ["Beat", "Settle", "Settle/failure", "Take"]);
+    let cases = [
+        "Beat",
+        "Failure/failure",
+        "SettleFailure",
+        "SettleResult",
+        "Take",
+    ];
+    assert_eq!(walked, cases);
 }
 
 /// A body's reader refuses what its definition refuses, by itself.
@@ -144,22 +157,14 @@ fn a_reader_refuses_what_its_definition_refuses() {
     let beat = written(&calls::beat());
     let take = written(&calls::take());
     let [result, _, full] = calls::settles().map(|settle| written(&settle));
-    let list = |body: &Value| {
-        Value::Array(
-            body.as_object()
-                .into_iter()
-                .flat_map(|members| members.values().cloned())
-                .collect(),
-        )
-    };
     let mut refused = planted_bodies();
     refused.extend([
         ("Take", with(&take, "", "protocol", Some(json!("1")))),
         ("Take", with(&take, "", "protocol", Some(json!(1.5)))),
         ("Take", with(&take, "/kinds", "0", Some(json!(1)))),
-        ("Take", list(&take)),
+        ("Take", as_list(&take)),
         ("Beat", with(&beat, "", "attempt", Some(json!(1.5)))),
-        ("Beat", list(&beat)),
+        ("Beat", as_list(&beat)),
         (
             "Settle",
             with(&full, "/failure", "type", Some(json!("busy"))),
@@ -170,9 +175,9 @@ fn a_reader_refuses_what_its_definition_refuses() {
         ),
         (
             "Settle",
-            with(&full, "", "failure", Some(list(&full["failure"]))),
+            with(&full, "", "failure", Some(as_list(&full["failure"]))),
         ),
-        ("Settle", list(&result)),
+        ("Settle", as_list(&result)),
     ]);
 
     for (name, body) in refused {
@@ -191,17 +196,13 @@ fn a_reader_refuses_what_its_definition_refuses() {
 /// - each other value is refused by the schema and by the reader.
 #[test]
 fn the_version_is_read_as_its_schema_states_it() {
-    let schema = published()["$defs"]["Take"]["properties"]["protocol"].clone();
+    let schema = schema_at(WORKER).unwrap()["$defs"]["Take"]["properties"]["protocol"].clone();
     let validator = jsonschema::validator_for(&schema).unwrap();
-    let ones = ["1", "1.0", "1e0"];
-    let others = [
-        "2", "0", "-1", "2.0", "1.5", "\"1\"", "true", "null", "[1]", "{}",
-    ];
 
-    for (text, taken) in ones
+    for (text, taken) in ones()
         .map(|text| (text, true))
         .into_iter()
-        .chain(others.map(|text| (text, false)))
+        .chain(others().map(|text| (text, false)))
     {
         let value: Value = serde_json::from_str(text).unwrap();
         assert_eq!(validator.is_valid(&value), taken, "{text}");
