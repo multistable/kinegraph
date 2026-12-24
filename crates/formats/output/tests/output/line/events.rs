@@ -8,6 +8,7 @@ use kinegraph_output::{
 };
 use serde_json::{Value, json};
 
+use crate::line::aids::keys;
 use crate::schemas::{complaints_of_at, schema_at, with};
 use crate::tables::quoted;
 
@@ -65,14 +66,6 @@ fn every_event() -> Vec<Event> {
         Event::End(End::new(Ended::Well, vec![describe_serve()]).unwrap()),
         Event::End(ended_badly()),
     ]
-}
-
-/// Returns the keys that an event writes, in its order.
-fn keys(event: &Event) -> Vec<String> {
-    let Ok(Value::Object(keys)) = serde_json::to_value(event) else {
-        return Vec::new();
-    };
-    keys.keys().cloned().collect()
 }
 
 /// Returns the words in backticks of the sentence of §1 item 5 that opens with `opening`, up to its end.

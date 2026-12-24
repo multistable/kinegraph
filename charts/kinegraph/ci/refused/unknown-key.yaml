@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # A value that the chart does not have.
-# Helm says: at '': additional properties 'replicas' not allowed
-replicas: 2
+# Helm says: at '': additional properties 'ingress' not allowed
+ingress:
+  enabled: true

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The leaf `migrate`: the server's store, as its settings name it, moved forward by the program's moves (versions §3), and what it prints of it or of its refusal (command line §4, §5).
+//! The leaf `migrate`: the server's store, as its settings name it, moved forward by the program's moves (versions §3), and what it prints of it (command line §4).
 
 use output::ProgramRefusal;
 use serde_json::{Map, Value};
@@ -24,36 +24,4 @@ pub(crate) fn line(settings: &Settings) -> Result<String, ProgramRefusal> {
         result.insert("found".to_owned(), Value::from(found));
     }
     Ok(Value::Object(result).to_string())
-}
-
-/// Returns what the program says of `refusal` on standard error: its reason, its details as JSON, and its fix.
-pub(crate) fn said(refusal: &ProgramRefusal) -> String {
-    let reason = refusal.reason();
-    let details = Value::Object(refusal.details());
-    format!("{} {details}: {}", reason.name(), reason.fix())
-}
-
-#[cfg(test)]
-mod tests {
-    use output::{ProgramRefusal, StoreUnreachable};
-
-    use super::said;
-
-    /// What the program says of a store that does not answer is its reason, what the system said, and that the same invocation is to be given again.
-    ///
-    /// Scenario: the program says the refusal of a store that does not answer, for a disk's fault of input and output.
-    ///
-    /// Expected behavior:
-    /// - it is `store_unreachable`, its details with what the system said, and the fix to give the same invocation again once the store answers.
-    #[test]
-    fn a_store_that_does_not_answer_is_said_with_its_fix() {
-        let refusal = ProgramRefusal::StoreUnreachable(StoreUnreachable {
-            why: "disk I/O error".to_owned(),
-        });
-
-        assert_eq!(
-            said(&refusal),
-            r#"store_unreachable {"why":"disk I/O error"}: Give the same invocation again once the store that the settings name answers."#
-        );
-    }
 }

@@ -6,7 +6,7 @@ covers:
 
 # Where the signed-off canvas departs from the design rules
 
-Holds places where the kit and the boards of the system canvas, as they were signed off, depart from a design rule: the kit's lengths, from DS-SHAPE-001, one class on six boards, from DS-BOARD-006, and what two boards say of keeping up, from DS-MOTION-002 and DS-COND-004. The design rules stand, and so do the kit and the boards as signed off, until the maintainer signs off a change to them: none is mended here.
+Holds places where the kit and the boards of the system canvas, as they were signed off, depart from a design rule: the kit's lengths, from DS-SHAPE-001, one class on six boards, from DS-BOARD-006, what two boards say of keeping up, from DS-MOTION-002 and DS-COND-004, and what one board says of a firing's state, from DS-STATE-002. The design rules stand, and so do the kit and the boards as signed off, until the maintainer signs off a change to them: none is mended here.
 
 ## The kit's lengths, from DS-SHAPE-001
 
@@ -73,3 +73,7 @@ Six boards, `S05-Motion`, `S06-Nodes`, `S07-Edges`, `S12-Keyboard`, `S14-RunLigh
 ## What two boards say of keeping up, from DS-MOTION-002 and DS-COND-004
 
 `S01-Rules` and `S05-Motion` say that a run page keeps up with its record by one held read. Both rules name the stream of a run's updates, which the boards are older than. The canvas's sign-off record, `system/sign-off.md`, holds what each board says, under "Older than the stream".
+
+## What one board says of a firing's state, from DS-STATE-002
+
+`S01-Rules` says that the test `state-words-exhaustive` runs "over both closed sets". DS-STATE-002 says "over every word of both sets that the build writes", since a firing's phase and what a run waits for may gain a word (the versions page, §2). The board is older than that wording, and is kept as signed off.

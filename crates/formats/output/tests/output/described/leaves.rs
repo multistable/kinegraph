@@ -9,10 +9,10 @@ use kinegraph_output::{
     Asks, Described, Effect, EventName, Lasting, Leaf, LeafDescription, LeafError, LeafResult,
     NoneFailed, NotALeaf, Program, ProgramReason, Reason, ResultSchema, Version, generated,
 };
-use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use crate::doctor::checks::none_failed;
+use crate::line::aids::keys;
 use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
 use crate::tables::{quoted, table};
 
@@ -68,14 +68,6 @@ fn serve() -> Leaf {
         },
         errors: vec![LeafError::Program(ProgramReason::ListenRefused)],
     }
-}
-
-/// Returns the keys that `value` writes, in its order.
-fn keys(value: &impl Serialize) -> Vec<String> {
-    let Ok(Value::Object(keys)) = serde_json::to_value(value) else {
-        return Vec::new();
-    };
-    keys.keys().cloned().collect()
 }
 
 /// Returns the fields of the §7 table whose header follows `heading`, each word of the first column in backticks.

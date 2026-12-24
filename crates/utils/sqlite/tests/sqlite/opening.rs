@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A database is opened on a file that is there, on a file made where it is missing, or in memory, with its settings; and what is no database, is missing or is refused is said by its fault.
+//! A database is opened on a file that is there, on a file made where it is missing, or in memory, with its settings; a file's version is read with no setting given it; and what is no database, is missing or is refused is said by its fault.
 
 use std::fs;
 use std::path::Path;
@@ -7,9 +7,10 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::Duration;
 
-use kinegraph_sqlite::{Connection, Fault, make, memory, open, version};
+use kinegraph_sqlite::{Connection, Fault, make, memory, open, version, version_in};
 
 use crate::files::{PATIENT, folder};
+use crate::journals::{hot, journaled, listing};
 
 /// Returns the journal of the database that `connection` reaches, as SQLite names it.
 #[cfg(test)]
@@ -90,6 +91,84 @@ fn a_file_that_is_no_database_is_said_to_be_none() {
     assert_eq!(opened, Err(Fault::NotADatabase));
     assert_eq!(made, Err(Fault::NotADatabase));
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
+}
+
+/// `version_in` reads the version of a file that is there through a connection that is given no setting: a file stays in the journal that it was in, and its folder holds what it held, but for what SQLite does of itself as it opens a database, which rolls back a journal that a stopped writer left. It makes no file where none is, says a file that is no database to be none, and refuses a file that may not be written, and one whose stopped writer's journal may not be removed.
+///
+/// Scenario: in one folder, a file in the rollback journal at version 5, an empty file, a file in the write-ahead log at version 0 that its last connection closed, a path where no file is, and a file that holds a line of text are read; in another, a file in the rollback journal at version 1 with the journal beside it that a writer left which stopped inside a transaction; in a third, the same in a folder that no one may write; in a fourth, a file in the rollback journal that no one may write.
+///
+/// Expected behavior:
+/// - the first folder's five read as 5, 0, 0, `Missing` and `NotADatabase`, and the folder holds the same files after, each with the same bytes;
+/// - the file whose writer stopped reads as 1, its journal is gone, and it holds the bytes that it held before the writer's transaction;
+/// - the one in the folder that no one may write is `Refused`, its journal beside it;
+/// - the file that no one may write is `Refused`.
+#[cfg(unix)]
+#[test]
+fn a_file_s_version_is_read_with_no_setting_given_it() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let at = folder("version-in");
+    let journaled_at_5 = at.join("journaled.db");
+    journaled(&journaled_at_5, 5);
+    let empty = at.join("empty.db");
+    fs::write(&empty, b"").unwrap();
+    let logged = at.join("logged.db");
+    drop(make(&logged, PATIENT).unwrap());
+    let missing = at.join("missing.db");
+    let text = at.join("text.db");
+    fs::write(
+        &text,
+        "a line of text, and no database at all, long enough to hold a header\n",
+    )
+    .unwrap();
+    let stopped = folder("version-in-stopped").join("kept.db");
+    let unwritten = hot(&stopped, 1);
+    let kept_in = folder("version-in-kept");
+    let kept = kept_in.join("kept.db");
+    hot(&kept, 1);
+    fs::set_permissions(&kept_in, fs::Permissions::from_mode(0o555)).unwrap();
+    let closed = folder("version-in-closed").join("kept.db");
+    journaled(&closed, 0);
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o444)).unwrap();
+    let before = listing(&at);
+
+    let read =
+        [&journaled_at_5, &empty, &logged, &missing, &text].map(|path| version_in(path, PATIENT));
+    let rolled_back = version_in(&stopped, PATIENT);
+    let unremoved = version_in(&kept, PATIENT);
+    let refused = version_in(&closed, PATIENT);
+
+    fs::set_permissions(&kept_in, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(
+        read,
+        [
+            Ok(5),
+            Ok(0),
+            Ok(0),
+            Err(Fault::Missing),
+            Err(Fault::NotADatabase)
+        ]
+    );
+    assert_eq!(listing(&at), before);
+    assert_eq!(rolled_back, Ok(1));
+    assert_eq!(
+        listing(stopped.parent().unwrap())
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect::<Vec<_>>(),
+        ["kept.db"]
+    );
+    assert_eq!(fs::read(&stopped).unwrap(), unwritten);
+    assert_eq!(unremoved, Err(Fault::Refused));
+    assert_eq!(
+        listing(&kept_in)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect::<Vec<_>>(),
+        ["kept.db", "kept.db-journal"]
+    );
+    assert_eq!(refused, Err(Fault::Refused));
 }
 
 /// A file whose folder cannot be made is unmade.

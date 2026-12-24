@@ -37,6 +37,8 @@ pub enum Clause {
     EachSpace,
     /// The workflows of a space are answered in the order of their names, compared byte by byte, from the first name past the one given, whether or not it names a workflow, as many as asked at most.
     Workflows,
+    /// The live revision of one workflow is answered by its digest, the one that `live` and `workflows` give for it, whichever of its revisions kept is live; none where the space has no live revision of the workflow, as of a name that begins the names of two of its workflows, or of one live in another space alone.
+    LiveOf,
 }
 
 /// Why [`suite`] does not pass: how an adapter breaks a clause of the port, in the state that the suite arranged; or, at a clause whose workflows' names the suite makes, that a text of its own is no workflow's name.
@@ -68,11 +70,22 @@ pub async fn suite(
     empty(adapter, space, &kept, Clause::Empty).await?;
     numbered(adapter, space, &kept).await?;
     moved(adapter, space, &kept).await?;
-    later(adapter, space, &kept).await?;
+    let changed = later(adapter, space, &kept).await?;
     again(adapter, space, &kept).await?;
     empty(adapter, other, &kept, Clause::Apart).await?;
     each_space(adapter, space, other, &kept).await?;
-    workflows(adapter, space, &kept).await
+    workflows(adapter, space, &kept).await?;
+    live_of(adapter, space, other, &kept, changed).await
+}
+
+/// What the suite reads of `space` while the later revision of `orders` is live, which is not the first revision of it kept: what `live` gave, with what `workflows` and `live_of` of `orders` answered, held to [`Clause::LiveOf`] once the clauses before it pass.
+struct Changed {
+    /// What `live` gave, which [`Clause::Later`] holds.
+    live: LiveKept,
+    /// What `workflows` answered, from the first name, as many as can be asked.
+    listed: Result<Vec<Workflow>, NotRead>,
+    /// What `live_of` answered of `orders`.
+    live_of: Result<Option<Digest>, NotRead>,
 }
 
 /// Holds that `space` is empty: no deployment, no live revision, no workflow, and none of the suite's revisions kept.
@@ -145,25 +158,31 @@ async fn moved(
     )
 }
 
-/// Holds a third deployment to [`Clause::Later`].
+/// Holds a third deployment to [`Clause::Later`], and returns what [`Clause::LiveOf`] asks of the state that it leaves.
 async fn later(
     adapter: &impl KeptDeployments,
     space: &Space,
     kept: &Revisions,
-) -> Result<(), Broken> {
+) -> Result<Changed, Broken> {
     let third = adapter.keep(space, &over(2, &[&kept.changed])).await;
     numbers(third, Ok(number(3)), Clause::Later)?;
     let live = read(adapter.live(space).await, Clause::Later)?;
     let both = asked(&[&kept.orders, &kept.changed]);
     let found = read(adapter.revisions(space, &both).await, Clause::Later)?;
+    let found = unordered(found);
     same(
-        &(live, unordered(found)),
+        &(&live, &found),
         &(
-            standing(Some(3), &[&kept.changed, &kept.rerun, &kept.refunds]),
-            unordered(vec![kept.orders.clone(), kept.changed.clone()]),
+            &standing(Some(3), &[&kept.changed, &kept.rerun, &kept.refunds]),
+            &unordered(vec![kept.orders.clone(), kept.changed.clone()]),
         ),
         Clause::Later,
-    )
+    )?;
+    Ok(Changed {
+        live,
+        listed: adapter.workflows(space, None, NonZeroU8::MAX).await,
+        live_of: adapter.live_of(space, &kept.orders.workflow).await,
+    })
 }
 
 /// Holds a fourth deployment, which makes the first revision of `orders` live again written another way, to [`Clause::Again`], and what the four keep to [`Clause::OfItsWorkflow`].
@@ -246,6 +265,70 @@ async fn workflows(
         )?;
     }
     Ok(())
+}
+
+/// Holds the live revision of each workflow to [`Clause::LiveOf`]: in `space`, that of `orders` while its later revision was live, beside what `live` and `workflows` gave then; that of each of its three workflows now, when the first revision of `orders` is live again and is not the last of it kept, beside what `live` and `workflows` give; and none of `re`, which begins `re-run` and `refunds`, nor of `returns`, never deployed; in `other`, the later revision of `orders` live there, and none of `refunds`, live in `space` alone.
+async fn live_of(
+    adapter: &impl KeptDeployments,
+    space: &Space,
+    other: &Space,
+    kept: &Revisions,
+    changed: Changed,
+) -> Result<(), Broken> {
+    let clause = Clause::LiveOf;
+    let orders = &kept.orders.workflow;
+    let answered = read(changed.live_of, clause)?;
+    let listed = read(changed.listed, clause)?;
+    let of_live = (changed.live.revisions.iter())
+        .find(|revision| revision.workflow == *orders)
+        .map(|revision| revision.digest.clone());
+    let of_listed = (listed.into_iter())
+        .find(|workflow| workflow.name == *orders)
+        .and_then(|workflow| workflow.revision);
+    let then = Some(kept.changed.digest.clone());
+    same(
+        &(answered, of_live, of_listed),
+        &(then.clone(), then.clone(), then),
+        clause,
+    )?;
+
+    let live = read(adapter.live(space).await, clause)?;
+    let listed = read(adapter.workflows(space, None, NonZeroU8::MAX).await, clause)?;
+    let mut answered = Vec::new();
+    for revision in [&kept.orders, &kept.rerun, &kept.refunds] {
+        answered.push(read(
+            adapter.live_of(space, &revision.workflow).await,
+            clause,
+        )?);
+    }
+    let expected = vec![
+        Some(kept.orders.digest.clone()),
+        Some(kept.rerun.digest.clone()),
+        Some(kept.refunds.digest.clone()),
+    ];
+    let of_live = (live.revisions.iter()).map(|revision| Some(revision.digest.clone()));
+    let of_listed = listed.into_iter().map(|workflow| workflow.revision);
+    same(
+        &(&answered, &of_live.collect(), &of_listed.collect()),
+        &(&expected, &expected, &expected),
+        clause,
+    )?;
+
+    let mut elsewhere = Vec::new();
+    for (in_space, name) in [
+        (space, "re"),
+        (space, "returns"),
+        (other, "orders"),
+        (other, "refunds"),
+    ] {
+        let name = WorkflowName::written(name).ok_or(Broken::Answered(clause))?;
+        elsewhere.push(read(adapter.live_of(in_space, &name).await, clause)?);
+    }
+    same(
+        &elsewhere,
+        &vec![None, None, Some(kept.changed.digest.clone()), None],
+        clause,
+    )
 }
 
 /// Returns what was read, or how it was not read, as [`Broken::Unavailable`] or [`Broken::Unreadable`] at `clause`.
