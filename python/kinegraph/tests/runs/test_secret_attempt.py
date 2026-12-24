@@ -135,15 +135,20 @@ def test_a_configuration_refused_with_its_secret_in_fails_as_violated(tmp_path: 
     Scenario: the desk's key is five characters, and the model asks for eight.
 
     Expected behavior:
-    - the attempt fails with `config.violated`, at the key, and the call is not made.
+    - the attempt fails with `given.violated`, at the key under `/config`, and the call is not
+      made.
     """
     body = settled(keyed(tmp_path, "short")())
 
     failure = body["failure"]
     assert isinstance(failure, dict)
     assert (failure["type"], failure["details"]) == (
-        "config.violated",
-        {"at": "/key", "expected": "String should have at least 8 characters", "found": "string"},
+        "given.violated",
+        {
+            "at": "/config/key",
+            "expected": "String should have at least 8 characters",
+            "found": "string",
+        },
     )
     assert KEYS == []
 
@@ -249,7 +254,7 @@ def test_a_value_that_its_model_refuses_leaves_no_part_of_it_in_the_violation(
     library writes an input whole in its own error.
 
     Expected behavior:
-    - the attempt fails with `config.violated`, at the key;
+    - the attempt fails with `given.violated`, at the key;
     - no text of the failure holds four characters of the key in a row.
     """
     value = "Zq7Xw9Kp" * 8
@@ -260,7 +265,7 @@ def test_a_value_that_its_model_refuses_leaves_no_part_of_it_in_the_violation(
     failure = settled(asyncio.run(cap.attempt(job, secrets=tmp_path)))["failure"]
 
     assert isinstance(failure, dict)
-    assert failure["type"] == "config.violated"
+    assert failure["type"] == "given.violated"
     written = json.dumps(failure)
     assert [
         value[at : at + 4] for at in range(len(value) - 3) if value[at : at + 4] in written

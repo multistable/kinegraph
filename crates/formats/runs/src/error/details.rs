@@ -107,7 +107,7 @@ impl ConnectionNotFound {
     }
 }
 
-/// Returns, for `engine_type` where it is the error of an attempt, a type of errors §3.1 whose last column is not empty, the schema of the `details` that errors §3.1 states for its type: the details of [`SecretNotFound`] and of [`ConnectionNotFound`], and a [`Violation`] for `config.violated`, `result.violated` and `failure.violated`. It is none for the six of them for which it states no details, and none for any other error type, which is no error of an attempt, though the page may state details for it.
+/// Returns, for `engine_type` where it is the error of an attempt, a type of errors §3.1 whose last column is not empty, the schema of the `details` that errors §3.1 states for its type: the details of [`SecretNotFound`] and of [`ConnectionNotFound`], and a [`Violation`] for `given.violated`, `result.violated` and `failure.violated`. It is none for the six of them for which it states no details, and none for any other error type, which is no error of an attempt, though the page may state details for it.
 ///
 /// # Examples
 ///
@@ -124,7 +124,7 @@ pub fn attempt_error_details(engine_type: EngineErrorType) -> Option<Value> {
     match engine_type {
         EngineErrorType::SecretNotFound => Some(SecretNotFound::schema()),
         EngineErrorType::ConnectionNotFound => Some(ConnectionNotFound::schema()),
-        EngineErrorType::ConfigViolated
+        EngineErrorType::GivenViolated
         | EngineErrorType::ResultViolated
         | EngineErrorType::FailureViolated => Some(Violation::schema()),
         EngineErrorType::AttemptLost
@@ -133,6 +133,7 @@ pub fn attempt_error_details(engine_type: EngineErrorType) -> Option<Value> {
         | EngineErrorType::AttemptNoRunner
         | EngineErrorType::AttemptCrashed
         | EngineErrorType::ClosingMissing
+        | EngineErrorType::ConfigViolated
         | EngineErrorType::ExpressionFailed
         | EngineErrorType::EmissionViolated
         | EngineErrorType::CollectToleranceExceeded

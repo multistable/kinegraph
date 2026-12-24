@@ -312,12 +312,12 @@ def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_viola
     the one refused.
 
     Expected behavior:
-    - the attempt fails with `config.violated`, which another attempt cannot mend;
-    - its details are the violation: the fault's own place, as a JSON Pointer into the
-      configuration as it arrived, or for a key that the model refuses, the object that holds
-      it, and for a place inside a value that the model made, the deepest place above it that
-      the configuration holds, and never a place beside the fault; what was expected; and the
-      kind of what the place holds;
+    - the attempt fails with `given.violated`, which another attempt may mend;
+    - its details are the violation: the fault's own place, as a JSON Pointer counted from
+      `given`, under `config`, into the configuration as it arrived, or for a key that the model
+      refuses, the object that holds it, and for a place inside a value that the model made, the
+      deepest place above it that the configuration holds, and never a place beside the fault;
+      what was expected; and the kind of what the place holds;
     - its message names the kind, what was expected and the place;
     - the body holds the job's key and the attempt's number, and passes its definition;
     - the handler does not run.
@@ -327,11 +327,12 @@ def test_a_configuration_that_its_model_refuses_fails_the_attempt_with_its_viola
     failure = body["failure"]
     assert isinstance(failure, dict)
     message = failure.pop("message")
-    failed = {"type": "config.violated", "details": violation, "retryable": False}
+    given = {**violation, "at": "/config" + violation["at"]}
+    failed = {"type": "given.violated", "details": given, "retryable": True}
     assert same(body, {"protocol": 1, "key": "k1", "attempt": 2, "failure": failed})
     assert message == (
         "The configuration is refused by the model of `shop.reimburse@1`: "
-        f"{violation['expected']}, at `{violation['at']}`."
+        f"{given['expected']}, at `{given['at']}`."
     )
     assert not RAN
 
