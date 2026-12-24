@@ -10,6 +10,7 @@ use kinegraph_output::{
 use serde_json::{Map, Value, json};
 
 use crate::doctor::checks::not_ready;
+use crate::line::aids::describe;
 use crate::problems::written;
 use crate::schemas::{complaints_at, schema_at, with};
 use crate::tables::{quoted, table};
@@ -22,14 +23,10 @@ const SCHEMA: &str = "contracts/schemas/line.v1.json";
 
 /// Returns the line of `refusal`, as JSON.
 pub(crate) fn refusal(refusal: &ProgramRefusal) -> Value {
-    let describe = NextAction {
-        command: "kinegraph describe".to_owned(),
-        description: "Describe the program: its version, and every leaf of its tree.".to_owned(),
-    };
     let line = Line::new(
         "kinegraph serve".to_owned(),
         Said::Refusal(Refused::from(refusal)),
-        vec![describe],
+        vec![describe()],
     )
     .unwrap();
     serde_json::to_value(line).unwrap()
