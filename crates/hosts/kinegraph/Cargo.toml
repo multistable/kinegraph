@@ -12,14 +12,15 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `store` reaches the store that the settings name and moves it, as `migrate`
-# does, by the one move that `releases-sqlite` gives.
-# `http-body-util` gives the body of an answer that is bytes and no text, as a
-# file of the web page may be. Of tokio, beside the workspace's `net`, `rt` and
-# `time`, for what it runs on: `signal`, for what stops the server.
+# `cli-runtime` reads the words against the program's tree, and makes and writes
+# the lines of what the tree answers itself. `store` reaches the store that the
+# settings name and moves it, as `migrate` does and as `serve` does as it starts,
+# by the one move that `releases-sqlite` gives. `http-body-util` gives the body
+# of an answer that is bytes and no text, as a file of the web page may be. Of
+# tokio, beside the workspace's `net`, `rt` and `time`, for what it runs on:
+# `signal`, for what stops the server.
 [dependencies]
-access.workspace = true
-deployed-spaces.workspace = true
+cli-runtime.workspace = true
 http-body-util = { version = "0.1.5", default-features = false }
 hyper = { version = "1.12.0", default-features = false, features = ["http1", "server"] }
 listen.workspace = true
@@ -34,6 +35,8 @@ tokio = { workspace = true, features = ["signal"] }
 ui-files.workspace = true
 
 [dev-dependencies]
+# The tests name a permission, a role and a space of `access`.
+access.workspace = true
 # `at-once` and `kept-deployments` keep a deployment in a store, with no runtime,
 # before a server starts over it.
 at-once.workspace = true

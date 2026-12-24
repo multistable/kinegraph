@@ -4,6 +4,10 @@
 //! Written again from `src/line/refused.rs` of the crate `munus-cli` of <https://github.com/multistable/munus> at 5788f814411d9ab7c18b1f502f3bcaed481468a1, as `ORIGIN.md` says.
 //!
 //! A refusal's next actions are made from the tree alone: a leaf's path and first example, a first word, and the program's description, never a word as the caller wrote it (command line §10). A text that the caller gave is carried in the details no longer than its first 128 characters.
+//!
+//! `describe`'s refusal of a name that is no leaf's path holds the name in its `args`, since the leaf read its arguments. It opens with the listing of the name's words where they spell the first words of paths, and otherwise with the path nearest to the name, each word on either side with none in its place counting its length, of paths as near the first byte by byte; then come `kinegraph describe describe`, of the leaf that refused, and `kinegraph describe` (command line §5).
+//!
+//! A refusal's list holds each command once, where it first stands, since `refused` puts it together through `once`.
 
 use std::num::NonZeroU32;
 
@@ -11,10 +15,13 @@ use output::{
     InvalidArgument, InvalidWord, LeafDescription, Line, NextAction, ProgramRefusal, Refused, Said,
     UnknownLeaf, UnknownOption, Unmade,
 };
+use serde_json::{Map, Value};
 
 use crate::Tree;
-use crate::cut::cut;
-use crate::nearest::{Candidate, closest, nearest};
+use crate::actions::{describe_leaf, describe_program, list, once};
+use crate::cut::{carried, cut};
+use crate::described::{DESCRIBE, named};
+use crate::nearest::{Candidate, closest, nearest, nearest_path};
 use crate::parameters::options;
 use crate::words::{HELP, HUMAN, PROGRAM, VERBOSE, split};
 
@@ -25,8 +32,10 @@ pub struct Misread {
     command: String,
     /// The refusal.
     refusal: ProgramRefusal,
-    /// What may follow, made from the tree alone.
-    next_actions: Vec<NextAction>,
+    /// What the leaf ran with, where it read its arguments, boxed so that a refusal stays small.
+    args: Option<Box<Map<String, Value>>>,
+    /// What may follow, made from the tree alone, boxed as `args` is.
+    next_actions: Box<[NextAction]>,
 }
 
 impl Misread {
@@ -54,8 +63,11 @@ impl Misread {
     ///
     /// [`Unmade`] where the line is not made, which a refusal of the reader's never is: its next actions end with one that describes.
     pub fn line(&self) -> Result<Line, Unmade> {
-        let said = Said::Refusal(Refused::from(&self.refusal));
-        Line::new(self.command.clone(), said, self.next_actions.clone())
+        let said = Said::Refusal(Refused {
+            args: self.args.as_deref().cloned(),
+            ..Refused::from(&self.refusal)
+        });
+        Line::new(self.command.clone(), said, self.next_actions.to_vec())
     }
 }
 
@@ -67,17 +79,33 @@ pub(crate) fn invalid_word(at: usize) -> Misread {
     refused(PROGRAM.to_owned(), refusal, Vec::new())
 }
 
-/// Returns the refusal of `command` for `refusal`, its next actions `first` and then the one that describes the program.
+/// Returns the refusal of `command` for `refusal`, its next actions `first` and then the one that describes the program, each command once.
 fn refused(command: String, refusal: ProgramRefusal, first: Vec<NextAction>) -> Misread {
-    let describe = NextAction {
-        command: format!("{PROGRAM} describe"),
-        description: "Describe the program: its version, and every leaf of its tree.".to_owned(),
-    };
-    let next_actions = first.into_iter().chain([describe]).collect();
+    let next_actions = once(first.into_iter().chain([describe_program()])).into();
     Misread {
         command,
         refusal,
+        args: None,
         next_actions,
+    }
+}
+
+/// Returns `describe`'s `unknown_leaf` of `name`, which is no leaf's path, its `args` holding the name.
+pub(crate) fn unknown_name(tree: &Tree, name: &str) -> Misread {
+    let given: Vec<&str> = name.split(' ').collect();
+    let first = if let Some(words) = tree.opening(&given) {
+        Some(list(words))
+    } else {
+        nearest_path(tree, &given).map(|path| NextAction {
+            command: format!("{PROGRAM} {DESCRIBE} {path}"),
+            description: format!("Describe `{path}`, the leaf nearest to what was asked."),
+        })
+    };
+    let refusal = ProgramRefusal::UnknownLeaf(UnknownLeaf { words: cut(name) });
+    let first = first.into_iter().chain([describe_leaf(DESCRIBE)]).collect();
+    Misread {
+        args: Some(Box::new(carried(&named(Value::String(name.to_owned()))))),
+        ..refused(format!("{PROGRAM} {DESCRIBE}"), refusal, first)
     }
 }
 
@@ -140,9 +168,5 @@ fn of_the_leaf(leaf: &LeafDescription) -> Vec<NextAction> {
         command: example.clone(),
         description: format!("Run the first example of `{path}`."),
     });
-    let describe = NextAction {
-        command: format!("{PROGRAM} describe {path}"),
-        description: format!("Describe `{path}`: its arguments, its options and its examples."),
-    };
-    example.into_iter().chain([describe]).collect()
+    example.into_iter().chain([describe_leaf(path)]).collect()
 }
