@@ -226,7 +226,7 @@ fn a_step_writes_what_its_commands_ask_for_open() {
 
 /// A step is not made where its record's write is not the next, where it ends the run beside a command's write, or where an attempt that it writes is not of its record's run or is not open in the record after it as it asks for it.
 ///
-/// Scenario: steps of the thin run `r1` that take occurrence 1, made from its first record: to the record after the first step of the run `r2`; to `r1`'s first step's record completed, with the step's commands; and to that record, asking for the attempt that the step asked for and, beside it: the one that `r2`'s first step asked for; `r1`'s with the job of `r2`'s; `r1`'s with the key of `r2`'s; `r1`'s numbered 2, its key made again; and `r1`'s ready a second early.
+/// Scenario: steps of the thin run `r1` that take occurrence 1, made from its first record: to the record after the first step of the run `r2`, with that step's commands; to `r1`'s first step's record numbered 3, and that record completed, with the step's commands; and to that record, asking for the attempt that the step asked for and, beside it: the one that `r2`'s first step asked for; `r1`'s with the job of `r2`'s; `r1`'s with the key of `r2`'s; `r1`'s numbered 2, its key made again; and `r1`'s ready a second early.
 ///
 /// Expected behavior:
 /// - none is made.
@@ -262,7 +262,8 @@ fn a_step_whose_write_or_attempt_is_not_its_record_s_is_refused() {
     };
 
     let mut made = vec![
-        step(commands, &other.after),
+        step(&other.step.commands, &other.after),
+        step(commands, &numbered(&run.after, 3)),
         step(commands, &completed(&run.after)),
     ];
     made.extend(asking.map(|attempt| {
@@ -272,7 +273,7 @@ fn a_step_whose_write_or_attempt_is_not_its_record_s_is_refused() {
 
     assert_eq!(
         made.iter().map(Option::is_none).collect::<Vec<_>>(),
-        [true; 7]
+        [true; 8]
     );
 }
 
