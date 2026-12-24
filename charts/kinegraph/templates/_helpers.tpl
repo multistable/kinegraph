@@ -23,3 +23,27 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
 {{- end -}}
+
+{{- /* What each container of the pod has alike: its security, the settings that it
+reads, the store's volume, a writable `/tmp`, and its resources. The settings name
+the store's file, `/data/kinegraph/store.db`, which is on the volume. */ -}}
+{{- define "kinegraph.container" -}}
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+volumeMounts:
+  - name: settings
+    mountPath: /etc/kinegraph
+    readOnly: true
+  - name: store
+    mountPath: /data
+  - name: tmp
+    mountPath: /tmp
+{{- with .Values.resources }}
+resources:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}

@@ -7,8 +7,9 @@
 #   `ci/default-values.yaml` are the same ones, and each is in what the chart renders:
 #   so none is taken and then ignored.
 # - With every value set, with the image and a credential alone, and as a part of
-#   another chart, it renders a ConfigMap, a Deployment and a Service and nothing
-#   else: so no Secret, above all. The Service is of the type `ClusterIP`.
+#   another chart, it renders a ConfigMap, a Deployment, a PersistentVolumeClaim and
+#   a Service and nothing else: so no Secret, above all. The Service is of the type
+#   `ClusterIP`.
 # - Rendered with two lists of credentials, the Deployment carries the settings'
 #   checksum both times, and the two differ: so a pod whose settings change is
 #   started again.
@@ -24,7 +25,8 @@
 # - Each file of `ci/refused/`, laid over those values, is refused with the words
 #   that its line "Helm says" gives, so that it is refused for its own fault.
 #
-# What the running pod is held to is in `ci/pod.jq`.
+# What the running pod is held to is in `ci/pod.jq`, and what a rollout is held to in
+# `ci/rollout.jq`.
 set -euo pipefail
 
 chart=$(cd "$(dirname "$0")/.." && pwd)
@@ -47,8 +49,8 @@ renders() {
     return
   fi
   kinds=$(sed -n 's/^kind: //p' <<< "$rendered" | sort | xargs)
-  if [ "$kinds" != "ConfigMap Deployment Service" ]; then
-    finding templates/ "with $how, the chart renders '$kinds', and it renders a ConfigMap, a Deployment and a Service alone"
+  if [ "$kinds" != "ConfigMap Deployment PersistentVolumeClaim Service" ]; then
+    finding templates/ "with $how, the chart renders '$kinds', and it renders a ConfigMap, a Deployment, a PersistentVolumeClaim and a Service alone"
   fi
   if ! grep --quiet --line-regexp '  type: ClusterIP' <<< "$rendered"; then
     finding templates/service.yaml "with $how, the Service is not of the type ClusterIP"

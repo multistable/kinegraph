@@ -478,6 +478,61 @@ jobs:
           echo "The page is loaded from ${KINEGRAPH_URL:?no step gave the address of the pod}"
           pnpm --dir ui install --frozen-lockfile
           pnpm --dir ui --recursive run test:program
+      # The chart's store is a SQLite file on its claim, which the init container
+      # `migrate` moves before the server starts. What `migrate` prints says what it
+      # found there: no `found` where it made the store, and the version where one
+      # was there. The cluster is new, so the first install had an empty claim.
+      - name: Hold that the first start made the store on its empty volume
+        id: made
+        run: |
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate | tee "$RUNNER_TEMP/made"
+          jq --exit-status '(has("found") | not) and .left >= 1' "$RUNNER_TEMP/made"
+          echo "STORE_VERSION=$(jq .left "$RUNNER_TEMP/made")" >> "$GITHUB_ENV"
+      - name: Start the pod again, and hold that it finds the same store
+        id: restart
+        run: |
+          kubectl delete pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --wait
+          # Its ReplicaSet makes the next pod as the one before it stops.
+          for _ in $(seq 30); do [ -n "$(kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --output name)" ] && break; sleep 1; done
+          kubectl wait --namespace kinegraph --for condition=Ready pod --selector app.kubernetes.io/name=kinegraph --timeout 90s
+          kubectl get pods --namespace kinegraph --output json > "$RUNNER_TEMP/pods"
+          jq --raw-output --arg image "$IMAGE@$DIGEST" --from-file charts/kinegraph/ci/pod.jq "$RUNNER_TEMP/pods" > "$RUNNER_TEMP/wrong"
+          if [ -s "$RUNNER_TEMP/wrong" ]; then
+            sed 's/^/the pod started again is not as the chart says: /' "$RUNNER_TEMP/wrong"
+            exit 1
+          fi
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+      # On one node, a claim that one node mounts lets two pods mount it at once, and
+      # the server takes no hold on its store yet, so a rollout that ran two pods would
+      # pass every other step. Only the pods that Kubernetes reports while the upgrade
+      # runs can show it: each is gone before the next is made.
+      - name: Upgrade the release with other settings, and hold that two pods were never there at once
+        id: upgrade
+        run: |
+          kubectl get pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --watch --output-watch-events --output json > "$RUNNER_TEMP/watched" &
+          watch=$!
+          for _ in $(seq 30); do [ -s "$RUNNER_TEMP/watched" ] && break; sleep 1; done
+          helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set "access.credentials[1].name=upgrade" --set "access.credentials[1].role=viewer" --set "access.credentials[1].space=*" --set "access.credentials[1].sha256=$(printf '%064d' 1)" --wait --timeout 90s
+          kill "$watch"
+          jq --slurp --raw-output --from-file charts/kinegraph/ci/rollout.jq "$RUNNER_TEMP/watched" > "$RUNNER_TEMP/wrong"
+          if [ -s "$RUNNER_TEMP/wrong" ]; then
+            cat "$RUNNER_TEMP/wrong"
+            exit 1
+          fi
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+      - name: Uninstall, hold that the claim is kept, install again and hold that it finds the same store, then remove the claim
+        id: reinstall
+        run: |
+          helm get values kinegraph --namespace kinegraph --output yaml > "$RUNNER_TEMP/values.yaml"
+          helm uninstall kinegraph --namespace kinegraph --wait
+          kubectl get persistentvolumeclaim kinegraph --namespace kinegraph
+          helm install kinegraph charts/kinegraph --namespace kinegraph --values "$RUNNER_TEMP/values.yaml" --wait --timeout 90s
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+          helm uninstall kinegraph --namespace kinegraph --wait
+          kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph --wait
       - name: Say what to read
         if: failure()
         env:
@@ -495,13 +550,17 @@ jobs:
           pod: Each annotation is one thing that the pod has otherwise. `charts/kinegraph/ci/pod.jq` holds them.
           answers: Its last lines name the two answers that differ, or the request that failed.
           browser: The failed test is in its log, and stands in `ui/app/browser/`.
+          made: Its last lines are what `migrate` printed on the first start. A `found` there means that the claim was not empty. Nothing at all means that `migrate` was refused, which the step `Say what the cluster saw` shows.
+          restart: Its last lines are what `pod.jq` found of the pod started again, or what its `migrate` printed: where the version found is not the one that the first start left, the claim did not keep the store.
+          upgrade: Its last lines say how many pods were there at once, which is more than one where the Deployment is not `Recreate`, or what `migrate` printed in the new pod.
+          reinstall: Its last lines say that the uninstall removed the claim, which it does where the claim lost `helm.sh/resource-policy: keep`, or what `migrate` printed after the install.
           READ
       - name: Say what the cluster saw
         if: failure()
         run: |
           kubectl describe pods --namespace kinegraph
           kubectl get events --namespace kinegraph
-          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --tail 50
+          kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --all-containers --prefix --tail 50
 
   # The one check that `main` can require: green only when every job above succeeded.
   # It runs however they end, since GitHub counts a required check that was skipped as

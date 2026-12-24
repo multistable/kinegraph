@@ -8,7 +8,33 @@ helm install kinegraph charts/kinegraph --namespace kinegraph \
   --values credentials.yaml
 ```
 
-The server runs in production mode, and believes the listed credentials of `access.credentials` alone, which `credentials.yaml` gives here. A server in production states where its store is, so the chart's settings name a SQLite store in `/data/kinegraph/store.db`. No value changes that, and the chart mounts no volume for the store. It answers inside the cluster alone, on port 5463 of its Service: the web page at `/`, and what the program says of itself at `/v1/describe`.
+The server runs in production mode, and believes the listed credentials of `access.credentials` alone, which `credentials.yaml` gives here. Its store is a SQLite file, `/data/kinegraph/store.db`, on a volume of its own (below). It answers inside the cluster alone, on port 5463 of its Service: the web page at `/`, and what the program says of itself at `/v1/describe`.
+
+## The store
+
+The chart's settings keep the store in `/data/kinegraph/store.db`, and no value changes that. `/data` is a volume of the pod's own, a claim that one node mounts, of the size and storage class that `store.volume` gives. Beside the file, SQLite keeps its `-wal` and `-shm` files there.
+
+Before the server starts, the pod's init container `migrate` runs `kinegraph migrate --config /etc/kinegraph/settings.toml`. It makes the store where the volume is empty, moves it forward to the image's version where it is older, and does nothing where it is at that version ([versions](../../docs/spec/versions.md) §3). It prints what it did on one line, which you read with:
+
+```sh
+kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate
+```
+
+- On the first install, on an empty volume, it prints `{"left":<version>}`, with no `found`: the store was made there.
+- Each time the pod starts again, after `kubectl delete pods --namespace kinegraph --selector app.kubernetes.io/name=kinegraph`, it prints `{"found":<version>,"left":<version>}`: the store is the one that the volume kept.
+- After an upgrade that starts a new pod, it prints the version that it found and the one that it left. `found` is the version before the upgrade, and `left` the image's.
+
+Where `migrate` is refused, the pod does not start, and the line that it printed on standard error names the reason and the fix: `kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph --container migrate` shows it.
+
+**One server.** The server has sole use of its store while it runs ([local runner](../../docs/spec/local.md) §1). So `replicas` is 1, and the schema takes no other number. An upgrade stops the pod before it starts the next one (the Deployment's strategy is `Recreate`), so a rollout never runs two servers on the file. While no pod runs, nothing is answered.
+
+**The volume outlives the release.** `helm uninstall kinegraph --namespace kinegraph` leaves the claim `kinegraph`, and `helm install` of the same name finds the store on it. To remove the store, remove the claim:
+
+```sh
+kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph
+```
+
+**Before an upgrade, copy the store.** No upgrade moves a store back (versions §5). Until the program can copy a store while it runs, stop the server with `kubectl scale deployment kinegraph --namespace kinegraph --replicas 0`, copy the volume by your storage's own means, and upgrade.
 
 The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efbd6d0225760ed756fecdb49b23`, cut to what the program has today.
 
@@ -19,16 +45,19 @@ The chart is [munus](https://github.com/multistable/munus)'s at `eb1d956e0904efb
 | Value | Why it is there | Who sets it |
 |---|---|---|
 | `image.repository`, `image.digest` | Where the cluster pulls the image from, and which image it is. Both are required. No tag is taken, since a tag can be pushed over. | whoever deploys |
+| `replicas` | The number of servers: 1, the one value that the schema takes. A second server would not start on the store that the first has sole use of. | nobody: it is there so that a 2 is refused with its reason |
+| `store.volume.size` | The size that the store's claim asks for, as Kubernetes writes a quantity. `1Gi` unless it is given. | whoever deploys |
+| `store.volume.storageClassName` | The storage class of the store's claim, or empty for the cluster's default. It must give a volume that one node mounts. | whoever runs the cluster |
 | `access.credentials` | The listed credentials that the server believes, and no other: each with its `name`, its `role`, the `space` that it is for or `"*"`, and the SHA-256 of the credential as it is presented, in 64 lower-case hexadecimal digits. At least one is required: a server in production with none does not start. | whoever deploys |
 | `resources` | What the pod asks for and may use. Some clusters refuse a pod that states none. | whoever runs the cluster |
 | `nodeSelector`, `tolerations` | Which nodes the pod may run on. | whoever runs the cluster |
 
 ## What has no value yet
 
-- **The number of replicas.** There is one server.
 - **How long a stop takes.** A stopped server serves on for 5 seconds while `/readyz` fails, then lets each call in flight end within 10. Kubernetes waits for 30.
 - **The port**, which is 5463. A pod has its own network, so nothing else there can hold that port.
-- **A service account, a volume for the store, a network policy, a priority class, and labels or annotations of your own.**
+- **A claim made beforehand,** in place of the one that the chart makes.
+- **A service account, a network policy, a priority class, and labels or annotations of your own.**
 
 ## The probes
 
@@ -53,12 +82,17 @@ A server that answers nothing at all is sent no more calls after a minute at mos
 
 ## The pod's security
 
-The pod meets Kubernetes' `restricted` profile: it runs as the user 65532, drops every capability, cannot gain more, and has the runtime's own seccomp profile. Beyond the profile, its root is read-only, and it mounts no token for the Kubernetes API. The chart makes no Secret: its ConfigMap holds the server's settings, whose credentials are their SHA-256s alone, which prove no one to anything.
+The pod meets Kubernetes' `restricted` profile: it runs as the user 65532, drops every capability, cannot gain more, and has the runtime's own seccomp profile. Beyond the profile, its root is read-only, and it mounts no token for the Kubernetes API. It writes to two places alone: the store's volume at `/data`, and an empty folder of its own at `/tmp`, where SQLite keeps its temporary files. The pod's `fsGroup` is 65532, so that a volume whose owner is not the image's user is given to its group before the pod starts, and is left as it is where its owner is that already (`OnRootMismatch`). CI holds that both are set, and that the image's user writes the volume; but the cluster in CI makes each volume open to every user, so the write is proved only on a storage that gives a volume no open mode. The chart makes no Secret: its ConfigMap holds the server's settings, whose credentials are their SHA-256s alone, which prove no one to anything.
 
 ## How it is checked
 
-`ci/check.sh` needs Helm and no cluster. It renders the chart with every value set and with the image and a credential alone, and holds that it renders a ConfigMap, a Deployment and a Service and nothing else, that each value is in what is rendered, that the Service is a `ClusterIP`, and that each file of `ci/refused/` is refused for its own fault. It renders the chart with two lists of credentials, and holds that the Deployment carries `checksum/settings` both times and that the two differ, so that a pod whose settings change is started again. It holds the ConfigMap's `settings.toml`, with every value set, to `crates/hosts/kinegraph/tests/kinegraph/chart.toml` byte for byte, which the server's test `settings::the_chart_s_settings_are_read_and_pass` reads as the program reads its settings, so that the settings that the chart writes with those values are ones that the server takes as it starts. And it holds a credential's `name`, `space` and `role` in the schema to the program's own words for a space and a role, in `contracts/schemas/whoami.v1.json`: the chart `ci/words/`, which no one installs, reads both schemas and says where they differ.
+`ci/check.sh` needs Helm and no cluster. It renders the chart with every value set and with the image and a credential alone, and holds that it renders a ConfigMap, a Deployment, a PersistentVolumeClaim and a Service and nothing else, that each value is in what is rendered, that the Service is a `ClusterIP`, and that each file of `ci/refused/` is refused for its own fault. It renders the chart with two lists of credentials, and holds that the Deployment carries `checksum/settings` both times and that the two differ, so that a pod whose settings change is started again. It holds the ConfigMap's `settings.toml`, with every value set, to `crates/hosts/kinegraph/tests/kinegraph/chart.toml` byte for byte, which the server's test `settings::the_chart_s_settings_are_read_and_pass` reads as the program reads its settings, so that the settings that the chart writes with those values are ones that the server takes as it starts. And it holds a credential's `name`, `space` and `role` in the schema to the program's own words for a space and a role, in `contracts/schemas/whoami.v1.json`: the chart `ci/words/`, which no one installs, reads both schemas and says where they differ.
 
 The schema holds each credential alone, and compares none with another: two credentials of one name, or of one SHA-256, pass it. The server refuses them as it starts, and the pod never becomes ready.
 
-In CI, the job `cluster` installs the chart in a cluster whose namespace refuses a pod that is not restricted. `ci/pod.jq` then holds the running pod to this page: its one container and its image, the settings' file that it is asked to read and the ConfigMap that it mounts, its port, its probes, how long a stop may take, its user and its security.
+In CI, the job `cluster` installs the chart in a new cluster, whose namespace refuses a pod that is not restricted. `ci/pod.jq` then holds the running pod to this page: its one container and its image, its init container `migrate` with the same image, what each is asked and how `migrate` ended, the settings' file that they read, the ConfigMap, the claim and the folder that they mount, its port, its probes, how long a stop may take, its user, its group and its security. Then the job runs the lines of "The store", and holds what each prints:
+
+1. the first install, on an empty volume: `migrate` printed no `found`;
+2. the pod started again: it is held to `ci/pod.jq` once more, and `migrate` found the version that the first start left;
+3. an upgrade with another list of credentials, which starts a new pod: `ci/rollout.jq` holds, of every pod that Kubernetes reported while it ran, that two were never there at once, and `migrate` found the same version;
+4. an uninstall: the claim is still there; an install of the same name: `migrate` found the same version. The job then removes the claim.

@@ -9,6 +9,18 @@ image:
   repository: ""
   digest: ""
 
+# One server: it has sole use of its store, a file on a volume that one node
+# mounts, so the schema takes no other number.
+replicas: 1
+
+# The store's volume, mounted at `/data`: the server's settings keep the store in
+# `/data/kinegraph/store.db`. Its size, and its storage class, the cluster's
+# default where none is given. An uninstall leaves it.
+store:
+  volume:
+    size: 1Gi
+    storageClassName: ""
+
 # The listed credentials that the server believes, and no other: each with its
 # `name`, its `role`, the `space` that it is for or `"*"` for every space, and its
 # `sha256`, the SHA-256 of the credential as it is presented, in 64 lower-case
