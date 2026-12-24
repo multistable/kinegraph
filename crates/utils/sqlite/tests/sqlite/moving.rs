@@ -12,7 +12,7 @@ use crate::damaging::damaged_past_its_first_page;
 use crate::files::{PATIENT, folder};
 use crate::journals::tables;
 
-/// The moves of these tests: each makes one table, so that a move made twice fails.
+/// The moves of these tests: each makes one table, so that a move made twice is refused.
 const MOVES: [&str; 3] = [
     "CREATE TABLE one (a INTEGER) STRICT",
     "CREATE TABLE two (b INTEGER) STRICT",
@@ -68,14 +68,14 @@ fn a_database_goes_on_from_its_version() {
 /// - it is `Unmoved` at 1, with what SQLite said;
 /// - the version is 1, and the tables are `one` alone: no `four`.
 #[test]
-fn a_move_that_fails_is_made_not_at_all() {
+fn a_move_that_sqlite_refuses_is_made_not_at_all() {
     let mut kept = memory().unwrap();
-    let failing = [
+    let refused = [
         MOVES[0],
         "CREATE TABLE four (d INTEGER) STRICT; CREATE TABLE one (a INTEGER) STRICT",
     ];
 
-    let moved = forward(&mut kept, &failing);
+    let moved = forward(&mut kept, &refused);
 
     assert!(
         matches!(moved, Err(Fault::Unmoved { at: 1, ref said }) if said.contains("one")),

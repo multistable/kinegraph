@@ -226,7 +226,7 @@ fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
     assert_eq!(version(&data), 1);
 }
 
-/// A move whose statement fails is not made: the store is refused as `not_moved`, with what SQLite said, and stays at the version before it.
+/// A move whose statement SQLite refuses is not made: the store is refused as `not_moved`, with what SQLite said, and stays at the version before it.
 ///
 /// Scenario: a store made by `migrate`, which holds releases' tables, is given version 0 in its file's header, once the program has ended; `migrate` is run on it, and the move that makes the tables meets them there.
 ///

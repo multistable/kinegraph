@@ -320,7 +320,7 @@ fn two_that_migrate_one_store_at_once_make_each_move_once() {
     assert_eq!(tables(&connection), ["child", "parent", "unrelated"]);
 }
 
-/// A move whose statement SQLite fails is not made: the store is refused as not moved, with what SQLite said, and stays at the version before it.
+/// A move whose statement SQLite refuses is not made: the store is refused as not moved, with what SQLite said, and stays at the version before it.
 ///
 /// Scenario: a store at version 0 already holds a table `parent`, which the first move makes; it is migrated by the two.
 ///
@@ -328,7 +328,7 @@ fn two_that_migrate_one_store_at_once_make_each_move_once() {
 /// - it is `not_moved`, the build at 2 and the store at 0, with what SQLite said, which names `parent`;
 /// - the store stays at 0, with `parent` alone.
 #[test]
-fn a_move_whose_statement_fails_is_not_moved_with_what_sqlite_said() {
+fn a_move_whose_statement_sqlite_refuses_is_not_moved_with_what_sqlite_said() {
     let (path, store) = store("table-there");
     moved(&path, 0)
         .execute_batch("CREATE TABLE parent (id INTEGER PRIMARY KEY) STRICT")
