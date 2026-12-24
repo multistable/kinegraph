@@ -110,7 +110,7 @@ Only then is what the request names looked for, and its body read. What is not i
 
 access keeps each act of a principal that changed something: a start by name that made a run, a message that a run took, a stop, an answer, a label, a deployment that was made, and a record that was deleted. Of each it keeps the principal's name, the permission that the act used, what it was on, which is a run by its id or a deployment by its number, and the instant.
 
-It keeps no act for a read or a plan, and none for a request that was refused. It keeps none for what a principal does as a worker: an attempt says itself which worker took it (worker §3), and a hand-in leaves its deliveries (providers §6). A request at the door has no principal, and its delivery says what it started (starts §4.3).
+It keeps no act for a read or a plan, and none for a request that was refused. It keeps none for what a principal does as a worker: an attempt says itself which worker it was handed out to (worker §3), and a hand-in leaves its deliveries (providers §6). A request at the door has no principal, and its delivery says what it started (starts §4.3).
 
 Acts are read with `read`, newest first, and may be asked for by principal, by permission, or by what they were on. An act is kept for as long as a run's record is, counted from its own instant ([record](record.md) §5).
 

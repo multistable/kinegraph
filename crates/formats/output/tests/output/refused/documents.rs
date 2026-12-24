@@ -291,10 +291,16 @@ fn a_guard_with_a_fault_is_refused() {
             json!("exists"),
         ),
         (
-            "a guard in another language",
+            "an expression that names its language, `jsonata`",
             "/nodes/1/when",
             "lang",
-            json!("python"),
+            json!("jsonata"),
+        ),
+        (
+            "an expression that names its language, `cel`",
+            "/nodes/1/when",
+            "lang",
+            json!("cel"),
         ),
         (
             "an expression of 8,193 characters",

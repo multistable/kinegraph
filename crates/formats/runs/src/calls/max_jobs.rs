@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How many jobs a worker asks `take` for: `max_jobs`, from 1 to 100 (API §7.1).
 //!
-//! One type states the bound, so that it is stated once. A [`MaxJobs`] is made only within the bound, and read only within it: a body that asks for none, or for more, is refused, as the server refuses it (`malformed`, API §4). Its schema is written in place, in `take`'s own, as the plain integer that the bound makes it.
+//! One type states the bound, so that it is stated once. A [`MaxJobs`] is made only within the bound, and read only within it: a body that asks for none, or for more, is refused, as the server refuses it (`malformed`, API §4). It is read as the whole number where it is written with a zero fraction, as `100.0` is (types §2.6), and the bound is then the type's to judge. Its schema is written in place, in `take`'s own, as the plain integer that the bound makes it.
 
 use std::borrow::Cow;
 
@@ -51,9 +51,9 @@ impl MaxJobs {
 }
 
 impl<'de> Deserialize<'de> for MaxJobs {
-    /// Reads a count of jobs, and refuses one that is fewer than [`MaxJobs::FEWEST`] or more than [`MaxJobs::MOST`].
+    /// Reads a count of jobs, written whole or with a zero fraction, and refuses one that is fewer than [`MaxJobs::FEWEST`] or more than [`MaxJobs::MOST`].
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Self::new(u8::deserialize(deserializer)?).ok_or_else(|| {
+        Self::new(number::read_whole(deserializer)?).ok_or_else(|| {
             D::Error::custom(format_args!("no job, or more than {} jobs", Self::MOST.0))
         })
     }

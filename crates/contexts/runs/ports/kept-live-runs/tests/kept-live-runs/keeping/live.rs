@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The adapter's keeping of what a runner goes on from, by this port: each call served where the fault lets it be, under the one lock.
+
+use std::future::{Future, ready};
+use std::num::NonZeroU64;
+
+use access::Space;
+use graphs::KindAndVersion;
+use kinegraph_kept_live_runs::{
+    HandOut, KeptAttempt, KeptLiveRuns, KeptTimer, LiveRun, NotFired, NotHandedOut, NotRead,
+    NotSettled, NotStepped, Occurrences, ReadyAttempt, ReadyAttempts, Recorded, StepWrite, Timers,
+};
+use runs::{AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, TimerKey};
+
+use super::{Call, Fault, Keeping, Kept, Occurred, Place};
+
+impl KeptLiveRuns for Keeping {
+    fn live(&self) -> impl Future<Output = Result<Vec<LiveRun>, NotRead>> + Send {
+        if let Some(not) = self.unserved(Call::Reads) {
+            return ready(Err(not));
+        }
+        let kept = self.kept.lock().unwrap();
+        let mut live: Vec<LiveRun> = (kept.runs.iter())
+            .filter(|(_, run)| !run.ended)
+            .map(|((space, id), run)| LiveRun {
+                space: space.clone(),
+                run: id.clone(),
+                revision: run.revision.clone(),
+                taken: NonZeroU64::new(run.taken),
+            })
+            .collect();
+        if self.has(Fault::LiveIdsDown) {
+            live.sort_by(|one, other| (&one.space, &other.run).cmp(&(&other.space, &one.run)));
+        }
+        if self.has(Fault::MadeUp) {
+            live.push(LiveRun {
+                space: "made-up".parse().unwrap(),
+                run: RunId("made-up".to_owned()),
+                revision: format!("sha256:{}", "a".repeat(64)).parse().unwrap(),
+                taken: None,
+            });
+        }
+        ready(Ok(live))
+    }
+
+    fn occurrences(
+        &self,
+        space: &Space,
+        run: &RunId,
+    ) -> impl Future<Output = Result<Occurrences, NotRead>> + Send {
+        if let Some(not) = self.unserved(Call::Reads) {
+            return ready(Err(not));
+        }
+        let kept = self.kept.lock().unwrap();
+        let Some(run) = kept.run(space, run, self.fault).filter(|run| !run.ended) else {
+            return ready(Ok(Occurrences::default()));
+        };
+        let start = (run.start.iter())
+            .filter(|_| !self.has(Fault::NoStart))
+            .map(|(started, at)| (1, *at, Occurrence::Started(started.clone())));
+        let later = (run.occurrences.iter())
+            .map(|(number, (at, occurrence))| (*number, *at, occurrence.clone()));
+        let recorded = start
+            .chain(later)
+            .map(|(number, at, occurrence)| Recorded {
+                number: NonZeroU64::new(number).unwrap(),
+                at,
+                occurrence,
+            })
+            .collect();
+        ready(Ok(Occurrences {
+            taken: NonZeroU64::new(run.taken),
+            recorded,
+        }))
+    }
+
+    fn step(
+        &self,
+        space: &Space,
+        step: &StepWrite,
+    ) -> impl Future<Output = Result<(), NotStepped>> + Send {
+        if let Some(not) = self.unserved(Call::Writes) {
+            return ready(Err(match not {
+                NotRead::Unavailable => NotStepped::Unavailable,
+                NotRead::Unreadable => NotStepped::Unreadable,
+            }));
+        }
+        let mut kept = self.kept.lock().unwrap();
+        let Kept { records, runs, .. } = &mut *kept;
+        let run = step.record().run();
+        let place = Place {
+            records,
+            space,
+            run,
+        };
+        let answer = match runs.get_mut(&(space.clone(), run.clone())) {
+            None => Err(NotStepped::NotNext),
+            Some(row) => self.stepped(place, row, step),
+        };
+        ready(answer)
+    }
+
+    fn record_settled(
+        &self,
+        space: &Space,
+        run: &RunId,
+        key: &AttemptKey,
+        settled: &Settled,
+        now: Instant,
+    ) -> impl Future<Output = Result<NonZeroU64, NotSettled>> + Send {
+        if let Some(not) = self.unserved(Call::Writes) {
+            return ready(Err(match not {
+                NotRead::Unavailable => NotSettled::Unavailable,
+                NotRead::Unreadable => NotSettled::Unreadable,
+            }));
+        }
+        let mut kept = self.kept.lock().unwrap();
+        let Kept { runs, counters, .. } = &mut *kept;
+        let found = if self.has(Fault::SettledAnySpace) {
+            (runs.iter_mut())
+                .find(|((_, id), _)| id == run)
+                .map(|(_, kept)| kept)
+        } else {
+            runs.get_mut(&(space.clone(), run.clone()))
+        };
+        let answer = match found {
+            None => Err(NotSettled::Unknown),
+            Some(run) => self.settled(counters, (space, run), (key, settled), now),
+        };
+        ready(answer)
+    }
+
+    fn record_fired(
+        &self,
+        space: &Space,
+        run: &RunId,
+        key: &TimerKey,
+        now: Instant,
+    ) -> impl Future<Output = Result<NonZeroU64, NotFired>> + Send {
+        if let Some(not) = self.unserved(Call::Writes) {
+            return ready(Err(match not {
+                NotRead::Unavailable => NotFired::Unavailable,
+                NotRead::Unreadable => NotFired::Unreadable,
+            }));
+        }
+        let mut kept = self.kept.lock().unwrap();
+        let Kept { runs, counters, .. } = &mut *kept;
+        let Some(kept_run) = runs.get_mut(&(space.clone(), run.clone())) else {
+            return ready(Err(NotFired::NotSet));
+        };
+        if kept_run.ended {
+            return ready(Err(NotFired::Ended));
+        }
+        let set = if self.has(Fault::TimerKept) {
+            kept_run.timers.get(key).copied()
+        } else {
+            kept_run.timers.remove(key)
+        };
+        if set.is_none() {
+            return ready(Err(NotFired::NotSet));
+        }
+        let number = self.give(counters, space, kept_run, Occurred::Fired);
+        let occurrence = Occurrence::TimerFired { key: key.clone() };
+        kept_run.occurrences.insert(number.get(), (now, occurrence));
+        ready(Ok(number))
+    }
+
+    fn timers(&self, until: Instant) -> impl Future<Output = Result<Timers, NotRead>> + Send {
+        if let Some(not) = self.unserved(Call::Reads) {
+            return ready(Err(not));
+        }
+        let kept = self.kept.lock().unwrap();
+        let mut set: Vec<KeptTimer> = (kept.runs.iter())
+            .filter(|(_, run)| !run.ended)
+            .flat_map(|((space, id), run)| {
+                (run.timers.iter()).map(|(key, at)| KeptTimer {
+                    space: space.clone(),
+                    run: id.clone(),
+                    key: key.clone(),
+                    at: *at,
+                })
+            })
+            .collect();
+        if self.has(Fault::TimersKeysDown) {
+            set.sort_by(|one, other| (one.at, &other.key.0).cmp(&(other.at, &one.key.0)));
+        } else {
+            set.sort_by(|one, other| (one.at, &one.key.0).cmp(&(other.at, &other.key.0)));
+        }
+        let next = (set.iter()).map(|timer| timer.at).find(|at| *at > until);
+        let came = set.into_iter().filter(|timer| timer.at <= until).collect();
+        ready(Ok(Timers { came, next }))
+    }
+
+    fn ready_attempts(
+        &self,
+        space: &Space,
+        kinds: &[KindAndVersion],
+        now: Instant,
+        at_most: MaxJobs,
+    ) -> impl Future<Output = Result<ReadyAttempts, NotRead>> + Send {
+        if let Some(not) = self.unserved(Call::Reads) {
+            return ready(Err(not));
+        }
+        let kept = self.kept.lock().unwrap();
+        let open: Vec<(&Space, ReadyAttempt)> = (kept.runs.iter())
+            .filter(|(_, run)| !run.ended)
+            .flat_map(|((held, id), run)| {
+                (run.attempts.values()).filter_map(move |row| {
+                    let attempt = row.attempt.as_ref()?;
+                    let waits = row.handed_out_at.is_none() || self.has(Fault::HandedOutReady);
+                    let open = !row.ended || self.has(Fault::ReadyEnded);
+                    let kind = KindAndVersion::of(&attempt.kind, &attempt.version);
+                    let asked = self.has(Fault::AnyKind) || kinds.contains(&kind);
+                    (waits && open && asked).then(|| {
+                        let ready = ReadyAttempt {
+                            run: id.clone(),
+                            attempt: attempt.clone(),
+                        };
+                        (held, ready)
+                    })
+                })
+            })
+            .collect();
+        let every_space = self.has(Fault::AnySpace) || self.has(Fault::NextAnySpace);
+        let next = (open.iter())
+            .filter(|(held, _)| *held == space || every_space)
+            .map(|(_, ready)| ready.attempt.not_before)
+            .filter(|at| *at > now && !self.has(Fault::NoNext))
+            .min();
+        let mut attempts: Vec<ReadyAttempt> = (open.into_iter())
+            .filter(|(held, _)| *held == space || self.has(Fault::AnySpace))
+            .map(|(_, ready)| ready)
+            .filter(|ready| ready.attempt.not_before <= now || self.has(Fault::Early))
+            .collect();
+        if self.has(Fault::ByKey) {
+            attempts.sort_by(|one, other| one.attempt.key.cmp(&other.attempt.key));
+        } else {
+            attempts.sort_by(|one, other| {
+                (one.attempt.not_before, &one.attempt.key)
+                    .cmp(&(other.attempt.not_before, &other.attempt.key))
+            });
+        }
+        if !self.has(Fault::AnyCount) {
+            attempts.truncate(usize::from(at_most.jobs()));
+        }
+        ready(Ok(ReadyAttempts { attempts, next }))
+    }
+
+    fn attempt(
+        &self,
+        space: &Space,
+        key: &AttemptKey,
+    ) -> impl Future<Output = Result<Option<KeptAttempt>, NotRead>> + Send {
+        if let Some(not) = self.unserved(Call::Reads) {
+            return ready(Err(not));
+        }
+        let kept = self.kept.lock().unwrap();
+        let found = (kept.runs.iter())
+            .filter(|((held, _), _)| held == space || self.has(Fault::AttemptAnySpace))
+            .find_map(|((_, id), run)| {
+                run.attempts.get(key).map(|row| KeptAttempt {
+                    run: id.clone(),
+                    handed_out_at: row.handed_out_at,
+                    ended: row.ended,
+                    attempt: row.attempt.clone(),
+                })
+            });
+        ready(Ok(found))
+    }
+
+    fn hand_out(
+        &self,
+        space: &Space,
+        hand_out: &HandOut,
+    ) -> impl Future<Output = Result<(), NotHandedOut>> + Send {
+        if let Some(not) = self.unserved(Call::Writes) {
+            return ready(Err(match not {
+                NotRead::Unavailable => NotHandedOut::Unavailable,
+                NotRead::Unreadable => NotHandedOut::Unreadable,
+            }));
+        }
+        let mut kept = self.kept.lock().unwrap();
+        let Kept { records, runs, .. } = &mut *kept;
+        let run = hand_out.record().run();
+        let place = Place {
+            records,
+            space,
+            run,
+        };
+        let answer = match runs.get_mut(&(space.clone(), run.clone())) {
+            None => Err(NotHandedOut::NotReady),
+            Some(row) => self.handed(place, row, hand_out),
+        };
+        ready(answer)
+    }
+}

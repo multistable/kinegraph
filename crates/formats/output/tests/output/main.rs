@@ -51,6 +51,10 @@ mod name_texts;
 mod names {
     mod patterns;
 }
+/// How each reader of the formats reads a whole number written with a zero fraction (types §2.6).
+mod numbers {
+    mod whole;
+}
 mod pages;
 mod problem_reads;
 /// Every file of a protocol, against what a reader of a later build reads past.
