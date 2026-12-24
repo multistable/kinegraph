@@ -293,7 +293,11 @@ fn sent(server: &Server, path: &str, body: &str) -> Replied {
                 }
                 Asked::Read => server.answer_read(&space, &body).await,
             },
-            Judged::Admitted(Admitted::Outside { .. }) => unreachable!("no call outside a space"),
+            Judged::Admitted(Admitted::Outside {
+                answered: (),
+                principal: _,
+                body: _,
+            }) => unreachable!("no call outside a space"),
         }
     });
     replied(reply)

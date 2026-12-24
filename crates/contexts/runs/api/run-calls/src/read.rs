@@ -53,13 +53,13 @@ pub async fn answer_read(
     let replied = read(kept, waiters, clock, space, &body).await;
     drop(held);
     match replied {
-        Ok(text) => match RawValue::from_string(text) {
-            Ok(reply) => json(&reply),
-            Err(_) => {
+        Ok(text) => {
+            let Ok(reply) = RawValue::from_string(text) else {
                 log::error!("a reply of `read` that the use case wrote is not JSON");
-                problem(Refusal::InternalError)
-            }
-        },
+                return problem(Refusal::InternalError);
+            };
+            json(&reply)
+        }
         Err(NotReplied::NotFound) => problem(Refusal::NotFound),
         Err(NotReplied::Unavailable) => problem(Refusal::Unavailable),
         Err(NotReplied::Unreadable) => problem(Refusal::InternalError),
