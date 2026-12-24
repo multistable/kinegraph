@@ -8,7 +8,7 @@ use access::Space;
 use found::Found;
 use graphs::{ErrorType, KindAndVersion, KindName, KindVersion, Name, One};
 use kinegraph_runs::{
-    Beat, BeatReply, BeatVerdict, Error, Failure, Job, JobKey, RunId, SecretRead, Settle,
+    Beat, BeatReply, BeatVerdict, Error, Failure, Job, JobKey, MaxJobs, RunId, SecretRead, Settle,
     SettleReply, Settlement, Tag, Take, TakeReply, Violation, WaitSeconds, Work,
 };
 use pointer::Pointer;
@@ -34,7 +34,7 @@ pub(crate) fn bare_take() -> Take {
         name: "refunds-1".to_owned(),
         build: "4fc4313".to_owned(),
         kinds: vec![KindAndVersion("shop.refund@1".to_owned())],
-        max_jobs: 1,
+        max_jobs: MaxJobs::FEWEST,
         wait_seconds: None,
     }
 }
@@ -46,7 +46,7 @@ pub(crate) fn take() -> Take {
             KindAndVersion("shop.refund@1".to_owned()),
             KindAndVersion("shop.refund@2".to_owned()),
         ],
-        max_jobs: 100,
+        max_jobs: MaxJobs::MOST,
         wait_seconds: Some(WaitSeconds::MOST),
         ..bare_take()
     }
