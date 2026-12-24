@@ -15,7 +15,7 @@ pub(crate) fn cut(text: &str) -> String {
     }
 }
 
-/// Returns `args`, a leaf's arguments by name, as a line carries them: each text, a value or an item of a list, cut as [`cut`] cuts it, and every other value as it is.
+/// Returns `args`, a leaf's arguments by name, as a line carries them: each text, a value or an item of a list, no longer than its first 128 characters and followed by `…` where it was cut, and every other value as it is.
 #[must_use]
 pub fn carried(args: &Map<String, Value>) -> Map<String, Value> {
     (args.iter())

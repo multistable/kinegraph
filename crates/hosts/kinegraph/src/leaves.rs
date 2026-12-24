@@ -6,10 +6,10 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
-use cli_runtime::Tree;
+use cli_runtime::{NotATree, Tree};
 use output::{
     Asks, Described, Effect, EventName, Lasting, Leaf as Fields, LeafDescription, LeafError,
-    Migrated, ProgramReason, ResultSchema,
+    Migrated, NotALeaf, ProgramReason, ResultSchema,
 };
 use serde_json::{Map, Value, json};
 
@@ -68,12 +68,42 @@ pub(crate) fn member(option: &str) -> String {
     option.trim_start_matches("--").replace('-', "_")
 }
 
+/// Why the program's leaves make no tree: a fault of the program, which it says and exits by.
+#[derive(Debug)]
+pub(crate) enum Untreed {
+    /// A leaf's description is not what command line §7 asks of it.
+    Leaf(NotALeaf),
+    /// The leaves, in their groups, are not a tree.
+    Tree(NotATree),
+}
+
+impl std::fmt::Display for Untreed {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Leaf(fault) => fault.fmt(formatter),
+            Self::Tree(fault) => fault.fmt(formatter),
+        }
+    }
+}
+
+impl From<NotALeaf> for Untreed {
+    fn from(fault: NotALeaf) -> Self {
+        Self::Leaf(fault)
+    }
+}
+
+impl From<NotATree> for Untreed {
+    fn from(fault: NotATree) -> Self {
+        Self::Tree(fault)
+    }
+}
+
 /// Returns the program's tree.
 ///
 /// # Errors
 ///
-/// Where a leaf's description is not what command line §7 asks of it, or the tree is not made, which would be a fault of the program.
-pub(crate) fn tree() -> Result<Tree, Box<dyn std::error::Error>> {
+/// [`Untreed`] where a leaf's description is not what command line §7 asks of it, or the leaves make no tree.
+pub(crate) fn tree() -> Result<Tree, Untreed> {
     let serve = LeafDescription::new(serving(
         Leaf::Serve,
         "Start a server: read its settings, take its store, and serve over HTTP until a signal stops it.",
