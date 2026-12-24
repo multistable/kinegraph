@@ -189,12 +189,12 @@ fn a_file_that_is_no_database_is_refused_as_no_store() {
 
 /// Two `migrate`s that run at once on one missing store each leave it at their build's version, and make it once.
 ///
-/// Scenario: two `migrate`s are started at once on a store whose file is missing, and both are waited for.
+/// Scenario: two `migrate`s are started at once on a store whose file is missing, and both are waited for; then a third is run on it.
 ///
 /// Expected behavior:
 /// - each exits 0, says nothing on standard error, and prints that it left 1;
 /// - exactly one prints no `found` or `found` 0, the one that made the first move, and the other prints `found` 1;
-/// - the file holds version 1.
+/// - the third finds the store at 1 and leaves it there: it prints `{"left":1,"found":1}`, and exits 0.
 #[test]
 fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
     let data = folder("at-once").join("kinegraph").join("store.db");
@@ -207,6 +207,7 @@ fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
     };
 
     let both = [start(), start()].map(|child| streams(&child.wait_with_output().unwrap()));
+    let third = streams(&migrated(&data));
 
     for (out, err, code) in &both {
         assert!(out.starts_with("{\"left\":1"), "{both:?}");
@@ -223,7 +224,14 @@ fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
         .collect();
     found.sort_unstable();
     assert_eq!(found, [0, 1], "{both:?}");
-    assert_eq!(version(&data), 1);
+    assert_eq!(
+        third,
+        (
+            "{\"left\":1,\"found\":1}\n".to_owned(),
+            String::new(),
+            Some(0)
+        )
+    );
 }
 
 /// A move whose statement SQLite refuses is not made: the store is refused as `not_moved`, with what SQLite said, and stays at the version before it.
