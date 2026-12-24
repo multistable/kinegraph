@@ -86,7 +86,7 @@ Never says what these pages list as never said, and says what they say instead: 
 
 ## Laws
 
-graphs keeps these laws, stated where they stand: L15 and L16 of the [foundations](foundations.md), L18 of the [foundations](foundations.md) with the [types](types.md) page, and T1, T2, T4 and T5 of the [types](types.md) page, with T6 of it for the check's half (a guard, and a value that a document writes whole, may not be missing).
+graphs keeps these laws, stated where they stand: L15 and L16 of the [foundations](foundations.md), L18 of the [foundations](foundations.md) with the [types](types.md) page, and T1, T2, T4 and T5 of the [types](types.md) page.
 
 ## Why
 
