@@ -4,16 +4,16 @@
 //! where both are written in their forms; and the lock file of manifests so judged, which holds
 //! each kind and version once (manifest §5).
 
-use graphs::{KindAndVersion, KindName, KindVersion};
+use graphs::{KindAndVersion, KindName, KindVersion, Rule};
 use kinegraph_check::{LockFile, Manifest, ManifestFindings, check_manifest, parse};
 use serde_json::{Value, json};
 
 use super::{checked, lock_file, pick, refund};
-use crate::document::{changed, checked_beside, document, found};
+use crate::document::{Found, changed, checked_beside, document, found};
 
 /// What refuses a manifest judged alone: its kind and version as written, and its findings,
-/// each as its `at` and its message.
-type Refused = (Option<String>, Vec<(String, String)>);
+/// each as its `at`, its rule and its message.
+type Refused = (Option<String>, Vec<Found>);
 
 /// Returns the manifest that the check makes of `manifest`, written out and parsed and judged
 /// alone, or what refuses it.
@@ -22,7 +22,7 @@ fn judged(manifest: &Value) -> Result<Manifest, Refused> {
     check_manifest(&parsed).map_err(|ManifestFindings { kind, findings }| {
         let findings = findings
             .into_iter()
-            .map(|finding| (finding.at.to_string(), finding.message))
+            .map(|finding| (finding.at.to_string(), finding.rule, finding.message))
             .collect();
         (kind.map(|kind| kind.0), findings)
     })
@@ -94,13 +94,16 @@ fn a_refused_manifest_judged_alone_gives_its_kind_beside_its_findings() {
     let message = "This field holds text, and this value is not text.";
     let refused = (
         Some("shop.refund@1".to_owned()),
-        vec![found("/description", message)],
+        vec![found("/description", Rule::WrongForm, message)],
     );
     assert_eq!(judged(&described).unwrap_err(), refused);
     let own = changed(refund(), "/kind", Some(json!("refund")));
     let message = "A lock file holds the manifests of kinds that have a namespace, and a kind with \
                    none is one of kinegraph's own, whose manifest the check carries.";
-    let refused = (Some("refund@1".to_owned()), vec![found("/kind", message)]);
+    let refused = (
+        Some("refund@1".to_owned()),
+        vec![found("/kind", Rule::OwnKindManifest, message)],
+    );
     assert_eq!(judged(&own).unwrap_err(), refused);
 }
 
@@ -121,16 +124,19 @@ fn a_refused_manifest_with_no_kind_written_in_its_form_gives_none() {
                  `-`.";
     let text = "A manifest is an object, and this value is not one.";
     let cases = [
-        (changed(refund(), "/kind", None), found("", left_out)),
+        (
+            changed(refund(), "/kind", None),
+            found("", Rule::FieldNotStated, left_out),
+        ),
         (
             changed(refund(), "/kind", Some(json!("shop.re fund"))),
-            found("/kind", spaced),
+            found("/kind", Rule::NotAName, spaced),
         ),
         (
             changed(refund(), "/version", Some(json!(""))),
-            found("/version", empty),
+            found("/version", Rule::NotAName, empty),
         ),
-        (json!("shop.refund@1"), found("", text)),
+        (json!("shop.refund@1"), found("", Rule::WrongForm, text)),
     ];
     for (manifest, finding) in cases {
         assert_eq!(judged(&manifest).unwrap_err(), (None, vec![finding]));
@@ -150,9 +156,15 @@ fn a_manifest_is_judged_one_way_alone_or_in_a_lock_file() {
     for manifest in refused_manifests() {
         let (_, alone) = judged(&manifest).unwrap_err();
         let listed = checked(&json!({"lock": 1, "kinds": [manifest]})).unwrap_err();
-        let listed: Vec<(String, String)> = listed
+        let listed: Vec<Found> = listed
             .into_iter()
-            .map(|(at, message)| (at.strip_prefix("/kinds/0").unwrap().to_owned(), message))
+            .map(|(at, rule, message)| {
+                (
+                    at.strip_prefix("/kinds/0").unwrap().to_owned(),
+                    rule,
+                    message,
+                )
+            })
             .collect();
         assert_eq!(alone, listed, "{manifest}");
     }

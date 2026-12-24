@@ -6,6 +6,7 @@
 resolver = "3"
 members = [
     "crates/cli/settings",
+    "crates/cli/store",
     "crates/contexts/access/api/requests",
     "crates/contexts/access/application/whoami",
     "crates/contexts/access/domain/principals",
@@ -17,6 +18,7 @@ members = [
     "crates/contexts/releases/infrastructure/releases-sqlite",
     "crates/contexts/releases/ports/kept-deployments",
     "crates/contexts/runs/domain/machine",
+    "crates/contexts/runs/infrastructure/runs-sqlite",
     "crates/contexts/runs/ports/kept-runs",
     "crates/contexts/runs/ports/runner",
     "crates/formats/access",
@@ -82,6 +84,7 @@ graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
 jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
 kept-deployments = { package = "kinegraph-kept-deployments", path = "crates/contexts/releases/ports/kept-deployments" }
+kept-runs = { package = "kinegraph-kept-runs", path = "crates/contexts/runs/ports/kept-runs" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 machine = { package = "kinegraph-machine", path = "crates/contexts/runs/domain/machine" }
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
@@ -93,11 +96,13 @@ predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predica
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
 rehearsals = { package = "kinegraph-rehearsals", path = "crates/formats/rehearsals" }
 releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
+releases-sqlite = { package = "kinegraph-releases-sqlite", path = "crates/contexts/releases/infrastructure/releases-sqlite" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 runner = { package = "kinegraph-runner", path = "crates/contexts/runs/ports/runner" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
 sqlite = { package = "kinegraph-sqlite", path = "crates/utils/sqlite" }
+store = { package = "kinegraph-store", path = "crates/cli/store" }
 ui-files = { package = "kinegraph-ui-files", path = "crates/utils/ui-files" }
 validator = { package = "kinegraph-validator", path = "crates/mechanisms/validator" }
 whoami = { package = "kinegraph-whoami", path = "crates/contexts/access/application/whoami" }

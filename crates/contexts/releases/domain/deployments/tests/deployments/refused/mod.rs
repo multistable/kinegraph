@@ -14,7 +14,7 @@ use kinegraph_deployments::{Given, Kept, Live, Stated, Unmade, deploy};
 use releases::{AloneReason, GivenReason, Refusal};
 use serde_json::{Value, json};
 
-use crate::{document, pay, revision};
+use crate::{document, pay};
 
 /// Returns `value`, written out and parsed by the check.
 fn parsed(value: &Value) -> Parsed {
@@ -40,17 +40,6 @@ fn by_digest(workflow: &str, revision: &str) -> Stated {
     }
 }
 
-/// Returns the revision of `document` beside `manifests`, as it is kept.
-fn kept(document: &Value, manifests: &[Value]) -> Kept {
-    let made = revision(document, manifests);
-    Kept {
-        workflow: made.workflow().clone(),
-        digest: made.digest().clone(),
-        document: document.to_string(),
-        manifests: manifests.iter().map(Value::to_string).collect(),
-    }
-}
-
 /// Returns the findings of the check of `document` beside a lock file of `manifests`, as a deployment's.
 fn findings(document: &Value, manifests: &[Value]) -> Vec<Finding> {
     let lock_file = LockFile::of(
@@ -59,8 +48,7 @@ fn findings(document: &Value, manifests: &[Value]) -> Vec<Finding> {
             .map(|manifest| check_manifest(&parsed(manifest)).unwrap()),
     )
     .unwrap();
-    let found = check(&parsed(document), &lock_file).unwrap_err();
-    found.into_iter().map(Finding::from).collect()
+    check(&parsed(document), &lock_file).unwrap_err()
 }
 
 /// Returns the manifest of `shop.pay@1` with no `description`, which the check refuses.
@@ -71,13 +59,13 @@ fn undescribed() -> Value {
 }
 
 /// Returns the document of `name` with an edge to a node that it does not have, which the check refuses.
-fn astray(name: &str) -> Value {
-    let mut astray = document(name, &json!(1));
-    astray["edges"]
+fn leading_nowhere(name: &str) -> Value {
+    let mut leading = document(name, &json!(1));
+    leading["edges"]
         .as_array_mut()
         .unwrap()
         .push(json!({"from": "make", "to": "nowhere"}));
-    astray
+    leading
 }
 
 /// Returns the refusal at `given` of `reasons`.

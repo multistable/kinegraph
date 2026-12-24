@@ -43,10 +43,21 @@ pub fn make(path: &Path, busy: Duration) -> Result<Connection, Fault> {
     Ok(connection)
 }
 
-/// Opens the file at `path` with `flags`, and returns `absent` where SQLite cannot open it and the system says that no file is there, not where it refuses to say: what the system did is read from the outcome, and not looked for first, so that no file made or removed in between is misread.
+/// Opens the file at `path` with `flags`, as [`once`] does, and once more where the first is [`Fault::Refused`] and the system then says that a file is there: another may have made the file in between, as two that make one new file at once do. SQLite then cannot open a file that it did not find, or opens read-only the file that it found as it looked again; the second opening finds it whole. Only what the second meets is the fault.
+fn opened(path: &Path, flags: OpenFlags, absent: Fault) -> Result<Connection, Fault> {
+    once(path, flags, absent.clone()).or_else(|first| {
+        if first == Fault::Refused && matches!(path.try_exists(), Ok(true)) {
+            once(path, flags, absent)
+        } else {
+            Err(first)
+        }
+    })
+}
+
+/// Opens the file at `path` with `flags` once, and returns `absent` where SQLite cannot open it and the system says that no file is there, not where it refuses to say: what the system did is read from the outcome, and not looked for first, so that no file made or removed in between is misread.
 ///
 /// A file that the system lets SQLite read and not write is opened read-only, with no word from SQLite: it is [`Fault::Refused`], since nothing could be kept in it.
-fn opened(path: &Path, flags: OpenFlags, absent: Fault) -> Result<Connection, Fault> {
+fn once(path: &Path, flags: OpenFlags, absent: Fault) -> Result<Connection, Fault> {
     let connection = Connection::open_with_flags(path, flags).map_err(|error| {
         if error.sqlite_error_code() == Some(ErrorCode::CannotOpen)
             && matches!(path.try_exists(), Ok(false))

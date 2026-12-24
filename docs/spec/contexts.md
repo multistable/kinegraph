@@ -139,6 +139,9 @@ Each word whose change of meaning a context's page states under "Translates at" 
 | result | runs | what an attempt's work gave back |
 | result | graphs, on the [types](types.md) page | the plain word: what an expression gives |
 | result | the program, on the [command line](cli.md) page | `result`, the name of a field of the line and of a description, never what an attempt's work gave back |
+| rule | graphs, on the [types](types.md) page | **rule, of a finding**: the name of what the check found, one of a list that is generated for every client |
+| rule | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a norm that code is held to, which a tool or a reader holds |
+| rule | every page, where it stands alone | the plain sense: what a page says must hold, as in "the rules of §2.2" |
 | run | runs | one real execution of a workflow |
 | run | rehearsals | the run that a rehearsal pretends, on the same machine: said alone on the [scenario](scenario.md) page, and **rehearsed run** where it is told from a real one |
 | run | runs, on the [Temporal runner](temporal.md) page | not said of Temporal's run: an **execution**, one stretch of a program of Temporal's |

@@ -9,6 +9,7 @@
 //! too deep, and what joins it is not judged again. A guard in CEL is refused, since this build
 //! does not check one.
 
+use graphs::Rule;
 use graphs::bounds::{MOST_PATTERN_BUILT, MOST_PATTERN_CHARACTERS, MOST_PREDICATE_DEPTH};
 use jsonata::Path;
 use pointer::Pointer;
@@ -126,7 +127,7 @@ pub(crate) fn guard(
 ) -> Result<Guard, Refused> {
     let Some(object) = value.as_object() else {
         let message = "A guard is an expression or a predicate, and this value is neither.";
-        return Err(findings.add(at.clone(), message.to_owned()));
+        return Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()));
     };
     if object.contains_key("$expr") {
         return guard_expression(findings, at, object);
@@ -136,7 +137,7 @@ pub(crate) fn guard(
     }
     let message = "A guard is an expression, with the key \"$expr\", or a predicate, with the key \
                    \"op\", and this object holds neither.";
-    Err(findings.add(at.clone(), message.to_owned()))
+    Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()))
 }
 
 /// Returns the guard that `object`, at `at`, an object with the key `$expr`, writes: an
@@ -153,17 +154,17 @@ fn guard_expression(
         let message = "A guard's expression is an object with the key \"$expr\", whose value is \
                        text, and \"lang\" beside it or not, and this object, which holds \
                        \"$expr\", is not one.";
-        return Err(findings.add(at.clone(), message.to_owned()));
+        return Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()));
     };
     match object.get("lang").map(Value::as_str) {
         None | Some(Some("jsonata")) => {}
         Some(Some("cel")) => {
             let message = "This build does not check a guard in CEL.";
-            return Err(findings.add(at.key("lang"), message.to_owned()));
+            return Err(findings.add(at.key("lang"), Rule::NotChecked, message.to_owned()));
         }
         Some(_) => {
             let message = "\"lang\" is one of jsonata, cel, and this value is none of them.";
-            return Err(findings.add(at.key("lang"), message.to_owned()));
+            return Err(findings.add(at.key("lang"), Rule::NotOneOf, message.to_owned()));
         }
     }
     expression(findings, at, text).map(Guard::Expression)
@@ -196,20 +197,28 @@ fn predicate(
         }
         Operator::Tests(against) => return test(findings, at, object, against),
     };
-    built.map_err(|refusal| findings.add(at.clone(), predicate_refused(&refusal)))
+    built.map_err(|refusal| {
+        let (rule, message) = predicate_refused(&refusal);
+        findings.add(at.clone(), rule, message)
+    })
 }
 
 /// Returns the predicates that `value`, at `at`, the conditions of `and` or `or`, lists, each
-/// judged; refused, with a finding, where it is no list of two or more.
+/// judged; refused, with a finding, where it is no list, or a list of fewer than two.
 fn joined(
     findings: &mut Findings,
     at: &Pointer,
     value: &Value,
 ) -> Result<Vec<Predicate<Path>>, Refused> {
     let Some(conditions) = value.as_array().filter(|conditions| conditions.len() >= 2) else {
+        let rule = if value.is_array() {
+            Rule::OutOfBounds
+        } else {
+            Rule::WrongForm
+        };
         let message = "\"and\" and \"or\" join a list of two predicates or more, and this value is \
                        not one.";
-        return Err(findings.add(at.clone(), message.to_owned()));
+        return Err(findings.add(at.clone(), rule, message.to_owned()));
     };
     let conditions: Vec<_> = conditions
         .iter()
@@ -228,7 +237,7 @@ fn condition_of(
     let Some(object) = value.as_object().filter(|object| object.contains_key("op")) else {
         let message = "A condition is a predicate, an object with the key \"op\", and this value \
                        is not one.";
-        return Err(findings.add(at.clone(), message.to_owned()));
+        return Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()));
     };
     predicate(findings, at, object)
 }
@@ -269,7 +278,10 @@ fn test(
 /// finding, where it is no text, or no path within the bounds of an expression.
 fn path(findings: &mut Findings, at: &Pointer, value: &Value) -> Result<Path, Refused> {
     let text = findings.text(at, value)?;
-    Path::parse(text, bounds()).map_err(|refusal| findings.add(at.clone(), refused(&refusal, text)))
+    Path::parse(text, bounds()).map_err(|refusal| {
+        let (rule, message) = refused(&refusal, text);
+        findings.add(at.clone(), rule, message)
+    })
 }
 
 /// Returns the test that `value`, at `at`, the value beside a predicate's subject, makes, of
@@ -289,7 +301,7 @@ fn beside(
                 Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => {
                     let message = "A comparison orders its subject against a number or a text, \
                                    and this value is neither.";
-                    return Err(findings.add(at.clone(), message.to_owned()));
+                    return Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()));
                 }
             };
             Ok(test(comparand))
@@ -298,7 +310,7 @@ fn beside(
             let Some(items) = value.as_array() else {
                 let message = "\"in\" and \"not_in\" look in a list of literals, and this value \
                                is no list.";
-                return Err(findings.add(at.clone(), message.to_owned()));
+                return Err(findings.add(at.clone(), Rule::WrongForm, message.to_owned()));
             };
             let literals = items
                 .iter()
@@ -310,7 +322,10 @@ fn beside(
         Against::Pattern => {
             let text = findings.text(at, value)?;
             Pattern::new(text, predicate_bounds())
-                .map_err(|refusal| findings.add(at.clone(), predicate_refused(&refusal)))
+                .map_err(|refusal| {
+                    let (rule, message) = predicate_refused(&refusal);
+                    findings.add(at.clone(), rule, message)
+                })
                 .map(Test::Matches)
         }
         Against::Nothing(test) => Ok(test()),
@@ -339,9 +354,14 @@ fn predicate_bounds() -> Bounds {
     }
 }
 
-/// Returns the sentence of a predicate's or a pattern's `refusal`.
-fn predicate_refused(refusal: &Refusal) -> String {
-    match refusal {
+/// Returns the rule and the sentence of a predicate's or a pattern's `refusal`: past a bound, or
+/// not read.
+fn predicate_refused(refusal: &Refusal) -> (Rule, String) {
+    let rule = match refusal {
+        Refusal::Deep | Refusal::Long { characters: _ } | Refusal::Large => Rule::OutOfBounds,
+        Refusal::Unread => Rule::NotParsed,
+    };
+    let message = match refusal {
         Refusal::Deep => format!(
             "A predicate is {MOST_PREDICATE_DEPTH} levels deep at most, counted through the \
              predicates that it joins, and this one is deeper."
@@ -357,5 +377,6 @@ fn predicate_refused(refusal: &Refusal) -> String {
             grouped(MOST_PATTERN_BUILT)
         ),
         Refusal::Unread => "The regex crate reads no pattern in this text.".to_owned(),
-    }
+    };
+    (rule, message)
 }

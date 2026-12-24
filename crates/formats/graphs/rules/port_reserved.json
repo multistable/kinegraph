@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": [{\"id\": \"start\", \"kind\": \"on_start@1\"}, {\"id\": \"route\", \"kind\": \"switch@1\", \"with\": {\"cases\": [{\"port\": \"error\", \"when\": {\"$expr\": \"true\"}}]}}], \"edges\": [{\"from\": \"start\", \"to\": \"route\"}]}"
+  },
+  "found": [
+    {
+      "rule": "port_reserved",
+      "of": "document",
+      "at": "/nodes/1/with/cases/0/port"
+    }
+  ]
+}

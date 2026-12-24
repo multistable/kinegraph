@@ -1,0 +1,12 @@
+{
+  "given": {
+    "document": "{\"kinegraph\": 1, \"name\": \"example\", \"nodes\": {}}"
+  },
+  "found": [
+    {
+      "rule": "wrong_form",
+      "of": "document",
+      "at": "/nodes"
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 
 use check::{Graph, LockFile, Parsed, check, check_lock_file, parse};
 use deployments::{NotItsDocument, Revision};
+use graphs::Finding;
 use pointer::Pointer;
 use rehearsals::Unfit;
 
@@ -25,9 +26,9 @@ pub(super) fn checked(beside: Beside<'_>) -> Result<Result<Revision, NotItsDocum
     let Some(document) = beside.document else {
         return Err(Unfit::DocumentUnreadable { at });
     };
-    let refused = |findings: Vec<check::Finding>| Unfit::DocumentRefused {
+    let refused = |findings: Vec<Finding>| Unfit::DocumentRefused {
         at: at.clone(),
-        findings: findings.into_iter().map(Into::into).collect(),
+        findings,
     };
     match (parse(document, None), lock_file(beside.lock_file)) {
         (Ok(parsed), Ok(lock_file)) => check(&parsed, &lock_file)
@@ -42,7 +43,7 @@ pub(super) fn checked(beside: Beside<'_>) -> Result<Result<Revision, NotItsDocum
 }
 
 /// Returns the lock file that `text` holds, checked, or the empty one where there is no text; or the check's findings of it.
-fn lock_file(text: Option<&str>) -> Result<LockFile, Vec<check::Finding>> {
+fn lock_file(text: Option<&str>) -> Result<LockFile, Vec<Finding>> {
     text.map_or_else(
         || Ok(LockFile::empty()),
         |text| parse(text, None).and_then(|parsed: Parsed| check_lock_file(&parsed)),

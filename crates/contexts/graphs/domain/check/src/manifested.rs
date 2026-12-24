@@ -20,7 +20,7 @@
 
 use std::collections::BTreeMap;
 
-use graphs::{ErrorType, Name};
+use graphs::{ErrorType, Name, Rule};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 use validator::{Unmet, Validator};
@@ -58,7 +58,7 @@ pub(crate) fn judge(
             let message = format!(
                 "This build does not check {quoted}, which the manifest of {written} states."
             );
-            findings.add(at.key("kind"), message);
+            findings.add(at.key("kind"), Rule::NotChecked, message);
         }
     }
     if let Some(retry) = object.get("retry") {
@@ -66,7 +66,8 @@ pub(crate) fn judge(
         let retry = attempts::retry(findings, &at, retry);
         if retry.is_some_and(|retry| retry.contains_key("non_retryable_error_types")) {
             let message = "This build does not check \"non_retryable_error_types\".";
-            findings.add(at.key("non_retryable_error_types"), message.to_owned());
+            let place = at.key("non_retryable_error_types");
+            findings.add(place, Rule::NotChecked, message.to_owned());
         }
     }
     if let Some(timeout) = object.get("timeout_seconds") {
@@ -74,7 +75,7 @@ pub(crate) fn judge(
     }
     if object.contains_key("connection") {
         let message = "This build does not check \"connection\".";
-        findings.add(at.key("connection"), message.to_owned());
+        findings.add(at.key("connection"), Rule::NotChecked, message.to_owned());
     }
     let configuration = stated.get("config").and_then(|config| {
         let empty = Value::Object(Map::new());
@@ -164,7 +165,7 @@ fn held(
             };
             for unmet in validator.unmet(value) {
                 let (place, message) = unfit(at, &unmet, HeldTo::Config);
-                findings.add(place, message);
+                findings.add(place, Rule::DoesNotPass, message);
             }
         }
         Formed::Expression(_) => {}
@@ -252,8 +253,8 @@ pub(crate) fn stated_schema(
     let mut holds_none = true;
     schemas::positions(schema, at, &mut |position, at| {
         for keyword in position.keys() {
-            if let Some(message) = unstated(keyword) {
-                findings.add(at.key(keyword), message);
+            if let Some((rule, message)) = unstated(keyword) {
+                findings.add(at.key(keyword), rule, message);
                 holds_none = false;
             }
         }
@@ -294,21 +295,31 @@ pub(crate) fn stated_main(
 /// a port, where it may not stand: a reference, a base or an anchor, which would be resolved
 /// against the port's whole schema; `$schema`, since the draft of such a schema is not the
 /// schema's to name; and `x-stated-by`, which marks a position of a manifest's port. None where
-/// it may.
-fn unstated(keyword: &str) -> Option<String> {
+/// it may. Its rule is that this build does not check the keyword, or, of `x-stated-by`, that the
+/// schema does not take it.
+fn unstated(keyword: &str) -> Option<(Rule, String)> {
     let quoted = Value::from(keyword);
     match keyword {
-        "$ref" | "$dynamicRef" | "$id" | "$anchor" | "$dynamicAnchor" => Some(format!(
-            "This build does not check {quoted} in a schema that a node states for a position of \
-             a port, since it would be resolved against the port's whole schema."
+        "$ref" | "$dynamicRef" | "$id" | "$anchor" | "$dynamicAnchor" => Some((
+            Rule::NotChecked,
+            format!(
+                "This build does not check {quoted} in a schema that a node states for a position \
+                 of a port, since it would be resolved against the port's whole schema."
+            ),
         )),
-        "$schema" => Some(format!(
-            "This build does not check {quoted} in a schema that a node states for a position of \
-             a port, since the draft of such a schema is not the schema's to name."
+        "$schema" => Some((
+            Rule::NotChecked,
+            format!(
+                "This build does not check {quoted} in a schema that a node states for a position \
+                 of a port, since the draft of such a schema is not the schema's to name."
+            ),
         )),
-        "x-stated-by" => Some(format!(
-            "{quoted} marks a position of a manifest's port that each node states, and this schema \
-             is a node's, where it marks none."
+        "x-stated-by" => Some((
+            Rule::FieldNotTaken,
+            format!(
+                "{quoted} marks a position of a manifest's port that each node states, and this \
+                 schema is a node's, where it marks none."
+            ),
         )),
         _ => None,
     }

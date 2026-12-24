@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The first stage, `given`: what a deployment is given, judged before any document is checked (deployments §3, §8).
 
-use check::check_manifest;
-use graphs::{Finding, KindAndVersion};
+use check::{check_manifest, parse};
+use graphs::KindAndVersion;
 use kinegraph_deployments::Given;
 use releases::{GivenReason, Refusal};
 use serde_json::{Value, json};
 
-use super::{astray, at_given, by_digest, given, judged, kept, one, parsed, undescribed};
-use crate::{document, effect, naming, pay, paying};
+use super::{at_given, by_digest, given, judged, leading_nowhere, one, parsed, undescribed};
+use crate::{document, effect, kept_written, naming, pay, paying};
 
 /// Each name that two of the workflows stated have is `name_twice`, once, by the names; a name is a document's, where it can be read, or the one stated with a digest.
 ///
@@ -18,8 +18,8 @@ use crate::{document, effect, naming, pay, paying};
 /// - it is refused at `given` with `name_twice` of `audit`, of `orders` and then of `refunds`, and nothing else.
 #[test]
 fn two_workflows_of_one_name_are_name_twice() {
-    let orders = kept(&document("orders", &json!(1)), &[]);
-    let audit = kept(&document("audit", &json!(2)), &[]);
+    let orders = kept_written(&document("orders", &json!(1)), &[], Value::to_string);
+    let audit = kept_written(&document("audit", &json!(2)), &[], Value::to_string);
     let mut nameless = document("refunds", &json!(1));
     nameless["name"] = json!("Refunds");
     let mut stated = given(
@@ -68,7 +68,7 @@ fn two_workflows_of_one_name_are_name_twice() {
 /// - it is refused at `given` with `digest_unknown` of `audit`, `orders` and `refunds`, in that order.
 #[test]
 fn a_digest_that_names_no_kept_revision_of_its_workflow_is_digest_unknown() {
-    let orders = kept(&document("orders", &json!(1)), &[]);
+    let orders = kept_written(&document("orders", &json!(1)), &[], Value::to_string);
     let nothing = format!("sha256:{}", "0".repeat(64));
     let stated = Given {
         stated: vec![
@@ -104,9 +104,10 @@ fn a_digest_that_names_no_kept_revision_of_its_workflow_is_digest_unknown() {
 #[test]
 fn an_unasked_manifest_is_manifest_unasked_once_for_its_kind_and_not_judged_again() {
     let ship = effect("shop.ship", "1", "Ship an order.");
-    let orders = kept(
+    let orders = kept_written(
         &naming("orders", &json!(1), &[("shop.ship", "1")]),
         std::slice::from_ref(&ship),
+        Value::to_string,
     );
     let own = effect("transform", "1", "Give a value.");
     let mut stated = given(
@@ -145,7 +146,7 @@ fn an_unasked_manifest_is_manifest_unasked_once_for_its_kind_and_not_judged_agai
             .map(|finding| GivenReason::ManifestRefused {
                 workflows: Vec::new(),
                 kind: Some(KindAndVersion("shop.pay@1".to_owned())),
-                finding: Finding::from(finding),
+                finding,
             }),
     );
     assert!(reasons.len() > 3);
@@ -178,7 +179,7 @@ fn each_finding_of_a_refused_manifest_is_manifest_refused() {
             .map(|finding| GivenReason::ManifestRefused {
                 workflows: Vec::new(),
                 kind: found.kind.clone(),
-                finding: Finding::from(finding),
+                finding,
             })
             .collect::<Vec<_>>()
     };
@@ -268,7 +269,7 @@ fn a_kind_named_only_in_a_field_marked_node_kinds_is_manifest_unasked_in_this_bu
                 .map(|finding| GivenReason::ManifestRefused {
                     workflows: Vec::new(),
                     kind: found.kind.clone(),
-                    finding: Finding::from(finding),
+                    finding,
                 }),
         );
     }
@@ -284,7 +285,7 @@ fn a_kind_named_only_in_a_field_marked_node_kinds_is_manifest_unasked_in_this_bu
 #[test]
 fn a_stage_that_finds_a_reason_is_the_last_and_its_reasons_stand_in_the_page_s_order() {
     let mut stated = given(
-        &[astray("refunds"), paying("refunds", &json!(1))],
+        &[leading_nowhere("refunds"), paying("refunds", &json!(1))],
         &[undescribed(), effect("shop.ship", "1", "Ship an order.")],
     );
     stated.stated.push(by_digest("orders", "sha256:abc"));
@@ -315,4 +316,39 @@ fn a_stage_that_finds_a_reason_is_the_last_and_its_reasons_stand_in_the_page_s_o
     expected.extend(vec!["manifest_refused"; names.len().saturating_sub(3)]);
     assert!(names.len() > 3);
     assert_eq!(names, expected);
+}
+
+/// A deployment's finding of a manifest has no file, line or column, though the check read the manifest as a file's text (types §3, deployments §2).
+///
+/// Scenario: a document names `shop.pay@1`, and the manifest given of it has no description and is parsed as the text of the file `kinds/pay.json`.
+///
+/// Expected behavior:
+/// - the check of that text alone gives each finding a place in the file;
+/// - the deployment is refused at `given` with `manifest_refused` for each finding of the manifest, with `shop.pay@1`, each with its `at` and its message and no place in a file.
+#[test]
+fn a_deployment_s_finding_of_a_manifest_has_no_place_in_a_file() {
+    let as_a_file = parse(&undescribed().to_string(), Some("kinds/pay.json")).unwrap();
+    let mut stated = given(&[paying("refunds", &json!(1))], &[]);
+    stated.manifests.push(as_a_file.clone());
+
+    let refused = judged(&stated, &[]);
+
+    let placed = check_manifest(&as_a_file).unwrap_err();
+    assert!(
+        placed
+            .findings
+            .iter()
+            .all(|finding| finding.location.is_some())
+    );
+    let reasons = (check_manifest(&parsed(&undescribed()))
+        .unwrap_err()
+        .findings)
+        .into_iter()
+        .map(|finding| GivenReason::ManifestRefused {
+            workflows: Vec::new(),
+            kind: Some(KindAndVersion("shop.pay@1".to_owned())),
+            finding,
+        })
+        .collect();
+    assert_eq!(refused, at_given(reasons));
 }
