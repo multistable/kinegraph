@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a worker refuses to start with, how often it beats and asks again, where it finds its jobs' secrets, and how it reads a job that is not in form; the twins of the Python package's `test_worker.py` that a worker serves.
+//! What a worker refuses to start with, how often it beats and asks again, which arguments ask it for its manifests, where it finds its jobs' secrets, and how it reads a job that is not in form; the twins of the Python package's `test_worker.py` that a worker serves.
 //!
-//! What a program gives where it is asked for its manifests, which a process of its own shows, is in `tests/sdk/worker.rs`; the lock file itself in `tests/sdk/lock_files.rs`. Python's test of a field of `take` with no bounds has no twin: the bounds here are their types', `runs::MaxJobs` and `runs::WaitSeconds`, which that crate's tests hold to `Take`'s schema.
+//! What a program gives where it is asked for its manifests, which a process of its own shows, is in `tests/sdk/worker.rs`; the lock file itself in `tests/sdk/lock_files.rs`. Python's test of a field of `take` with no bounds has no twin: the bounds here are their types', `runs::MaxJobs` and `runs::WaitSeconds`, which `a_count_of_jobs_is_read_from_1_to_100_and_no_other` and `a_wait_is_read_from_0_to_60_seconds_and_no_more` of the runs crate's tests hold to `Take`'s schema.
 
 use std::ffi::OsString;
 use std::future::pending;
