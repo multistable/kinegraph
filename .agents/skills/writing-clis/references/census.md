@@ -4,7 +4,7 @@ The census is the test that runs every leaf of the tree and provokes every reaso
 
 Before review, walk the leaf, and the tree where an item reads it, through each of these by hand, as a reader holds them:
 
-1. **Parity** (command line §14's row): find the leaf's call on the API page and, for a leaf that makes one call, each of the call's members among its arguments, positional or options, and each of its options among the call's members, but for the seven that §8 gives every leaf (`--server`, `--space`, `--out`, `--human`, `--help`, `--verbose` and `--yes`); and find each call and route of the page among the leaves or on §14's list of calls that no leaf gives.
+1. **Parity** (command line §14's row): find the leaf's call on the API page and, for a leaf that makes one call, each of the call's members among its arguments, positional or options, and each of its options among the call's members, but for the seven that §8 lets a leaf take beside them (`--server`, `--space`, `--out`, `--human`, `--help`, `--verbose` and `--yes`); and find each call and route of the page among the leaves or on §14's list of calls that no leaf gives.
 2. **Next actions after success** (command line §14's row): run the leaf to a result that names a run or a deployment, and read its next actions.
 3. **Next actions run** (command line §14's row): run each next action as it is written.
 4. **Lists are bounded** (command line §14's row): read the leaf against it.
