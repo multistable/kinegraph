@@ -184,6 +184,28 @@ exit "$code"
 """
 
 
+PATH = os.environ.get("PATH", "")
+
+
+def checked_by_command(root: Path, read: bytes | None, code: int, path: str) -> tuple[int, str]:
+    """How `package.py pypi-action check` ends, and what it says on standard error, with
+    `path` as the `PATH`, the skopeo planted in `root` having written `read`, or nothing
+    where it is none, and ended with `code`."""
+    (root / "manifest").unlink(missing_ok=True)
+    if read is not None:
+        (root / "manifest").write_bytes(read)
+    (root / "code").write_text(str(code), encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-I", str(ROOT / "packaging" / "package.py"), "pypi-action", "check"],
+        cwd=root,
+        env={**os.environ, "PATH": path},
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    return ran.returncode, ran.stderr
+
+
 def pypi_action_cases(release: Release) -> Cases:
     """The cases of `pypi-action check`, with a planted `skopeo`: the command as the release
     runs it, which holds the real digest, so each of its runs is a refusal; and the image
@@ -198,33 +220,11 @@ def pypi_action_cases(release: Release) -> Cases:
         skopeo = root / "skopeo"
         skopeo.write_text(PLANTED_SKOPEO, encoding="utf-8")
         skopeo.chmod(0o755)
-        environment = {**os.environ, "PATH": f"{root}{os.pathsep}{os.environ.get('PATH', '')}"}
 
-        def checked(
-            read: bytes | None, *, code: int = 0, path: str = environment["PATH"]
-        ) -> tuple[int, str]:
-            """How `package.py pypi-action check` ends, and what it says on standard error,
-            skopeo having written `read`, or nothing where it is none, and ended with
-            `code`, with `path` as the `PATH`."""
-            (root / "manifest").unlink(missing_ok=True)
-            if read is not None:
-                (root / "manifest").write_bytes(read)
-            (root / "code").write_text(str(code), encoding="utf-8")
-            ran = subprocess.run(
-                [
-                    sys.executable,
-                    "-I",
-                    str(ROOT / "packaging" / "package.py"),
-                    "pypi-action",
-                    "check",
-                ],
-                cwd=root,
-                env={**environment, "PATH": path},
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-            return ran.returncode, ran.stderr
+        def checked(read: bytes | None, *, code: int = 0, path: str = "") -> tuple[int, str]:
+            """`checked_by_command` in this folder, the planted skopeo first on the `PATH`
+            unless `path` is given."""
+            return checked_by_command(root, read, code, path or f"{root}{os.pathsep}{PATH}")
 
         (root / "manifest").write_bytes(manifest)
         (root / "code").write_text("0", encoding="utf-8")

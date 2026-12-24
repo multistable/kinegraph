@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 from producer.bills import (
@@ -28,7 +29,12 @@ Cases = list[tuple[str, bool]]
 
 def bills_cases(release: Release) -> Cases:
     """Every case of the bills and of the notices."""
-    return cover_cases() + notices_written_cases(release) + boms_cover_cases(release)
+    return (
+        cover_cases()
+        + notices_written_cases(release)
+        + tree_cases(release)
+        + boms_cover_cases(release)
+    )
 
 
 def cover_cases() -> Cases:
@@ -117,20 +123,55 @@ LINKED = (
 )
 
 
-def notices_written_cases(release: Release) -> Cases:
-    """The cases of `notices`, each with a planted `cargo` and what is linked stubbed: the
-    last platform alone links `memchr`, and the first alone `itoa`, so that the notices are
-    held to the crates of any platform, and not of one platform or of every one."""
+def stubbed_links(release: Release) -> Callable[[str], set[str]]:
+    """What the program links on a target, as the notices' cases stub it: `serde` on every
+    platform, `memchr` on the last alone and `itoa` on the first alone."""
     first, last = release.platforms[0]["target"], release.platforms[-1]["target"]
 
     def links(target: str) -> set[str]:
         """What the program links on `target`, as the stub has it."""
-        return (
-            {"serde 1.0.0"}
-            | ({"memchr 2.7.0"} if target == last else set())
-            | ({"itoa 1.0.0"} if target == first else set())
-        )
+        linked = {"serde 1.0.0"}
+        if target == last:
+            linked.add("memchr 2.7.0")
+        if target == first:
+            linked.add("itoa 1.0.0")
+        return linked
 
+    return links
+
+
+def tree_cases(release: Release) -> Cases:
+    """The case of a `cargo tree` that fails, run in a process of its own with a planted
+    `cargo`, so that what it writes to standard error can be read."""
+    last = release.platforms[-1]["target"]
+    with tempfile.TemporaryDirectory() as folder:
+        cargo = Path(folder) / "cargo"
+        cargo.write_text(PLANTED_CARGO, encoding="utf-8")
+        cargo.chmod(0o755)
+        (Path(folder) / "code").write_text("0", encoding="utf-8")
+        tree = subprocess.run(
+            [sys.executable, "-I", "-c", LINKED, str(ROOT / "packaging"), last, str(cargo)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    ended = f"`cargo tree` of what the program links on {last} ended with 2"
+    return [
+        (
+            "a `cargo tree` that fails is refused, with how it ended, under its own lines",
+            tree.returncode == 1
+            and ended in tree.stderr
+            and "planted: no tree" in tree.stderr
+            and tree.stderr.index("planted: no tree") < tree.stderr.index(ended),
+        )
+    ]
+
+
+def notices_written_cases(release: Release) -> Cases:
+    """The cases of `notices`, each with a planted `cargo` and what is linked stubbed: the
+    last platform alone links `memchr`, and the first alone `itoa`, so that the notices are
+    held to the crates of any platform, and not of one platform or of every one."""
+    links = stubbed_links(release)
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         cargo = root / "cargo"
@@ -154,21 +195,6 @@ def notices_written_cases(release: Release) -> Cases:
         held = not written("- serde 1.0.0\n- memchr 2.7.0\n- itoa 1.0.0\n")
         made = out.read_bytes() if out.is_file() else b""
         asked = (root / "asked").read_text(encoding="utf-8")
-        tree = subprocess.run(
-            [
-                sys.executable,
-                "-I",
-                "-c",
-                LINKED,
-                str(ROOT / "packaging"),
-                last,
-                str(cargo),
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        ended = f"`cargo tree` of what the program links on {last} ended with 2"
         page.write_text("# The page\n- memchr 2.7.0\n", encoding="utf-8")
         return [
             (
@@ -193,13 +219,6 @@ def notices_written_cases(release: Release) -> Cases:
             (
                 "a cargo-about that ends with 0 and writes nothing is refused for itself",
                 written(None, words="ended with 0 and wrote no"),
-            ),
-            (
-                "a `cargo tree` that fails is refused, with how it ended, under its own lines",
-                tree.returncode == 1
-                and ended in tree.stderr
-                and "planted: no tree" in tree.stderr
-                and tree.stderr.index("planted: no tree") < tree.stderr.index(ended),
             ),
             (
                 "notices that leave a linked crate out are refused",
