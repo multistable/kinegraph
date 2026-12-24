@@ -73,6 +73,14 @@ pub struct PartText {
     pub text: String,
 }
 
+impl PartText {
+    /// Returns where the part stands among a record's parts (record §7) in the order in which a store gives them: by its kind, then its place, then its name, each compared byte by byte, as a `str` compares.
+    #[must_use]
+    pub fn order(&self) -> (&str, &str, &str) {
+        (self.kind.as_str(), &self.place, &self.name)
+    }
+}
+
 /// What a runner sends of its record at one write (record §1).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordWrite {

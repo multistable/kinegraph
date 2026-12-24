@@ -109,6 +109,56 @@ fn a_part_s_place_keeps_a_node_s_firings_together_and_tokens_in_their_order() {
     );
 }
 
+/// A part's order is its kind, then its place, then its name, each compared byte by byte: a store gives a record's parts in that order.
+///
+/// Scenario: parts are made by hand: a token at place 1 named `t10` and one at place 0 named `t9`; two parts of a kind that no build names, at one place, named `b` and `a`; a firing of `é` and one of `z`; and the run's own part. They are sorted by their order.
+///
+/// Expected behavior:
+/// - a part's order is its kind's name, its place and its name;
+/// - they stand as the firing of `z`, then of `é`, whose first byte is the greater; then `a` and `b`, told apart by their names alone; then the run's part; then `t9`, at place 0, before `t10`, though `t10`'s name is the lesser.
+#[test]
+fn a_part_s_order_is_its_kind_then_its_place_then_its_name() {
+    let part = |kind: PartKind, place: &str, name: &str| PartText {
+        kind,
+        name: name.to_owned(),
+        place: place.to_owned(),
+        changed: NonZeroU64::MIN,
+        text: "{}".to_owned(),
+    };
+    let token =
+        |position: u64, name: &str| part(PartKind::TOKENS, &format!("{position:020}"), name);
+    let made_up = |name: &str| part(PartKind::new("made_up".to_owned()), "", name);
+    let firing = |node: &str| {
+        part(
+            PartKind::FIRINGS,
+            &format!("{node} []"),
+            &format!("{node} []"),
+        )
+    };
+    let mut parts = [
+        token(1, "t10"),
+        token(0, "t9"),
+        made_up("b"),
+        made_up("a"),
+        firing("é"),
+        firing("z"),
+        part(PartKind::RUN, "", ""),
+    ];
+    parts.sort_by(|one, other| one.order().cmp(&other.order()));
+
+    assert_eq!(
+        token(1, "t10").order(),
+        ("tokens", "00000000000000000001", "t10")
+    );
+    assert_eq!(
+        parts
+            .iter()
+            .map(|part| part.name.as_str())
+            .collect::<Vec<_>>(),
+        ["z []", "é []", "a", "b", "", "t9", "t10"]
+    );
+}
+
 /// A write holds the record's number and each part changed after the last write that its runner knows was made, and says whether the record shows the run ended.
 ///
 /// Scenario: writes are made of a running run's record, whose run changed at 3 and whose firings and token at 2: with no write known, after 2 and after 3. Then of the records of a pending run, and of a completed, a failed and a cancelled one.
