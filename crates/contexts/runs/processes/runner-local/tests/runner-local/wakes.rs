@@ -92,12 +92,13 @@ fn a_held_take_is_answered_once_a_step_opens_an_attempt_of_its_kinds() {
     });
 }
 
-/// A held `read` of a run is answered once the task keeps a write of its record past the number that it holds: a hand-out's.
+/// A held `read` of a run is answered once the task keeps a write of its record past the number that it holds: a hand-out's, and a step's.
 ///
-/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt; a `read` of its record after its number, held for a minute, is asked; then a worker takes the attempt.
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt; a `read` of its record after its number, held for a minute, is asked; then a worker takes the attempt; a second `read`, after the number that the first was answered with, is asked; then the worker settles the attempt with its success.
 ///
 /// Expected behavior:
-/// - the `read` is held until the hand-out, and is then answered with the record at the next number, with the clock where it stood.
+/// - the first `read` is held until the hand-out, and is then answered with the record at the next number;
+/// - the second is held until the step that takes the settlement, and is then answered with the record at the number after that, with the clock where it stood.
 #[test]
 fn a_held_read_is_answered_once_a_write_of_its_run_is_kept() {
     let server = Server::new();
@@ -118,10 +119,27 @@ fn a_held_read_is_answered_once_a_write_of_its_run_is_kept() {
             &body
         ));
         assert!(at_once(held.as_mut()).is_none());
-        assert_eq!(handed(&runner).await.len(), 1);
+        let jobs = handed(&runner).await;
+        assert_eq!(jobs.len(), 1);
         let text = at_once(held.as_mut()).unwrap().unwrap();
         let answered: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(answered["number"], json!(number + 1));
+        let body: Read =
+            serde_json::from_value(json!({"run": run, "after": number + 1, "wait_seconds": 60}))
+                .unwrap();
+        let mut held = pin!(read(
+            &*server.store,
+            &server.waiters,
+            &*server.clock,
+            &space,
+            &body
+        ));
+        assert!(at_once(held.as_mut()).is_none());
+        settle_each(&runner, &case("thin_big"), &jobs).await;
+        let _ = runner.idle().await.unwrap();
+        let text = at_once(held.as_mut()).unwrap().unwrap();
+        let answered: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(answered["number"], json!(number + 2));
         assert_eq!(server.now(), instant(AT));
     });
 }
