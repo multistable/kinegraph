@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Graphs' own names, which its published language writes: a workflow's name, a name in a document, a kind and its version, a kind's name, the name of a trigger's kind, an error type and a kind's version, each with the form that its page gives it. A document writes a connection's name too, which is access's (`access::ConnectionName`).
 //!
-//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A [`WorkflowName`] is made by [`WorkflowName::written`] alone, so whatever holds one holds a name that document §1 admits. A text whose form is yet to be judged is given to `written`, of a [`WorkflowName`], a [`Name`], a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
+//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A [`WorkflowName`] is made by [`WorkflowName::written`] alone, so whatever holds one holds a name that document §1 admits. A [`WorkflowName`] and a [`KindAndVersion`] are each read back through its `written`, so a text that it does not take is refused. A text whose form is yet to be judged is given to `written`, of a [`WorkflowName`], a [`Name`], a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
@@ -45,6 +46,14 @@ impl WorkflowName {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for WorkflowName {
+    /// Reads a workflow's name through [`WorkflowName::written`], so a text that it does not take is refused.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::written(&text).ok_or_else(|| D::Error::custom("not a workflow's name"))
     }
 }
 
@@ -89,6 +98,14 @@ pub struct KindAndVersion(
     ))]
     pub String,
 );
+
+impl<'de> Deserialize<'de> for KindAndVersion {
+    /// Reads a kind and its version through [`KindAndVersion::written`], so a text that it does not take is refused.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::written(&text).ok_or_else(|| D::Error::custom("not a kind and its version"))
+    }
+}
 
 /// A kind's name, as a document writes it before the `@` (manifest §1).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
