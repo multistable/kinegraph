@@ -71,7 +71,7 @@ pub enum Broken {
 
 /// Holds an adapter of both ports to each clause, in order, and returns why it does not pass at the first clause where it does not.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite starts twenty runs in `space` and one in `other`, of the thin workflow at an order of 500 cents, of two waits, and of its own document, and steps them, settles their attempts, fires their timers, reads which of their attempts are ready, and hands them out.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite starts twenty-one runs in `space` and one in `other`, of the thin workflow at an order of 500 cents, of two waits, and of its own document, and steps them, settles their attempts, fires their timers, reads which of their attempts are ready, and hands them out.
 ///
 /// # Errors
 ///

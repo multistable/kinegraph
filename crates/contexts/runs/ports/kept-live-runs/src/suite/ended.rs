@@ -36,8 +36,44 @@ pub(super) async fn ended<A: KeptRuns + KeptLiveRuns>(
     answers(adapter.step(space, &end).await, &Ok(()), clause)?;
     walk.took(last);
     after_the_end(adapter, &walk, (&end, &hand_out), made).await?;
+    unhanded_ended(adapter, space, made).await?;
     waits_ended(adapter, space, made).await
 }
+
+/// Holds a run of the thin workflow whose first attempt the engine settled with no hand-out, and which ended once its retry was handed out and settled, to [`Clause::Ended`]: after the end, a worker's settlement of that first attempt is unknown, since it was never handed out.
+async fn unhanded_ended<A: KeptRuns + KeptLiveRuns>(
+    adapter: &A,
+    space: &Space,
+    made: &Made,
+) -> Result<(), Broken> {
+    let clause = Clause::Ended;
+    let walk = Walk::start(&made.thin, space, "end-unhanded", made.at(11, 0));
+    let mut walk = built(walk, clause)?;
+    started(adapter, &walk, clause).await?;
+    stepped(adapter, &mut walk, clause).await?;
+    let first = built(walk.attempt("refund"), clause)?.key.clone();
+    let no_worker = ("refund", &made.no_worker);
+    settles(adapter, &mut walk, no_worker, made.at(11, 1), clause).await?;
+    stepped(adapter, &mut walk, clause).await?;
+    let ready = built(walk.attempt("refund"), clause)?.not_before;
+    let (hand_out, record) = built(walk.hand_out("refund", Some(&made.worker), ready), clause)?;
+    answers(adapter.hand_out(space, &hand_out).await, &Ok(()), clause)?;
+    walk.handed_out(record);
+    let refunded = ("refund", &made.refunded);
+    settles(adapter, &mut walk, refunded, ready.later_by(SECOND), clause).await?;
+    stepped(adapter, &mut walk, clause).await?;
+    let late = ready.later_by(SECOND).later_by(SECOND);
+    let given = adapter.record_settled(space, &walk.run, &first, &made.refunded, late);
+    answers(given.await, &Err(NotSettled::Unknown), clause)?;
+    same(
+        &live_of(adapter, &[&walk.run], clause).await?,
+        &Vec::new(),
+        clause,
+    )
+}
+
+/// One second.
+const SECOND: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Holds every call of the port after `walk`'s run ended, the step that ended it and a hand-out made before it among them, and a later write of `KeptRuns`, to [`Clause::Ended`].
 async fn after_the_end<A: KeptRuns + KeptLiveRuns>(

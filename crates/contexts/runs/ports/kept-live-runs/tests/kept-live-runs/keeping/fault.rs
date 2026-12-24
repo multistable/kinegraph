@@ -62,6 +62,8 @@ pub(crate) enum Fault {
     EndedBeforeUnknown,
     /// It answers a worker's settlement of an attempt that the run never had as ended, where the run has ended.
     EndedFirst,
+    /// It answers a worker's settlement of an attempt that was never handed out as ended, where the run has ended and it keeps the attempt's row.
+    EndedFirstOfKept,
     /// It reads a run's occurrences by its id alone, whatever its space.
     OneSpace,
     /// It gives the ready attempts of every space.

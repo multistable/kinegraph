@@ -282,7 +282,8 @@ impl Keeping {
         let row = run.attempts.get(key);
         let worker_s = matches!(settled, Settled::Given(_));
         let never_handed_out = row.is_none_or(|row| row.handed_out_at.is_none());
-        let ended_first = (self.has(Fault::EndedFirst) && run.ended)
+        let ended_first = (self.has(Fault::EndedFirst) && run.ended && row.is_none())
+            || (self.has(Fault::EndedFirstOfKept) && run.ended && row.is_some())
             || (self.has(Fault::EndedBeforeUnknown) && row.is_some_and(|row| row.ended));
         if worker_s && never_handed_out && !ended_first && !self.has(Fault::AnySettlement) {
             return Err(NotSettled::Unknown);
