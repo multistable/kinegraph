@@ -35,7 +35,7 @@ pub(crate) fn write(
 
 /// Keeps `start` in `space`, or answers the run that its key names, or [`NotRead`] where what the start reads cannot be read back as it was kept, or SQLite fails the start otherwise; a transaction that is not committed rolls back as it is dropped.
 ///
-/// The transaction takes the write lock at its start. The key is kept first, by one `INSERT … ON CONFLICT DO NOTHING`, which makes finding the run that the key names and keeping the start one step: of two starts with one key, the second finds the first's run. Its reference to the run is checked as the transaction commits: so a start whose key names a run is answered with it, though its own run's id be kept already, and one whose run's id alone is kept already is refused by `runs_records`' key, as SQLite's broken constraint, which is unavailable.
+/// The transaction takes the write lock at its start. The key is kept first, by one `INSERT … ON CONFLICT DO NOTHING`, which finds the run that the key names and keeps the start in one statement: of two starts with one key, the second finds the first's run. Its reference to the run is checked as the transaction commits: so a start whose key names a run is answered with it, though its own run's id be kept already, and one whose run's id alone is kept already is refused by `runs_records`' key, as SQLite's broken constraint, which is unavailable.
 fn kept(connection: &mut Connection, space: &Space, start: &KeptStart) -> Result<Keep, NotRead> {
     let writing = sqlite::write(connection).map_err(|error| failed(&error))?;
     if let Some(key) = &start.key {

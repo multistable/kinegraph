@@ -35,7 +35,7 @@ fn an_adapter_that_keeps_to_the_port_passes_both_suites() {
 
 /// An adapter with a fault breaks the clause that the fault is against, and none before it.
 ///
-/// Scenario: the suite is run over an empty adapter for each fault: it answers a live run never started; leaves the start's `started` out; gives the live runs of a space, or the timers of one instant, in the order down; drops a step's attempts; numbers occurrences by their kinds, or with one counter for a space; keeps a timer that fired; takes any occurrence recorded, or one never recorded; refuses a write from below its record alone; keeps a moved step's taking and writes, or its writes alone; answers a moved step as made; records a second settlement; records a worker's settlement with no hand-out; answers it as ended once the attempt has ended; orders ready attempts by key, gives no next instant, gives them early, past the count, of any kind, or ended with no hand-out, or gives the next ready instant among the waiting attempts of runs that ended too; ignores a hand-out's record; hands out an attempt that ended; keeps the record of a hand-out refused as of an attempt that does not wait; marks an attempt handed out from a record above its own, and then refuses it as moved; gives a handed-out attempt as ready; hands out from a record above its own; drops attempts' keys at a run's end; leaves an ended run unmarked; answers the engine's settlement of an attempt never had after the end as unknown; answers a worker's settlement of one never had after the end as ended, or of one kept and never handed out; reads occurrences by a run's id alone; gives the ready attempts, or the next ready instant, of every space; finds an attempt by its key in any space; or records a settlement for a run of that id in any space.
+/// Scenario: the suite is run over an empty adapter for each fault: it answers a live run never started; leaves the start's `started` out; gives the live runs of a space, or the timers of one instant, in the order down; drops a step's attempts; numbers occurrences by their kinds, or with one counter for a space; keeps a timer that fired; takes any occurrence recorded, or one never recorded; refuses a write from below its record alone; keeps the taking and writes of a step made from another record, or its writes alone; answers such a step as made; records a second settlement; records a worker's settlement with no hand-out; answers it as ended once the attempt has ended; orders ready attempts by key, gives no next instant, gives them early, past the count, of any kind, or ended with no hand-out, or gives the next ready instant among the waiting attempts of runs that ended too; ignores a hand-out's record; hands out an attempt that ended; keeps the record of a hand-out refused as of an attempt that does not wait; marks an attempt handed out from a record above its own, and then refuses it as made from another record; gives a handed-out attempt as ready; hands out from a record above its own; drops attempts' keys at a run's end; leaves an ended run unmarked; answers the engine's settlement of an attempt never had after the end as unknown; answers a worker's settlement of one never had after the end as ended, or of one kept and never handed out; reads occurrences by a run's id alone; gives the ready attempts, or the next ready instant, of every space; finds an attempt by its key in any space; or records a settlement for a run of that id in any space.
 ///
 /// Expected behavior:
 /// - each breaks, by its answer, the clause named beside it below.
@@ -53,10 +53,10 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
         (Fault::TimerKept, Clause::FiredOnce),
         (Fault::AnyNumber, Clause::NotNext),
         (Fault::Unrecorded, Clause::NotNext),
-        (Fault::BelowOnly, Clause::Moved),
-        (Fault::MovedButKept, Clause::Moved),
-        (Fault::AsMade, Clause::Moved),
-        (Fault::MovedWritesKept, Clause::Moved),
+        (Fault::BelowOnly, Clause::OtherRecord),
+        (Fault::OtherRecordButKept, Clause::OtherRecord),
+        (Fault::AsMade, Clause::OtherRecord),
+        (Fault::OtherRecordWritesKept, Clause::OtherRecord),
         (Fault::SettledTwice, Clause::SettledOnce),
         (Fault::AnySettlement, Clause::NeverHandedOut),
         (Fault::EndedBeforeUnknown, Clause::NeverHandedOut),
@@ -70,7 +70,7 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
         (Fault::FromIgnored, Clause::HandOut),
         (Fault::MarkIgnored, Clause::HandOut),
         (Fault::HandOutButKept, Clause::HandOut),
-        (Fault::MovedButMarked, Clause::HandOut),
+        (Fault::OtherRecordButMarked, Clause::HandOut),
         (Fault::HandedOutReady, Clause::HandOut),
         (Fault::AboveHandedOut, Clause::HandOut),
         (Fault::KeyDropped, Clause::Ready),

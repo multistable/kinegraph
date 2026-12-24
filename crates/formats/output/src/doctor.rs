@@ -73,6 +73,16 @@ impl CheckId {
         }
     }
 
+    /// Returns the index of the case of [`Found`] that the check's row names keys for, in the order in which `Found` states its cases; none for a check whose row names no keys.
+    const fn found_case(self) -> Option<usize> {
+        match self {
+            Self::Build => Some(0),
+            Self::Credential => Some(1),
+            Self::Space => Some(2),
+            Self::Settings | Self::Server | Self::Store => None,
+        }
+    }
+
     /// Returns whether what the check finds is of the kind that `found` is: none of them for a check whose row gives no keys.
     const fn finds(self, found: &Found) -> bool {
         match (self, found) {
@@ -104,10 +114,10 @@ impl CheckId {
     }
 }
 
-/// What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds.
+/// What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, one of a row that names none holds no `found`, and one whose `id` no row of this build names holds any object.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
-#[schemars(rename = "DoctorFound")]
+#[schemars(rename = "DoctorFound", transform = found_later)]
 pub enum Found {
     /// Of `build`: the two versions.
     Build {
@@ -189,13 +199,36 @@ pub enum NotRun {
 
 /// One thing that `doctor` looks at, and how it came out. It is published as `DoctorCheck`, since the line's schema publishes another `Check`, one of what a server verifies of a credential.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-#[schemars(rename = "DoctorCheck")]
+#[schemars(rename = "DoctorCheck", transform = found_by_id)]
 pub struct Check {
     /// Which check.
     id: CheckId,
     /// How it came out.
     #[serde(flatten)]
     outcome: CheckOutcome,
+}
+
+/// Adds to what a check found the case of a check that a later build adds, which holds any object.
+fn found_later(schema: &mut Schema) {
+    if let Some(Value::Array(cases)) = schema.get_mut("anyOf") {
+        cases.push(json!({
+            "type": "object",
+            "title": "DoctorFoundLater",
+            "description": "Of a case that a later build adds: what a check that no row of this build names read, under the keys that its row gives (command line §8).",
+        }));
+    }
+}
+
+/// Ties a check's `found` to its `id`, for each check of the table: the case of its row where its row names keys, and no `found` where it names none.
+fn found_by_id(schema: &mut Schema) {
+    let tied = CheckId::ALL.map(|id| {
+        let then = id.found_case().map_or_else(
+            || json!({"not": {"required": ["found"]}}),
+            |case| json!({"properties": {"found": {"$ref": format!("#/$defs/DoctorFound/anyOf/{case}")}}}),
+        );
+        json!({"if": {"properties": {"id": {"const": id.name()}}, "required": ["id"]}, "then": then})
+    });
+    schema.insert("allOf".to_owned(), json!(tied));
 }
 
 /// Why a check, or the list of them, is not made.

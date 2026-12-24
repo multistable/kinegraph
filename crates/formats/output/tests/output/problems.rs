@@ -5,7 +5,7 @@ use std::num::NonZeroU8;
 
 use access::{Check, Permission, Role};
 use found::Found;
-use graphs::WorkflowName;
+use graphs::{Unspoken, WorkflowName};
 use kinegraph_output::{
     CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, MalformedFound, Problem, Reason,
     Refusal, SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails,
@@ -66,9 +66,7 @@ fn refusal(reason: Reason) -> Option<Refusal> {
             expected: "an integer from 1 to 100".to_owned(),
             found: MalformedFound::Kind(Found::String),
         }),
-        Reason::VersionUnspoken => {
-            Refusal::VersionUnspoken(VersionUnspokenDetails { speaks: vec![1] })
-        }
+        Reason::VersionUnspoken => Refusal::VersionUnspoken(VersionUnspokenDetails::from(Unspoken)),
         Reason::RunLive => Refusal::RunLive,
         Reason::NotOpen => Refusal::NotOpen,
         Reason::MethodNotAllowed => Refusal::MethodNotAllowed,
@@ -120,6 +118,19 @@ fn a_problem_is_made_of_every_reason_but_one() {
     }
 
     assert_eq!(none, NOT_YET);
+}
+
+/// The details of `version_unspoken` list the versions that this build speaks: 1 alone.
+///
+/// Scenario: the problem of `version_unspoken` is written as JSON.
+///
+/// Expected behavior:
+/// - its details are `{"speaks": [1]}`.
+#[test]
+fn an_unspoken_version_s_details_list_the_one_spoken() {
+    let problem = written(Reason::VersionUnspoken).unwrap();
+
+    assert_eq!(problem["details"], json!({"speaks": [1]}));
 }
 
 /// A problem writes its seven members in the page's order, each its reason's, and details under its reason's keys alone.
@@ -198,12 +209,13 @@ fn every_problem_passes_its_schema() {
     assert_eq!(complaints_at(SCHEMA, &wider), Ok(Vec::new()));
 }
 
-/// A problem that does not keep to its reason fails the schema.
+/// A problem that does not keep to its reason fails the schema; a word that this build does not write, in a set that no page calls closed, is no fault, as a later build may add it (versions §2).
 ///
-/// Scenario: the problem of `forbidden`, and once each those of `credential_refused` and of `start_refused`, are planted with one fault at a time: another status, another class, another address, a key of its details taken out, a permission that is none, a check that is none, a refused start's step taken out, a member taken out, and a class that is none for a reason that the schema does not know.
+/// Scenario: the problem of `forbidden`, and once each those of `credential_refused` and of `start_refused`, are planted with one fault at a time: another status, another class, another address, a key of its details taken out, a refused start's step taken out, a member taken out, and a class that is none for a reason that the schema does not know. Then the problem of `forbidden` is given a permission that this build does not know, and that of `credential_refused` a check that it does not know.
 ///
 /// Expected behavior:
-/// - each planted problem has a complaint.
+/// - each planted problem has a complaint;
+/// - each problem with a later word has none.
 #[test]
 fn a_problem_that_breaks_its_reason_fails_the_schema() {
     let forbidden = written(Reason::Forbidden).unwrap();
@@ -216,15 +228,20 @@ fn a_problem_that_breaks_its_reason_fails_the_schema() {
         with(&forbidden, "", "code", Some(json!("transient"))),
         with(&forbidden, "", "type", Some(json!("/v1/reasons/not_found"))),
         with(&forbidden, "/details", "permission", None),
-        with(&forbidden, "/details", "permission", Some(json!("fly"))),
-        with(&refused, "/details", "check", Some(json!("password"))),
         with(&start, "/details", "step", None),
         with(&forbidden, "", "fix", None),
         with(&later, "", "code", Some(json!("lost"))),
     ];
+    let later_words = [
+        with(&forbidden, "/details", "permission", Some(json!("fly"))),
+        with(&refused, "/details", "check", Some(json!("password"))),
+    ];
 
     for problem in planted {
         assert_ne!(complaints_at(SCHEMA, &problem), Ok(Vec::new()), "{problem}");
+    }
+    for problem in later_words {
+        assert_eq!(complaints_at(SCHEMA, &problem), Ok(Vec::new()), "{problem}");
     }
 }
 

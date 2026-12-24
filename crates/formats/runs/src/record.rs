@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, each naming the [`Worker`] that it was handed out to, where it was handed out to one, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as the machine works it out (record §1). [`Record::parts`] writes each part as the text that a store keeps of it, a [`PartText`], and [`Record::from_parts`] reads a record back from them; a [`RecordWrite`] is what a runner sends of its record at one write (record §7).
 //!
-//! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A closed set is an enum whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]. A reader of the published file reads past a member that a case does not hold, whether another case holds it or none does (API §1, §9).
+//! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A set of words or of cases is an enum of what this build writes, whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]; the published file takes, beside this build's, a word or a case that a later build adds (versions §2). A reader of the published file reads past a member that a case does not hold, whether another case holds it or none does (API §1, §9).
 //!
 //! A run's [`Status`] and a firing's [`Phase`] hold every case that a state's hold (machine §7), so that a record can be written of whatever a state holds, and a run's status `pending` too, which a start writes before the run has a state (record §1, machine §1); so a `pending` run has no edition yet, which it takes at its first step (versions §2). [`WrittenBy`] and [`Open`] hold the cases that this build writes. Each other case is added with what first writes it: of a run's status, the endings that a runner writes (record §3), and so `runner` of who wrote it; and of what is open, a called run, an approval, a held firing and a process.
 
@@ -80,6 +80,29 @@ pub struct Run {
     pub open: Vec<Open>,
     /// The record's number at the write that last changed these fields.
     pub changed: NonZeroU64,
+}
+
+impl Run {
+    /// Returns whether the run waits for the job `job` (record §2.6): whether its `open` holds a job of that key.
+    #[must_use]
+    pub fn is_open(&self, job: &JobKey) -> bool {
+        (self.open.iter()).any(|open| match open {
+            Open::Job {
+                node: _,
+                tag: _,
+                key,
+                kind: _,
+                handed_out: _,
+            } => key == job,
+            Open::Timer {
+                node: _,
+                tag: _,
+                key: _,
+                name: _,
+                at: _,
+            } => false,
+        })
+    }
 }
 
 /// Holds a run's edition to its status in the schema (record §2.1): each run that is not `pending` has one.

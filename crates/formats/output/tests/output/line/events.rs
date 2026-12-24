@@ -210,27 +210,30 @@ fn an_event_is_printed_as_a_line_is() {
     );
 }
 
-/// The line's schema names each event once in the description of `event`, though the sense of each case opens with its name.
+/// The line's schema names each event once in the description of its case, though the sense of each case opens with its name.
 ///
-/// Scenario: the description of `event` in the definition `Event` of the line's schema is read.
+/// Scenario: the description of each case of the definition `Event` of the line's schema is read.
 ///
 /// Expected behavior:
-/// - it gives the sense of `ready` as its case says it;
+/// - the first gives the sense of `ready` as its case says it;
 /// - no name of an event stands twice in a row before its sense.
 #[test]
 fn the_description_of_event_names_each_event_once() {
     let schema = schema_at(SCHEMA).unwrap();
 
-    let said = schema
-        .pointer("/$defs/Event/properties/event/description")
-        .and_then(Value::as_str)
+    let cases = (schema.pointer("/$defs/Event/anyOf"))
+        .and_then(Value::as_array)
         .unwrap();
+    let said: Vec<&str> = (cases.iter())
+        .filter_map(|case| case.get("description").and_then(Value::as_str))
+        .collect();
 
     assert!(
-        said.contains("`ready`: the line's version and command"),
-        "{said}"
+        said[0].starts_with("`ready`: the line's version and command"),
+        "{said:?}"
     );
     for name in EventName::ALL.map(EventName::name) {
-        assert!(!said.contains(&format!("`{name}`: `{name}`")), "{said}");
+        let twice = format!("`{name}`: `{name}`");
+        assert!(said.iter().all(|one| !one.contains(&twice)), "{said:?}");
     }
 }

@@ -44,6 +44,19 @@ impl Firing {
     pub fn newest_mut(&mut self) -> Option<&mut Attempt> {
         self.work.as_mut()?.attempts.last_mut()
     }
+
+    /// Returns whether the firing's job is handed out (record §2.6): whether its newest attempt was handed out and has not ended. A firing with no newest attempt has no job handed out.
+    #[must_use]
+    pub fn handed_out(&self) -> bool {
+        (self.newest())
+            .is_some_and(|newest| newest.handed_out_at.is_some() && newest.ended_at.is_none())
+    }
+
+    /// Returns the firing's attempt that waits to be handed out (worker §4): its newest attempt, where that was not handed out and has not ended; none otherwise. Whether it is ready at an instant is its `ready_at`, which this does not read.
+    #[must_use]
+    pub fn waiting(&self) -> Option<&Attempt> {
+        (self.newest()).filter(|newest| newest.handed_out_at.is_none() && newest.ended_at.is_none())
+    }
 }
 
 /// A firing's phase (foundations §2.3), with what the phase holds: the instants at which the firing started and settled, the ports that a firing that succeeded made active, and the error of one that failed. It is written under the member `phase`.

@@ -290,12 +290,12 @@ fn always(cell: &str, key: &str) -> bool {
     !cell.contains(" or `") && !said.contains("where")
 }
 
-/// The schema of `store_refused`'s details is §5's table of a refused store: its words are the table's `why` column in its order, each word's case is described by its row's stage and where the row says that it is given, and states the keys that its row names beside it, and a key that a row always gives, in a cell that offers no choice of keys, is required. The keys of a row whose cell offers a choice, as `not_moved`'s does, are held by `each_why_of_the_stores_table_passes_the_schema`.
+/// The schema of `store_refused`'s details is §5's table of a refused store: its cases' words are the table's `why` column in its order, each word's case is described by its row's stage and where the row says that it is given, and states the keys that its row names beside it, and a key that a row always gives, in a cell that offers no choice of keys, is required. The keys of a row whose cell offers a choice, as `not_moved`'s does, are held by `each_why_of_the_stores_table_passes_the_schema`.
 ///
-/// Scenario: the line's schema is read for the words of `store_refused`'s `why` and the case of each, and §5's table for its `why` column, its stages, where each row is given and the keys of its last column; then, of each row whose first key is always given, a line is given the row's details without that key.
+/// Scenario: the line's schema is read for the case of each word of `store_refused`'s `why`, and for its case of a later build, and §5's table for its `why` column, its stages, where each row is given and the keys of its last column; then, of each row whose first key is always given, a line is given the row's details without that key.
 ///
 /// Expected behavior:
-/// - the schema's words, and the words of its cases, are the table's, in its order;
+/// - the words of its cases are the table's, in its order, and its case of a later build holds a `why` that is none of them;
 /// - each case's description is its row's stage, then where its row is given, each link written as its text, as the row's own words;
 /// - each case states the keys of its row, and no other;
 /// - each line without a key that its row always gives fails: those of `not_verified`, `not_a_store` and `version`.
@@ -304,18 +304,14 @@ fn the_store_refused_schema_is_section_5s_table() {
     let rows = whys(CLI).unwrap();
     let schema = schema_at(SCHEMA).unwrap();
     let details = store_details(&schema).unwrap();
-    let words: Vec<&str> = (details.pointer("/properties/why/examples").unwrap())
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(Value::as_str)
-        .collect();
-    let cases: Vec<(&str, &Value)> = (details["allOf"].as_array().unwrap().iter())
+    let (later, known) = details["anyOf"].as_array().unwrap().split_last().unwrap();
+    let cases: Vec<(&str, &Value)> = (known.iter())
         .map(|case| {
-            let word = case.pointer("/if/properties/why/const").unwrap();
-            (word.as_str().unwrap(), &case["then"])
+            let word = case.pointer("/properties/why/const").unwrap();
+            (word.as_str().unwrap(), case)
         })
         .collect();
+    let words: Vec<&str> = cases.iter().map(|(word, _)| *word).collect();
     let line = refusal(&ProgramRefusal::StoreRefused(StoreRefused::InUse));
     let given = |key: &str| {
         if key.ends_with("_version") {
@@ -329,8 +325,8 @@ fn the_store_refused_schema_is_section_5s_table() {
     let tabled: Vec<&str> = rows.iter().map(|row| row.word.as_str()).collect();
     assert_eq!(words, tabled);
     assert_eq!(
-        cases.iter().map(|(word, _)| *word).collect::<Vec<_>>(),
-        tabled
+        later.pointer("/properties/why/not/enum"),
+        Some(&json!(tabled))
     );
     for (row, (word, then)) in rows.iter().zip(&cases) {
         let mut named = row.keys.clone();
@@ -357,12 +353,13 @@ fn the_store_refused_schema_is_section_5s_table() {
     assert_eq!(lacking, ["not_verified", "not_a_store", "version"]);
 }
 
-/// A line of `not_ready` that a later build writes passes the schema: a check, an outcome and a cause of a check that was not run that this build does not know, a member more on a check, what a later check found, and a role that this build does not know (command line §8, principals §3).
+/// A line of `not_ready` that a later build writes passes the schema: a check, an outcome and a cause of a check that was not run that this build does not know, a member more on a check, a role that this build does not know, and a check that no row of this build names, with what it found under keys of its own (command line §8, principals §3). What a check found is told apart by the check's `id`, so a check of a row of this build holds that row's `found`, and no other's.
 ///
-/// Scenario: a line of `not_ready` with every check of the table is given, one at a time, the `id` `network` on its first check, the `outcome` `skipped` on its second, the `why` `timed_out` on its first, which was not run, and a member `took_ms` on its third; then its second check is a check `network` that passed with `found` `{"latency_ms": 3}`, and the same that failed; and its last is the check `space`, passed with the role `auditor`.
+/// Scenario: a line of `not_ready` with every check of the table is given, one at a time, the `id` `network` on its first check, the `outcome` `skipped` on its second, the `why` `timed_out` on its first, which was not run, and a member `took_ms` on its third; its last is the check `space`, passed with the role `auditor`; its second is a check `network` that passed with `found` `{"latency_ms": 3}`, and the same that failed. Then its fourth, `build`, holds the `found` of `space`, and its second, `server`, holds that of `build`.
 ///
 /// Expected behavior:
-/// - each line passes.
+/// - each line of a later check passes;
+/// - each line whose check holds another row's `found` fails.
 #[test]
 fn a_later_check_of_not_ready_passes_the_schema() {
     let line = refusal(&ProgramRefusal::NotReady(not_ready()));
@@ -391,13 +388,24 @@ fn a_later_check_of_not_ready_passes_the_schema() {
             Some(json!("timed_out")),
         ),
         with(&line, "/error/details/checks/2", "took_ms", Some(json!(12))),
-        with(&line, checks, "1", Some(network)),
-        with(&line, checks, "1", Some(failed)),
         with(&line, checks, "5", Some(space)),
     ];
+    let later_found = [
+        with(&line, checks, "1", Some(network)),
+        with(&line, checks, "1", Some(failed)),
+    ];
+    let build = json!({"id": "build", "outcome": "passed", "found": {"role": "admin"}});
+    let server = json!({"id": "server", "outcome": "passed", "found": {"program": "1.0.0", "server": "1.0.0"}});
+    let another_row = [
+        with(&line, checks, "3", Some(build)),
+        with(&line, checks, "1", Some(server)),
+    ];
 
-    for line in later {
+    for line in later.into_iter().chain(later_found) {
         assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
+    }
+    for line in another_row {
+        assert_ne!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
 }
 

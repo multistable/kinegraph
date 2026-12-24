@@ -7,10 +7,7 @@ use kinegraph_graphs::bounds::{
     MOST_PREDICATE_DEPTH, MOST_WAIT_SECONDS,
 };
 
-use crate::pages::{after, between, number, row, section};
-
-/// The page of documents.
-const DOCUMENT: &str = include_str!("../../../../../docs/spec/document.md");
+use crate::pages::{DOCUMENT, after, between, number, row, section};
 
 /// The page of kinegraph's own kinds.
 const KINDS: &str = include_str!("../../../../../docs/spec/kinds.md");

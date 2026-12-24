@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How the tests of this program read a page of `docs/spec`: a section, the row of a field in a table of it, the text after or between phrases, and the one number that a text writes. It stands once, here, for the two files of the program that read through it: `left_out.rs` and `stated_bounds.rs`.
+//! How the tests of this program read a page of `docs/spec`: a section, the row of a field in a table of it, the text after or between phrases, and the one number that a text writes, with the page of documents that both read. It stands once, here, for the two files of the program that read through it: `left_out.rs` and `stated_bounds.rs`.
 
 use crate::tables::table;
+
+/// The page of documents.
+pub(crate) const DOCUMENT: &str = include_str!("../../../../../docs/spec/document.md");
 
 /// Returns the section of `page` that opens at `heading`: from the heading to the next line that opens with `## `, or to the page's end, so that a `### ` heading does not end it; none where the page has no such heading.
 pub(crate) fn section<'p>(page: &'p str, heading: &str) -> Option<&'p str> {
