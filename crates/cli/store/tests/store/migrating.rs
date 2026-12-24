@@ -340,7 +340,7 @@ fn a_move_whose_statement_sqlite_refuses_is_not_moved_with_what_sqlite_said() {
         Err(StoreRefusal::Refused(StoreRefused::NotMoved {
             server_version: 2,
             store_version: 0,
-            cause: MoveNotMade::Failed { said },
+            cause: MoveNotMade::Refused { said },
         })) => said,
         other => panic!("{other:?}"),
     };

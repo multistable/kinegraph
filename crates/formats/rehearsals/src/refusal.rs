@@ -10,7 +10,7 @@ use runs::Violation;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-/// The refusal of a scenario (scenario §6): what the first of the page's items that the scenario does not meet finds, as the page holds a scenario to them in their order. So a refusal holds the reasons of one item, or those of items 3 to 5, which are read together. Of item 1 it holds one: `file_refused`, with the check's findings of the file, or `malformed`, with the one violation that describes the scenario as a value. Of item 2 it holds one: `document_unreadable` or `document_refused`. Of items 3 to 5 it holds each thing, in the order of the scenario's fields (§1): within an object that the page states, in the order of its fields; a list's entries in the list's order; and stand-ins in the order of their nodes' ids, compared byte by byte. `no_trigger` stands where `trigger` would.
+/// The refusal of a scenario (scenario §6): what the first of the page's items that the scenario does not meet finds, as the page holds a scenario to them in their order. So a refusal holds the reasons of one item, or those of items 3 to 5, which are read together. Of item 1 it holds one: `file_refused`, with the check's findings of the file, or `malformed`, with the one violation that describes the scenario as a value. Of item 2 it holds one: `document_unreadable` or `document_refused`. Of items 3 to 5 it holds each thing, in the order of the scenario's fields (§1): within an object that the page states, in the order of its fields; a list's entries in the list's order; and stand-ins in the order of their nodes' ids, compared byte by byte. `trigger_not_named` stands where `trigger` would.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ScenarioRefusal {
     /// What the refusal finds, each by its reason, at least one, in the order above.
@@ -48,7 +48,7 @@ pub enum Unfit {
         findings: Vec<Finding>,
     },
     /// Item 3: the scenario names no trigger, and the document has several.
-    NoTrigger {
+    TriggerNotNamed {
         /// The scenario's root, where `trigger` is missing.
         at: Pointer,
     },

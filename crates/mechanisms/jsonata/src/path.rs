@@ -5,7 +5,7 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 
 use jsonata_core::ast::{AstNode, PathStep, Stage, UnaryOp};
-use number::whole;
+use number::exact_whole;
 use serde_json::{Map, Value};
 
 use crate::bounds::Bounds;
@@ -171,7 +171,7 @@ pub(crate) fn plain(step: &PathStep) -> bool {
 /// there is no whole number, written alone or after `-`.
 pub(crate) fn index(inside: &AstNode) -> Option<i64> {
     if let AstNode::Number(number) = inside {
-        return whole(*number);
+        return exact_whole(*number);
     }
     let AstNode::Unary {
         op: UnaryOp::Negate,
@@ -183,5 +183,5 @@ pub(crate) fn index(inside: &AstNode) -> Option<i64> {
     let AstNode::Number(number) = **operand else {
         return None;
     };
-    whole(-number)
+    exact_whole(-number)
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Items 3 to 5 of scenario §6, read together: what a scenario names, held to its checked graph, in the order of the scenario's fields (§1). `trigger` comes first, and `no_trigger` stands where it would; then `stand_ins`, by their nodes' ids compared byte by byte; then `expect`, its `tokens` before its `receipts`, each list in its order, and within an entry its fields in theirs. An event and the arrivals are held to nothing here: the start judges the event, and the run each arrival (§3).
+//! Items 3 to 5 of scenario §6, read together: what a scenario names, held to its checked graph, in the order of the scenario's fields (§1). `trigger` comes first, and `trigger_not_named` stands where it would; then `stand_ins`, by their nodes' ids compared byte by byte; then `expect`, its `tokens` before its `receipts`, each list in its order, and within an entry its fields in theirs. An event and the arrivals are held to nothing here: the start judges the event, and the run each arrival (§3).
 
 use check::Graph;
 use graphs::Name;
@@ -21,7 +21,7 @@ pub(super) fn held(scenario: &Scenario, graph: &Graph) -> Result<Result<Name, Ve
         Err(NoTrigger::NotOfTheGraph) => Err(Unfit::UnknownTrigger {
             at: Pointer::root().key("trigger"),
         }),
-        Err(NoTrigger::NoneOfSeveral) => Err(Unfit::NoTrigger {
+        Err(NoTrigger::NoneOfSeveral) => Err(Unfit::TriggerNotNamed {
             at: Pointer::root(),
         }),
     };

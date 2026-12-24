@@ -294,15 +294,12 @@ impl Keeping {
         } else if !self.has(Fault::InOrderWritten) {
             let by_name = self.has(Fault::ByName);
             parts.sort_by(|one, other| {
-                let order = |part: &PartText| {
-                    let within = if by_name { &part.name } else { &part.place };
-                    (
-                        part.kind.as_str().as_bytes().to_vec(),
-                        within.as_bytes().to_vec(),
-                        part.name.as_bytes().to_vec(),
-                    )
-                };
-                order(one).cmp(&order(other))
+                let (one, other) = (one.order(), other.order());
+                if by_name {
+                    (one.0, one.2).cmp(&(other.0, other.2))
+                } else {
+                    one.cmp(&other)
+                }
             });
         }
         KeptParts {

@@ -28,7 +28,7 @@ pub enum Clause {
     NoKey,
     /// A key of 100,000 characters is kept, and names its run, and the same key with a character less names none.
     LongKey,
-    /// A record is read back as its parts' texts were written, byte for byte, in the order of their kinds, and then of their places, and then of their names, each compared byte by byte, whatever the order in which they were written.
+    /// A record is read back as its parts' texts were written, byte for byte, in the order of [`PartText::order`], whatever the order in which they were written.
     ReadBack,
     /// What changed after a number is each part whose `changed` is greater than it, with the record's number; after the record's number, or past it, no part.
     Update,

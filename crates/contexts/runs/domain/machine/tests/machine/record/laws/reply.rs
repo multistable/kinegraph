@@ -6,7 +6,7 @@ use std::num::NonZeroU64;
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
 use runs::record::{PartText, Record, RecordWrite};
-use runs::{ReadReply, Unwritten};
+use runs::{NotYetWritten, ReadReply};
 
 use super::writes::writes;
 use crate::laws::cases::cases;
@@ -25,26 +25,19 @@ fn typed(record: &Record, after: Option<NonZeroU64>) -> String {
             .filter(|token| changed(token.changed))
             .cloned()
             .collect(),
-        messages: Unwritten,
-        receipts: Unwritten,
-        asked_jobs: Unwritten,
-        asked_approvals: Unwritten,
-        turn_summaries: Unwritten,
+        messages: NotYetWritten,
+        receipts: NotYetWritten,
+        asked_jobs: NotYetWritten,
+        asked_approvals: NotYetWritten,
+        turn_summaries: NotYetWritten,
     };
     serde_json::to_string(&reply).unwrap_or_default()
 }
 
-/// Returns the texts of `record`'s parts that a store gives for a read after `after`, or all of them where it is none, in the order in which a store gives them (`KeptRuns::parts`): by their kinds, then their places, then their names, each compared byte by byte.
+/// Returns the texts of `record`'s parts that a store gives for a read after `after`, or all of them where it is none, in the order of [`PartText::order`], as a store gives them (`KeptRuns::parts`).
 fn kept(record: &Record, after: Option<NonZeroU64>) -> Vec<PartText> {
     let mut parts = RecordWrite::of(record, after).parts;
-    let key = |part: &PartText| -> (Vec<u8>, Vec<u8>, Vec<u8>) {
-        (
-            part.kind.as_str().as_bytes().to_vec(),
-            part.place.as_bytes().to_vec(),
-            part.name.as_bytes().to_vec(),
-        )
-    };
-    parts.sort_by_key(key);
+    parts.sort_by(|one, other| one.order().cmp(&other.order()));
     parts
 }
 
