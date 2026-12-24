@@ -11,7 +11,7 @@ use output::{MoveNotMade, StoreRefused};
 use settings::Store;
 use sqlite::{Connection, forward, make, open, version, write};
 
-use crate::journals::journaled;
+use crate::journals::{journaled, tables};
 use crate::shared::{HASTY, PATIENT, folder};
 
 /// The two moves of these tests: the first makes a table and another that references it, the second makes a third.
@@ -31,15 +31,6 @@ fn store(name: &str) -> (PathBuf, Store) {
 /// Returns the versions that a store was found and left at, or its refusal.
 fn versions(migrated: Result<Opened, StoreRefusal>) -> Result<(Option<u32>, u32), StoreRefusal> {
     migrated.map(|opened| (opened.found, opened.left))
-}
-
-/// Returns the names of the tables of the database that `connection` reaches, in their order.
-fn tables(connection: &Connection) -> Vec<String> {
-    let mut statement = connection
-        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
-        .unwrap();
-    let names = statement.query_map([], |row| row.get(0)).unwrap();
-    names.map(Result::unwrap).collect()
 }
 
 /// Returns a connection to the file at `path`, which is there.
@@ -329,7 +320,7 @@ fn two_that_migrate_one_store_at_once_make_each_move_once() {
     assert_eq!(tables(&connection), ["child", "parent", "unrelated"]);
 }
 
-/// A move whose statement SQLite fails is not made: the store is refused as not moved, with what SQLite said, and stays at the version before it.
+/// A move whose statement SQLite refuses is not made: the store is refused as not moved, with what SQLite said, and stays at the version before it.
 ///
 /// Scenario: a store at version 0 already holds a table `parent`, which the first move makes; it is migrated by the two.
 ///
@@ -337,7 +328,7 @@ fn two_that_migrate_one_store_at_once_make_each_move_once() {
 /// - it is `not_moved`, the build at 2 and the store at 0, with what SQLite said, which names `parent`;
 /// - the store stays at 0, with `parent` alone.
 #[test]
-fn a_move_whose_statement_fails_is_not_moved_with_what_sqlite_said() {
+fn a_move_whose_statement_sqlite_refuses_is_not_moved_with_what_sqlite_said() {
     let (path, store) = store("table-there");
     moved(&path, 0)
         .execute_batch("CREATE TABLE parent (id INTEGER PRIMARY KEY) STRICT")

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! runs' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the move that makes them, and [`Tables`], the adapter of the port that keeps the runs of each space.
 //!
-//! **The move.** [`MAKE_TABLES`] makes runs' four tables, each `STRICT`, so that a column holds values of its own type alone, and each named `runs_` and then what it holds. A host puts it in the one list of moves that it hands `kinegraph-sqlite`'s `forward`, and hands [`Tables::new`] a connection to a database that the list has moved; the adapter makes no table itself. Like every move, it begins and ends no transaction, since `forward` refuses a move that does.
+//! **The move.** [`MAKE_TABLES`] makes runs' four tables, each `STRICT`, so that a column holds values of its own type alone, and each named `runs_` and then what it holds. It is a move as `kinegraph-sqlite`'s `forward` takes one, and [`Tables::new`] is handed a connection to a database that it has moved; the adapter makes no table itself. Like every move, it begins and ends no transaction, since `forward` refuses a move that does.
 //!
 //! - `runs_records` holds each run kept, by its space and its id: the digest of the revision that it runs, its record's number, from 1 to 2⁶³ − 1, and whether a write ended it.
 //! - `runs_keys` holds each start's key, by its space, its workflow and the key, with the run that it names. A start with no key has no row here. Its reference to the run is checked as the transaction commits, so that a start finds the run that its key names before it keeps its own.
