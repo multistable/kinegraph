@@ -5,10 +5,11 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::fmt;
 use std::str::FromStr;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
-use serde::de::Error as _;
+use serde::de::{Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use access::Space;
@@ -127,10 +128,31 @@ fn within(text: &str) -> bool {
 }
 
 impl<'de> Deserialize<'de> for Labels {
-    /// Reads labels as an object of names with their texts, and refuses a name that is not a label's or a text past a value's bound.
+    /// Reads labels as an object of names with their texts, and refuses a name that is not a label's, a name named twice, or a text past a value's bound.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Self::new(BTreeMap::deserialize(deserializer)?)
+        Self::new(deserializer.deserialize_map(EachNamedOnce)?)
             .ok_or_else(|| D::Error::custom("a label's text past a value's bound"))
+    }
+}
+
+/// What reads labels' names with their texts, and refuses a name named twice.
+struct EachNamedOnce;
+
+impl<'de> Visitor<'de> for EachNamedOnce {
+    type Value = BTreeMap<LabelName, String>;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("an object of label names, each with a text")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut labels = BTreeMap::new();
+        while let Some((name, text)) = map.next_entry::<LabelName, String>()? {
+            if labels.insert(name, text).is_some() {
+                return Err(A::Error::custom("a label named twice"));
+            }
+        }
+        Ok(labels)
     }
 }
 
