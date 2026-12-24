@@ -1,10 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The files that the tests of SQLite's crate and of the store's share, of a database in the rollback journal: one at a version, one with the journal that a writer leaves which stopped inside a transaction, and what a folder holds. It stands once, here, and the store's tests include it by its path, naming SQLite's crate `kinegraph_sqlite`.
+//! What the tests of SQLite's crate and of the store's share that names SQLite's crate: the files of a database in the rollback journal, one at a version and one with the journal that a writer leaves which stopped inside a transaction; what a folder holds; and the names of a database's tables. It stands once, here, and the store's tests include it by its path, naming SQLite's crate `kinegraph_sqlite`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use kinegraph_sqlite::Connection;
+
+/// Returns the names of the tables of the database that `connection` reaches, in the order of their names.
+pub(crate) fn tables(connection: &Connection) -> Vec<String> {
+    let mut statement = connection
+        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
+        .unwrap();
+    statement
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
 
 /// Returns what `folder` holds: the name and the bytes of each file in it, in the order of their names.
 pub(crate) fn listing(folder: &Path) -> Vec<(String, Vec<u8>)> {

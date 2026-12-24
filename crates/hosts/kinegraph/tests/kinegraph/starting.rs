@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! `serve` takes its store before it listens, as a server serves it as it starts (versions §3, its table): in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; in either it serves a store at the program's version or the next, and refuses one newer than the next. A store that it does not serve is said as `migrate` says one, and the start exits with its class before it listens (command line §5, §8).
+//! `serve` takes its store before it listens, as a server serves it as it starts (versions §3, its table): in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; in either it serves a store at the server's version or the next, and refuses one newer than the next. A store that it does not serve is said as `migrate` says one, and the start exits with its class before it listens (command line §5, §8).
 //!
 //! The program has one move today, the one that makes releases' tables, so its version is 1, and a store that is older is one at version 0. Each start is in a folder of its own, from which the settings' relative paths are read: development's default `.kinegraph/dev.db`, and production's `production.db` in [`PRODUCTION`] and [`EVERY`].
 
@@ -88,7 +88,7 @@ fn at_the_next(
     (stopped, version(&data(&at)))
 }
 
-/// A server in development makes its store where none is, at the program's version, and serves.
+/// A server in development makes its store where none is, at the server's version, and serves.
 ///
 /// Scenario: `serve` is started in development in an empty folder, and stopped once it listens.
 ///
@@ -105,7 +105,7 @@ fn a_development_server_makes_its_store_where_none_is_and_serves() {
     assert_eq!(version(&development(&at)), 1);
 }
 
-/// A server in development moves a store that is older to the program's version, and serves.
+/// A server in development moves a store that is older to the server's version, and serves.
 ///
 /// Scenario: `serve` is started in development over an empty file, which SQLite reads as a database at version 0, and stopped once it listens.
 ///
@@ -253,7 +253,7 @@ fn a_store_that_is_no_store_or_not_admitted_is_refused_before_listening() {
 
 /// `whoami` reads from the store the spaces in which something was deployed.
 ///
-/// Scenario: releases' tables are made in production's store and a deployment is kept there in `north`; the store is then at the program's version, since releases' tables are the program's one move, and `migrate` finds it there and moves nothing; a server in production that lists the tests' credential as an admin in every space is started over it, and asked `whoami` with that credential.
+/// Scenario: releases' tables are made in production's store and a deployment is kept there in `north`; the store is then at the server's version, since releases' tables are its build's one move, and `migrate` finds it there and moves nothing; a server in production that lists the tests' credential as an admin in every space is started over it, and asked `whoami` with that credential.
 ///
 /// Expected behavior:
 /// - it is answered with the listed principal, its role in `north`, and its role in every space.

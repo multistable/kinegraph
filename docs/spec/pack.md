@@ -165,6 +165,7 @@ These add to the words of the pages that this one builds on.
 | Word | Meaning |
 |---|---|
 | **public**, of an address | one that is not multicast, and that the registries of special-purpose addresses do not hold or hold as globally reachable (§2) |
+| **token**, of a bearer | what `bearer` holds, the read of a secret whose value a request carries after the word `Bearer`, as HTTP names it (§5) |
 
 Never said, with what is said instead:
 

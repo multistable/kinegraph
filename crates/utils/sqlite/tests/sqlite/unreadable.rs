@@ -5,6 +5,7 @@ use std::fs;
 
 use kinegraph_sqlite::{Connection, Error, make, memory, unreadable};
 
+use crate::damaging::damaged_past_its_first_page;
 use crate::files::{PATIENT, folder};
 
 /// Returns a database in memory with a table `kept` of one column of no type, holding the text that is not UTF-8 and the number 1.
@@ -79,13 +80,7 @@ fn damaged() -> Error {
             )
             .unwrap();
     }
-    assert!(!path.with_extension("db-wal").exists());
-    let mut file = fs::read(&path).unwrap();
-    assert!(file.len() > 4096, "{} bytes", file.len());
-    for byte in file.iter_mut().skip(4096) {
-        *byte = 0xff;
-    }
-    fs::write(&path, file).unwrap();
+    damaged_past_its_first_page(&path);
     read_as_text(&Connection::open(&path).unwrap(), "SELECT value FROM kept")
 }
 

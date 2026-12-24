@@ -7,5 +7,5 @@
     "declaration": true,
     "isolatedDeclarations": true
   },
-  "include": ["generate.ts", "src", "tests"]
+  "include": ["generate.ts", "release", "src", "tests"]
 }
