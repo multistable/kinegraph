@@ -5,10 +5,10 @@
 //!
 //! And the bounds of a wait's `duration_seconds`, as kinds §4 states them. No schema reads them: the check reads a wait's configuration.
 
-/// The most characters, each a Unicode code point, that an expression may hold: "An expression is at most 8,192 characters" (bounds §2). A guard in CEL is held to it too.
+/// The most characters, each a Unicode code point, that an expression may hold: "An expression is at most 8,192 characters" (bounds §2).
 pub const MOST_EXPRESSION_CHARACTERS: usize = 8_192;
 
-/// The most levels deep that an expression's tree may be, the whole expression being 1: "its tree is at most 64 deep" (bounds §2). A guard in CEL is held to it too.
+/// The most levels deep that an expression's tree may be, the whole expression being 1: "its tree is at most 64 deep" (bounds §2).
 pub const MOST_EXPRESSION_DEPTH: usize = 64;
 
 /// The most levels deep that a predicate may be, counted through the predicates that it joins: "A predicate is at most 64 deep" (bounds §2).

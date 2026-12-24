@@ -20,7 +20,7 @@ WHEEL_HOOK = ROOT / "packaging" / "wheel" / "hatch_build.py"
 PROGRAM = "kinegraph"
 PROGRAM_CRATE = ROOT / "crates" / "hosts" / PROGRAM
 # The licence files that each archive, wheel and image holds: the project's own,
-# and the notices of what the program is built from, which the job `program`
+# and the notices of what the program is built from, which `package.py notices`
 # writes with cargo-about (`packaging/notices/`) and `platform` takes as `--notices`.
 NOTICES = "THIRD-PARTY-NOTICES"
 LICENCE_FILES = ("LICENSE", "NOTICE", NOTICES)
@@ -163,7 +163,7 @@ def licence_files(release: Release) -> list[tuple[str, bytes]]:
     if release.notices is None:
         sys.exit(
             f"package.py: give the notices with `--notices`, "
-            f"the `{NOTICES}` that the job `program` writes."
+            f"the `{NOTICES}` that `package.py notices` writes."
         )
     return [
         (name, release.notices if name == NOTICES else (ROOT / name).read_bytes())

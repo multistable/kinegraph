@@ -44,13 +44,14 @@ fn a_kind_not_written_in_its_form_is_refused() {
 /// A kind with no namespace that is not kinegraph's own, at version `1`, is refused as one that
 /// kinegraph does not carry.
 ///
-/// Scenario: the wait's kind is `wiat@1`, and in another document `wait@2`.
+/// Scenario: the wait's kind is `wiat@1`, in another document `wait@2`, and in a third
+/// `if_else@1`.
 ///
 /// Expected behavior:
 /// - one finding each, at the kind, which names it.
 #[test]
 fn a_kind_with_no_namespace_that_kinegraph_does_not_carry_is_refused() {
-    for kind in ["wiat@1", "wait@2"] {
+    for kind in ["wiat@1", "wait@2", "if_else@1"] {
         let message = format!(
             "kinegraph carries no kind \"{kind}\", and a kind with no namespace is one of its \
              own, at version 1."
@@ -66,7 +67,7 @@ fn a_kind_with_no_namespace_that_kinegraph_does_not_carry_is_refused() {
 /// A node of a kind that this build does not check is refused, with a finding that says so,
 /// and the document gives no graph: one of kinegraph's own, and one with a namespace.
 ///
-/// Scenario: the wait is made a node of each of kinegraph's fourteen other kinds, at version
+/// Scenario: the wait is made a node of each of kinegraph's thirteen other kinds, at version
 /// `1`.
 ///
 /// Expected behavior:
@@ -74,7 +75,6 @@ fn a_kind_with_no_namespace_that_kinegraph_does_not_carry_is_refused() {
 #[test]
 fn a_node_of_a_kind_that_this_build_does_not_check_is_refused() {
     let kinds = [
-        "if_else@1",
         "map@1",
         "collect@1",
         "emit@1",
