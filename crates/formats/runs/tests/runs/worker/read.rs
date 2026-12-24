@@ -151,7 +151,7 @@ fn a_settle_is_refused_where_a_member_is_not_as_its_schema_states() {
     assert_eq!(read::<Settle>(&as_list(&settle)), None);
 }
 
-/// A failure read alone, as a record's part and a library read it, is read past a member that it does not know, as it was before a `settle` read its own failure exactly.
+/// A failure read alone, as a record's part and a library read it, is read past a member that it does not know.
 ///
 /// Scenario: the full failure, with a member `note` more, is read alone.
 ///
