@@ -14,7 +14,7 @@
 
 ## Map
 
-- `runtime`: the tree of a build's leaves, the reader of an invocation's words against it, and the writer of a line with its exit class (command line §1, §5).
+- `runtime`: the tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines of what the tree answers itself (`describe`, the listing and the version), and the writer of a line with its exit class (command line §1, §5, §7). The host reads its words, and prints those lines, through it.
 - `settings`: a server's settings, read once as it starts (settings §1 to §4): the table of the settings read, the file walked strictly, the listed credentials, the store and its rules, and the rules that rest on more than one setting.
 - `store`: a server's store, as its settings name it: reached and its version read; for `migrate`, made where it is missing and moved forward by the moves that a host hands it; as a server starts, served by versions §3's table; or refused with the reason that the command line gives (command line §5).
 
@@ -28,6 +28,8 @@ Reads from the [command line page](../../docs/spec/cli.md):
 - **option**: a word of an invocation that opens with `--` (§15).
 - **switch**: an option that takes no value (§15).
 - **listing**: what the program answers where it is given no word but `--human` or `--verbose`, or the first words of paths (§15).
+- **first words**, of a path: its leading words, short of the whole path; the tree's first words are the first word of each path (§15).
+- **description**: what `describe` returns: of the program, of a leaf, or of a name's senses (§15).
 - **path**, of a leaf: the words that name it in the tree, such as `runs start` (§15).
 - **line**: the one JSON object that the program prints for an invocation that asks for it (§15).
 - **reason**: the fixed name of why a refusal was given: the program's own, or a server's, which the program carries whole (§15).

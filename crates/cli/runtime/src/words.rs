@@ -45,7 +45,7 @@ pub enum Asked<'t> {
     Run {
         /// The leaf that the words name.
         leaf: &'t LeafDescription,
-        /// The arguments, each value whole, as the leaf runs with it, or `invalid_argument`, which is judged after `--help` and after the variables. A line that carries them cuts each value as command line §10 item 3 says.
+        /// The arguments, each value whole, as the leaf runs with it, or `invalid_argument`, which is judged after `--help` and after the variables. A line that carries them cuts each value as command line §10 item 3 says, by [`carried`](crate::carried).
         args: Args,
     },
     /// What `describe` answers in place of what the words ask: of a leaf's path, or, where it holds no word, of the program.
