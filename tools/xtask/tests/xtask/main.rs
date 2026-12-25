@@ -377,17 +377,17 @@ fn findings_are_sorted_and_a_person_is_shown_the_first() {
 
 /// `explain` prints a rule of ours from its file, points to a tool's own page for a tool's rule, and refuses one that nothing names.
 ///
-/// Scenario: a rule of ours in two languages, a rule of ruff's and one of clippy's, as findings name them; then a word that no one has, and `board-colour`, a title that the check `boards` of `ui` gives in this repository. The test's tree holds no member, and knows `board-colour` no better than the other word.
+/// Scenario: a rule of ours in two languages, which passes a path by, a rule of ruff's and one of clippy's, as findings name them; then a word that no one has, and `board-colour`, a title that the check `boards` of `ui` gives in this repository. The test's tree holds no member, and knows `board-colour` no better than the other word.
 ///
 /// Expected behavior:
-/// - ours prints each file's opening comment and message, with its help;
+/// - ours prints each file's opening comment and message, with its help, and not the path that it passes by;
 /// - ruff's and clippy's print where the tool explains them;
 /// - each of the last two exits 2 and prints nothing, and says why and where its finding's mend and its program are.
 #[test]
 fn a_rule_is_explained_by_its_own_words() {
     let tree = Tree::new("explain", "");
     // REUSE-IgnoreStart
-    let rule = "# SPDX-License-Identifier: Apache-2.0\n# Why it holds.\nid: a\nlanguage: rust\nmessage: |-\n  what is wrong\n    help: what to do\nrule: { kind: x }\n";
+    let rule = "# SPDX-License-Identifier: Apache-2.0\n# Why it holds.\nid: a\nlanguage: rust\nmessage: |-\n  what is wrong\n    help: what to do\nignores:\n  - a.rs\nrule: { kind: x }\n";
     // REUSE-IgnoreEnd
     tree.write("tools/xtask/rules/a-rule.rust.yml", rule);
     tree.write("tools/xtask/rules/a-rule.python.yml", rule);
