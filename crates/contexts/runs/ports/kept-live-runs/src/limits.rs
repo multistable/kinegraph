@@ -65,7 +65,7 @@ impl FirstLimit {
         }
     }
 
-    /// Returns this first limit after a beat at `at` of an attempt of `timeout_seconds` that was handed out at `handed_out_at`. A beat moves the 90 seconds and no other limit, and they are counted from the latest beat's instant: where this is [`Limit::Lost`], it becomes the later of its instant and `at` and 90 seconds, or the deadline where that is at or past it, as [`FirstLimit::handed_out`] says; a beat at an instant before the latest's leaves it as it is, so that beats given in either order keep one limit. A wait or a deadline is given as it is: a deadline is kept only where the latest beat's 90 seconds were at or past it.
+    /// Returns this first limit after a beat at `at` of an attempt of `timeout_seconds` that was handed out at `handed_out_at`. A beat moves the 90 seconds and no other limit, and they are counted from the later of its hand-out's instant and its latest beat's: where this is [`Limit::Lost`], it becomes the later of its instant and `at` and 90 seconds, or the deadline where that is at or past it, as [`FirstLimit::handed_out`] says; a beat at an instant before the latest's leaves it as it is, so that beats given in either order keep one limit. A wait or a deadline is given as it is: of an attempt handed to a worker, a deadline is first only where the latest beat's 90 seconds were at or past it, and of one handed to no worker it is its only limit.
     #[must_use]
     pub fn beaten(self, handed_out_at: Instant, at: Instant, timeout_seconds: NonZeroU32) -> Self {
         match self.limit {

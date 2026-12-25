@@ -61,7 +61,7 @@ pub enum Clause {
     Spaces,
     /// The limits' read gives, in every space, each attempt that has not ended, of a run that has not ended, whose first limit is at or before the instant asked for, one at that instant among them, by those instants, then their keys, then their spaces; and the first limit after it. An attempt that waits passes its wait, its `timeout_seconds` after its ready instant; one handed out to a worker the earlier of its 90 seconds and its deadline; and one handed out to no worker its deadline alone.
     Limits,
-    /// A beat of an attempt that a worker holds moves its 90 seconds, counted from the latest beat's instant, so that a beat at an instant before the latest's leaves them; a beat leaves a deadline as it is; a beat of an attempt that the space does not keep, also where another space keeps one of its key, or that was never handed out, whether it or its run has ended or not, is refused as unknown; and a beat of one that has ended at the beat's instant, settled, of a run that ended, or whose first limit is at or before that instant, is refused as ended. Each refused beat moves nothing.
+    /// A beat of an attempt that a worker holds moves its 90 seconds, counted from the later of its hand-out's instant and its latest beat's, so that a beat at an instant before the latest's leaves them; a beat leaves a deadline as it is; a beat of an attempt that the space does not keep, also where another space keeps one of its key, or that was never handed out, whether it or its run has ended or not, is refused as unknown; and a beat of one that has ended at the beat's instant, settled, of a run that ended, or whose first limit is at or before that instant, is refused as ended. Each refused beat moves nothing.
     Beat,
 }
 
@@ -78,7 +78,7 @@ pub enum Broken {
 
 /// Holds an adapter of both ports to each clause, in order, and returns why it does not pass at the first clause where it does not.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite starts twenty-nine runs in `space` and three in `other`, of the thin workflow at an order of 500 cents, of two waits, and of its own document, and steps them, settles their attempts, fires their timers, reads which of their attempts are ready and whose limits passed, hands them out, and beats for them.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite starts its runs in `space`, and in `other` those that hold what tells two spaces apart and what a read of every space gives, of the thin workflow at an order of 500 cents, of two waits, and of its own document, and steps them, settles their attempts, fires their timers, reads which of their attempts are ready and whose limits passed, hands them out, and beats for them.
 ///
 /// # Errors
 ///
