@@ -263,7 +263,8 @@ class Serving:
                 rest_until = loop.time() + (refused.wait or 0)
                 continue
             refusals = 0
-            # Every deadline of the reply is read before any job of it starts (worker §2).
+            # Every deadline of the reply is read before any job of it starts (the laws of
+            # `kinegraph.worker`).
             deadlines = [_deadline(job.root) for job in taken.jobs]
             for job, deadline in zip(taken.jobs, deadlines, strict=True):
                 self._start(job.root, deadline)
@@ -449,8 +450,8 @@ def _deadline(job: EffectJob) -> datetime:
 
     Raises:
         NotServed: Where the deadline has an instant's form and names no instant, as a thirteenth
-            month does, so that the reply that holds it is a reply not read (worker §2), as a job
-            not in form is.
+            month does, so that the reply that holds it is a reply not read (the laws of
+            `kinegraph.worker`), as a job not in form is.
 
     """
     try:

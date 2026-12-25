@@ -84,7 +84,7 @@ fn a_job_numbered_at_the_most_is_done_and_one_past_it_ends_the_worker() {
     assert_eq!(asked, ["take"]);
 }
 
-/// A `take` reply that holds a job whose deadline names no instant is a reply that is not read: every deadline of a reply is read as the reply is read, before any job of it starts (worker §2), as the Python package reads it.
+/// A `take` reply that holds a job whose deadline names no instant is a reply that is not read: every deadline of a reply is read as the reply is read, before any job of it starts (the laws of `crate::worker`), as the Python package reads it.
 ///
 /// Scenario: a worker that carries `shop.order@1` is handed two jobs in one reply, the second's deadline `2026-13-01T00:00:00Z`, which has an instant's form and names a thirteenth month; a settlement would be accepted, and a `take` after it refused for good.
 ///
