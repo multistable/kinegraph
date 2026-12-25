@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-deploying"
-description = "The use cases that answer what releases' calls ask, to deploy and to read what was deployed, and what a start asks of releases."
+description = "The use cases that answer what releases' calls ask, to deploy and to read what was deployed, and what a start and a run's step ask of releases."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -29,6 +29,7 @@ kept-deployments.workspace = true
 releases.workspace = true
 serde_json.workspace = true
 
-# `at-once` runs the use cases in their tests, over the port's adapter in memory.
+# `at-once` runs the use cases in their tests, over the port's adapter in memory, which
+# answers its own calls through it as it keeps a deployment over a space's last.
 [dev-dependencies]
 at-once.workspace = true

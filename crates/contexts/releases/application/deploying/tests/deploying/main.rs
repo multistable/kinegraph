@@ -31,12 +31,6 @@ mod workflows;
 #[cfg(test)]
 use access::Space;
 #[cfg(test)]
-use at_once::at_once;
-#[cfg(test)]
-use deployments::Kept;
-#[cfg(test)]
-use kept_deployments::{Deployment, KeptDeployments};
-#[cfg(test)]
 use kept_texts::{checked, document, effect, kept, named, pay, paying, refunds};
 #[cfg(test)]
 use serde_json::{Map, Value};
@@ -51,15 +45,4 @@ fn shop() -> Space {
 #[cfg(test)]
 fn object(value: Value) -> Map<String, Value> {
     serde_json::from_value(value).unwrap()
-}
-
-/// Keeps in `space` of `adapter` a deployment over the space's last that makes `revisions` live.
-#[cfg(test)]
-fn deploy(adapter: &impl KeptDeployments, space: &Space, revisions: &[Kept]) {
-    let after = at_once(adapter.live(space)).unwrap().unwrap().last;
-    let deployment = Deployment {
-        after,
-        live: revisions.to_vec(),
-    };
-    at_once(adapter.keep(space, &deployment)).unwrap().unwrap();
 }

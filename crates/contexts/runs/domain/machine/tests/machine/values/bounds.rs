@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A value's bound, against bounds §1 and law B1, at each point of entry that this build carries out (types §2.5): a value of 1,048,576 bytes in its canonical form, or one that nests 128 deep, passes, and one a byte larger or a level deeper does not, whatever its schema says, with the violation of the whole value.
+//! A value's bound, against bounds §1 and law B1, at each point of entry that this build carries out (types §2.5): a value of 1,048,576 bytes in its canonical form, or one that nests 128 deep, passes, and one a byte larger or a level deeper does not, whatever its schema says, with the violation of the whole value. The output enters at no point and is a value too: one past the bound fails the run with no output.
 //!
 //! Each count here is of a value's canonical form, as [`bytes`] takes it. Most values hold texts of `a` alone and keys of plain letters, whose canonical form is as long as `serde_json` writes them; two do not, so that a count of another writing is seen: a list of `1.0`s, which `serde_json` writes longer, and a failure whose wait the engine writes otherwise than it was given.
 

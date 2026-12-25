@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of the four functions over a caller's transaction, which stand beside them since they are the crate's own, each as the head of `src/store.rs` lists it: the record's write, the run's end, and the reads of the run's first occurrence and of its digest and ended mark.
+//! The tests of the five functions over a caller's transaction, which stand beside them since they are the crate's own, each as the head of `src/store.rs` lists it: the record's write, the run's end, and the reads of the run's first occurrence, of its digest and ended mark, and of the runs that have not ended.
 
 #[path = "../../tests/runs-sqlite/made.rs"]
 mod made;
 
 use std::num::NonZeroU64;
 
+use access::Space;
+use graphs::Digest;
 use kept_runs::{Keep, KeptParts, NotRead};
 use runs::{Occurrence, RunId};
 use sqlite::{Connection, forward, memory, read, write};
 
-use super::{Written, first_occurrence, named, parts, record_written, run_ended, run_of, start};
+use super::{
+    Written, first_occurrence, live_runs, named, parts, record_written, run_ended, run_of, start,
+};
 use crate::MAKE_TABLES;
 use made::{key, numbered, part, revision, shop, start as started};
 
@@ -242,6 +246,43 @@ fn the_run_s_end_marks_it_and_takes_its_first_occurrence_away() {
     assert_eq!(
         named(&connection, &space, &start.workflow, &key("order-42")),
         Ok(Some(run))
+    );
+}
+
+/// The runs that have not ended are read in every space, in the order of their spaces and then of their ids, each with its revision's digest, and a run that ended is left out.
+///
+/// Scenario: beside the run `a` of `shop`, the runs `c` and `b` are started in `shop`, and `z` in `depot` with a revision of its own, in that order; `a`'s end is made and committed; and the runs that have not ended are read.
+///
+/// Expected behavior:
+/// - they are `z` of `depot` with its own revision, then `b` and `c` of `shop` with the start's, `b` first though it was started after `c`, and `a` is not among them.
+#[test]
+fn the_runs_that_have_not_ended_are_read_in_every_space_by_space_and_id() {
+    let mut connection = with_a();
+    let depot: Space = "depot".parse().unwrap();
+    let own = Digest::from_sha256([9; 32]);
+    let mut z = started("z", None);
+    z.started.space = depot.clone();
+    z.revision = own.clone();
+    for (space, start_of) in [
+        (shop(), started("c", None)),
+        (shop(), started("b", None)),
+        (depot.clone(), z),
+    ] {
+        assert_eq!(start(&mut connection, &space, &start_of), Ok(Keep::Kept));
+    }
+    let writing = write(&mut connection).unwrap();
+    assert_eq!(run_ended(&writing, &shop(), &a()), Ok(()));
+    writing.commit().unwrap();
+
+    let reading = read(&mut connection).unwrap();
+
+    assert_eq!(
+        live_runs(&reading),
+        Ok(vec![
+            (depot, RunId("z".to_owned()), own),
+            (shop(), RunId("b".to_owned()), revision()),
+            (shop(), RunId("c".to_owned()), revision()),
+        ])
     );
 }
 

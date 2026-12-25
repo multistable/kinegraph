@@ -175,7 +175,7 @@ fn a_beat_before_the_latest_leaves_the_90_seconds_and_a_wait_as_they_are() {
     assert_eq!(LOST_AFTER, Duration::from_secs(90));
 }
 
-/// Beats at one set of instants keep one first limit, whatever the order in which they are taken.
+/// Beats at one set of instants keep one first limit, whatever the order in which they are kept.
 ///
 /// Scenario: an attempt of 300 seconds handed out to a worker, beaten 60, 140, 220 and then 100 seconds in, and 60, 140, 100 and then 220 seconds in; and beaten 100, 140 and then 60 seconds in, and 60, 100 and then 140 seconds in.
 ///
