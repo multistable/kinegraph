@@ -1165,6 +1165,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-cli-runtime",
+ "kinegraph-graphs",
  "kinegraph-output",
  "kinegraph-principals",
  "sha2",
