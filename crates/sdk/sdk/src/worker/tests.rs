@@ -29,7 +29,7 @@ mod given;
 #[path = "../../tests/sdk/aids/replies.rs"]
 mod replies;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::future::pending;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread::{self, ThreadId};
@@ -49,6 +49,13 @@ pub(super) const QUICK: Pace = Pace {
     beat: Duration::from_millis(50),
     first_wait: Duration::from_millis(10),
     last_wait: Duration::from_millis(20),
+};
+
+/// The pace of the tests of a beat that waits to be asked again: a beat every twentieth of a second, and every wait after a refusal half a second.
+pub(super) const PACED: Pace = Pace {
+    beat: Duration::from_millis(50),
+    first_wait: Duration::from_millis(500),
+    last_wait: Duration::from_millis(500),
 };
 
 /// What an order takes.
@@ -99,6 +106,25 @@ async fn orders(job: Job, config: Order) -> Result<Slip, Failed> {
 /// Returns the kind `shop.order@1`, which gives a slip of the job's key and the order.
 pub(super) fn order() -> Effect<Order, Slip> {
     kind("shop.order@1", orders)
+}
+
+thread_local! {
+    /// When the work of `shop.brief@1` ended.
+    pub(super) static ENDED: Cell<Option<std::time::Instant>> = const { Cell::new(None) };
+}
+
+/// Ends a tenth of a second after it starts, and records when, in `ENDED`.
+pub(super) async fn briefly(job: Job, config: Order) -> Result<Slip, Failed> {
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test compares when the work ended with when the beat was asked again"
+    )]
+    let at = std::time::Instant::now();
+    ENDED.set(Some(at));
+    Ok(Slip {
+        slip_id: format!("{}{}", job.key(), config.order_id),
+    })
 }
 
 /// What the work of a test's kinds did: the keys of the jobs whose work started, and of those whose work was dropped before it was done, each with when.

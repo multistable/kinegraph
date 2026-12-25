@@ -11,11 +11,10 @@ use serde_json::json;
 use super::desk::{Desk, PROBLEM, Reply, answered, go_on, problem, raw};
 use super::given::{ran, told};
 use super::{
-    NAMED, by_call, calls, done, ending, job, jobs, kind, lines, order, plain, refusal, served,
-    take, wait,
+    NAMED, PACED, briefly, by_call, calls, done, ending, job, jobs, kind, lines, order, plain,
+    refusal, served, take, wait,
 };
 use super::{Order, Slip};
-use crate::worker::Pace;
 use crate::{Failed, Job, Worker};
 
 /// Returns the refusal of a call of the worker's as `forbidden`, which names the permission `work`.
@@ -240,14 +239,6 @@ fn a_beat_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_settle()
     );
 }
 
-/// Ends a tenth of a second after it starts, and gives a slip of the job's key.
-async fn briefly(job: Job, config: Order) -> Result<Slip, Failed> {
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    Ok(Slip {
-        slip_id: format!("{}{}", job.key(), config.order_id),
-    })
-}
-
 /// A beat refused for good after the work ended, while it was asked, leaves nothing to drop: the attempt settles nothing, as for `stop`, and the worker says so once.
 ///
 /// Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it starts, beats every twentieth of a second and waits half a second after a refusal that asking again may mend; its first beat gets no reply, so the work ends while the beat waits, and the beat asked again is refused as `forbidden`; the next `take` is refused for good.
@@ -268,11 +259,7 @@ fn a_beat_refused_for_good_after_the_work_ended_settles_nothing_and_says_so() {
         ],
     );
     let worker = Worker {
-        pace: Pace {
-            beat: Duration::from_millis(50),
-            first_wait: Duration::from_millis(500),
-            last_wait: Duration::from_millis(500),
-        },
+        pace: PACED,
         ..Worker::default()
             .carry(kind("shop.brief@1", briefly))
             .server(&desk.address)

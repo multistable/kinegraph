@@ -10,9 +10,9 @@ import asyncio
 
 import pytest
 from desk import ACCEPTED, GO_ON, PROBLEM, Desk, after, answered, problem, raw
-from jobs import ENDING, NAMED, by_call, calls, job, jobs, served, take
+from jobs import ENDING, NAMED, PACED_WAIT, by_call, calls, job, jobs, served, take
 from pydantic import JsonValue
-from shop import EXAMPLES, ORDER, Order, Slip
+from shop import EXAMPLES, ORDER, Order, Slip, briefly
 
 from kinegraph import Effect, Job, effect, serving
 
@@ -212,13 +212,6 @@ def test_a_beat_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_se
     ]
 
 
-@effect("shop.brief@1", examples=EXAMPLES)
-async def briefly(job: Job, config: Order) -> Slip:
-    """End a tenth of a second after the work starts."""
-    await asyncio.sleep(0.1)
-    return Slip(slip_id=job.key + config.order_id)
-
-
 def test_a_beat_refused_for_good_after_the_work_ended_settles_nothing_and_says_so(
     desk: Desk, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -236,8 +229,8 @@ def test_a_beat_refused_for_good_after_the_work_ended_settles_nothing_and_says_s
     - it says that it asks the beat again, and then that the attempt settles nothing since its
       beat was refused for good, by its reason and its class.
     """
-    monkeypatch.setattr(serving, "_FIRST_WAIT", 0.5)
-    monkeypatch.setattr(serving, "_LAST_WAIT", 0.5)
+    monkeypatch.setattr(serving, "_FIRST_WAIT", PACED_WAIT)
+    monkeypatch.setattr(serving, "_LAST_WAIT", PACED_WAIT)
     handed = jobs(job("k1", "shop.brief@1"))
     desk.replies += by_call(take=[handed, ENDING], beat=[raw(b""), FORBIDDEN])
 

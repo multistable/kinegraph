@@ -27,6 +27,10 @@ NAMED = f"run `r1`, node `n1`, tag {hashlib.sha256(b't1').hexdigest()}"
 # The first wait before a refused call is asked again, at the tests' quick pace.
 FIRST_WAIT = 0.01
 
+# Every wait before a refused call is asked again, at the pace of the tests of a beat that waits
+# to be asked again.
+PACED_WAIT = 0.5
+
 # The refusal of a `take` that ends each test's worker: the server reads its body as a whole as
 # no take, an object of another form.
 ENDING = answered(

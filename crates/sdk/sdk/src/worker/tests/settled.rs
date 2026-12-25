@@ -3,7 +3,6 @@
 //!
 //! How a worker takes jobs, beats for them and settles a result is in `served.rs`; how one attempt makes its body, outside a worker, is in `tests/sdk/attempts.rs`.
 
-use std::cell::Cell;
 use std::future::pending;
 use std::time::Duration;
 
@@ -13,8 +12,10 @@ use serde_json::json;
 
 use super::desk::{Desk, answered, go_on, raw};
 use super::given::{ran, told};
-use super::{Order, Slip, by_call, calls, ending, job, jobs, kind, order, served, take};
-use crate::worker::Pace;
+use super::{
+    ENDED, Order, PACED, Slip, briefly, by_call, calls, ending, job, jobs, kind, order, served,
+    take,
+};
 use crate::{Failed, Job, Retryable, StatedFailure, Worker};
 
 /// When the payment desk opens again.
@@ -139,25 +140,6 @@ fn a_configuration_that_its_model_refuses_is_settled_as_violated() {
     );
 }
 
-thread_local! {
-    /// When the work of `shop.brief@1` ended.
-    static ENDED: Cell<Option<std::time::Instant>> = const { Cell::new(None) };
-}
-
-/// Ends a tenth of a second after it starts, and records when.
-async fn briefly(job: Job, config: Order) -> Result<Slip, Failed> {
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test compares when the work ended with when the beat was asked again"
-    )]
-    let at = std::time::Instant::now();
-    ENDED.set(Some(at));
-    Ok(Slip {
-        slip_id: format!("{}{}", job.key(), config.order_id),
-    })
-}
-
 /// An attempt's work runs on while its beat waits to be asked again, and its settlement follows the beat's answer.
 ///
 /// Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it starts, beats every twentieth of a second and waits half a second after a refusal; its first beat gets no reply, the second is answered `go_on`, and the settlement `accepted`; the next `take` is refused for good.
@@ -180,11 +162,7 @@ fn an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again() {
         ],
     );
     let worker = Worker {
-        pace: Pace {
-            beat: Duration::from_millis(50),
-            first_wait: Duration::from_millis(500),
-            last_wait: Duration::from_millis(500),
-        },
+        pace: PACED,
         ..Worker::default()
             .carry(kind("shop.brief@1", briefly))
             .server(&desk.address)
