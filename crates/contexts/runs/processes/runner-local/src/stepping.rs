@@ -12,7 +12,7 @@ use kept_runs::KeptRuns;
 use machine::{Seen, apply, record_after};
 use runner::{Clock, Unavailable};
 use runs::State;
-use runs::record::{Record, Status};
+use runs::record::Record;
 
 use crate::refused::{Befell, Case, kept_unread, live_unread, stepped, unchecked};
 use crate::task::{RunOf, Task, earliest};
@@ -93,7 +93,7 @@ where
         }
         self.waiters.moved(&run.0, &run.1, after.number);
         self.wrote(&run.0, &write);
-        if is_live(&after) {
+        if !after.run.status.has_ended() {
             let more = !untaken.is_empty();
             let steps = Some(Steps {
                 graph,
@@ -153,7 +153,7 @@ where
             }
         };
         match Record::from_parts(parts.number, &parts.parts) {
-            Ok(record) if is_live(&record) => Ok(Some(Known {
+            Ok(record) if !record.run.status.has_ended() => Ok(Some(Known {
                 record,
                 steps: None,
             })),
@@ -225,9 +225,4 @@ fn seen(record: &Record) -> Seen {
         started_by: record.run.started_by.clone(),
         labels: record.run.labels.clone(),
     }
-}
-
-/// Returns whether the run whose record is `record` is live: `pending` or `running`.
-pub(crate) fn is_live(record: &Record) -> bool {
-    matches!(record.run.status, Status::Pending | Status::Running)
 }
