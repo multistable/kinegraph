@@ -119,7 +119,7 @@ def refusal(kind: str, error: ValidationError) -> str:
     if first[0] in {"kind", "version"}:
         return f"{kind}: {_KIND}"
     if first[0] == "timeout_seconds":
-        return f"{kind}: `timeout_seconds` is a whole number of seconds, 1 at least"
+        return f"{kind}: `timeout_seconds` is a whole number of seconds, from 1 to 4,294,967,295"
     if first[0] == "failures":
         return (
             f"{first[1]}: an error type is two parts or more joined by dots, each a lower-case "
