@@ -25,7 +25,7 @@ use crate::{Answers, Code};
 pub enum ProgramReason {
     /// A word of the invocation is not text: its bytes are not UTF-8.
     InvalidWord,
-    /// The first positional words spell no path of the tree, or the path that `describe` is given names no leaf.
+    /// The first positional words spell no path of the tree, nor the first words of one; or the words that `describe` is given are a name of none of the six kinds of command line §7.
     UnknownLeaf,
     /// A word that opens with `--` is no option of the leaf, or stands where no option does.
     UnknownOption,
