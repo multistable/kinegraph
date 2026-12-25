@@ -168,7 +168,7 @@ fn a_file_that_is_no_database_is_refused_as_no_store() {
     assert_eq!(
         migrated,
         Err(StoreRefusal::Refused(StoreRefused::NotAStore {
-            path: path.display().to_string(),
+            path: cli_runtime::cut(&path.display().to_string()),
         }))
     );
     assert!(
@@ -201,7 +201,7 @@ fn a_store_whose_folder_cannot_be_made_is_not_made() {
     assert_eq!(
         migrated,
         Err(StoreRefusal::Refused(StoreRefused::NotMade {
-            path: data.display().to_string(),
+            path: cli_runtime::cut(&data.display().to_string()),
         }))
     );
     assert!(!closed.join("kinegraph").exists());
@@ -226,7 +226,7 @@ fn a_store_below_version_0_is_refused_as_no_store() {
     assert_eq!(
         migrated,
         Err(StoreRefusal::Refused(StoreRefused::NotAStore {
-            path: path.display().to_string(),
+            path: cli_runtime::cut(&path.display().to_string()),
         }))
     );
     let connection = opened(&path);
@@ -258,7 +258,7 @@ fn a_store_that_cannot_be_written_is_not_admitted() {
     assert_eq!(
         migrated,
         Err(StoreRefusal::Refused(StoreRefused::NotAdmitted {
-            path: path.display().to_string(),
+            path: cli_runtime::cut(&path.display().to_string()),
             setting: None,
         }))
     );

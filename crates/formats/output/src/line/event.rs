@@ -15,7 +15,7 @@ use crate::line::printed::Written;
 use crate::line::said::LineError;
 use crate::line::schema::LineErrorSchema;
 use crate::line::text::{Unwritten, printed};
-use crate::{Line, Unmade};
+use crate::{Line, PROGRAM, Unmade};
 
 /// The name of an event, which its `event` holds and a leaf's description lists in `events` (command line §1 item 5, §7), ordered as the page lists the events: `ready`, `heartbeat`, `end`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
@@ -293,7 +293,7 @@ impl JsonSchema for Event {
                         "url": {"type": "string", "description": "Of `serve`: the address at which it listens."},
                     },
                     "required": ["event", "format_version", "command"],
-                    "if": {"properties": {"command": {"const": "kinegraph serve"}}, "required": ["command"]},
+                    "if": {"properties": {"command": {"const": format!("{PROGRAM} serve")}}, "required": ["command"]},
                     "then": {"required": ["url"]},
                 },
                 {

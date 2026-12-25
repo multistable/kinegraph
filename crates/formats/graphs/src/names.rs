@@ -139,7 +139,7 @@ impl KindAndVersion {
         Self(format!("{}@{}", kind.0, version.0))
     }
 
-    /// Returns the kind's name, reading the text as one written `name@version`: what stands before its first `@`. The format judges no form, so of a text that holds no `@` it gives the whole text.
+    /// Returns the kind's name, reading the text as one written `name@version`: what stands before its first `@`. One read, or made by [`KindAndVersion::written`], holds an `@`; one made by its constructor is not judged, so of a text that holds no `@` it gives the whole text.
     #[must_use]
     pub fn kind(&self) -> KindName {
         let kind = self
@@ -149,7 +149,7 @@ impl KindAndVersion {
         KindName(kind.to_owned())
     }
 
-    /// Returns the kind's version, reading the text as one written `name@version`: what stands after its first `@`. The format judges no form, so of a text that holds no `@` it gives an empty version.
+    /// Returns the kind's version, reading the text as one written `name@version`: what stands after its first `@`. One read, or made by [`KindAndVersion::written`], holds an `@`; one made by its constructor is not judged, so of a text that holds no `@` it gives an empty version.
     #[must_use]
     pub fn version(&self) -> KindVersion {
         let version = self.0.split_once('@').map_or("", |(_, version)| version);

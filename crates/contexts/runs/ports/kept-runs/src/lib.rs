@@ -33,7 +33,7 @@ pub trait KeptRuns {
 
     /// Keeps `start` in `space`, all of it or none of it, where its key, if it has one, names no run of its workflow in the space, and answers [`Keep::Kept`]. Where the key names one, it keeps nothing of the start and answers that run, [`Keep::Named`].
     ///
-    /// Finding the run that the key names and keeping are one step: of starts kept at once with one key, one is kept and each other is named. Each adapter holds this in its own tests, as the crate's head says, since [`suite`] cannot.
+    /// Finding the run that the key names and keeping are made in one transaction: of starts kept at once with one key, one is kept and each other is named. Each adapter holds this in its own tests, as the crate's head says, since [`suite`] cannot.
     ///
     /// # Errors
     ///

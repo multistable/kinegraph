@@ -58,10 +58,13 @@ mod numbers {
     mod whole;
 }
 mod pages;
+#[path = "../../../runs/tests/runs/worker/planting.rs"]
+mod planting;
 mod problem_reads;
-/// Every file of a protocol, against what a reader of a later build reads past, and every file of a reply, against the words and the cases of a later build.
+/// Every file of a protocol, against what a reader of a later build reads past, every file of a reply, against the words and the cases of a later build, and the worker's bodies, against what their readers take.
 #[cfg(test)]
 mod protocols {
+    mod bodies;
     mod later;
     mod read_past;
 }
@@ -94,6 +97,9 @@ mod tables;
 #[cfg(test)]
 #[path = "../../../graphs/tests/graphs/values.rs"]
 mod values;
+#[cfg(test)]
+#[path = "../../../graphs/tests/graphs/version_texts.rs"]
+mod version_texts;
 mod whoami;
 mod worker;
 #[cfg(test)]

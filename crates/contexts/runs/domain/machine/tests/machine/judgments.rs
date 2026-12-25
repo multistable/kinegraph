@@ -19,18 +19,18 @@ fn violated(at: &str, expected: &str, found: &str) -> (ErrorType, Option<Map<Str
 
 /// A settlement is judged against what the kind states: a result against the schema of `main`, and a failure against its stated failures, each with the `details` that the kind states for it, and its attempt's key is taken (types §2.5, errors §3.1, §4).
 ///
-/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`, so that the first failed attempt fails the firing; attempt 1 settles with, in turn: a result with no `refund_id`; `shop.busy` with no `details`; `shop.busy` with `details`; `shop.refused` with `{"reason": "closed"}`; `shop.refused` with `{"reason": 5}`; `shop.refused` with no `details`; and `shop.lost`, which the kind does not state.
+/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`, so that the first failed attempt fails the firing; attempt 1 settles with, in turn: a result with no `refund_id`; `shop.busy` with no `details`; `shop.busy` with `details`; `shop.refused` with `{"reason": "closed"}`; `shop.refused` with `{"reason": 5}`; `shop.refused` with no `details`; `shop.lost`, which the kind does not state; and `config.violated` with a violation, which the engine alone makes.
 ///
 /// Expected behavior:
 /// - the result fails `refund` with `result.violated`, at `/refund_id`, expecting "this key, which is required", with `missing` found;
 /// - a failure that passes fails it with its own error: `shop.busy`, and `shop.refused` with its `details`;
-/// - one that does not fails it with `failure.violated`: `shop.busy` with `details` at `/details`, expecting "no value"; `shop.refused` at `/details/reason`, expecting "text", and with no `details` at `/details`, expecting "this key, which is required"; and `shop.lost` at `/type`, expecting one of the six types that may stand there;
+/// - one that does not fails it with `failure.violated`: `shop.busy` with `details` at `/details`, expecting "no value"; `shop.refused` at `/details/reason`, expecting "text", and with no `details` at `/details`, expecting "this key, which is required"; and `shop.lost` and `config.violated` each at `/type`, expecting one of the six types that may stand there;
 /// - in each, attempt 1's key is taken, no `run` is asked for, no job is open, and the run fails.
 #[test]
 fn a_settlement_is_judged_against_what_its_kind_states() {
     let own =
         |error_type: &str, details: &Value| (ErrorType(error_type.to_owned()), object(details));
-    let types = "one of [\"shop.busy\",\"shop.refused\",\"attempt.crashed\",\"secret.not_found\",\"connection.not_found\",\"config.violated\"]";
+    let types = "one of [\"shop.busy\",\"shop.refused\",\"attempt.crashed\",\"secret.not_found\",\"connection.not_found\",\"given.violated\"]";
     let cases = [
         (
             Settlement::Result(json!({"id": "r1"})),
@@ -65,6 +65,14 @@ fn a_settlement_is_judged_against_what_its_kind_states() {
             failure("shop.lost", &Value::Null, Again::May),
             violated("/type", types, "string"),
         ),
+        (
+            failure(
+                "config.violated",
+                &json!({"at": "/cents", "expected": "an integer", "found": "string"}),
+                Again::May,
+            ),
+            violated("/type", types, "string"),
+        ),
     ];
     let graph = refunds(&json!({"retry": {"attempts": 1}}));
     let state = begun(&graph);
@@ -80,7 +88,7 @@ fn a_settlement_is_judged_against_what_its_kind_states() {
 
 /// A failure of one of the four types that a library or a provider makes passes, whatever the kind states, with the `details` that its row of errors §3.1 states, and with no others; each row is the one that its type of `runs` states, as a violation's is `runs::Violation`'s (errors §1, §4).
 ///
-/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`; attempt 1 settles with, in turn: `attempt.crashed`, with no `details` and with `{"why": 1}`; `secret.not_found` with `{"name": "k", "what": "file"}`, with no `details`, with a key too many, with no `what`, and with a `what` that is none of the four words; `connection.not_found` with `{"name": "crm"}`, with a `name` that is a number, and with a secret's `what` beside its name; and `config.violated` with a violation, with one whose `at` is no pointer, and with one whose `found` is no word of a violation's.
+/// Scenario: runs of `refunding` whose node says `retry: {"attempts": 1}`; attempt 1 settles with, in turn: `attempt.crashed`, with no `details` and with `{"why": 1}`; `secret.not_found` with `{"name": "k", "what": "file"}`, with no `details`, with a key too many, with no `what`, and with a `what` that is none of the four words; `connection.not_found` with `{"name": "crm"}`, with a `name` that is a number, and with a secret's `what` beside its name; and `given.violated` with a violation, with one whose `at` is no pointer, and with one whose `found` is no word of a violation's.
 ///
 /// Expected behavior:
 /// - `attempt.crashed` with no `details`, the `secret.not_found` and the `connection.not_found` that their rows state, and the violation fail `refund` with their own error;
@@ -95,7 +103,7 @@ fn a_library_type_s_failure_is_validated_against_its_row() {
         ("attempt.crashed", Value::Null),
         ("secret.not_found", json!({"name": "k", "what": "file"})),
         ("connection.not_found", json!({"name": "crm"})),
-        ("config.violated", violation),
+        ("given.violated", violation),
     ];
     let kept =
         kept.map(|(error_type, details)| (error_type, details.clone(), own(error_type, &details)));
@@ -139,12 +147,12 @@ fn a_library_type_s_failure_is_validated_against_its_row() {
             violated("/details/what", "no key of this name", "string"),
         ),
         (
-            "config.violated",
+            "given.violated",
             json!({"at": "cents", "expected": "1", "found": "number"}),
             violated("/details/at", pointer, "string"),
         ),
         (
-            "config.violated",
+            "given.violated",
             json!({"at": "/cents", "expected": "1", "found": "nothing"}),
             violated("/details/found", one_of, "string"),
         ),

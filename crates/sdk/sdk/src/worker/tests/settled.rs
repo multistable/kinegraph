@@ -89,12 +89,12 @@ fn a_raised_stated_failure_is_settled_as_its_kind_states_it() {
     );
 }
 
-/// An attempt whose configuration its kind's type refuses settles `config.violated`.
+/// An attempt whose configuration its kind's type refuses settles `given.violated`.
 ///
 /// Scenario: a worker that carries `shop.order@1` is handed a job whose order is a number where the type takes a text; the settlement is answered `accepted`, and the next `take` is refused for good.
 ///
 /// Expected behavior:
-/// - the test server receives one settlement of the job's key and attempt, whose failure is `config.violated`, which no other attempt mends, with a message that names the kind, and details that are the violation: its place, what was expected and what was found;
+/// - the test server receives one settlement of the job's key and attempt, whose failure is `given.violated`, which another attempt may mend, with a message that names the kind, and details that are the violation: its place, counted from `given`, what was expected and what was found;
 /// - the worker takes again, and ends with the refusal.
 #[test]
 fn a_configuration_that_its_model_refuses_is_settled_as_violated() {
@@ -120,12 +120,12 @@ fn a_configuration_that_its_model_refuses_is_settled_as_violated() {
 
     let _ = served(&desk, Worker::default().carry(order()), &[]);
 
-    let violation = json!({"at": "/order_id", "expected": "a string", "found": "number"});
+    let violation = json!({"at": "/config/order_id", "expected": "a string", "found": "number"});
     let failure = json!({
-        "type": "config.violated",
-        "message": "The configuration is refused by the type that `shop.order@1` takes: it expected a string at `/order_id`, and found number.",
+        "type": "given.violated",
+        "message": "The configuration is refused by the type that `shop.order@1` takes: it expected a string at `/config/order_id`, and found number.",
         "details": violation,
-        "retryable": false,
+        "retryable": true,
     });
     let settled = json!({"protocol": 1, "key": "k1", "attempt": 1, "failure": failure});
     let kinds = ["shop.order@1"];

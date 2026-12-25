@@ -22,13 +22,13 @@ pub use answers::Answers;
 pub use class::Class;
 pub use context::Context;
 pub use described::{
-    Asks, Described, Effect, Lasting, Leaf, LeafDescription, LeafError, NotALeaf, Program,
+    Asks, Described, Effect, Lasting, Leaf, LeafDescription, LeafError, NotALeaf, PROGRAM, Program,
     ResultSchema,
 };
 pub use doctor::{
     Check, CheckId, CheckOutcome, Checks, Found, NoneFailed, NotAsChecked, NotReady, NotRun,
 };
-pub use generated::{Generated, generated, scenario_schema};
+pub use generated::{Generated, generated, read_schema, scenario_schema, start_schema};
 pub use line::{
     Code, CredentialSource, CredentialUnusable, CredentialWhy, DocumentRefused, End, Ended, Event,
     EventName, FileRefused, FileUnreadable, FirstWord, Group, Heartbeat, InvalidArgument,
@@ -38,6 +38,7 @@ pub use line::{
     ReplyUnread, Said, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
     ServerUnverified, SettingRefusal, SettingsRefused, Source, SpaceAsked, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy, Unwritten, Version,
+    written_bytes,
 };
 pub use problem::Problem;
 pub use problem_read::ProblemRead;

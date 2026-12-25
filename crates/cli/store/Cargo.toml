@@ -13,9 +13,10 @@ publish.workspace = true
 workspace = true
 
 # `settings` says where the store is kept, `output` what is refused of it, and
-# `sqlite` is the one crate that names SQLite's library, through which it
-# reaches a `sqlite` store.
+# `cli-runtime` cuts its path there as a line carries it. `sqlite` is the one
+# crate that names SQLite's library, through which it reaches a `sqlite` store.
 [dependencies]
+cli-runtime.workspace = true
 output.workspace = true
 settings.workspace = true
 sqlite.workspace = true

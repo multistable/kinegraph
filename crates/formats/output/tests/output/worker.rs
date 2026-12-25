@@ -117,8 +117,8 @@ fn a_planted_body_or_reply_is_refused() {
     }
 }
 
-/// Returns the bodies of the test above, each planted with its fault, by the definition that refuses it.
-fn planted_bodies() -> Vec<(&'static str, Value)> {
+/// Returns the bodies of the test above, each planted with its fault, by the definition that refuses it. The bodies' readers are held to refuse them too, in `protocols::bodies`.
+pub(crate) fn planted_bodies() -> Vec<(&'static str, Value)> {
     let take = written(&calls::take());
     let [result, _, failure] = calls::settles().map(|settle| written(&settle));
     let both = failure.get("failure").cloned().unwrap_or_default();
