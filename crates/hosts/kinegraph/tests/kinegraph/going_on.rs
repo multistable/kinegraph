@@ -84,6 +84,7 @@ fn holding(name: &str, count: usize) -> (PathBuf, Vec<RunId>) {
     let event = json!({"workflow": workflow, "event": thin.event});
     let body: Start = serde_json::from_value(event).unwrap();
     let graphs = CheckedGraphs::default();
+    let shop = shop();
     let mut started: Vec<RunId> = (0..count)
         .map(|_| {
             let started = start(
@@ -92,7 +93,7 @@ fn holding(name: &str, count: usize) -> (PathBuf, Vec<RunId>) {
                 &graphs,
                 &Later,
                 &SystemClock,
-                &shop(),
+                &shop,
                 "ci-bot",
                 &body,
             );
