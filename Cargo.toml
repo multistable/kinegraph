@@ -146,7 +146,7 @@ rustls-native-certs = { version = "0.8.5", default-features = false }
 # `cache` would bring a crate for a cache of statements that nothing here uses, and
 # `ffi-sqlite-wasm-rs` a binding for WebAssembly. `hooks`, which adds no crate, gives the
 # authorizer that refuses a move's text a statement that begins or ends a transaction.
-rusqlite = { version = "0.43.0", default-features = false, features = ["bundled", "hooks"] }
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled", "hooks"] }
 # The lines of a worker and of the server's use cases, said through the facade that the
 # program's own logger writes, or nothing.
 log = { version = "0.4.35", default-features = false }
