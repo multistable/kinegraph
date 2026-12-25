@@ -45,7 +45,7 @@ pub(crate) enum Method {
 }
 
 /// Panics, naming `plant` and `method`: a test planted at `method` what it does not give, which would else read as a call with nothing planted.
-pub(crate) fn astray(method: Method, plant: &Plant) -> ! {
+pub(crate) fn misplanted(method: Method, plant: &Plant) -> ! {
     panic!("{plant:?} is not planted at {method:?}")
 }
 

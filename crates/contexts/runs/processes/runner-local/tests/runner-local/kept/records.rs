@@ -11,7 +11,7 @@ use runs::record::{PartKind, RecordWrite};
 use runs::{RunId, StartKey};
 
 use super::{Store, answer_or_never};
-use crate::plants::{Method, Plant, astray};
+use crate::plants::{Method, Plant, misplanted};
 
 impl KeptRuns for Store {
     fn named(
@@ -21,7 +21,7 @@ impl KeptRuns for Store {
         key: &StartKey,
     ) -> impl Future<Output = Result<Option<RunId>, kept_runs::NotRead>> + Send {
         if let Some(plant) = self.planted(Method::Named) {
-            astray(Method::Named, &plant);
+            misplanted(Method::Named, &plant);
         }
         answer_or_never(self.read(self.tables.named(space, workflow, key)))
     }
@@ -32,7 +32,7 @@ impl KeptRuns for Store {
         start: &KeptStart,
     ) -> impl Future<Output = Result<Keep, NotKept>> + Send {
         if let Some(plant) = self.planted(Method::Start) {
-            astray(Method::Start, &plant);
+            misplanted(Method::Start, &plant);
         }
         answer_or_never(self.read(self.tables.start(space, start)))
     }
@@ -81,7 +81,7 @@ impl KeptRuns for Store {
                 | Plant::Settled(_)
                 | Plant::StartedDropped
                 | Plant::Beaten(_)),
-            ) => astray(Method::Parts, &plant),
+            ) => misplanted(Method::Parts, &plant),
             None => read,
         };
         answer_or_never(answer)
@@ -94,7 +94,7 @@ impl KeptRuns for Store {
         write: &RecordWrite,
     ) -> impl Future<Output = Result<(), NotKept>> + Send {
         if let Some(plant) = self.planted(Method::Write) {
-            astray(Method::Write, &plant);
+            misplanted(Method::Write, &plant);
         }
         answer_or_never(self.read(self.tables.write(space, run, write)))
     }
