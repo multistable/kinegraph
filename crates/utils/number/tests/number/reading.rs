@@ -236,13 +236,10 @@ fn a_field_read_whole_refuses_a_number_past_the_most() {
             "integer `9007199254740992`",
         ),
         (r#"{"count": 1e19}"#, "integer `10000000000000000000`"),
-        (
-            r#"{"count": 1e30}"#,
-            "floating point `1000000000000000000000000000000.0`",
-        ),
+        (r#"{"count": 1e30}"#, "floating point `1e+30`"),
         (
             r#"{"count": 18446744073709551616}"#,
-            "floating point `18446744073709551616.0`",
+            "floating point `1.8446744073709552e+19`",
         ),
         (
             r#"{"offset": -9007199254740992}"#,
