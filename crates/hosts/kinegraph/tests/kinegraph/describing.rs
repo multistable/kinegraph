@@ -162,7 +162,7 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
 /// - `not_found`'s one sense is a reason's, with its `status`, 404;
 /// - `result`'s four senses are each a word's, those of contexts §3 first, in the order of the page, each with its part, then the runs page's, with none;
 /// - `space`'s one sense is the access page's word;
-/// - `usage` is refused as `describe`'s `unknown_leaf` of the name, and exits 2.
+/// - `usage` is refused as `describe`'s `unknown_leaf` of the name, whose fix says that the next actions name the nearest, of any kind, and exits 2.
 #[test]
 fn a_name_of_another_kind_is_answered_with_its_senses() {
     let senses = |name: &str| {
@@ -205,6 +205,10 @@ fn a_name_of_another_kind_is_answered_with_its_senses() {
     assert_eq!(exit, Some(2));
     assert_eq!(refused["error"]["reason"], "unknown_leaf");
     assert_eq!(refused["args"], json!({"name": "usage"}));
+    assert_eq!(
+        refused["fix"],
+        "Name a leaf of the tree, or give describe a name that a line can hold: the next actions name the nearest and list every leaf."
+    );
 }
 
 /// The bare program lists its first words, in the groups of command line §8, each with its leaf's description, and so it does given `--verbose` alone.
