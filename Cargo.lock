@@ -1103,6 +1103,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-runner-temporal"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-canonical",
+ "kinegraph-graphs",
+ "kinegraph-runs",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "kinegraph-runs"
 version = "0.1.0-alpha.0"
 dependencies = [

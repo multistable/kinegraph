@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What the runner asks of Temporal for each command of a step (Temporal runner §4, §5): an activity for a `run`, with its id, type, queue, limits and argument; a timer for a `set_timer`; and the program's end for a `finish`.
+
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use access::Space;
+use graphs::KindName;
+use kinegraph_runner_temporal::{ActivityId, Asked, MAXIMUM_ATTEMPTS, Queues, asked};
+use runs::{AttemptKey, Command, Ended, FinishKey, Job, JobKey, LOST_AFTER, TimerKey, Work};
+use serde_json::Value;
+
+use crate::{attempt_of, instant, run, shop};
+
+/// A trace as the Trace Context writes one.
+const TRACE: &str = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00";
+
+/// Returns the queues of a server whose own queue is `kinegraph`, and which names the queue `shop-{space}` for the namespace `shop`, `mail` for `mail`, and `{space}-both-{space}` for `both`.
+fn queues() -> Queues {
+    let named = [
+        ("shop", "shop-{space}"),
+        ("mail", "mail"),
+        ("both", "{space}-both-{space}"),
+    ];
+    let of_namespace = (named.iter())
+        .map(|(namespace, queue)| ((*namespace).to_owned(), (*queue).to_owned()))
+        .collect::<BTreeMap<_, _>>();
+    Queues::new("kinegraph".to_owned(), of_namespace)
+}
+
+/// Returns what is asked of Temporal for `command`, a command of the run of the space `shop`.
+fn asked_of(command: &Command) -> Asked {
+    asked(command, &shop(), &run(), &queues())
+}
+
+/// Returns the name of the row of temporal §4 that `asked` is of.
+fn row_of(asked: &Asked) -> &'static str {
+    match asked {
+        Asked::Activity(_) => "an activity",
+        Asked::Timer { key: _, at: _ } => "a timer",
+        Asked::End => "the end of the program",
+    }
+}
+
+/// Each command is asked of Temporal as its row of temporal §4 says: a `run` as an activity, a `set_timer` as a timer until its instant, and a `finish` as the program's end.
+///
+/// Scenario: what is asked of Temporal is made of an attempt at the refund, of a timer of the wait `pause`, and of the run's end.
+///
+/// Expected behavior:
+/// - the attempt is asked as an activity, which names its attempt's key;
+/// - the timer is asked as a timer with its key and its instant;
+/// - the end is asked as the program's end.
+#[test]
+fn each_command_is_asked_of_temporal_as_its_row_says() {
+    let timer = Command::SetTimer {
+        key: TimerKey("pause/main".to_owned()),
+        at: instant("2027-01-24T09:30:00Z"),
+    };
+    let finish = Command::Finish {
+        key: FinishKey("finish".to_owned()),
+        ended: Ended::Cancelled,
+    };
+    let rows = [
+        (Command::Run(attempt_of("shop.refund")), "an activity"),
+        (timer, "a timer"),
+        (finish, "the end of the program"),
+    ];
+    for (command, row) in &rows {
+        assert_eq!(row_of(&asked_of(command)), *row, "{command:?}");
+    }
+
+    let Asked::Activity(activity) = asked_of(&rows[0].0) else {
+        panic!("a `run` is asked as an activity");
+    };
+    assert_eq!(activity.key, AttemptKey("refund/main/1".to_owned()));
+    let set = Asked::Timer {
+        key: TimerKey("pause/main".to_owned()),
+        at: instant("2027-01-24T09:30:00Z"),
+    };
+    assert_eq!(asked_of(&rows[1].0), set);
+    assert_eq!(asked_of(&rows[2].0), Asked::End);
+}
+
+/// An activity has its attempt's options: its id from the attempt's key, its type the kind as a node writes it, its queue that of its kind's namespace, both of its limits the attempt's `timeout_seconds`, the instant before which it must not start, a heartbeat at most 90 seconds apart, and one attempt of Temporal's.
+///
+/// Scenario: what is asked of Temporal is made of an attempt at the refund of the kind `shop.refund`, version 1, of 30 seconds, not to start before 09:30.
+///
+/// Expected behavior:
+/// - its id is the SHA-256 of `refund/main/1`, its type `shop.refund@1`, and its queue `shop-shop`;
+/// - it may wait 30 seconds for a worker, and run 30 seconds once one starts it;
+/// - it must not start before 09:30;
+/// - a heartbeat comes at most `LOST_AFTER`, the 90 seconds with no beat, apart, and Temporal tries it once.
+#[test]
+fn an_activity_has_its_attempt_s_options() {
+    let refund = Command::Run(attempt_of("shop.refund"));
+    let Asked::Activity(activity) = asked_of(&refund) else {
+        panic!("a `run` is asked as an activity");
+    };
+    assert_eq!(activity.id, ActivityId::of_key("refund/main/1"));
+    assert_eq!(activity.type_name, "shop.refund@1");
+    assert_eq!(activity.queue, "shop-shop");
+    assert_eq!(activity.schedule_to_start, Duration::from_secs(30));
+    assert_eq!(activity.start_to_close, Duration::from_secs(30));
+    assert_eq!(activity.not_before, instant("2026-12-25T09:30:00Z"));
+    assert_eq!(activity.heartbeat, LOST_AFTER);
+    assert_eq!(MAXIMUM_ATTEMPTS, 1);
+}
+
+/// A job goes to the queue that the settings name for its kind's namespace, with each `{space}` written as its space; to the namespace's own name where they name none; and to the server's queue for one of kinegraph's own kinds.
+///
+/// Scenario: the queue is asked for jobs of kinds of the namespaces `shop`, `mail`, `both` and `crm`, and of a kind of kinegraph's own, in the spaces `shop` and `acme`.
+///
+/// Expected behavior:
+/// - of `shop`, `shop-shop` in the space `shop` and `shop-acme` in `acme`;
+/// - of `mail`, which names no space, `mail` in either;
+/// - of `both`, which names the space twice, `acme-both-acme` in `acme`;
+/// - of `crm`, which the settings leave out, `crm`;
+/// - of a kind of kinegraph's own, the server's queue `kinegraph`.
+#[test]
+fn a_job_goes_to_the_queue_of_its_kind_s_namespace() {
+    let acme: Space = "acme".parse().unwrap();
+    let rows = [
+        ("shop.refund", shop(), "shop-shop"),
+        ("shop.refund", acme.clone(), "shop-acme"),
+        ("mail.send", shop(), "mail"),
+        ("mail.send", acme.clone(), "mail"),
+        ("both.note", acme, "acme-both-acme"),
+        ("crm.note", shop(), "crm"),
+        ("approve", shop(), "kinegraph"),
+    ];
+    for (kind, space, queue) in rows {
+        let of = queues().of(&KindName(kind.to_owned()), &space);
+        assert_eq!(of, queue, "{kind} in {}", space.as_str());
+    }
+}
+
+/// An activity's one argument is the job that a worker is handed, in its members' order, without `deadline`.
+///
+/// Scenario: the argument is made of the activity of an attempt at the refund, which reads the secret `shop_key`, under a trace.
+///
+/// Expected behavior:
+/// - it is the job that a worker would be handed for the attempt, with its `deadline` taken out;
+/// - its members are `key`, `attempt`, `kind`, `version`, `run`, `node`, `tag`, `space`, `given`, `secrets` and `trace`, in that order, with no `connection`.
+#[test]
+fn the_argument_is_the_job_without_its_deadline() {
+    let attempt = attempt_of("shop.refund");
+    let Asked::Activity(activity) = asked_of(&Command::Run(attempt.clone())) else {
+        panic!("a `run` is asked as an activity");
+    };
+    let job = Job {
+        key: JobKey("refund/main".to_owned()),
+        attempt: attempt.attempt,
+        space: shop(),
+        work: Work::Effect {
+            kind: attempt.kind,
+            version: attempt.version,
+            run: run(),
+            node: attempt.node,
+            tag: attempt.tag,
+            config: attempt.config,
+            connection: None,
+            secrets: attempt.secrets,
+        },
+        deadline: instant("2026-12-25T09:30:30Z"),
+        trace: TRACE.to_owned(),
+    };
+    let mut handed = serde_json::to_value(job).unwrap();
+    handed.as_object_mut().unwrap().shift_remove("deadline");
+
+    let argument = activity.argument(TRACE).unwrap();
+
+    assert_eq!(argument, handed);
+    let members: Vec<&str> = (argument.as_object().unwrap().keys())
+        .map(String::as_str)
+        .collect();
+    let written = [
+        "key", "attempt", "kind", "version", "run", "node", "tag", "space", "given", "secrets",
+        "trace",
+    ];
+    assert_eq!(members, written);
+    assert_eq!(argument["trace"], Value::from(TRACE));
+}
