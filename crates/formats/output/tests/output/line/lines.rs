@@ -290,7 +290,7 @@ fn each_place_is_the_one_that_section_2_gives() {
 
 /// A server's problem is carried whole: its class as the code, its reason, its title as the message, its details and its fix, and who answers it is the one that the list of reasons gives; a reason that this build does not know is carried by its name, with no `answers`.
 ///
-/// Scenario: a problem of every reason of which one can be made, written as a server writes it, is read and carried into a refusal's line; then a problem of a reason that no build knows is.
+/// Scenario: a problem of every reason of which one can be made, written as a server writes it, is read and carried into a refusal's line; then a problem of a later build's reason is.
 ///
 /// Expected behavior:
 /// - each line's `error` holds the problem's class, reason, title and details, and `answers` of its reason, and its `fix` is the problem's;
