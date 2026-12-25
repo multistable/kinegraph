@@ -9,7 +9,7 @@ use kept_deployments::KeptDeployments;
 use kept_live_runs::{KeptLiveRuns, Recorded, StepWrite, Write};
 use kept_runs::KeptRuns;
 use machine::{Seen, apply, record_after};
-use runner::Clock;
+use runner::{Clock, Unavailable};
 use runs::State;
 use runs::record::{Record, Status};
 
@@ -45,7 +45,7 @@ where
         if self.aside.contains(&run) {
             return;
         }
-        let Some(Known { record, steps }) = self.known(&run).await else {
+        let Ok(Some(Known { record, steps })) = self.known(&run).await else {
             return;
         };
         let steps = match steps {
@@ -120,33 +120,40 @@ where
     }
 
     /// Returns what the task holds of `run`, which it no longer holds until it is put back: where it holds nothing, the record that the store holds, read back. None where the run has ended or cannot be read, which is answered as [`Task::befall`] says.
-    pub(crate) async fn known(&mut self, run: &RunOf) -> Option<Known> {
+    ///
+    /// # Errors
+    ///
+    /// [`Unavailable`] where the store did not serve the read of the record, which is answered as [`Task::befall`] says too.
+    pub(crate) async fn known(&mut self, run: &RunOf) -> Result<Option<Known>, Unavailable> {
         if let Some(known) = self.runs.pop(run) {
-            return Some(known);
+            return Ok(Some(known));
         }
         let parts = match self.store.parts(&run.0, &run.1, None).await {
             Ok(Some(parts)) => parts,
             Ok(None) => {
                 self.befall(run, Befell::Gone);
-                return None;
+                return Ok(None);
             }
             Err(not_read) => {
                 self.befall(run, kept_unread(not_read));
-                return None;
+                return match not_read {
+                    kept_runs::NotRead::Unavailable => Err(Unavailable),
+                    kept_runs::NotRead::Unreadable => Ok(None),
+                };
             }
         };
         match Record::from_parts(parts.number, &parts.parts) {
-            Ok(record) if is_live(&record) => Some(Known {
+            Ok(record) if is_live(&record) => Ok(Some(Known {
                 record,
                 steps: None,
-            }),
+            })),
             Ok(_) => {
                 self.befall(run, Befell::Gone);
-                None
+                Ok(None)
             }
             Err(_) => {
                 self.befall(run, Befell::Aside(Case::NotARecord));
-                None
+                Ok(None)
             }
         }
     }

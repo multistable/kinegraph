@@ -93,7 +93,7 @@ where
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the store did not serve the hand-out, which is then left out of the reply too.
+    /// [`Unavailable`] where the store did not serve the hand-out, or the read of the run's record that it makes, which is then left out of the reply too.
     async fn hand_out(
         &mut self,
         space: &Space,
@@ -105,7 +105,7 @@ where
         if self.aside.contains(&run) {
             return Ok(None);
         }
-        let Some(known) = self.known(&run).await else {
+        let Some(known) = self.known(&run).await? else {
             return Ok(None);
         };
         let Some((hand_out, after)) =

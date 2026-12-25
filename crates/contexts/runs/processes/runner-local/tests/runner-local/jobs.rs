@@ -147,12 +147,13 @@ fn what_take_answers_passes_the_worker_schema() {
     }
 }
 
-/// A `take` of which no attempt is handed out because the store did not serve its read of the attempts that may be handed out, or a hand-out, is answered that the runner is unavailable; one that was handed some is given them.
+/// A `take` of which no attempt is handed out because the store did not serve its read of the attempts that may be handed out, a hand-out, or the read of a run's record that a hand-out makes, is answered that the runner is unavailable; one that was handed some is given them.
 ///
-/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt, and a worker takes while the store does not serve that read; then takes again. The same, the store not serving the attempt's hand-out. Then two such runs, the store not serving the first hand-out, and a worker takes two jobs.
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt, and a worker takes while the store does not serve that read; then takes again. The same, the store not serving the attempt's hand-out. The same, the store refusing the first hand-out as made from another record, so that the task reads the record again at the next, and not serving that read; the worker takes three times. Then two such runs, the second started a second after the first, so that the first's attempt is ready first, the store not serving the first hand-out; a worker takes, with no wait.
 ///
 /// Expected behavior:
 /// - the first `take` is answered unavailable, and the second is handed the attempt, both where the read and where the hand-out is not served;
+/// - where the record's read is not served, the first `take` is handed nothing, the second is answered unavailable, and the third is handed the attempt;
 /// - of the two runs, the worker is handed the second run's attempt alone.
 #[test]
 fn a_take_that_the_store_does_not_serve_is_unavailable() {
@@ -172,17 +173,36 @@ fn a_take_that_the_store_does_not_serve_is_unavailable() {
             assert_eq!(handed(&runner).await.len(), 1, "{method:?}");
         });
     }
+    record_unserved();
     let server = Server::new();
     let plant = Plant::HandedOut(NotHandedOut::Unavailable);
     server.store.plant(Method::HandOut, 1, plant);
-    let (runs, jobs) = on_one_thread(async {
+    let (other, jobs) = on_one_thread(async {
         let (runner, _task) = server.going();
-        let one = server.start(&runner, &case("thin_big")).await;
+        let _ = server.start(&runner, &case("thin_big")).await;
+        server.move_to(server.now().later_by(Duration::from_secs(1)));
         let other = server.start(&runner, &case("thin_big")).await;
-        let jobs = handed(&runner).await;
-        ([one, other], jobs)
+        (other, handed(&runner).await)
     });
     let handed: Vec<&RunId> = jobs.iter().map(run_of).collect();
-    assert_eq!(handed.len(), 1);
-    assert!(runs.contains(handed[0]));
+    assert_eq!(handed, vec![&other]);
+}
+
+/// A `take` whose hand-out's read of the run's record the store does not serve is answered unavailable: the first hand-out refused as made from another record, the next read of the record not served.
+fn record_unserved() {
+    let server = Server::new();
+    let plant = Plant::HandedOut(NotHandedOut::OtherRecord);
+    server.store.plant(Method::HandOut, 1, plant);
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let _ = server.start(&runner, &case("thin_big")).await;
+        assert_eq!(handed(&runner).await.len(), 0);
+        let next = server.store.calls(Method::Parts) + 1;
+        let plant = Plant::PartsUnread(kept_runs::NotRead::Unavailable);
+        server.store.plant(Method::Parts, next, plant);
+        let _ = runner.idle().await.unwrap();
+        let second = runner.take(&shop(), &take(None)).await;
+        assert_eq!(second, Err(Unavailable));
+        assert_eq!(handed(&runner).await.len(), 1);
+    });
 }
