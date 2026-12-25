@@ -50,15 +50,15 @@ pub(super) async fn not_next<A: KeptRuns + KeptLiveRuns>(
     same(&live, &vec![walk.live()], clause)
 }
 
-/// Holds a step made from the record before a hand-out, and one made from a record above the store's, to [`Clause::Moved`]. The attempt is settled as `shop.busy`, so that each refused step would open a retry.
-pub(super) async fn moved<A: KeptRuns + KeptLiveRuns>(
+/// Holds a step made from the record before a hand-out, and one made from a record above the store's, to [`Clause::OtherRecord`]. The attempt is settled as `shop.busy`, so that each refused step would open a retry.
+pub(super) async fn other_record<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
     kit: &Kit,
 ) -> Result<(), Broken> {
-    let clause = Clause::Moved;
+    let clause = Clause::OtherRecord;
     let at = kit.at(6, 0);
-    let mut walk = built(Walk::start(&kit.thin, space, "moved", at), clause)?;
+    let mut walk = built(Walk::start(&kit.thin, space, "other-record", at), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
     let mut stale = walk.clone();
@@ -79,7 +79,7 @@ pub(super) async fn moved<A: KeptRuns + KeptLiveRuns>(
     let retry = built(retry, clause)?;
     for wrong in [below, above] {
         let answer = adapter.step(space, &wrong).await;
-        answers(answer, &Err(NotStepped::Moved), clause)?;
+        answers(answer, &Err(NotStepped::OtherRecord), clause)?;
         holds(adapter, &walk, clause).await?;
         let live = live_of(adapter, &[&walk.run], clause).await?;
         same(&live, &vec![walk.live()], clause)?;

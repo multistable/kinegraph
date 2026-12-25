@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use crate::client::values::{self, RUN};
 use crate::literals::{read, written};
+use crate::worker::planting::as_list;
 
 /// A `start` writes what its caller gives and leaves out what it does not, and is read back as it was written.
 ///
@@ -37,7 +38,7 @@ fn a_start_writes_what_its_caller_gives_and_is_read_back() {
 
 /// A `start` is refused where it holds a member that the call does not take, lacks its workflow, or holds a member in another form than its page gives, null among them.
 ///
-/// Scenario: the whole `start` is planted with one fault at a time and read: a member `labels2`; no `workflow`; a workflow `Refunds`; an event that is a list; an event, a key, labels and a trigger each null; an empty key; a label named `Team`; a label whose text is a number; and a trigger `by hand`.
+/// Scenario: the whole `start` is planted with one fault at a time and read: a member `labels2`; no `workflow`; a workflow `Refunds`; an event that is a list; an event, a key, labels and a trigger each null; an empty key; a label named `Team`; a label whose text is a number; a trigger `by hand`; and the body written as the list of its members.
 ///
 /// Expected behavior:
 /// - each is refused.
@@ -69,6 +70,7 @@ fn a_start_is_refused_where_a_member_is_not_as_its_page_gives_it() {
         }
         assert_eq!(read::<Start>(&body), None, "{body}");
     }
+    assert_eq!(read::<Start>(&as_list(&whole)), None);
 }
 
 /// What `start` answers writes its verdict and the run's id. It is written and never read here: a client reads it by its schema, which takes a member and a verdict that a later build adds.
@@ -115,9 +117,9 @@ fn a_read_writes_its_run_and_what_it_waits_for() {
     }
 }
 
-/// A `read` is refused where it asks to be held with no `after`, past 60 seconds, after the number 0, with a member in another form, null among them, or with a member that the call does not take (API §6, §7.1).
+/// A `read` is refused where it asks to be held with no `after`, past 60 seconds, after the number 0, with a member in another form, null among them, with a member that the call does not take, or written as a list (API §6, §7.1).
 ///
-/// Scenario: bodies of `read` are read: a wait of 60 with no `after`; a wait of 61 after 3; `after` 0; `after` null; a wait null after 3; a run that is a number; a member `follow`; and no `run`.
+/// Scenario: bodies of `read` are read: a wait of 60 with no `after`; a wait of 61 after 3; `after` 0; `after` null; a wait null after 3; a run that is a number; a member `follow`; no `run`; and a body after 3 written as the list of its members.
 ///
 /// Expected behavior:
 /// - each is refused.
@@ -132,6 +134,7 @@ fn a_read_that_the_server_finds_malformed_is_refused() {
         json!({"run": 7}),
         json!({"run": RUN, "follow": true}),
         json!({"after": 3}),
+        as_list(&json!({"run": RUN, "after": 3})),
     ] {
         assert_eq!(read::<Read>(&refused), None, "{refused}");
     }

@@ -15,8 +15,11 @@ workspace = true
 # `output` states the layers and a refusal of one setting, which the line of
 # `settings_refused` carries, and the details of a file that is not read. `toml` reads the file that `--config` names, its
 # keys in the order they are written, so that its refusals come in that order too.
+# `cli-runtime` cuts a text that the caller gave, a key or a path, as a line
+# carries it (command line §10).
 [dependencies]
 access.workspace = true
+cli-runtime.workspace = true
 output.workspace = true
 principals.workspace = true
 toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }

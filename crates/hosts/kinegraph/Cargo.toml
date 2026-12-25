@@ -44,3 +44,6 @@ at-once.workspace = true
 # every feature is off.
 jsonschema = { version = "0.64.1", default-features = false }
 kept-deployments.workspace = true
+# tokio's `test-util` lets a test stop the clock, so that the heartbeat's period
+# passes at once.
+tokio = { workspace = true, features = ["test-util"] }

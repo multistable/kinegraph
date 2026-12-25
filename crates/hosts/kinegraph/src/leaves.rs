@@ -9,7 +9,7 @@ use std::num::NonZeroU32;
 use cli_runtime::{NotATree, Tree};
 use output::{
     Asks, Described, Effect, EventName, Lasting, Leaf as Fields, LeafDescription, LeafError,
-    Migrated, NotALeaf, ProgramReason, ResultSchema,
+    Migrated, NotALeaf, PROGRAM, ProgramReason, ResultSchema,
 };
 use serde_json::{Map, Value, json};
 
@@ -145,8 +145,8 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: Option<Program
     let parameters =
         json!({"type": "object", "properties": properties, "additionalProperties": false});
     let example = match leaf {
-        Leaf::Migrate => format!("kinegraph {path} {CONFIG} settings.toml"),
-        Leaf::Serve | Leaf::Describe => format!("kinegraph {path}"),
+        Leaf::Migrate => format!("{PROGRAM} {path} {CONFIG} settings.toml"),
+        Leaf::Serve | Leaf::Describe => format!("{PROGRAM} {path}"),
     };
     let errors = [
         ProgramReason::UnknownOption,
@@ -161,7 +161,7 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: Option<Program
     Fields {
         path: path.to_owned(),
         description: description.to_owned(),
-        template: format!("kinegraph {path}{written}"),
+        template: format!("{PROGRAM} {path}{written}"),
         parameters: parameters.as_object().cloned().unwrap_or_default(),
         examples: vec![example],
         effect: Effect::Write,
@@ -191,11 +191,11 @@ fn describing() -> Fields {
     Fields {
         path: Leaf::Describe.path().to_owned(),
         description: "Describe the program, or the leaf whose path is given.".to_owned(),
-        template: "kinegraph describe [<name>...]".to_owned(),
+        template: format!("{PROGRAM} describe [<name>...]"),
         parameters: parameters.as_object().cloned().unwrap_or_default(),
         examples: vec![
-            "kinegraph describe".to_owned(),
-            "kinegraph describe serve".to_owned(),
+            format!("{PROGRAM} describe"),
+            format!("{PROGRAM} describe serve"),
         ],
         effect: Effect::Read,
         untrusted: false,

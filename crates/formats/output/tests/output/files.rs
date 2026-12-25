@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The committed files against the types that they are written from, and what each case of a closed set in a generated schema takes of another case's members.
 
-use kinegraph_output::{Generated, generated, scenario_schema};
+use kinegraph_output::{Generated, generated, read_schema, scenario_schema, start_schema};
 use pointer::Pointer;
 
 use crate::schemas::is_later_case;
 
 /// The schema of a scenario, as the repository holds it.
 const SCENARIO: &str = include_str!("../../../../../contracts/schemas/scenario.v1.json");
+
+/// The schema of runs' call `start`, as the repository holds it.
+const START: &str = include_str!("../../../../../contracts/schemas/start.v1.json");
+
+/// The schema of runs' call `read`, as the repository holds it.
+const READ: &str = include_str!("../../../../../contracts/schemas/read.v1.json");
 
 /// The schema of `describe`, as the repository holds it.
 const DESCRIBE: &str = include_str!("../../../../../contracts/schemas/describe.v1.json");
@@ -223,6 +229,20 @@ fn no_schema_asserts_a_format() {
 fn a_scenario_is_read_against_the_schema_that_its_file_states() {
     let committed: serde_json::Value = serde_json::from_str(SCENARIO).unwrap();
     assert_eq!(scenario_schema(), committed);
+}
+
+/// The schemas that the bodies of runs' calls `start` and `read` are held to as a server reads them are the ones that their committed files state.
+///
+/// Scenario: `start_schema` and `read_schema` are read, and the committed `contracts/schemas/start.v1.json` and `contracts/schemas/read.v1.json` are parsed as JSON.
+///
+/// Expected behavior:
+/// - each is the same value as its file.
+#[test]
+fn a_call_s_body_is_read_against_the_schema_that_its_file_states() {
+    for (schema, committed) in [(start_schema(), START), (read_schema(), READ)] {
+        let committed: serde_json::Value = serde_json::from_str(committed).unwrap();
+        assert_eq!(schema, committed);
+    }
 }
 
 /// What a set's cases take of each other's members: the pointer of each `oneOf` or `anyOf` judged, with each case, by its pointer, and each member that the case takes though another case holds it and the case does not.
