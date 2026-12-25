@@ -21,7 +21,7 @@ use runs::{Attempt, AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, Ti
 
 /// Why nothing is read of what is kept: the one refusal of a read of both ports, since one store keeps what each keeps.
 pub use kept_runs::NotRead;
-pub use limits::{FirstLimit, LOST_AFTER, Limit, deadline};
+pub use limits::{FirstLimit, Limit, deadline};
 pub use next::{HandOut, StepWrite, Write};
 pub use suite::{Broken, Clause, suite};
 
