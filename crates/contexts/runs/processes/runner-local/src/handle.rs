@@ -18,7 +18,7 @@ use crate::Task;
 pub enum NotAnswered {
     /// What keeps the runs or the deployments did not serve the call, as its ports' `Unavailable` says; the limits, a read that names no run, are not read, whatever the cause; a failure that the engine makes of a limit is not recorded; or the task has ended: asking again may be answered (`unavailable`, API §4).
     Unavailable,
-    /// What the call needs of the attempt or of the run that it names cannot be read back as it was kept, as the ports' `Unreadable` says; that run is set aside, whatever set it aside (local §7); or the machine judges a violation that holds none, which it never does. It is answered the same until a server starts or what the store holds is mended (`internal_error`, API §4). A start of a revision that this build's check refuses is unavailable ([`NotStarted::Unavailable`](starting::NotStarted::Unavailable)), where a worker's call of a run of it is unreadable, since the run stays set aside until a server starts.
+    /// What the call needs of the attempt or of the run that it names cannot be read back as it was kept, as the ports' `Unreadable` says; a `settle`'s run is set aside, whatever set it aside (local §7), where the limits owed do not stop it first, since a `settle` needs a step of the run and a `beat` needs none; or the machine judges a violation that holds none, which it never does. It is answered the same until a server starts or what the store holds is mended (`internal_error`, API §4). A start of a revision that this build's check refuses is unavailable ([`NotStarted::Unavailable`](starting::NotStarted::Unavailable)), where a worker's call of a run of it is unreadable, since the run stays set aside until a server starts.
     Unreadable,
 }
 
