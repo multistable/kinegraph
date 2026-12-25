@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A route's reply as its tests read it, and what a request is sent within: the listener's bounds, the space `shop`, a reply's status, headers and body, and a problem's reason and details. It is `run-calls`' tests' own; the tests of another context's routes include this file by its path, as they include a port's adapter, and name the crates as this file does.
+//! A route's reply as its tests read it, and what a request is sent within: the listener's bounds, the space `shop`, a reply's status, headers and body, and a problem's reason and details. It is `run-calls`' tests' own; the tests of another crate's routes include this file by its path, as they include a port's adapter, and name the crates as this file does.
 
 use std::time::Duration;
 
