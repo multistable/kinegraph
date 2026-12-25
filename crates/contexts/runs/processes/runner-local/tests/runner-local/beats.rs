@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; unavailable where the store did not serve the call and while the limits that came are not read, whatever the cause; and unreadable where the store cannot read back what it holds of the attempt.
 
-use std::fmt::Write as _;
-
 use access::Space;
 use kept_live_runs::{NotBeaten, NotRead};
 use kinegraph_runner::Unavailable;
@@ -10,9 +8,8 @@ use kinegraph_runner_local::NotAnswered;
 use log::Level;
 use runs::{BeatVerdict, JobKey, SettleReply, Settlement};
 use serde_json::json;
-use sha2::{Digest as _, Sha256};
 
-use crate::driver::{asked, handed, settle_of, take};
+use crate::driver::{asked, handed, hashed, settle_of, take};
 use crate::limits::{after, beat, made, timed};
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
@@ -110,11 +107,7 @@ fn a_beat_whose_attempt_the_store_cannot_read_back_is_unreadable() {
         job
     });
     let key = machine::attempt_key(&job.key, job.attempt);
-    let hashed = (Sha256::digest(key.0.as_bytes()).iter()).fold(String::new(), |mut text, byte| {
-        let _ = write!(text, "{byte:02x}");
-        text
-    });
-    let said: Vec<String> = (said_with(&hashed).into_iter())
+    let said: Vec<String> = (said_with(&hashed(&job.key, job.attempt)).into_iter())
         .filter(|(level, _)| *level == Level::Error)
         .map(|(_, line)| line)
         .collect();

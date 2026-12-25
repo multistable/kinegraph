@@ -5,7 +5,7 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use kept_deployments::KeptDeployments;
-use kept_live_runs::{KeptLiveRuns, NotBeaten, NotFired, NotSettled, Recorded};
+use kept_live_runs::{KeptLiveRuns, NotBeaten, NotFired, NotRead, NotSettled, Recorded};
 use kept_runs::KeptRuns;
 use machine::attempt_key;
 use runner::Clock;
@@ -28,7 +28,7 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Answers a worker's `settle`, as [`LocalRunner::settle`](crate::LocalRunner::settle) says, at `now`.
+    /// Answers a worker's `settle`, as [`LocalRunner::settle`](crate::LocalRunner::settle) says, at `now`. A settlement whose attempt the store cannot read back is said at `error`, as a beat's is, at each such settle, naming the space, the SHA-256 of the attempt's key and the case, and sets no run aside, since the store names none.
     pub(crate) async fn settle(&mut self, settling: Settling, now: Instant) {
         let Settling { space, body, reply } = settling;
         let key = attempt_key(&body.key, body.attempt);
@@ -50,12 +50,20 @@ where
         let kept = match self.store.attempt(space, &key).await {
             Ok(Some(kept)) => kept,
             Ok(None) => return Ok(SettleReply::Unknown),
-            Err(not_read) => {
+            Err(NotRead::Unavailable) => {
                 log::warn!(
-                    "the store does not read back an attempt of the space {} ({not_read:?}): its settlement is not recorded",
+                    "the store did not serve the read of an attempt of the space {}: its settlement is not recorded",
                     space.as_str()
                 );
-                return Err(NotAnswered::unread(not_read));
+                return Err(NotAnswered::Unavailable);
+            }
+            Err(NotRead::Unreadable) => {
+                log::error!(
+                    "a settlement of the attempt {} of the space {} is not recorded: the store cannot read back what it holds of the attempt",
+                    hashed(&key),
+                    space.as_str()
+                );
+                return Err(NotAnswered::Unreadable);
             }
         };
         let run = (space.clone(), kept.run);

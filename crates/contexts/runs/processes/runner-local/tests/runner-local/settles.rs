@@ -11,7 +11,7 @@ use log::Level;
 use runs::{Error, Failure, Found, Job, JobKey, Pointer, RunId, Settle, SettleReply, Settlement};
 use serde_json::{Map, Value, json};
 
-use crate::driver::{asked, handed, settle_of};
+use crate::driver::{asked, handed, hashed, settle_of};
 use crate::keeping_deployments::{Fault, Keeping};
 use crate::limits::made;
 use crate::plants::{Method, Plant};
@@ -291,28 +291,39 @@ fn a_settle_whose_revision_cannot_be_read_back_is_unreadable_and_sets_its_run_as
     set_aside_at_its_settle(Keeping::with(Fault::Unreadable), why);
 }
 
-/// A `settle` whose attempt the store cannot read back is answered unreadable, and so is one whose run's record it cannot read back as the `settle` reads it, which sets the run aside: what the store holds is a fault of the server's own (local §7).
+/// A `settle` whose attempt the store cannot read back is answered unreadable, said at `error` as a beat's is, and so is one whose run's record it cannot read back as the `settle` reads it, which sets the run aside: what the store holds is a fault of the server's own (local §7).
 ///
 /// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker settles it while the store cannot read back what it holds of the attempt, and then once more. Then such a run is started and its attempt handed out, and a second server starts over the store, which does not serve its list of live runs; the worker settles the attempt there while the store cannot read back the run's record, and then once more.
 ///
 /// Expected behavior:
 /// - of the first run, the first `settle` is answered unreadable, and the second `accepted`;
+/// - one line is said at `error` that holds the SHA-256 of the first attempt's key, which names the space `shop` and that the store cannot read back what it holds of the attempt;
 /// - of the second, both are answered unreadable, the second as the run is set aside, and the second server keeps no write.
 #[test]
 fn a_settle_whose_attempt_or_record_the_store_cannot_read_back_is_unreadable() {
+    listen();
     let server = Server::new();
     let unreadable = Plant::Unread(NotRead::Unreadable);
     server.store.plant(Method::Attempt, 1, unreadable);
-    on_one_thread(async {
+    let job = on_one_thread(async {
         let (runner, _task) = server.going();
         let _ = server.start(&runner, &case("thin_big")).await;
-        let jobs = handed(&runner).await;
-        let body = settle_of(&jobs[0].key, NonZeroU32::MIN, refunded());
+        let job = handed(&runner).await.remove(0);
+        let body = settle_of(&job.key, NonZeroU32::MIN, refunded());
         let answer = runner.settle(&shop(), &body).await;
         assert_eq!(answer, Err(NotAnswered::Unreadable));
         let answer = runner.settle(&shop(), &body).await;
         assert_eq!(answer, Ok(SettleReply::Accepted));
+        job
     });
+    let said: Vec<String> = (said_with(&hashed(&job.key, NonZeroU32::MIN)).into_iter())
+        .filter(|(level, _)| *level == Level::Error)
+        .map(|(_, line)| line)
+        .collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("of the space shop"), "{said:?}");
+    let case = "the store cannot read back what it holds of the attempt";
+    assert!(said[0].ends_with(case), "{said:?}");
 
     let first = Server::new();
     let (_, job) = held(&first);
