@@ -23,7 +23,7 @@ mod jobs;
 #[path = "../../../../../releases/ports/kept-deployments/tests/kept-deployments/keeping.rs"]
 #[expect(
     dead_code,
-    reason = "these tests keep deployments with no fault, and ask the adapter nothing else"
+    reason = "these tests keep deployments through the adapter's `deploy`, and plant no fault of its but `Unavailable`"
 )]
 mod keeping_deployments;
 #[cfg(test)]
@@ -69,8 +69,6 @@ use at_once::at_once;
 use kept_runs::KeptRuns;
 #[cfg(test)]
 use kinegraph_deployments::Kept;
-#[cfg(test)]
-use kinegraph_kept_deployments::{Deployment, KeptDeployments};
 #[cfg(test)]
 use kinegraph_runner::{Case, Clock, cases};
 #[cfg(test)]
@@ -142,7 +140,7 @@ impl Server {
                 revisions.push(revision);
             }
         }
-        deploy(&server.deployments, &shop(), &revisions);
+        server.deployments.deploy(&shop(), &revisions);
         server
     }
 
@@ -210,19 +208,6 @@ impl Server {
     pub(crate) fn move_to(&self, at: Instant) {
         self.clock.move_to(at);
     }
-}
-
-/// Keeps in `space`, through `deployments`, a deployment over the space's last that makes `revisions` live.
-#[cfg(test)]
-pub(crate) fn deploy(deployments: &Keeping, space: &Space, revisions: &[Kept]) {
-    let after = at_once(deployments.live(space)).unwrap().unwrap().last;
-    let deployment = Deployment {
-        after,
-        live: revisions.to_vec(),
-    };
-    at_once(deployments.keep(space, &deployment))
-        .unwrap()
-        .unwrap();
 }
 
 /// Returns the revision of `case`'s workflow as it is kept: its document and its manifests.

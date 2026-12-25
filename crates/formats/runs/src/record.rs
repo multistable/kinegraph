@@ -158,6 +158,35 @@ pub enum Status {
     },
 }
 
+impl Status {
+    /// Returns whether the run has ended: `completed`, `failed` or `cancelled`, and not `pending` or `running`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::record::Status;
+    ///
+    /// assert!(!Status::Running.has_ended());
+    /// let ended_at = "2026-12-25T09:00:00Z".parse().unwrap();
+    /// assert!(Status::Cancelled { ended_at }.has_ended());
+    /// ```
+    #[must_use]
+    pub const fn has_ended(&self) -> bool {
+        match self {
+            Self::Pending | Self::Running => false,
+            Self::Completed {
+                output: _,
+                ended_at: _,
+            }
+            | Self::Failed {
+                error: _,
+                ended_at: _,
+            }
+            | Self::Cancelled { ended_at: _ } => true,
+        }
+    }
+}
+
 /// Who wrote a run's status (record §3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]

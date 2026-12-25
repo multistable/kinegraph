@@ -2,9 +2,10 @@
 //! What befalls a run where the store refuses a write of it or does not serve a call, or where a step of it cannot be made (local §7), and how the task answers each.
 
 use deploying::NotChecked;
-use graphs::{Digest, Finding};
+use graphs::Digest;
 use kept_live_runs::NotStepped;
 use runner::Clock;
+use starting::rule_names;
 
 use crate::task::{RunOf, Task};
 
@@ -38,8 +39,8 @@ pub(crate) enum Case {
     Refused {
         /// The revision's digest.
         revision: Digest,
-        /// The name of each finding's rule, in the order of the findings.
-        rules: Vec<&'static str>,
+        /// The names of the findings' rules, as [`rule_names`] writes them.
+        rules: String,
     },
     /// The machine refuses an occurrence of the run.
     Unapplied,
@@ -61,9 +62,8 @@ impl Case {
                 "its revision cannot be read back, or its texts are not the revision that they were kept as".to_owned()
             }
             Self::Refused { revision, rules } => format!(
-                "this build's check refuses its revision {}, by the rules {}",
-                revision.as_str(),
-                rules.join(", ")
+                "this build's check refuses its revision {}, by the rules {rules}",
+                revision.as_str()
             ),
             Self::Unapplied => "the machine refuses its occurrence".to_owned(),
             Self::Unmade => "its step's write cannot be made from its two records".to_owned(),
@@ -135,9 +135,7 @@ pub(crate) fn unchecked(revision: &Digest, not_checked: NotChecked) -> Befell {
         NotChecked::Unreadable => Befell::Aside(Case::NotItsRevision),
         NotChecked::Refused(findings) => Befell::Aside(Case::Refused {
             revision: revision.clone(),
-            rules: (findings.iter())
-                .map(|finding: &Finding| finding.rule.name())
-                .collect(),
+            rules: rule_names(&findings),
         }),
     }
 }

@@ -7,7 +7,7 @@ use kinegraph_cli_runtime::{
 use output::{Described, Line, Program};
 use serde_json::{Map, Value, json};
 
-use crate::planted::{RUNS, TREE, leaf};
+use crate::planted::{NAMES, RUNS, TREE, leaf};
 
 /// The page whose example line the version's line is.
 const CLI: &str = include_str!("../../../../../docs/spec/cli.md");
@@ -34,7 +34,7 @@ fn program() -> Program {
 
 /// Returns the line of what `describe` answers for `name`, or the line of its refusal, as it is printed.
 fn described(name: Option<&str>) -> (Value, u8) {
-    match describe(&TREE, program(), name) {
+    match describe(&NAMES, program(), name) {
         Ok(found) => printed(&description_line(&TREE, name, &found).unwrap()),
         Err(misread) => printed(&misread.line().unwrap()),
     }
@@ -193,16 +193,16 @@ fn describe_answers_the_program_and_each_leaf_by_its_path() {
     assert_eq!(commands(&leaf_line), ["kinegraph describe"]);
 }
 
-/// A name that is no leaf's path is refused as `unknown_leaf`, which holds the name in `args` and opens with the listing of its words where they spell the first words of paths, or with the path nearest to it.
+/// A name of none of the six kinds is refused as `unknown_leaf`, which holds the name in `args` and opens with the listing of its words where they spell the first words of paths, or with the name nearest to it.
 ///
-/// Scenario: `describe` is given `serv`; `runs`; `describ`; `zz`, which is 5 from `serve` and from `check`; `chec start`, whose second word counts its length against `check`; and a name of 200 letters.
+/// Scenario: `describe` is given `serv`; `runs`; `describ`; `zzzzz`, which is 5 from `serve`, from `check`, from the event `end` and from the word `fit`; `chec start`, whose second word counts its length against `check`; and a name of 200 letters.
 ///
 /// Expected behavior:
 /// - each is refused as `unknown_leaf`, its `command` `kinegraph describe`, its `words` and its `args`' `name` the name, and exits 2;
 /// - `serv` is led by `kinegraph describe serve`, then `kinegraph describe describe` and `kinegraph describe`;
 /// - `runs` is led by `kinegraph runs`, the listing of its words;
 /// - `describ` is led by `kinegraph describe describe`, which is not given twice;
-/// - `zz` is led by `check`, the first of the two byte by byte, and not by `serve`, the first in the tree;
+/// - `zzzzz` is led by `check`, a leaf's path, which comes before an event and a word, and the first leaf byte by byte, not `serve`, the first in the tree;
 /// - `chec start` is led by `runs start`, which is 4 from it, and not by `check`, which is 1 and 5 from it;
 /// - the name of 200 letters is carried as its first 128 and `…`, in `words` and in `args`.
 #[test]
@@ -242,7 +242,7 @@ fn describe_refuses_a_name_that_is_no_leafs_path() {
         next("describ"),
         ["kinegraph describe describe", "kinegraph describe"]
     );
-    assert_eq!(next("zz")[0], "kinegraph describe check");
+    assert_eq!(next("zzzzz")[0], "kinegraph describe check");
     assert_eq!(next("chec start")[0], "kinegraph describe runs start");
     let long = "a".repeat(200);
     let (line, _) = described(Some(&long));

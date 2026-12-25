@@ -5,7 +5,7 @@
 //!
 //! [`read`] writes its reply from the texts that the store keeps, as the formats write it ([`ReadReply::written_from`](runs::ReadReply::written_from)), and reads no part back. A held `read` registers its waiter with [`Waiters`] and then reads, so that no write told between the two is missed (API §6); [`read`] says what ends it.
 //!
-//! [`CheckedGraphs`] holds the graphs of the revisions that were checked, by space and digest, and [`CheckedGraphs::graph`] says what a read of it checks. [`Waiters`] holds the held `read`s that wait, and [`Waiters::moved`] is told of a write that moved a record, and wakes the held `read`s of that run past their `after`.
+//! [`CheckedGraphs`] holds the graphs of the revisions that were checked, by space and digest, and [`CheckedGraphs::graph`] says what a read of it checks. [`Waiters`] holds the held `read`s that wait, and [`Waiters::written`] is told of a write of a record, and wakes the held `read`s of that run past their `after`.
 
 mod first;
 mod graphs;
@@ -15,5 +15,5 @@ mod waiters;
 
 pub use graphs::{CHECKED_GRAPHS, CheckedGraphs};
 pub use read::{NotReplied, read};
-pub use start::{NotStarted, start};
+pub use start::{NotStarted, rule_names, start};
 pub use waiters::Waiters;

@@ -4,6 +4,7 @@
 //! One type states the bound for both calls, so that it is stated once. A [`WaitSeconds`] is made only within the bound, and read only within it: a body that asks for more is refused, as the server refuses it (`malformed`, API §4). It is read as the whole number where it is written with a zero fraction, as `60.0` is (types §2.6), and the bound is then the type's to judge. Its schema is written in place, in each call's own, as the plain integer that the bound makes it.
 
 use std::borrow::Cow;
+use std::time::Duration;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
@@ -46,6 +47,23 @@ impl WaitSeconds {
     #[must_use]
     pub const fn seconds(self) -> u8 {
         self.0
+    }
+
+    /// Returns how long the wait holds a request: its seconds, as a duration. A request that gives no wait waits [`WaitSeconds::ZERO`], whose duration is zero.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// use kinegraph_runs::WaitSeconds;
+    ///
+    /// assert_eq!(WaitSeconds::MOST.duration(), Duration::from_secs(60));
+    /// assert!(WaitSeconds::ZERO.duration().is_zero());
+    /// ```
+    #[must_use]
+    pub fn duration(self) -> Duration {
+        Duration::from_secs(u64::from(self.0))
     }
 }
 

@@ -31,10 +31,10 @@ pub struct Take {
     pub wait_seconds: Option<WaitSeconds>,
 }
 
-/// The body of `take`, as it is written, before a body of no kind is refused.
+/// The body of `take` as it is read, before a body of no kind is refused.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Written {
+struct Unchecked {
     protocol: One,
     name: String,
     build: String,
@@ -47,7 +47,7 @@ struct Written {
 impl<'de> Deserialize<'de> for Take {
     /// Reads a body from an object alone, with each member that the call takes in the form that its schema states and no other member, and refuses one of no kind.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let Written {
+        let Unchecked {
             protocol,
             name,
             build,

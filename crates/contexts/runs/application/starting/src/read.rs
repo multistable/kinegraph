@@ -2,7 +2,6 @@
 //! [`read`]: a run's record, or what changed in it after a number, written as runs' `read` replies, and held until there is something where the caller asks to wait (API §6, §7.1; record §7).
 
 use std::num::NonZeroU64;
-use std::time::Duration;
 
 use access::Space;
 use kept_runs::{KeptParts, KeptRuns, NotRead};
@@ -37,12 +36,12 @@ pub async fn read(
     space: &Space,
     body: &Read,
 ) -> Result<String, NotReplied> {
-    let wait = body.wait_seconds.map_or(0, WaitSeconds::seconds);
-    let Some(after) = body.after.filter(|_| wait > 0) else {
+    let wait = body.wait_seconds.unwrap_or(WaitSeconds::ZERO).duration();
+    let Some(after) = body.after.filter(|_| !wait.is_zero()) else {
         return written(&parts(kept, space, &body.run, body.after).await?);
     };
     let waiter = waiters.wait(space, &body.run, after);
-    let until = clock.now().later_by(Duration::from_secs(u64::from(wait)));
+    let until = clock.now().later_by(wait);
     let first_read = parts(kept, space, &body.run, Some(after)).await?;
     if first_read.number > after {
         return written(&first_read);

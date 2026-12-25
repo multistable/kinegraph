@@ -5,12 +5,32 @@ use std::future::{Future, ready};
 use std::sync::Arc;
 
 use access::Space;
+use kept_live_runs::NotRead;
 use runner::{Runner, Unavailable};
 use runs::{Beat, BeatReply, Instant, RunId, Settle, SettleReply, Take, TakeReply};
 use starting::{CheckedGraphs, Waiters};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::Task;
+
+/// Why a worker's `beat` or `settle` of a [`LocalRunner`] is answered no reply (local §4, §7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotAnswered {
+    /// What keeps the runs or the deployments did not serve the call, as its ports' `Unavailable` says; the limits, a read that names no run, are not read, whatever the cause; a failure that the engine makes of a limit is not recorded; or the task has ended: asking again may be answered (`unavailable`, API §4).
+    Unavailable,
+    /// What the call needs of the attempt or of the run that it names cannot be read back as it was kept, as the ports' `Unreadable` says; a `settle`'s run is set aside, whatever set it aside (local §7), where the limits owed do not stop it first, since a `settle` needs a step of the run and a `beat` needs none; or the machine judges a violation that holds none, which it never does. It is answered the same until a server starts or what the store holds is mended (`internal_error`, API §4). A start of a revision that this build's check refuses is unavailable ([`NotStarted::Unavailable`](starting::NotStarted::Unavailable)), where a worker's call of a run of it is unreadable, since the run stays set aside until a server starts.
+    Unreadable,
+}
+
+impl NotAnswered {
+    /// Returns how a call is answered that stops on a read that the store answers `not_read`.
+    pub(crate) const fn unread(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}
 
 /// The local runner, through which a start is carried out and a worker's `take`, `beat` and `settle` are answered: each call puts what it asks on its [`Task`]'s queue as it is made, before its future is first polled, and the task does what each asks in the order asked. It is cloned for each caller, and each clone asks the one task.
 #[derive(Clone, Debug)]
@@ -38,7 +58,7 @@ impl LocalRunner {
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where no attempt is handed out because the store did not serve the read of the attempts that may be handed out or a hand-out of one; where the limits that came at or before the call's instant are not read, a failure that the engine makes of one is not recorded, or the store cannot read back what it holds of the limits; or where the task has ended.
+    /// [`Unavailable`] where no attempt is handed out because the store did not serve a hand-out, or the read of the attempts that may be handed out is not answered, whatever the cause; where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded; or where the task has ended. A run's record that cannot be read, or that does not agree with what the store keeps of the run's attempts, and a hand-out that the store cannot read back, set the run aside and do not stop the call (local §7); a part of a record that this build cannot read is a record that cannot be read.
     pub fn take(
         &self,
         space: &Space,
@@ -60,16 +80,27 @@ impl LocalRunner {
         }
     }
 
-    /// Answers a worker's `settle` in `space` (local §4, worker §3): `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `ended` where the attempt or its run has ended, as it has where one of its limits came at or before the call's instant and its run is not set aside, whether what was settled passes or not; and otherwise the settlement as the machine judges it ([`machine::settled`]), recorded as the run's next occurrence and answered once it is recorded: `accepted` where it passed, and `violated`, with its violation, where it did not.
+    /// Answers a worker's `settle` in `space` (local §4, worker §3), in these steps, each answering where it stops, and nothing of the settle recorded where one stops:
+    ///
+    /// 1. it is not answered while the limits that came at or before its instant are not settled, as the crate's head says;
+    /// 2. the attempt is read: `unknown` where the store holds no such attempt of the space;
+    /// 3. where the attempt's run is set aside, it is not answered, since no limit of such a run is settled until a server starts and tries again;
+    /// 4. `unknown` where the attempt was never handed out;
+    /// 5. `ended` where the attempt has ended, as it has where one of its limits came at or before the call's instant;
+    /// 6. the run's record is read: `ended` where the run has ended or is not kept;
+    /// 7. the run's revision's checked graph is read;
+    /// 8. the settlement is judged by the machine ([`machine::settled`]) against that graph, whether it passes or not, and what that gives is recorded as the run's next occurrence and answered once it is recorded: `accepted` where it passed, `violated`, with its violation, where it did not, and `unknown` or `ended` where the store answers the attempt so as it records.
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the attempt's run is set aside, with nothing of the settle recorded, since no limit of such a run is settled until a server starts and tries again; where the store did not serve the call or cannot read back what it holds of the run; where the limits that came at or before the call's instant are not read, a failure that the engine makes of one is not recorded, or the store cannot read back what it holds of the limits; where the run's revision's graph cannot be read; or where the task has ended.
+    /// [`NotAnswered::Unavailable`] where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded (step 1); where the store did not serve the read of the attempt (2), of the run's record (6) or the record of the settlement (8); where what keeps the deployments did not serve the read of the run's revision (7); or where the task has ended.
+    ///
+    /// [`NotAnswered::Unreadable`] where the store cannot read back what it holds of the attempt (2); where the attempt's run is set aside (3); where this call sets it aside: the store cannot read back the run's record, or the record holds a part that this build cannot read (6), what keeps the deployments cannot read back the run's revision, it is kept nowhere, is not the revision that it was kept as, or this build's check refuses it (7), or the store cannot read back what it holds of the run as it records the settlement (8); and where the machine judges a violation that holds none, which it never does (8).
     pub fn settle(
         &self,
         space: &Space,
         settle: &Settle,
-    ) -> impl Future<Output = Result<SettleReply, Unavailable>> + Send + use<> {
+    ) -> impl Future<Output = Result<SettleReply, NotAnswered>> + Send + use<> {
         let (reply, answer) = oneshot::channel();
         let sent = (self.asked)
             .send(Asked::Settle(Settling {
@@ -80,9 +111,9 @@ impl LocalRunner {
             .is_ok();
         async move {
             if !sent {
-                return Err(Unavailable);
+                return Err(NotAnswered::Unavailable);
             }
-            answer.await.unwrap_or(Err(Unavailable))
+            answer.await.unwrap_or(Err(NotAnswered::Unavailable))
         }
     }
 
@@ -90,12 +121,12 @@ impl LocalRunner {
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the store did not serve the call or cannot read back what it holds of the attempt; where the limits that came at or before the call's instant are not read, a failure that the engine makes of one is not recorded, or the store cannot read back what it holds of the limits; or where the task has ended.
+    /// [`NotAnswered::Unavailable`] where the store did not serve the call; where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded; or where the task has ended. [`NotAnswered::Unreadable`] where the store cannot read back what it holds of the attempt.
     pub fn beat(
         &self,
         space: &Space,
         beat: &Beat,
-    ) -> impl Future<Output = Result<BeatReply, Unavailable>> + Send + use<> {
+    ) -> impl Future<Output = Result<BeatReply, NotAnswered>> + Send + use<> {
         let (reply, answer) = oneshot::channel();
         let sent = (self.asked)
             .send(Asked::Beat(Beating {
@@ -106,9 +137,9 @@ impl LocalRunner {
             .is_ok();
         async move {
             if !sent {
-                return Err(Unavailable);
+                return Err(NotAnswered::Unavailable);
             }
-            answer.await.unwrap_or(Err(Unavailable))
+            answer.await.unwrap_or(Err(NotAnswered::Unavailable))
         }
     }
 
@@ -189,7 +220,7 @@ pub(crate) struct Settling {
     /// The body.
     pub(crate) body: Settle,
     /// Where the answer goes.
-    pub(crate) reply: oneshot::Sender<Result<SettleReply, Unavailable>>,
+    pub(crate) reply: oneshot::Sender<Result<SettleReply, NotAnswered>>,
 }
 
 /// A worker's `beat`, with where its answer goes.
@@ -200,5 +231,5 @@ pub(crate) struct Beating {
     /// The body.
     pub(crate) body: Beat,
     /// Where the answer goes.
-    pub(crate) reply: oneshot::Sender<Result<BeatReply, Unavailable>>,
+    pub(crate) reply: oneshot::Sender<Result<BeatReply, NotAnswered>>,
 }

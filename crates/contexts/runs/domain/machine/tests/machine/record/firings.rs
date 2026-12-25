@@ -14,7 +14,7 @@ use super::{
 };
 use crate::effects::{refund, refunding};
 use crate::settlements::{Again, failure, refunds};
-use crate::{graph, graph_beside, settled, settled_as, started, step_at};
+use crate::{attempt_settled, attempt_settled_as, graph, graph_beside, started, step_at};
 
 /// A firing keeps the instant at which it started and the one at which it settled; one that starts and settles in one step does both at its instant, and a firing that did no work has no instant.
 ///
@@ -32,8 +32,8 @@ fn a_firing_keeps_the_instants_at_which_it_started_and_settled() {
         &graph,
         &[
             started("start", json!({})),
-            settled("refund", 1, result.clone()),
-            settled("refund", 1, result),
+            attempt_settled("refund", 1, result.clone()),
+            attempt_settled("refund", 1, result),
         ],
         &seen(),
     );
@@ -83,13 +83,13 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
         &graph,
         &[
             started("start", json!({})),
-            settled("refund", 1, busy.clone()),
-            settled(
+            attempt_settled("refund", 1, busy.clone()),
+            attempt_settled(
                 "refund",
                 2,
                 failure("shop.refused", &json!({"reason": 5}), Again::May),
             ),
-            settled("refund", 3, Settlement::Result(json!({"refund_id": "x1"}))),
+            attempt_settled("refund", 3, Settlement::Result(json!({"refund_id": "x1"}))),
         ],
         &seen(),
     );
@@ -169,7 +169,7 @@ fn an_attempt_keeps_a_made_failure_as_it_stands() {
         &refunds(&json!({})),
         &[
             started("start", json!({})),
-            settled_as("refund", 1, Settled::Made(Made::new(lost.clone()).unwrap())),
+            attempt_settled_as("refund", 1, Settled::Made(Made::new(lost.clone()).unwrap())),
         ],
         &seen(),
     );
@@ -238,7 +238,7 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
         &graph,
         &[
             started("start", json!({})),
-            settled("refund", 1, busy.clone()),
+            attempt_settled("refund", 1, busy.clone()),
         ],
         &seen(),
     );
@@ -320,7 +320,7 @@ fn a_cancelled_run_and_its_cancelled_firings_are_written_so() {
     );
     assert_eq!(firing(&after, "start"), firing(first, "start"));
     assert_eq!(Definitions::published().unmet(&after), []);
-    let late = settled("refund", 1, Settlement::Result(json!({"refund_id": "x1"})));
+    let late = attempt_settled("refund", 1, Settlement::Result(json!({"refund_id": "x1"})));
     let quiet = step_at(&graph, Some(&cancelled.state), &late, hour(2)).unwrap();
     assert_eq!(quiet.state, cancelled.state);
     let again = record_after(&after, &graph, &late, hour(2), &quiet, &seen);
@@ -340,7 +340,7 @@ fn an_attempt_is_ready_from_the_instant_that_its_run_carried() {
         &refunds(&json!({})),
         &[
             started("start", json!({})),
-            settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
+            attempt_settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
         ],
         &seen(),
     );

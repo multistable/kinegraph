@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program's tree: `serve` and `migrate`, of whoever runs a server, then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
 //!
-//! `serve` and `migrate` take [`CONFIG`] and each option of the settings' table ([`settings::options`]), each with one value, which their templates write in that order: the settings judge a value, so each is passed on as it is written. `describe` takes the words of a name.
+//! `serve` and `migrate` take [`CONFIG`] and each option of the settings' table ([`settings::options`]), each with one value, which their templates write in that order: the settings judge a value, so each is passed on as it is written. `describe` takes the words of a name, of the six kinds of command line §7.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
-use cli_runtime::{NotATree, Tree};
+use cli_runtime::{DESCRIBE, NotATree, Tree, member_of};
 use output::{
     Asks, Described, Effect, EventName, Lasting, Leaf as Fields, LeafDescription, LeafError,
     Migrated, NotALeaf, PROGRAM, ProgramReason, ResultSchema,
@@ -35,7 +35,7 @@ pub(crate) enum Leaf {
     Serve,
     /// `migrate`, which moves the store forward.
     Migrate,
-    /// `describe`, which says what the program is, or what a leaf is.
+    /// `describe`, which says what the program is, or what a name means.
     Describe,
 }
 
@@ -48,7 +48,7 @@ impl Leaf {
         match self {
             Self::Serve => "serve",
             Self::Migrate => "migrate",
-            Self::Describe => "describe",
+            Self::Describe => DESCRIBE,
         }
     }
 
@@ -61,11 +61,6 @@ impl Leaf {
 /// Returns each option that `serve` and `migrate` take, each with a value: [`CONFIG`], then the settings' own.
 pub(crate) fn options() -> impl Iterator<Item = &'static str> {
     std::iter::once(CONFIG).chain(settings::options())
-}
-
-/// Returns the member of a leaf's arguments that `option` gives: its name after `--`, with an underscore for each hyphen.
-pub(crate) fn member(option: &str) -> String {
-    option.trim_start_matches("--").replace('-', "_")
 }
 
 /// Why the program's leaves make no tree: a fault of the program, which it says and exits by.
@@ -133,14 +128,14 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: Option<Program
             let value = if option == CONFIG {
                 "file".to_owned()
             } else {
-                member(option)
+                member_of(option)
             };
             format!(" [{option} <{value}>]")
         })
         .collect::<Vec<String>>()
         .concat();
     let properties: Map<String, Value> = options()
-        .map(|option| (member(option), json!({"type": "string"})))
+        .map(|option| (member_of(option), json!({"type": "string"})))
         .collect();
     let parameters =
         json!({"type": "object", "properties": properties, "additionalProperties": false});
@@ -190,12 +185,14 @@ fn describing() -> Fields {
     ];
     Fields {
         path: Leaf::Describe.path().to_owned(),
-        description: "Describe the program, or the leaf whose path is given.".to_owned(),
-        template: format!("{PROGRAM} describe [<name>...]"),
+        description: "Describe the program, or what a name means: its leaf and its senses."
+            .to_owned(),
+        template: format!("{PROGRAM} {DESCRIBE} [<name>...]"),
         parameters: parameters.as_object().cloned().unwrap_or_default(),
         examples: vec![
-            format!("{PROGRAM} describe"),
-            format!("{PROGRAM} describe serve"),
+            format!("{PROGRAM} {DESCRIBE}"),
+            format!("{PROGRAM} {DESCRIBE} serve"),
+            format!("{PROGRAM} {DESCRIBE} not_found"),
         ],
         effect: Effect::Read,
         untrusted: false,
@@ -212,10 +209,10 @@ fn describing() -> Fields {
 mod tests {
     use std::ffi::OsString;
 
-    use cli_runtime::{Asked, read};
+    use cli_runtime::{Asked, member_of, read};
     use serde_json::{Map, Value};
 
-    use super::{Leaf, member, options, tree};
+    use super::{Leaf, options, tree};
 
     /// Returns what the words of `line` ask of the program's tree: the path of the leaf and its arguments, or the reason that refuses them, with its details.
     fn asked(line: &str) -> Result<(String, Map<String, Value>), (String, Value)> {
@@ -257,7 +254,7 @@ mod tests {
     fn serve_takes_the_options_of_the_settings_table() {
         for path in [Leaf::Serve.path(), Leaf::Migrate.path()] {
             for option in options() {
-                let args = Map::from_iter([(member(option), Value::from("x"))]);
+                let args = Map::from_iter([(member_of(option), Value::from("x"))]);
                 assert_eq!(
                     asked(&format!("{path} {option} x")),
                     Ok((path.to_owned(), args)),

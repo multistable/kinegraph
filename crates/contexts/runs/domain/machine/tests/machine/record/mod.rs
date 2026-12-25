@@ -25,7 +25,7 @@ use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
 
 use crate::settlements::{Again, failure, refunds};
-use crate::{digest, now, settled, started, step_at};
+use crate::{attempt_settled, digest, now, started, step_at};
 
 /// Returns the instant `hours` hours after [`now`].
 pub(super) fn hour(hours: u64) -> Instant {
@@ -200,7 +200,7 @@ fn a_part_that_a_step_changed_has_the_record_s_next_number() {
         &graph,
         &[
             started("start", json!({})),
-            settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
+            attempt_settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
         ],
         &seen(),
     );
