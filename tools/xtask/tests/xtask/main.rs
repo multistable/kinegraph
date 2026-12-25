@@ -20,6 +20,8 @@ mod reports;
 #[cfg(test)]
 mod scans;
 #[cfg(test)]
+mod sizes;
+#[cfg(test)]
 mod tree;
 #[cfg(test)]
 mod verdict;
