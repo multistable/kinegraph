@@ -199,8 +199,8 @@ class Effect(Generic[ConfigT, OutputT]):
         schema writes it. A `StatedFailure` that the handler raises fails the attempt with its own
         error type. Any other error fails it with `attempt.crashed`, which another attempt may
         mend (errors §3.1): an error of the kind's code, and one of a body that the library's
-        models refuse or cannot write, such as a raised failure whose wait is negative or a result
-        that holds `inf`. So every error gives a body.
+        models refuse or cannot write, such as a raised failure whose wait is negative or past
+        the most that a failure states, or a result that holds `inf`. So every error gives a body.
         A cancel is not caught: where the worker asked for it, the attempt settles nothing, and
         where it did not, as a handler that raises `CancelledError` itself does, the worker fails
         the attempt as `attempt.crashed`.

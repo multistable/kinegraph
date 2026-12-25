@@ -44,7 +44,7 @@ Withholding finds a value as it was given, of four characters or more. It does n
 
 ## 3. The three calls
 
-A worker makes three calls. Each names the space, and carries the protocol's version, which is `1`. The engine refuses a version that it does not speak, with the versions that it does. Its `protocol` is judged once the body is found to be a JSON object, before any other member of it (API §3): where it is a whole number that the engine does not speak, the body is refused for that, whatever its other members are.
+A worker makes three calls. Each names the space, and carries the protocol's version, which is `1`. The engine refuses a version that it does not speak, with the versions that it does. Its `protocol` is judged once the body is found to be a JSON object, before any other member of it (API §3): where it is a whole number from 2 to 4,294,967,295, a version that the engine does not speak, the body is refused for that, whatever its other members are.
 
 | Call | What the worker says | What the engine replies |
 |---|---|---|
