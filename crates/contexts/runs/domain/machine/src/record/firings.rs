@@ -178,10 +178,6 @@ fn failure(graph: &Graph, node: &Name, settled: &Settled) -> Option<Failure> {
     };
     match judged(effect, settled) {
         Judged::Passed(_) => None,
-        Judged::Failed(failed) => Some(Failure {
-            error: failed.error,
-            retryable: failed.retryable,
-            retry_after_seconds: failed.named,
-        }),
+        Judged::Failed(failed) => Some(failed),
     }
 }

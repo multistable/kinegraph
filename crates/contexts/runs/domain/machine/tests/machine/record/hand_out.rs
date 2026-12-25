@@ -14,7 +14,7 @@ use super::{
 };
 use crate::effects::refund as refund_manifest;
 use crate::settlements::{Again, failure, refunds};
-use crate::{graph_beside, settled};
+use crate::{attempt_settled, graph_beside};
 
 /// Returns the key of attempt `number` at `refund`'s job in the run `r1`.
 fn refund(number: u32) -> AttemptKey {
@@ -166,7 +166,7 @@ fn a_hand_out_of_no_attempt_that_waits_gives_the_record_as_it_stood() {
         &graph,
         &[
             crate::started("start", json!({})),
-            settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
+            attempt_settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
         ],
         &seen(),
     );
@@ -215,7 +215,7 @@ fn a_hand_out_of_no_attempt_that_waits_gives_the_record_as_it_stood() {
 #[test]
 fn a_step_after_a_hand_out_keeps_what_it_wrote() {
     let graph = refunds(&json!({}));
-    let busy = settled("refund", 1, failure("shop.busy", &Value::Null, Again::May));
+    let busy = attempt_settled("refund", 1, failure("shop.busy", &Value::Null, Again::May));
     let steps = recorded(
         &graph,
         &[
@@ -268,7 +268,7 @@ fn a_hand_out_says_its_own_job_is_handed_out_and_no_other() {
         }),
         &[refund_manifest()],
     );
-    let busy = settled("second", 1, failure("shop.busy", &Value::Null, Again::May));
+    let busy = attempt_settled("second", 1, failure("shop.busy", &Value::Null, Again::May));
     let steps = recorded(
         &graph,
         &[crate::started("start", json!({})), busy.clone()],
@@ -294,7 +294,7 @@ fn a_hand_out_says_its_own_job_is_handed_out_and_no_other() {
 /// - the hand-out at 10:31 says that attempt 2 was handed out at 10:31, and its job that it is handed out.
 #[test]
 fn no_attempt_is_handed_out_before_it_is_ready() {
-    let busy = settled(
+    let busy = attempt_settled(
         "refund",
         1,
         failure(

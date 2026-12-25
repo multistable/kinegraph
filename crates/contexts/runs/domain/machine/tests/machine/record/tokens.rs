@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::{hour, records, seen};
 use crate::settlements::refunds;
-use crate::{settled, started};
+use crate::{attempt_settled, started};
 
 /// Each token is written with its firing's key and its port as its id, at the instant at which the machine took it, and never changes (law 3).
 ///
@@ -25,8 +25,8 @@ fn each_token_is_written_with_its_id_and_the_instant_at_which_it_was_taken() {
         &graph,
         &[
             started("start", json!({})),
-            settled("refund", 1, result.clone()),
-            settled("refund", 1, result),
+            attempt_settled("refund", 1, result.clone()),
+            attempt_settled("refund", 1, result),
         ],
         &seen(),
     );
