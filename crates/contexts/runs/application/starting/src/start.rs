@@ -159,9 +159,9 @@ fn unchecked(space: &Space, digest: &Digest, not_checked: NotChecked) -> NotStar
 /// # Examples
 ///
 /// ```
-/// use kinegraph_graphs::{Finding, Rule};
-/// use kinegraph_runs::Pointer;
+/// use graphs::{Finding, Rule};
 /// use kinegraph_starting::rule_names;
+/// use runs::Pointer;
 ///
 /// let finding = |rule| Finding {
 ///     at: Pointer::root(),
