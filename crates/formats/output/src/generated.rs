@@ -25,7 +25,7 @@ use serde_json::{Map, Value, json};
 use crate::open::opened;
 use crate::{
     Described, LeafDescription, Line, Listing, Migrated, NoneFailed, Problem, Program, Reasons,
-    Version,
+    RuleItem, Version,
 };
 
 /// A file that is written from a type.
@@ -46,6 +46,8 @@ impl Generated {
 }
 
 /// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, in the order of their paths, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example. Each file of `replies`, which holds what a server or the program writes, a reply, a line or an event, is written opened. The others are written as their types give them: the files that an author keeps.
+///
+/// One file, the worker's, states one type in two forms. A violation as a worker's library writes it is `Violation`, kept as its type gives it with the rest of what a worker sends; as a worker reads it in what `settle` answers, it is `ViolationRead`, in which a reader reads past a member that it does not know.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
     let opened = replies().into_iter().map(|reply| Generated {
@@ -173,19 +175,9 @@ const WORKER_SENT: &[&str] = &[
     "Violation",
 ];
 
-/// Returns the rules of the check's findings (types §3), under `items`, each in the order of [`Rule::ALL`] with its name, `rule`, its `title`, its `fix` and its `example`, as the format holds them. An example that is not JSON is null, which the format's tests refuse.
+/// Returns the rules of the check's findings (types §3), under `items`, each a [`RuleItem`] in the order of [`Rule::ALL`]: its name, `rule`, its `title`, its `fix` and its `example`, as the format holds them. An example that is not JSON is null, which the format's tests refuse.
 fn rules() -> Value {
-    let items: Vec<Value> = Rule::ALL
-        .iter()
-        .map(|rule| {
-            json!({
-                "rule": rule,
-                "title": rule.title(),
-                "fix": rule.fix(),
-                "example": serde_json::from_str::<Value>(rule.example()).ok(),
-            })
-        })
-        .collect();
+    let items: Vec<RuleItem> = Rule::ALL.iter().copied().map(RuleItem::from).collect();
     json!({ "items": items })
 }
 
@@ -216,7 +208,7 @@ impl JsonSchema for WorkerCalls {
     }
 }
 
-/// A leaf's description, which one file states, with what `describe` gives under `$defs`: the program or one leaf (command line §7).
+/// A leaf's description, which one file states, with what `describe` gives under `$defs`: the program, one leaf, or a name's senses (command line §7).
 struct LeafParts;
 
 impl JsonSchema for LeafParts {
@@ -226,7 +218,7 @@ impl JsonSchema for LeafParts {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         let leaf = json_schema!({
-            "description": "A leaf's description, as `kinegraph describe <path>` gives it under `leaf` (command line §7). Under `$defs`, `Described` is what `describe` gives: the program under `program`, or one leaf under `leaf`.",
+            "description": "A leaf's description, as `kinegraph describe <path>` gives it under `leaf` (command line §7). Under `$defs`, `Described` is what `describe` gives: the program under `program`; one leaf under `leaf`, with `senses` beside it where its words have any; or a name's senses alone under `senses`.",
             "allOf": [generator.subschema_for::<LeafDescription>()],
         });
         // Stated under `$defs` alone: what `describe` gives is no leaf's description, so the root does not take it.
