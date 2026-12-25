@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the checks share: a text parsed as a file's, and the findings that refuse one.
 
+use std::num::NonZeroU32;
+
 use graphs::{Finding, Location, Rule};
 use kinegraph_check::parse;
 use pointer::Pointer;
+
+/// Returns `count`, a line or a column of a test, which is from 1 and within 32 bits.
+pub(crate) fn counted(count: usize) -> NonZeroU32 {
+    NonZeroU32::new(u32::try_from(count).unwrap()).unwrap()
+}
 
 /// The name of the file that each text is given as.
 pub(crate) const FILE: &str = "flows/refund.json";
@@ -19,8 +26,8 @@ pub(crate) fn finding(at: &str, line: usize, column: usize, rule: Rule, message:
         at: pointer(at),
         location: Some(Location {
             file: FILE.to_owned(),
-            line,
-            column,
+            line: counted(line),
+            column: counted(column),
         }),
         rule,
         message: message.to_owned(),

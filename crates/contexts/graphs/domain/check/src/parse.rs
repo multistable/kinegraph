@@ -75,8 +75,8 @@ impl Parsed {
         let (line, column) = self.written(at)?;
         Some(Location {
             file: file.clone(),
-            line,
-            column,
+            line: Location::counted(line),
+            column: Location::counted(column),
         })
     }
 
@@ -152,12 +152,12 @@ pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
     })
 }
 
-/// Returns where a file writes something, where the text is a file's.
+/// Returns where a file writes something, where the text is a file's, its line and its column each as [`Location::counted`] writes them.
 fn located(file: Option<&str>, line: usize, column: usize) -> Option<Location> {
     file.map(|file| Location {
         file: file.to_owned(),
-        line,
-        column,
+        line: Location::counted(line),
+        column: Location::counted(column),
     })
 }
 

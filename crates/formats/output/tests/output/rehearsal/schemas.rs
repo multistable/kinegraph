@@ -214,27 +214,35 @@ fn the_reader_and_the_scenario_s_schema_admit_the_same_given_instants() {
     }
 }
 
-/// A finding that a scenario's refusal holds keeps its form: its place in a file whole or not at all, and its rule written as a rule's name.
+/// A finding that a scenario's refusal holds keeps its form: its place in a file whole or not at all, its line and its column each from 1 to 4,294,967,295, and its rule written as a rule's name.
 ///
-/// Scenario: the refusal of a document refused for its findings is planted with one fault at a time in its first finding, and validated against the definition `ScenarioRefusal` of `contracts/schemas/rehearsal.v1.json`: `file` alone; `file` and `line` with no `column`; no `rule`; and `rule` as `"Not-A-Name"`.
+/// Scenario: the refusal of a document refused for its findings is given, in its first finding, a place in a file at line and column 4,294,967,295; then it is planted with one fault at a time in that finding, and validated against the definition `ScenarioRefusal` of `contracts/schemas/rehearsal.v1.json`: `file` alone; `file` and `line` with no `column`; the place at line 4,294,967,296, and at column 0; no `rule`; and `rule` as `"Not-A-Name"`.
 ///
 /// Expected behavior:
-/// - the refusal as it is written has no complaint;
+/// - the refusal as it is written has no complaint, and none with its place at the most;
 /// - each planted refusal has a complaint.
 #[test]
 fn a_finding_that_a_refusal_holds_keeps_its_form() {
     let [_, _, _, document_refused, _, _] = values::refusals().map(|refusal| written(&refusal));
     let at = "/reasons/0/findings/0";
     let placed = with(&document_refused, at, "file", Some(json!("refund.json")));
+    let line = |line: u64, column: u64| {
+        let lined = with(&placed, at, "line", Some(json!(line)));
+        with(&lined, at, "column", Some(json!(column)))
+    };
+    let most = u64::from(u32::MAX);
     let planted = [
         placed.clone(),
         with(&placed, at, "line", Some(json!(3))),
+        line(most + 1, 1),
+        line(1, 0),
         with(&document_refused, at, "rule", None),
         with(&document_refused, at, "rule", Some(json!("Not-A-Name"))),
     ];
 
     let complaints = |value: &Value| complaints_of_at(REHEARSAL, "ScenarioRefusal", value);
     assert_eq!(complaints(&document_refused), Ok(Vec::new()));
+    assert_eq!(complaints(&line(most, most)), Ok(Vec::new()));
     for value in planted {
         assert_ne!(complaints(&value), Ok(Vec::new()), "{value}");
     }
