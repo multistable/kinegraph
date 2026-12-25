@@ -5,7 +5,7 @@
 //!
 //! A later word never raises the version (API §9, command line §3 item 3). So every set of words that a reader reads is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are. A set keeps this build's words where it is stated, so that a writer in any language writes with them alone, and a reader takes a later one beside them:
 //!
-//! - where a reader reads a set of words, a definition or one stated in place, it takes this build's words or a later one: a text, or a whole number never below 0 where the set's words are numbers, as an edition is;
+//! - where a reader reads a set of words, a definition or one stated in place, it takes this build's words or a later one: a text, or a whole number never below 0 and at most 9,007,199,254,740,991 where the set's words are numbers, as an edition is;
 //! - a sum under a tag keeps its cases and takes a later one, which holds what [`common`] says every case holds, whose tag is a text that none of its cases holds, and which still requires its tag, so that a case of this build that is not in form is still refused.
 //!
 //! A set is what a type states as a set, a `oneOf`, an `anyOf` or an `enum` of words, even of one word, as an edition's is; a constant is what a type states as one `const`, as a line's `format_version`, a sum's tag in each case and the development identity's name are, and is no set. So whether a word may grow is decided where its type is written, and the transform guesses nothing.
@@ -15,6 +15,8 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
+
+use crate::generated::most::state_most;
 
 /// The definitions of the published schemas that a page calls closed, each with the page's sentence. The others that the pages call closed are no definition of a schema: `format_version` is one constant (command line §3 item 3), and an exit class, which a leaf's error writes as its `exit` in `leaf.v1.json`, is a whole number between bounds, no set, and stays closed as one.
 pub(crate) const CLOSED: [(&str, &str); 4] = [
@@ -162,14 +164,22 @@ fn or_later(set: &Value, later: &Value) -> Value {
     Value::Object(open)
 }
 
-/// Returns the later word of a set whose words are `words`: a text, or a whole number never below 0 where its words are numbers, since that is the form of its words and a later build may add any whole number.
+/// Returns the later word of a set whose words are `words`: a text, or a whole number never below 0 and at most 9,007,199,254,740,991 where its words are numbers, since that is the form of its words and a later build may add any whole number that a published number may be, whose most [`state_most`] states as it does of a number of 64 bits (types §2.6).
 fn later_word(words: &[(Value, Option<String>)]) -> Value {
     if words.iter().all(|(word, _)| word.is_u64()) {
-        json!({
-            "type": "integer",
-            "minimum": 0,
-            "description": "A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2).",
-        })
+        let mut later = Map::from_iter([
+            ("type".to_owned(), json!("integer")),
+            ("minimum".to_owned(), json!(0)),
+            ("format".to_owned(), json!("uint64")),
+            (
+                "description".to_owned(),
+                json!(
+                    "A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                ),
+            ),
+        ]);
+        state_most(&mut later);
+        Value::Object(later)
     } else {
         json!({
             "type": "string",

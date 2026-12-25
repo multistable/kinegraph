@@ -86,7 +86,7 @@ class ProcessPort(Model):
     """The schema of what the port emits."""
     closes: bool | None = None
     """`true` where an emission on the port is its firing's closing emission."""
-    cap: Annotated[int | None, Field(ge=1)] = None
+    cap: Annotated[int | None, Field(ge=1, le=4294967295)] = None
     """The most emissions that one firing makes on a port that does not close. Left out, the port emits once."""
 
 
@@ -158,11 +158,11 @@ class Retry(Model):
     model_config = ConfigDict(
         extra="forbid",
     )
-    attempts: Annotated[int | None, Field(ge=1)] = None
+    attempts: Annotated[int | None, Field(ge=1, le=4294967295)] = None
     """How many attempts the work gets. `1` means that it is never tried again."""
-    first_seconds: Annotated[float | None, Field(ge=0.0)] = None
+    first_seconds: Annotated[float | None, Field(ge=0.0, le=9007199254740991.0)] = None
     """The wait before the second attempt, in seconds."""
-    factor: Annotated[float | None, Field(ge=1.0)] = None
+    factor: Annotated[float | None, Field(ge=1.0, le=9007199254740991.0)] = None
     """What each later wait is multiplied by."""
     non_retryable_error_types: list[str] | None = None
     """The types of error after which no further attempt is made."""
@@ -217,7 +217,7 @@ class Effect(Model):
     """The failures of the kind's own code, each by its error type (errors §4). Left out, its code fails in no way of its own."""
     retry: Retry | None = None
     """What a node of the kind takes where it leaves `retry` out."""
-    timeout_seconds: Annotated[int | None, Field(ge=1)] = None
+    timeout_seconds: Annotated[int | None, Field(ge=1, le=4294967295)] = None
     """What a node of the kind takes where it leaves `timeout_seconds` out."""
     connection: ConnectionField | None = None
     """Whether a node of the kind names a connection. Left out, it names none."""
@@ -266,7 +266,7 @@ class Process(Model):
     """The failures of the kind's own code, each by its error type (errors §4). Left out, its code fails in no way of its own."""
     retry: Retry | None = None
     """What a node of the kind takes where it leaves `retry` out."""
-    timeout_seconds: Annotated[int | None, Field(ge=1)] = None
+    timeout_seconds: Annotated[int | None, Field(ge=1, le=4294967295)] = None
     """What a node of the kind takes where it leaves `timeout_seconds` out."""
     connection: ConnectionField | None = None
     """Whether a node of the kind names a connection. Left out, it names none."""

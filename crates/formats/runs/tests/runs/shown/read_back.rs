@@ -3,7 +3,9 @@
 
 use std::num::NonZeroU64;
 
-use kinegraph_runs::record::{NotARecord, PartKind, PartText, Phase, Record, Status};
+use kinegraph_runs::record::{
+    Firing, NotARecord, PartKind, PartText, Phase, Record, Run, Status, Token,
+};
 use serde_json::{Map, Value, json};
 
 use super::record_values as values;
@@ -190,6 +192,34 @@ fn a_firing_s_work_is_read_whole_or_the_firing_is_unreadable() {
         faults.map(|parts| read(&parts)),
         [const { Err(NotARecord::Unreadable(PartKind::FIRINGS)) }; 6]
     );
+}
+
+/// A part's `changed` is read up to the most, 2^53 − 1, and refused past it (types §2.6), of the run's own fields, a firing and a token alike.
+///
+/// Scenario: the run's own fields, the pending firing and the token of a running run's record are each read from its text with its `changed` written `9007199254740991`; then with it written `9007199254740992`.
+///
+/// Expected behavior:
+/// - at the most, each is read, its `changed` the most;
+/// - past it, each is refused.
+#[test]
+fn a_part_s_changed_is_read_up_to_the_most_and_refused_past_it() {
+    let parts = record().parts();
+    let at = |index: usize, changed: u64| {
+        let mut object: Map<String, Value> = serde_json::from_str(&parts[index].text).unwrap();
+        object.insert("changed".to_owned(), json!(changed));
+        Value::Object(object).to_string()
+    };
+    let read = |changed: u64| {
+        (
+            (serde_json::from_str::<Run>(&at(0, changed)).ok()).map(|run| run.changed),
+            (serde_json::from_str::<Firing>(&at(1, changed)).ok()).map(|firing| firing.changed),
+            (serde_json::from_str::<Token>(&at(3, changed)).ok()).map(|token| token.changed),
+        )
+    };
+    let most = NonZeroU64::new(9_007_199_254_740_991);
+
+    assert_eq!(read(9_007_199_254_740_991), (most, most, most));
+    assert_eq!(read(9_007_199_254_740_992), (None, None, None));
 }
 
 /// Parts with no part of the run's own fields, or with two, are no record.

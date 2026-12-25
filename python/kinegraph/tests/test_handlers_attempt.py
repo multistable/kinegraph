@@ -246,6 +246,15 @@ def test_a_raised_stated_failure_settles_with_its_own_error_type() -> None:
             id="a-stated-failure-whose-wait-is-negative",
         ),
         pytest.param(
+            Busy("busy", retryable=True, retry_after_seconds=9007199254740992.0),
+            (
+                "pydantic_core._pydantic_core.ValidationError: 1 validation error for Failure\n"
+                "retry_after_seconds\n  Input should be less than or equal to 9007199254740991 "
+                "[type=less_than_equal, input_value=9007199254740992.0, input_type=float]"
+            ),
+            id="a-stated-failure-whose-wait-is-past-the-most",
+        ),
+        pytest.param(
             Untyped("untyped", retryable=False),
             "AttributeError: 'Untyped' object has no attribute 'error_type'",
             id="a-stated-failure-of-no-type",

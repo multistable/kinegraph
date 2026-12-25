@@ -101,7 +101,8 @@
         "timeout_seconds": {
           "type": "integer",
           "description": "How long one attempt may take, in seconds, where the kind's work is done in attempts. Left out, what the manifest says, and 60 where it says nothing.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4294967295
         },
         "connection": {
           "description": "The name of the connection that the node acts under, or listens on, where its kind's manifest takes one (providers §3).",
@@ -777,17 +778,20 @@
         "attempts": {
           "type": "integer",
           "description": "How many attempts the work gets. `1` means that it is never tried again.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4294967295
         },
         "first_seconds": {
           "type": "number",
           "minimum": 0,
-          "description": "The wait before the second attempt, in seconds."
+          "description": "The wait before the second attempt, in seconds.",
+          "maximum": 9007199254740991
         },
         "factor": {
           "type": "number",
           "minimum": 1,
-          "description": "What each later wait is multiplied by."
+          "description": "What each later wait is multiplied by.",
+          "maximum": 9007199254740991
         },
         "non_retryable_error_types": {
           "type": "array",

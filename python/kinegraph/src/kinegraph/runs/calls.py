@@ -204,7 +204,7 @@ class Failure(Model):
     """An object with the keys that the error type states. An error whose type states none has none."""
     retryable: bool
     """False where another attempt could not help."""
-    retry_after_seconds: Annotated[float | None, Field(ge=0.0)] = None
+    retry_after_seconds: Annotated[float | None, Field(ge=0.0, le=9007199254740991.0)] = None
     """How long to wait before another attempt, in seconds, where what failed said so."""
 
 
