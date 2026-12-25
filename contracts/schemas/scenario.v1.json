@@ -142,7 +142,7 @@
           "required": [
             "output"
           ],
-          "description": "The attempt gives a payload for `main`, which must pass the port's schema."
+          "description": "The attempt gives a payload for `main`, which must pass the port's schema and a value's bound (bounds §1)."
         },
         {
           "type": "object",

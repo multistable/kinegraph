@@ -1571,7 +1571,7 @@
           "type": "integer",
           "description": "The number of the step that did not hold, where the proof has steps (starts §4.2).",
           "minimum": 1,
-          "maximum": 255
+          "maximum": 4294967295
         }
       },
       "description": "The details of `sender_unproven`."

@@ -48,7 +48,7 @@ pub struct ReasonItem {
     #[schemars(with = "String", pattern(REASON_PATTERN))]
     reason: Reason,
     /// The status of a reply that refuses for it.
-    #[schemars(range(min = 400, max = 599))]
+    #[schemars(range(min = Reason::LEAST_STATUS, max = Reason::MOST_STATUS))]
     status: u16,
     /// Its class.
     code: Class,

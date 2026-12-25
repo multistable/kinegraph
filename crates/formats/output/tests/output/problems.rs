@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a problem writes, against its reason and against the schema that the crate writes for it.
 
-use std::num::NonZeroU8;
+use std::num::NonZeroU32;
 
 use access::{Check, Permission, Role};
 use found::Found;
@@ -71,7 +71,7 @@ fn refusal(reason: Reason) -> Option<Refusal> {
         Reason::NotOpen => Refusal::NotOpen,
         Reason::MethodNotAllowed => Refusal::MethodNotAllowed,
         Reason::SenderUnproven => Refusal::SenderUnproven(SenderUnprovenDetails {
-            step: NonZeroU8::new(7),
+            step: NonZeroU32::new(7),
         }),
         Reason::Unavailable => Refusal::Unavailable,
         Reason::InternalError => Refusal::InternalError,

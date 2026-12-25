@@ -3,6 +3,7 @@
 //!
 //! The test server and what is given beside it are the files of the crate's other tests, `tests/sdk/aids/`, read here too, so that there is one of each. A worker here runs on a runtime of one thread, the test's own, so that the lines that it says are the test's. How a program runs its worker, with its arguments and its signals, is in `tests/sdk/worker.rs`, against the example program.
 
+mod alone;
 mod answered;
 mod refused;
 mod served;
@@ -21,10 +22,14 @@ mod desk;
 )]
 #[path = "../../tests/sdk/aids/given.rs"]
 mod given;
+#[expect(
+    dead_code,
+    reason = "the replies of the test server serve the crate's other tests too, which hold a reply until the server stops where these do not"
+)]
 #[path = "../../tests/sdk/aids/replies.rs"]
 mod replies;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::future::pending;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread::{self, ThreadId};
@@ -44,6 +49,13 @@ pub(super) const QUICK: Pace = Pace {
     beat: Duration::from_millis(50),
     first_wait: Duration::from_millis(10),
     last_wait: Duration::from_millis(20),
+};
+
+/// The pace of the tests of a beat that waits to be asked again: a beat every twentieth of a second, and every wait after a refusal half a second.
+pub(super) const PACED: Pace = Pace {
+    beat: Duration::from_millis(50),
+    first_wait: Duration::from_millis(500),
+    last_wait: Duration::from_millis(500),
 };
 
 /// What an order takes.
@@ -94,6 +106,25 @@ async fn orders(job: Job, config: Order) -> Result<Slip, Failed> {
 /// Returns the kind `shop.order@1`, which gives a slip of the job's key and the order.
 pub(super) fn order() -> Effect<Order, Slip> {
     kind("shop.order@1", orders)
+}
+
+thread_local! {
+    /// When the work of `shop.brief@1` ended.
+    pub(super) static ENDED: Cell<Option<std::time::Instant>> = const { Cell::new(None) };
+}
+
+/// Ends three tenths of a second after it starts, and records when, in `ENDED`.
+pub(super) async fn briefly(job: Job, config: Order) -> Result<Slip, Failed> {
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test compares when the work ended with when the beat was asked again"
+    )]
+    let at = std::time::Instant::now();
+    ENDED.set(Some(at));
+    Ok(Slip {
+        slip_id: format!("{}{}", job.key(), config.order_id),
+    })
 }
 
 /// What the work of a test's kinds did: the keys of the jobs whose work started, and of those whose work was dropped before it was done, each with when.

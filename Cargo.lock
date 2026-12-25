@@ -1120,6 +1120,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "jsonschema",
+ "kinegraph-access",
  "kinegraph-check",
  "kinegraph-graphs",
  "kinegraph-json-strategies",

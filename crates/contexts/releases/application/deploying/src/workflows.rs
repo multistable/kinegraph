@@ -8,12 +8,6 @@ use graphs::WorkflowName;
 use kept_deployments::{KeptDeployments, NotRead};
 use releases::{WorkflowsBody, WorkflowsReply};
 
-/// How many workflows a page holds where `limit` is left out (API §5).
-const LIMIT: u8 = 50;
-
-/// The most workflows that a page holds (API §5).
-const MOST: u8 = 100;
-
 /// Why `workflows` answers no list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotListed {
@@ -27,7 +21,7 @@ pub enum NotListed {
 
 /// Returns the page of the workflows of `space` that `body` asks for, from what `kept` keeps: the workflows in the order of their names, compared byte by byte, from the first past `after` where it is given, at most `limit`, 50 where it is left out; and `next`, the name of the last of the page, where more remain.
 ///
-/// A `limit` outside 1 to 100, the bound of API §5, is read as the nearer bound.
+/// A `limit` outside [`WorkflowsBody::LEAST_LIMIT`] to [`WorkflowsBody::MOST_LIMIT`], the bounds of API §5, is read as the nearer bound, and one left out as [`WorkflowsBody::LIMIT_LEFT_OUT`].
 ///
 /// # Errors
 ///
@@ -40,7 +34,9 @@ pub async fn workflows(
     let after = (body.after.as_deref())
         .map(|after| WorkflowName::written(after).ok_or(NotListed::AfterNotMade))
         .transpose()?;
-    let limit = body.limit.unwrap_or(LIMIT).clamp(1, MOST);
+    let limit = (body.limit)
+        .unwrap_or(WorkflowsBody::LIMIT_LEFT_OUT)
+        .clamp(WorkflowsBody::LEAST_LIMIT, WorkflowsBody::MOST_LIMIT);
     let asked = NonZeroU8::MIN.saturating_add(limit);
     let mut items = (kept.workflows(space, after.as_ref(), asked).await).map_err(not_listed)?;
     let more = items.len() > usize::from(limit);
