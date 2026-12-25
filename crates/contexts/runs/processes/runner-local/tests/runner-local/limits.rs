@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The limits of the attempts that workers are handed (worker §4, local §4): before anything else at an instant, the task settles as failed, with `attempt.lost`, `attempt.timed_out` or `attempt.no_worker`, each attempt whose first limit came at or before it, so a `settle` and a `take` at that instant find the attempt ended; and the task wakes of itself at each limit, and not before.
+//! The limits of the attempts that workers are handed (worker §4, local §4): before it answers a `take`, a `settle` or a `beat` of an instant, the task settles as failed, with `attempt.lost`, `attempt.timed_out` or `attempt.no_worker`, each attempt whose first limit came at or before it, so a `settle` and a `take` at that instant find the attempt ended, and while a failure that it makes of one is not recorded, each of the three is unavailable; and the task wakes of itself at each limit, and not before.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
 
 use at_once::at_once;
-use kept_live_runs::KeptLiveRuns;
+use kept_live_runs::{KeptLiveRuns, NotSettled};
+use kinegraph_runner::Unavailable;
 use kinegraph_runner_local::LocalRunner;
 use runs::{
     Beat, BeatReply, BeatVerdict, Command, Instant, Job, JobKey, Occurrence, RunId, Settle,
@@ -14,7 +15,7 @@ use runs::{SettleReply, Settled, Settlement};
 use serde_json::{Value, json};
 
 use crate::driver::{handed, take};
-use crate::plants::Method;
+use crate::plants::{Method, Plant};
 use crate::{Server, case, deploy, on_one_thread, shop, workflow_of};
 
 /// Returns a server over empty tables, in whose space `shop` the thin workflow is live with `timeout` seconds for an attempt at its refund.
@@ -129,6 +130,43 @@ fn a_settlement_at_the_instant_of_its_attempt_s_limit_is_ended_and_the_engine_s_
             assert_eq!(made(&server, &run), failed);
         });
     }
+}
+
+/// While the failure that the engine makes of an attempt at its limit is not recorded, a `beat`, a `settle` and a `take` are answered that the runner is unavailable, and nothing of the worker's is recorded; the task reads the limits again at most a minute later, and then records the failure.
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once; 90 seconds on, as its 90 seconds with no beat come, the store does not serve the record of the failure that the engine makes of it, and the worker beats it, settles it with the refund's result and takes; then the clock is moved a minute on and the worker beats it again.
+///
+/// Expected behavior:
+/// - the beat, the settle and the take are each answered unavailable, and the tables keep no settlement of the run;
+/// - a minute on, `attempt.lost` is recorded, and the beat is answered `stop`.
+#[test]
+fn a_worker_s_calls_are_unavailable_while_the_failure_of_a_limit_is_not_recorded() {
+    let server = timed(300);
+    let at = server.now();
+    let refused = Plant::Settled(NotSettled::Unavailable);
+    server.store.plant(Method::RecordSettled, 1, refused);
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let run = server.start(&runner, &case("thin_big")).await;
+        let job = handed(&runner).await.remove(0);
+        server.move_to(after(at, 90));
+        assert_eq!(beat(&runner, &job.key, job.attempt).await, None);
+        let result = Settlement::Result(json!({"refund_id": "r-1"}));
+        let answer = runner.settle(&shop(), &settle_of(&job, result)).await;
+        assert_eq!(answer, Err(Unavailable));
+        let reply = runner.take(&shop(), &take(None)).await;
+        assert_eq!(reply, Err(Unavailable));
+        let settled = (server.store.written().into_iter())
+            .filter(|written| written.method == Method::RecordSettled && written.run == run);
+        assert_eq!(settled.count(), 0);
+        server.move_to(after(at, 150));
+        assert_eq!(
+            beat(&runner, &job.key, job.attempt).await,
+            Some(BeatVerdict::Stop)
+        );
+        let lost = vec![("attempt.lost".to_owned(), after(at, 150))];
+        assert_eq!(made(&server, &run), lost);
+    });
 }
 
 /// A `take` at the instant at which an attempt's wait comes is handed nothing of it: the engine has settled it as failed, with `attempt.no_worker`.

@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a worker's `settle` is answered (local §4, worker §3): `accepted` once the settlement is recorded; `violated`, with its violation, once a settlement that does not pass is recorded as the failure that the engine makes of it; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `ended` where the attempt has ended, whatever was settled; and unavailable where the store did not serve the call.
 
+use std::sync::Arc;
+
 use graphs::ErrorType;
 use kept_live_runs::{NotRead, NotSettled};
 use kinegraph_runner::Unavailable;
-use runs::{Command, Error, Failure, Found, JobKey, Pointer, Settle, SettleReply, Settlement};
+use log::Level;
+use runs::{
+    Command, Error, Failure, Found, Job, JobKey, Pointer, RunId, Settle, SettleReply, Settlement,
+};
 use serde_json::{Map, Value, json};
 
 use crate::driver::handed;
+use crate::keeping_deployments::{Fault, Keeping};
 use crate::limits::{asked, made, settle_of as settled_with};
 use crate::plants::{Method, Plant};
+use crate::said::{listen, said_with};
 use crate::{Server, case, on_one_thread, shop};
 
 /// Returns a `settle` of the attempt `attempt` of the job `job`, with the refund's result.
@@ -21,19 +28,20 @@ fn settle_of(job: &JobKey, attempt: u32) -> Settle {
     }
 }
 
-/// A `settle` is answered `accepted` once recorded, `unknown` of an attempt that the store does not hold or that was never handed out, and `ended` of an attempt that has ended.
+/// A `settle` is answered `accepted` once recorded, `unknown` of an attempt that the store does not hold or that was never handed out, whether what was settled passes or not, and `ended` of an attempt that has ended.
 ///
-/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt; a worker settles it before it is handed out, a job that no run has, and an attempt of its job that was never made; then the attempt is handed out and settled twice.
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt; a worker settles it before it is handed out, with the refund's result and with a result whose `refund_id` is a number, settles a job that no run has, and an attempt of its job that was never made; then the attempt is handed out and settled twice.
 ///
 /// Expected behavior:
-/// - before the hand-out, `unknown`; of the other job and of the attempt never made, `unknown`;
-/// - after it, `accepted`, then `ended`, the run having completed.
+/// - before the hand-out, `unknown`, both times; of the other job and of the attempt never made, `unknown`;
+/// - after it, `accepted`, then `ended`, the run having completed;
+/// - the run's occurrences hold no failure that the engine made.
 #[test]
 fn a_settle_is_answered_by_what_the_store_holds_of_its_attempt() {
     let server = Server::new();
     on_one_thread(async {
         let (runner, _task) = server.going();
-        let _ = server.start(&runner, &case("thin_big")).await;
+        let run = server.start(&runner, &case("thin_big")).await;
         let _ = runner.idle().await.unwrap();
         let job = server.store.written().into_iter().find_map(|written| {
             written
@@ -49,6 +57,11 @@ fn a_settle_is_answered_by_what_the_store_holds_of_its_attempt() {
         let job = job.unwrap();
         let answer = |body: Settle| runner.settle(&shop(), &body);
         assert_eq!(answer(settle_of(&job, 1)).await, Ok(SettleReply::Unknown));
+        let violating = Settle {
+            settlement: Settlement::Result(json!({"refund_id": 5})),
+            ..settle_of(&job, 1)
+        };
+        assert_eq!(answer(violating).await, Ok(SettleReply::Unknown));
         let other = JobKey("[\"elsewhere\"]".to_owned());
         assert_eq!(answer(settle_of(&other, 1)).await, Ok(SettleReply::Unknown));
         assert_eq!(answer(settle_of(&job, 2)).await, Ok(SettleReply::Unknown));
@@ -56,6 +69,7 @@ fn a_settle_is_answered_by_what_the_store_holds_of_its_attempt() {
         assert_eq!(answer(settle_of(&job, 1)).await, Ok(SettleReply::Accepted));
         let _ = runner.idle().await.unwrap();
         assert_eq!(answer(settle_of(&job, 1)).await, Ok(SettleReply::Ended));
+        assert_eq!(made(&server, &run), Vec::new());
     });
 }
 
@@ -181,4 +195,89 @@ fn a_violating_settlement_of_an_ended_attempt_is_ended() {
         );
         assert_eq!(made(&server, &run), Vec::new());
     });
+}
+
+/// Returns the server that starts over `first`'s store with `deployments`, its clock where `first`'s stands, whose store does not serve the list of live runs as it starts, so that the worker's `settle` is the first of its calls to read the run's revision's graph.
+fn unlisted(first: &Server, deployments: Keeping) -> Server {
+    let server = Server {
+        deployments: Arc::new(deployments),
+        ..first.again()
+    };
+    let unread = Plant::Unread(NotRead::Unavailable);
+    server.store.plant(Method::Live, 1, unread);
+    server
+}
+
+/// Returns the run that `first` starts of the thin workflow with an order of more than 100 cents, and the job of its attempt, handed out.
+fn held(first: &Server) -> (RunId, Job) {
+    on_one_thread(async {
+        let (runner, _task) = first.going();
+        let run = first.start(&runner, &case("thin_big")).await;
+        (run, handed(&runner).await.remove(0))
+    })
+}
+
+/// A `settle` whose run's revision's graph the deployments do not serve is answered that the runner is unavailable, records nothing and says nothing at `error`, and a server that is served them answers the same `settle` `accepted`.
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is started and its attempt handed out; a second server starts over the store, which does not serve its list of live runs, and is not served the deployments; the worker settles the attempt with the refund's result there; then a third server starts over the store, served them, and the worker settles it again.
+///
+/// Expected behavior:
+/// - the second server answers unavailable, keeps no write and says no line of the run at `error`;
+/// - the third answers `accepted`.
+#[test]
+fn a_settle_whose_graph_is_not_served_is_unavailable() {
+    listen();
+    let first = Server::new();
+    let (run, job) = held(&first);
+    let kept = first.store.written().len();
+    let second = unlisted(&first, Keeping::with(Fault::Unavailable));
+    let body = settle_of(&job.key, job.attempt.get());
+    let answer = on_one_thread(async {
+        let (runner, _task) = second.going();
+        runner.settle(&shop(), &body).await
+    });
+    assert_eq!(answer, Err(Unavailable));
+    assert_eq!(first.store.written().len(), kept);
+    let errors = (said_with(&run.0).into_iter()).filter(|(level, _)| *level == Level::Error);
+    assert_eq!(errors.count(), 0);
+    let third = first.again();
+    let answer = on_one_thread(async {
+        let (runner, _task) = third.going();
+        runner.settle(&shop(), &body).await
+    });
+    assert_eq!(answer, Ok(SettleReply::Accepted));
+}
+
+/// A `settle` whose run's revision is kept nowhere is answered that the runner is unavailable, records nothing, and sets the run aside, said once at `error` (local §7).
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is started and its attempt handed out; a second server starts over the store, which does not serve its list of live runs, with no revision kept; the worker settles the attempt with the refund's result there.
+///
+/// Expected behavior:
+/// - the second server answers unavailable and keeps no write;
+/// - it says one line of the run at `error`, that it is set aside as no revision is kept under its revision's digest.
+#[test]
+fn a_settle_whose_revision_is_not_kept_sets_its_run_aside() {
+    listen();
+    let first = Server::new();
+    let (run, job) = held(&first);
+    let kept = first.store.written().len();
+    let second = unlisted(&first, Keeping::default());
+    let answer = on_one_thread(async {
+        let (runner, _task) = second.going();
+        let body = settle_of(&job.key, job.attempt.get());
+        runner.settle(&shop(), &body).await
+    });
+    assert_eq!(answer, Err(Unavailable));
+    assert_eq!(first.store.written().len(), kept);
+    let said: Vec<String> = (said_with(&run.0).into_iter())
+        .filter(|(level, _)| *level == Level::Error)
+        .map(|(_, line)| line)
+        .collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("is set aside until a server starts"), "{}", said[0]);
+    assert!(
+        said[0].ends_with("no revision is kept under its revision's digest"),
+        "{}",
+        said[0]
+    );
 }
