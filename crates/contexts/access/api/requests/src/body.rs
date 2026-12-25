@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A request's body, as the fifth step judges it (API §3): its media type, then its length, then that it is one JSON object that nests no deeper than its bound, and in which no object names a key twice (API §1). It serves the `POST` routes other than the door, which reads its own body (starts §4.3).
 //!
-//! The nesting is counted first, outside strings, by `nesting::past`, so that a body is never read deeper than its bound (bounds §1); it is then read with the JSON reader's own bound switched off, which is lower. The JSON reader keeps the later of a key named twice, so a body that it reads as an object is walked once more, in the order of its text, for the first key whose second naming comes first. What is not taken is described as a violation describes a value: where, what was expected, and the kind of value that was found, never the value (types §2.5).
+//! It is read by `nesting::read_json`, within its bound (bounds §1). The JSON reader keeps the later of a key named twice, so a body that it reads as an object is walked once more, in the order of its text, for the first key whose second naming comes first. What is not taken is described as a violation describes a value: where, what was expected, and the kind of value that was found, never the value (types §2.5).
 
 use std::collections::BTreeSet;
 use std::fmt;
 
 use found::Found;
 use hyper::header::HeaderValue;
+use nesting::Unread;
 use output::{MalformedDetails, MalformedFound};
 use pointer::{Pointer, Step};
-use serde::Deserialize as _;
 use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value};
 
@@ -31,33 +31,16 @@ pub(crate) fn names_json(header: Option<&HeaderValue>) -> bool {
     essence == "application/json" || (essence.contains('/') && essence.ends_with("+json"))
 }
 
-/// Returns the JSON object that `bytes` hold, an empty body being an empty one, where they nest no deeper than `deepest`.
+/// Returns the JSON object that `bytes` hold, an empty body being an empty one, where they nest no deeper than [`nesting::DEEPEST`].
 ///
 /// # Errors
 ///
 /// [`MalformedDetails`] of the whole body where it nests deeper, is not JSON, or is no object. A body that nests deeper is found as its first byte that is no space says: an object, an array, or `not JSON`. Then, where an object in it names a key twice, [`MalformedDetails`] at the first key whose second naming comes first in the text, found as the value of that naming, keys being compared as they read once unescaped.
-pub(crate) fn object(bytes: &[u8], deepest: usize) -> Result<Map<String, Value>, MalformedDetails> {
+pub(crate) fn object(bytes: &[u8]) -> Result<Map<String, Value>, MalformedDetails> {
     if bytes.is_empty() {
         return Ok(Map::new());
     }
-    if nesting::past(bytes, deepest).is_some() {
-        let first = bytes
-            .iter()
-            .find(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
-        let found = match first {
-            Some(b'{') => MalformedFound::Kind(Found::Object),
-            Some(b'[') => MalformedFound::Kind(Found::Array),
-            Some(_) | None => MalformedFound::NotJson,
-        };
-        return Err(whole(
-            &format!("a JSON object that nests no deeper than {deepest}"),
-            found,
-        ));
-    }
-    let mut reader = serde_json::Deserializer::from_slice(bytes);
-    reader.disable_recursion_limit();
-    let read = Value::deserialize(&mut reader).and_then(|value| reader.end().map(|()| value));
-    match read {
+    match nesting::read_json::<Value>(bytes) {
         Ok(Value::Object(object)) => match twice(bytes) {
             Some(Twice { at, found }) => Err(MalformedDetails {
                 at: Pointer::of(&at),
@@ -70,7 +53,26 @@ pub(crate) fn object(bytes: &[u8], deepest: usize) -> Result<Map<String, Value>,
             "a JSON object",
             MalformedFound::Kind(Found::of(&other)),
         )),
-        Err(_) => Err(whole("a JSON object", MalformedFound::NotJson)),
+        Err(Unread::TooDeep) => Err(whole(
+            &format!(
+                "a JSON object that nests no deeper than {}",
+                nesting::DEEPEST
+            ),
+            opened(bytes),
+        )),
+        Err(Unread::NotRead) => Err(whole("a JSON object", MalformedFound::NotJson)),
+    }
+}
+
+/// Returns what a body that nests deeper than its bound is found as, by its first byte that is no space: an object, an array, or no JSON.
+fn opened(bytes: &[u8]) -> MalformedFound {
+    let first = bytes
+        .iter()
+        .find(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
+    match first {
+        Some(b'{') => MalformedFound::Kind(Found::Object),
+        Some(b'[') => MalformedFound::Kind(Found::Array),
+        Some(_) | None => MalformedFound::NotJson,
     }
 }
 
@@ -93,11 +95,8 @@ struct Twice {
 
 /// Returns the first key of `bytes`, a JSON object that nests no deeper than its bound, whose second naming comes first in the text; none where no object names a key twice, or where the text cannot be walked, which it can where it was read.
 fn twice(bytes: &[u8]) -> Option<Twice> {
-    let mut reader = serde_json::Deserializer::from_slice(bytes);
-    reader.disable_recursion_limit();
     let mut steps = Vec::new();
-    Walk { steps: &mut steps }
-        .deserialize(&mut reader)
+    nesting::read_json_with(bytes, Walk { steps: &mut steps })
         .ok()
         .flatten()
 }

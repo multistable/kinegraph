@@ -14,8 +14,7 @@ workspace = true
 
 # hyper's types of a request and a reply, and `http-body-util` for a reply's body.
 # `found` says the kind of value that a body that is not taken holds.
-# `nesting` counts a body's nesting first, so `serde_json` reads it with its own
-# bound on depth switched off (`unbounded_depth`).
+# `nesting` reads a body within its bound.
 [dependencies]
 access.workspace = true
 deployed-spaces.workspace = true
@@ -28,7 +27,7 @@ output.workspace = true
 pointer.workspace = true
 principals.workspace = true
 serde = { version = "1.0.228", default-features = false, features = ["std"] }
-serde_json = { workspace = true, features = ["unbounded_depth"] }
+serde_json.workspace = true
 whoami.workspace = true
 
 # The tests run the judge on a runtime of their own, and find a listed credential

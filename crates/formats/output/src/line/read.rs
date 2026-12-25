@@ -3,7 +3,7 @@
 //!
 //! The version is read stricter than any other whole number of a line, in its plain spelling alone, "a whole number in its plain spelling, with no sign, fraction or exponent" (command line §3, item 1), so a line of `1.0` is of a version that it does not know. An error's `attempts` is read as the whole number where it is written with a zero fraction (types §2.6).
 //!
-//! The nesting is counted first, outside texts, so that a line is never read deeper than its bound (bounds §1), and it is then read with the JSON reader's own bound switched off, which is lower. A reason that this build does not know is kept by its name (command line §3, item 4). A line that is not of the form of §2 is refused: a result with an `error` or a `fix`, a refusal with a `result` or no next action, a code that is none of its set. A place of `server` or of `space` that this build does not know is read and kept by its word.
+//! It is read by `nesting::read_json`, within its bound (bounds §1). A reason that this build does not know is kept by its name (command line §3, item 4). A line that is not of the form of §2 is refused: a result with an `error` or a `fix`, a refusal with a `result` or no next action, a code that is none of its set. A place of `server` or of `space` that this build does not know is read and kept by its word.
 
 use std::num::NonZeroU32;
 
@@ -44,14 +44,7 @@ impl Line {
     ///
     /// [`NotALine`] where the text is not one JSON object, is of a version that this build does not know, or is not of the form of that version.
     pub fn read(text: &str) -> Result<Self, NotALine> {
-        if nesting::past(text.as_bytes(), nesting::DEEPEST).is_some() {
-            return Err(NotALine::NotJson);
-        }
-        let mut reader = serde_json::Deserializer::from_str(text);
-        reader.disable_recursion_limit();
-        let value = Value::deserialize(&mut reader)
-            .and_then(|value| reader.end().map(|()| value))
-            .map_err(|_| NotALine::NotJson)?;
+        let value = nesting::read_json::<Value>(text.as_bytes()).map_err(|_| NotALine::NotJson)?;
         let Value::Object(object) = value else {
             return Err(NotALine::NotJson);
         };

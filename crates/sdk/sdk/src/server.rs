@@ -15,14 +15,15 @@
 //! - a reply is waited for 60 seconds beyond the time for which the call asks the server to hold it (command line §6);
 //! - the client installs nothing for the whole process: no crypto provider, no runtime and no hook.
 //!
-//! The client and the Python package's are twins, whose tests bear the same names, and they differ in seven ways, each for its reason:
+//! The client and the Python package's are twins, whose tests bear the same names, and they differ in eight ways, each for its reason:
 //! - hyper refuses a reply's head whole, so a reply whose length is no number, or which has more than 100 headers, is `reply_unread` with no status, where Python's gives the status that it read;
 //! - hyper refuses a head once it has read 64 KiB of it without its end, so a head of a little more that comes in one piece may be read, where Python's reader refuses a line past 64 KiB exactly;
 //! - why a connection failed is said in io's, rustls's and hyper's words;
 //! - the certificates that verify a server: the client reads `SSL_CERT_FILE` and `SSL_CERT_DIR` from the variables that [`Server::told`] is given, each file of a folder whatever its name, and where neither variable is given, reads the machine's as rustls-native-certs reads them, which honours the same two variables in the process's own environment; Python's reads neither from what `told` is given, and takes OpenSSL's defaults, which honour the two names in the process's own environment, a folder's files by their hashed names alone; and rustls takes a server's own certificate only where it says that it is no authority;
 //! - a space that the code names is a Rust text, so the Python package's refusal of one that UTF-8 does not write has no twin;
 //! - [`Server::call`] takes any of the six contexts that `output::Context` names, where Python's `call` takes the four of API §1 that take a call: Python narrows the generated set with a `Literal` of its members, where Rust would need a published type of its own, and the worker's loop names `runs` alone;
-//! - Python's `Refused.code` is [`Refused::class`] here: Python keeps the problem's member by its name, as `class` is a word of its language, where the client names it as `output::ProblemRead::class` does.
+//! - Python's `Refused.code` is [`Refused::class`] here: Python keeps the problem's member by its name, as `class` is a word of its language, where the client names it as `output::ProblemRead::class` does;
+//! - `serde_json` reads a reply and a problem that nest as deep as what is read may (`runs::read_json`, bounds §1), where Python's reader, pydantic's, refuses one that nests past 200, as `reply_unread`, or as `server_unreachable` beside a status that something in front of a server answers: that bound is pydantic's own, and no call that the package makes can move it. No reply of a server of this build nests past 132, a `take` whose job's configuration stands four levels down.
 
 mod exchange;
 mod refusal;
@@ -236,11 +237,11 @@ impl Server {
         self.read(&replied)
     }
 
-    /// Returns the call's reply that a reply holds, or the refusal that it says.
+    /// Returns the call's reply that a reply holds, or the refusal that it says, each read as deep as anything that is read may nest (bounds §1), by `runs::read_json`.
     fn read<R: DeserializeOwned>(&self, replied: &Replied) -> Result<Answered<R>, Refused> {
         let status = replied.status.as_u16();
         if replied.status == StatusCode::OK {
-            return serde_json::from_slice(&replied.body)
+            return runs::read_json(&replied.body)
                 .map(|reply| Answered { reply })
                 .map_err(|_| Refused::unread(Some(status)));
         }
@@ -251,7 +252,7 @@ impl Server {
             .map(str::trim)
             .filter(|value| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
             .and_then(|value| value.parse().ok());
-        match serde_json::from_slice::<ProblemRead>(&replied.body) {
+        match runs::read_json::<ProblemRead>(&replied.body) {
             Ok(problem) => Err(Refused::new(
                 problem.class(),
                 problem.reason_name(),

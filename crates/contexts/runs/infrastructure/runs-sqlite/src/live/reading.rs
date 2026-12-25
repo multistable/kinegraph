@@ -12,7 +12,7 @@ use kept_live_runs::{
 };
 use kept_runs::NotRead;
 use runs::{Attempt, AttemptKey, Instant, MaxJobs, Occurrence, RunId, TimerKey};
-use serde_json::{Deserializer, Value};
+use serde_json::Value;
 use sqlite::{Connection, OptionalExtension, Transaction, params, read};
 
 use super::instants::{compared, instant_of};
@@ -85,8 +85,8 @@ pub(super) fn occurrences(
         recorded.push(Recorded {
             number: store::counted(number)?,
             at: at.parse().map_err(|_| NotRead::Unreadable)?,
-            occurrence: store::read_text(&occurrence, Deserializer::into_iter::<Occurrence>)
-                .ok_or(NotRead::Unreadable)?,
+            occurrence: nesting::read_json::<Occurrence>(occurrence.as_bytes())
+                .map_err(|_| NotRead::Unreadable)?,
         });
     }
     let (taken, _) = progress(&reading, space, run)?;
@@ -293,5 +293,5 @@ fn waiting(
 
 /// Returns the attempt that `text` writes, or [`NotRead::Unreadable`] where it is not one as the format writes it.
 pub(super) fn attempt_of(text: &str) -> Result<Attempt, NotRead> {
-    store::read_text(text, Deserializer::into_iter::<Attempt>).ok_or(NotRead::Unreadable)
+    nesting::read_json(text.as_bytes()).map_err(|_| NotRead::Unreadable)
 }
