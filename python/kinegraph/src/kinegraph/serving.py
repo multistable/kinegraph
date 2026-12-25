@@ -294,10 +294,13 @@ class Serving:
     def _attempted(
         self, job: EffectJob, ended_itself: asyncio.Event, task: asyncio.Task[None]
     ) -> None:
-        """Frees an attempt's slot, and ends the worker where the attempt's job is not in form.
+        """Frees an attempt's slot, and ends the worker with what the attempt raised, if anything.
 
-        An attempt whose task the stop cancelled before its first step never ran its own `finally`,
-        so it is said here, as one cancelled later is: a stop runs no step of a handler.
+        An attempt raises `NotServed` where its job is not in form, as a reply not read, and
+        anything else only as a fault of the package's own: what its `beat` or its `settle` meets
+        ends the attempt alone, and it raises nothing for it. An attempt whose task the stop
+        cancelled before its first step never ran its own `finally`, so it is said here, as one
+        cancelled later is: a stop runs no step of a handler.
         """
         self._held.discard(task)
         if task.cancelled() and not ended_itself.is_set():

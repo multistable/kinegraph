@@ -345,6 +345,6 @@ fn refusal(attempted: Result<Result<(), Refused>, JoinError>) -> Option<Refused>
 
 /// Returns a body as JSON.
 pub(super) fn written(body: &impl Serialize) -> Value {
-    // No input is known to reach the other arm: a body's maps are keyed by text, and serde_json writes every value that one holds; a body of null is refused by the server, which ends the worker.
+    // No input is known to reach the other arm: a body's maps are keyed by text, and serde_json writes every value that one holds; a body of null is refused by the server, which ends the worker where it is a `take`'s, and the attempt alone where it is a `beat`'s or a `settle`'s.
     serde_json::to_value(body).unwrap_or(Value::Null)
 }
