@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use kinegraph_sqlite::{Connection, Fault, Moved, forward, make, memory, open, version};
 
-use crate::damaging::damaged_past_its_first_page;
+use crate::damaging::damaged_past_its_schema;
 use crate::files::{PATIENT, folder};
 use crate::journals::tables;
 
@@ -87,7 +87,7 @@ fn a_move_that_sqlite_refuses_is_made_not_at_all() {
 
 /// A move that meets a damaged page is a file that is no database, as outside a move, and not a move that the database refused.
 ///
-/// Scenario: a database in a file is moved by the first move, which makes the table `one`, and closed; its pages past its first are damaged; then it is opened and moved by a second move that reads `one`.
+/// Scenario: a database in a file is moved by the first move, which makes the table `one`, and closed; its pages past its schema's are damaged; then it is opened and moved by a second move that reads `one`.
 ///
 /// Expected behavior:
 /// - the move is `NotADatabase`, and not `Unmoved`;
@@ -99,7 +99,7 @@ fn a_move_over_a_damaged_page_is_not_a_database() {
         let mut kept = make(&path, PATIENT).unwrap();
         forward(&mut kept, &MOVES[..1]).unwrap();
     }
-    damaged_past_its_first_page(&path);
+    damaged_past_its_schema(&path);
     let mut kept = open(&path, PATIENT).unwrap();
     let reading = [MOVES[0], "CREATE TABLE copied AS SELECT a FROM one"];
 

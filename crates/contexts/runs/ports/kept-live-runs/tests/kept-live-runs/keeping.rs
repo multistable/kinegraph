@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An adapter of both ports that keeps in memory, under one lock, and can be told to keep with one fault of this port. It keeps a start and a record through the adapter that `KeptRuns`' tests give its callers, held under that lock, and so passes that port's suite too; beside them it keeps what a runner goes on from, and checks a write's number under the same lock.
 
+mod beats;
 mod fault;
 mod live;
 
@@ -14,13 +15,14 @@ use at_once::at_once;
 use graphs::{Digest, WorkflowName};
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept};
 use kinegraph_kept_live_runs::{
-    HandOut, NextWrite, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
+    FirstLimit, HandOut, NextWrite, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
 };
 use runs::record::RecordWrite;
 use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, StartKey, Started, TimerKey};
 
 use crate::records::Keeping as Records;
 
+use self::beats::any_worker;
 pub(crate) use self::fault::Fault;
 
 /// What it keeps of an attempt.
@@ -30,6 +32,8 @@ struct Row {
     handed_out_at: Option<Instant>,
     /// Whether it ended.
     ended: bool,
+    /// The limit that it passes first.
+    first: FirstLimit,
     /// Its text, while its run is live.
     attempt: Option<Attempt>,
     /// The attempt as its step opened it, which outlives its run's end for the fault that reads it there.
@@ -211,6 +215,7 @@ impl Keeping {
                         let row = Row {
                             handed_out_at: None,
                             ended: false,
+                            first: FirstLimit::waiting(attempt),
                             attempt: Some(Attempt::clone(attempt)),
                             opened: Attempt::clone(attempt),
                         };
@@ -345,6 +350,15 @@ impl Keeping {
         }
         if let Some(row) = run.attempts.get_mut(hand_out.attempt()) {
             row.handed_out_at = Some(hand_out.at());
+            row.first = if self.has(Fault::HandOutLimitIgnored) {
+                FirstLimit::handed_out(
+                    Some(&any_worker()),
+                    hand_out.at(),
+                    row.opened.timeout_seconds,
+                )
+            } else {
+                hand_out.first_limit()
+            };
         }
         self.wrote(place, run, hand_out.record().record())
             .map_err(|_| NotHandedOut::Ended)

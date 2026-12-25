@@ -5,7 +5,7 @@ use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
 
 use check::Graph;
-use kinegraph_kept_live_runs::{HandOut, NextWrite, StepWrite, Write};
+use kinegraph_kept_live_runs::{FirstLimit, HandOut, NextWrite, StepWrite, Write};
 use machine::{
     Seen, Step, apply, attempt_key, finish_key, judge_start, record_after, record_at_start,
     record_handed_out,
@@ -381,18 +381,19 @@ fn a_step_whose_writes_are_not_those_open_after_it_is_refused() {
     );
 }
 
-/// A hand-out is made by the machine's own function, of an attempt that may be handed out, with the record after it.
+/// A hand-out is made by the machine's own function, of an attempt that may be handed out, with its first limit and the record after it.
 ///
 /// Scenario: hand-outs from the record after the thin run `r1`'s first step: of its attempt at `refund`, to a worker, at the step's instant; of an attempt that the run never had; of the attempt a second before it is ready; of the attempt again, from the record after its hand-out; and of the attempt from that first record with the run completed, which the machine changes and whose write ends the run.
 ///
 /// Expected behavior:
-/// - the first is made, with its attempt, its instant, the write of the record that the machine gives after it, and that record;
+/// - the first is made, with its attempt, its instant, the first limit that `FirstLimit::handed_out` gives for its worker, its instant and its timeout, the write of the record that the machine gives after it, and that record;
 /// - none of the other four is made.
 #[test]
 fn a_hand_out_is_made_only_of_an_attempt_that_may_be_handed_out() {
     let graph = thin();
     let run = first_step(&graph, "r1");
-    let key = asked(&run.step).key;
+    let attempt = asked(&run.step);
+    let key = attempt.key.clone();
     let worker = Worker {
         name: "w1".to_owned(),
         build: "1".to_owned(),
@@ -400,24 +401,34 @@ fn a_hand_out_is_made_only_of_an_attempt_that_may_be_handed_out() {
     let early: Instant = "2026-12-23T08:59:59Z".parse().unwrap();
     let after = record_handed_out(&run.after, &key, Some(&worker), at());
 
-    let (made, record) = HandOut::new(&run.after, key.clone(), Some(&worker), at()).unwrap();
+    let (made, record) = HandOut::new(&run.after, &attempt, Some(&worker), at()).unwrap();
 
     assert_eq!(
-        (made.attempt(), made.at(), made.record(), &record),
+        (
+            made.attempt(),
+            made.at(),
+            made.first_limit(),
+            made.record(),
+            &record
+        ),
         (
             &key,
             at(),
+            FirstLimit::handed_out(Some(&worker), at(), attempt.timeout_seconds),
             &NextWrite::after(&run.after, &after).unwrap(),
             &after
         )
     );
-    let never = AttemptKey("never-asked-for".to_owned());
+    let never = Attempt {
+        key: AttemptKey("never-asked-for".to_owned()),
+        ..attempt.clone()
+    };
     assert_eq!(
         [
-            HandOut::new(&run.after, never, None, at()),
-            HandOut::new(&run.after, key.clone(), None, early),
-            HandOut::new(&after, key.clone(), None, at()),
-            HandOut::new(&completed(&run.after), key, None, at()),
+            HandOut::new(&run.after, &never, None, at()),
+            HandOut::new(&run.after, &attempt, None, early),
+            HandOut::new(&after, &attempt, None, at()),
+            HandOut::new(&completed(&run.after), &attempt, None, at()),
         ]
         .map(|made| made.is_none()),
         [true; 4]

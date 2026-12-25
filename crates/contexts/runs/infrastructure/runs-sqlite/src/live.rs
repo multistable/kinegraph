@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The module of the local runner's own port: [`KeptLiveRuns`] over the tables of what a live run goes on from, `runs_occurrences`, `runs_progress`, `runs_attempts` and `runs_timers`, beside what the store's module keeps of every run. Every statement of those four tables is this module's; it reads and writes the store's tables through the store's functions over its own transaction, and the store calls [`cleared`] as a run ends.
 //!
-//! Each write of the port is one transaction that takes the write lock at its start (local §3, J1). A step and a hand-out read, through the store, the run's digest and ended mark; then this module's rows; then they write the record through the store, made only from the number that the store holds; then their own rows; and, where a step ends the run, the store's end of it, which clears this module's rows. A recording of a settlement or of a firing writes no record: its statements, in their order, are the crate's head's, under "The calls". Each read of more than one statement is one transaction that reads one state of the database.
+//! Each write of the port is one transaction that takes the write lock at its start (local §3, J1). A step and a hand-out read, through the store, the run's digest and ended mark; then this module's rows; then they write the record through the store, made only from the number that the store holds; then their own rows; and, where a step ends the run, the store's end of it, which clears this module's rows. A beat writes no record and reads no table of the store's: an attempt with no text is one of a run that ended. A recording of a settlement or of a firing writes no record: its statements, in their order, are the crate's head's, under "The calls". Each read of more than one statement is one transaction that reads one state of the database.
 
 mod instants;
+mod limits;
 mod reading;
 mod writing;
 
@@ -13,8 +14,8 @@ use std::num::NonZeroU64;
 use access::Space;
 use graphs::KindAndVersion;
 use kept_live_runs::{
-    HandOut, KeptAttempt, KeptLiveRuns, LiveRun, NotFired, NotHandedOut, NotRead, NotSettled,
-    NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
+    HandOut, KeptAttempt, KeptLiveRuns, Limits, LiveRun, NotBeaten, NotFired, NotHandedOut,
+    NotRead, NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
 };
 use runs::{AttemptKey, Instant, MaxJobs, RunId, Settled, TimerKey};
 
@@ -134,6 +135,27 @@ impl KeptLiveRuns for Tables {
                 .unwrap_or_else(|not_read| Err(not_handed_out(not_read))),
         )
     }
+
+    fn beat(
+        &self,
+        space: &Space,
+        key: &AttemptKey,
+        at: Instant,
+    ) -> impl Future<Output = Result<(), NotBeaten>> + Send {
+        ready(
+            self.connection()
+                .and_then(|mut connection| writing::beaten(&mut connection, space, key, at))
+                .unwrap_or_else(|not_read| Err(not_beaten(not_read))),
+        )
+    }
+
+    fn limits(&self, until: Instant) -> impl Future<Output = Result<Limits, NotRead>> + Send {
+        ready(
+            self.connection()
+                .and_then(|mut connection| reading::limits(&mut connection, until))
+                .map_err(not_read),
+        )
+    }
 }
 
 /// Returns the port's reading of `not_read`, which the store's functions answer as the port that keeps the runs says it.
@@ -173,5 +195,13 @@ const fn not_handed_out(not_read: kept_runs::NotRead) -> NotHandedOut {
     match not_read {
         kept_runs::NotRead::Unavailable => NotHandedOut::Unavailable,
         kept_runs::NotRead::Unreadable => NotHandedOut::Unreadable,
+    }
+}
+
+/// Returns why a beat is not taken, where what it reads was not read as `not_read` says.
+const fn not_beaten(not_read: kept_runs::NotRead) -> NotBeaten {
+    match not_read {
+        kept_runs::NotRead::Unavailable => NotBeaten::Unavailable,
+        kept_runs::NotRead::Unreadable => NotBeaten::Unreadable,
     }
 }
