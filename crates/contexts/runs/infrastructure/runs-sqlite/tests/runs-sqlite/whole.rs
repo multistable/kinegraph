@@ -8,7 +8,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use at_once::at_once;
 use kept_live_runs::{
-    KeptLiveRuns, NotFired, NotHandedOut, NotRead, NotSettled, NotStepped, Timers,
+    KeptLiveRuns, Limits, NotBeaten, NotFired, NotHandedOut, NotRead, NotSettled, NotStepped,
+    Timers,
 };
 use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
@@ -87,13 +88,13 @@ fn stopped_at_each_instruction<T: PartialEq + Debug>(
     }
 }
 
-/// A step, a step that sets timers, a hand-out, a settlement's recording, the step that takes it and ends the run, and a timer's firing, each stopped at any of the instructions that SQLite runs for it, keeps nothing; and each is then made whole.
+/// A step, a step that sets timers, a hand-out, a settlement's recording, the step that takes it and ends the run, a timer's firing and a beat, each stopped at any of the instructions that SQLite runs for it, keeps nothing; and each is then made whole.
 ///
-/// Scenario: on a database in a file, a run of the thin workflow, `a`, is started; its first step, the hand-out of its attempt, the recording of its settlement, and the step that takes the settlement and ends the run are each made through an adapter whose connection SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until the call is made whole. A run of two waits, `b`, is started; its first step, which sets its two timers, and the firing of its first timer are made so too.
+/// Scenario: on a database in a file, a run of the thin workflow, `a`, is started; its first step, the hand-out of its attempt, the recording of its settlement, and the step that takes the settlement and ends the run are each made through an adapter whose connection SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until the call is made whole. A run of two waits, `b`, is started; its first step, which sets its two timers, and the firing of its first timer are made so too. A run of the suite's own document, `c`, is started and stepped, and its attempt at `again`, of 300 seconds, is handed out to the worker; a beat of it ten seconds in is made so too, and the limits that came 99 seconds in are read.
 ///
 /// Expected behavior:
 /// - each call that SQLite stopped answers that it is unavailable, and every table holds what it held before it;
-/// - each is then made whole: the steps and the hand-out are kept, the settlement and the firing are each numbered 2, and `b` holds its two timers until the first fires.
+/// - each is then made whole: the steps and the hand-out are kept, the settlement and the firing are each numbered 2, `b` holds its two timers until the first fires, and the beat is taken, so that `again` is lost 100 seconds in and is not among the limits that came 99 seconds in.
 #[test]
 fn each_write_stopped_at_any_of_its_instructions_keeps_nothing() {
     let path = database("stopped");
@@ -139,25 +140,48 @@ fn each_write_stopped_at_any_of_its_instructions_keeps_nothing() {
         |own| at_once(own.record_fired(&shop(), &b.run, &came[0].key, at(30))),
         &Some(Err(NotFired::Unavailable)),
     );
+    let (mut c, start) = begin(&kit.both, "c", at(0));
+    at_once(tables.start(&shop(), &start)).unwrap().unwrap();
+    at_once(tables.step(&shop(), &c.step())).unwrap().unwrap();
+    let (hand_out, record) = c.hand_out("again", Some(&kit.worker), at(0)).unwrap();
+    at_once(tables.hand_out(&shop(), &hand_out))
+        .unwrap()
+        .unwrap();
+    c.handed_out(record);
+    let again = c.attempt("again").unwrap().key.clone();
+    let beaten = stopped_at_each_instruction(
+        &path,
+        |own| at_once(own.beat(&shop(), &again, at(10))),
+        &Some(Err(NotBeaten::Unavailable)),
+    );
+    let Some(Ok(Limits { passed, next: _ })) = at_once(tables.limits(at(99))) else {
+        panic!("the limits are not read");
+    };
 
     let two = std::num::NonZeroU64::new(2).unwrap();
     assert_eq!(
-        (stepped, handed, settled, ended, set, came.len(), fired),
         (
-            Some(Ok(())),
-            Some(Ok(())),
-            Some(Ok(two)),
-            Some(Ok(())),
-            Some(Ok(())),
-            2,
-            Some(Ok(two))
+            (stepped, handed, settled, ended, set, came.len(), fired),
+            (beaten, passed.iter().any(|limit| limit.key == again))
+        ),
+        (
+            (
+                Some(Ok(())),
+                Some(Ok(())),
+                Some(Ok(two)),
+                Some(Ok(())),
+                Some(Ok(())),
+                2,
+                Some(Ok(two))
+            ),
+            (Some(Ok(())), false)
         )
     );
 }
 
 /// Each read, stopped by SQLite at any of the instructions that SQLite runs for it, answers that it is unavailable, and once it is not stopped gives what it gives unstopped.
 ///
-/// Scenario: on a database in a file, a run of the suite's own document, `a`, is started and stepped, which opens two attempts, ready, and sets a timer, and the settlement of one attempt is recorded. Each read is asked unstopped: the live runs, `a`'s occurrences, the timers, the ready attempts and `a`'s attempt. Then each is asked again through an adapter whose connection SQLite stops at the first instruction that it runs for the read, then at the second, and so on, until it is not answered as unavailable.
+/// Scenario: on a database in a file, a run of the suite's own document, `a`, is started and stepped, which opens two attempts, ready, and sets a timer, and the settlement of one attempt is recorded. Each read is asked unstopped: the live runs, `a`'s occurrences, the timers, the ready attempts, `a`'s attempt and the limits. Then each is asked again through an adapter whose connection SQLite stops at the first instruction that it runs for the read, then at the second, and so on, until it is not answered as unavailable.
 ///
 /// Expected behavior:
 /// - each read that SQLite stopped answers that it is unavailable;
@@ -181,6 +205,7 @@ fn each_read_that_sqlite_interrupts_is_unavailable() {
     let timers = |own: &Tables| at_once(own.timers(at(3600)));
     let ready = |own: &Tables| at_once(own.ready_attempts(&shop(), &kinds, at(0), MaxJobs::MOST));
     let kept = |own: &Tables| at_once(own.attempt(&shop(), &attempt.key));
+    let limits = |own: &Tables| at_once(own.limits(at(3600)));
 
     let unstopped = (
         live(&tables),
@@ -188,6 +213,7 @@ fn each_read_that_sqlite_interrupts_is_unavailable() {
         timers(&tables),
         ready(&tables),
         kept(&tables),
+        limits(&tables),
     );
     let stopped = (
         stopped_at_each_instruction(&path, live, &Some(Err(NotRead::Unavailable))),
@@ -195,6 +221,7 @@ fn each_read_that_sqlite_interrupts_is_unavailable() {
         stopped_at_each_instruction(&path, timers, &Some(Err(NotRead::Unavailable))),
         stopped_at_each_instruction(&path, ready, &Some(Err(NotRead::Unavailable))),
         stopped_at_each_instruction(&path, kept, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_instruction(&path, limits, &Some(Err(NotRead::Unavailable))),
     );
     assert_eq!(stopped, unstopped);
     let Some(Ok(given)) = &unstopped.3 else {

@@ -14,9 +14,10 @@ use at_once::at_once;
 use graphs::{Digest, WorkflowName};
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept};
 use kinegraph_kept_live_runs::{
-    HandOut, NextWrite, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
+    FirstLimit, HandOut, Limit, NextWrite, NotBeaten, NotHandedOut, NotRead, NotSettled,
+    NotStepped, StepWrite, Write,
 };
-use runs::record::RecordWrite;
+use runs::record::{RecordWrite, Worker};
 use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, StartKey, Started, TimerKey};
 
 use crate::records::Keeping as Records;
@@ -30,6 +31,8 @@ struct Row {
     handed_out_at: Option<Instant>,
     /// Whether it ended.
     ended: bool,
+    /// The limit that it passes first.
+    first: FirstLimit,
     /// Its text, while its run is live.
     attempt: Option<Attempt>,
     /// The attempt as its step opened it, which outlives its run's end for the fault that reads it there.
@@ -211,6 +214,7 @@ impl Keeping {
                         let row = Row {
                             handed_out_at: None,
                             ended: false,
+                            first: FirstLimit::waiting(attempt),
                             attempt: Some(Attempt::clone(attempt)),
                             opened: Attempt::clone(attempt),
                         };
@@ -345,9 +349,78 @@ impl Keeping {
         }
         if let Some(row) = run.attempts.get_mut(hand_out.attempt()) {
             row.handed_out_at = Some(hand_out.at());
+            row.first = if self.has(Fault::HandOutLimitIgnored) {
+                FirstLimit::handed_out(
+                    Some(&any_worker()),
+                    hand_out.at(),
+                    row.opened.timeout_seconds,
+                )
+            } else {
+                hand_out.first_limit()
+            };
         }
         self.wrote(place, run, hand_out.record().record())
             .map_err(|_| NotHandedOut::Ended)
+    }
+
+    /// Returns `first` as the limits' read gives it, as the fault has it.
+    fn as_given(&self, first: FirstLimit) -> FirstLimit {
+        let limit = match first.limit {
+            Limit::Deadline if self.has(Fault::LostOnly) => Limit::Lost,
+            Limit::Lost if self.has(Fault::DeadlineOnly) => Limit::Deadline,
+            Limit::Wait | Limit::Lost | Limit::Deadline => first.limit,
+        };
+        FirstLimit { limit, ..first }
+    }
+
+    /// Takes a beat at `at` of the attempt `key` of `run`, where `run` holds it.
+    fn beaten(
+        &self,
+        run: Option<&mut Run>,
+        key: &AttemptKey,
+        at: Instant,
+    ) -> Result<(), NotBeaten> {
+        let Some(run) = run else {
+            return Err(NotBeaten::Unknown);
+        };
+        let ended_run = run.ended;
+        let Some(row) = run.attempts.get_mut(key) else {
+            return Err(NotBeaten::Unknown);
+        };
+        let Some(handed_out_at) = row.handed_out_at else {
+            if self.has(Fault::BeatEndedFirst) && ended_run {
+                return Err(NotBeaten::Ended);
+            }
+            return if self.has(Fault::BeatOfAnyAttempt) {
+                Ok(())
+            } else {
+                Err(NotBeaten::Unknown)
+            };
+        };
+        let ended = (row.ended && !self.has(Fault::BeatAfterTheEnd)) || ended_run;
+        let passed = row.first.at <= at && !self.has(Fault::BeatPastItsLimit);
+        if ended || passed {
+            return Err(NotBeaten::Ended);
+        }
+        let timeout = row.opened.timeout_seconds;
+        if self.has(Fault::BeatMovesEveryLimit) {
+            row.first = FirstLimit::handed_out(Some(&any_worker()), handed_out_at, timeout).beaten(
+                handed_out_at,
+                at,
+                timeout,
+            );
+        } else if !self.has(Fault::BeatIgnored) {
+            row.first = row.first.beaten(handed_out_at, at, timeout);
+        }
+        Ok(())
+    }
+}
+
+/// Returns a worker that a fault hands an attempt out to, whoever it was handed out to.
+fn any_worker() -> Worker {
+    Worker {
+        name: "any".to_owned(),
+        build: "any".to_owned(),
     }
 }
 

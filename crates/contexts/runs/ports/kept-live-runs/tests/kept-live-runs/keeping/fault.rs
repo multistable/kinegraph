@@ -90,4 +90,36 @@ pub(crate) enum Fault {
     LiveIdsDown,
     /// It gives the timers of one instant with their keys in the order down.
     TimersKeysDown,
+    /// It gives each attempt whose first limit is its deadline as lost, at that instant.
+    LostOnly,
+    /// It gives each attempt that is lost first as past its deadline, at that instant.
+    DeadlineOnly,
+    /// It leaves out of the limits each attempt that waits.
+    NoWait,
+    /// It gives the limits before the instant asked for, and not one at it.
+    BeforeOnly,
+    /// It gives no next limit.
+    LimitsNoNext,
+    /// It orders the limits by their keys first.
+    LimitsByKey,
+    /// It gives the limit of an attempt that was settled.
+    LimitOfSettled,
+    /// It gives the limit of an attempt of a run that ended.
+    LimitOfEndedRun,
+    /// It gives the limits of the first space alone.
+    LimitsOneSpace,
+    /// It keeps, as the first limit of an attempt that it hands out, the limit of one handed out to a worker, whoever it was handed out to.
+    HandOutLimitIgnored,
+    /// It answers a beat as taken, and moves nothing.
+    BeatIgnored,
+    /// It answers a beat of an attempt that was never handed out as taken.
+    BeatOfAnyAttempt,
+    /// It takes a beat of an attempt that was settled.
+    BeatAfterTheEnd,
+    /// It answers a beat of an attempt that was never handed out as ended, where its run has ended.
+    BeatEndedFirst,
+    /// It takes a beat of an attempt whose first limit is at or before the beat's instant.
+    BeatPastItsLimit,
+    /// It moves the first limit of an attempt at a beat as though it was handed out to a worker, whatever limit it keeps.
+    BeatMovesEveryLimit,
 }
