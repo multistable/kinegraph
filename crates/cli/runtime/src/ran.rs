@@ -76,7 +76,7 @@ fn made(
     Line::new(command(leaf), said, next_actions)
 }
 
-/// Returns how many bytes `line` takes as it is printed, its line feed among them, where it can be written, or the most that a count holds where it cannot.
+/// Returns how many bytes `line` takes as it is printed, its line feed among them, whether it is within its bound or past it; or the most that a `usize` holds where it cannot be written as JSON or nests too deep.
 fn written(line: &Line) -> usize {
     match line.text() {
         Ok(text) => text.len(),
