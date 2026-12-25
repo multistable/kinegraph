@@ -279,7 +279,10 @@ fn every_body_that_a_reader_refuses_is_malformed_at_its_place() {
         malformed_at(Of::Start, &body, "/labels/team", "string");
 
         let both = json!({"workflow": 1, "labels": {"team": text_of(1_048_577, written)}});
-        assert!(expected_by_the_schema(Of::Start, &both).is_some(), "{written:?}");
+        assert!(
+            expected_by_the_schema(Of::Start, &both).is_some(),
+            "{written:?}"
+        );
         malformed_at(Of::Start, &both, "/workflow", "number");
     }
 }

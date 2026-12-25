@@ -46,7 +46,8 @@ fn a_body_that_its_definition_refuses_is_malformed_at_the_first_keyword_that_it_
         (json!({"run": "r", "x": 1}), "/x", "number"),
         (json!({"run": 7, "after": 0}), "/after", "number"),
     ] {
-        let Err(Refusal::Malformed(details)) = validated(ask.as_ref(), "ask", body.as_object().unwrap())
+        let Err(Refusal::Malformed(details)) =
+            validated(ask.as_ref(), "ask", body.as_object().unwrap())
         else {
             panic!("{body} is malformed");
         };

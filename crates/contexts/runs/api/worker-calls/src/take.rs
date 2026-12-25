@@ -60,7 +60,8 @@ fn counted<'h>(
     holds: &'h Holds,
 ) -> Result<(Take, Option<HeldOpen<'h>>), Uncounted> {
     let body = body::take(body).map_err(Uncounted::Refused)?;
-    if body.wait_seconds.unwrap_or(WaitSeconds::ZERO).duration().is_zero() {
+    let wait = body.wait_seconds.unwrap_or(WaitSeconds::ZERO);
+    if wait.duration().is_zero() {
         return Ok((body, None));
     }
     match holds.hold() {
