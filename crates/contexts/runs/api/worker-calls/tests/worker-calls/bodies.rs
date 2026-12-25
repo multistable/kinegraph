@@ -143,6 +143,24 @@ fn refused() -> Vec<(Of, &'static str, Option<Value>, &'static str, &'static str
             "/protocol",
             "number",
         ),
+        (Of::Take, "protocol", Some(json!(0)), "/protocol", "number"),
+        (
+            Of::Take,
+            "protocol",
+            Some(json!(1.5)),
+            "/protocol",
+            "number",
+        ),
+        (Of::Beat, "protocol", Some(json!(0)), "/protocol", "number"),
+        (
+            Of::Beat,
+            "protocol",
+            Some(json!(1.5)),
+            "/protocol",
+            "number",
+        ),
+        (Of::Settle, "protocol", Some(json!(0)), "", "object"),
+        (Of::Settle, "protocol", Some(json!(1.5)), "", "object"),
         (Of::Take, "name", None, "/name", "missing"),
         (Of::Take, "x", Some(json!(1)), "/x", "number"),
         (Of::Take, "kinds", Some(json!([])), "/kinds", "array"),
@@ -186,7 +204,7 @@ fn refused() -> Vec<(Of, &'static str, Option<Value>, &'static str, &'static str
 
 /// Every body that the formats' reader of `take`, `beat` or `settle` refuses is refused first, `malformed` at its place with what was found there, by the worker's published schema, in the validator's words.
 ///
-/// Scenario: for each refusal that `refused` lists, its call's whole body changed so: of a `take`, no `protocol`, or one written as a text or past 32 bits; no `name`; a member that the call does not take; `kinds` that name none; `max_jobs` of 0 and of 101; and `wait_seconds` of 61; of a `beat`, no `key`, or one that is a number; an `attempt` of 0 and past 4,294,967,295; and a member that the call does not take; of a `settle`, both a `result` and a `failure`, neither, and an `attempt` of 0. Each is replied to by a server.
+/// Scenario: for each refusal that `refused` lists, its call's whole body changed so: of a `take`, no `protocol`, or one written as a text or past 32 bits; of each call, a `protocol` of 0 and of 1.5, which state no version that the build tells apart; no `name`; a member that the call does not take; `kinds` that name none; `max_jobs` of 0 and of 101; and `wait_seconds` of 61; of a `beat`, no `key`, or one that is a number; an `attempt` of 0 and past 4,294,967,295; and a member that the call does not take; of a `settle`, both a `result` and a `failure`, neither, and an `attempt` of 0. Each is replied to by a server.
 ///
 /// Expected behavior:
 /// - the reader refuses each;
