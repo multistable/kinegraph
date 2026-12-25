@@ -54,12 +54,7 @@ fn any_json_is_read() {
     for (text, value) in rows {
         assert_eq!(value_of(&plain(text)), Ok(value), "{text}");
     }
-    let written = [
-        json!({"a": [1, "x"]}),
-        json!("é"),
-        json!(2.5),
-        json!(null),
-    ];
+    let written = [json!({"a": [1, "x"]}), json!("é"), json!(2.5), json!(null)];
     for value in written {
         let again = value_of(&payload_of(&value).unwrap());
         assert_eq!(again, Ok(value));

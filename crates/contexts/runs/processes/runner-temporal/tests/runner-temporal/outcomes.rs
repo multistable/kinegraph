@@ -99,7 +99,11 @@ fn a_completed_activity_gives_the_worker_s_result() {
     ];
     for (text, result) in rows {
         let taken = settled(&Outcome::Completed(plain(text)));
-        assert_eq!(taken, Ok(Settled::Given(Settlement::Result(result))), "{text}");
+        assert_eq!(
+            taken,
+            Ok(Settled::Given(Settlement::Result(result))),
+            "{text}"
+        );
     }
 }
 
