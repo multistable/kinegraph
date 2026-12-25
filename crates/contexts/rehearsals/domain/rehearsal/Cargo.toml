@@ -23,7 +23,8 @@ workspace = true
 # a failure that the engine made may name, and what each row says of another attempt; `machine`
 # judges the run's start, applies each occurrence and works out its record after each
 # step, writes a violation from an unmet keyword, in the one place where every point of entry
-# writes one, holds an error's details to what its type states, and gives the trigger that a
+# writes one, holds an error's details to what its type states, holds a stand-in's output to
+# a value's bound and to its port's schema, as it holds a result, and gives the trigger that a
 # run starts from, as it does for a run; `output` gives the scenario's published schema, the
 # one from which its contract's file is written; `pointer` says where in a scenario a thing
 # stands; `predicate` gives the one equality of values (types §2.6), by which an expected
@@ -31,9 +32,9 @@ workspace = true
 # given instant, which the calendar judges, a stand-in's failure, and what builds a failure
 # that the engine made, and to the rehearsal a run's id, an instant, the occurrences that the
 # machine is given, a step's commands with the attempt that `run` asks for, how an attempt
-# settles, a run's status, and its record; `validator` holds a scenario's value to that schema, and a stand-in's
-# payload to its port's, and gives the unmet keyword that a violation is written from; and
-# `serde_json` holds the values that a scenario carries.
+# settles, a run's status, and its record; `validator` holds a scenario's value to that schema,
+# and gives the unmet keyword that a violation is written from; and `serde_json` holds the
+# values that a scenario carries.
 [dependencies]
 access.workspace = true
 check.workspace = true
