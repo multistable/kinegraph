@@ -2505,63 +2505,6 @@
           "if": {
             "properties": {
               "id": {
-                "const": "settings"
-              }
-            },
-            "required": [
-              "id"
-            ]
-          },
-          "then": {
-            "not": {
-              "required": [
-                "found"
-              ]
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "id": {
-                "const": "server"
-              }
-            },
-            "required": [
-              "id"
-            ]
-          },
-          "then": {
-            "not": {
-              "required": [
-                "found"
-              ]
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "id": {
-                "const": "store"
-              }
-            },
-            "required": [
-              "id"
-            ]
-          },
-          "then": {
-            "not": {
-              "required": [
-                "found"
-              ]
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "id": {
                 "const": "build"
               }
             },
@@ -2801,7 +2744,7 @@
           "description": "Of a case that a later build adds: what a check that no row of this build names read, under the keys that its row gives (command line §8)."
         }
       ],
-      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, one of a row that names none holds no `found`, and one whose `id` no row of this build names holds any object."
+      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, this build gives no `found` to one of a row that names none, and one whose `id` no row of this build names holds any object."
     },
     "RoleOrDev": {
       "anyOf": [

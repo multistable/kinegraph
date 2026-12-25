@@ -343,14 +343,15 @@ fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
 ///
 /// A case holds a member where its `properties` give the member a schema other than `false`: a member given `false` is one that the case refuses, so a set whose cases are already closed is still seen as one whose cases differ. A case refuses a member where its `properties` give it `false`, or where it states `additionalProperties: false`. A case with no `properties` of its own, a `$ref` or an `allOf`, is held to this like any other. A file is a schema where it states `$schema`.
 ///
-/// The files of a protocol state no such set, since each of their cases reads past a member that it does not hold (`no_file_of_a_protocol_states_a_member_as_refused`); a leaf's result does.
+/// The files of a protocol state no such set, since each of their cases reads past a member that it does not hold (`no_file_of_a_protocol_states_a_member_as_refused`), but a sum whose cases are told apart by the members that each holds, as what `describe` gives is, does.
 ///
-/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases holding members under different names is judged, and the cases of each are read for a member that another case holds and they neither hold nor refuse. Then `doctor.v1.json` is planted with one fault: the first case of `DoctorCheck`, `passed`, loses the `false` of `fix`.
+/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases holding members under different names is judged, and the cases of each are read for a member that another case holds and they neither hold nor refuse. Then `leaf.v1.json` is planted with one fault: the second case of `Described`, a leaf, loses the `false` of `program`. Then a sum of a later build's case is walked alone: an `anyOf` of a job, which holds `node` and refuses `name`, a timer, which holds `name` and does not refuse `node`, told apart by `open`, and a later case.
 ///
 /// Expected behavior:
-/// - the walk judges `DoctorCheck` of `doctor.v1.json`;
+/// - the walk judges `Described` of `leaf.v1.json`;
 /// - no case of any judged set takes another case's member;
-/// - with the fault planted, the walk names the first case of `DoctorCheck` and the member `fix`, and nothing else.
+/// - with the fault planted, the walk names the second case of `Described` and the member `program`, and nothing else;
+/// - of the sum walked alone, it names the timer and the member `node`, and nothing else.
 #[test]
 fn no_case_of_a_generated_schema_takes_another_case_s_member() {
     let schemas: Vec<(&str, serde_json::Value)> = generated()
@@ -370,7 +371,7 @@ fn no_case_of_a_generated_schema_takes_another_case_s_member() {
     };
     let definition = |name: &str| Pointer::root().key("$defs").key(name);
 
-    assert!(judged("contracts/schemas/doctor.v1.json").contains(&definition("DoctorCheck")));
+    assert!(judged("contracts/schemas/leaf.v1.json").contains(&definition("Described")));
     for (path, schema) in &schemas {
         let taking: Taken = taken(schema, &Pointer::root())
             .into_iter()
@@ -379,23 +380,36 @@ fn no_case_of_a_generated_schema_takes_another_case_s_member() {
         assert_eq!(taking, Taken::new(), "{path}");
     }
 
-    let (_, doctor) = schemas
+    let (_, leaf) = schemas
         .iter()
-        .find(|(path, _)| *path == "contracts/schemas/doctor.v1.json")
+        .find(|(path, _)| *path == "contracts/schemas/leaf.v1.json")
         .unwrap();
-    let mut planted = doctor.clone();
-    let first = "/$defs/DoctorCheck/anyOf/0/properties";
-    let properties = planted.pointer_mut(first).unwrap().as_object_mut().unwrap();
+    let mut planted = leaf.clone();
+    let at = "/$defs/Described/oneOf/1/properties";
+    let properties = planted.pointer_mut(at).unwrap().as_object_mut().unwrap();
     assert_eq!(
-        properties.remove("fix"),
+        properties.remove("program"),
         Some(serde_json::Value::Bool(false))
     );
     let taking: Vec<(Pointer, String)> = taken(&planted, &Pointer::root())
         .into_iter()
         .flat_map(|(_, takes)| takes)
         .collect();
-    let case = definition("DoctorCheck").key("anyOf").index(0);
-    assert_eq!(taking, [(case, "fix".to_owned())]);
+    let case = definition("Described").key("oneOf").index(1);
+    assert_eq!(taking, [(case, "program".to_owned())]);
+
+    let job =
+        serde_json::json!({"properties": {"open": {"const": "job"}, "node": {}, "name": false}});
+    let timer = serde_json::json!({"properties": {"open": {"const": "timer"}, "name": {}}});
+    let later =
+        serde_json::json!({"description": "Of a case that a later build adds: its `open`."});
+    let sum = serde_json::json!({"anyOf": [job, timer, later]});
+    let taking: Vec<(Pointer, String)> = taken(&sum, &Pointer::root())
+        .into_iter()
+        .flat_map(|(_, takes)| takes)
+        .collect();
+    let timer = Pointer::root().key("anyOf").index(1);
+    assert_eq!(taking, [(timer, "node".to_owned())]);
 }
 
 /// Returns the names of the definitions of `schema` that end in a digit.
