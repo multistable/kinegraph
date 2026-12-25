@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 use validator::Validator;
 
 /// The validator of the body of `deploy`, read once from its call's published schema; none where the validator does not read it.
-static DEPLOY: LazyLock<Option<Validator>> =
+static DEPLOY_DEFINITION: LazyLock<Option<Validator>> =
     LazyLock::new(|| definition(&output::deploy_schema(), "Deploy"));
 
 /// Returns the body of `deploy` that `body` holds: validated against its schema, and then read by its type.
@@ -21,5 +21,6 @@ static DEPLOY: LazyLock<Option<Validator>> =
 ///
 /// [`Refusal::Malformed`] where the schema of its body refuses it, with its first violation; [`Refusal::InternalError`] where the schema cannot be read, or the body passes it and its type does not read it.
 pub(crate) fn deploy(body: &Map<String, Value>) -> Result<Deploy, Refusal> {
-    read_as("deploy", validated(DEPLOY.as_ref(), "deploy", body)?)
+    let passed = validated(DEPLOY_DEFINITION.as_ref(), "deploy", body)?;
+    read_as("deploy", passed)
 }
