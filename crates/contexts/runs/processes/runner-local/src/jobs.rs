@@ -147,7 +147,7 @@ where
                 return Ok(None);
             }
         }
-        self.waiters.moved(space, &run.1, after.number);
+        self.waiters.written(space, &run.1, after.number);
         self.next_limit = earliest(self.next_limit, Some(hand_out.first_limit().at));
         let job = job(space, &run.1, &ready.attempt, now, trace);
         let steps = known.steps;

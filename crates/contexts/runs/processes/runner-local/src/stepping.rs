@@ -91,7 +91,7 @@ where
             self.befall(&run, stepped(not_stepped));
             return;
         }
-        self.waiters.moved(&run.0, &run.1, after.number);
+        self.waiters.written(&run.0, &run.1, after.number);
         self.wrote(&run.0, &write);
         if !after.run.status.has_ended() {
             let more = !untaken.is_empty();
