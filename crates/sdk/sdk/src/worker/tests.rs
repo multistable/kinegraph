@@ -3,6 +3,7 @@
 //!
 //! The test server and what is given beside it are the files of the crate's other tests, `tests/sdk/aids/`, read here too, so that there is one of each. A worker here runs on a runtime of one thread, the test's own, so that the lines that it says are the test's. How a program runs its worker, with its arguments and its signals, is in `tests/sdk/worker.rs`, against the example program.
 
+mod answered;
 mod refused;
 mod served;
 mod settled;

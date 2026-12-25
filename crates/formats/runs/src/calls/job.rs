@@ -139,6 +139,7 @@ struct EffectJob<'a> {
     key: Cow<'a, JobKey>,
     /// The attempt's number, from 1. With `key` it names the attempt in the calls that follow.
     #[serde(deserialize_with = "number::read_whole")]
+    #[schemars(range(max = u32::MAX))]
     attempt: NonZeroU32,
     /// The kind whose code is asked for.
     kind: Cow<'a, KindName>,

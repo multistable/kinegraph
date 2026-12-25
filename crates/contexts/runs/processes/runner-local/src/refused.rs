@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What befalls a run where the store refuses a write of it or does not serve a call, or where a step of it cannot be made (local §7), and how the task answers each.
+
+use deploying::NotChecked;
+use graphs::{Digest, Finding};
+use kept_live_runs::NotStepped;
+use runner::Clock;
+
+use crate::task::{RunOf, Task};
+
+/// What befalls a run, by what the store, the map of checked graphs or the machine answered of it. In each, the task drops what it held of the run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Befell {
+    /// The run has ended, or the store keeps no run of its id: it is dropped.
+    Gone,
+    /// The store holds another record of the run than the one that the step was made from, or the step's occurrence is not the next to take: the run is read again, at the back of the queue.
+    Behind,
+    /// The store did not serve the call: the run is tried again when the task next wakes, at most [`TRIED_AGAIN`](crate::TRIED_AGAIN) later.
+    Unavailable,
+    /// A step of the run cannot be made, for the case given (local §7): the run is set aside.
+    Aside(Case),
+}
+
+/// Why a step of a run cannot be made (local §7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Case {
+    /// The store cannot read back what it holds of the run.
+    Unreadable,
+    /// The run's record holds a part that this build cannot read, or is not one run's.
+    NotARecord,
+    /// No revision of the run's workflow is kept under its revision's digest.
+    Unkept,
+    /// What keeps the deployments cannot read back what it holds of the run's revision, or the texts kept under its digest are not the revision that they were kept as.
+    NotItsRevision,
+    /// This build's check refuses the run's revision, by the rules named.
+    Refused {
+        /// The revision's digest.
+        revision: Digest,
+        /// The name of each finding's rule, in the order of the findings.
+        rules: Vec<&'static str>,
+    },
+    /// The machine refuses an occurrence of the run.
+    Unapplied,
+    /// The step's write cannot be made from the run's records before and after it.
+    Unmade,
+}
+
+impl Case {
+    /// Returns what the server's line says of the case, which names nothing that the run holds (security §4).
+    fn said(&self) -> String {
+        match self {
+            Self::Unreadable => "the store cannot read back what it holds of the run".to_owned(),
+            Self::NotARecord => "its record holds a part that this build cannot read".to_owned(),
+            Self::Unkept => "no revision is kept under its revision's digest".to_owned(),
+            Self::NotItsRevision => {
+                "its revision cannot be read back, or its texts are not the revision that they were kept as".to_owned()
+            }
+            Self::Refused { revision, rules } => format!(
+                "this build's check refuses its revision {}, by the rules {}",
+                revision.as_str(),
+                rules.join(", ")
+            ),
+            Self::Unapplied => "the machine refuses its occurrence".to_owned(),
+            Self::Unmade => "its step's write cannot be made from its two records".to_owned(),
+        }
+    }
+}
+
+impl<S, D, C: Clock> Task<S, D, C> {
+    /// Answers what befell `run`, as [`Befell`] says of each case, and drops what the task held of it. A run that is set aside is said so once, at `error`, as it is set aside: what befalls it again says nothing more.
+    pub(crate) fn befall(&mut self, run: &RunOf, befell: Befell) {
+        self.runs.pop(run);
+        match befell {
+            Befell::Gone => {}
+            Befell::Behind => self.queue(run.clone()),
+            Befell::Unavailable => {
+                log::warn!(
+                    "the store did not serve a call for the run {} of the space {}: it is tried again",
+                    run.1.0,
+                    run.0.as_str()
+                );
+                self.again.insert(run.clone());
+                self.try_again_later();
+            }
+            Befell::Aside(case) => {
+                if self.aside.insert(run.clone()) {
+                    log::error!(
+                        "the run {} of the space {} is set aside until a server starts: {}",
+                        run.1.0,
+                        run.0.as_str(),
+                        case.said()
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Returns what befalls a run whose step the store refuses with `not_stepped`.
+pub(crate) const fn stepped(not_stepped: NotStepped) -> Befell {
+    match not_stepped {
+        NotStepped::Ended => Befell::Gone,
+        NotStepped::NotNext | NotStepped::OtherRecord => Befell::Behind,
+        NotStepped::Unavailable => Befell::Unavailable,
+        NotStepped::Unreadable => Befell::Aside(Case::Unreadable),
+    }
+}
+
+/// Returns what befalls a run whose record the store does not read back, with `not_read`.
+pub(crate) const fn kept_unread(not_read: kept_runs::NotRead) -> Befell {
+    match not_read {
+        kept_runs::NotRead::Unavailable => Befell::Unavailable,
+        kept_runs::NotRead::Unreadable => Befell::Aside(Case::Unreadable),
+    }
+}
+
+/// Returns what befalls a run of which the store does not read back what it keeps of a live run, with `not_read`.
+pub(crate) const fn live_unread(not_read: kept_live_runs::NotRead) -> Befell {
+    match not_read {
+        kept_live_runs::NotRead::Unavailable => Befell::Unavailable,
+        kept_live_runs::NotRead::Unreadable => Befell::Aside(Case::Unreadable),
+    }
+}
+
+/// Returns what befalls a run whose revision, `revision`, the map of checked graphs does not give, with `not_checked`.
+pub(crate) fn unchecked(revision: &Digest, not_checked: NotChecked) -> Befell {
+    match not_checked {
+        NotChecked::Unavailable => Befell::Unavailable,
+        NotChecked::NotFound => Befell::Aside(Case::Unkept),
+        NotChecked::Unreadable => Befell::Aside(Case::NotItsRevision),
+        NotChecked::Refused(findings) => Befell::Aside(Case::Refused {
+            revision: revision.clone(),
+            rules: (findings.iter())
+                .map(|finding: &Finding| finding.rule.name())
+                .collect(),
+        }),
+    }
+}

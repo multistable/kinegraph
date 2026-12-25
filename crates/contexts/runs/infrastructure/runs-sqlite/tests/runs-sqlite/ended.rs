@@ -136,7 +136,7 @@ fn a_write_that_ends_a_run_clears_its_waiting_attempt_and_its_timers() {
     let key = attempt.key.clone();
     let kinds = [graphs::KindAndVersion::of(&attempt.kind, &attempt.version)];
     let ours = |run: &runs::RunId| *run == c.run || *run == d.run;
-    let ready = at_once(tables.ready_attempts(&shop(), &kinds, at(0), runs::MaxJobs::MOST))
+    let ready = at_once(tables.ready_attempts(&shop(), &kinds, at(0), runs::MaxJobs::MOST, &[]))
         .unwrap()
         .unwrap();
     let came = |until| {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite that each adapter of the port passes: a live run's occurrences are numbered in the order recorded, with the start's `started` first, and taken one at a time; a step, and a hand-out, is kept whole only where the store holds the record that its write was made from; a settlement and a timer's firing count once, and a worker's settlement only of an attempt that was handed out; the ready read gives the attempts whose ready instant came, in its order and as many as asked for; a run that ended is no longer live, and refuses every later call as ended, but a worker's settlement of an attempt that was never handed out; and what is kept in one space is not in another.
+//! The suite that each adapter of the port passes: a live run's occurrences are numbered in the order recorded, with the start's `started` first, and taken one at a time; a step, and a hand-out, is kept whole only where the store holds the record that its write was made from; a settlement and a timer's firing count once, and a worker's settlement only of an attempt that was handed out; the ready read gives the attempts whose ready instant came, in its order and as many as asked for, and leaves out the runs that it is asked to; a run that ended is no longer live, and refuses every later call as ended, but a worker's settlement of an attempt that was never handed out; and what is kept in one space is not in another.
 //!
 //! It walks its runs as a runner does: each started through `KeptRuns`, from the record that the start writes, and each write made by the machine's own steps and records, from the documents and settlements of the runners' fixture and from one document of its own. Its instants are its own, a day apart from one clause to the next, and it reads no clock. Since the store holds every run that an earlier clause left, a clause reads, of what spans runs, the runs that it made alone.
 
@@ -17,7 +17,7 @@ use runs::{MaxJobs, Occurrence, RunId, Settled};
 use self::attempts::{hand_out, never_handed_out, settled_once};
 use self::ended::ended;
 use self::held::{answers, built, read, same};
-use self::ready::{ready, ready_of, refunds, waiting};
+use self::ready::{left_out, ready, ready_of, refunds, waiting};
 use self::spaces::spaces;
 use self::steps::{not_next, other_record};
 use crate::walking::{AttemptStands, Kit, Walk, unknown_timer};
@@ -55,6 +55,8 @@ pub enum Clause {
     Ended,
     /// A run is kept in its space alone: one of the same id in another space is another run, whose attempts and timers of the same keys a write of the first leaves as they were; and the next ready instant of a space is of its own attempts alone.
     Spaces,
+    /// The ready read leaves out the runs that it is asked to: of two runs with a ready attempt each, a read that leaves the first out gives the second's attempt alone, and as the next ready instant the second's, not the first's.
+    LeftOut,
 }
 
 /// Why [`suite`] does not pass: how an adapter breaks a clause of the port, in the state that the suite arranged.
@@ -70,7 +72,7 @@ pub enum Broken {
 
 /// Holds an adapter of both ports to each clause, in order, and returns why it does not pass at the first clause where it does not.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite starts twenty-one runs in `space` and one in `other`, of the thin workflow at an order of 500 cents, of two waits, and of its own document, and steps them, settles their attempts, fires their timers, reads which of their attempts are ready, and hands them out.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite starts twenty-three runs in `space` and one in `other`, of the thin workflow at an order of 500 cents, of two waits, and of its own document, and steps them, settles their attempts, fires their timers, reads which of their attempts are ready, and hands them out.
 ///
 /// # Errors
 ///
@@ -95,7 +97,8 @@ pub async fn suite<A: KeptRuns + KeptLiveRuns>(
     ready(adapter, space, &kit).await?;
     hand_out(adapter, space, &kit).await?;
     ended(adapter, space, &kit).await?;
-    spaces(adapter, space, other, &kit).await
+    spaces(adapter, space, other, &kit).await?;
+    left_out(adapter, space, &kit).await
 }
 
 /// Starts `walk`'s run through `KeptRuns`, and holds that it was kept, at `clause`.
@@ -210,7 +213,13 @@ async fn empty(adapter: &impl KeptLiveRuns, space: &Space, kit: &Kit) -> Result<
         read(adapter.attempt(space, &key).await, clause)?,
         read(
             adapter
-                .ready_attempts(space, &refunds(clause)?, kit.at(1000, 0), MaxJobs::MOST)
+                .ready_attempts(
+                    space,
+                    &refunds(clause)?,
+                    kit.at(1000, 0),
+                    MaxJobs::MOST,
+                    &[],
+                )
                 .await,
             clause,
         )?,

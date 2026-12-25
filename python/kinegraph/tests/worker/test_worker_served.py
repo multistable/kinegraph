@@ -158,19 +158,27 @@ def test_a_job_is_taken_done_and_settled(
     assert str(ended) == "The malformed title. The malformed fix."
 
 
-@pytest.mark.parametrize("verdict", ["stop", "unknown"])
+@pytest.mark.parametrize(
+    ("verdict", "said"),
+    [
+        ("stop", "`stop`"),
+        ("unknown", "`unknown`"),
+        ("pause", "`pause`, a verdict that this build does not know"),
+    ],
+)
 def test_an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its_work_ends(
-    desk: Desk, verdict: str, caplog: pytest.LogCaptureFixture
+    desk: Desk, verdict: str, said: str, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A beat answered `stop` or `unknown` cancels the work, which settles nothing.
+    """A beat answered `stop`, `unknown` or a verdict that is not known cancels the work.
 
     Scenario: a worker of one slot is handed a job whose work waits, its first beat is answered
-    `go_on` and its second `stop`, and then `unknown`; the work takes a tenth of a second to end
-    once cancelled.
+    `go_on` and its second `stop`, then `unknown`, then `pause`, which a later build may add; the
+    work takes a tenth of a second to end once cancelled.
 
     Expected behavior:
-    - the worker beats for the attempt by its key and number, and settles nothing;
-    - the work is cancelled once, and the worker says why;
+    - the worker beats for the attempt by its key and number, and settles nothing (worker §3);
+    - the work is cancelled once, and the worker says why, of `pause` that this build does not
+      know it;
     - the next `take` is asked only once the work has ended.
     """
     ended = answered(200, {"verdict": verdict})
@@ -181,7 +189,7 @@ def test_an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its
     assert calls(desk) == [take(1, 60, "shop.wait@1"), beat(), beat(), take(1, 60, "shop.wait@1")]
     assert CANCELLED == ["k1"]
     assert [record.getMessage() for record in caplog.records] == [
-        f"the work of the attempt at {NAMED} is cancelled: its beat was answered `{verdict}`"
+        f"the work of the attempt at {NAMED} is cancelled: its beat was answered {said}"
     ]
     assert desk.asked[-1].at >= ENDED[0]
 

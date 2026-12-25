@@ -26,7 +26,7 @@ pub(super) async fn spaces<A: KeptRuns + KeptLiveRuns>(
     started(adapter, &there, clause).await?;
     stepped(adapter, &mut here, clause).await?;
     let kinds = refunds(clause)?;
-    let none_there = adapter.ready_attempts(other, &kinds, before, MaxJobs::MOST);
+    let none_there = adapter.ready_attempts(other, &kinds, before, MaxJobs::MOST, &[]);
     let none_there = read(none_there.await, clause)?;
     same(&none_there, &ReadyAttempts::default(), clause)?;
     stepped(adapter, &mut there, clause).await?;
