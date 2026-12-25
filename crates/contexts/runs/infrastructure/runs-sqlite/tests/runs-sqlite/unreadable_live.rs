@@ -131,7 +131,7 @@ fn answers(tables: &Tables, asks: &Asks) -> Vec<Answer> {
 
 /// Each read that meets a row not as the adapter writes it answers that what is kept cannot be read, the first time and each time after.
 ///
-/// Scenario: for each row below, in a database of its own as `kept` leaves it, another connection writes it, and the adapter is asked the read that meets it twice: `a`'s settlement written as `[]`, and its instant as `noon`, for `a`'s occurrences; `again`'s text written as `{`, for the ready attempts and for `again`; `again`'s instant of its hand-out as `noon`, for `again`; `b`'s first timer's instant as a text of 30 bytes that names no instant and comes before every other, for the timers whose instant came, and for the next one after them; `again`'s ready instant so, for the next ready instant; and `again`'s first limit's instant so, and its first limit as `Lost`, past the table's check, for the limits. Then, for each of these rows of `c`'s attempt, which a worker holds, the adapter is asked a beat of it twice: its instant of its hand-out as `noon`, its text as `{`, its first limit's instant as a text of 30 bytes that names no instant, and its first limit as `Lost`.
+/// Scenario: for each row below, in a database of its own as `kept` leaves it, another connection writes it, and the adapter is asked the read that meets it twice: `a`'s settlement written as `[]`, its instant as `noon`, and, past the tables' checks, its number as 0, its progress's last given as 0, and its last taken as one past its last given, for `a`'s occurrences; `again`'s text written as `{`, for the ready attempts and for `again`; `again`'s instant of its hand-out as `noon`, for `again`; `b`'s first timer's instant as a text of 30 bytes that names no instant and comes before every other, for the timers whose instant came, and for the next one after them; `again`'s ready instant so, for the next ready instant; and `again`'s first limit's instant so, and its first limit as `Lost`, past the table's check, for the limits. Then, for each of these rows of `c`'s attempt, which a worker holds, the adapter is asked a beat of it twice: its instant of its hand-out as `noon`, its text as `{`, its first limit's instant as a text of 30 bytes that names no instant, and its first limit as `Lost`.
 ///
 /// Expected behavior:
 /// - each read, and each beat, answers that what is kept cannot be read, both times.
@@ -141,6 +141,21 @@ fn each_read_that_meets_a_row_not_as_written_is_unreadable_each_time() {
     let rows = [
         ("UPDATE runs_occurrences SET occurrence = '[]'", 1),
         ("UPDATE runs_occurrences SET at = 'noon'", 1),
+        (
+            "PRAGMA ignore_check_constraints = ON; \
+             UPDATE runs_occurrences SET number = 0 WHERE run = 'a'",
+            1,
+        ),
+        (
+            "PRAGMA ignore_check_constraints = ON; \
+             UPDATE runs_progress SET given = 0 WHERE run = 'a'",
+            1,
+        ),
+        (
+            "PRAGMA ignore_check_constraints = ON; \
+             UPDATE runs_progress SET taken = given + 1 WHERE run = 'a'",
+            1,
+        ),
         (
             "UPDATE runs_attempts SET attempt = '{' WHERE key LIKE '%again%'",
             3,

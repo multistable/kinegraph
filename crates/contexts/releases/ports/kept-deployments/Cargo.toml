@@ -24,6 +24,8 @@ graphs.workspace = true
 releases.workspace = true
 serde_json.workspace = true
 
-# `at-once` runs the suite in the port's tests, with no runtime.
+# `at-once` runs the suite in the port's tests, with no runtime, and the adapter in memory
+# that its tests hold answers its own calls through it as it keeps a deployment over a
+# space's last.
 [dev-dependencies]
 at-once.workspace = true

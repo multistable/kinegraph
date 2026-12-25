@@ -7,6 +7,7 @@ mod made;
 use std::num::NonZeroU64;
 
 use access::Space;
+use graphs::Digest;
 use kept_runs::{Keep, KeptParts, NotRead};
 use runs::{Occurrence, RunId};
 use sqlite::{Connection, forward, memory, read, write};
@@ -250,16 +251,18 @@ fn the_run_s_end_marks_it_and_takes_its_first_occurrence_away() {
 
 /// The runs that have not ended are read in every space, in the order of their spaces and then of their ids, each with its revision's digest, and a run that ended is left out.
 ///
-/// Scenario: beside the run `a` of `shop`, the runs `c` and `b` are started in `shop` and `z` in `depot`, in that order; `c`'s end is made and committed; and the runs that have not ended are read.
+/// Scenario: beside the run `a` of `shop`, the runs `c` and `b` are started in `shop`, and `z` in `depot` with a revision of its own, in that order; `a`'s end is made and committed; and the runs that have not ended are read.
 ///
 /// Expected behavior:
-/// - they are `z` of `depot`, then `a` and `b` of `shop`, each with the start's revision, and `c` is not among them.
+/// - they are `z` of `depot` with its own revision, then `b` and `c` of `shop` with the start's, `b` first though it was started after `c`, and `a` is not among them.
 #[test]
 fn the_runs_that_have_not_ended_are_read_in_every_space_by_space_and_id() {
     let mut connection = with_a();
     let depot: Space = "depot".parse().unwrap();
+    let own = Digest::from_sha256([9; 32]);
     let mut z = started("z", None);
     z.started.space = depot.clone();
+    z.revision = own.clone();
     for (space, start_of) in [
         (shop(), started("c", None)),
         (shop(), started("b", None)),
@@ -268,7 +271,7 @@ fn the_runs_that_have_not_ended_are_read_in_every_space_by_space_and_id() {
         assert_eq!(start(&mut connection, &space, &start_of), Ok(Keep::Kept));
     }
     let writing = write(&mut connection).unwrap();
-    assert_eq!(run_ended(&writing, &shop(), &RunId("c".to_owned())), Ok(()));
+    assert_eq!(run_ended(&writing, &shop(), &a()), Ok(()));
     writing.commit().unwrap();
 
     let reading = read(&mut connection).unwrap();
@@ -276,9 +279,9 @@ fn the_runs_that_have_not_ended_are_read_in_every_space_by_space_and_id() {
     assert_eq!(
         live_runs(&reading),
         Ok(vec![
-            (depot, RunId("z".to_owned()), revision()),
-            (shop(), a(), revision()),
+            (depot, RunId("z".to_owned()), own),
             (shop(), RunId("b".to_owned()), revision()),
+            (shop(), RunId("c".to_owned()), revision()),
         ])
     );
 }
