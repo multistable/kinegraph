@@ -25,6 +25,8 @@ enum Fault {
     Unreadable,
     /// The run's record holds a part that this build cannot read.
     NotARecord,
+    /// The run's record is read with no part of a firing, so that it does not hold, as waiting to be handed out, the attempt that the store keeps as ready.
+    NotItsAttempts,
     /// No revision is kept under the run's revision's digest.
     Unkept,
     /// The texts kept under the run's revision's digest are another workflow's.
@@ -56,6 +58,9 @@ impl Fault {
             | Self::SettleUnreadable
             | Self::FireUnreadable => "the store cannot read back what it holds of the run",
             Self::NotARecord => "its record holds a part that this build cannot read",
+            Self::NotItsAttempts => {
+                "its record does not agree with the attempts that the store keeps of it"
+            }
             Self::Unkept => "no revision is kept under its revision's digest",
             Self::NotItsRevision => {
                 "its revision cannot be read back, or its texts are not the revision that they were kept as"
@@ -94,6 +99,7 @@ fn with(before: &Server, fault: Fault) -> Server {
         Fault::FireUnreadable => deploy(&deployments, &shop(), &[revision(&case("two_waits"))]),
         Fault::Unreadable
         | Fault::NotARecord
+        | Fault::NotItsAttempts
         | Fault::Unapplied
         | Fault::OccurrencesUnreadable
         | Fault::StepUnreadable
@@ -117,6 +123,7 @@ fn with(before: &Server, fault: Fault) -> Server {
             Plant::PartsUnread(kept_runs::NotRead::Unreadable),
         ),
         Fault::NotARecord => server.store.plant(Method::Parts, 1, Plant::PartsDamaged),
+        Fault::NotItsAttempts => server.store.plant(Method::Parts, 1, Plant::FiringsLeftOut),
         Fault::Unapplied => server
             .store
             .plant(Method::Occurrences, 1, Plant::StartedDropped),
@@ -342,4 +349,21 @@ fn a_run_that_a_take_sets_aside_takes_no_place_in_it() {
     let second = with(&first, Fault::HandOutUnreadable);
     assert_eq!(taken_by_one(&second, &earlier), (vec![later], 0));
     assert_eq!(set_aside(&earlier), 1);
+}
+
+/// A run whose record does not hold, as waiting to be handed out, an attempt that the store keeps as ready is set aside as a `take` meets it (local §7), and takes no place in it: the store is asked again, leaving that run out.
+///
+/// Scenario: two runs of the thin workflow whose refund fails twice, the first's second attempt ready before the second's first; a second server starts over the store, which reads the first run's record with no part of a firing; a worker takes one job, with no wait.
+///
+/// Expected behavior:
+/// - the first run is not set aside before the worker takes, and the worker is handed the second run's attempt;
+/// - the server says one line of the first run, at `error`, which names the space and that its record does not agree with the attempts that the store keeps of it.
+#[test]
+fn a_run_whose_record_does_not_agree_with_its_attempts_is_set_aside() {
+    listen();
+    let first = Server::new();
+    let (earlier, later) = two_ready(&first);
+    let second = with(&first, Fault::NotItsAttempts);
+    assert_eq!(taken_by_one(&second, &earlier), (vec![later], 0));
+    said_once(&earlier, Fault::NotItsAttempts);
 }

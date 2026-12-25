@@ -77,6 +77,8 @@ pub(crate) enum Plant {
     StartedDropped,
     /// A beat's refusal, with nothing of it written.
     Beaten(NotBeaten),
+    /// A record's parts with no part of a firing, so that the record does not hold, as waiting to be handed out, an attempt that the store keeps as ready.
+    FiringsLeftOut,
 }
 
 /// Where the server is ended by force at a write.

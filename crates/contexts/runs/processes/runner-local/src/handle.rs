@@ -34,7 +34,7 @@ impl LocalRunner {
         (Self { asked }, task)
     }
 
-    /// Answers a worker's `take` in `space` (local §4, worker §3): the attempts that it is handed, at once where one may be, and otherwise once a step opens one of its kinds or the instant comes at which one may start, or once its `wait_seconds` are up, with none. Each is handed out to the worker that the body names, with the instant, in one transaction with the run's record, before the reply is given. The attempts of a run that is set aside take no place in it. An attempt whose wait came at or before the call's instant is handed to no worker: the engine has settled it as failed.
+    /// Answers a worker's `take` in `space` (local §4, worker §3): the attempts that it is handed, at once where one may be, and otherwise once a step opens one of its kinds or the instant comes at which one may start, or once its `wait_seconds` are up, with none. Each is handed out to the worker that the body names, with the instant, in one transaction with the run's record, before the reply is given. The attempts of a run that is set aside take no place in it. An attempt whose wait came at or before the call's instant is handed to no worker: the engine has settled it as failed. An attempt that its run's record does not hold as waiting is handed to no worker, and its run is set aside (local §7).
     ///
     /// # Errors
     ///

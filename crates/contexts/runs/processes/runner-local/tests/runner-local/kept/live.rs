@@ -29,7 +29,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
             ) => astray(Method::Live, &plant),
             None => self.read(self.tables.live()),
         };
@@ -58,7 +59,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
             ) => astray(Method::Occurrences, &plant),
             None => read,
         };
@@ -81,7 +83,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
             ) => astray(Method::Step, &plant),
             None => self.write(
                 || at_once(self.tables.step(space, step)).unwrap(),
@@ -119,7 +122,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
             ) => astray(Method::RecordSettled, &plant),
             None => self.write(
                 || at_once(self.tables.record_settled(space, run, key, settled, now)).unwrap(),
@@ -151,7 +155,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
             ) => astray(Method::RecordFired, &plant),
             None => self.write(
                 || at_once(self.tables.record_fired(space, run, key, now)).unwrap(),
@@ -177,7 +182,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
             ) => astray(Method::Timers, &plant),
             None => self.read(self.tables.timers(until)),
         };
@@ -203,7 +209,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
             ) => astray(Method::ReadyAttempts, &plant),
             None => {
                 let read = self
@@ -231,7 +238,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
             ) => astray(Method::Attempt, &plant),
             None => self.read(self.tables.attempt(space, key)),
         };
@@ -254,7 +262,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
             ) => astray(Method::HandOut, &plant),
             None => self.write(
                 || at_once(self.tables.hand_out(space, hand_out)).unwrap(),
@@ -285,7 +294,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
-                | Plant::StartedDropped),
+                | Plant::StartedDropped
+                | Plant::FiringsLeftOut),
             ) => astray(Method::Beat, &plant),
             None => self.write(
                 || at_once(self.tables.beat(space, key, at)).unwrap(),
@@ -307,7 +317,8 @@ impl KeptLiveRuns for Store {
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
-                | Plant::Beaten(_)),
+                | Plant::Beaten(_)
+                | Plant::FiringsLeftOut),
             ) => astray(Method::Limits, &plant),
             None => self.read(self.tables.limits(until)),
         };

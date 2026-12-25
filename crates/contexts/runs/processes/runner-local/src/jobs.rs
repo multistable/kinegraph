@@ -93,7 +93,7 @@ where
             .collect()
     }
 
-    /// Hands out `ready`, an attempt of `space`, to `worker` at `now`, in one transaction with the run's record (local §4), and returns the job that the worker is handed for it; none where the run is set aside, or the attempt is not handed out, which is then left out of the reply. Once it is handed out, the next limit is no later than its first.
+    /// Hands out `ready`, an attempt of `space`, to `worker` at `now`, in one transaction with the run's record (local §4), and returns the job that the worker is handed for it; none where the run is set aside, or the attempt is not handed out, which is then left out of the reply. Where the run's record does not hold the attempt as waiting to be handed out, the run is set aside (local §7). Once it is handed out, the next limit is no later than its first.
     ///
     /// # Errors
     ///
@@ -115,6 +115,7 @@ where
         let Some((hand_out, after)) =
             HandOut::new(&known.record, &ready.attempt, Some(worker), now)
         else {
+            self.befall(&run, Befell::Aside(Case::NotItsAttempts));
             return Ok(None);
         };
         let Some(trace) = trace() else {

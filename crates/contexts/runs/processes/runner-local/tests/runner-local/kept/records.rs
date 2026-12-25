@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The wrapper's calls of the port that keeps the runs: each read of the tables, at the call that a test names its planted answer, and a record's parts given as a damaged record, or as naming another revision, where a test plants that.
+//! The wrapper's calls of the port that keeps the runs: each read of the tables, at the call that a test names its planted answer, and a record's parts given as a damaged record, as naming another revision, or with no part of a firing, where a test plants that.
 
 use std::future::Future;
 use std::num::NonZeroU64;
@@ -7,7 +7,7 @@ use std::num::NonZeroU64;
 use access::Space;
 use graphs::WorkflowName;
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept};
-use runs::record::RecordWrite;
+use runs::record::{PartKind, RecordWrite};
 use runs::{RunId, StartKey};
 
 use super::{Store, answer_or_never};
@@ -62,6 +62,14 @@ impl KeptRuns for Store {
                         for part in &mut kept.parts {
                             part.text = part.text.replace(was.as_str(), named.as_str());
                         }
+                        kept
+                    })
+                })
+            }),
+            Some(Plant::FiringsLeftOut) => read.map(|read| {
+                read.map(|kept| {
+                    kept.map(|mut kept| {
+                        (kept.parts).retain(|part| part.kind != PartKind::FIRINGS);
                         kept
                     })
                 })
