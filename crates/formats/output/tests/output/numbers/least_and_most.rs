@@ -9,10 +9,10 @@ const VALUES: [&str; 3] = ["/$defs/Literal", "/$defs/Comparand", "/$defs/Value"]
 
 /// Returns whether `schema` is a number's: of `type` `integer` or `number`, alone or among others.
 fn is_number(schema: &Value) -> bool {
-    let named = |name: &Value| matches!(name.as_str(), Some("integer" | "number"));
+    let numeric = |name: &Value| matches!(name.as_str(), Some("integer" | "number"));
     match schema.get("type") {
-        Some(Value::Array(names)) => names.iter().any(named),
-        Some(name) => named(name),
+        Some(Value::Array(types)) => types.iter().any(numeric),
+        Some(name) => numeric(name),
         None => false,
     }
 }
