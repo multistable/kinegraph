@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A run's record (record §2): what a reader is shown of a run, one type for each part of it that this build writes. The run's own fields are one part, [`Run`], and each firing and each token is a part of its own, [`Firing`] and [`Token`] (record §7); a firing holds its [`Attempt`]s, each naming the [`Worker`] that it was handed out to, where it was handed out to one, and the run what is [`Open`]. A [`Record`] is the whole of them with the record's number, as the machine works it out (record §1). [`Record::parts`] writes each part as the text that a store keeps of it, a [`PartText`], and [`Record::from_parts`] reads a record back from them; a [`RecordWrite`] is what a runner sends of its record at one write (record §7).
 //!
-//! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A set of words or of cases is an enum of what this build writes, whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]; the published file takes, beside this build's, a word or a case that a later build adds (versions §2). A reader of the published file reads past a member that a case does not hold, whether another case holds it or none does (API §1, §9).
+//! Each member is named as the page names it, and a member that the page lets be absent is left out where it is, never written as null. A set of words or of cases is an enum of what this build writes, whose cases carry only their own members: a run's [`Status`], a firing's [`Phase`], who wrote the status ([`WrittenBy`]), and what is [`Open`]; the published file takes, beside this build's, a word or a case that a later build adds (versions §2). A reader of the published file reads past a member that a case does not hold, whether another case holds it or none does (API §1, §9). Each case of a [`Status`], a [`Phase`] and an [`Open`] is titled in the schema with the name of the definition that states its sum there, and its word: `Run` for a status and `Firing` for a phase, each of which the schema states among the members of its part, and `Open` for what is open, as `RunCompleted`, `FiringSkipped` and `OpenJob`, by which a model in another language names it.
 //!
 //! A run's [`Status`] and a firing's [`Phase`] hold every case that a state's hold (machine §7), so that a record can be written of whatever a state holds, and a run's status `pending` too, which a start writes before the run has a state (record §1, machine §1); so a `pending` run has no edition yet, which it takes at its first step (versions §2). [`WrittenBy`] and [`Open`] hold the cases that this build writes. Each other case is added with what first writes it: of a run's status, the endings that a runner writes (record §3), and so `runner` of who wrote it; and of what is open, a called run, an approval, a held firing and a process.
 
@@ -134,10 +134,13 @@ fn edition_from_the_first_step(schema: &mut Schema) {
 #[schemars(transform = own_members_only)]
 pub enum Status {
     /// The run's start is kept, and its first step is not made yet (record §1).
+    #[schemars(title = "RunPending")]
     Pending,
     /// The run has started, and has not ended.
+    #[schemars(title = "RunRunning")]
     Running,
     /// The run ended with its output worked out.
+    #[schemars(title = "RunCompleted")]
     Completed {
         /// The run's output.
         output: Value,
@@ -145,6 +148,7 @@ pub enum Status {
         ended_at: Instant,
     },
     /// The run failed.
+    #[schemars(title = "RunFailed")]
     Failed {
         /// Its error (errors §3.3).
         error: Error,
@@ -152,6 +156,7 @@ pub enum Status {
         ended_at: Instant,
     },
     /// The run was asked to stop, and stopped.
+    #[schemars(title = "RunCancelled")]
     Cancelled {
         /// The instant at which the run ended.
         ended_at: Instant,
@@ -201,6 +206,7 @@ pub enum WrittenBy {
 #[schemars(transform = own_members_only)]
 pub enum Open {
     /// A job: the work of a firing, done outside the machine.
+    #[schemars(title = "OpenJob")]
     Job {
         /// The node of the job's firing.
         node: Name,
@@ -214,6 +220,7 @@ pub enum Open {
         handed_out: bool,
     },
     /// A timer that a firing set.
+    #[schemars(title = "OpenTimer")]
     Timer {
         /// The node of the firing that set the timer.
         node: Name,

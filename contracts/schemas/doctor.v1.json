@@ -12,27 +12,13 @@
       "items": {
         "$ref": "#/$defs/DoctorCheck",
         "not": {
-          "anyOf": [
-            {
-              "properties": {
-                "outcome": {
-                  "const": "failed"
-                }
-              },
-              "required": [
-                "outcome"
-              ]
-            },
-            {
-              "properties": {
-                "why": {
-                  "const": "not_reached"
-                }
-              },
-              "required": [
-                "why"
-              ]
+          "properties": {
+            "outcome": {
+              "const": "failed"
             }
+          },
+          "required": [
+            "outcome"
           ]
         }
       },
@@ -43,7 +29,7 @@
     "count",
     "checks"
   ],
-  "description": "The checks of a `doctor` in which none failed: its result, as this build gives it (command line §7, §8). A `not_ready` line of any build of version 1 is read by the line's schema, which takes what a later build adds (command line §3).",
+  "description": "The checks of a `doctor` in which none failed: its result, of any build of version 1 (command line §7, §8). A reader reads past what a later build adds to it, as it does in the details of `not_ready` (command line §3).",
   "title": "NoneFailed",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
@@ -67,63 +53,6 @@
         "id"
       ],
       "allOf": [
-        {
-          "if": {
-            "properties": {
-              "id": {
-                "const": "settings"
-              }
-            },
-            "required": [
-              "id"
-            ]
-          },
-          "then": {
-            "not": {
-              "required": [
-                "found"
-              ]
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "id": {
-                "const": "server"
-              }
-            },
-            "required": [
-              "id"
-            ]
-          },
-          "then": {
-            "not": {
-              "required": [
-                "found"
-              ]
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "id": {
-                "const": "store"
-              }
-            },
-            "required": [
-              "id"
-            ]
-          },
-          "then": {
-            "not": {
-              "required": [
-                "found"
-              ]
-            }
-          }
-        },
         {
           "if": {
             "properties": {
@@ -194,11 +123,7 @@
             "found": {
               "description": "What it read, where its row names keys for it and it read them.",
               "$ref": "#/$defs/DoctorFound"
-            },
-            "fix": false,
-            "reason": false,
-            "next": false,
-            "why": false
+            }
           },
           "required": [
             "outcome"
@@ -227,8 +152,7 @@
             "next": {
               "description": "A next action, where a leaf shows the fault whole.",
               "$ref": "#/$defs/NextAction"
-            },
-            "why": false
+            }
           },
           "required": [
             "outcome",
@@ -254,11 +178,7 @@
                 }
               ],
               "description": "Why not."
-            },
-            "found": false,
-            "fix": false,
-            "reason": false,
-            "next": false
+            }
           },
           "required": [
             "outcome",
@@ -279,12 +199,7 @@
                 ]
               },
               "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
-            },
-            "found": {},
-            "fix": {},
-            "reason": {},
-            "next": {},
-            "why": {}
+            }
           },
           "required": [
             "outcome"
@@ -381,7 +296,7 @@
           "description": "Of a case that a later build adds: what a check that no row of this build names read, under the keys that its row gives (command line §8)."
         }
       ],
-      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, one of a row that names none holds no `found`, and one whose `id` no row of this build names holds any object."
+      "description": "What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, this build gives no `found` to one of a row that names none, and one whose `id` no row of this build names holds any object."
     },
     "RoleOrDev": {
       "anyOf": [

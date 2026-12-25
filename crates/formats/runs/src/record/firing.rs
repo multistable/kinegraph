@@ -66,13 +66,16 @@ impl Firing {
 #[schemars(transform = own_members_only)]
 pub enum Phase {
     /// The firing waits for its work to start.
+    #[schemars(title = "FiringPending")]
     Pending,
     /// Its work has started, and has not settled.
+    #[schemars(title = "FiringRunning")]
     Running {
         /// The instant at which the firing started.
         started_at: Instant,
     },
     /// Its work succeeded.
+    #[schemars(title = "FiringSucceeded")]
     Succeeded {
         /// The ports that it made active.
         ports: BTreeSet<Name>,
@@ -82,6 +85,7 @@ pub enum Phase {
         ended_at: Instant,
     },
     /// It failed.
+    #[schemars(title = "FiringFailed")]
     Failed {
         /// Its error (errors §1).
         error: Error,
@@ -91,10 +95,13 @@ pub enum Phase {
         ended_at: Instant,
     },
     /// It did no work, and no in-edge failed.
+    #[schemars(title = "FiringSkipped")]
     Skipped,
     /// It did no work, and an in-edge failed.
+    #[schemars(title = "FiringUpstreamFailed")]
     UpstreamFailed,
     /// It was cancelled, whether it had started or not (foundations §2.4).
+    #[schemars(title = "FiringCancelled")]
     Cancelled {
         /// The instant at which the firing started, left out where it had not.
         #[serde(skip_serializing_if = "Option::is_none")]
