@@ -8,7 +8,7 @@ use runs::{VALUE_DEEPEST, VALUE_MOST_BYTES};
 use serde_json::Value;
 use validator::{Unmet, Validator};
 
-/// Returns the violation that describes a value through `unmet`, a keyword of a schema that it does not meet (errors §1). It is the one place where a violation is written from an unmet keyword: the machine writes each of its own here, for every point of entry that validates a value, and every reader above the machine that describes a value so reads it here.
+/// Returns the violation that describes a value through `unmet`, a keyword of a schema that it does not meet (errors §1). It is the one place where a violation is written from an unmet keyword: the machine writes each of its own here, for every point of entry that validates a value, and every reader above the machine that describes a value as a violation reads it here; a call's body that its definition refuses is said as `malformed` by access's reader of a body, from the same keyword's `at`, `expectation` and `found`.
 ///
 /// `at` and `found` are the unmet keyword's. `expected` is what the keyword expected, in the validator's words ([`Unmet::expectation`]), as in `an integer`: the one text that describes an unmet keyword wherever a value is validated. Errors §1 says that `expected` is text and fixes no form, so nothing may read it for meaning: it is for a person.
 ///
