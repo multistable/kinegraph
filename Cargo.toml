@@ -25,6 +25,7 @@ members = [
     "crates/contexts/runs/ports/kept-live-runs",
     "crates/contexts/runs/ports/kept-runs",
     "crates/contexts/runs/ports/runner",
+    "crates/contexts/runs/processes/runner-local",
     "crates/formats/access",
     "crates/formats/graphs",
     "crates/formats/output",
@@ -107,6 +108,8 @@ releases-sqlite = { package = "kinegraph-releases-sqlite", path = "crates/contex
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 runner = { package = "kinegraph-runner", path = "crates/contexts/runs/ports/runner" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
+# runs' tables in SQLite, which the local runner's tests read its store through.
+runs-sqlite = { package = "kinegraph-runs-sqlite", path = "crates/contexts/runs/infrastructure/runs-sqlite" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
 sqlite = { package = "kinegraph-sqlite", path = "crates/utils/sqlite" }
 starting = { package = "kinegraph-starting", path = "crates/contexts/runs/application/starting" }
@@ -135,6 +138,9 @@ http-body-util = { version = "0.1.5", default-features = false }
 # The runtime: sockets and time, and a task for each connection. The worker's
 # author owns it in the SDK, and the program in the server.
 tokio = { version = "1.54.1", default-features = false, features = ["net", "rt", "time"] }
+# A wait that ends at the first of two futures, and gives what that one gave: the local
+# runner's, of its queue and of the server's clock.
+futures-util = { version = "0.3.34", default-features = false }
 # TLS over tokio's socket, on rustls.
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
 # TLS 1.2 and 1.3, its cryptography from ring, named by the client's own configuration.
@@ -147,13 +153,17 @@ rustls-native-certs = { version = "0.8.5", default-features = false }
 # `ffi-sqlite-wasm-rs` a binding for WebAssembly. `hooks`, which adds no crate, gives the
 # authorizer that refuses a move's text a statement that begins or ends a transaction.
 rusqlite = { version = "0.43.0", default-features = false, features = ["bundled", "hooks"] }
-# The lines of a worker and of the server's use cases, said through the facade that the
+# The lines of a worker and of the server's own code, said through the facade that the
 # program's own logger writes, or nothing.
 log = { version = "0.4.35", default-features = false }
 # A run's id, a UUID of version 7 (RFC 9562), made from an instant that runs gives and
 # random bits, which `v7` draws from the system: never from a clock of its own.
 uuid = { version = "1.30.0", default-features = false, features = ["v7"] }
-# The map of checked graphs, bounded by count, the least recently used dropped.
+# The random bytes of a trace that the local runner makes at each hand-out, drawn from
+# the system.
+getrandom = { version = "0.4.3", default-features = false }
+# The map of checked graphs, and the runs that the local runner holds, each bounded by
+# count, the least recently used dropped.
 lru = { version = "0.19.2", default-features = false }
 
 # The lints, set once. A crate takes them with `[lints] workspace = true`. Each

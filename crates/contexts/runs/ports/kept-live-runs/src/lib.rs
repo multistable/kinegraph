@@ -74,13 +74,14 @@ pub trait KeptLiveRuns {
     /// Returns each timer of the store, in every space, whose instant came at or before `until`, in the order of their instants and then of their keys, compared byte by byte; and the instant of the first timer after `until`, none where none is set (local §6: each timer whose instant came fires).
     fn timers(&self, until: Instant) -> impl Future<Output = Result<Timers, NotRead>> + Send;
 
-    /// Returns at most `at_most` attempts of `space` that a worker carrying `kinds` may be handed at `now` (local §4, worker §4): those of a live run that are neither handed out nor ended, of a kind and version among `kinds`, whose ready instant, the attempt's `not_before`, which its record writes as `ready_at` (record §2.3), is at or before `now`. They come in the order of their ready instants, and within one instant of their keys, compared byte by byte. `next` is the earliest ready instant after `now` among the attempts of a live run of those kinds that are neither handed out nor ended, none where there is none.
+    /// Returns at most `at_most` attempts of `space` that a worker carrying `kinds` may be handed at `now` (local §4, worker §4): those of a live run that is not among `leaving_out`, that are neither handed out nor ended, of a kind and version among `kinds`, whose ready instant, the attempt's `not_before`, which its record writes as `ready_at` (record §2.3), is at or before `now`. They come in the order of their ready instants, and within one instant of their keys, compared byte by byte. `next` is the earliest ready instant after `now` among the attempts of such a run, of those kinds, that are neither handed out nor ended, none where there is none: an attempt of a run left out wakes nobody. `leaving_out` names the runs of `space` of which the caller hands out no attempt (local §7), and may be empty.
     fn ready_attempts(
         &self,
         space: &Space,
         kinds: &[KindAndVersion],
         now: Instant,
         at_most: MaxJobs,
+        leaving_out: &[RunId],
     ) -> impl Future<Output = Result<ReadyAttempts, NotRead>> + Send;
 
     /// Returns the attempt `key` of `space` as the store holds it: its run, when it was handed out, whether it has ended, and its text while its run is live. None where the store holds no attempt of that key.
@@ -149,7 +150,7 @@ pub struct Timers {
 pub struct ReadyAttempts {
     /// Each attempt that is ready, in the order of their ready instants and then of their keys.
     pub attempts: Vec<ReadyAttempt>,
-    /// The earliest ready instant after the one asked for, none where no attempt of the kinds asked for is ready later.
+    /// The earliest ready instant after the one asked for, none where no attempt of the kinds asked for, of a run that is not left out, is ready later.
     pub next: Option<Instant>,
 }
 
