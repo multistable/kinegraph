@@ -962,6 +962,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-run-calls"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "http-body-util",
+ "hyper",
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-check",
+ "kinegraph-deployments",
+ "kinegraph-found",
+ "kinegraph-graphs",
+ "kinegraph-kept-deployments",
+ "kinegraph-kept-runs",
+ "kinegraph-listen",
+ "kinegraph-machine",
+ "kinegraph-output",
+ "kinegraph-pointer",
+ "kinegraph-principals",
+ "kinegraph-releases",
+ "kinegraph-requests",
+ "kinegraph-runner",
+ "kinegraph-runs",
+ "kinegraph-starting",
+ "kinegraph-validator",
+ "log",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "kinegraph-runner"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -1069,6 +1100,7 @@ name = "kinegraph-settings"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-cli-runtime",
  "kinegraph-output",
  "kinegraph-principals",
  "sha2",
@@ -1108,6 +1140,7 @@ dependencies = [
 name = "kinegraph-store"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-cli-runtime",
  "kinegraph-output",
  "kinegraph-settings",
  "kinegraph-sqlite",

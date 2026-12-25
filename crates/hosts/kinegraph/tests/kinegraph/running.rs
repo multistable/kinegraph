@@ -3,7 +3,7 @@
 //!
 //! The form is that of the tests of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
-use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::io::{BufRead as _, BufReader, PipeReader, PipeWriter, Read as _, Write as _};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -121,12 +121,45 @@ impl Running {
     /// Returns `running` with its address, once it says that it listens there.
     fn listening(running: Self) -> (Self, SocketAddr) {
         let line = running.lines.recv_timeout(PATIENCE).unwrap();
-        let ready: serde_json::Value = serde_json::from_str(&line).unwrap();
-        assert_eq!(ready["event"], "server.ready");
-        let url = ready["url"].as_str().unwrap();
-        let address: SocketAddr = url.strip_prefix("http://").unwrap().parse().unwrap();
-        assert_eq!(address.ip(), Ipv4Addr::LOCALHOST);
-        (running, address)
+        (running, address(&line))
+    }
+
+    /// Runs a server on a port of `127.0.0.1` that the system chooses, with its standard output on a pipe that the test holds and that is read up to `ready` alone, and returns it with its address, the pipe's end that reads and a second end that writes, with which a test fills the pipe.
+    ///
+    /// # Panics
+    ///
+    /// Where it listens on any other address than one of `127.0.0.1`.
+    pub(crate) fn held() -> (Self, SocketAddr, PipeReader, PipeWriter) {
+        let (reader, writer) = std::io::pipe().unwrap();
+        let filler = writer.try_clone().unwrap();
+        let started = STARTED.fetch_add(1, Ordering::Relaxed);
+        let child = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+            .args(["serve", "--listen", "127.0.0.1:0"])
+            .env_clear()
+            .current_dir(folder(&format!("running-{started}")))
+            .stdout(writer)
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let (tell, read) = channel();
+        std::thread::spawn(move || {
+            let mut reader = reader;
+            let (mut line, mut byte) = (Vec::new(), [0]);
+            while line.last() != Some(&b'\n') && reader.read_exact(&mut byte).is_ok() {
+                line.push(byte[0]);
+            }
+            let _told = tell.send((String::from_utf8(line).unwrap(), reader));
+        });
+        // No line is read after `ready`: what it says is in the pipe alone.
+        let (_none, lines) = channel();
+        let running = Self { child, lines };
+        let (line, reader) = read.recv_timeout(PATIENCE).unwrap();
+        (running, address(&line), reader, filler)
+    }
+
+    /// Returns the next line of the server's standard output, or none where it writes none within `time`.
+    pub(crate) fn line(&self, time: Duration) -> Option<String> {
+        self.lines.recv_timeout(time).ok()
     }
 
     /// Sends the server the signal `name`, as `kill -<name>` does.
@@ -163,6 +196,23 @@ impl Drop for Running {
         let _killed = self.child.kill();
         let _waited = self.child.wait();
     }
+}
+
+/// Returns the address that `line`, a server's `ready`, says that it listens on.
+///
+/// # Panics
+///
+/// Where the line is no `ready` of `kinegraph serve`, or the address is not one of `127.0.0.1`.
+fn address(line: &str) -> SocketAddr {
+    let ready: serde_json::Value = serde_json::from_str(line).unwrap();
+    assert_eq!(
+        (&ready["event"], &ready["format_version"], &ready["command"]),
+        (&"ready".into(), &1.into(), &"kinegraph serve".into())
+    );
+    let url = ready["url"].as_str().unwrap();
+    let address: SocketAddr = url.strip_prefix("http://").unwrap().parse().unwrap();
+    assert_eq!(address.ip(), Ipv4Addr::LOCALHOST);
+    address
 }
 
 /// Says whether `holds` comes to hold within `time`, looked at every few milliseconds.

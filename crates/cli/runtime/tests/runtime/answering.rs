@@ -2,7 +2,7 @@
 //! What the tree answers itself: the listing, the program's version, and what `describe` answers, each as its line (command line §5, §7).
 
 use kinegraph_cli_runtime::{
-    NotATree, Tree, carried, describe, description_line, listing_line, version_line,
+    NotATree, Tree, carried, cut, describe, description_line, listing_line, version_line,
 };
 use output::{Described, Line, Program};
 use serde_json::{Map, Value, json};
@@ -313,5 +313,27 @@ fn a_leafs_arguments_are_carried_no_longer_than_128_characters() {
     assert_eq!(
         Value::Object(carried(&args)),
         json!({"text": cut, "list": [cut, "b"], "labels": {"lead": cut}, "wait": true, "short": "c"})
+    );
+}
+
+/// A text that the caller gave is cut to its first 128 characters, counted as characters and not as bytes, and one that was cut is followed by `…` (command line §10).
+///
+/// Scenario: a text of 128 letters, one of 129, and one of 200 characters each of two bytes are cut.
+///
+/// Expected behavior:
+/// - the first is whole;
+/// - the second is its first 128 letters and `…`;
+/// - the third is its first 128 characters and `…`.
+#[test]
+fn a_text_that_the_caller_gave_is_cut_after_128_characters() {
+    let (whole, over, wide) = ("a".repeat(128), "a".repeat(129), "é".repeat(200));
+
+    assert_eq!(
+        [cut(&whole), cut(&over), cut(&wide)],
+        [
+            whole.clone(),
+            format!("{whole}…"),
+            format!("{}…", "é".repeat(128))
+        ]
     );
 }

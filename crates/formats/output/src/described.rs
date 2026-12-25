@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 pub use effect::Effect;
 pub use error::LeafError;
 pub use leaf::{Asks, Lasting, Leaf, LeafDescription, NotALeaf, ResultSchema};
-pub use program::Program;
+pub use program::{PROGRAM, Program};
 
 /// What `describe` gives: the program, or one leaf, under the name of what it describes. Command line §7 states three answers: `program`; or `leaf`, with `senses` beside it where the words are also a name of another kind; or `senses` alone. This build gives the first two, and no senses. The cases are told apart by which of `program` and `leaf` they hold: the leaf's reads past what stands beside `leaf`, as a reader reads past a member that it does not know (versions §2, command line §3), and an answer that holds neither is one that this build does not give, such as `senses` alone.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]

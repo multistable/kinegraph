@@ -159,7 +159,7 @@ fn a_row_says_in_retryable_what_its_last_column_says() {
 /// Scenario: each of the cases is asked whether a failure may name it, against the four that errors §4 names in a sentence, written out here by hand.
 ///
 /// Expected behavior:
-/// - `attempt.crashed`, `secret.not_found`, `connection.not_found` and `config.violated` may be named;
+/// - `attempt.crashed`, `secret.not_found`, `connection.not_found` and `given.violated` may be named;
 /// - no other may.
 #[test]
 fn a_failure_may_name_the_four_that_a_library_makes() {
@@ -167,7 +167,7 @@ fn a_failure_may_name_the_four_that_a_library_makes() {
         "attempt.crashed",
         "secret.not_found",
         "connection.not_found",
-        "config.violated",
+        "given.violated",
     ];
     for case in EngineErrorType::ALL {
         let word = case.to_string();
