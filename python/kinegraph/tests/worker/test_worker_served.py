@@ -2,9 +2,9 @@
 """How a worker takes jobs, beats for their attempts and settles them, against the test server.
 
 What its program gives where it is asked for its manifests is in `test_worker.py`, how it asks a
-refused call again and which refusals end it in `test_worker_refused.py`, and how a signal stops
-it in `test_worker_stopped.py`. Each worker here ends where the test server refuses a `take` for
-good.
+refused call again and which refusals end it in `test_worker_refused.py`, what ends an attempt
+alone in `test_worker_alone.py`, and how a signal stops it in `test_worker_stopped.py`. Each
+worker here ends where the test server refuses a `take` for good.
 """
 
 import asyncio
