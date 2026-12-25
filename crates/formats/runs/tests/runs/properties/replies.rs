@@ -329,6 +329,40 @@ fn violated_with_no_violation_or_one_not_in_form_is_no_later_verdict() {
     }
 }
 
+/// A key named twice is refused, in what `settle` answers and in the violation that `violated` holds: each object of a reply is read as the crate reads one, and a key that a type takes is taken once.
+///
+/// Scenario: what `settle` answers `violated` is read from its text with its violation's `at`, `expected` and `found` each named twice, the second time with another value, and with its `verdict` named twice; and with each named once.
+///
+/// Expected behavior:
+/// - each reply that names a key twice is refused;
+/// - the reply that names each once reads as `violated`, with its violation.
+#[test]
+fn a_key_named_twice_in_a_reply_or_in_its_violation_is_refused() {
+    let once = r#"{"verdict": "violated", "violation": {"at": "/slip_id", "expected": "a text", "found": "number"}}"#;
+    let twice = [
+        r#"{"verdict": "violated", "violation": {"at": "/slip_id", "at": "/other", "expected": "a text", "found": "number"}}"#,
+        r#"{"verdict": "violated", "violation": {"at": "/slip_id", "expected": "a text", "expected": "a list", "found": "number"}}"#,
+        r#"{"verdict": "violated", "violation": {"at": "/slip_id", "expected": "a text", "found": "number", "found": "date"}}"#,
+        r#"{"verdict": "violated", "verdict": "accepted", "violation": {"at": "/slip_id", "expected": "a text", "found": "number"}}"#,
+    ];
+
+    for text in twice {
+        assert!(
+            serde_json::from_str::<SettleReplyRead>(text).is_err(),
+            "{text}"
+        );
+    }
+    let violation = ViolationRead {
+        at: Pointer::root().key("slip_id"),
+        expected: "a text".to_owned(),
+        found: Word::Known(Found::Number),
+    };
+    assert_eq!(
+        serde_json::from_str::<SettleReplyRead>(once).ok(),
+        Some(SettleReplyRead::Violated(violation))
+    );
+}
+
 /// A reply whose `verdict` is no text is refused, in what `beat` and `settle` answer: no later word is anything but a text (versions §2).
 ///
 /// Scenario: what `beat` and `settle` answer is read with `verdict` 1, null and the list `["stop"]`, with no `verdict`, and as the list of one verdict's text.

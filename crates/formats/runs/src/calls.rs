@@ -40,8 +40,8 @@ fn present_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(
     number::read_whole(deserializer).map(Some)
 }
 
-/// Reads a `T` of a call's body or of a worker's reply from a JSON object alone: a reader that serde derives takes the list of an object's members in their order too, which its schema does not take. A key that the object names twice is refused as `T`'s own reader refuses it.
-fn object<'de, D: Deserializer<'de>, T: Deserialize<'de>>(deserializer: D) -> Result<T, D::Error> {
+/// Reads a `T` of a call's body or of a worker's reply, or a violation that a reply holds, from a JSON object alone: a reader that serde derives takes the list of an object's members in their order too, which its schema does not take. A key that the object names twice is refused as `T`'s own reader refuses it.
+pub(crate) fn object<'de, D: Deserializer<'de>, T: Deserialize<'de>>(deserializer: D) -> Result<T, D::Error> {
     deserializer.deserialize_map(Object(PhantomData))
 }
 

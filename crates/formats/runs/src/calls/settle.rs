@@ -11,6 +11,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::value::{Error as TextError, StrDeserializer};
 use serde::de::{Error as _, Unexpected};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
 use graphs::{ErrorType, One};
@@ -297,12 +298,12 @@ pub enum SettleReplyRead {
     Later(String),
 }
 
-/// What `settle` answers, as it is written, before its verdict says which case it is.
+/// What `settle` answers, as it is written, before its verdict says which case it is: the violation is kept as its text, so that it is read as a violation is, a key that it names twice among what that refuses.
 #[derive(Deserialize)]
 struct ReadReply {
     verdict: Word<SettleVerdict>,
     #[serde(default)]
-    violation: Option<Value>,
+    violation: Option<Box<RawValue>>,
 }
 
 impl<'de> Deserialize<'de> for SettleReplyRead {
@@ -315,7 +316,7 @@ impl<'de> Deserialize<'de> for SettleReplyRead {
             Word::Known(SettleVerdict::Unknown) => Self::Unknown,
             Word::Later(word) if is_violated(&word) => {
                 let violation = violation.ok_or_else(|| D::Error::missing_field("violation"))?;
-                Self::Violated(ViolationRead::deserialize(violation).map_err(D::Error::custom)?)
+                Self::Violated(serde_json::from_str(violation.get()).map_err(D::Error::custom)?)
             }
             Word::Later(word) => Self::Later(word),
         })

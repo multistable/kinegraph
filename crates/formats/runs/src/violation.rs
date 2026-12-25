@@ -8,7 +8,6 @@
 use found::Found;
 use pointer::Pointer;
 use schemars::JsonSchema;
-use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
@@ -90,14 +89,13 @@ struct Written {
 }
 
 impl<'de> Deserialize<'de> for ViolationRead {
-    /// Reads a violation from an object alone, past a member that it does not know (API §9), with its kind of value as a word of this build or a later one (versions §2).
+    /// Reads a violation from an object alone, as a reply that holds it is read, past a member that it does not know (API §9), with its kind of value as a word of this build or a later one (versions §2), and refused where it names a key twice.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let object = Map::<String, Value>::deserialize(deserializer)?;
         let Written {
             at,
             expected,
             found,
-        } = Written::deserialize(Value::Object(object)).map_err(D::Error::custom)?;
+        } = crate::calls::object(deserializer)?;
         Ok(Self {
             at,
             expected,
