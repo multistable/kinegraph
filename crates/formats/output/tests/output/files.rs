@@ -345,12 +345,13 @@ fn taken(schema: &serde_json::Value, at: &Pointer) -> Taken {
 ///
 /// The files of a protocol state no such set, since each of their cases reads past a member that it does not hold (`no_file_of_a_protocol_states_a_member_as_refused`), but a sum whose cases are told apart by the members that each holds, as what `describe` gives is, does.
 ///
-/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases holding members under different names is judged, and the cases of each are read for a member that another case holds and they neither hold nor refuse. Then `leaf.v1.json` is planted with one fault: the second case of `Described`, a leaf, loses the `false` of `program`.
+/// Scenario: every schema that the crate generates is walked, each `oneOf` that lists at least two cases holding members under different names is judged, and the cases of each are read for a member that another case holds and they neither hold nor refuse. Then `leaf.v1.json` is planted with one fault: the second case of `Described`, a leaf, loses the `false` of `program`. Then a sum of a later build's case is walked alone: an `anyOf` of a job, which holds `node` and refuses `name`, a timer, which holds `name` and does not refuse `node`, told apart by `open`, and a later case.
 ///
 /// Expected behavior:
 /// - the walk judges `Described` of `leaf.v1.json`;
 /// - no case of any judged set takes another case's member;
-/// - with the fault planted, the walk names the second case of `Described` and the member `program`, and nothing else.
+/// - with the fault planted, the walk names the second case of `Described` and the member `program`, and nothing else;
+/// - of the sum walked alone, it names the timer and the member `node`, and nothing else.
 #[test]
 fn no_case_of_a_generated_schema_takes_another_case_s_member() {
     let schemas: Vec<(&str, serde_json::Value)> = generated()
@@ -396,6 +397,19 @@ fn no_case_of_a_generated_schema_takes_another_case_s_member() {
         .collect();
     let case = definition("Described").key("oneOf").index(1);
     assert_eq!(taking, [(case, "program".to_owned())]);
+
+    let job =
+        serde_json::json!({"properties": {"open": {"const": "job"}, "node": {}, "name": false}});
+    let timer = serde_json::json!({"properties": {"open": {"const": "timer"}, "name": {}}});
+    let later =
+        serde_json::json!({"description": "Of a case that a later build adds: its `open`."});
+    let sum = serde_json::json!({"anyOf": [job, timer, later]});
+    let taking: Vec<(Pointer, String)> = taken(&sum, &Pointer::root())
+        .into_iter()
+        .flat_map(|(_, takes)| takes)
+        .collect();
+    let timer = Pointer::root().key("anyOf").index(1);
+    assert_eq!(taking, [(timer, "node".to_owned())]);
 }
 
 /// Returns the names of the definitions of `schema` that end in a digit.
