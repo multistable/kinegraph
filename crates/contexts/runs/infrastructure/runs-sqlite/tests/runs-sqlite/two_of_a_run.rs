@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Two calls of the local runner's own port for one run, made at once through two connections to one database, each another call: two recordings, a step and a hand-out made from one record, and a settlement and a hand-out of one attempt each end as though they came one after the other. And each read of more than one statement, made while steps are made through another connection, reads the store as it was before the steps or as it is after them, never some of each: a run's occurrences, the live runs, the timers that came, the ready attempts and the limits that came.
+//! Two calls of the local runner's own port for one run, made at once through two connections to one database, each another call: two recordings, a step and a hand-out made from one record, and a settlement and a hand-out of one attempt each end as though they came one after the other, and so do a beat and another call for one attempt (`beats`). And each read of more than one statement, made while steps are made through another connection, reads the store as it was before the steps or as it is after them, never some of each: a run's occurrences, the live runs, the timers that came, the ready attempts and the limits that came.
+
+mod beats;
 
 use std::fmt::Debug;
 use std::fs;
@@ -22,7 +24,7 @@ use crate::two_at_once::kept_first;
 use crate::walked::{Walking, begin, kit, settled};
 
 /// Returns `answer` as it is written, so that two calls of other answers can be raced and compared.
-pub(crate) fn said<T: Debug>(answer: T) -> String {
+fn said<T: Debug>(answer: T) -> String {
     format!("{answer:?}")
 }
 
