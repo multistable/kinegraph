@@ -78,8 +78,8 @@ custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
 """The worker's three calls, `take`, `beat` and `settle`: the body of each, and its reply.
 
-Beside them, and in no call, stand the details of `secret.not_found` and the violation (errors
-§3.1), as a failure's `details` hold them, and as a library writes them.
+Beside them, and in no call, stand the details of `secret.not_found` and of `given.violated`, a
+violation (errors §3.1), as a failure's `details` hold them, and as a library writes them.
 
 The calls' models are for two things: writing a body, through `Model.written`, and reading a
 reply that the engine wrote. A reply's model reads past a member that it does not know (API §9),

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The worker's three calls, `take`, `beat` and `settle`: the body of each, and its reply.
 
-Beside them, and in no call, stand the details of `secret.not_found` and the violation (errors
-§3.1), as a failure's `details` hold them, and as a library writes them.
+Beside them, and in no call, stand the details of `secret.not_found` and of `given.violated`, a
+violation (errors §3.1), as a failure's `details` hold them, and as a library writes them.
 
 The calls' models are for two things: writing a body, through `Model.written`, and reading a
 reply that the engine wrote. A reply's model reads past a member that it does not know (API §9),
@@ -334,4 +334,4 @@ class WorkerCalls(
         | SettleReplyLater,
         Field(title="WorkerCalls"),
     ]
-    """What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. A reply is read past a member that the worker does not know (API §9), and takes a word that a later build adds to a set, and a later case of what `settle` answers (versions §2); a body holds no member that its call does not take (API §1). Under `$defs` too, and in no call, stand the details of `secret.not_found` and the violation (errors §3.1), which a worker's library writes as a failure's `details`, each exact."""
+    """What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. A reply is read past a member that the worker does not know (API §9), and takes a word that a later build adds to a set, and a later case of what `settle` answers (versions §2); a body holds no member that its call does not take (API §1). Under `$defs` too, and in no call, stand the details of `secret.not_found` and of `given.violated`, a violation (errors §3.1), which a worker's library writes as a failure's `details`, each exact."""

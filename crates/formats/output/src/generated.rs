@@ -189,7 +189,7 @@ fn rules() -> Value {
     json!({ "items": items })
 }
 
-/// The worker's three calls, which one file states: the body of each and its reply, each under `$defs`, where a reader takes the one that it reads or writes. Each reply is stated as a worker reads it, through the types of what it reads. The details of `secret.not_found` and of a violation, which a worker's library writes as a failure's, stand under `$defs` too, and in no call.
+/// The worker's three calls, which one file states: the body of each and its reply, each under `$defs`, where a reader takes the one that it reads or writes. Each reply is stated as a worker reads it, through the types of what it reads. The details of `secret.not_found` and of `given.violated`, a violation, which a worker's library writes as a failure's, stand under `$defs` too, and in no call.
 struct WorkerCalls;
 
 impl JsonSchema for WorkerCalls {
@@ -199,7 +199,7 @@ impl JsonSchema for WorkerCalls {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         let calls = json_schema!({
-            "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. A reply is read past a member that the worker does not know (API §9), and takes a word that a later build adds to a set, and a later case of what `settle` answers (versions §2); a body holds no member that its call does not take (API §1). Under `$defs` too, and in no call, stand the details of `secret.not_found` and the violation (errors §3.1), which a worker's library writes as a failure's `details`, each exact.",
+            "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. A reply is read past a member that the worker does not know (API §9), and takes a word that a later build adds to a set, and a later case of what `settle` answers (versions §2); a body holds no member that its call does not take (API §1). Under `$defs` too, and in no call, stand the details of `secret.not_found` and of `given.violated`, a violation (errors §3.1), which a worker's library writes as a failure's `details`, each exact.",
             "anyOf": [
                 generator.subschema_for::<Take>(),
                 generator.subschema_for::<TakeReply>(),
