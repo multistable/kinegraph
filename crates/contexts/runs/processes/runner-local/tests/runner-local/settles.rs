@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a worker's `settle` is answered (local §4, worker §3): `accepted` once the settlement is recorded; `violated`, with its violation, once a settlement that does not pass is recorded as the failure that the engine makes of it; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `ended` where the attempt has ended, whatever was settled; unavailable where the store or the deployments did not serve the call; and unreadable where the store cannot read back what it holds of the attempt or of the run, or the run's revision is kept nowhere.
+//! What a worker's `settle` is answered (local §4, worker §3): `accepted` once the settlement is recorded; `violated`, with its violation, once a settlement that does not pass is recorded as the failure that the engine makes of it; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `ended` where the attempt has ended, whatever was settled; unavailable where the store or the deployments did not serve the call; and unreadable where the store cannot read back what it holds of the attempt or of the run, or the run's revision is kept nowhere or cannot be read back.
 
 use std::sync::Arc;
 
@@ -285,6 +285,41 @@ fn a_settle_whose_revision_is_not_kept_sets_its_run_aside() {
         "{}",
         said[0]
     );
+}
+
+/// A `settle` whose run's revision what keeps the deployments cannot read back is answered unreadable, records nothing, and sets the run aside, said once at `error` (local §7).
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is started and its attempt handed out; a second server starts over the store, which does not serve its list of live runs, and what keeps its deployments cannot read back what it holds; the worker settles the attempt with the refund's result there.
+///
+/// Expected behavior:
+/// - the second server answers unreadable and keeps no write;
+/// - it says one line of the run at `error`, that it is set aside as its revision cannot be read back.
+#[test]
+fn a_settle_whose_revision_cannot_be_read_back_is_unreadable_and_sets_its_run_aside() {
+    listen();
+    let first = Server::new();
+    let (run, job) = held(&first);
+    let kept = first.store.written().len();
+    let second = unlisted(&first, Keeping::with(Fault::Unreadable));
+    let answer = on_one_thread(async {
+        let (runner, _task) = second.going();
+        let body = settle_of(&job.key, job.attempt.get());
+        runner.settle(&shop(), &body).await
+    });
+    assert_eq!(answer, Err(NotAnswered::Unreadable));
+    assert_eq!(first.store.written().len(), kept);
+    let said: Vec<String> = (said_with(&run.0).into_iter())
+        .filter(|(level, _)| *level == Level::Error)
+        .map(|(_, line)| line)
+        .collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("is set aside until a server starts"),
+        "{}",
+        said[0]
+    );
+    let case = "its revision cannot be read back, or its texts are not the revision that they were kept as";
+    assert!(said[0].ends_with(case), "{}", said[0]);
 }
 
 /// A `settle` whose attempt the store cannot read back is answered unreadable, and so is one whose run's record it cannot read back as the `settle` reads it, which sets the run aside: what the store holds is a fault of the server's own (local §7).

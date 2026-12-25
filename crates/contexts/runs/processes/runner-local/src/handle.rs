@@ -93,9 +93,9 @@ impl LocalRunner {
     ///
     /// # Errors
     ///
-    /// [`NotAnswered::Unavailable`] where the limits that came at or before the call's instant are not read, or a failure that the engine makes of one is not recorded (step 1); where the store did not serve the read of the attempt (2), of the run's record (6) or the record of the settlement (8); where what keeps the deployments did not serve the read of the run's revision (7); or where the task has ended.
+    /// [`NotAnswered::Unavailable`] where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded (step 1); where the store did not serve the read of the attempt (2), of the run's record (6) or the record of the settlement (8); where what keeps the deployments did not serve the read of the run's revision (7); or where the task has ended.
     ///
-    /// [`NotAnswered::Unreadable`] where the store cannot read back what it holds of the limits (1) or of the attempt (2); where the attempt's run is set aside (3); and where this call sets it aside: the store cannot read back the run's record, or the record holds a part that this build cannot read (6), the run's revision is kept nowhere, is not the revision that it was kept as, or this build's check refuses it (7), or the store cannot read back what it holds of the run as it records the settlement (8).
+    /// [`NotAnswered::Unreadable`] where the store cannot read back what it holds of the attempt (2); where the attempt's run is set aside (3); where this call sets it aside: the store cannot read back the run's record, or the record holds a part that this build cannot read (6), what keeps the deployments cannot read back the run's revision, it is kept nowhere, is not the revision that it was kept as, or this build's check refuses it (7), or the store cannot read back what it holds of the run as it records the settlement (8); and where the machine judges a violation that holds none, which it never does (8).
     pub fn settle(
         &self,
         space: &Space,
