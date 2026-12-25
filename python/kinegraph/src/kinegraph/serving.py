@@ -18,7 +18,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Annotated, Protocol, TypeAlias, TypeVar, assert_never, get_args
 
-from pydantic import Discriminator, JsonValue, Tag, TypeAdapter
+from pydantic import Discriminator, JsonValue, Tag, TypeAdapter, ValidationError
 
 from kinegraph.describe import Context
 from kinegraph.handlers import crashed
@@ -97,6 +97,10 @@ _SETTLE_CASES = {
 }
 
 
+# The members of a reply, read as an object of any members before its verdict is known.
+_MEMBERS: TypeAdapter[dict[str, object]] = TypeAdapter(dict[str, object])
+
+
 def _settle_case(reply: object) -> str | None:
     """Returns the case of what `settle` answers that its verdict names, or none for no text.
 
@@ -104,7 +108,11 @@ def _settle_case(reply: object) -> str | None:
     alone; any other text names the later case (versions §2). A model's union would read a known
     case that is not in its form as the later case, which holds what every case holds.
     """
-    verdict = reply.get("verdict") if isinstance(reply, dict) else None
+    try:
+        members = _MEMBERS.validate_python(reply)
+    except ValidationError:
+        return None
+    verdict = members.get("verdict")
     if not isinstance(verdict, str):
         return None
     return _SETTLE_CASES.get(verdict, SettleReplyLater.__name__)
@@ -343,13 +351,13 @@ class Serving:
             if done:
                 return None
             answered = await self._called("beat", beat, BeatReply)
-            match answered.verdict:
-                case BeatVerdict.go_on:
-                    continue
-                case BeatVerdict.stop | BeatVerdict.unknown:
-                    return BeatVerdict(answered.verdict)
-                case later:
-                    return later
+            # A verdict is this build's or a later one's text, so no closed set is matched here.
+            verdict = answered.verdict
+            if verdict == BeatVerdict.go_on:
+                continue
+            if verdict in {BeatVerdict.stop, BeatVerdict.unknown}:
+                return BeatVerdict(verdict)
+            return verdict
 
     async def _settled(self, job: EffectJob, body: Model | dict[str, JsonValue]) -> None:
         """Settles an attempt, and says so where what was settled did not pass.

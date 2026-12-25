@@ -147,7 +147,7 @@ def test_a_reply_reads_as_its_case_and_a_later_verdict_as_its_word() -> None:
     assert pause.verdict == "pause"
     assert pause.verdict not in {*BeatVerdict}
     assert read("SettleReply", {"verdict": "ended"}) == SettleReplyEnded(verdict="ended")
-    accepted = {"verdict": "accepted", "violation": VIOLATION}
+    accepted: JsonValue = {"verdict": "accepted", "violation": VIOLATION}
     assert read("SettleReply", accepted) == SettleReplyAccepted(verdict="accepted")
     assert isinstance(dated, SettleReplyViolated)
     assert (dated.violation.at, dated.violation.found) == ("/refund", "date")
