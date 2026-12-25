@@ -10,7 +10,8 @@ use serde_json::json;
 
 use crate::answering::Answering;
 use crate::by_name::spaces;
-use crate::served::{Asked, For, Replied, bearer, development, problem_of, production, served};
+use crate::replied::Replied;
+use crate::served::{Asked, For, bearer, development, problem_of, production, served};
 
 /// Returns the reply to `whoami`, sent with `header` where there is one and `body`, by a server in production mode whose deployments are `deployed`.
 fn whoami(header: Option<&str>, body: &str, deployed: &Answering) -> Option<Replied> {

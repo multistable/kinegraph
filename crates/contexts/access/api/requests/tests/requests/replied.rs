@@ -117,7 +117,7 @@ pub(crate) fn posted(path: &str, role: Role, body: impl Into<Bytes>) -> Request<
 }
 
 /// Returns the reply to `request`, judged by `judge` and answered as a server answers what the judge admits: a refusal as its problem; a call in a space by `answer`, given what the judge admitted of it, what it answers by, the principal, the space and the body; and a call outside every space as `unknown_route`, since a crate of routes serves none.
-pub(crate) async fn judged<S>(
+pub(crate) async fn judged<S: Clone>(
     judge: &Judge<S, ()>,
     request: Request<Full<Bytes>>,
     answer: impl AsyncFnOnce(S, Principal, Space, Map<String, Value>) -> Response<Full<Bytes>>,
