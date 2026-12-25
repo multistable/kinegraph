@@ -10,6 +10,7 @@ use serde_json::json;
 
 use super::desk::{Desk, PROBLEM, Reply, answered, go_on, problem, raw};
 use super::given::{ran, told};
+use super::replies::accepted;
 use super::{
     NAMED, PACED, briefly, by_call, calls, done, ending, job, jobs, kind, lines, order, plain,
     refusal, served, take, wait,
@@ -60,7 +61,6 @@ async fn once_said(job: Job, config: Order, text: &str) -> Result<Slip, Failed> 
 #[test]
 fn a_settlement_refused_for_good_ends_nothing_but_its_attempt() {
     let desk = Desk::serving(None);
-    let accepted = answered(200, &json!({"verdict": "accepted"}), &[]);
     by_call(
         &desk,
         vec![
@@ -68,7 +68,7 @@ fn a_settlement_refused_for_good_ends_nothing_but_its_attempt() {
             ("take", jobs(&[plain("k2")])),
             ("take", ending()),
             ("settle", forbidden()),
-            ("settle", accepted),
+            ("settle", accepted()),
         ],
     );
 
@@ -142,7 +142,6 @@ fn a_beat_refused_for_good_cancels_the_work_and_the_worker_goes_on() {
 #[test]
 fn a_settlement_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_settle() {
     let desk = Desk::serving(None);
-    let accepted = answered(200, &json!({"verdict": "accepted"}), &[]);
     let mut replies = vec![
         (
             "take",
@@ -150,7 +149,7 @@ fn a_settlement_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_se
         ),
         ("take", ending().after("settle", 2)),
         ("settle", faulted()),
-        ("settle", accepted),
+        ("settle", accepted()),
     ];
     replies.extend(going_on());
     by_call(&desk, replies);
@@ -194,7 +193,6 @@ fn a_settlement_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_se
 #[test]
 fn a_beat_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_settle() {
     let desk = Desk::serving(None);
-    let accepted = answered(200, &json!({"verdict": "accepted"}), &[]);
     let mut replies = vec![
         (
             "take",
@@ -204,7 +202,7 @@ fn a_beat_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_settle()
             ]),
         ),
         ("take", ending().after("settle", 1)),
-        ("settle", accepted),
+        ("settle", accepted()),
         ("beat", faulted()),
     ];
     replies.extend(going_on());

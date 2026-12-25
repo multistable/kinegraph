@@ -9,11 +9,22 @@ use std::fs;
 use std::net::Ipv6Addr;
 use std::path::PathBuf;
 
+/// Where a server in development listens, written once for [`DEVELOPMENT`] and for the example of [`ADDRESS`].
+macro_rules! development {
+    () => {
+        "http://127.0.0.1:5463"
+    };
+}
+
 /// Where a server in development listens, and so where a worker that is told none asks.
-pub(crate) const DEVELOPMENT: &str = "http://127.0.0.1:5463";
+pub(crate) const DEVELOPMENT: &str = development!();
 
 /// How an address is written, said in each refusal of one.
-pub(crate) const ADDRESS: &str = "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as `http://127.0.0.1:5463`";
+pub(crate) const ADDRESS: &str = concat!(
+    "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as `",
+    development!(),
+    "`"
+);
 
 /// How a space's name is written, said in each refusal of one.
 pub(crate) const SPACE: &str = "a space's name, of text that UTF-8 writes";

@@ -94,3 +94,8 @@ pub(crate) fn raw(bytes: &[u8]) -> Reply {
 pub(crate) fn go_on() -> Reply {
     answered(200, &json!({"verdict": "go_on"}), &[])
 }
+
+/// Returns the reply to a `settle` that says `accepted`: the attempt is settled as it was given.
+pub(crate) fn accepted() -> Reply {
+    answered(200, &json!({"verdict": "accepted"}), &[])
+}
