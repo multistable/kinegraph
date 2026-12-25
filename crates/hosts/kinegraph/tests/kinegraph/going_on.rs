@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `serve` goes on from its store, through the local runner: a server that starts goes on with each live run that the store holds (local §6), answers `/livez` while it does, and a server stopped while it goes on loses no step that it made, so that the next goes on from the store.
 //!
-//! Each store is development's, in a folder of the test's own, made at the program's version by `kinegraph-store`'s `migrate` with releases' move and runs', its thin workflow live in `shop`, and runs of it started by starting's `start` with a runner that carries out nothing, so that each stays at its `started`, untaken, until a server goes on with it (local §2).
+//! Each store is development's, in a folder of the test's own, made at the program's version by `kinegraph-store`'s `migrate` with releases' move and runs', its thin workflow live in `shop` with a `timeout_seconds` of a day on its `refund`, and runs of it started by starting's `start` with a runner that carries out nothing, so that each stays at its `started`, untaken, until a server goes on with it (local §2).
 //!
 //! Where a test acts while a server goes on with [`RUNS`] runs, the store is *weighed*: a trigger on runs' table of progress, which each step of a run writes once, counts over a table of [`WEIGHT`] rows joined to itself, so that each step costs the server a known lot of work on any machine, and the test's acts come long before the server is through its runs, with no clock in what it asserts.
 
@@ -29,10 +29,13 @@ const DEVELOPMENT: [&str; 2] = ["--listen", "127.0.0.1:0"];
 /// How many runs a weighed store holds.
 const RUNS: usize = 40;
 
-/// The number of the record of a run of the thin workflow once its first step is kept: 1 at its start, and 2 once its first step makes it `running` and opens its attempt, which no worker is handed here (record §1).
+/// The number of the record of a run of the thin workflow once its first step is kept: 1 at its start, and 2 once its first step makes it `running` and opens its attempt, which no worker is handed here (record §1). No limit of that attempt comes before a test ends, since the tests deploy the thin workflow with a `timeout_seconds` of [`A_DAY`] on its `refund`: its document states none, so an attempt that no worker is handed would fail after 60 seconds (document §2), and a server that starts settles the limits that came, which writes the run's third record.
 const STEPPED: u64 = 2;
 
-/// How many rows the table holds whose join to itself each step of a weighed store counts over: 2,000, so 4,000,000 pairs, which `sqlite3` counts in about 60 ms on a laptop.
+/// The `timeout_seconds` that the tests' thin workflow states on its `refund`: a day.
+const A_DAY: u32 = 86_400;
+
+/// How many rows the table holds whose join to itself each step of a weighed store counts over: 2,000, so 4,000,000 pairs.
 const WEIGHT: u32 = 2_000;
 
 /// A runner that carries out nothing: each run that a test starts stays at its `started`, untaken, until a server goes on with it.
@@ -69,18 +72,22 @@ fn tables(at: &Path) -> (runs_sqlite::Tables, releases_sqlite::Tables) {
     (runs, releases_sqlite::Tables::new(opened.connection))
 }
 
-/// Makes development's store in a folder of the test `name`'s own, with the thin workflow live in `shop` and `count` runs of it started there and not carried out, and returns the folder, runs' tables there, through which the test reads the store with no write lock, and the runs, in the reverse of the order in which the store lists its live runs, by their ids: the last that a server comes to first, where it goes on with them in that order.
+/// Makes development's store in a folder of the test `name`'s own, with the thin workflow live in `shop`, its `refund` stating a `timeout_seconds` of [`A_DAY`], and `count` runs of it started there and not carried out, and returns the folder, runs' tables there, through which the test reads the store with no write lock, and the runs, in the reverse of the order in which the store lists its live runs, by their ids: the last that a server comes to first, where it goes on with them in that order.
 fn holding(name: &str, count: usize) -> (PathBuf, runs_sqlite::Tables, Vec<RunId>) {
     let at = folder(&format!("going-on-{name}"));
     let (runs, releases) = tables(&at);
     let thin = (cases().into_iter())
         .find(|case| case.name == "thin_big")
         .unwrap();
-    let document: Value = serde_json::from_str(thin.document).unwrap();
+    let mut document: Value = serde_json::from_str(thin.document).unwrap();
+    let nodes = document["nodes"].as_array_mut().unwrap();
+    let refund = (nodes.iter_mut()).find(|node| node["id"] == "refund");
+    refund.unwrap()["timeout_seconds"] = json!(A_DAY);
+    let text = serde_json::to_string(&document).unwrap();
     let workflow = document["name"].as_str().unwrap();
     let deployment = Deployment {
         after: None,
-        live: vec![kept(workflow, thin.document, thin.manifests)],
+        live: vec![kept(workflow, &text, thin.manifests)],
     };
     let kept = at_once(releases.keep(&shop(), &deployment)).unwrap();
     assert!(kept.is_ok());
@@ -147,6 +154,14 @@ fn one_taken(tables: &runs_sqlite::Tables, runs: &[RunId]) -> bool {
     runs.iter().any(|run| number(tables, run) > 1)
 }
 
+/// Returns those of `runs` that `tables` hold past their `started`.
+fn past_started(tables: &runs_sqlite::Tables, runs: &[RunId]) -> Vec<RunId> {
+    (runs.iter())
+        .filter(|run| number(tables, run) > 1)
+        .cloned()
+        .collect()
+}
+
 /// Returns whether `tables` hold one of `runs` at its `started`, untaken, read in their order, up to the first that is.
 fn untaken(tables: &runs_sqlite::Tables, runs: &[RunId]) -> bool {
     runs.iter().any(|run| number(tables, run) == 1)
@@ -199,11 +214,12 @@ fn a_server_answers_livez_while_it_goes_on_with_many_runs() {
 
 /// A server stopped while it goes on with the runs of its store loses no step that it made, and the server that starts next goes on from the store with each run that it left, and makes no step that the first made.
 ///
-/// Scenario: development's store holds [`RUNS`] runs of the thin workflow, started and untaken, and is weighed; a server in development starts over it and is stopped by `SIGINT` once the store holds one of them past its `started`; once it has ended, the runs that the store holds past their `started` are kept, and the store's weight is taken off; a second server starts over the store, and is stopped once every run is past its `started`.
+/// Scenario: development's store holds [`RUNS`] runs of the thin workflow, started and untaken, and is weighed; a server in development starts over it and is stopped by `SIGINT` once the store holds one of them past its `started`, and the runs that it then holds past their `started` are kept as seen; once the server has ended, the runs that the store holds past their `started` are kept as taken, and the store's weight is taken off; a second server starts over the store, and is stopped once every run is past its `started`.
 ///
 /// Expected behavior:
 /// - within the tests' patience, the store holds a run past its `started`, and the first server ends;
 /// - once it has ended, the store holds at least one run past its `started`, and at least one at it, untaken;
+/// - each run seen past its `started` before the stop is among those taken after it: a step seen is not lost;
 /// - within the tests' patience, every run's record is past its `started`, and each is at [`STEPPED`], the number of a run of the thin workflow once its first step is kept: none of the first server's steps lost, and none made twice;
 /// - the second server ends within the tests' patience.
 #[test]
@@ -211,12 +227,14 @@ fn a_stopped_server_loses_no_step_and_the_next_goes_on_from_the_store() {
     let (at, tables, runs) = holding("stopped", RUNS);
     weigh(&at);
     let (mut first, _address) = Running::ready_in(&at, &DEVELOPMENT);
-    let begun = within(PATIENCE, || one_taken(&tables, &runs));
+    let mut seen = Vec::new();
+    let begun = within(PATIENCE, || {
+        seen = past_started(&tables, &runs);
+        !seen.is_empty()
+    });
     first.signal("INT");
     let first_ended = first.ended(PATIENCE).is_some();
-    let taken: Vec<&RunId> = (runs.iter())
-        .filter(|run| number(&tables, run) > 1)
-        .collect();
+    let taken = past_started(&tables, &runs);
     let untaken = untaken(&tables, &runs);
     unweigh(&at);
 
@@ -226,6 +244,8 @@ fn a_stopped_server_loses_no_step_and_the_next_goes_on_from_the_store() {
 
     assert!(begun && first_ended);
     assert!(!taken.is_empty() && untaken, "{} taken", taken.len());
+    let lost: Vec<&RunId> = seen.iter().filter(|run| !taken.contains(run)).collect();
+    assert_eq!(lost, Vec::<&RunId>::new());
     assert!(stepped);
     let numbers: Vec<u64> = runs.iter().map(|run| number(&tables, run)).collect();
     assert_eq!(numbers, [STEPPED; RUNS]);
