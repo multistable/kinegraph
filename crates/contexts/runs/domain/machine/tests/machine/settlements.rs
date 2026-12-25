@@ -264,25 +264,16 @@ fn a_made_failure_fails_the_attempt_as_it_stands() {
             .unwrap(),
         )
     };
-    let lost = || by_the_engine("attempt.lost", None, true);
-    let first = step(
-        &graph,
-        Some(&state),
-        &attempt_settled_as("refund", 1, lost()),
-    )
-    .unwrap();
+    let lost =
+        |number| attempt_settled_as("refund", number, by_the_engine("attempt.lost", None, true));
+    let first = step(&graph, Some(&state), &lost(1)).unwrap();
     assert_eq!(
         (runs(&first).iter())
             .map(|run| (run.attempt.get(), run.not_before))
             .collect::<Vec<_>>(),
         vec![(2, now().later_by(Duration::from_millis(1_500)))]
     );
-    let second = step(
-        &graph,
-        Some(&first.state),
-        &attempt_settled_as("refund", 2, lost()),
-    )
-    .unwrap();
+    let second = step(&graph, Some(&first.state), &lost(2)).unwrap();
     assert_eq!(
         failed_with(&second.state, "refund"),
         (ErrorType("attempt.lost".to_owned()), None)
