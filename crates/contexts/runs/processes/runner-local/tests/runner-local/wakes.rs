@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the task waits for, what wakes it, and when it ends: the instant that `idle` gives, which is the earliest of the next timer's, the end of a held `take`'s wait and the instant at which an attempt that it asks for may start; a held `take`, answered once a step opens an attempt of its kinds; a held `read`, which a step or a hand-out of its run wakes; a `take` that its worker no longer waits for; and the end of the task, once every runner of it is dropped and it is idle.
+//! What the task waits for, what wakes it, and when it ends: the instant that `idle` gives, which is the earliest of the instants that `LocalRunner::idle`'s doc names, of which these tests hold three, the next timer's, the end of a held `take`'s wait and the instant at which an attempt that it asks for may start; a held `take`, answered once a step opens an attempt of its kinds; a held `read`, which a step or a hand-out of its run wakes; a `take` that its worker no longer waits for; and the end of the task, once every runner of it is dropped and it is idle.
 
 use std::pin::pin;
 use std::time::Duration;
@@ -19,7 +19,7 @@ fn after(seconds: f64) -> Instant {
     instant(AT).later_by(Duration::from_secs_f64(seconds))
 }
 
-/// `idle` gives the instant at which the task next wakes of itself: the earliest of the next timer's, the end of each held `take`'s wait and the instant at which an attempt that a held `take` asks for may start; none where it waits for its queue alone.
+/// `idle` gives the instant at which the task next wakes of itself, the earliest of the instants that its doc names, three of them here: the next timer's, the end of each held `take`'s wait and the instant at which an attempt that a held `take` asks for may start; none where it waits for its queue alone.
 ///
 /// Scenario: on a server with no run, the task is asked when it is idle; then a run of the two waits is started, whose timers are 30 and 60 seconds on; on another server, a run of the thin workflow with an order of 100 cents or less, whose wait is 30 days, and a `take` held for a minute; on a third, a run whose refund fails twice, its first attempt handed out and failed, and a `take` held for a minute.
 ///
