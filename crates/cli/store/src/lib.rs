@@ -16,7 +16,9 @@ use std::time::Duration;
 
 use output::{MoveNotMade, ProgramRefusal, StoreRefused, StoreUnreachable};
 use settings::{Mode, Store};
-use sqlite::{Connection, Fault, SharedMemory, forward, make, open, version, version_in, version_of};
+use sqlite::{
+    Connection, Fault, SharedMemory, forward, make, open, version, version_in, version_of,
+};
 
 /// How long a connection to a `sqlite` store waits for a lock that another holds, such as that of another `migrate` that moves the same store, before the store is `in_use`.
 pub const BUSY: Duration = Duration::from_secs(10);

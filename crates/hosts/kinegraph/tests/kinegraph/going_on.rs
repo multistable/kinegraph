@@ -79,7 +79,8 @@ fn holding(name: &str, count: usize) -> (PathBuf, Vec<RunId>) {
         after: None,
         live: vec![kept(workflow, thin.document, thin.manifests)],
     };
-    assert!(at_once(releases.keep(&shop(), &deployment)).unwrap().is_ok());
+    let kept = at_once(releases.keep(&shop(), &deployment)).unwrap();
+    assert!(kept.is_ok());
     let event = json!({"workflow": workflow, "event": thin.event});
     let body: Start = serde_json::from_value(event).unwrap();
     let graphs = CheckedGraphs::default();

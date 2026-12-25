@@ -7,9 +7,7 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::Duration;
 
-use kinegraph_sqlite::{
-    Connection, Fault, SharedMemory, make, memory, open, version, version_in,
-};
+use kinegraph_sqlite::{Connection, Fault, SharedMemory, make, memory, open, version, version_in};
 
 use crate::files::{PATIENT, folder};
 use crate::journals::{hot, journaled, listing, tables};
