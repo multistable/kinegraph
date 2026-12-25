@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A wrapper of runs' tables in SQLite, in memory, which a runner's task is handed: it counts the calls of each method, plants an answer at the call that a test names (`plants.rs`), ends the server by force at the write that a test names, before the tables keep it or after they kept it and before it is answered, and notes each write that the tables keep, in the order kept. A wrapper made again over the same tables is the store as a server that starts again finds it.
+//! A wrapper of runs' tables in SQLite, in memory, which a runner's task is handed: it counts the calls of each method, plants an answer at the call that a test names (`plants.rs`), ends the server by force at the write that a test names, before the tables keep it or after they kept it and before it is answered, and notes each write that the tables keep, in the order kept. A wrapper made again over the same tables is the store as a server that starts again finds it. Its calls of the port that keeps the runs are `kept/records.rs`'s.
 
 use std::collections::BTreeMap;
 use std::future::{Future, pending};
@@ -9,18 +9,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use access::Space;
 use at_once::at_once;
-use graphs::{KindAndVersion, WorkflowName};
+use graphs::KindAndVersion;
 use kept_live_runs::{
     HandOut, KeptAttempt, KeptLiveRuns, LiveRun, NotFired, NotHandedOut, NotRead, NotSettled,
     NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers, Write,
 };
-use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept};
-use runs::record::RecordWrite;
-use runs::{AttemptKey, Command, Instant, MaxJobs, RunId, Settled, StartKey, TimerKey};
+use runs::{AttemptKey, Command, Instant, MaxJobs, RunId, Settled, TimerKey};
 use runs_sqlite::{MAKE_TABLES, Tables};
 use tokio::sync::Notify;
 
 use crate::plants::{Ending, Method, Plant, Written, astray};
+
+mod records;
 
 /// Returns what `held` holds. A test that panicked while it held it left nothing half written, so what it left is read as it stands.
 fn held<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -217,85 +217,6 @@ fn commands(step: &StepWrite) -> Vec<Command> {
             },
         })
         .collect()
-}
-
-impl KeptRuns for Store {
-    fn named(
-        &self,
-        space: &Space,
-        workflow: &WorkflowName,
-        key: &StartKey,
-    ) -> impl Future<Output = Result<Option<RunId>, kept_runs::NotRead>> + Send {
-        if let Some(plant) = self.planted(Method::Named) {
-            astray(Method::Named, &plant);
-        }
-        answer_or_never(self.read(self.tables.named(space, workflow, key)))
-    }
-
-    fn start(
-        &self,
-        space: &Space,
-        start: &KeptStart,
-    ) -> impl Future<Output = Result<Keep, NotKept>> + Send {
-        if let Some(plant) = self.planted(Method::Start) {
-            astray(Method::Start, &plant);
-        }
-        answer_or_never(self.read(self.tables.start(space, start)))
-    }
-
-    fn parts(
-        &self,
-        space: &Space,
-        run: &RunId,
-        after: Option<NonZeroU64>,
-    ) -> impl Future<Output = Result<Option<KeptParts>, kept_runs::NotRead>> + Send {
-        let read = self.read(self.tables.parts(space, run, after));
-        let answer = match self.planted(Method::Parts) {
-            Some(Plant::PartsUnread(not_read)) => Some(Err(not_read)),
-            Some(Plant::PartsDamaged) => read.map(|read| {
-                read.map(|kept| {
-                    kept.map(|mut kept| {
-                        if let Some(first) = kept.parts.first_mut() {
-                            first.text = "[]".to_owned();
-                        }
-                        kept
-                    })
-                })
-            }),
-            Some(Plant::RevisionNamed { was, named }) => read.map(|read| {
-                read.map(|kept| {
-                    kept.map(|mut kept| {
-                        for part in &mut kept.parts {
-                            part.text = part.text.replace(was.as_str(), named.as_str());
-                        }
-                        kept
-                    })
-                })
-            }),
-            Some(
-                plant @ (Plant::Stepped(_)
-                | Plant::HandedOut(_)
-                | Plant::Fired(_)
-                | Plant::Settled(_)
-                | Plant::Unread(_)
-                | Plant::StartedDropped),
-            ) => astray(Method::Parts, &plant),
-            None => read,
-        };
-        answer_or_never(answer)
-    }
-
-    fn write(
-        &self,
-        space: &Space,
-        run: &RunId,
-        write: &RecordWrite,
-    ) -> impl Future<Output = Result<(), NotKept>> + Send {
-        if let Some(plant) = self.planted(Method::Write) {
-            astray(Method::Write, &plant);
-        }
-        answer_or_never(self.read(self.tables.write(space, run, write)))
-    }
 }
 
 impl KeptLiveRuns for Store {
