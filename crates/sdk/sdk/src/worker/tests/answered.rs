@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a worker reads what the server answers its calls at the edge of their form: an attempt numbered at the most of its number, and one past it; a verdict of `settle`, and a kind of value found, that a later build adds; and a known verdict, or one that is no text, out of its form; the twin of the Python package's `test_worker_answered.py`.
+//! How a worker reads what the server answers its calls at the edge of their form: an attempt numbered at the most of its number, and one past it; a verdict of `settle`, and a kind of value found, that a later build adds; and a reply whose verdict is known and that is not in that verdict's form, and one whose `verdict` is no text; the twin of the Python package's `test_worker_answered.py`.
 //!
 //! How a worker takes jobs, beats for them and settles them is in `served.rs`; how it reads a job of another form in `started.rs`.
 
@@ -147,9 +147,9 @@ fn a_settlement_answered_violated_with_no_violation_ends_the_worker_as_a_reply_n
     }
 }
 
-/// A beat answered with a verdict that is no text drops the work and ends the worker as a reply that is not read: no later word is anything but a text.
+/// A beat answered with a reply whose `verdict` is no text drops the work and ends the worker as a reply that is not read: no later word is anything but a text.
 ///
-/// Scenario: a worker of one slot is handed a job whose work waits, and its beat is answered with the verdict 1, which the schema of `beat`'s reply refuses, so the test server serves it unjudged.
+/// Scenario: a worker of one slot is handed a job whose work waits, and its beat is answered with a reply whose `verdict` is 1, which the schema of `beat`'s reply refuses, so the test server serves it unjudged.
 ///
 /// Expected behavior:
 /// - the work is dropped, and the worker says that its beat was refused for good;

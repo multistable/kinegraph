@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """What `beat` and `settle` answer, read as the worker reads them and judged by their schema.
 
-The reader of `settle`'s reply, in `serving`, and its definition, which the engine's types write,
+The reader of `settle`'s reply, in `serving`, and its definition, which `SettleReplyRead` states,
 are each written by hand; so each row of one table is read by the worker's reader and judged by
 its definition in `contracts/schemas/worker.v1.json`, and the two agree on every row.
 """
@@ -112,8 +112,8 @@ def test_the_reader_of_a_reply_and_its_definition_agree_on_every_row(
     violation; `accepted` beside a violation; `violated`, with a member more at the reply and in
     its violation and a kind of value found `date`; then `violated` with no violation, with one
     whose place is no pointer, with no `found`, with `found` 3, and with a violation that is a
-    text; a verdict of 1, null and a list, none at all, and a whole reply written as a list, for
-    both.
+    text; `verdict` 1, null and a list, no `verdict` at all, and a whole reply written as a list,
+    for both.
 
     Expected behavior:
     - each row that is taken passes its definition and is read;

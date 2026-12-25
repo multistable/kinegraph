@@ -184,7 +184,7 @@ pub(crate) fn planted_bodies() -> Vec<(&'static str, Value)> {
     ]
 }
 
-/// Returns the replies of the test above, each planted with its fault, by the definition that refuses it; a verdict that is no text is judged as it stands. The readers of `beat` and `settle` are held to refuse those of their replies too, in `protocols::replies`.
+/// Returns the replies of the test above, each planted with its fault, by the definition that refuses it; a reply whose `verdict` is no text is judged as it stands. The readers of `beat` and `settle` are held to refuse those of their replies too, in `protocols::replies`.
 pub(crate) fn planted_replies(space: &Space) -> Vec<(&'static str, Value)> {
     let reply = written(&calls::take_reply(space));
     let violated = written(&calls::settle_replies()[3]);

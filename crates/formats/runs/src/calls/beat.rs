@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `beat`: a worker's word that it still holds an attempt, and whether it is to go on (worker §3, §4).
 //!
-//! This build writes one of three verdicts, and its worker reads a reply through [`BeatReplyRead`]: a verdict that it does not know is read as that word, and the worker ends its work on it as it does for `stop` (worker §3).
+//! What `beat` answers, in the form that a server of `/v1` writes, is a [`BeatReply`], one of three verdicts, and a worker reads it through [`BeatReplyRead`]: a verdict that it does not know is read as that word, and the worker ends its work on it as it does for `stop` (worker §3).
 
 use std::num::NonZeroU32;
 
@@ -52,7 +52,7 @@ impl<'de> Deserialize<'de> for Beat {
     }
 }
 
-/// What `beat` answers, as this build writes it: one of its three verdicts. A worker reads it as [`BeatReplyRead`].
+/// What `beat` answers, in the form that a server of `/v1` writes: one of three verdicts. A worker reads it as [`BeatReplyRead`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct BeatReply {
     /// Whether the worker goes on with the attempt.

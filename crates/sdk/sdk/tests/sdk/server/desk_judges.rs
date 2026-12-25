@@ -64,7 +64,7 @@ fn among(faults: &[String], said: &str) -> bool {
 
 /// A reply that a test scripts out of the schema, not served unjudged, fails the test.
 ///
-/// Scenario: the test server answers a beat with a verdict that is no text, and is stopped.
+/// Scenario: the test server answers a beat with a reply whose `verdict` is no text, and is stopped.
 ///
 /// Expected behavior:
 /// - it fails its test, naming the call and the pointer of the fault.

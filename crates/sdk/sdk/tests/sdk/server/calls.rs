@@ -188,7 +188,7 @@ fn a_problem_is_carried_whole() {
 
 /// What is neither the call's reply nor a problem is refused as `reply_unread`.
 ///
-/// Scenario: a beat is answered with a verdict that is no text, which the schema of the beat's reply refuses, so the test server serves it unjudged; a page with a status that refuses, a line that is no reply of HTTP, a length that is no number, a status line of 200 000 bytes, which is longer than the reader takes, and more headers than the reader takes. hyper refuses a head once it has read 64 KiB of it without its end, so a head of a little more than 64 KiB that comes in one piece may be read; the Python package's reader refuses a line past 64 KiB exactly, and its case is of 70 000 bytes.
+/// Scenario: a beat is answered with a reply whose `verdict` is no text, which the schema of the beat's reply refuses, so the test server serves it unjudged; a page with a status that refuses, a line that is no reply of HTTP, a length that is no number, a status line of 200 000 bytes, which is longer than the reader takes, and more headers than the reader takes. hyper refuses a head once it has read 64 KiB of it without its end, so a head of a little more than 64 KiB that comes in one piece may be read; the Python package's reader refuses a line past 64 KiB exactly, and its case is of 70 000 bytes.
 ///
 /// Expected behavior:
 /// - the call is refused as `generic`'s `reply_unread`, with the status where one came before the reader refused the reply: hyper refuses a reply's head whole, so a length that is no number and the headers past the hundredth give none, where the Python package's reader gives the status that it read first.

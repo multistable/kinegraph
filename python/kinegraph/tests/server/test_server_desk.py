@@ -42,7 +42,8 @@ from kinegraph.server import Answered, Server
 def test_the_test_server_fails_its_test_with_a_reply_out_of_the_schema() -> None:
     """A reply that a test scripts out of the schema, not served unjudged, fails the test.
 
-    Scenario: the test server answers a beat with a verdict that is no text, and its test ends.
+    Scenario: the test server answers a beat with a reply whose `verdict` is no text, and its test
+    ends.
 
     Expected behavior:
     - the test fails as the server stops, naming the call and the pointer of the fault.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `settle`: a worker says how an attempt ended, with a result or a failure, and is told what became of it (worker §3).
 //!
-//! This build writes one of four verdicts, and its worker reads a reply through [`SettleReplyRead`]: a verdict that it does not know is read as that word, and the worker does nothing more for the attempt on it, as it does for `accepted` (worker §3); `violated` is read with its violation alone.
+//! What `settle` answers, in the form that a server of `/v1` writes, is a [`SettleReply`], one of four verdicts, and a worker reads it through [`SettleReplyRead`]: a verdict that it does not know is read as that word, and the worker does nothing more for the attempt on it, as it does for `accepted` (worker §3); `violated` is read with its violation alone.
 
 use std::borrow::Cow;
 use std::num::NonZeroU32;
@@ -39,7 +39,7 @@ pub enum Settlement {
     Failure(Failure),
 }
 
-/// What `settle` answers, as this build writes it: what became of the settlement, one of its four verdicts. A worker reads it as [`SettleReplyRead`].
+/// What `settle` answers, in the form that a server of `/v1` writes: what became of the settlement, one of four verdicts. A worker reads it as [`SettleReplyRead`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SettleReply {
     /// The attempt is settled as the worker said.
@@ -172,7 +172,7 @@ impl<'de> Deserialize<'de> for Settle {
     }
 }
 
-/// What `settle` answers, as this build writes it: a verdict, and the violation beside `violated` alone.
+/// What `settle` answers, in the form that a server of `/v1` writes: a verdict, and the violation beside `violated` alone.
 #[derive(Serialize)]
 #[serde(untagged)]
 enum WrittenReply<'a> {
@@ -306,7 +306,7 @@ struct ReadReply {
 }
 
 impl<'de> Deserialize<'de> for SettleReplyRead {
-    /// Reads a reply from an object alone, past a member that it does not know (API §9): a verdict of this build is its case, `violated` is read with the violation beside it, and any other text is a later verdict (versions §2). A verdict that is no text is refused, and so is `violated` with no violation, or with one that is not in its form, which is no later verdict.
+    /// Reads a reply from an object alone, past a member that it does not know (API §9): a verdict of this build is its case, `violated` is read with the violation beside it, and any other text is a later verdict (versions §2). A reply whose `verdict` is no text is refused, and so is one of `violated` with no violation, or with one that is not in its form, which is no later verdict.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let ReadReply { verdict, violation } = super::object(deserializer)?;
         Ok(match verdict {

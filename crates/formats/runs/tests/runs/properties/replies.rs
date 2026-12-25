@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The replies of the worker's calls, read as a worker reads them: each read back from what this build writes as what it says over generated values, a member that a reply does not know read past, a verdict and a kind of value that a later build adds read as their words, and a known verdict out of its form, or one that is no text, refused.
+//! The replies of the worker's calls, read as a worker reads them: each read back from what this build writes as what it says over generated values, a member that a reply does not know read past, a verdict and a kind of value that a later build adds read as their words, and a reply whose verdict is known and that is not in that verdict's form, or whose `verdict` is no text, refused.
 
 use std::num::NonZeroU32;
 
@@ -329,14 +329,14 @@ fn violated_with_no_violation_or_one_not_in_form_is_no_later_verdict() {
     }
 }
 
-/// A verdict that is no text is refused, in what `beat` and `settle` answer: no later word is anything but a text (versions §2).
+/// A reply whose `verdict` is no text is refused, in what `beat` and `settle` answer: no later word is anything but a text (versions §2).
 ///
-/// Scenario: what `beat` and `settle` answer is read with the verdict 1, null and the list `["stop"]`, with no verdict, and as the list of one verdict.
+/// Scenario: what `beat` and `settle` answer is read with `verdict` 1, null and the list `["stop"]`, with no `verdict`, and as the list of one verdict's text.
 ///
 /// Expected behavior:
 /// - each is refused by both readers.
 #[test]
-fn a_verdict_that_is_no_text_is_refused() {
+fn a_reply_whose_verdict_is_no_text_is_refused() {
     let replies = [
         json!({"verdict": 1}),
         json!({"verdict": null}),

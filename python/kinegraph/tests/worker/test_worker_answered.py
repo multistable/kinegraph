@@ -2,10 +2,11 @@
 """How a worker reads what the server answers its calls at the edge of their form.
 
 An attempt numbered at the most of its number, and one past it; a verdict of `settle`, and a kind
-of value found, that a later build adds; and a known verdict, or one that is no text, out of its
-form. How a worker takes jobs, beats for them and settles them is in `test_worker_served.py`; how
-it reads a job of another form in `test_worker.py`. Each worker here ends where the test server
-refuses a `take` for good, or where it cannot read a reply.
+of value found, that a later build adds; and a reply whose verdict is known and that is not in that
+verdict's form, and one whose `verdict` is no text. How a worker takes jobs, beats for them and
+settles them is in `test_worker_served.py`; how it reads a job of another form in `test_worker.py`.
+Each worker here ends where the test server refuses a `take` for good, or where it cannot read a
+reply.
 """
 
 import asyncio
@@ -160,11 +161,11 @@ def test_a_settlement_answered_violated_with_no_violation_ends_the_worker_as_a_r
 def test_a_beat_answered_with_no_text_cancels_the_work_and_ends_the_worker(
     desk: Desk, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A beat answered with a verdict that is no text cancels the work, and ends the worker.
+    """A beat answered with a reply whose `verdict` is no text cancels the work and ends the worker.
 
     Scenario: a worker of one slot is handed a job whose work waits, and its beat is answered with
-    the verdict 1, which the schema of `beat`'s reply refuses, so the test server serves it
-    unjudged.
+    a reply whose `verdict` is 1, which the schema of `beat`'s reply refuses, so the test server
+    serves it unjudged.
 
     Expected behavior:
     - the work is cancelled, and the worker says that its beat was refused for good;

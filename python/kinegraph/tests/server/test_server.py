@@ -142,10 +142,10 @@ def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
 ) -> None:
     """What is neither the call's reply nor a problem is refused as `reply_unread`.
 
-    Scenario: a beat is answered with a verdict that is no text, which the schema of the beat's
-    reply refuses, so the test server serves it unjudged; a page with a status that refuses, a line
-    that is no reply of HTTP, a length that is no number, a status line longer than the reader
-    takes, and more headers than the standard library reads.
+    Scenario: a beat is answered with a reply whose `verdict` is no text, which the schema of the
+    beat's reply refuses, so the test server serves it unjudged; a page with a status that refuses,
+    a line that is no reply of HTTP, a length that is no number, a status line longer than the
+    reader takes, and more headers than the standard library reads.
 
     Expected behavior:
     - the call is refused as `generic`'s `reply_unread`, with the status where one came.
