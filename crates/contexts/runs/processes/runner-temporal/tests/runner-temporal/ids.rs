@@ -88,12 +88,12 @@ fn a_key_of_any_characters_gives_sixty_four_hexadecimal_digits() {
     }
 }
 
-/// A write of the record's id is `record/`, the step's number, `/`, and the first eight hexadecimal digits of the SHA-256 of the canonical form of the step's commands.
+/// A write of the record's id is `record/`, the step's number, `/`, and the SHA-256 of the canonical form of the step's commands, in lower-case hexadecimal, 64 digits.
 ///
-/// Scenario: the ids are made of a step with no command, and of a step whose one command is a timer, whose canonical forms are `[]` and `[{"at":"2026-12-25T00:00:00Z","command":"set_timer","key":"k"}]`, and the heads of whose SHA-256 are what `printf '[]' | shasum -a 256` writes and the same of that second text.
+/// Scenario: the ids are made of a step with no command, and of a step whose one command is a timer, whose canonical forms are `[]` and `[{"at":"2026-12-25T00:00:00Z","command":"set_timer","key":"k"}]`, and whose SHA-256 are what `printf '[]' | shasum -a 256` writes and the same of that second text.
 ///
 /// Expected behavior:
-/// - each id holds the step's number and the head of the SHA-256 of that text.
+/// - each id holds the step's number and the whole SHA-256 of that text.
 #[test]
 fn a_record_write_s_id_holds_the_step_s_number_and_the_digest_of_its_commands() {
     let timer = Command::SetTimer {
@@ -101,8 +101,16 @@ fn a_record_write_s_id_holds_the_step_s_number_and_the_digest_of_its_commands() 
         at: instant("2026-12-25T00:00:00Z"),
     };
     let rows = [
-        (1, Vec::new(), "record/1/4f53cda1"),
-        (7, vec![timer], "record/7/99eb1b5e"),
+        (
+            1,
+            Vec::new(),
+            "record/1/4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        ),
+        (
+            7,
+            vec![timer],
+            "record/7/99eb1b5e301f5c055166d38aed52d0d4d50cd1606bb011464831fd52e0de4f30",
+        ),
     ];
     for (step, commands, id) in rows {
         let made = ActivityId::record_write(numbered(step), &commands);
@@ -117,7 +125,8 @@ fn a_record_write_s_id_holds_the_step_s_number_and_the_digest_of_its_commands() 
 /// Expected behavior:
 /// - the same commands in the same order give the same id;
 /// - the first two swapped give another digest;
-/// - another step's number gives the same digest after another number.
+/// - another step's number gives the same digest after another number;
+/// - the digest is 64 lower-case hexadecimal digits.
 #[test]
 fn two_commands_swapped_give_another_digest() {
     let refund = Command::Run(attempt_of("shop.refund"));
@@ -143,7 +152,7 @@ fn two_commands_swapped_give_another_digest() {
     assert_ne!(digest(&id(3, &issued)), digest(&id(3, &swapped)));
     assert_eq!(digest(&id(3, &issued)), digest(&id(4, &issued)));
     assert!(id(4, &issued).starts_with("record/4/"));
-    assert!(is_hex(&digest(&id(3, &issued)), 8));
+    assert!(is_hex(&digest(&id(3, &issued)), 64));
 }
 
 /// A snapshot's piece's write and reading have ids of the snapshot's number and the piece's.

@@ -43,7 +43,7 @@ impl ActivityId {
         Self(hex(&Sha256::digest(key.as_bytes())))
     }
 
-    /// Returns the id of the write of the record after the step numbered `step`, whose commands are `commands` in their order (Temporal runner §4, §8): `record/`, the step's number, `/`, and the first eight lower-case hexadecimal digits of the SHA-256 of the canonical form of the commands as one list, each as it is written as JSON. So a build that would issue a step's commands otherwise than a history holds makes another id (E1).
+    /// Returns the id of the write of the record after the step numbered `step`, whose commands are `commands` in their order (Temporal runner §4, §8): `record/`, the step's number, `/`, and the SHA-256 of the canonical form of the commands as one list, each as it is written as JSON, in lower-case hexadecimal, 64 digits. So a build that would issue a step's commands otherwise than a history holds makes another id (E1).
     ///
     /// # Panics
     ///
@@ -58,9 +58,7 @@ impl ActivityId {
         let written = written.expect("a command is written as JSON with no refusal");
         let form = canonical::canonical(&written);
         let form = form.expect("a value holds no number that no finite double holds");
-        let digest: [u8; 32] = Sha256::digest(&form).into();
-        let [one, two, three, four, ..] = digest;
-        Self(format!("record/{step}/{}", hex(&[one, two, three, four])))
+        Self(format!("record/{step}/{}", hex(&Sha256::digest(&form))))
     }
 
     /// Returns the id of the write of the piece numbered `piece` of the snapshot numbered `snapshot` (Temporal runner §4, §7): `snapshot/`, the snapshot's number, `/` and the piece's number.
