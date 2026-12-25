@@ -294,19 +294,3 @@ fn a_finding_writes_where_it_is_and_what_is_wrong() {
         json!({"at": "/nodes/0/a~1b~0c", "file": "flows/refund.json", "line": 3, "column": 7, "rule": "field_not_stated", "message": message})
     );
 }
-
-/// A line or a column is written as its count, and a count past the greatest that a published line or column holds as that greatest (types §2.6).
-///
-/// Scenario: the counts 1, 4,294,967,295 and 4,294,967,296 are each written as a line or a column.
-///
-/// Expected behavior:
-/// - 1 is 1, and 4,294,967,295 is itself;
-/// - 4,294,967,296 is 4,294,967,295.
-#[test]
-fn a_count_past_the_most_is_written_as_the_most() {
-    let most = usize::try_from(u32::MAX).unwrap();
-
-    let written = [1, most, most + 1].map(|count| Location::counted(count).get());
-
-    assert_eq!(written, [1, u32::MAX, u32::MAX]);
-}

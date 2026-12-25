@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use graphs::Location;
+use number::counted;
 use output::{FileRefused, FileUnreadable, NoFile};
 use toml::Value;
 
@@ -102,8 +102,8 @@ fn not_toml(path: String, text: &str, error: &toml::de::Error) -> Unread {
         + 1;
     Unread::Unreadable(FileUnreadable::NotToml {
         path,
-        line: Location::counted(line),
-        column: Location::counted(column),
+        line: counted(line),
+        column: counted(column),
     })
 }
 

@@ -9,8 +9,7 @@
 //!
 //! A refusal's list holds each command once, where it first stands, since `refused` puts it together through `once`.
 
-use std::num::NonZeroU32;
-
+use number::counted;
 use output::{
     InvalidArgument, InvalidWord, LeafDescription, Line, NextAction, PROGRAM, ProgramRefusal,
     Refused, Said, UnknownLeaf, UnknownOption, Unmade,
@@ -73,8 +72,7 @@ impl Misread {
 
 /// Returns `invalid_word` of the word at `at` among the words after the program's name.
 pub(crate) fn invalid_word(at: usize) -> Misread {
-    let index = u32::try_from(at + 1).ok().and_then(NonZeroU32::new);
-    let index = index.unwrap_or(NonZeroU32::MAX);
+    let index = counted(at + 1);
     let refusal = ProgramRefusal::InvalidWord(InvalidWord { index });
     refused(PROGRAM.to_owned(), refusal, Vec::new())
 }

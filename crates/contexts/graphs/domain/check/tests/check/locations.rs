@@ -6,7 +6,7 @@ use kinegraph_check::parse;
 use pointer::Pointer;
 use serde_json::json;
 
-use crate::parsing::{FILE, counted, finding, pointer, refused};
+use crate::parsing::{FILE, finding, nonzero, pointer, refused};
 
 /// A column counts code points, however many bytes each takes.
 ///
@@ -81,8 +81,8 @@ fn a_member_is_at_its_key_and_an_item_where_it_starts() {
         parsed.location(&pointer("/list")),
         Some(Location {
             file: FILE.to_owned(),
-            line: counted(2),
-            column: counted(3),
+            line: nonzero(2),
+            column: nonzero(3),
         })
     );
 }
@@ -125,7 +125,7 @@ fn a_long_key_over_many_items_is_parsed_and_located() {
     let found = parsed.location(&last).unwrap();
     assert_eq!(
         (found.line, found.column),
-        (counted(1), counted(text.len() - 2))
+        (nonzero(1), nonzero(text.len() - 2))
     );
 }
 

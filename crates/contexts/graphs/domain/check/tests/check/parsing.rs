@@ -7,8 +7,8 @@ use graphs::{Finding, Location, Rule};
 use kinegraph_check::parse;
 use pointer::Pointer;
 
-/// Returns `count`, a line or a column of a test, which is from 1 and within 32 bits.
-pub(crate) fn counted(count: usize) -> NonZeroU32 {
+/// Returns `count`, a line or a column of a test, as the `NonZeroU32` that it is, and panics where it is 0 or past 32 bits, which no line or column of a test is.
+pub(crate) fn nonzero(count: usize) -> NonZeroU32 {
     NonZeroU32::new(u32::try_from(count).unwrap()).unwrap()
 }
 
@@ -26,8 +26,8 @@ pub(crate) fn finding(at: &str, line: usize, column: usize, rule: Rule, message:
         at: pointer(at),
         location: Some(Location {
             file: FILE.to_owned(),
-            line: counted(line),
-            column: counted(column),
+            line: nonzero(line),
+            column: nonzero(column),
         }),
         rule,
         message: message.to_owned(),

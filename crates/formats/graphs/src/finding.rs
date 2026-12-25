@@ -37,27 +37,10 @@ pub struct Finding {
 pub struct Location {
     /// The file's name, as the check was given it.
     pub file: String,
+    // Each of the line and the column is written as `kinegraph_number::counted` writes a count
+    // from 1; the docs below are their published descriptions, which name no function.
     /// The line, from 1.
     pub line: NonZeroU32,
     /// The column, from 1, in code points.
     pub column: NonZeroU32,
-}
-
-impl Location {
-    /// Returns `count`, a line or a column counted from 1, as a published line or column writes it: the count itself, or the greatest that is written, 4,294,967,295, where the count is past it, and 1 where it is 0, which no count from 1 is.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use kinegraph_graphs::Location;
-    ///
-    /// assert_eq!(Location::counted(3).get(), 3);
-    /// assert_eq!(Location::counted(usize::MAX).get(), u32::MAX);
-    /// ```
-    #[must_use]
-    pub fn counted(count: usize) -> NonZeroU32 {
-        u32::try_from(count).map_or(NonZeroU32::MAX, |count| {
-            NonZeroU32::new(count).unwrap_or(NonZeroU32::MIN)
-        })
-    }
 }
