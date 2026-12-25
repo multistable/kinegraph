@@ -220,3 +220,26 @@ fn record_unserved() {
         assert_eq!(handed(&runner).await.len(), 1);
     });
 }
+
+/// A run whose input nests as deep as a value may goes on: its record's run part stands one level above the input, past the 127 levels that `serde_json` reads by its default.
+///
+/// Scenario: a run of the thin workflow is started with an order of 500 cents and, beside it, a member `deep` of lists nested 127 levels around the number 1, so that the input nests 128 deep, the deepest that a value may (bounds §1); the runner steps it to its open attempt, and a worker takes with no wait.
+///
+/// Expected behavior:
+/// - the run's record, as the tables hold it, reads back with that input;
+/// - the worker is handed the run's one job.
+#[test]
+fn a_run_whose_input_nests_as_deep_as_a_value_may_goes_on() {
+    let server = Server::new();
+    let nested = (0..127).fold(json!(1), |inner, _| json!([inner]));
+    let mut deep = case("thin_big");
+    deep.event = json!({"cents": 500, "deep": nested});
+    let (run, jobs) = on_one_thread(async {
+        let (runner, _task) = server.going();
+        let run = server.start(&runner, &deep).await;
+        (run, handed(&runner).await)
+    });
+    assert_eq!(server.record(&run).run.input, deep.event);
+    let handed: Vec<&RunId> = jobs.iter().map(run_of).collect();
+    assert_eq!(handed, vec![&run]);
+}
