@@ -55,7 +55,7 @@ The parts of `error`:
 
 A reason answers `server` only where nothing on the caller's side clears it. Every reason of a leaf that asks no server answers `caller`: whoever gave the invocation runs what it works on.
 
-Each of `next_actions` is a *next action*, an object with `command`, an invocation that runs as it is written, and `description`, what it does, in one sentence. A next action holds no placeholder. A value that the program or a server found stands in a next action as one shell word: in single quotes wherever `sh`, `bash` or `zsh` would otherwise read it as more than one. It is made from the tree and from what the program or a server found, and never from a word as the caller wrote it (§10). No next action holds `--yes`.
+Each of `next_actions` is a *next action*, an object with `command`, an invocation that runs as it is written, and `description`, what it does, in one sentence. A next action holds no placeholder. A value that the program or a server found stands in a next action as one shell word: in single quotes wherever `sh`, `bash` or `zsh` would otherwise read it as more than one. A name (§7) stands as its words, each as one shell word, since `describe` takes every positional word after it as a word of the name: `kinegraph describe 'store'\''s' version` asks for **store's version**. A next action is made from the tree and from what the program or a server found, and never from a word as the caller wrote it (§10). No next action holds `--yes`.
 
 A line whose `ok` is `true` holds `result`, and neither `error` nor `fix`. A line whose `ok` is `false` holds `error` and `fix`, and no `result`.
 
