@@ -51,7 +51,7 @@ fn a_kind_or_a_failure_that_no_manifest_states_is_refused() {
         ("shop.@1", |kind| kind, format!("shop.@1: {KIND}")),
         (&named, |kind| kind, format!("{named}: {KIND}")),
         (&versioned, |kind| kind, format!("{versioned}: {KIND}")),
-        ("shop.refund@1", |kind| kind.timeout_seconds(0), "shop.refund@1: `timeout_seconds` is a whole number of seconds, 1 at least".to_owned()),
+        ("shop.refund@1", |kind| kind.timeout_seconds(0), "shop.refund@1: `timeout_seconds` is a whole number of seconds, from 1 to 4,294,967,295".to_owned()),
         ("shop.refund@1", |kind| kind.failure(&SHOUTED), "shop.refund@1: shop.Busy: an error type is two parts or more joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2)".to_owned()),
         ("shop.refund@1", |kind| kind.failure(&ELSEWHERE), "shop.refund@1: bank.busy: a kind's error type opens with its namespace, `shop.`, and this one does not".to_owned()),
         ("shop.refund@1", |kind| kind.failure(&BUSY).failure(&BUSY), "shop.refund@1: `shop.busy` is stated twice, and a kind states it once".to_owned()),
