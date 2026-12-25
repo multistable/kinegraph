@@ -6,9 +6,9 @@ extern crate deployments as kinegraph_deployments;
 #[cfg(test)]
 mod bounds;
 #[cfg(test)]
-mod carrying;
-#[cfg(test)]
 mod describing;
+#[cfg(test)]
+mod going_on;
 #[cfg(test)]
 #[path = "../../../../contexts/releases/domain/deployments/tests/deployments/kept_texts.rs"]
 #[expect(
