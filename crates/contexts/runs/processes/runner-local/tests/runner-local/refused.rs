@@ -194,10 +194,7 @@ fn woken(server: &Server, run: &RunId) -> (Option<Instant>, usize) {
 fn starting_unserved() {
     let plants = [
         (Method::Live, Plant::Unread(NotRead::Unavailable)),
-        (
-            Method::Parts,
-            Plant::Unread(NotRead::Unavailable),
-        ),
+        (Method::Parts, Plant::Unread(NotRead::Unavailable)),
     ];
     for (method, plant) in plants {
         let (first, run) = unstepped();
