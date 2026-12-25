@@ -16,6 +16,7 @@ use crate::attempts::{Begun, first_attempt};
 use crate::phase::advance;
 use crate::values::guard::holds;
 use crate::values::reading::node_sources;
+use crate::values::violation::past_the_bound;
 use crate::values::{Failed, resolve};
 use crate::{EdgeState, ErrorEdge, Judgment, Port, edge_state, errors, judge, root_tag, timer_key};
 
@@ -102,7 +103,7 @@ pub(crate) fn succeeded_on_main(firing: &Firing, payload: Value) -> (Reached, To
     (succeeded, token)
 }
 
-/// Settles the transform `transform`, of the node at `place`, whose firing is `firing`, over `sources`, what it reads, and returns its firing's end: it succeeds and emits on `main` an object whose one key, `value`, holds what its value gives, left out where it gives none; or fails, with `expression.failed`, where an expression of its value fails as it runs (kinds §2).
+/// Settles the transform `transform`, of the node at `place`, whose firing is `firing`, over `sources`, what it reads, and returns its firing's end: it succeeds and emits on `main` an object whose one key, `value`, holds what its value gives, left out where it gives none; or fails, with `expression.failed`, where an expression of its value fails as it runs (kinds §2), and with `emission.violated` where what it would emit is past a value's bound (bounds §1, types §2.5). What it emits is held to the bound alone: the checked graph gives no validator of its port's schema.
 fn transformed(
     state: &mut State,
     place: usize,
@@ -117,6 +118,11 @@ fn transformed(
     ) {
         Ok(value) => {
             let payload = value.map_or_else(|| json!({}), |value| json!({"value": value}));
+            if let Some(violation) = past_the_bound(&payload) {
+                return Reached::Failed {
+                    error: errors::emission_violated(&violation),
+                };
+            }
             let (succeeded, token) = succeeded_on_main(firing, payload);
             state.tokens.push(token);
             succeeded

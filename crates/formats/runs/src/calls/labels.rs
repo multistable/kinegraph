@@ -86,7 +86,7 @@ pub struct Labels(BTreeMap<LabelName, String>);
 
 impl Labels {
     /// The most bytes that a label's text may take, counted as JSON writes the text, with its quotes: a value's bound (bounds §1).
-    pub const MOST_TEXT_BYTES: usize = 1_048_576;
+    pub const MOST_TEXT_BYTES: usize = crate::bound::VALUE_MOST_BYTES;
 
     /// Returns the labels of `labels`, or none where a text is past [`Labels::MOST_TEXT_BYTES`].
     ///

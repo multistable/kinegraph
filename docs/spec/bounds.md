@@ -83,11 +83,11 @@ These are Temporal's bounds and not the engine's, and the local runner has none 
 
 ## 6. Laws
 
-Each law names what holds it.
+Each law names what holds it. Where a law has a holder in this build, its cell names it after "so far", and the change that builds another names it in this table.
 
 | # | Law | Held by |
 |---|---|---|
-| B1 | **A value has one bound, wherever it enters.** At each point of entry and under each runner, a value of 1,048,576 bytes that nests 128 deep passes the bound, and a value one byte larger or one deeper does not, with the same violation | the bounds' suite, which gives both values to each point of entry, under the local runner and under the Temporal runner |
+| B1 | **A value has one bound, wherever it enters.** At each point of entry and under each runner, a value of 1,048,576 bytes that nests 128 deep passes the bound, and a value one byte larger or one deeper does not, with the same violation | the bounds' suite, which gives both values to each point of entry, under the local runner and under the Temporal runner; so far, of the machine with no runner, `a_start_whose_event_or_input_is_past_the_bound_is_refused`, `a_configuration_past_the_bound_fails_the_firing_with_config_violated`, `a_result_past_the_bound_fails_the_attempt_with_result_violated`, `a_failure_past_the_bound_fails_the_attempt_with_failure_violated`, `a_transform_s_value_past_the_bound_fails_its_firing_with_emission_violated` and `an_output_past_the_bound_fails_the_run_with_no_output_at_the_output`, over the seven points of entry that it carries out in this build |
 | B2 | **What is past a bound is refused, and never tried.** The check refuses an expression, a predicate and a predicate's pattern past its bound, and a file that nests deeper than 256, before any of them is evaluated or read into a graph | the check's cases, one planted at each bound and one past it |
 
 ## 7. Words

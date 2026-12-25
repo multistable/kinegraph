@@ -34,6 +34,7 @@
 
 use serde::{Deserialize, Deserializer};
 
+pub mod bound;
 mod calls;
 mod command;
 mod edition;
