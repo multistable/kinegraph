@@ -91,7 +91,7 @@ For a process, `port` is one of the node's ports, `failed` among them, where the
 
 A rehearsal starts no run for a call, so it shows none of the four ways in which a call fails before its run exists (kinds §5).
 
-**A stand-in's payload is held to its port.** A scenario is refused where an `output`, or a `payload`, does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2). A call's ports are the exception. What `completed` and an emit's port give is stated by the callee (types §2.7), and a rehearsal has the caller's document alone: a payload there is held to nothing, and one on `failed` to the form of an error (errors §1).
+**A stand-in's payload is held to its port.** A scenario is refused where an `output`, or a `payload`, does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2), or a value's bound ([bounds](bounds.md) §1). A call's ports are the exception, for the schema alone. What `completed` and an emit's port give is stated by the callee (types §2.7), and a rehearsal has the caller's document alone: a payload there is held to no schema, and one on `failed` to the form of an error (errors §1).
 
 ## 3. Arrivals
 
