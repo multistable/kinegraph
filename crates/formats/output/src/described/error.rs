@@ -36,6 +36,14 @@ pub enum LeafError {
 }
 
 impl LeafError {
+    /// Returns the reason that has the name, the program's own before the API's, or none where this build knows no reason of the name.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        ProgramReason::named(name)
+            .map(Self::Program)
+            .or_else(|| Reason::named(name).map(Self::Server))
+    }
+
     /// Returns the reason's name.
     #[must_use]
     pub const fn name(self) -> &'static str {
