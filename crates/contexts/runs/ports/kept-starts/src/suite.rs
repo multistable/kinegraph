@@ -10,7 +10,7 @@ use kept_runs::{Keep, KeptRuns, KeptStart, NotKept};
 use runs::RunId;
 use runs::record::RecordWrite;
 
-use self::made::{Starts, end, next, order, waiting_of, written_of};
+use self::made::{Starts, end, next, waiting_of, written_of};
 use crate::{KeptStarts, NotRead};
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.
@@ -173,14 +173,13 @@ async fn writes(
     kept(adapter.write(space, run, write).await, &(), clause)
 }
 
-/// Holds that the starts that wait are those of `starts`, in the order of the instants at which they were taken, then of their spaces, then of their runs' ids, at `clause`.
+/// Holds that the starts that wait are those of `starts`, in their order, which is that of the instants at which they were taken, then of their spaces, then of their runs' ids, at `clause`.
 async fn waits(
     adapter: &impl KeptStarts,
     starts: &[&KeptStart],
     clause: Clause,
 ) -> Result<(), Broken> {
-    let mut expected: Vec<_> = starts.iter().copied().map(waiting_of).collect();
-    expected.sort_by_key(order);
+    let expected: Vec<_> = starts.iter().copied().map(waiting_of).collect();
     let found = read(adapter.waiting().await, clause)?;
     same(&found, &expected, clause)
 }

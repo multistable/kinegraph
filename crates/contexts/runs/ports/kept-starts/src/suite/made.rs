@@ -151,8 +151,3 @@ fn hour(clock: u8) -> Option<Instant> {
 fn written(text: &str) -> Option<Instant> {
     text.parse().ok()
 }
-
-/// Returns what the starts that wait are ordered by: their instants, compared as instants, then their spaces, then their runs' ids, the two compared byte by byte.
-pub(super) fn order(waiting: &Waiting) -> (Instant, Space, RunId) {
-    (waiting.at, waiting.space.clone(), waiting.run.clone())
-}
