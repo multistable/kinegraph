@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: written as a whole number where it has no fraction and its magnitude is at most 2^53, [`MOST_WHOLE`], so that `100` is written `100` and never `100.0`, and `-0` is `0`; else the double itself, where it is finite. Either is one value with the double, as the canonical form writes it.
+//! What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: written as a whole number where it has no fraction and its magnitude is at most 2^53, [`EXACT_UP_TO`], so that `100` is written `100` and never `100.0`, and `-0` is `0`; else the double itself, where it is finite. Either is one value with the double, as the canonical form writes it.
 //!
 //! A double that is not finite is no JSON number, and [`json`] gives none: what that means is its reader's to say, as an expression's failure or a number that no double holds. The crate knows one failure of a reader alone: `read_whole` refuses a number past [`MOST_AGREED`], and else only what the type that it reads refuses once a number of no fraction is written whole, though not always in that type's words.
 //!
@@ -18,10 +18,10 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{Number, Value};
 
 /// The largest magnitude to which every whole number is a double: 2^53 (types §2.6).
-pub const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
+pub const EXACT_UP_TO: f64 = 9_007_199_254_740_992.0;
 
 /// The most of every published number but a value and one held in 32 bits: 2^53 − 1, one less
-/// than [`MOST_WHOLE`], since 2^53 is the last whole number that a double holds exactly, and
+/// than [`EXACT_UP_TO`], since 2^53 is the last whole number that a double holds exactly, and
 /// 2^53 − 1 the last on which every reader agrees, as a reader of doubles reads 2^53 + 1 as 2^53
 /// (types §2.6).
 pub const MOST_AGREED: u64 = 9_007_199_254_740_991;
@@ -32,11 +32,11 @@ pub const MOST_AGREED: u64 = 9_007_199_254_740_991;
 pub const MOST_AGREED_DOUBLE: f64 = MOST_AGREED as f64;
 
 /// Returns the whole number that `double` holds exactly, where it has no fraction and its
-/// magnitude is at most [`MOST_WHOLE`], `-0` as `0`: a whole number is exact up to 2^53
+/// magnitude is at most [`EXACT_UP_TO`], `-0` as `0`: a whole number is exact up to 2^53
 /// (types §2.6). None where it has a fraction, its magnitude is past 2^53, or it is not finite.
 #[must_use]
 pub fn exact_whole(double: f64) -> Option<i64> {
-    if double.fract() != 0.0 || double.abs() > MOST_WHOLE {
+    if double.fract() != 0.0 || double.abs() > EXACT_UP_TO {
         return None;
     }
     #[expect(
@@ -159,7 +159,7 @@ pub fn read_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(
         }
         // Every double past 2^53 has no fraction, so one that is no whole number of 64 bits is
         // past the most where it is past 2^53.
-        (None, Some(double)) if double.abs() > MOST_WHOLE => {
+        (None, Some(double)) if double.abs() > EXACT_UP_TO => {
             return Err(past(Unexpected::Float(double)));
         }
         (None, _) => value,

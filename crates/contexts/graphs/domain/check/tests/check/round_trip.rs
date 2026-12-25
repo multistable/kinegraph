@@ -11,7 +11,7 @@ use serde_json::{Number, Value};
 use crate::parsing::FILE;
 
 /// The largest magnitude to which every whole number is a double: 2^53.
-const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
+const EXACT_UP_TO: f64 = 9_007_199_254_740_992.0;
 
 /// Returns `number` as the double nearest to it, as a whole number where that double has no fraction and a magnitude of at most 2^53.
 #[expect(
@@ -21,7 +21,7 @@ const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
 )]
 fn kept(number: &Number) -> Number {
     let double = number.as_f64().unwrap();
-    if double.fract() != 0.0 || double.abs() > MOST_WHOLE {
+    if double.fract() != 0.0 || double.abs() > EXACT_UP_TO {
         Number::from_f64(double).unwrap()
     } else if double >= 0.0 {
         Number::from(double as u64)
