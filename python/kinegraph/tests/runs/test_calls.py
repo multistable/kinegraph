@@ -10,7 +10,7 @@ import pytest
 from generated import Checked, checked
 from jobs import engine_instant
 from pydantic import JsonValue, ValidationError
-from schemas import definition, validate
+from schemas import complaint, definition
 
 from kinegraph.model import Model
 from kinegraph.runs import calls
@@ -55,15 +55,6 @@ TAKEN = json.dumps(
     },
     separators=(",", ":"),
 )
-
-
-def complaint(defined: str, value: JsonValue) -> str | None:
-    """Returns the tests' judge's complaint of one definition about a value, or none."""
-    try:
-        validate(value, definition("worker.v1.json", defined))
-    except jsonschema.ValidationError as refused:
-        return refused.message
-    return None
 
 
 def test_an_attempt_is_read_as_the_engine_writes_it() -> None:
@@ -196,7 +187,7 @@ def test_the_bodies_write_what_the_worker_says(
     text = body.written()
 
     assert json.loads(text) == written
-    assert complaint(defined, json.loads(text)) is None
+    assert complaint("worker.v1.json", defined, json.loads(text)) is None
 
 
 @pytest.mark.parametrize(
@@ -241,7 +232,7 @@ def test_a_place_or_a_kind_that_is_not_written_so_is_refused(
     - the schema has a complaint about each;
     - the models refuse each, as pydantic's `ValidationError`.
     """
-    assert complaint(defined, value) is not None
+    assert complaint("worker.v1.json", defined, value) is not None
     with pytest.raises(ValidationError):
         model_type.model_validate(value)
 
@@ -257,7 +248,7 @@ def test_each_kind_found_is_its_word() -> None:
     """
     for word in ["null", "boolean", "number", "string", "array", "object", "missing"]:
         value: JsonValue = {"at": "", "expected": "text", "found": word}
-        assert complaint("Violation", value) is None
+        assert complaint("worker.v1.json", "Violation", value) is None
         read = Violation.model_validate(value)
         assert read.found is calls.Found(word)
         assert json.loads(read.written())["found"] == word
@@ -322,7 +313,7 @@ def test_a_line_feed_after_what_a_pattern_ends_with_is_refused(
     """
     with pytest.raises(ValidationError):
         model.model_validate(body)
-    assert "does not match" in (complaint(defined, body) or "")
+    assert "does not match" in (complaint("worker.v1.json", defined, body) or "")
     # The library alone raises nothing.
     jsonschema.validate(body, definition("worker.v1.json", defined))
 
