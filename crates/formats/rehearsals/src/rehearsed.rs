@@ -77,6 +77,30 @@ pub enum Difference {
     },
 }
 
+impl Difference {
+    /// Returns the difference of `status` of a run that stopped with `found` where the scenario expects `expected`, at [`STATUS_AT`], the `at` that the published schema states of the case.
+    ///
+    /// `STATUS_AT` is a pointer: the test that holds this `at` to the published file would fail where it were none, since the `at` would then be the empty pointer.
+    #[must_use]
+    pub fn status(expected: Status, found: Status) -> Self {
+        Self::Status {
+            at: STATUS_AT.parse().unwrap_or_default(),
+            expected,
+            found,
+        }
+    }
+
+    /// Returns the difference of the entry of `tokens` at `index`, from 0, which is `expected`, with `found`, the token found in its stead where there was one; its `at` is the entry under `/expect/tokens`, in the form [`TOKEN_AT`] that the published schema states of the case.
+    #[must_use]
+    pub fn token(index: usize, expected: ExpectedToken, found: Option<FoundToken>) -> Self {
+        Self::Token {
+            at: Pointer::root().key("expect").key("tokens").index(index),
+            expected,
+            found,
+        }
+    }
+}
+
 /// The `at` of a difference of `status`.
 const STATUS_AT: &str = "/expect/status";
 
