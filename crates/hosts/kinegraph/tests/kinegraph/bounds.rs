@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A refusal of `serve`'s or `migrate`'s own is one line within a refusal's bound, with its reason's exit class, whatever the caller gave: each text that the caller gave is cut, and `settings_refused` holds its first settings, in their order, as many as fit, beside the count of them all (command line §4, §5, §10).
 //!
-//! What each test gives is taken alike by macOS and by Linux: a path that is to be too long is past both systems' most, 1,024 bytes and 4,096, and one that is to be missing is within both; and what the system says of a file is read on the same system by the settings' own reader.
+//! What each test gives is taken alike by macOS and by Linux: a path that is to be too long is past both systems' most, 1,024 bytes and 4,096, each count holding the NUL that ends a path, and one that is to be missing is within both; and what the system says of a file is read on the same system by the settings' own reader.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -201,7 +201,7 @@ fn a_path_too_long_for_the_system_is_cut_where_its_refusal_holds_it() {
     }
 }
 
-/// A path of a file that is not there is cut where its refusal holds it, on `serve` and on `migrate`. No such path passes the bound by itself, since each system takes no more than 4,096 bytes; this holds the cut of `no_file`, the commoner case of a long path.
+/// A path of a file that is not there is cut where its refusal holds it, on `serve` and on `migrate`. No path that both systems take, under 1,024 bytes, passes the bound by itself, even with each character written as its escape; this holds the cut of `no_file`, the commoner case of a long path.
 ///
 /// Scenario: each of `serve` and `migrate` is run with `--config` given a path of 486 characters, whose folders are not there: with the folder that it is read from, well within what both systems take.
 ///
