@@ -201,7 +201,7 @@
             },
             {
               "type": "integer",
-              "minimum": 0,
+              "minimum": 1,
               "description": "A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2).",
               "maximum": 9007199254740991
             }
@@ -417,7 +417,8 @@
       "description": "The edition of the engine's rules that a run keeps (versions §2), written as its number.",
       "enum": [
         1
-      ]
+      ],
+      "minimum": 1
     },
     "Instant": {
       "type": "string",
@@ -1656,13 +1657,13 @@
           "type": "integer",
           "description": "The line, from 1.",
           "minimum": 1,
-          "maximum": 9007199254740991
+          "maximum": 4294967295
         },
         "column": {
           "type": "integer",
           "description": "The column, from 1, in code points.",
           "minimum": 1,
-          "maximum": 9007199254740991
+          "maximum": 4294967295
         },
         "rule": {
           "type": "string",
