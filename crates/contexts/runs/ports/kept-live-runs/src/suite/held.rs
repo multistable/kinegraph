@@ -81,15 +81,6 @@ impl Refusal for NotKept {
     }
 }
 
-impl Refusal for kept_runs::NotRead {
-    fn broke(&self, clause: Clause) -> Option<Broken> {
-        match self {
-            Self::Unavailable => Some(Broken::Unavailable(clause)),
-            Self::Unreadable => Some(Broken::Unreadable(clause)),
-        }
-    }
-}
-
 /// Returns what was read, or how the clause broke where it was not read.
 pub(super) fn read<T, R: Refusal>(answer: Result<T, R>, clause: Clause) -> Result<T, Broken> {
     answer.map_err(|not_read| not_read.broke(clause).unwrap_or(Broken::Unequal(clause)))

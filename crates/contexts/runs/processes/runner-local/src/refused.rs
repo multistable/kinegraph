@@ -3,7 +3,7 @@
 
 use deploying::NotChecked;
 use graphs::Digest;
-use kept_live_runs::NotStepped;
+use kept_live_runs::{NotRead, NotStepped};
 use runner::Clock;
 use starting::rule_names;
 
@@ -111,19 +111,11 @@ pub(crate) const fn stepped(not_stepped: NotStepped) -> Befell {
     }
 }
 
-/// Returns what befalls a run whose record the store does not read back, with `not_read`.
-pub(crate) const fn kept_unread(not_read: kept_runs::NotRead) -> Befell {
+/// Returns what befalls a run of which the store does not read back its record, or what it keeps of a live run, with `not_read`.
+pub(crate) const fn unread(not_read: NotRead) -> Befell {
     match not_read {
-        kept_runs::NotRead::Unavailable => Befell::Unavailable,
-        kept_runs::NotRead::Unreadable => Befell::Aside(Case::Unreadable),
-    }
-}
-
-/// Returns what befalls a run of which the store does not read back what it keeps of a live run, with `not_read`.
-pub(crate) const fn live_unread(not_read: kept_live_runs::NotRead) -> Befell {
-    match not_read {
-        kept_live_runs::NotRead::Unavailable => Befell::Unavailable,
-        kept_live_runs::NotRead::Unreadable => Befell::Aside(Case::Unreadable),
+        NotRead::Unavailable => Befell::Unavailable,
+        NotRead::Unreadable => Befell::Aside(Case::Unreadable),
     }
 }
 
