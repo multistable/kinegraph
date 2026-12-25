@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The bodies of `start` and `read` as the calls read them (API §1, §4; types §2.5): every body that the formats' readers refuse is refused first, `malformed` at its place, by the call's published schema in the validator's words, or, of a label's text past a value's bound, by the run's labels' own judgment; every body at a bound is read; and a label named twice is refused by access's judge before the call reads it (API §3, step 5).
+
+use kinegraph_runs::{Read, Start};
+use machine::violated;
+use output::{read_schema, start_schema};
+use serde_json::{Value, json};
+use validator::Validator;
+
+use crate::{Server, sent};
+
+/// One of the two calls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Of {
+    /// `start`.
+    Start,
+    /// `read`.
+    Read,
+}
+
+/// Returns whether the formats' reader of the body of `call` reads `body`.
+fn is_read(call: Of, body: &Value) -> bool {
+    match call {
+        Of::Start => serde_json::from_value::<Start>(body.clone()).is_ok(),
+        Of::Read => serde_json::from_value::<Read>(body.clone()).is_ok(),
+    }
+}
+
+/// Returns what the validator says that the definition of the body of `call` in its published schema expected of `body`, where it refuses it.
+fn expected_by_the_schema(call: Of, body: &Value) -> Option<String> {
+    let (schema, definition) = match call {
+        Of::Start => (start_schema(), "/$defs/Start"),
+        Of::Read => (read_schema(), "/$defs/Read"),
+    };
+    let validator = Validator::new(&schema)
+        .unwrap()
+        .at(&definition.parse().unwrap())
+        .unwrap();
+    violated(&validator, body).map(|violation| violation.expected)
+}
+
+/// Returns the reply to `body` of `call` by a server whose space `shop` has `orders` live, the call answered at once.
+fn replied(call: Of, body: &Value) -> crate::Replied {
+    let server = Server::shop(1);
+    match call {
+        Of::Start => server.start(body),
+        Of::Read => server.read(body),
+    }
+}
+
+/// How a label's text is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Written {
+    /// Of letters, each written as one byte.
+    Letters,
+    /// Of quotes, each escaped and written as two bytes, and one letter where the count is odd.
+    Quotes,
+}
+
+/// Returns a label's text that JSON writes, with its quotes, in `bytes` bytes, as `written`.
+fn text_of(bytes: usize, written: Written) -> String {
+    let inside = bytes - 2;
+    match written {
+        Written::Letters => "a".repeat(inside),
+        Written::Quotes => format!("{}{}", "\"".repeat(inside / 2), "a".repeat(inside % 2)),
+    }
+}
+
+/// What a label's text past a value's bound is said to have expected.
+const WITHIN_THE_BOUND: &str = "text of at most 1048576 bytes, written as JSON with its quotes";
+
+/// Each body that a reader refuses and the schema states, as JSON text: its call, the body, and where it is refused with the kind found there.
+const REFUSED: &[(Of, &str, &str, &str)] = &[
+    (Of::Start, "{}", "/workflow", "missing"),
+    (Of::Start, r#"{"workflow": null}"#, "/workflow", "null"),
+    (Of::Start, r#"{"workflow": 1}"#, "/workflow", "number"),
+    (
+        Of::Start,
+        r#"{"workflow": "Orders"}"#,
+        "/workflow",
+        "string",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "x": 1}"#,
+        "/x",
+        "number",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "event": null}"#,
+        "/event",
+        "null",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "event": []}"#,
+        "/event",
+        "array",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "key": null}"#,
+        "/key",
+        "null",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "key": ""}"#,
+        "/key",
+        "string",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "key": 1}"#,
+        "/key",
+        "number",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": null}"#,
+        "/labels",
+        "null",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": []}"#,
+        "/labels",
+        "array",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": {"Team": "a"}}"#,
+        "/labels",
+        "object",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "labels": {"team": 1}}"#,
+        "/labels/team",
+        "number",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "trigger": null}"#,
+        "/trigger",
+        "null",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "trigger": 1}"#,
+        "/trigger",
+        "number",
+    ),
+    (
+        Of::Start,
+        r#"{"workflow": "orders", "trigger": "a.b"}"#,
+        "/trigger",
+        "string",
+    ),
+    (Of::Read, "{}", "/run", "missing"),
+    (Of::Read, r#"{"run": null}"#, "/run", "null"),
+    (Of::Read, r#"{"run": 1}"#, "/run", "number"),
+    (Of::Read, r#"{"run": "r", "x": 1}"#, "/x", "number"),
+    (Of::Read, r#"{"run": "r", "after": null}"#, "/after", "null"),
+    (Of::Read, r#"{"run": "r", "after": 0}"#, "/after", "number"),
+    (Of::Read, r#"{"run": "r", "after": -1}"#, "/after", "number"),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1.5}"#,
+        "/after",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": "1"}"#,
+        "/after",
+        "string",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 18446744073709551616}"#,
+        "/after",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1e20}"#,
+        "/after",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1, "wait_seconds": null}"#,
+        "/wait_seconds",
+        "null",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1, "wait_seconds": 61}"#,
+        "/wait_seconds",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1, "wait_seconds": -1}"#,
+        "/wait_seconds",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1, "wait_seconds": 1.5}"#,
+        "/wait_seconds",
+        "number",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "after": 1, "wait_seconds": "1"}"#,
+        "/wait_seconds",
+        "string",
+    ),
+    (
+        Of::Read,
+        r#"{"run": "r", "wait_seconds": 1}"#,
+        "/after",
+        "missing",
+    ),
+];
+
+/// Holds that `body` of `call` is replied to as `malformed` at `at`, finding `found`, with what `expected` says, or the bound's words where it says nothing.
+fn malformed_at(call: Of, body: &Value, at: &str, found: &str) {
+    let reply = replied(call, body);
+    let (reason, details) = reply.problem();
+    let words = expected_by_the_schema(call, body).unwrap_or_else(|| WITHIN_THE_BOUND.to_owned());
+    let shown = format!("{call:?} {at} {found}");
+
+    assert_eq!(
+        (reply.status, reason.as_str()),
+        (400, "malformed"),
+        "{shown}"
+    );
+    assert_eq!(
+        details,
+        json!({"at": at, "expected": words, "found": found}),
+        "{shown}"
+    );
+}
+
+/// Every body that the formats' reader of `start` or of `read` refuses is refused first, and so is an `after` past 2^53 (types §2.6), `malformed` at its place with what was found there: by its call's published schema, in the validator's words, and, of a label's text past a value's bound, by the run's labels' own judgment, in the words of a text's length.
+///
+/// Scenario: for each refusal of the two readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, and its text that is no text; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, or past 64 bits, written whole and as `1e20`; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Beside them, an `after` of 2^53 + 1, which the schema refuses and the reader takes, and a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes. Each is replied to by a server.
+///
+/// Expected behavior:
+/// - the reader refuses each of `REFUSED` and each label's text past the bound, and takes the `after` of 2^53 + 1, which the schema refuses;
+/// - each is `malformed`, with status 400, at the place and with the kind found that the list says;
+/// - its `expected` is the validator's of the call's schema, and, of a label's text past the bound, which the schema passes, the words of the bound.
+#[test]
+fn every_body_that_a_reader_refuses_is_malformed_at_its_place() {
+    for &(call, body, at, found) in REFUSED {
+        let body: Value = serde_json::from_str(body).unwrap();
+        assert!(!is_read(call, &body), "{body}");
+        assert!(expected_by_the_schema(call, &body).is_some(), "{body}");
+        malformed_at(call, &body, at, found);
+    }
+    let past_the_most = json!({"run": "r", "after": 9_007_199_254_740_993_u64});
+    assert!(is_read(Of::Read, &past_the_most));
+    assert!(expected_by_the_schema(Of::Read, &past_the_most).is_some());
+    malformed_at(Of::Read, &past_the_most, "/after", "number");
+    for written in [Written::Letters, Written::Quotes] {
+        let body = json!({"workflow": "orders", "labels": {"team": text_of(1_048_577, written)}});
+        assert!(!is_read(Of::Start, &body), "{written:?}");
+        assert_eq!(
+            expected_by_the_schema(Of::Start, &body),
+            None,
+            "{written:?}"
+        );
+        malformed_at(Of::Start, &body, "/labels/team", "string");
+    }
+}
+
+/// Every body at a bound is read, and the call goes on to its use case: an `after` of 2^53, which the schema passes (types §2.6), and a label's text of 1,048,576 bytes written as JSON, of letters and of escaped quotes, which the run's labels take.
+///
+/// Scenario: a server whose space `shop` has `orders` live is asked `read` of a run that was never started after 9007199254740992, and `start` of `orders` with a label whose text JSON writes in 1,048,576 bytes, of letters and of escaped quotes.
+///
+/// Expected behavior:
+/// - the reader reads each, and the schema passes each;
+/// - the `read` is `not_found`, since its run is not in the space; and each `start` is `started`.
+#[test]
+fn a_body_at_each_bound_is_read() {
+    let after: Value =
+        serde_json::from_str(r#"{"run": "never-started", "after": 9007199254740992}"#).unwrap();
+    assert!(is_read(Of::Read, &after));
+    assert_eq!(expected_by_the_schema(Of::Read, &after), None);
+    assert_eq!(replied(Of::Read, &after).problem().0, "not_found");
+
+    for written in [Written::Letters, Written::Quotes] {
+        let body = json!({"workflow": "orders", "labels": {"team": text_of(1_048_576, written)}});
+        assert!(is_read(Of::Start, &body), "{written:?}");
+        assert_eq!(
+            expected_by_the_schema(Of::Start, &body),
+            None,
+            "{written:?}"
+        );
+        let reply = replied(Of::Start, &body);
+        assert_eq!(reply.status, 200, "{written:?}");
+        assert_eq!(reply.json()["verdict"], "started", "{written:?}");
+    }
+}
+
+/// Of a body whose labels hold two texts past the bound, the label refused is the first in the order of the names, byte by byte, whatever the order in which the body writes them.
+///
+/// Scenario: `start` of `orders` with the labels `b` and `a`, written in that order, each with a text one byte past the bound.
+///
+/// Expected behavior:
+/// - it is `malformed` at `/labels/a`.
+#[test]
+fn of_two_texts_past_the_bound_the_first_name_is_refused() {
+    let past = text_of(1_048_577, Written::Letters);
+    let body: Value = serde_json::from_str(&format!(
+        r#"{{"workflow": "orders", "labels": {{"b": "{past}", "a": "{past}"}}}}"#
+    ))
+    .unwrap();
+    let written: Vec<&String> = body["labels"].as_object().unwrap().keys().collect();
+    assert_eq!(written, ["b", "a"]);
+
+    let (reason, details) = replied(Of::Start, &body).problem();
+    assert_eq!(reason, "malformed");
+    assert_eq!(details["at"], "/labels/a");
+}
+
+/// A label named twice in a body is refused by access's judge (API §3, step 5), as every key named twice is, before the call reads the body: a client is told where its second naming stands.
+///
+/// Scenario: a client sends `start` of `orders` in `shop` with the labels `team`, then `team` again with a number.
+///
+/// Expected behavior:
+/// - it is `malformed`, with status 400, at `/labels/team`, expecting a key that its object names once and finding a number.
+#[test]
+fn a_label_named_twice_is_malformed_at_its_second_naming() {
+    let server = Server::shop(1);
+    let reply = sent(
+        &server,
+        "/v1/spaces/shop/runs/start",
+        r#"{"workflow": "orders", "labels": {"team": "a", "team": 1}}"#,
+    );
+
+    assert_eq!(reply.status, 400);
+    assert_eq!(
+        reply.problem(),
+        (
+            "malformed".to_owned(),
+            json!({"at": "/labels/team", "expected": "a key that its object names once", "found": "number"})
+        )
+    );
+}

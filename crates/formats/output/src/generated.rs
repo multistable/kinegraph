@@ -3,7 +3,11 @@
 //!
 //! Other languages read these files and never the Rust source, so a committed file that differs from its type would tell them something false. Writing and checking share one answer, [`Generated::stale`]: the example `schemas` writes the files, and CI and the tests ask whether one is stale.
 //!
-//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states.
+//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states. The schemas of runs' calls `start` and `read` are given so in `calls`, from `replies`.
+
+mod calls;
+
+pub use calls::{read_schema, start_schema};
 
 use std::borrow::Cow;
 
