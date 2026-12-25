@@ -12,7 +12,7 @@ use kept_live_runs::{
 };
 use kept_runs::NotRead;
 use runs::{Attempt, AttemptKey, Instant, MaxJobs, Occurrence, RunId, TimerKey};
-use serde_json::Deserializer;
+use serde_json::{Deserializer, Value};
 use sqlite::{Connection, OptionalExtension, Transaction, params, read};
 
 use super::instants::{compared, instant_of};
@@ -198,18 +198,28 @@ pub(super) fn first_limit(limit: &str, at: &str) -> Result<FirstLimit, NotRead> 
     })
 }
 
-/// Returns at most `at_most` attempts of live runs of `space`, of a kind among `kinds`, neither handed out nor ended, whose ready instant came at or before `now`, by their ready instants and then their keys; and the earliest ready instant after `now` among such attempts of those kinds: one transaction of two statements over `runs_attempts_waiting`, each read row by row until it has what it needs.
+/// Returns at most `at_most` attempts of live runs of `space` that are not among `leaving_out`, of a kind among `kinds`, neither handed out nor ended, whose ready instant came at or before `now`, by their ready instants and then their keys; and the earliest ready instant after `now` among such attempts of those kinds: one transaction of two statements over `runs_attempts_waiting`, each read row by row until it has what it needs.
+///
+/// Both statements leave out the runs of `leaving_out` by one bound value, the JSON list of their ids, which SQLite's `json_each` reads as a table: a statement binds one value however many runs are left out, so no count of them reaches the most values that SQLite binds to one statement.
 pub(super) fn ready(
     connection: &mut Connection,
     space: &Space,
     kinds: &[KindAndVersion],
-    now: Instant,
-    at_most: MaxJobs,
+    (now, at_most): (Instant, MaxJobs),
+    leaving_out: &[RunId],
 ) -> Result<ReadyAttempts, NotRead> {
     let reading = read(connection).map_err(|error| failed(&error))?;
     let now = compared(now);
+    let left = Value::from(
+        (leaving_out.iter())
+            .map(|run| run.0.clone())
+            .collect::<Vec<_>>(),
+    );
+    let left = left.to_string();
     let most = usize::from(at_most.jobs());
-    let attempts = (waiting(&reading, space, kinds, ("ready_at <= ?2", &now), most)?.into_iter())
+    let waiting =
+        |when: &str, most: usize| waiting(&reading, (space, kinds, &left), (when, &now), most);
+    let attempts = (waiting("ready_at <= ?2", most)?.into_iter())
         .map(|(run, _, text)| {
             Ok(ReadyAttempt {
                 run: RunId(run),
@@ -217,7 +227,7 @@ pub(super) fn ready(
             })
         })
         .collect::<Result<Vec<_>, NotRead>>()?;
-    let next = (waiting(&reading, space, kinds, ("ready_at > ?2", &now), 1)?.into_iter())
+    let next = (waiting("ready_at > ?2", 1)?.into_iter())
         .next()
         .map(|(_, ready_at, _)| instant_of(&ready_at).ok_or(NotRead::Unreadable))
         .transpose()?;
@@ -252,11 +262,10 @@ pub(super) fn attempt(
     .transpose()
 }
 
-/// Returns the run, the ready instant as a statement compares it, and the text of at most `most` attempts of live runs of `space` that wait to be handed out, of a kind among `kinds`, whose ready instant meets `when`, the condition and the instant that it is compared with, by their ready instants and then their keys. The rows are read one at a time, and the reading stops once `most` are found.
+/// Returns the run, the ready instant as a statement compares it, and the text of at most `most` attempts of live runs of `space` that wait to be handed out, of a kind among `kinds`, of a run whose id is not in `left`, a JSON list of ids, whose ready instant meets `when`, the condition and the instant that it is compared with, by their ready instants and then their keys. The rows are read one at a time, and the reading stops once `most` are found.
 fn waiting(
     reading: &Transaction<'_>,
-    space: &Space,
-    kinds: &[KindAndVersion],
+    (space, kinds, left): (&Space, &[KindAndVersion], &str),
     (when, now): (&str, &str),
     most: usize,
 ) -> Result<Vec<(String, String, String)>, NotRead> {
@@ -264,11 +273,11 @@ fn waiting(
         .prepare(&format!(
             "SELECT run, kind, version, ready_at, attempt FROM runs_attempts \
              WHERE space = ?1 AND handed_out_at IS NULL AND ended = 0 AND attempt IS NOT NULL \
-             AND {when} ORDER BY ready_at, key"
+             AND {when} AND run NOT IN (SELECT value FROM json_each(?3)) ORDER BY ready_at, key"
         ))
         .map_err(|error| failed(&error))?;
     let mut rows = statement
-        .query(params![space.as_str(), now])
+        .query(params![space.as_str(), now, left])
         .map_err(|error| failed(&error))?;
     let mut found = Vec::new();
     while found.len() < most {

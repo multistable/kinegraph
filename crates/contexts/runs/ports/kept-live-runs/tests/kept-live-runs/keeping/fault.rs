@@ -68,6 +68,10 @@ pub(crate) enum Fault {
     EndedFirstOfKept,
     /// It reads a run's occurrences by its id alone, whatever its space.
     OneSpace,
+    /// It gives the ready attempts of the runs that it is asked to leave out.
+    LeftOutGiven,
+    /// It gives the next ready instant among the attempts of the runs that it is asked to leave out too.
+    NextOfLeftOut,
     /// It gives the ready attempts of every space.
     AnySpace,
     /// It takes the next occurrence where none of that number is recorded.

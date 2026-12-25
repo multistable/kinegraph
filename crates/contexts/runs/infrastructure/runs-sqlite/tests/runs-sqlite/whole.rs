@@ -203,7 +203,8 @@ fn each_read_that_sqlite_interrupts_is_unavailable() {
     let live = |own: &Tables| at_once(own.live());
     let occurrences = |own: &Tables| at_once(own.occurrences(&shop(), &a.run));
     let timers = |own: &Tables| at_once(own.timers(at(3600)));
-    let ready = |own: &Tables| at_once(own.ready_attempts(&shop(), &kinds, at(0), MaxJobs::MOST));
+    let ready =
+        |own: &Tables| at_once(own.ready_attempts(&shop(), &kinds, at(0), MaxJobs::MOST, &[]));
     let kept = |own: &Tables| at_once(own.attempt(&shop(), &attempt.key));
     let limits = |own: &Tables| at_once(own.limits(at(3600)));
 

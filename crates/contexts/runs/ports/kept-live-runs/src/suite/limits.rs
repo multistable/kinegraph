@@ -20,7 +20,7 @@ pub(super) async fn limits<A: KeptRuns + KeptLiveRuns>(
     kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::Limits;
-    let (first, second) = (kit.at(13, 0), kit.at(13, 1));
+    let (first, second) = (kit.at(15, 0), kit.at(15, 1));
     let mut earlier = built(Walk::start(&kit.both, space, "limits-b", first), clause)?;
     let mut later = built(Walk::start(&kit.both, space, "limits-a", second), clause)?;
     let mut there = built(Walk::start(&kit.both, other, "limits-b", first), clause)?;
@@ -50,7 +50,7 @@ pub(super) async fn limits<A: KeptRuns + KeptLiveRuns>(
     earlier.handed_out(record);
 
     let walks = [&earlier, &later, &there, &last, &last_there, &thin];
-    let at = |seconds| kit.at(13, seconds);
+    let at = |seconds| kit.at(15, seconds);
     let none_yet = limits_of(adapter, &walks, at(59), clause).await?;
     let none = Limits {
         passed: Vec::new(),

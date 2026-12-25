@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The clause of the ready read: which attempts a worker may be handed, in which order, how many, and when the next is ready.
+//! The clauses of the ready read: which attempts a worker may be handed, in which order, how many, and when the next is ready; and the runs that it leaves out.
 
 use access::Space;
 use graphs::KindAndVersion;
@@ -43,32 +43,78 @@ pub(super) async fn ready<A: KeptRuns + KeptLiveRuns>(
     let runs = [&earlier.run, &later.run, &retried.run, &ended];
     let mut both = waiting(&earlier, &["refund"], clause)?;
     both.extend(waiting(&later, &["refund", "again"], clause)?);
-    let most = adapter.ready_attempts(space, &kinds, third, MaxJobs::MOST);
+    let most = adapter.ready_attempts(space, &kinds, third, MaxJobs::MOST, &[]);
     let most = read(most.await, clause)?;
     same(
         &(of_runs(&most, &runs), most.next),
         &(both.clone(), Some(retry)),
         clause,
     )?;
-    let fewest = adapter.ready_attempts(space, &kinds, third, MaxJobs::FEWEST);
+    let fewest = adapter.ready_attempts(space, &kinds, third, MaxJobs::FEWEST, &[]);
     let first_alone = ReadyAttempts {
         attempts: most.attempts.into_iter().take(1).collect(),
         next: most.next,
     };
     same(&read(fewest.await, clause)?, &first_alone, clause)?;
     let another = [built(KindAndVersion::written("shop.refund@2"), clause)?];
-    let none = adapter.ready_attempts(space, &another, third, MaxJobs::MOST);
+    let none = adapter.ready_attempts(space, &another, third, MaxJobs::MOST, &[]);
     same(
         &read(none.await, clause)?,
         &ReadyAttempts::default(),
         clause,
     )?;
 
-    let at_retry = adapter.ready_attempts(space, &kinds, retry, MaxJobs::MOST);
+    let at_retry = adapter.ready_attempts(space, &kinds, retry, MaxJobs::MOST, &[]);
     both.extend(waiting(&retried, &["refund"], clause)?);
     same(
         &of_runs(&read(at_retry.await, clause)?, &runs),
         &both,
+        clause,
+    )
+}
+
+/// Holds the ready read to [`Clause::LeftOut`], over two runs of the thin workflow whose attempts are ready a second apart.
+///
+/// Before either is ready, a read that leaves the first out gives as the next ready instant the second's, and one that leaves out nothing gives the first's. Once both are ready, a read that leaves the first out gives the second's attempt alone, and one that leaves out nothing gives both.
+pub(super) async fn left_out<A: KeptRuns + KeptLiveRuns>(
+    adapter: &A,
+    space: &Space,
+    kit: &Kit,
+) -> Result<(), Broken> {
+    let clause = Clause::LeftOut;
+    let (before, first, second, both_ready) =
+        (kit.at(13, 0), kit.at(13, 1), kit.at(13, 2), kit.at(13, 3));
+    let mut earlier = built(Walk::start(&kit.thin, space, "left-out-a", first), clause)?;
+    let mut later = built(Walk::start(&kit.thin, space, "left-out-b", second), clause)?;
+    for walk in [&mut earlier, &mut later] {
+        started(adapter, walk, clause).await?;
+        stepped(adapter, walk, clause).await?;
+    }
+    let kinds = refunds(clause)?;
+    let runs = [&earlier.run, &later.run];
+    let left = [earlier.run.clone()];
+    let next_of = |walk: &Walk<'_>| built(walk.attempt("refund"), clause).map(|a| a.not_before);
+    let (earlier_ready, later_ready) = (next_of(&earlier)?, next_of(&later)?);
+    let leaving = adapter.ready_attempts(space, &kinds, before, MaxJobs::MOST, &left);
+    let nothing_left = adapter.ready_attempts(space, &kinds, before, MaxJobs::MOST, &[]);
+    same(
+        &(
+            read(leaving.await, clause)?.next,
+            read(nothing_left.await, clause)?.next,
+        ),
+        &(Some(later_ready), Some(earlier_ready)),
+        clause,
+    )?;
+    let leaving = adapter.ready_attempts(space, &kinds, both_ready, MaxJobs::MOST, &left);
+    let nothing_left = adapter.ready_attempts(space, &kinds, both_ready, MaxJobs::MOST, &[]);
+    let mut both = waiting(&earlier, &["refund"], clause)?;
+    both.extend(waiting(&later, &["refund"], clause)?);
+    same(
+        &(
+            of_runs(&read(leaving.await, clause)?, &runs),
+            of_runs(&read(nothing_left.await, clause)?, &runs),
+        ),
+        &(waiting(&later, &["refund"], clause)?, both),
         clause,
     )
 }
@@ -109,7 +155,7 @@ pub(super) async fn ready_of(
     clause: Clause,
 ) -> Result<Vec<ReadyAttempt>, Broken> {
     let kinds = refunds(clause)?;
-    let ready = adapter.ready_attempts(&walk.space, &kinds, now, MaxJobs::MOST);
+    let ready = adapter.ready_attempts(&walk.space, &kinds, now, MaxJobs::MOST, &[]);
     Ok(of_runs(&read(ready.await, clause)?, &[&walk.run]))
 }
 

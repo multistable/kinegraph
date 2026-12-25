@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite that each adapter of the port passes: a live run's occurrences are numbered in the order recorded, with the start's `started` first, and taken one at a time; a step, and a hand-out, is kept whole only where the store holds the record that its write was made from; a settlement and a timer's firing count once, and a worker's settlement only of an attempt that was handed out; the ready read gives the attempts whose ready instant came, in its order and as many as asked for; a run that ended is no longer live, and refuses every later call as ended, but a worker's settlement of an attempt that was never handed out; what is kept in one space is not in another; the limits' read gives the attempts whose first limit passed, as the port's own function works each out, in its order and in every space; and a beat moves an attempt's 90 seconds alone, of an attempt that a worker holds and that has not ended at the beat's instant.
+//! The suite that each adapter of the port passes: a live run's occurrences are numbered in the order recorded, with the start's `started` first, and taken one at a time; a step, and a hand-out, is kept whole only where the store holds the record that its write was made from; a settlement and a timer's firing count once, and a worker's settlement only of an attempt that was handed out; the ready read gives the attempts whose ready instant came, in its order and as many as asked for, and leaves out the runs that it is asked to; a run that ended is no longer live, and refuses every later call as ended, but a worker's settlement of an attempt that was never handed out; what is kept in one space is not in another; the limits' read gives the attempts whose first limit passed, as the port's own function works each out, in its order and in every space; and a beat moves an attempt's 90 seconds alone, of an attempt that a worker holds and that has not ended at the beat's instant.
 //!
 //! It walks its runs as a runner does: each started through `KeptRuns`, from the record that the start writes, and each write made by the machine's own steps and records, from the documents and settlements of the runners' fixture and from one document of its own. Its instants are its own, a day apart from one clause to the next, and it reads no clock. Since the store holds every run that an earlier clause left, a clause reads, of what spans runs, the runs that it made alone.
 
@@ -21,7 +21,7 @@ use self::beats::beat;
 use self::ended::ended;
 use self::held::{answers, built, read, same};
 use self::limits::limits;
-use self::ready::{ready, ready_of, refunds, waiting};
+use self::ready::{left_out, ready, ready_of, refunds, waiting};
 use self::spaces::spaces;
 use self::steps::{not_next, other_record};
 use crate::walking::{AttemptStands, Kit, Walk, unknown_timer};
@@ -59,6 +59,8 @@ pub enum Clause {
     Ended,
     /// A run is kept in its space alone: one of the same id in another space is another run, whose attempts and timers of the same keys a write of the first leaves as they were; and the next ready instant of a space is of its own attempts alone.
     Spaces,
+    /// The ready read leaves out the runs that it is asked to: of two runs with a ready attempt each, a read that leaves the first out gives the second's attempt alone, and as the next ready instant the second's, not the first's.
+    LeftOut,
     /// The limits' read gives, in every space, each attempt that has not ended, of a run that has not ended, whose first limit is at or before the instant asked for, one at that instant among them, by those instants, then their keys, then their spaces; and the first limit after it. An attempt that waits passes its wait, its `timeout_seconds` after its ready instant; one handed out to a worker the earlier of its 90 seconds and its deadline; and one handed out to no worker its deadline alone.
     Limits,
     /// A beat of an attempt that a worker holds moves its 90 seconds, counted from the later of its hand-out's instant and its latest beat's, so that a beat at an instant before the latest's leaves them; a beat leaves a deadline as it is; a beat of an attempt that the space does not keep, also where another space keeps one of its key, or that was never handed out, whether it or its run has ended or not, is refused as unknown; and a beat of one that has ended at the beat's instant, settled, of a run that ended, or whose first limit is at or before that instant, is refused as ended. Each refused beat moves nothing.
@@ -104,6 +106,8 @@ pub async fn suite<A: KeptRuns + KeptLiveRuns>(
     hand_out(adapter, space, &kit).await?;
     ended(adapter, space, &kit).await?;
     spaces(adapter, space, other, &kit).await?;
+    spaces(adapter, space, other, &kit).await?;
+    left_out(adapter, space, &kit).await?;
     limits(adapter, space, other, &kit).await?;
     beat(adapter, space, other, &kit).await
 }
@@ -220,7 +224,13 @@ async fn empty(adapter: &impl KeptLiveRuns, space: &Space, kit: &Kit) -> Result<
         read(adapter.attempt(space, &key).await, clause)?,
         read(
             adapter
-                .ready_attempts(space, &refunds(clause)?, kit.at(1000, 0), MaxJobs::MOST)
+                .ready_attempts(
+                    space,
+                    &refunds(clause)?,
+                    kit.at(1000, 0),
+                    MaxJobs::MOST,
+                    &[],
+                )
                 .await,
             clause,
         )?,

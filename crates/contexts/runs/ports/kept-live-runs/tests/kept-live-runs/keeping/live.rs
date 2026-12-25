@@ -198,6 +198,7 @@ impl KeptLiveRuns for Keeping {
         kinds: &[KindAndVersion],
         now: Instant,
         at_most: MaxJobs,
+        leaving_out: &[RunId],
     ) -> impl Future<Output = Result<ReadyAttempts, NotRead>> + Send {
         if let Some(not) = self.unserved(Call::Reads) {
             return ready(Err(not));
@@ -227,15 +228,18 @@ impl KeptLiveRuns for Keeping {
                 })
             })
             .collect();
+        let left_out = |ready: &ReadyAttempt| leaving_out.contains(&ready.run);
         let every_space = self.has(Fault::AnySpace) || self.has(Fault::NextAnySpace);
         let next = (open.iter())
             .filter(|(held, _, _)| *held == space || every_space)
+            .filter(|(_, _, ready)| !left_out(ready) || self.has(Fault::NextOfLeftOut))
             .map(|(_, _, ready)| ready.attempt.not_before)
             .filter(|at| *at > now && !self.has(Fault::NoNext))
             .min();
         let mut attempts: Vec<ReadyAttempt> = (open.into_iter())
             .filter(|(held, ended, _)| !ended && (*held == space || self.has(Fault::AnySpace)))
             .map(|(_, _, ready)| ready)
+            .filter(|ready| !left_out(ready) || self.has(Fault::LeftOutGiven))
             .filter(|ready| ready.attempt.not_before <= now || self.has(Fault::Early))
             .collect();
         if self.has(Fault::ByKey) {
