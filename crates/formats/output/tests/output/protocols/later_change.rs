@@ -20,7 +20,7 @@ fn takes(value: &Value) -> bool {
 }
 
 /// Returns a reply of the deployment numbered 2 that made the one change `change`.
-fn replied(change: Value) -> Value {
+fn replied(change: &Value) -> Value {
     json!({"number": 2, "changes": [change]})
 }
 
@@ -44,9 +44,9 @@ fn a_later_change_is_read_with_its_workflow_and_the_revision_that_it_names_or_no
     ];
 
     for change in taken {
-        assert!(takes(&replied(change.clone())), "{change}");
+        assert!(takes(&replied(&change)), "{change}");
     }
     for change in refused {
-        assert!(!takes(&replied(change.clone())), "{change}");
+        assert!(!takes(&replied(&change)), "{change}");
     }
 }
