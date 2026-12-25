@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-requests"
-description = "How every request is judged, in one order, over the calls that the program serves; the problem that a refusal is answered with; and access's own call, whoami."
+description = "How every request is judged, in one order, over the calls that the program serves; beside it, the reading of an admitted call's body that a published schema states, validated against its call's definition and read by its type; the problem that a refusal is answered with; and access's own call, whoami."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
