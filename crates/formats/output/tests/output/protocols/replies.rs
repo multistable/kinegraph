@@ -25,7 +25,7 @@ fn read(name: &str, value: &Value) -> bool {
     }
 }
 
-/// Returns the replies of the table, each by the definition that states it, and whether it is taken: what the types write, a later verdict, a member more, a later kind of value found, and a reply out of its form: one whose verdict is known and that is not in that verdict's form, one whose `verdict` is no text, and one written as a list.
+/// Returns the replies of the table, each by the definition that states it, and whether it is taken: what the types write, a later verdict, a member more, a violation out of its form beside a verdict that reads none, a later kind of value found, and a reply out of its form: one whose verdict is known and that is not in that verdict's form, one whose `verdict` is no text, and one written as a list.
 fn rows() -> Vec<(&'static str, Value, bool)> {
     let violation = written(&calls::settle_replies()[3])["violation"].clone();
     let mut rows: Vec<(&'static str, Value, bool)> = Vec::new();
@@ -47,6 +47,16 @@ fn rows() -> Vec<(&'static str, Value, bool)> {
         (
             "SettleReply",
             json!({"verdict": "pause", "violation": violation}),
+            true,
+        ),
+        (
+            "SettleReply",
+            json!({"verdict": "accepted", "violation": "a text"}),
+            true,
+        ),
+        (
+            "SettleReply",
+            json!({"verdict": "pause", "violation": {"at": "key"}}),
             true,
         ),
         ("SettleReply", violated.clone(), true),
@@ -90,7 +100,7 @@ fn rows() -> Vec<(&'static str, Value, bool)> {
 
 /// The reader of each reply of `beat` and `settle` and its published definition agree, on every row of one table.
 ///
-/// Scenario: each row of the table is read by its reply's reader and judged by its definition in `contracts/schemas/worker.v1.json`, read alone: what the types write, each known verdict with a member more, `pause` for both replies and beside a violation, `violated` with a member more at the reply and in its violation and a kind of value found `date`; then `violated` with no violation, with one whose place is no pointer, with no `found`, with `found` 3, and with a violation that is a text; `verdict` 1, null and a list, no `verdict` at all, and a whole reply written as a list, for both; and the replies that the schema's own test plants.
+/// Scenario: each row of the table is read by its reply's reader and judged by its definition in `contracts/schemas/worker.v1.json`, read alone: what the types write, each known verdict with a member more, `pause` for both replies and beside a violation, `accepted` beside a violation that is a text and `pause` beside one whose place is no pointer, `violated` with a member more at the reply and in its violation and a kind of value found `date`; then `violated` with no violation, with one whose place is no pointer, with no `found`, with `found` 3, and with a violation that is a text; `verdict` 1, null and a list, no `verdict` at all, and a whole reply written as a list, for both; and the replies that the schema's own test plants.
 ///
 /// Expected behavior:
 /// - each row that is taken passes its definition and is read;

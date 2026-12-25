@@ -329,13 +329,14 @@ fn violated_with_no_violation_or_one_not_in_form_is_no_later_verdict() {
     }
 }
 
-/// A key named twice is refused, in what `settle` answers and in the violation that `violated` holds: each object of a reply is read as the crate reads one, and a key that a type takes is taken once.
+/// A key named twice is refused, in what `settle` answers and in the violation that `violated` holds: each object of a reply is read as the crate reads one, and a key that a type takes is taken once. A violation beside another verdict is not judged: a member that the verdict's case does not read is read past, whatever it holds.
 ///
-/// Scenario: what `settle` answers `violated` is read from its text with its violation's `at`, `expected` and `found` each named twice, the second time with another value, and with its `verdict` named twice; and with each named once.
+/// Scenario: what `settle` answers `violated` is read from its text with its violation's `at`, `expected` and `found` each named twice, the second time with another value, and with its `verdict` named twice; and with each named once; and `accepted` is read beside a violation that names `at` twice.
 ///
 /// Expected behavior:
-/// - each reply that names a key twice is refused;
-/// - the reply that names each once reads as `violated`, with its violation.
+/// - each reply of `violated` that names a key twice is refused;
+/// - the reply that names each once reads as `violated`, with its violation;
+/// - `accepted` reads as itself.
 #[test]
 fn a_key_named_twice_in_a_reply_or_in_its_violation_is_refused() {
     let once = r#"{"verdict": "violated", "violation": {"at": "/slip_id", "expected": "a text", "found": "number"}}"#;
@@ -360,6 +361,11 @@ fn a_key_named_twice_in_a_reply_or_in_its_violation_is_refused() {
     assert_eq!(
         serde_json::from_str::<SettleReplyRead>(once).ok(),
         Some(SettleReplyRead::Violated(violation))
+    );
+    let beside = r#"{"verdict": "accepted", "violation": {"at": "/a", "at": "/b"}}"#;
+    assert_eq!(
+        serde_json::from_str::<SettleReplyRead>(beside).ok(),
+        Some(SettleReplyRead::Accepted)
     );
 }
 
