@@ -78,6 +78,8 @@ ROWS = [
     ("SettleReply", {"verdict": "pause"}, True),
     ("SettleReply", {"verdict": "pause", "violation": VIOLATION}, True),
     ("SettleReply", {"verdict": "accepted", "violation": VIOLATION}, True),
+    ("SettleReply", {"verdict": "accepted", "violation": "a text"}, True),
+    ("SettleReply", {"verdict": "pause", "violation": {"at": "key"}}, True),
     ("SettleReply", {"verdict": "violated", "violation": VIOLATION}, True),
     ("SettleReply", VIOLATED, True),
     ("SettleReply", violated("found", "date"), True),
@@ -108,7 +110,8 @@ def test_the_reader_of_a_reply_and_its_definition_agree_on_every_row(
 
     Scenario: each row is read by its reply's reader and judged by its definition, read alone:
     each known verdict, alone and with a member more; `pause` for both replies and beside a
-    violation; `accepted` beside a violation; `violated`, with a member more at the reply and in
+    violation; `accepted` beside a violation, and beside one that is a text; `pause` beside a
+    violation whose place is no pointer; `violated`, with a member more at the reply and in
     its violation and a kind of value found `date`; then `violated` with no violation, with one
     whose place is no pointer, with no `found`, with `found` 3, and with a violation that is a
     text; `verdict` 1, null and a list, no `verdict` at all, and a whole reply written as a list,
@@ -154,7 +157,7 @@ def test_a_reply_reads_as_its_case_and_a_later_verdict_as_its_word() -> None:
 
 
 class _Verdict(TypedDict, total=False):
-    """The verdict of a case of `settle`'s reply, as the schema states it: its constant, if any."""
+    """What a case of `settle`'s reply states at `verdict`: its constant, if any."""
 
     const: str
 
@@ -186,12 +189,14 @@ def test_the_cases_that_the_reader_of_settles_reply_names_are_those_of_its_defin
 
     Scenario: the cases of `SettleReply` in `contracts/schemas/worker.v1.json` are read, each by
     its title and the verdict that it states as a constant, and set beside what `serving` names:
-    the models of its union, and the case that each verdict of this build names.
+    the models of its union, and the case that each verdict of this build names; then a reply of
+    each case's verdict, `pause` for the later case, is read beside a violation by the reader.
 
     Expected behavior:
     - the union holds a model of each case of the definition, named by its title, and no other;
     - each case that states a verdict is named by it, and the one that states none is the later
-      case.
+      case;
+    - the reader reads each reply as the model of its case.
     """
     definitions = _DEFINITIONS.validate_python(schema("worker.v1.json")["$defs"])
     cases = _CASES.validate_python(definitions["SettleReply"]["anyOf"])
@@ -204,3 +209,6 @@ def test_the_cases_that_the_reader_of_settles_reply_names_are_those_of_its_defin
     assert [title for title, verdict in stated.items() if verdict is None] == [
         SettleReplyLater.__name__
     ]
+    for title, verdict in stated.items():
+        reply: JsonValue = {"verdict": verdict or "pause", "violation": VIOLATION}
+        assert type(read("SettleReply", reply)).__name__ == title
