@@ -59,7 +59,7 @@ mod tests {
     use runs::Instant;
     use tokio::time::{Instant as Ticks, sleep};
 
-    use super::{READ_AGAIN, until_read};
+    use super::until_read;
 
     /// A wait reads the system's time again at least each 60 seconds, so that a machine that slept wakes it at most 60 seconds after its instant came, and not once its whole span has passed on tokio's timer.
     ///
@@ -96,6 +96,6 @@ mod tests {
             ticks.elapsed()
         });
 
-        assert_eq!(waited, READ_AGAIN);
+        assert_eq!(waited, Duration::from_secs(60));
     }
 }
