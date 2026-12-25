@@ -68,29 +68,42 @@ pub(crate) fn ended(status: Status) -> Error {
     }
 }
 
-/// Returns the error of a firing whose configuration, with its reads resolved, does not pass its kind's `config` (errors §3.1, types §2.5). Its `details` are the violation, with `at` counted from the configuration.
+/// Returns the error of a firing whose configuration, with its reads resolved, is past a value's bound or does not pass its kind's `config` (errors §3.1, bounds §1, types §2.5). Its `details` are the violation, with `at` counted from the configuration.
 pub(crate) fn config_violated(violation: &Violation) -> Error {
     Error {
         error_type: EngineErrorType::ConfigViolated.error_type(),
-        message: "The node's configuration does not pass its kind's schema.".to_owned(),
+        message: "The node's configuration does not pass its kind's schema, or a value's bound."
+            .to_owned(),
         details: Some(violation.details()),
     }
 }
 
-/// Returns the error of an attempt whose result does not pass the schema of `main` (errors §3.1, types §2.5). Its `details` are the violation, with `at` counted from the result.
+/// Returns the error of an attempt whose result is past a value's bound or does not pass the schema of `main` (errors §3.1, bounds §1, types §2.5). Its `details` are the violation, with `at` counted from the result.
 pub(crate) fn result_violated(violation: &Violation) -> Error {
     Error {
         error_type: EngineErrorType::ResultViolated.error_type(),
-        message: "The attempt's result does not pass the schema of its port.".to_owned(),
+        message: "The attempt's result does not pass the schema of its port, or a value's bound."
+            .to_owned(),
         details: Some(violation.details()),
     }
 }
 
-/// Returns the error of an attempt whose failure does not pass what its kind states (errors §3.1, §4). Its `details` are the violation, with `at` counted from the failure.
+/// Returns the error of a firing whose value, which the engine worked out for its port, does not pass what types §2.5 holds it to (errors §3.1): a value's bound (bounds §1), which is all that this build holds it to. Its `details` are the violation, with `at` counted from the value that is held: a transform's value, or a switch's whole emission.
+pub(crate) fn emission_violated(violation: &Violation) -> Error {
+    Error {
+        error_type: EngineErrorType::EmissionViolated.error_type(),
+        message: "The value worked out for the node's port does not pass a value's bound."
+            .to_owned(),
+        details: Some(violation.details()),
+    }
+}
+
+/// Returns the error of an attempt whose failure is past a value's bound or does not pass what its kind states (errors §3.1, §4, bounds §1). Its `details` are the violation, with `at` counted from the failure.
 pub(crate) fn failure_violated(violation: &Violation) -> Error {
     Error {
         error_type: EngineErrorType::FailureViolated.error_type(),
-        message: "The attempt's failure does not pass what its kind states.".to_owned(),
+        message: "The attempt's failure does not pass what its kind states, or a value's bound."
+            .to_owned(),
         details: Some(violation.details()),
     }
 }

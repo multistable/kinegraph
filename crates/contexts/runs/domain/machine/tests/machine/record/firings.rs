@@ -107,7 +107,9 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
     let violated = runs::Failure {
         error: runs::Error {
             error_type: EngineErrorType::FailureViolated.error_type(),
-            message: "The attempt's failure does not pass what its kind states.".to_owned(),
+            message:
+                "The attempt's failure does not pass what its kind states, or a value's bound."
+                    .to_owned(),
             details: json!({"at": "/details/reason", "expected": "text", "found": "number"})
                 .as_object()
                 .cloned(),

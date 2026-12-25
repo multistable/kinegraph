@@ -9,7 +9,7 @@ use kept_runs::{KeptRuns, NotKept, NotRead};
 use kinegraph_runs_sqlite::Tables;
 use runs::RunId;
 
-use crate::damaging::damaged_past_its_first_page;
+use crate::damaging::damaged_past_its_schema;
 use crate::files::{connection, database};
 use crate::made::{key, orders, part, shop, start, write};
 use crate::shared::PATIENT;
@@ -83,6 +83,16 @@ impl From<kept_live_runs::NotSettled> for Answer {
             kept_live_runs::NotSettled::Unknown | kept_live_runs::NotSettled::Ended => {
                 Self::Answered
             }
+        }
+    }
+}
+
+impl From<kept_live_runs::NotBeaten> for Answer {
+    fn from(refusal: kept_live_runs::NotBeaten) -> Self {
+        match refusal {
+            kept_live_runs::NotBeaten::Unavailable => Self::Unavailable,
+            kept_live_runs::NotBeaten::Unreadable => Self::Unreadable,
+            kept_live_runs::NotBeaten::Unknown | kept_live_runs::NotBeaten::Ended => Self::Answered,
         }
     }
 }
@@ -265,9 +275,9 @@ fn each_call_over_a_table_that_is_gone_is_unreadable() {
     assert_eq!(answers(&tables), [Answer::Unreadable; 4]);
 }
 
-/// Each call over a database whose pages past the first are damaged answers that what is kept cannot be read.
+/// Each call over a database whose pages past its schema's are damaged answers that what is kept cannot be read.
 ///
-/// Scenario: a database keeps the run `a`, and every connection to it is closed, so that no write-ahead log is left; every byte past its first page of 4096 bytes is overwritten with `0xff`; then an adapter is opened on it and asked each of its calls.
+/// Scenario: a database keeps the run `a`, and every connection to it is closed, so that no write-ahead log is left; every page but those that hold its schema is overwritten with `0xff`; then an adapter is opened on it and asked each of its calls.
 ///
 /// Expected behavior:
 /// - each answers that what is kept cannot be read.
@@ -278,7 +288,7 @@ fn each_call_over_a_damaged_page_is_unreadable() {
         drop(tables);
         path
     };
-    damaged_past_its_first_page(&path);
+    damaged_past_its_schema(&path);
     let tables = Tables::new(connection(&path, PATIENT));
 
     assert_eq!(answers(&tables), [Answer::Unreadable; 4]);

@@ -13,7 +13,7 @@ use kept_deployments::{KeptDeployments, NotKept, NotRead};
 use kinegraph_releases_sqlite::Tables;
 use releases::Workflow;
 
-use crate::damaging::damaged_past_its_first_page;
+use crate::damaging::damaged_past_its_schema;
 use crate::files::{connection, database, over, revision};
 use crate::shared::PATIENT;
 
@@ -279,9 +279,9 @@ fn each_call_over_a_table_that_is_gone_is_unreadable() {
     );
 }
 
-/// Each call over a database whose pages past the first are damaged answers that what is kept cannot be read, and access's port that the spaces cannot be read.
+/// Each call over a database whose pages past its schema's are damaged answers that what is kept cannot be read, and access's port that the spaces cannot be read.
 ///
-/// Scenario: a database keeps one deployment, and every connection to it is closed, so that no write-ahead log is left; every byte past its first page of 4096 bytes is overwritten with `0xff`; then an adapter is opened on it and asked what is live, the revision kept, the workflows, the live revision of `orders` and the spaces, and to keep a deployment over the one kept.
+/// Scenario: a database keeps one deployment, and every connection to it is closed, so that no write-ahead log is left; every page but those that hold its schema is overwritten with `0xff`; then an adapter is opened on it and asked what is live, the revision kept, the workflows, the live revision of `orders` and the spaces, and to keep a deployment over the one kept.
 ///
 /// Expected behavior:
 /// - each of the four reads of the port answers that what is kept cannot be read, and the keep so too;
@@ -297,7 +297,7 @@ fn each_call_over_a_damaged_page_is_unreadable() {
             .unwrap()
             .unwrap();
     }
-    damaged_past_its_first_page(&path);
+    damaged_past_its_schema(&path);
     let tables = Tables::new(connection(&path, PATIENT));
     let asked = BTreeSet::from([(made.workflow.clone(), made.digest.clone())]);
 

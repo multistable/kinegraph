@@ -9,6 +9,8 @@ extern crate runs as kinegraph_runs;
 #[cfg(test)]
 mod keeping;
 #[cfg(test)]
+mod limits;
+#[cfg(test)]
 mod next;
 #[cfg(test)]
 #[path = "../../../kept-runs/tests/kept-runs/keeping.rs"]

@@ -35,7 +35,7 @@ fn program() -> Program {
 /// Returns the line of what `describe` answers for `name`, or the line of its refusal, as it is printed.
 fn described(name: Option<&str>) -> (Value, u8) {
     match describe(&TREE, program(), name) {
-        Ok(found) => printed(&description_line(&TREE, &found).unwrap()),
+        Ok(found) => printed(&description_line(&TREE, name, &found).unwrap()),
         Err(misread) => printed(&misread.line().unwrap()),
     }
 }
@@ -161,7 +161,7 @@ fn describe_answers_the_program_and_each_leaf_by_its_path() {
     assert_eq!(program_line["args"], json!({}));
     assert_eq!(
         program_line["result"],
-        serde_json::to_value(Described::Program(program())).unwrap()
+        serde_json::to_value(Described::Program { program: program() }).unwrap()
     );
     let paths = [
         "serve",
@@ -184,7 +184,11 @@ fn describe_answers_the_program_and_each_leaf_by_its_path() {
     let leaf = TREE.leaf("runs start").unwrap().clone();
     assert_eq!(
         leaf_line["result"],
-        serde_json::to_value(Described::Leaf(leaf)).unwrap()
+        serde_json::to_value(Described::Leaf {
+            leaf: Box::new(leaf),
+            senses: None
+        })
+        .unwrap()
     );
     assert_eq!(commands(&leaf_line), ["kinegraph describe"]);
 }
