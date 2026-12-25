@@ -2,10 +2,12 @@
 # Monthly updates of every ecosystem the repository locks, and none of a
 # version younger than fourteen days: most malicious releases are pulled
 # within days. An ecosystem's patch updates come in one pull request and every
-# other update in one of its own, so that an update that breaks holds up no
-# other's merge. GitHub raises no further pull request for an entry while five
-# of that entry's are open. A change here, and each update that touches a file
-# with a code owner, waits for that owner.
+# other update in one of its own, so that a minor or major update that breaks
+# holds up no other's merge, and a patch update that breaks holds up its
+# group's alone. GitHub raises no further pull request for version updates
+# while five of them are open; security updates have a limit of their own. A
+# change here, and each update that touches a file with a code owner, waits
+# for that owner.
 # From https://github.com/multistable/munus at
 # 5ab447bd31afb14566779abdb615758c324d802e, by The munus Authors.
 version: 2
