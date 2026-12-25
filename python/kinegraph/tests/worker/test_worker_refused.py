@@ -26,7 +26,7 @@ from jobs import ENDING, FIRST_WAIT, NAMED, by_call, calls, job, jobs, served, t
 from pydantic import JsonValue
 from shop import EXAMPLES, ORDER, Order, Slip
 
-from kinegraph import Effect, Job, effect
+from kinegraph import Effect, Job, effect, serving
 
 # Each worker here beats and asks a refused call again at the tests' quick pace.
 pytestmark = pytest.mark.usefixtures("quick")
@@ -379,4 +379,49 @@ def test_a_beat_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_se
             f"the work of the attempt at {NAMED} is cancelled: its beat was refused for good, as "
             "`internal_error` of the class `generic`"
         )
+    ]
+
+
+@effect("shop.brief@1", examples=EXAMPLES)
+async def briefly(job: Job, config: Order) -> Slip:
+    """End a tenth of a second after the work starts."""
+    await asyncio.sleep(0.1)
+    return Slip(slip_id=job.key + config.order_id)
+
+
+def test_a_beat_refused_for_good_after_the_work_ended_settles_nothing_and_says_so(
+    desk: Desk, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A beat refused for good after the work ended, while it was asked, leaves nothing to cancel.
+
+    The attempt settles nothing, as for `stop`, and the worker says so once.
+
+    Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it
+    starts, beats every twentieth of a second and waits half a second after a refusal that asking
+    again may mend; its first beat gets no reply, so the work ends while the beat waits, and the
+    beat asked again is refused as `forbidden`; the next `take` is refused for good.
+
+    Expected behavior:
+    - the worker beats twice, settles nothing, and takes again;
+    - it says that it asks the beat again, and then that the attempt settles nothing since its
+      beat was refused for good, by its reason and its class.
+    """
+    monkeypatch.setattr(serving, "_FIRST_WAIT", 0.5)
+    monkeypatch.setattr(serving, "_LAST_WAIT", 0.5)
+    handed = jobs(job("k1", "shop.brief@1"))
+    desk.replies += by_call(take=[handed, ENDING], beat=[raw(b""), FORBIDDEN])
+
+    ended = served(desk, briefly)
+
+    assert ended.reason == "malformed"
+    assert [name for name, _ in calls(desk)] == ["take", "beat", "beat", "take"]
+    assert [record.getMessage() for record in caplog.records] == [
+        (
+            "`beat` is refused as `server_unreachable`: asking again after 0.5 seconds, and "
+            "again until it is answered"
+        ),
+        (
+            f"the attempt at {NAMED} settles nothing: its beat was refused for good, as "
+            "`forbidden` of the class `refused`"
+        ),
     ]

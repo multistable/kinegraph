@@ -3,16 +3,19 @@
 //!
 //! Each worker here ends where the test server refuses a `take` for good: what a `beat` or a `settle` meets ends its attempt alone.
 
+use std::future::pending;
 use std::time::Duration;
 
 use serde_json::json;
 
 use super::desk::{Desk, PROBLEM, Reply, answered, go_on, problem, raw, unavailable};
+use super::given::{ran, told};
 use super::{
     NAMED, by_call, calls, done, ending, gaps, job, jobs, kind, lines, order, plain, refusal,
     served, take, wait,
 };
 use super::{Order, Slip};
+use crate::worker::Pace;
 use crate::{Failed, Job, Worker};
 
 /// The most that a `take` asked at once may come after the one before it.
@@ -448,5 +451,64 @@ fn a_beat_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_settle()
         [format!(
             "the work of the attempt at {NAMED} is cancelled: its beat was refused for good, as `internal_error` of the class `generic`"
         )]
+    );
+}
+
+/// Ends a tenth of a second after it starts, and gives a slip of the job's key.
+async fn briefly(job: Job, config: Order) -> Result<Slip, Failed> {
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    Ok(Slip {
+        slip_id: format!("{}{}", job.key(), config.order_id),
+    })
+}
+
+/// A beat refused for good after the work ended, while it was asked, leaves nothing to drop: the attempt settles nothing, as for `stop`, and the worker says so once.
+///
+/// Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it starts, beats every twentieth of a second and waits half a second after a refusal that asking again may mend; its first beat gets no reply, so the work ends while the beat waits, and the beat asked again is refused as `forbidden`; the next `take` is refused for good.
+///
+/// Expected behavior:
+/// - the worker beats twice, settles nothing, and takes again;
+/// - it says that it asks the beat again, and then that the attempt settles nothing since its beat was refused for good, by its reason and its class.
+#[test]
+fn a_beat_refused_for_good_after_the_work_ended_settles_nothing_and_says_so() {
+    let desk = Desk::serving(None);
+    by_call(
+        &desk,
+        vec![
+            ("take", jobs(&[job("k1", "shop.brief@1", None, None, &[])])),
+            ("take", ending()),
+            ("beat", raw(b"")),
+            ("beat", forbidden()),
+        ],
+    );
+    let worker = Worker {
+        pace: Pace {
+            beat: Duration::from_millis(50),
+            first_wait: Duration::from_millis(500),
+            last_wait: Duration::from_millis(500),
+        },
+        ..Worker::default()
+            .carry(kind("shop.brief@1", briefly))
+            .server(&desk.address)
+            .space("shop")
+    };
+    lines();
+
+    let ended = refusal(ran(worker.serve(&told(&[]), pending::<()>())));
+
+    assert_eq!(ended.reason(), "malformed");
+    let names = calls(&desk)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["take", "beat", "beat", "take"]);
+    assert_eq!(
+        lines(),
+        [
+            "`beat` is refused as `server_unreachable`: asking again after 0.5 seconds, and again until it is answered".to_owned(),
+            format!(
+                "the attempt at {NAMED} settles nothing: its beat was refused for good, as `forbidden` of the class `refused`"
+            ),
+        ]
     );
 }
