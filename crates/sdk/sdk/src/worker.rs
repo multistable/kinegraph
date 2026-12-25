@@ -6,7 +6,9 @@
 //! Laws:
 //! - a job is asked for only where a slot is free, and a slot counts until its attempt is over: its settlement answered, or its work dropped where it settles nothing;
 //! - the work of an attempt whose beat is answered `stop`, `unknown` or a verdict that this build does not know, or whose deadline passes, is dropped, and the attempt settles nothing (worker §3, §4); a settlement answered with a verdict that this build does not know does nothing more for the attempt, as `accepted` does (worker §3);
-//! - a call that is refused as `transient` or `unauthenticated`, or that no reply came to, is asked again, after the refusal's wait or else a wait that doubles from 1 second to 30; any other refusal ends the worker with it, and so does a job not in form, or a reply to `settle` whose verdict is known and that is not in that verdict's form, or a reply to either whose `verdict` is no text, each as a reply not read, and a `take` reply that holds a job that this build cannot read, which is that refusal already: the worker stops taking, drops the work of every attempt that it holds, and settles nothing;
+//! - a call that is refused as `transient` or `unauthenticated`, or that no reply came to, is asked again, after the refusal's wait or else a wait that doubles from 1 second to 30;
+//! - a `beat` or a `settle` that is refused otherwise, or whose reply is not read, as one to `settle` whose verdict is known and that is not in that verdict's form, or one to either whose `verdict` is no text, ends its attempt alone, as a verdict that this build does not know does (worker §3): the work of an attempt whose beat meets it is dropped and the attempt settles nothing, nothing more is done for one whose settlement meets it, and the worker says so once and goes on;
+//! - a `take` that is refused otherwise ends the worker with its refusal, and so does a job not in form, as a reply not read, and a `take` reply that holds a job that this build cannot read, which is that refusal already: the worker stops taking, drops the work of every attempt that it holds, and settles nothing;
 //! - each attempt finds its secrets under the folder that `KINEGRAPH_SECRETS` named at the start, a relative path from the folder that the program ran in then, and each of their values, where it stands as it was given, is withheld from what it settles (worker §2);
 //! - a `take` that holds and is refused as `unavailable` is asked once more at once, holding nothing open, and holds again once the refusal's wait has passed (worker §5); that one refused as `unavailable` too is asked again as any refusal that may mend is, and across it the worker says once that it waits and once that the call is answered again;
 //! - a line that the worker says of an attempt names it by its run, its node and its tag's SHA-256, and nothing else of the job, and says a violation without its place (security §4); the lines go to the `log` facade, as warnings, so that a program that installs no logger writes none;
@@ -209,13 +211,13 @@ impl Worker {
         Box::pin(self.serve(&std::env::vars_os().collect(), stop)).await
     }
 
-    /// Is a worker until `stop` resolves, or until a call is refused in a way that asking again does not mend (worker §1 to §5).
+    /// Is a worker until `stop` resolves, or until a `take` is refused in a way that asking again does not mend (worker §1 to §5).
     ///
     /// `variables` are the program's environment, as `std::env::vars_os` gives it, which the worker is told by as [`Server::told`] says, and which name the folder of secrets in `KINEGRAPH_SECRETS`: none where it is unset or empty, and a relative path from the folder that the program runs in when the worker starts. Of the process it reads no argument and no signal, and of its environment only the two variables of certificates, where `variables` holds neither and the server is reached by `https://`, as [`Server::told`] says; and the folder that the program runs in, once, as it starts, for a `KINEGRAPH_SECRETS` that is relative. Each attempt runs on a task of its own, so the runtime is the program's.
     ///
     /// # Errors
     ///
-    /// [`NotRun::NotCarried`] where a kind is not an effect or two are of one kind and version; [`NotRun::NotStarted`] where it carries no kind, or `max_jobs` is not from 1 to 100, each as `invalid_argument`, where what the worker is told would refuse a leaf of the command line, and where `KINEGRAPH_SECRETS` is relative and the folder that the program runs in cannot be read, as `invalid_variable`; [`NotRun::NotServed`] where the server refused a call in a way that asking again does not mend, or handed out a job not in form, which is refused as a reply that is not read.
+    /// [`NotRun::NotCarried`] where a kind is not an effect or two are of one kind and version; [`NotRun::NotStarted`] where it carries no kind, or `max_jobs` is not from 1 to 100, each as `invalid_argument`, where what the worker is told would refuse a leaf of the command line, and where `KINEGRAPH_SECRETS` is relative and the folder that the program runs in cannot be read, as `invalid_variable`; [`NotRun::NotServed`] where the server refused a `take` in a way that asking again does not mend, or handed out a job not in form, which is refused as a reply that is not read.
     pub async fn serve<S>(
         &self,
         variables: &HashMap<OsString, OsString>,
@@ -345,7 +347,7 @@ pub enum NotRun {
     NotCarried(NotCarried),
     /// It did not start, as what it is told would refuse a leaf of the command line, by the command line's reason.
     NotStarted(NotStarted),
-    /// The server refused a call in a way that asking again does not mend, as a leaf says the refusal (command line §5); a job not in form, or a `take` reply that holds a job that this build cannot read, is a reply not read.
+    /// The server refused a `take` in a way that asking again does not mend, as a leaf says the refusal (command line §5); a job not in form, or a `take` reply that holds a job that this build cannot read, is a reply not read. What a `beat` or a `settle` meets ends its attempt alone.
     NotServed(Refused),
     /// The lock file's line was not written to standard output, with io's words. Only [`Worker::run`] gives it, asked for its manifests; [`Worker::serve`] never does.
     NotWritten(io::Error),

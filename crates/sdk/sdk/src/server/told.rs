@@ -18,9 +18,6 @@ pub(crate) const ADDRESS: &str = "`http://` or `https://`, a host, and a port wh
 /// How a space's name is written, said in each refusal of one.
 pub(crate) const SPACE: &str = "a space's name, of text that UTF-8 writes";
 
-/// The longest credential that a server reads, in bytes (principals §2).
-const CREDENTIAL_BYTES: usize = 8 * 1024;
-
 /// A server's address, judged: as it is written, and where a connection goes.
 #[derive(Clone, Debug)]
 pub(crate) struct Address {
@@ -169,7 +166,7 @@ fn judged(read: Read<'_>) -> Result<String, Unusable> {
     if matches!(read, Read::Replaced(_)) {
         return Err(Unusable::NotUtf8);
     }
-    if credential.len() > CREDENTIAL_BYTES {
+    if credential.len() > access::LONGEST_CREDENTIAL {
         return Err(Unusable::TooLong);
     }
     if credential.chars().any(spacious) {

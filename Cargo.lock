@@ -608,15 +608,24 @@ dependencies = [
  "jsonschema",
  "kinegraph-access",
  "kinegraph-at-once",
+ "kinegraph-check",
  "kinegraph-cli-runtime",
+ "kinegraph-deployments",
  "kinegraph-graphs",
  "kinegraph-kept-deployments",
+ "kinegraph-kept-runs",
  "kinegraph-listen",
  "kinegraph-output",
  "kinegraph-principals",
  "kinegraph-releases-sqlite",
  "kinegraph-requests",
+ "kinegraph-runner",
+ "kinegraph-runner-local",
+ "kinegraph-runs",
+ "kinegraph-runs-clock",
+ "kinegraph-runs-sqlite",
  "kinegraph-settings",
+ "kinegraph-starting",
  "kinegraph-store",
  "kinegraph-ui-files",
  "serde_json",
@@ -972,7 +981,9 @@ dependencies = [
  "kinegraph-output",
  "kinegraph-pointer",
  "kinegraph-principals",
+ "kinegraph-validator",
  "kinegraph-whoami",
+ "log",
  "serde",
  "serde_json",
  "sha2",
@@ -994,7 +1005,6 @@ dependencies = [
  "kinegraph-kept-deployments",
  "kinegraph-kept-runs",
  "kinegraph-listen",
- "kinegraph-machine",
  "kinegraph-output",
  "kinegraph-pointer",
  "kinegraph-principals",
@@ -1005,7 +1015,6 @@ dependencies = [
  "kinegraph-starting",
  "kinegraph-validator",
  "log",
- "serde",
  "serde_json",
  "tokio",
 ]
@@ -1072,6 +1081,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-runs-clock"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-runner",
+ "kinegraph-runs",
+ "tokio",
+]
+
+[[package]]
 name = "kinegraph-runs-sqlite"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -1094,6 +1112,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "jsonschema",
+ "kinegraph-access",
  "kinegraph-check",
  "kinegraph-graphs",
  "kinegraph-json-strategies",
@@ -1187,6 +1206,36 @@ dependencies = [
  "kinegraph-at-once",
  "kinegraph-deployed-spaces",
  "kinegraph-principals",
+]
+
+[[package]]
+name = "kinegraph-worker-calls"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "http-body-util",
+ "hyper",
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-deploying",
+ "kinegraph-graphs",
+ "kinegraph-listen",
+ "kinegraph-machine",
+ "kinegraph-output",
+ "kinegraph-principals",
+ "kinegraph-releases",
+ "kinegraph-releases-sqlite",
+ "kinegraph-requests",
+ "kinegraph-runner",
+ "kinegraph-runner-local",
+ "kinegraph-runs",
+ "kinegraph-runs-sqlite",
+ "kinegraph-sqlite",
+ "kinegraph-starting",
+ "kinegraph-validator",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
 ]
 
 [[package]]

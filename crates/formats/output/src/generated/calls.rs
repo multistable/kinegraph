@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The schemas of runs' calls `start` and `read`, as their files state them, opened as [`generated`](crate::generated) writes them, so that whatever holds a call's body to its schema holds it to exactly what its file states.
+//! The schemas of runs' calls `start` and `read`, and of the worker's three calls, as their files state them, opened as [`generated`](crate::generated) writes them, so that whatever holds a call's body to its schema holds it to exactly what its file states.
 
 use serde_json::Value;
 
@@ -36,6 +36,22 @@ pub fn start_schema() -> Value {
 #[must_use]
 pub fn read_schema() -> Value {
     published("contracts/schemas/read.v1.json")
+}
+
+/// Returns the schema of the worker's three calls, `take`, `beat` and `settle` (API §7.1, worker §3), as JSON: the one from which `contracts/schemas/worker.v1.json` is written, opened, each body under `$defs` by its call's name as its type gives it, `Take`, `Beat` and `Settle`, and each reply as a worker reads it, so that whatever holds a body to its schema holds it to exactly what the file states.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_output::worker_schema;
+///
+/// let schema = worker_schema();
+/// assert_eq!(schema["$defs"]["Beat"]["additionalProperties"], false);
+/// assert_eq!(schema["$defs"]["Take"]["properties"]["max_jobs"]["maximum"], 100);
+/// ```
+#[must_use]
+pub fn worker_schema() -> Value {
+    published("contracts/schemas/worker.v1.json")
 }
 
 /// Returns the schema of the reply whose file is `path`, opened as [`generated`](crate::generated) writes it, as JSON; null where no reply's file is `path`, which each caller here names.

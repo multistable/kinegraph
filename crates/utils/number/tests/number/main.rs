@@ -5,7 +5,7 @@
 
 mod reading;
 
-use kinegraph_number::{MOST_WHOLE, exact_whole, json};
+use kinegraph_number::{EXACT_UP_TO, exact_whole, json};
 
 /// Returns how `double` is written as a JSON number, none where it is none.
 fn written(double: f64) -> Option<String> {
@@ -21,13 +21,13 @@ fn written(double: f64) -> Option<String> {
 /// - each is the whole number of its value, `-0` as `0`, and is written with no fraction.
 #[test]
 fn a_double_with_no_fraction_within_2_53_is_a_whole_number() {
-    let most = 9_007_199_254_740_992_i64;
+    let exact = 9_007_199_254_740_992_i64;
     for (double, expected) in [
         (0.0, 0),
         (-0.0, 0),
         (100.0, 100),
-        (MOST_WHOLE, most),
-        (-MOST_WHOLE, -most),
+        (EXACT_UP_TO, exact),
+        (-EXACT_UP_TO, -exact),
     ] {
         assert_eq!(exact_whole(double), Some(expected), "{double}");
         assert_eq!(written(double), Some(expected.to_string()), "{double}");
@@ -47,8 +47,8 @@ fn a_double_with_a_fraction_or_past_2_53_is_the_double_itself() {
     for (double, expected) in [
         (0.5, "0.5"),
         (-2.5, "-2.5"),
-        (MOST_WHOLE + 2.0, "9007199254740994.0"),
-        (-(MOST_WHOLE + 2.0), "-9007199254740994.0"),
+        (EXACT_UP_TO + 2.0, "9007199254740994.0"),
+        (-(EXACT_UP_TO + 2.0), "-9007199254740994.0"),
         (f64::MAX, "1.7976931348623157e+308"),
     ] {
         assert_eq!(exact_whole(double), None, "{double}");

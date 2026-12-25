@@ -6,13 +6,10 @@ one attempt makes its body, outside a worker, is in `test_handlers_attempt.py` a
 `test_manifested_violated.py`.
 """
 
-import asyncio
-import time
-
 import pytest
 from desk import ACCEPTED, GO_ON, Desk, raw
-from jobs import ENDING, by_call, calls, job, jobs, take
-from shop import EXAMPLES, ORDER, Closed, Order, Slip, Window, same
+from jobs import ENDING, PACED_WAIT, by_call, calls, job, jobs, take
+from shop import ENDED, EXAMPLES, ORDER, Closed, Order, Slip, Window, briefly, same
 
 from kinegraph import Job, NotServed, Worker, effect, serving
 
@@ -24,10 +21,8 @@ async def closes(_job: Job, config: Order) -> Slip:
     raise Closed(closed, retryable=True, details=Window(opensAt="09:00"), retry_after_seconds=60.5)
 
 
-@pytest.fixture(autouse=True)
-def started(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Starts each worker's program with no argument."""
-    monkeypatch.setattr("sys.argv", ["worker"])
+# Each worker here beats at the tests' quick pace.
+pytestmark = pytest.mark.usefixtures("quick")
 
 
 def test_a_raised_stated_failure_is_settled_as_its_kind_states_it(desk: Desk) -> None:
@@ -97,38 +92,23 @@ def test_a_configuration_that_its_model_refuses_is_settled_as_violated(desk: Des
     assert same(calls(desk), [take(), settled, take()])
 
 
-# When the work of `shop.brief@1` ended.
-ENDED: list[float] = []
-
-# The seconds that the test below waits after a refusal: five times as long as the work.
-WAIT = 0.5
-
-
-@effect("shop.brief@1", examples=EXAMPLES)
-async def briefly(job: Job, config: Order) -> Slip:
-    """End a tenth of a second after starting, and record when."""
-    await asyncio.sleep(0.1)
-    ENDED.append(time.monotonic())
-    return Slip(slip_id=job.key + config.order_id)
-
-
 def test_an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again(
     desk: Desk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An attempt's work runs on while its beat waits to be asked again, and its settlement follows.
 
-    Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it
-    starts, beats every twentieth of a second and waits half a second after a refusal; its first
-    beat gets no reply, the second is answered `go_on`, and the settlement `accepted`; the next
-    `take` is refused for good.
+    Scenario: a worker that carries `shop.brief@1`, whose work ends three tenths of a second after
+    it starts, beats every twentieth of a second and waits half a second after a refusal; its
+    first beat gets no reply, the second is answered `go_on`, and the settlement `accepted`; the
+    next `take` is refused for good.
 
     Expected behavior:
-    - the work ends while the beat waits, within the first half of its wait, which a work held
-      while the beat waits does not;
+    - the work ends while the beat waits, before the beat is asked again, which a work held while
+      the beat waits does not;
     - the worker beats twice, then settles what the work gave, and takes again.
     """
-    monkeypatch.setattr(serving, "_BEAT_SECONDS", 0.05)
-    monkeypatch.setattr(serving, "_FIRST_WAIT", WAIT)
+    monkeypatch.setattr(serving, "_FIRST_WAIT", PACED_WAIT)
+    monkeypatch.setattr(serving, "_LAST_WAIT", PACED_WAIT)
     ENDED.clear()
     handed = jobs(job("k1", "shop.brief@1"))
     desk.replies += by_call(take=[handed, ENDING], beat=[raw(b""), GO_ON], settle=[ACCEPTED])
@@ -138,6 +118,6 @@ def test_an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again(
 
     asked = calls(desk)
     assert [name for name, _ in asked] == ["take", "beat", "beat", "settle", "take"]
-    ended = ENDED[0] - desk.asked[1].at
-    assert ended < WAIT / 2, f"the work ended {ended} s after the refused beat, not while it waited"
+    late = ENDED[0] - desk.asked[2].at
+    assert late < 0, f"the work ended {late} s after the beat was asked again, not while it waited"
     assert asked[3][1] == {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}

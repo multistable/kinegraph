@@ -220,7 +220,7 @@ def test_a_worker_that_a_leaf_would_refuse_does_not_start(
     ("credential", "said"),
     [
         pytest.param(" \n", "it is empty", id="empty"),
-        pytest.param("s3cr3t" * 1366, "it is longer than 8 KiB", id="long"),
+        pytest.param("s3cr3t" * 1365 + "s3c", "it is longer than 8 KiB", id="long"),
         pytest.param("s3cr3t s3cr3t", "it holds white space inside", id="white-space"),
         pytest.param("s3cr3t\x7f", "it holds a control character", id="control"),
     ],
@@ -230,7 +230,9 @@ def test_what_is_no_credential_does_not_start_a_worker(
 ) -> None:
     """A credential is not empty, 8 KiB at most, and holds no white space inside and no control.
 
-    Scenario: each credential that is none is given by its variable, and then in a file.
+    Scenario: each credential that is none is given by its variable, and then in a file: an empty
+    one, one of 8,193 bytes, which is one byte past 8 KiB, one with white space inside, and one
+    with a control character.
 
     Expected behavior:
     - each start is refused as `credential_unusable`, whose details say where it was read, and

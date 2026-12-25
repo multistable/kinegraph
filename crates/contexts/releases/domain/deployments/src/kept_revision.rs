@@ -76,7 +76,7 @@ pub enum Unchecked {
 }
 
 impl Kept {
-    /// Returns the revision that it is, checked by this build's check: read by [`Kept::revision`], the one way in which kept texts are read, and its document checked beside the manifests that it was kept with, of which one that the check refuses now is left out of the lock file, so the document is refused at the node that names its kind. Every kept revision that is checked is checked so: one that a deployment states by its digest, and one that a start reads.
+    /// Returns the revision that it is, checked by this build's check: read by [`Kept::revision`], the one way in which kept texts are read, and its document checked beside the manifests that it was kept with, of which one that the check refuses now is left out of the lock file, so the document is refused at the node that names its kind. Every kept revision that is checked is checked so: one that a deployment states by its digest, and one that a start or a run's step reads.
     ///
     /// # Errors
     ///

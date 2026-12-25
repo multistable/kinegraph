@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An instant, read from the one form that it writes, and refused where a text is not written so or names no instant; and an instant that the engine did not write, read from its three forms and written in the engine's one.
+//! An instant, made from the system's time, read from the one form that it writes, and refused where a text is not written so or names no instant; and an instant that the engine did not write, read from its three forms and written in the engine's one.
 
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use kinegraph_runs::{GivenInstant, Instant, NotAnInstant, duration_of};
 use serde_json::json;
@@ -10,6 +10,38 @@ use crate::instant_texts::{
     ADMITTED, GIVEN, GIVEN_REFUSED_FOR_CALENDAR, GIVEN_REFUSED_FOR_FORM, REFUSED_FOR_CALENDAR,
     REFUSED_FOR_FORM,
 };
+
+/// An instant made from the system's time names that time to the nanosecond, and the first or the last instant that the form writes where the time is past either.
+///
+/// Scenario: an instant is made from the system's time at the Unix epoch, 1,797,931,800.25 seconds after it, 1.000000001 seconds before it, and 2^40 seconds before and after it, which are past the year 0 and the year 9999.
+///
+/// Expected behavior:
+/// - they write `1970-01-01T00:00:00Z`, `2026-12-22T09:30:00.25Z` and `1969-12-31T23:59:58.999999999Z`;
+/// - the two past the form write `0000-01-01T00:00:00Z` and `9999-12-31T23:59:59.999999999Z`.
+#[test]
+fn an_instant_made_from_the_system_s_time_names_it_to_the_nanosecond() {
+    let far = Duration::from_secs(1 << 40);
+    let times = [
+        UNIX_EPOCH,
+        UNIX_EPOCH + Duration::from_millis(1_797_931_800_250),
+        UNIX_EPOCH - Duration::new(1, 1),
+        UNIX_EPOCH.checked_sub(far).unwrap(),
+        UNIX_EPOCH.checked_add(far).unwrap(),
+    ];
+
+    let written = times.map(|time| Instant::of(time).to_string());
+
+    assert_eq!(
+        written,
+        [
+            "1970-01-01T00:00:00Z",
+            "2026-12-22T09:30:00.25Z",
+            "1969-12-31T23:59:58.999999999Z",
+            "0000-01-01T00:00:00Z",
+            "9999-12-31T23:59:59.999999999Z",
+        ]
+    );
+}
 
 /// An instant that is read writes the text that it was read from, as text and as JSON.
 ///

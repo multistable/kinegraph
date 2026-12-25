@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The store that a server serves as it starts, by the table of versions §3, row by row, in each mode, over a build of two moves or fewer.
+//! The store that a server serves as it starts, by the table of versions §3, row by row, in each mode, over a build of two moves or fewer; and a further connection to it, which reaches the same database, in a file or in memory.
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use kinegraph_store::{Opened, StoreRefusal, migrate, served};
 use output::StoreRefused;
 use settings::{Mode, Store};
-use sqlite::{forward, make, open, version};
+use sqlite::{Connection, forward, make, open, version};
 
 use crate::journals::{hot, journaled, listing, tables};
 use crate::shared::{PATIENT, folder};
@@ -154,6 +155,104 @@ fn a_store_in_memory_is_made_anew_and_moved_by_every_move() {
 
     assert_eq!((opened.found, opened.left), (None, 2));
     assert_eq!(tables(&opened.connection).len(), 2);
+}
+
+/// Returns the numbers that the table `first` of the store that `connection` reaches holds, in their order.
+fn firsts(connection: &Connection) -> Vec<i64> {
+    let mut read = connection
+        .prepare("SELECT x FROM first ORDER BY x")
+        .unwrap();
+    (read.query_map([], |row| row.get(0)).unwrap())
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// The busy time with which these tests serve a store, which no other test gives.
+const BUSY: Duration = Duration::from_millis(1_234);
+
+/// Returns the settings that `connection` holds, as SQLite reads them back: its busy time in milliseconds, its journal, its `synchronous` and whether it holds its foreign keys.
+fn settings_of(connection: &Connection) -> (i64, String, i64, i64) {
+    let read = |name: &str| format!("PRAGMA {name}");
+    let number =
+        |name: &str| -> i64 { (connection.query_row(&read(name), [], |row| row.get(0))).unwrap() };
+    let journal: String =
+        (connection.query_row(&read("journal_mode"), [], |row| row.get(0))).unwrap();
+    (
+        number("busy_timeout"),
+        journal,
+        number("synchronous"),
+        number("foreign_keys"),
+    )
+}
+
+/// A further connection to a store in memory reaches the one database that the first reaches, each reading what the other wrote, and waits for a lock the busy time that the store was served with.
+///
+/// Scenario: a build of the two moves serves, in development, a `memory` store with a busy time of 1,234 ms, and a further connection is opened to it; the first writes 1 in the table `first`, and the further one writes 2.
+///
+/// Expected behavior:
+/// - the further connection reaches the two tables, and reads its busy time back as 1,234 ms;
+/// - each reads 1 and 2 in `first`.
+#[test]
+fn a_further_connection_to_a_store_in_memory_reaches_the_same_database() {
+    let opened = served(&Store::Memory, &MOVES, Mode::Development, BUSY).unwrap();
+    let further = opened.further().unwrap();
+    opened
+        .connection
+        .execute("INSERT INTO first VALUES (1)", [])
+        .unwrap();
+    further.execute("INSERT INTO first VALUES (2)", []).unwrap();
+
+    assert_eq!(tables(&further).len(), 2);
+    assert_eq!(settings_of(&further).0, 1_234);
+    assert_eq!(firsts(&opened.connection), [1, 2]);
+    assert_eq!(firsts(&further), [1, 2]);
+}
+
+/// Two stores in memory of one process are two databases, as two servers' or two tests' are.
+///
+/// Scenario: a build of the two moves serves, in development, two `memory` stores; the first is written 1 in its table `first`.
+///
+/// Expected behavior:
+/// - the second's `first`, and a further connection's to it, hold nothing.
+#[test]
+fn two_stores_in_memory_are_two_databases() {
+    let one = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+    let other = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+    one.connection
+        .execute("INSERT INTO first VALUES (1)", [])
+        .unwrap();
+
+    assert_eq!(firsts(&other.connection), Vec::<i64>::new());
+    assert_eq!(firsts(&other.further().unwrap()), Vec::<i64>::new());
+}
+
+/// A further connection to a `sqlite` store reads what the first wrote, in either mode, and holds the first's settings and the busy time that the store was served with.
+///
+/// Scenario: a store made and moved by the two moves is served in each mode with a busy time of 1,234 ms, and a further connection is opened to it; the first writes 1 in the table `first`.
+///
+/// Expected behavior:
+/// - the further connection reads 1 in `first`;
+/// - it reads back a busy time of 1,234 ms, and the journal, `synchronous` and foreign keys that the first reads back.
+#[test]
+fn a_further_connection_to_a_file_s_store_reads_what_the_first_wrote() {
+    for mode in MODES {
+        let (path, store) = store(&format!("further-{mode:?}"));
+        moved(&path, 2);
+        let opened = served(&store, &MOVES, mode, BUSY).unwrap();
+        let further = opened.further().unwrap();
+        opened
+            .connection
+            .execute("INSERT INTO first VALUES (1)", [])
+            .unwrap();
+
+        assert_eq!(firsts(&further), [1], "{mode:?}");
+        assert_eq!(settings_of(&further).0, 1_234, "{mode:?}");
+        assert_eq!(
+            settings_of(&further),
+            settings_of(&opened.connection),
+            "{mode:?}"
+        );
+    }
 }
 
 /// A store whose connection does not keep a setting that it is given is not admitted, with that setting.

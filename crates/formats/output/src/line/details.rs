@@ -324,7 +324,7 @@ impl UnchangedRetry {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ReplyUnread {
     /// The reply's status.
-    pub status: u16,
+    pub status: u32,
 }
 
 /// The details of `document_refused`.

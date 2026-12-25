@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The bounds of an expression, of a predicate and of a pattern, as bounds §2 states each: one home, which the schemas and the check read.
 //!
-//! Beside them, the most characters of a node's label, the bounds of a held firing's window, `hold_seconds`, and the window where it is left out, and what a retry's other fields and `timeout_seconds` take where they are left out, as document §2 states each: the schema of a node reads the label's bound, and the schema of a `retry`, a node's or a manifest's, reads the window's. What follows the last failed attempt where `exhausted` is left out stands on its type, [`Exhausted::LEFT_OUT`](crate::Exhausted::LEFT_OUT).
+//! Beside them, the most characters of a node's label, the bounds of a held firing's window, `hold_seconds`, and the window where it is left out, the least of a retry's `first_seconds` and of its `factor`, and what a retry's other fields and `timeout_seconds` take where they are left out, as document §2 states each: the schema of a node reads the label's bound, and the schema of a `retry`, a node's or a manifest's, reads the window's and the two leasts. What follows the last failed attempt where `exhausted` is left out stands on its type, [`Exhausted::LEFT_OUT`](crate::Exhausted::LEFT_OUT).
 //!
 //! And the bounds of a wait's `duration_seconds`, as kinds §4 states them. No schema reads them: the check reads a wait's configuration.
 
@@ -28,6 +28,12 @@ pub const LEAST_HOLD_SECONDS: u32 = 60;
 
 /// The most seconds that a held firing's window may be, which is 30 days: `hold_seconds` is "an integer of seconds from 60 to 2,592,000" (document §2).
 pub const MOST_HOLD_SECONDS: u32 = 2_592_000;
+
+/// The fewest seconds of the wait before the second attempt: `first_seconds` is "a number of seconds of 0 or more" (document §2).
+pub const LEAST_FIRST_SECONDS: f64 = 0.0;
+
+/// The least that each later wait may be multiplied by: `factor` is "a number of 1 or more" (document §2).
+pub const LEAST_FACTOR: f64 = 1.0;
 
 /// The seconds of a held firing's window where both the node and its kind's manifest leave `hold_seconds` out, which is three days: "259,200" (document §2).
 pub const HOLD_SECONDS_LEFT_OUT: u32 = 259_200;

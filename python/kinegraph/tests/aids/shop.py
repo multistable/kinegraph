@@ -4,7 +4,9 @@
 Each name that a test file reads here stands in two test files or more, and is written once.
 """
 
+import asyncio
 import json
+import time
 from datetime import datetime
 from typing import Annotated
 
@@ -66,6 +68,17 @@ async def plain(job: Job, config: Order) -> Slip:
 
 # The kind of the plain handler that the workers carry.
 ORDER = effect("shop.order@1", examples=EXAMPLES)(plain)
+
+# When the work of `shop.brief@1` ended.
+ENDED: list[float] = []
+
+
+@effect("shop.brief@1", examples=EXAMPLES)
+async def briefly(job: Job, config: Order) -> Slip:
+    """End three tenths of a second after starting, and record when, in `ENDED`."""
+    await asyncio.sleep(0.3)
+    ENDED.append(time.monotonic())
+    return Slip(slip_id=job.key + config.order_id)
 
 
 # What `shop.refund@1` gives, which the tests' other kinds give too, on purpose: a kind whose
