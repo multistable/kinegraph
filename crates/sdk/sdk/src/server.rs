@@ -236,11 +236,11 @@ impl Server {
         self.read(&replied)
     }
 
-    /// Returns the call's reply that a reply holds, or the refusal that it says.
+    /// Returns the call's reply that a reply holds, or the refusal that it says, each read as deep as anything that is read may nest (bounds §1), by `runs::read_json`.
     fn read<R: DeserializeOwned>(&self, replied: &Replied) -> Result<Answered<R>, Refused> {
         let status = replied.status.as_u16();
         if replied.status == StatusCode::OK {
-            return serde_json::from_slice(&replied.body)
+            return runs::read_json(&replied.body)
                 .map(|reply| Answered { reply })
                 .map_err(|_| Refused::unread(Some(status)));
         }
@@ -251,7 +251,7 @@ impl Server {
             .map(str::trim)
             .filter(|value| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
             .and_then(|value| value.parse().ok());
-        match serde_json::from_slice::<ProblemRead>(&replied.body) {
+        match runs::read_json::<ProblemRead>(&replied.body) {
             Ok(problem) => Err(Refused::new(
                 problem.class(),
                 problem.reason_name(),
