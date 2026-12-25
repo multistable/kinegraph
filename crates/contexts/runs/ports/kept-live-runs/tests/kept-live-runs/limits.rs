@@ -183,7 +183,7 @@ fn a_beat_before_the_latest_leaves_the_90_seconds_and_a_wait_as_they_are() {
 /// - beaten up to 220 seconds in, in either order, it passes its deadline first, 300 seconds in, since its latest beat's 90 seconds, 310 seconds in, are past it;
 /// - beaten up to 140 seconds in, in either order, it is lost 230 seconds in, 90 seconds after its latest beat.
 #[test]
-fn beats_taken_in_either_order_keep_one_limit() {
+fn beats_kept_in_either_order_keep_one_limit() {
     let worker = worker();
     let long = FirstLimit::handed_out(Some(&worker), handed_out_at(), timeout(300));
     let beaten = |order: &[u64]| {
