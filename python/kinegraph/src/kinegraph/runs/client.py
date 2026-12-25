@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A client of the runs of one space: it starts a run by name, reads its record, and waits on it.
+
+A client is told its server, its space and its credential as a worker is (`kinegraph.server`), and
+holds the credential's source, never the credential: it reads it for each call. Each call is
+asynchronous, and a caller that wants it to end sooner cancels it, as any `await` is cancelled.
+
+Laws:
+- a refused call raises the exception of its reason, or of its class where the client knows none
+  (`kinegraph.server.refusals`), and a reply is read past what its model does not know (API §9);
+- a call is asked again with the bytes of its first try (API §8): a `read`, and each read of a
+  `wait`, after no reply or a problem of the class `transient`; a `start` so only where it
+  carries a key, since a start sent again with its key gets the same run (starts §3), and one
+  with none would make another; and any call once after a problem of the class
+  `unauthenticated`, with the credential read again, as the credential is judged before anything
+  of the call is done (API §3);
+- a call is asked again only while a try asked after its wait would start before `ASKING_SECONDS`
+  have passed since its first, waiting as `kinegraph.server.waited` says, and then the refusal
+  that it last met is raised; in a `wait`, they count for each read from that read's first try;
+- `wait` is made of held reads (API §6): once a whole read, then each read the update after the
+  number held, held for as long as `read` takes, until a reply shows that the run has ended, by
+  its `ended_at` (record §2, §3), whatever its status; then the record is read whole once more,
+  and given.
+"""
+
+import asyncio
+import os
+from typing import TypeVar
+
+from pydantic import JsonValue
+
+from kinegraph.describe import Context
+from kinegraph.model import Model
+from kinegraph.problem import Class
+from kinegraph.runs.read import Read, Record
+from kinegraph.runs.start import Start, Started
+from kinegraph.server import Answered, Server, asking, waited, written
+from kinegraph.server.refusals import raised
+
+ReplyT = TypeVar("ReplyT", bound=Model)
+
+# How long each read of a `wait` asks the server to hold it, in seconds: the most that `Read` takes
+# (API §6), which the schema of `read` states.
+_HOLD_SECONDS = 60
+
+
+class Runs:
+    """A client of the runs of one space, at the server that it is told of."""
+
+    def __init__(self, told: Server) -> None:
+        """Makes the client of the server and the space given."""
+        self._told = told
+
+    @classmethod
+    def told(cls, server: str | None = None, space: str | None = None) -> "Runs":
+        """Returns the client that the code and the variables tell of, as a worker is told.
+
+        `server` and `space` win over `KINEGRAPH_SERVER` and `KINEGRAPH_SPACE`; the credential is
+        `KINEGRAPH_CREDENTIAL`'s, or the file's that `KINEGRAPH_CREDENTIAL_FILE` names, or none.
+
+        Raises:
+            NotStarted: Where what it is told would refuse a leaf of the command line.
+
+        """
+        return cls(Server.told(server, space, os.environ, "client"))
+
+    async def start(
+        self,
+        workflow: str,
+        *,
+        event: dict[str, JsonValue] | None = None,
+        key: str | None = None,
+        labels: dict[str, str] | None = None,
+        trigger: str | None = None,
+    ) -> Started:
+        """Starts a run of the workflow by name, and returns whether it made one, and its id.
+
+        A start sent again with its key answers `duplicate`, with the run that its key names
+        (starts §3).
+
+        Raises:
+            Refusal: The exception of what the start met, as the laws of the module say.
+
+        """
+        body = Start(workflow=workflow, event=event, key=key, labels=labels, trigger=trigger)
+        return await self._called("start", written(body), Started, again=key is not None)
+
+    async def read(self, run: str, *, after: int | None = None, wait_seconds: int = 0) -> Record:
+        """Returns the record of a run, or, after a number, the update after it (record §7).
+
+        `wait_seconds`, from 0 to 60, is how long the server holds the read until the record's
+        number is greater than `after`, and is given only with it (API §6).
+
+        Raises:
+            Refusal: The exception of what the read met, as the laws of the module say.
+
+        """
+        body = Read(run=run, after=after, wait_seconds=wait_seconds or None)
+        content = written(body)
+        return await self._called("read", content, Record, again=True, hold=wait_seconds)
+
+    async def wait(self, run: str) -> Record:
+        """Returns the record of a run as read after the run ended, whole.
+
+        It follows the run by held reads until a reply shows its `ended_at`, and then reads the
+        record whole once more.
+
+        Raises:
+            Refusal: The exception of what a read met, as the laws of the module say.
+
+        """
+        record = await self.read(run)
+        while not _ended(record):
+            record = await self.read(run, after=record.number, wait_seconds=_HOLD_SECONDS)
+        return await self.read(run)
+
+    async def _called(
+        self,
+        name: str,
+        content: bytes,
+        reply: type[ReplyT],
+        *,
+        again: bool,
+        hold: int = 0,
+    ) -> ReplyT:
+        """Returns the reply to a call, asked again with the same bytes where the laws say.
+
+        Raises:
+            Refusal: The exception of the refusal that the call last met.
+
+        """
+        loop = asyncio.get_running_loop()
+        first = loop.time()
+        refusals = 0
+        read_again = True
+        while True:
+            outcome = await self._told.call(Context.runs, name, content, reply, wait_seconds=hold)
+            if isinstance(outcome, Answered):
+                return outcome.reply
+            if outcome.code is Class.unauthenticated and read_again:
+                read_again = False
+                continue
+            wait = waited(outcome, refusals)
+            asked_again = again and outcome.code is Class.transient
+            if not asked_again or loop.time() + wait - first >= asking.ASKING_SECONDS:
+                raise raised(outcome)
+            refusals += 1
+            await asyncio.sleep(wait)
+
+
+def _ended(record: Record) -> bool:
+    """Returns whether a record or an update shows that its run has ended, by its `ended_at`."""
+    return record.run is not None and "ended_at" in record.run.model_fields_set

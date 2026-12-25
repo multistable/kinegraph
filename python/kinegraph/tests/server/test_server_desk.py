@@ -305,7 +305,7 @@ def test_the_test_server_judges_a_refusal_as_a_problem_whatever_its_content_type
 
 
 def test_the_test_server_fails_its_test_when_asked_no_call() -> None:
-    """A call that the worker calls' schema does not name fails the test.
+    """A call that neither the worker's calls' schemas nor a client's name fails the test.
 
     Scenario: the test server is asked a JSON body at the address of `nothing`, and answers it.
 
@@ -320,7 +320,9 @@ def test_the_test_server_fails_its_test_when_asked_no_call() -> None:
     answered_status = posted(desk, "nothing", {"protocol": 1, "key": "k1", "attempt": 1})
 
     assert answered_status == HTTPStatus.OK
-    with pytest.raises(pytest.fail.Exception, match=r"`nothing` is no call of `worker\.v1\.json`"):
+    with pytest.raises(
+        pytest.fail.Exception, match=r"`nothing` is no call of the worker's or of a client's"
+    ):
         next(made, None)
 
 
@@ -392,7 +394,7 @@ def test_the_test_server_fails_its_test_when_it_cannot_judge(
     - the test fails as the server stops, saying that neither the body nor the reply could be
       judged.
     """
-    monkeypatch.setitem(CALLS, "beat", ("Missing", "Missing"))
+    monkeypatch.setitem(CALLS, "beat", ("worker.v1.json", "Missing", "Missing"))
     made = serving(None)
     desk = next(made)
     desk.replies.append(GO_ON)
