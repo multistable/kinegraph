@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The line as it is printed and read: its escapes and its bounds against command line §10, and its version against §3.
+//! The line as it is printed and read: its escapes and its bounds against command line §10, its version against §3, and a result of `null` told from none.
 
 use kinegraph_output::{
     Line, NotALine, ProblemRead, ProgramRefusal, Ran, Reason, Refused, Said, UnknownLeaf, Unwritten,
@@ -291,4 +291,28 @@ fn every_carried_problem_reads_back() {
         .unwrap();
         assert_eq!(Line::read(&line.text().unwrap()), Ok(line), "{written}");
     }
+}
+
+/// A result of `null` is told from none: a result's line whose result is null reads back as it was, and a field `result` written null is a result, which a refusal's line does not hold.
+///
+/// Scenario: a result's line whose result is null is written and read; it is read again with its `result` left out; then a written refusal's line is read with `result` written null beside its `error`.
+///
+/// Expected behavior:
+/// - the result's line reads back with its result null;
+/// - with no `result`, the line is refused as malformed;
+/// - the refusal's line with a result of null is refused as malformed.
+#[test]
+fn a_result_of_null_is_told_from_none() {
+    let line = result(Map::new(), Value::Null);
+    let written = line.text().unwrap();
+    assert!(written.contains(r#""result":null"#), "{written}");
+    assert_eq!(Line::read(&written), Ok(line));
+
+    let mut none: Value = serde_json::from_str(&written).unwrap();
+    none.as_object_mut().unwrap().remove("result");
+    assert_eq!(Line::read(&none.to_string()), Err(NotALine::Malformed));
+
+    let mut refused: Value = serde_json::from_str(&refusal("chek").text().unwrap()).unwrap();
+    refused["result"] = Value::Null;
+    assert_eq!(Line::read(&refused.to_string()), Err(NotALine::Malformed));
 }

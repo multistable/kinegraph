@@ -8,7 +8,7 @@ use graphs::EngineErrorType;
 use runs::record::Worker;
 use runs::{Attempt, Instant};
 
-/// How long an attempt that a worker was handed may go with no beat: "An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from each beat, is *lost*" (worker §4).
+/// How long an attempt that a worker was handed may go with no beat: "An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from its latest beat, is *lost*" (worker §4).
 pub const LOST_AFTER: Duration = Duration::from_secs(90);
 
 /// A limit of an attempt, past which the engine settles it as failed (worker §4).
