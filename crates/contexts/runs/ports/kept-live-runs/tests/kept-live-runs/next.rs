@@ -5,7 +5,8 @@ use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
 
 use check::Graph;
-use kinegraph_kept_live_runs::{FirstLimit, HandOut, NextWrite, StepWrite, Write};
+use kept_runs::NextWrite;
+use kinegraph_kept_live_runs::{FirstLimit, HandOut, StepWrite, Write};
 use machine::{
     Seen, Step, apply, attempt_key, finish_key, judge_start, record_after, record_at_start,
     record_handed_out,
