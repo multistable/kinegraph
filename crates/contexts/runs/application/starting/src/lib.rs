@@ -15,5 +15,5 @@ mod waiters;
 
 pub use graphs::{CHECKED_GRAPHS, CheckedGraphs};
 pub use read::{NotReplied, read};
-pub use start::{NotStarted, start};
+pub use start::{NotStarted, rule_names, start};
 pub use waiters::Waiters;

@@ -143,17 +143,39 @@ fn unchecked(space: &Space, digest: &Digest, not_checked: NotChecked) -> NotStar
         NotChecked::Unavailable => NotStarted::Unavailable,
         NotChecked::NotFound | NotChecked::Unreadable => NotStarted::Unreadable,
         NotChecked::Refused(findings) => {
-            let rules: Vec<&str> = findings
-                .iter()
-                .map(|finding: &Finding| finding.rule.name())
-                .collect();
             log::warn!(
                 "the live revision {} of the space {} is refused by this build's check, by the rules {}: a newer build deployed it",
                 digest.as_str(),
                 space.as_str(),
-                rules.join(", ")
+                rule_names(&findings)
             );
             NotStarted::Unavailable
         }
     }
+}
+
+/// Returns how a line names the rules by which this build's check refuses a revision: the rule of each of `findings`, in their order, joined by `, `, and nothing else of them, which may hold what the revision states.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_graphs::{Finding, Rule};
+/// use kinegraph_runs::Pointer;
+/// use kinegraph_starting::rule_names;
+///
+/// let finding = |rule| Finding {
+///     at: Pointer::root(),
+///     location: None,
+///     rule,
+///     message: "It is wrong.".to_owned(),
+/// };
+/// let findings = [finding(Rule::OutOfBounds), finding(Rule::NotJson)];
+/// assert_eq!(rule_names(&findings), "out_of_bounds, not_json");
+/// ```
+#[must_use]
+pub fn rule_names(findings: &[Finding]) -> String {
+    let rules: Vec<&str> = (findings.iter())
+        .map(|finding| finding.rule.name())
+        .collect();
+    rules.join(", ")
 }
