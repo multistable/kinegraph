@@ -62,7 +62,13 @@ fn whether_a_run_has_ended_is_said_of_each_status_of_a_record() {
             },
             true,
         ),
-        (RecordStatus::Failed { error, ended_at: at }, true),
+        (
+            RecordStatus::Failed {
+                error,
+                ended_at: at,
+            },
+            true,
+        ),
         (RecordStatus::Cancelled { ended_at: at }, true),
     ];
     for (status, ended) in statuses {

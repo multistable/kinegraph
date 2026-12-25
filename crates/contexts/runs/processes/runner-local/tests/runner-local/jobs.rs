@@ -173,9 +173,21 @@ fn what_take_answers_passes_the_worker_schema() {
 #[test]
 fn a_take_that_the_store_does_not_serve_is_unavailable() {
     let plants = [
-        (Method::ReadyAttempts, Plant::Unread(NotRead::Unavailable), NotAnswered::Unavailable),
-        (Method::HandOut, Plant::HandedOut(NotHandedOut::Unavailable), NotAnswered::Unavailable),
-        (Method::ReadyAttempts, Plant::Unread(NotRead::Unreadable), NotAnswered::Unreadable),
+        (
+            Method::ReadyAttempts,
+            Plant::Unread(NotRead::Unavailable),
+            NotAnswered::Unavailable,
+        ),
+        (
+            Method::HandOut,
+            Plant::HandedOut(NotHandedOut::Unavailable),
+            NotAnswered::Unavailable,
+        ),
+        (
+            Method::ReadyAttempts,
+            Plant::Unread(NotRead::Unreadable),
+            NotAnswered::Unreadable,
+        ),
     ];
     for (method, plant, refused) in plants {
         let server = Server::new();

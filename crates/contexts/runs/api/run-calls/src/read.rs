@@ -45,7 +45,8 @@ pub async fn answer_read(
         Ok(body) => body,
         Err(refusal) => return problem(refusal),
     };
-    let waits = !body.wait_seconds.unwrap_or(WaitSeconds::ZERO).duration().is_zero();
+    let wait = body.wait_seconds.unwrap_or(WaitSeconds::ZERO);
+    let waits = !wait.duration().is_zero();
     let counted = waits.then(|| holds.hold());
     if let Some(None) = counted {
         let judged = Read {
