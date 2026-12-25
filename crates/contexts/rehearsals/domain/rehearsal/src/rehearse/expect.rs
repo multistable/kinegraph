@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a rehearsal finds of a scenario's expectations, where the run ended (scenario §5, §6): of `status`, the run's status where it is another; and of `tokens`, each entry that no token of the record fits, read against the record in order, with the token found in its stead.
 
-use pointer::Pointer;
 use predicate::equal;
 use rehearsals::{Difference, Expect, ExpectedToken, FoundToken};
 use runs::Status;
@@ -18,11 +17,7 @@ pub(super) fn differences(
     };
     let of_status = (expect.status)
         .filter(|expected| *expected != status)
-        .map(|expected| Difference::Status {
-            at: Pointer::root().key("expect").key("status"),
-            expected,
-            found: status,
-        });
+        .map(|expected| Difference::status(expected, status));
     let entries = expect.tokens.as_deref().unwrap_or_default();
     of_status
         .into_iter()
@@ -38,13 +33,13 @@ fn of_tokens(entries: &[ExpectedToken], tokens: &[Token]) -> Vec<Difference> {
         let after = tokens.get(from..).unwrap_or_default();
         match after.iter().position(|token| fits(entry, token)) {
             Some(place) => from = from.saturating_add(place).saturating_add(1),
-            None => differences.push(Difference::Token {
-                at: Pointer::root().key("expect").key("tokens").index(index),
-                expected: entry.clone(),
-                found: (after.iter())
+            None => differences.push(Difference::token(
+                index,
+                entry.clone(),
+                (after.iter())
                     .find(|token| of_its_node(entry, token))
                     .map(|token| found(entry, token)),
-            }),
+            )),
         }
     }
     differences
