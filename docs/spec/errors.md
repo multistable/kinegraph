@@ -21,7 +21,7 @@ Every way in which the work of a run fails has a name, its *error type*. The eng
 | `retryable` | false where another attempt could not help |
 | `retry_after_seconds` | how long to wait before another attempt, where what failed said so. It is left out otherwise |
 
-**A violation** describes a value that does not pass a schema (types §2.5), a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11), or what a kind's own types refuse of what the work is given (worker §2). It is an exact object of three keys:
+**A violation** is the [types](types.md) page's, which says what one describes (types §2.5). This page states its form, an exact object of three keys:
 
 | Key | What it holds |
 |---|---|
@@ -47,7 +47,7 @@ A later build may add an error to these tables (API §9). A client that does not
 
 ### 3.1 Of a firing
 
-Each of these is the error of a firing that failed, or of one that closed on `failed`. A job that a process asked for ends with some of them too (machine §5.11), and an attempt at an upkeep's job fails with some (§3.4). Where it settled an attempt, the last column says whether the rule for retries may ask for another (machine §5.3): whatever makes the error gives its failure that `retryable`. Where the column is empty, the error settles no attempt.
+Each of these is the error of a firing that failed, or of one that closed on `failed`. A job that a process asked for ends with some of them too ([machine](machine.md) §5.11), and an attempt at an upkeep's job fails with some (§3.4). Where it settled an attempt, the last column says whether the rule for retries may ask for another (machine §5.3): whatever makes the error gives its failure that `retryable`. Where the column is empty, the error settles no attempt.
 
 | `type` | Made where | `details` | Another attempt |
 |---|---|---|---|
@@ -57,7 +57,7 @@ Each of these is the error of a firing that failed, or of one that closed on `fa
 | `attempt.no_runner` | the kind is mounted under a runner that is not the server's ([manifest](manifest.md) §1) | | not allowed |
 | `attempt.crashed` | the kind's code ended in an error that it did not give as a failure, and its library caught it | | allowed |
 | `closing.missing` | the work of a mounted process ended while its firing was open (machine §5.3) | | not allowed |
-| `result.violated` | a result did not pass a schema or a value's bound (worker §3, bounds §1), or a turn's result asked for what machine §5.11 does not let it | the violation, with `at` counted from the result | allowed |
+| `result.violated` | a result did not pass a schema or a value's bound (worker §3, [bounds](bounds.md) §1), or a turn's result asked for what machine §5.11 does not let it | the violation, with `at` counted from the result | allowed |
 | `failure.violated` | a failure did not pass. One that arrived for a firing's attempt or an asked job's (§4) was not in the form of a failure (§1), or named an error type that the kind does not state and that no library or provider makes, or held details that do not pass what is stated for its error type, or did not pass a value's bound (bounds §1). One that a provider's worker gave of an upkeep was not in the form that §3.4 gives | the violation, with `at` counted from the failure | as the failure said |
 | `secret.not_found` | the library found no value of a secret that the configuration reads (worker §2) | `name`, the secret's, and `what`, which says what the library did not find: `folder`, where nothing names a folder of secrets, or what is named is no folder that the library can enter; `space`, where that folder holds no folder of the job's space that the library can enter; `file`, where the space's folder holds no file of the name that the library can read; or `text`, where the file is not UTF-8 | not allowed |
 | `connection.not_found` | the provider knows no connection of the name that the node gives ([providers](providers.md) §3) | `name`, the connection's | not allowed |
