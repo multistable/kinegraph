@@ -19,9 +19,9 @@ Laws:
   `CancelledError` does, fails its attempt as `attempt.crashed` (errors §3.1);
 - a call that is refused as `transient` or `unauthenticated`, or that no reply came to, is asked
   again, after the refusal's wait or else a wait that doubles from 1 second to 30; any other
-  refusal ends `run()` with `NotServed`, and so does a job not in form, or a reply to `beat` or
-  `settle` whose verdict is known and that is not in that verdict's form, or whose `verdict` is no
-  text, each as a reply not read;
+  refusal ends `run()` with `NotServed`, and so does a job not in form, or a reply to `settle`
+  whose verdict is known and that is not in that verdict's form, or a reply to either whose
+  `verdict` is no text, each as a reply not read;
 - each attempt finds its secrets under the folder that `KINEGRAPH_SECRETS` named at the start,
   and each of their values, where it stands as it was given, is withheld from what it settles
   (worker §2);
