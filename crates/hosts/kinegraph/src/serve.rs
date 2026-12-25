@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The server: it takes its store, listens, says where, carries the runs that its store holds, and serves until a signal stops it, saying that it is there after each 15 seconds in which nothing else was written (command line §1).
+//! The server: it takes its store, listens, says where, goes on from its store with the runs that it holds, and serves until a signal stops it, saying that it is there after each 15 seconds in which nothing else was written (command line §1).
 //!
 //! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken: in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; a store that it refuses is left as it was.
 //!
 //! It starts in two steps, so that `ready`, which says where it listens, is written only once it does, and once it has taken the signals that stop it: a stop that is sent on `ready` is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once, unless it drains already. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
 //!
-//! It carries runs with the local runner (local §1): one [`LocalRunner`] and its task, spawned on the server's runtime as it starts, which goes on with each live run of the store (local §6), over runs' tables and releases' in the store, each through a connection of its own, a map of checked graphs, the waiters of a held `read`, and the server's clock, read from the system's time. Once nothing is served, the runner is dropped, and the task with the runtime, between two of the things that it does, each of which the store keeps whole or not at all, so a server that starts next goes on from the store (local §6).
+//! It goes on with runs through the local runner (local §1): one [`LocalRunner`] and its task, spawned on the server's runtime as it starts, which goes on with each live run of the store (local §6), over runs' tables and releases' in the store, each through a connection of its own, a map of checked graphs, the waiters of a held `read`, and the server's clock, read from the system's time. Once nothing is served, the runner is dropped, and the task with the runtime, between two of the things that it does, each of which the store keeps whole or not at all, so a server that starts next goes on from the store (local §6).
 //!
 //! The two steps and the race of the signals are those of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
@@ -70,7 +70,7 @@ pub(crate) struct Listening {
     routes: Routes,
     /// Where it is in its run.
     phases: Phases,
-    /// The runner, whose task carries the runs of the store while one of its runners is held.
+    /// The runner, whose task goes on with the runs of the store while one of its runners is held.
     runner: LocalRunner,
 }
 
