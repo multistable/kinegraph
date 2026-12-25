@@ -45,14 +45,16 @@ pub enum Described {
     },
 }
 
+/// States the cases of a sum that serde writes without a tag, which the schema gives as `anyOf`, as `oneOf`: a value is of one case alone, which what it holds tells.
+fn one_of(schema: &mut Schema) {
+    if let Some(cases) = schema.remove("anyOf") {
+        schema.insert("oneOf".to_owned(), cases);
+    }
+}
+
 /// States the cases of what `describe` gives as command line §7 does: one of three, each refusing the members that tell the others apart, and the case of an answer that holds none of `program`, `leaf` and `senses`, which a later build may give.
 fn described_cases(schema: &mut Schema) {
-    let Some(object) = schema.as_object_mut() else {
-        return;
-    };
-    if let Some(cases) = object.remove("anyOf") {
-        object.insert("oneOf".to_owned(), cases);
-    }
+    one_of(schema);
     own_members_only(schema);
     if let Some(serde_json::Value::Array(cases)) = schema.get_mut("oneOf") {
         cases.push(json!({

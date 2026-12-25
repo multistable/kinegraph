@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `describe` gives of a name's senses (command line §7): each [`Sense`] is an object with one member, named for its kind, and [`Senses`] are the senses of one name, at least one.
 //!
-//! A reason's sense is the reason as `GET /v1/reasons/{reason}` answers it, a [`ReasonItem`], or, of a reason of the program's own, a [`ProgramReasonItem`], which holds the same members but `status`, its `title` being its message (command line §2). A rule's is a [`RuleItem`], as `contracts/rules.json` holds the rule; an event's an [`EventSense`]; a setting's a [`SettingSense`]; and a word's a [`WordSense`], whose `part` a row of contexts §3 alone holds. A sense refuses only what tells its kinds apart, the member of each other kind: a sense of a kind that a later build adds is an object of one member of another name, and what a sense holds is read past as every member is (versions §2).
+//! A reason's sense is the reason as `GET /v1/reasons/{reason}` answers it, a [`ReasonItem`], or, of a reason of the program's own, a [`ProgramReasonItem`], which holds the same members but `status`, its `title` being its message (command line §2). A rule's is a [`RuleItem`], as `contracts/rules.json` holds the rule; an event's an [`EventSense`]; a setting's a [`SettingSense`]; and a word's a [`WordSense`], whose `part` a row of contexts §3 alone holds. A sense is one member alone: each kind's case refuses any other member beside its own, and a sense of a kind that a later build adds is an object of one member of another name. What a kind's object holds that this build does not know is read past, as everywhere (versions §2).
 
 use std::borrow::Cow;
 
@@ -52,19 +52,12 @@ fn sense_later(schema: &mut Schema) {
 /// The sense of a reason: the API's, as `GET /v1/reasons/{reason}` answers it, or the program's own, which holds no `status`. `status` tells the two apart.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
-#[schemars(transform = one_of)]
+#[schemars(transform = super::one_of)]
 pub enum ReasonSense {
     /// A reason of the API's (API §4).
     Api(ReasonItem),
     /// A reason of the program's own (command line §5).
     Program(ProgramReasonItem),
-}
-
-/// States a reason's two cases as one of them: the program's own holds no `status`, and the API's holds one.
-fn one_of(schema: &mut Schema) {
-    if let Some(cases) = schema.remove("anyOf") {
-        schema.insert("oneOf".to_owned(), cases);
-    }
 }
 
 /// A reason of the program's own, with what a refusal of it says each time: the members of what `GET /v1/reasons/{reason}` answers of a reason of the API's, but `status`, which no refusal of the program's own has and which tells it apart from a reason of the API's.
@@ -78,7 +71,7 @@ pub struct ProgramReasonItem {
     code: Code,
     /// Its sentence: its message, the same at every refusal for it (command line §2).
     title: &'static str,
-    /// The keys that a refusal of it holds in its details.
+    /// The keys that a refusal of it may hold in its details.
     details: &'static [&'static str],
     /// Who can clear a refusal for it.
     answers: Answers,

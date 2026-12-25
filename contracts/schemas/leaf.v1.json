@@ -1,5 +1,5 @@
 {
-  "description": "A leaf's description, as `kinegraph describe <path>` gives it under `leaf` (command line §7). Under `$defs`, `Described` is what `describe` gives: the program under `program`, or one leaf under `leaf`.",
+  "description": "A leaf's description, as `kinegraph describe <path>` gives it under `leaf` (command line §7). Under `$defs`, `Described` is what `describe` gives: the program under `program`; one leaf under `leaf`, with `senses` beside it where its words have any; or a name's senses alone under `senses`.",
   "allOf": [
     {
       "$ref": "#/$defs/LeafDescription"
@@ -710,7 +710,7 @@
           "items": {
             "type": "string"
           },
-          "description": "The keys that a refusal of it holds in its details."
+          "description": "The keys that a refusal of it may hold in its details."
         },
         "answers": {
           "$ref": "#/$defs/Answers",
