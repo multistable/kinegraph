@@ -282,7 +282,7 @@ A client that got no reply, or `unavailable`, cannot tell whether its request wa
 | `deliver` | starts nothing twice: each start is `duplicate` (providers §6) |
 | a request at the door | as the trigger's `key` says (starts §3) |
 
-**A request that the first check of §3 refuses was not done.** Of a request that §3 judges, the credential is judged before anything else. So where that check answers with the reason `unauthenticated`, `credential_refused`, `keys_unavailable` or `foreign_origin`, nothing of the request was done, and the table above is not for it: the request that is made after it is not one made again, and is judged as a first one is, when it is made. A `start` with no `key` that was refused so, and is made again, makes no second run.
+**A request that the first check of §3 refuses was not done.** Of a request that §3 judges, the credential is judged before anything else. So where that check answers with the reason `unauthenticated`, `credential_refused`, `keys_unavailable` or `foreign_origin`, nothing of the request was done: a `start` with no `key` that was refused so made no run. A request that is made after one so refused is judged as though the refused one had not been made.
 
 ## 9. What may change
 
