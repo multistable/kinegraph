@@ -144,7 +144,7 @@ fn logged(connection: &Connection) -> Result<String, Fault> {
 }
 
 /// Gives a connection `foreign_keys = ON`, and reads it back.
-fn keys(connection: &Connection) -> Result<(), Fault> {
+pub(crate) fn keys(connection: &Connection) -> Result<(), Fault> {
     foreign_keys(connection, &Keys::On)
 }
 
@@ -169,7 +169,7 @@ pub(crate) fn foreign_keys(connection: &Connection, keys: &Keys) -> Result<(), F
 }
 
 /// Returns the value of the whole-number setting `setting`, as its digits.
-fn value(connection: &Connection, setting: &str) -> Result<String, Fault> {
+pub(crate) fn value(connection: &Connection, setting: &str) -> Result<String, Fault> {
     connection
         .pragma_query_value(None, setting, |row| row.get::<_, i64>(0))
         .map(|value| value.to_string())

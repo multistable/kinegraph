@@ -12,14 +12,17 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `cli-runtime` reads the words against the program's tree, and makes and writes
-# the lines of what the tree answers itself. `store` reaches the store that the
-# settings name and moves it, as `migrate` does and as `serve` does as it starts,
-# by the one move that `releases-sqlite` gives. `http-body-util` gives the body
-# of an answer that is bytes and no text, as a file of the web page may be. Of
-# tokio, beside the workspace's `net`, `rt` and `time`, for what it runs on:
-# `signal`, for what stops the server. `graphs` lists the rules that a finding
-# names, whose names `describe` answers.
+# `cli-runtime` reads the words against the program's tree, and makes and writes the
+# lines of what the tree answers itself. `store` reaches the store that the settings
+# name and moves it, as `migrate` does and as `serve` does as it starts, by the moves
+# that `releases-sqlite` and `runs-sqlite` give, and gives a further connection to it,
+# so that each context's adapter keeps its own. `runner-local` goes on with the runs of
+# the store, with the map of checked graphs and the waiters that `starting` gives, and
+# the server's clock that `runs-clock` reads from the system's time. `http-body-util`
+# gives the body of an answer that is bytes and no text, as a file of the web page may
+# be. Of tokio, beside the workspace's `net`, `rt` and `time`, for what it runs on:
+# `signal`, for what stops the server. `graphs` lists the rules that a finding names,
+# whose names `describe` answers.
 [dependencies]
 cli-runtime.workspace = true
 graphs.workspace = true
@@ -30,8 +33,12 @@ output.workspace = true
 principals.workspace = true
 releases-sqlite.workspace = true
 requests.workspace = true
+runner-local.workspace = true
+runs-clock.workspace = true
+runs-sqlite.workspace = true
 serde_json.workspace = true
 settings.workspace = true
+starting.workspace = true
 store.workspace = true
 tokio = { workspace = true, features = ["signal"] }
 ui-files.workspace = true
@@ -40,12 +47,22 @@ ui-files.workspace = true
 # The tests name a permission, a role and a space of `access`.
 access.workspace = true
 # `at-once` and `kept-deployments` keep a deployment in a store, with no runtime,
-# before a server starts over it.
+# before a server starts over it: its revision through `check` and `deployments`,
+# by the texts that the deployments' tests keep, included by their path; `runner`
+# gives the thin case that they deploy. Runs of it are started there by `starting`,
+# with a runner of `runner` that carries out nothing, for a server to go on with,
+# and their records read through `kept-runs`, with no runtime; `runs` names a run
+# and a start.
 at-once.workspace = true
+check.workspace = true
+deployments.workspace = true
 # The tests hold the answer to its committed schema. It fetches nothing, since
 # every feature is off.
 jsonschema = { version = "0.65.0", default-features = false }
 kept-deployments.workspace = true
+kept-runs.workspace = true
+runner.workspace = true
+runs.workspace = true
 # tokio's `test-util` lets a test stop the clock, so that the heartbeat's period
 # passes at once.
 tokio = { workspace = true, features = ["test-util"] }

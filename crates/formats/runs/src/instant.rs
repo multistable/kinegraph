@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An instant as the engine writes it: text in the form of RFC 3339, in UTC, in the one form that types §2.6 gives what the engine writes (worker §2).
 //!
-//! An [`Instant`] is made by reading a text, and only the one form that it writes becomes one, so an instant that is read writes the text that it was read from. It holds the date and the time of day in UTC, from the first instant of the year 0 to the last of the year 9999, which are all that the form can write. An instant holds a second to the nanosecond, and is written as one text (types §2.6): its fraction holds 1 to 9 digits, the last of them not `0`, a whole second is written with none, and its seconds are `00` to `59`. This reader reads what the engine writes. An instant that the engine did not write, such as a scenario's `at`, is a [`GivenInstant`]: it may be written in two more ways (types §2.6), and holds an [`Instant`], which it writes.
+//! An [`Instant`] is made by reading a text, where only the one form that it writes becomes one, so an instant that is read writes the text that it was read from; or from the system's time, by [`Instant::of`], to the nanosecond. It holds the date and the time of day in UTC, from the first instant of the year 0 to the last of the year 9999, which are all that the form can write. An instant holds a second to the nanosecond, and is written as one text (types §2.6): its fraction holds 1 to 9 digits, the last of them not `0`, a whole second is written with none, and its seconds are `00` to `59`. This reader reads what the engine writes. An instant that the engine did not write, such as a scenario's `at`, is a [`GivenInstant`]: it may be written in two more ways (types §2.6), and holds an [`Instant`], which it writes.
 
 use std::fmt;
 use std::str::FromStr;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use jiff::SignedDuration;
 use jiff::civil::DateTime;
@@ -40,6 +40,31 @@ pub enum NotAnInstant {
 }
 
 impl Instant {
+    /// Returns the instant that `time`, the system's time, names, to the nanosecond: the first instant of the year 0 where `time` is before it, and the last of the year 9999 where it is after it, since the form writes no other.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::time::{Duration, UNIX_EPOCH};
+    ///
+    /// use kinegraph_runs::Instant;
+    ///
+    /// let time = UNIX_EPOCH + Duration::from_millis(1_797_931_800_250);
+    /// assert_eq!(Instant::of(time).to_string(), "2026-12-22T09:30:00.25Z");
+    /// ```
+    #[must_use]
+    pub fn of(time: SystemTime) -> Self {
+        let epoch = DateTime::constant(1970, 1, 1, 0, 0, 0, 0);
+        // A span past the longest that jiff holds reaches past the first or the last instant from the epoch, so it is taken as that longest one, and the move saturates.
+        let span =
+            |length: Duration| SignedDuration::try_from(length).unwrap_or(SignedDuration::MAX);
+        let at = match time.duration_since(UNIX_EPOCH) {
+            Ok(after) => epoch.saturating_add(span(after)),
+            Err(before) => epoch.saturating_sub(span(before.duration())),
+        };
+        Self(at.max(DateTime::constant(0, 1, 1, 0, 0, 0, 0)))
+    }
+
     /// Returns the instant `by` later, to the nanosecond, or the last instant that can be written, the last nanosecond of the year 9999, where that would be past it.
     ///
     /// # Examples
