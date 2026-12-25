@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the worker's calls `take`, `beat` and `settle` reply (API §3, §4, §6, §7.1), each test on tokio's runtime of one thread, on which the local runner's task is spawned as a host spawns it: over runs' tables in SQLite in memory, and releases' tables in SQLite in memory, in whose space `shop` the thin workflow of the runner port's cases is deployed; a run of it started by starting's `start`, so that its refund's attempt is open; and a clock of the tests' own that stands still. A body judged by its protocol, then held to its call's definition in the worker's published schema before its type reads it; each reply; its refusals, of a runner whose task has ended and of an attempt that runs' tables cannot read back, planted by SQL; and a `take` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in production mode, over the listed credentials of a worker and of a viewer, and answered as a server answers what the judge admits.
+//! What the worker's calls `take`, `beat` and `settle` reply (API §3, §4, §6, §7.1), each test on tokio's runtime of one thread, on which the local runner's task is spawned as a host spawns it: over runs' tables in SQLite in memory, and releases' tables in SQLite in memory, in whose space `shop` the thin workflow of the runner port's cases is deployed; a run of it started by starting's `start`, so that its refund's attempt is open; and the runner port's clock that the test moves, included by its path, which these tests never move. A body judged by its protocol, then held to its call's definition in the worker's published schema before its type reads it; each reply; its refusals, of a runner whose task has ended and of an attempt that runs' tables cannot read back, planted by SQL; and a `take` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in production mode, over the listed credentials of a worker and of a viewer, and answered as a server answers what the judge admits; each reply is read as `run-calls`' tests read one, by their file that these include by its path.
+
+extern crate runner as kinegraph_runner;
+extern crate runs as kinegraph_runs;
 
 #[cfg(test)]
 mod beats;
 #[cfg(test)]
 mod bodies;
+#[cfg(test)]
+#[path = "../../../../ports/runner/tests/runner/moved.rs"]
+#[expect(
+    dead_code,
+    reason = "these tests never move the clock: it stands at `AT`, so that a wait of a later instant never ends"
+)]
+mod moved;
+#[cfg(test)]
+#[path = "../../../run-calls/tests/run-calls/replied.rs"]
+mod replied;
 #[cfg(test)]
 mod settles;
 #[cfg(test)]
@@ -13,28 +26,22 @@ mod takes;
 mod unanswered;
 
 #[cfg(test)]
-use std::future::{Future, pending};
+use std::future::Future;
 #[cfg(test)]
 use std::sync::Arc;
-#[cfg(test)]
-use std::time::Duration;
 
 #[cfg(test)]
 use access::{Role, Space};
 #[cfg(test)]
-use at_once::at_once;
-#[cfg(test)]
-use http_body_util::{BodyExt as _, Full};
+use http_body_util::Full;
 #[cfg(test)]
 use hyper::body::Bytes;
-#[cfg(test)]
-use hyper::header::HeaderMap;
 #[cfg(test)]
 use hyper::{Request, Response};
 #[cfg(test)]
 use kinegraph_worker_calls::{BEAT, SETTLE, TAKE, answer_beat, answer_settle, answer_take};
 #[cfg(test)]
-use listen::{Bounds, Holds};
+use listen::Holds;
 #[cfg(test)]
 use principals::{Gate, Listed, ListedCredential, Mode, Spaces};
 #[cfg(test)]
@@ -42,11 +49,11 @@ use releases::{Deploy, StatedWorkflow};
 #[cfg(test)]
 use requests::{Admitted, Calls, Judge, Judged, problem};
 #[cfg(test)]
-use runner::{Case, Clock, cases};
+use runner::{Case, cases};
 #[cfg(test)]
 use runner_local::LocalRunner;
 #[cfg(test)]
-use runs::{Instant, RunId, Start};
+use runs::{RunId, Start};
 #[cfg(test)]
 use serde_json::{Map, Value, json};
 #[cfg(test)]
@@ -56,6 +63,11 @@ use sqlite::{Connection, forward, memory};
 #[cfg(test)]
 use starting::{CheckedGraphs, Waiters, start};
 
+#[cfg(test)]
+use crate::moved::MovedClock;
+#[cfg(test)]
+use crate::replied::{BOUNDS, Replied, replied, shop};
+
 /// The instant at which a server's clock stands.
 #[cfg(test)]
 const AT: &str = "2026-12-24T21:00:00Z";
@@ -63,37 +75,6 @@ const AT: &str = "2026-12-24T21:00:00Z";
 /// How many requests a server holds open at once, unless a test says otherwise.
 #[cfg(test)]
 const HELD: usize = 4;
-
-/// The listener's bounds, within which the judge reads a body off.
-#[cfg(test)]
-const BOUNDS: Bounds = Bounds {
-    head: 16_384,
-    head_time: Duration::from_secs(1),
-    body: 4_096,
-    body_time: Duration::from_secs(1),
-    connections: 1,
-    drain_time: Duration::from_secs(1),
-};
-
-/// A clock that stands at one instant: a wait of an instant that has come ends at its first poll, and a wait of a later one never ends.
-#[cfg(test)]
-struct Still(Instant);
-
-#[cfg(test)]
-impl Clock for Still {
-    fn now(&self) -> Instant {
-        self.0
-    }
-
-    fn until(&self, at: Instant) -> impl Future<Output = ()> + Send {
-        let come = at <= self.0;
-        async move {
-            if !come {
-                pending::<()>().await;
-            }
-        }
-    }
-}
 
 /// What the answers are handed, as a host hands them: runs' tables and releases', each in SQLite in memory, in whose space `shop` the thin workflow is deployed; the map of checked graphs and the waiters; a clock at [`AT`]; the local runner; and the count of requests held open.
 #[cfg(test)]
@@ -105,7 +86,7 @@ struct Server {
     /// The map of checked graphs.
     graphs: Arc<CheckedGraphs>,
     /// The clock.
-    clock: Arc<Still>,
+    clock: Arc<MovedClock>,
     /// The local runner.
     runner: LocalRunner,
     /// How many requests are held open.
@@ -136,7 +117,7 @@ impl Server {
         );
         let (graphs, clock) = (
             Arc::new(CheckedGraphs::default()),
-            Arc::new(Still(AT.parse().unwrap())),
+            Arc::new(MovedClock::new(AT.parse().unwrap())),
         );
         let (runner, task) = LocalRunner::new(
             Arc::clone(&runs),
@@ -363,62 +344,6 @@ async fn sent(server: &Server, call: &str, role: Role, body: &str) -> Replied {
         }) => problem(output::Refusal::UnknownRoute),
     };
     replied(reply)
-}
-
-/// A reply, as a test reads it.
-#[cfg(test)]
-#[derive(Clone, Debug)]
-struct Replied {
-    /// Its status.
-    status: u16,
-    /// Its headers.
-    headers: HeaderMap,
-    /// Its body.
-    body: Vec<u8>,
-}
-
-#[cfg(test)]
-impl Replied {
-    /// Returns its body, read as JSON.
-    fn json(&self) -> Value {
-        serde_json::from_slice(&self.body).unwrap()
-    }
-
-    /// Returns the reason of a problem, and its details.
-    fn problem(&self) -> (String, Value) {
-        let problem = self.json();
-        assert_eq!(
-            self.headers["content-type"], "application/problem+json",
-            "{problem}"
-        );
-        assert_eq!(problem["status"], self.status, "{problem}");
-        (
-            problem["reason"].as_str().unwrap().to_owned(),
-            problem["details"].clone(),
-        )
-    }
-}
-
-/// Returns `reply` as a test reads it.
-#[cfg(test)]
-fn replied(reply: Response<Full<Bytes>>) -> Replied {
-    let (parts, body) = reply.into_parts();
-    let body = at_once(body.collect())
-        .unwrap()
-        .unwrap()
-        .to_bytes()
-        .to_vec();
-    Replied {
-        status: parts.status.as_u16(),
-        headers: parts.headers,
-        body,
-    }
-}
-
-/// Returns the space `shop`.
-#[cfg(test)]
-fn shop() -> Space {
-    "shop".parse().unwrap()
 }
 
 /// What `answer_take`, `answer_beat` and `answer_settle` give is a future that can be sent to another thread, so that a host serves each on a runtime of many threads.

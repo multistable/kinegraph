@@ -36,10 +36,11 @@ validator.workspace = true
 # The tests spawn the runner's task on tokio's runtime of one thread, over runs' tables in
 # SQLite in memory (`runs-sqlite`, `sqlite`), and releases' (`releases-sqlite`), in which the
 # thin workflow of the runner port's cases (`runner`) is deployed by `deploying` with its body
-# (`releases`), and run by `starting`'s `start`, with a clock of their own through the port's
-# `Clock`; `machine` gives the key of an attempt that a test plants by SQL; `at-once` reads a
-# reply's body; and access's judge is run in production mode over two listed credentials
-# (`principals`), each found by its SHA-256 (`sha2`).
+# (`releases`), and run by `starting`'s `start`, with the port's clock that a test moves,
+# included by its path; `machine` gives the key of an attempt that a test plants by SQL;
+# `at-once` reads a reply's body, in `run-calls`' file of replies that the tests include by its
+# path; and access's judge is run in production mode over two listed credentials (`principals`),
+# each found by its SHA-256 (`sha2`).
 [dev-dependencies]
 at-once.workspace = true
 deploying.workspace = true

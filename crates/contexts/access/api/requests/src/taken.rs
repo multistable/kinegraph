@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a call takes of a body that the judge admitted, the rest of the fifth step (API §3): the body held to the definition of its call's body in a published schema, by the one validator, and only then read by its type. Every route of every context reads a body here, in two steps, so that a call that judges something of its own puts it before the first or between the two.
+//! What a call takes of a body that the judge admitted, the rest of the fifth step (API §3): the body validated against the definition of its call's body in a published schema, by the one validator, and only then read by its type. A call whose body a published schema states under `$defs` reads it here, in two steps, so that a call that judges something of its own puts it before the first or between the two; `whoami`, whose body holds no member and has no definition of its own, reads its own.
 //!
-//! [`definition`] gives the validator of a definition under the `$defs` of a published schema, read within the whole schema, so that a reference to another definition is followed. [`held`] holds a body to it: where it is refused, it is `malformed` with the first keyword that it does not meet, in the validator's order and words (types §2.5): `at`, `expected` and `found`, as a violation says them, and never the value. [`read_as`] reads a body that its definition passed by the call's type. A definition that the validator does not read, and a body that its definition passes and its type does not read, are faults of the program's own: each is `internal_error`, said at `error` with the call's name alone.
+//! [`definition`] gives the validator of a definition under the `$defs` of a published schema, read within the whole schema, so that a reference to another definition is followed. [`validated`] validates a body against it: where it is refused, it is `malformed` with the first keyword that it does not meet, in the validator's order and words (types §2.5): `at`, `expected` and `found`, as a violation says them, and never the value. [`read_as`] reads a body that its definition passed by the call's type. A definition that the validator does not read, and a body that its definition passes and its type does not read, are faults of the program's own: each is `internal_error`, said at `error` with the call's name alone.
 
 use output::{MalformedDetails, MalformedFound, Refusal};
 use pointer::Pointer;
@@ -37,19 +37,19 @@ pub fn definition(schema: &Value, name: &str) -> Option<Validator> {
 ///
 /// ```
 /// use output::Refusal;
-/// use kinegraph_requests::{definition, held};
+/// use kinegraph_requests::{definition, validated};
 /// use serde_json::json;
 ///
 /// let schema = json!({"$defs": {"Ask": {"type": "object", "properties": {"run": {"type": "string"}}}}});
 /// let ask = definition(&schema, "Ask");
 /// let body = json!({"run": 7});
-/// let Err(Refusal::Malformed(details)) = held(ask.as_ref(), "ask", body.as_object().unwrap()) else {
+/// let Err(Refusal::Malformed(details)) = validated(ask.as_ref(), "ask", body.as_object().unwrap()) else {
 ///     panic!("a run that is a number is not taken");
 /// };
 /// assert_eq!(details.at.as_str(), "/run");
 /// assert_eq!(details.expected, "text");
 /// ```
-pub fn held(
+pub fn validated(
     definition: Option<&Validator>,
     call: &str,
     body: &Map<String, Value>,
@@ -69,7 +69,7 @@ pub fn held(
     Ok(value)
 }
 
-/// Returns what `body` of the call `call`, which its definition passed ([`held`]), holds, read by the call's type `T`.
+/// Returns what `body` of the call `call`, which its definition passed ([`validated`]), holds, read by the call's type `T`.
 ///
 /// # Errors
 ///
