@@ -13,7 +13,7 @@ use runs::{
 use runs::{SettleReply, Settled, Settlement};
 use serde_json::{Value, json};
 
-use crate::driver::handed;
+use crate::driver::{handed, take};
 use crate::plants::Method;
 use crate::{Server, case, deploy, on_one_thread, shop, workflow_of};
 
@@ -147,7 +147,8 @@ fn a_take_at_the_instant_of_an_attempt_s_wait_is_handed_nothing_of_it() {
         let run = server.start(&runner, &case("thin_big")).await;
         let _ = runner.idle().await.unwrap();
         server.move_to(after(at, 60));
-        assert_eq!(handed(&runner).await, Vec::new());
+        let reply = runner.take(&shop(), &take(None)).await.unwrap();
+        assert_eq!(reply.jobs, Vec::new());
         let failed = vec![("attempt.no_worker".to_owned(), after(at, 60))];
         assert_eq!(made(&server, &run), failed);
     });
