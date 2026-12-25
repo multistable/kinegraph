@@ -106,7 +106,6 @@ pub async fn suite<A: KeptRuns + KeptLiveRuns>(
     hand_out(adapter, space, &kit).await?;
     ended(adapter, space, &kit).await?;
     spaces(adapter, space, other, &kit).await?;
-    spaces(adapter, space, other, &kit).await?;
     left_out(adapter, space, &kit).await?;
     limits(adapter, space, other, &kit).await?;
     beat(adapter, space, other, &kit).await
