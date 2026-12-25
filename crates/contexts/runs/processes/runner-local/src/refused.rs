@@ -3,7 +3,7 @@
 
 use deploying::NotChecked;
 use graphs::Digest;
-use kept_live_runs::NotStepped;
+use kept_live_runs::{NotRead, NotStepped};
 use runner::Clock;
 use starting::rule_names;
 
@@ -16,7 +16,7 @@ pub(crate) enum Befell {
     Gone,
     /// The store holds another record of the run than the one that the step was made from, or the step's occurrence is not the next to take: the run is read again, at the back of the queue.
     Behind,
-    /// The store did not serve the call: the run is tried again when the task next wakes, at most [`TRIED_AGAIN`](crate::TRIED_AGAIN) later.
+    /// The store, or what keeps the deployments, did not serve the call: the run is tried again when the task next wakes, at most [`TRIED_AGAIN`](crate::TRIED_AGAIN) later.
     Unavailable,
     /// A step of the run cannot be made, for the case given (local §7): the run is set aside.
     Aside(Case),
@@ -80,7 +80,7 @@ impl<S, D, C: Clock> Task<S, D, C> {
             Befell::Behind => self.queue(run.clone()),
             Befell::Unavailable => {
                 log::warn!(
-                    "the store did not serve a call for the run {} of the space {}: it is tried again",
+                    "the store, or what keeps the deployments, did not serve a call for the run {} of the space {}: it is tried again",
                     run.1.0,
                     run.0.as_str()
                 );
@@ -111,19 +111,11 @@ pub(crate) const fn stepped(not_stepped: NotStepped) -> Befell {
     }
 }
 
-/// Returns what befalls a run whose record the store does not read back, with `not_read`.
-pub(crate) const fn kept_unread(not_read: kept_runs::NotRead) -> Befell {
+/// Returns what befalls a run of which the store does not read back its record, or what it keeps of a live run, with `not_read`.
+pub(crate) const fn unread(not_read: NotRead) -> Befell {
     match not_read {
-        kept_runs::NotRead::Unavailable => Befell::Unavailable,
-        kept_runs::NotRead::Unreadable => Befell::Aside(Case::Unreadable),
-    }
-}
-
-/// Returns what befalls a run of which the store does not read back what it keeps of a live run, with `not_read`.
-pub(crate) const fn live_unread(not_read: kept_live_runs::NotRead) -> Befell {
-    match not_read {
-        kept_live_runs::NotRead::Unavailable => Befell::Unavailable,
-        kept_live_runs::NotRead::Unreadable => Befell::Aside(Case::Unreadable),
+        NotRead::Unavailable => Befell::Unavailable,
+        NotRead::Unreadable => Befell::Aside(Case::Unreadable),
     }
 }
 

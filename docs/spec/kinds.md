@@ -54,7 +54,7 @@ No two cases name one port, though `default_port` may name a case's port. Neithe
 | Field | What it holds | Takes | |
 |---|---|---|---|
 | `over` | the list | an expression | required |
-| `max_items` | the map's cap: the most items that it takes. It is at least 1, and 500 where left out (foundations §2.6) | a literal | |
+| `max_items` | the most items that the map takes. It is at least 1, and 500 where left out (foundations §2.6) | a literal | |
 | `max_concurrent` | how many items' work goes on at one time. It is at least 1, and where left out there is no limit | a literal | |
 
 A map has one port, `each`, which emits one token for each item: an object with `value`, the item, and `index`, its position in the list from 0. Each token has a tag of its own, and opens the map's region (foundations §2.1).

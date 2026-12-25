@@ -1,34 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; unavailable where the store did not serve the call and while the limits that came are not read, whatever the cause; and unreadable where the store cannot read back what it holds of the attempt.
 
-use std::fmt::Write as _;
-use std::num::NonZeroU32;
-
 use access::Space;
 use kept_live_runs::{NotBeaten, NotRead};
 use kinegraph_runner::Unavailable;
 use kinegraph_runner_local::NotAnswered;
 use log::Level;
-use runs::{BeatVerdict, Command, JobKey, Settle, SettleReply, Settlement};
+use runs::{BeatVerdict, JobKey, SettleReply, Settlement};
 use serde_json::json;
-use sha2::{Digest as _, Sha256};
 
-use crate::driver::{handed, take};
-use crate::limits::{after, beat, made, settle_of, timed};
+use crate::driver::{asked, handed, hashed, settle_of, take};
+use crate::limits::{after, beat, made, timed};
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
 use crate::{Server, case, on_one_thread, shop};
-
-/// Returns the key of the job and the number of the attempt that the first step of `server` that asked for one asked for.
-fn opened(server: &Server) -> (JobKey, NonZeroU32) {
-    let asked = server.store.written().into_iter().find_map(|written| {
-        (written.commands.into_iter()).find_map(|command| match command {
-            Command::Run(attempt) => Some((attempt.job, attempt.attempt)),
-            Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => None,
-        })
-    });
-    asked.unwrap()
-}
 
 /// A `beat` is answered `go_on` while its attempt is the worker's, `unknown` of an attempt that the store does not hold or that was never handed out, and `stop` once the attempt has ended.
 ///
@@ -42,9 +27,10 @@ fn a_beat_is_answered_by_what_the_store_holds_of_its_attempt() {
     let server = Server::new();
     on_one_thread(async {
         let (runner, _task) = server.going();
-        let _ = server.start(&runner, &case("thin_big")).await;
+        let run = server.start(&runner, &case("thin_big")).await;
         let _ = runner.idle().await.unwrap();
-        let (job, attempt) = opened(&server);
+        let opened = asked(&server, &run).remove(0);
+        let (job, attempt) = (opened.job, opened.attempt);
         let unknown = Ok(BeatVerdict::Unknown);
         assert_eq!(beat(&runner, &job, attempt).await, unknown);
         let other = JobKey("[\"elsewhere\"]".to_owned());
@@ -52,11 +38,7 @@ fn a_beat_is_answered_by_what_the_store_holds_of_its_attempt() {
         assert_eq!(handed(&runner).await.len(), 1);
         assert_eq!(beat(&runner, &job, attempt).await, Ok(BeatVerdict::GoOn));
         let result = Settlement::Result(json!({"refund_id": "r-1"}));
-        let body = Settle {
-            key: job.clone(),
-            attempt,
-            settlement: result,
-        };
+        let body = settle_of(&job, attempt, result);
         assert_eq!(
             runner.settle(&shop(), &body).await,
             Ok(SettleReply::Accepted)
@@ -125,11 +107,7 @@ fn a_beat_whose_attempt_the_store_cannot_read_back_is_unreadable() {
         job
     });
     let key = machine::attempt_key(&job.key, job.attempt);
-    let hashed = (Sha256::digest(key.0.as_bytes()).iter()).fold(String::new(), |mut text, byte| {
-        let _ = write!(text, "{byte:02x}");
-        text
-    });
-    let said: Vec<String> = (said_with(&hashed).into_iter())
+    let said: Vec<String> = (said_with(&hashed(&job.key, job.attempt)).into_iter())
         .filter(|(level, _)| *level == Level::Error)
         .map(|(_, line)| line)
         .collect();
@@ -165,7 +143,8 @@ fn a_beat_while_the_limits_are_unread_is_unavailable() {
             Err(NotAnswered::Unavailable)
         );
         let result = Settlement::Result(json!({"refund_id": "r-1"}));
-        let answer = runner.settle(&shop(), &settle_of(&job, result)).await;
+        let body = settle_of(&job.key, job.attempt, result);
+        let answer = runner.settle(&shop(), &body).await;
         assert_eq!(answer, Err(NotAnswered::Unavailable));
         let reply = runner.take(&shop(), &take(None)).await;
         assert_eq!(reply, Err(Unavailable));
@@ -228,14 +207,15 @@ fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
     }
     on_one_thread(async {
         let (runner, _task) = server.going();
-        let _ = server.start(&runner, &case("thin_big")).await;
+        let run = server.start(&runner, &case("thin_big")).await;
         let _ = runner.idle().await.unwrap();
-        let (job, attempt) = opened(&server);
-        let body = Settle {
-            key: job.clone(),
+        let opened = asked(&server, &run).remove(0);
+        let (job, attempt) = (opened.job, opened.attempt);
+        let body = settle_of(
+            &job,
             attempt,
-            settlement: Settlement::Result(json!({"refund_id": "r-1"})),
-        };
+            Settlement::Result(json!({"refund_id": "r-1"})),
+        );
         for minutes in 0..3 {
             server.move_to(after(at, 60 * minutes));
             let reply = runner.take(&shop(), &take(None)).await;
