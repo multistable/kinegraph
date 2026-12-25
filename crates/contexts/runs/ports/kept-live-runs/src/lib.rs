@@ -104,7 +104,7 @@ pub trait KeptLiveRuns {
         hand_out: &HandOut,
     ) -> impl Future<Output = Result<(), NotHandedOut>> + Send;
 
-    /// Takes a beat at `at` of the attempt `key` of `space` (local §4, worker §4): where the first limit that the store keeps for it is [`Limit::Lost`], it becomes what [`FirstLimit::beaten`] gives, the 90 seconds counted from the later of its hand-out's instant and its latest beat's, so that beats taken in either order keep one limit, and a beat at an instant before the latest's is taken and leaves it as it is; where it is the wait or the deadline, a beat leaves it as it is. So the latest beat's instant is written only where its 90 seconds come before the deadline.
+    /// Keeps a beat at `at` of the attempt `key` of `space` (local §4, worker §4): where the first limit that the store keeps for it is [`Limit::Lost`], it becomes what [`FirstLimit::beaten`] gives, the 90 seconds counted from the later of its hand-out's instant and its latest beat's, so that beats kept in either order keep one limit, and a beat at an instant before the latest's is kept and leaves it as it is; where it is the wait or the deadline, a beat leaves it as it is. So the latest beat's instant is written only where its 90 seconds come before the deadline.
     ///
     /// # Errors
     ///
@@ -293,7 +293,7 @@ pub enum NotHandedOut {
     Unreadable,
 }
 
-/// Why a beat is not taken.
+/// Why a beat is not kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotBeaten {
     /// The space keeps no such attempt, or keeps one that was never handed out (worker §3: `unknown`).

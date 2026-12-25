@@ -28,7 +28,7 @@ use serde_json::de::StrRead;
 use sqlite::{Error, OptionalExtension, Transaction, params, unreadable};
 
 pub(crate) use self::keeping::{start, whole, write};
-pub(crate) use self::reading::{ended_of, named, parts};
+pub(crate) use self::reading::{counted, ended_of, named, parts};
 
 use self::keeping::{numbered, parts_kept};
 use self::reading::held;

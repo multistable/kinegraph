@@ -198,7 +198,7 @@ const fn not_handed_out(not_read: kept_runs::NotRead) -> NotHandedOut {
     }
 }
 
-/// Returns why a beat is not taken, where what it reads was not read as `not_read` says.
+/// Returns why a beat is not kept, where what it reads was not read as `not_read` says.
 const fn not_beaten(not_read: kept_runs::NotRead) -> NotBeaten {
     match not_read {
         kept_runs::NotRead::Unavailable => NotBeaten::Unavailable,
