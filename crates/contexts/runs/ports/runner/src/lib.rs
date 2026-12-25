@@ -5,7 +5,7 @@
 //!
 //! A start that is not carried out at once is carried out still. Under the local runner its `started` was recorded with the start, and what is recorded is taken (local §2); under the Temporal runner, the runner's look at its runs carries it out (Temporal runner §2, §8). So the start's caller is answered `started` once the start is written, whatever [`Runner::carry_out`] returns.
 //!
-//! [`suite`] is what each runner's tests run, the rehearsal's among them, which implements no [`Runner`]: the cases of the thin workflow and of two waits, run whole through the runner by a [`Driver`] of the runner's own tests, which give the observations of foundations §3 and the commands in their order. This crate's own tests run it over the machine's steps with no runner around them, the rehearsal's tests over the rehearsal, and the local runner's over the local runner. The local runner holds in its own tests what [`suite`] cannot: its laws J1 and J2 (local §8). The suite holds no clause of R2 with a write lost at each step (record §8) for the runners that the tree holds: the local runner writes a run's record in its step's transaction (local §3), and the rehearsal writes none through a store.
+//! [`suite`] is what each runner's tests run, the rehearsal's among them, which implements no [`Runner`]: the cases of the thin workflow and of two waits, run whole through the runner by a [`Driver`] of the runner's own tests, which give the observations of foundations §3 and the commands in their order. This crate's own tests run it over the machine's steps with no runner around them, the rehearsal's tests over the rehearsal, and the local runner's over the local runner. The local runner holds in its own tests what [`suite`] cannot: of its laws (local §8), J1 and J2. The suite holds no clause of R2 with a write lost at each step (record §8) for the runners that the tree holds: the local runner writes a run's record in its step's transaction (local §3), and the rehearsal writes none through a store.
 
 pub mod clock;
 mod suite;
@@ -27,7 +27,7 @@ pub trait Runner {
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the runner did not reach what it carries runs on. The start stays written, and the runner carries it out of itself, with no call asking again (local §2, §6; Temporal runner §8).
+    /// [`Unavailable`] where the runner did not reach what it carries runs on. The start stays written, and it is carried out with no call asking again: under the local runner what is recorded is taken, by this server or by the one that starts next (local §2, §6); under the Temporal runner, by the runner's look at its runs (Temporal runner §8).
     fn carry_out(
         &self,
         space: &Space,

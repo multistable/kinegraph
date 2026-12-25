@@ -25,7 +25,7 @@ use crate::{RUNS_HELD, TRIED_AGAIN};
 /// A run, by its space and its id.
 pub(crate) type RunOf = (Space, RunId);
 
-/// The local runner's one task, which writes all that the runner writes: the host spawns [`Task::go_on`] once, and the [`LocalRunner`](crate::LocalRunner)s that [`LocalRunner::new`](crate::LocalRunner::new) gave with it ask it.
+/// The local runner's one task, which writes all that the runner writes: a host spawns [`Task::go_on`] once, and the [`LocalRunner`](crate::LocalRunner)s that [`LocalRunner::new`](crate::LocalRunner::new) gave with it ask it.
 pub struct Task<S, D, C> {
     /// What keeps the runs and the live runs.
     pub(crate) store: Arc<S>,
@@ -45,7 +45,7 @@ pub struct Task<S, D, C> {
     queued: BTreeSet<RunOf>,
     /// What the task holds of each run that it went on with, the least recently gone on with dropped.
     pub(crate) runs: LruCache<RunOf, Known>,
-    /// The runs that are not gone on with until a server starts (local §7).
+    /// The runs that are set aside (local §7).
     pub(crate) aside: BTreeSet<RunOf>,
     /// The runs that the store did not serve, tried again at `again_at`.
     pub(crate) again: BTreeSet<RunOf>,

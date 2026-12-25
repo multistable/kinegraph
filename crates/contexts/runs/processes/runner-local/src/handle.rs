@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! [`LocalRunner`]: what runs' application and the host's routes call, which puts each call on the task's queue, and what it asks the task.
+//! [`LocalRunner`]: the runner through which a start is carried out and a worker's `take` and `settle` are answered, which puts each call on the task's queue, and what it asks the task.
 
 use std::future::{Future, ready};
 use std::sync::Arc;
@@ -12,7 +12,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::Task;
 
-/// The local runner, as runs' application and the host's routes call it: each call puts what it asks on its [`Task`]'s queue as it is made, before its future is first polled, and the task does what each asks in the order asked. It is cloned for each caller, and each clone asks the one task.
+/// The local runner, through which a start is carried out and a worker's `take` and `settle` are answered: each call puts what it asks on its [`Task`]'s queue as it is made, before its future is first polled, and the task does what each asks in the order asked. It is cloned for each caller, and each clone asks the one task.
 #[derive(Clone, Debug)]
 pub struct LocalRunner {
     /// The task's queue.
@@ -20,7 +20,7 @@ pub struct LocalRunner {
 }
 
 impl LocalRunner {
-    /// Returns the runner and its task, which carries out the runs of `store` (local §1): `deployments` keeps the revisions that the runs run, `graphs` is the map of checked graphs that a start reads too, `waiters` the held `read`s that a step or a hand-out of their run wakes, and `clock` the server's clock. The host spawns the task once, and hands the runner to what calls it.
+    /// Returns the runner and its task, which carries out the runs of `store` (local §1): `deployments` keeps the revisions that the runs run, `graphs` is the map of checked graphs that a start reads too, `waiters` the held `read`s that a step or a hand-out of their run wakes, and `clock` the server's clock. A host spawns the task once.
     #[must_use]
     pub fn new<S, D, C>(
         store: Arc<S>,
@@ -34,11 +34,11 @@ impl LocalRunner {
         (Self { asked }, task)
     }
 
-    /// Answers a worker's `take` in `space` (local §4, worker §3): the attempts that it is handed, at once where one may be, and otherwise once a step opens one of its kinds or the instant comes at which one may start, or once its `wait_seconds` are up, with none. Each is handed out to the worker that the body names, with the instant, in one transaction with the run's record, before the reply is given.
+    /// Answers a worker's `take` in `space` (local §4, worker §3): the attempts that it is handed, at once where one may be, and otherwise once a step opens one of its kinds or the instant comes at which one may start, or once its `wait_seconds` are up, with none. Each is handed out to the worker that the body names, with the instant, in one transaction with the run's record, before the reply is given. The attempts of a run that is set aside take no place in it.
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the store did not serve the read of the attempts that may be handed out, or where the task has ended.
+    /// [`Unavailable`] where no attempt is handed out because the store did not serve the read of the attempts that may be handed out or a hand-out of one, or where the task has ended.
     pub fn take(
         &self,
         space: &Space,
@@ -60,7 +60,7 @@ impl LocalRunner {
         }
     }
 
-    /// Answers a worker's `settle` in `space` (local §4, worker §3): `accepted` once its settlement is recorded as the run's next occurrence; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; and `ended` where the run or the attempt has ended. The settlement is recorded as the worker gave it: what validates it is the call's route.
+    /// Answers a worker's `settle` in `space` (local §4, worker §3): `accepted` once its settlement is recorded as the run's next occurrence; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; and `ended` where the run or the attempt has ended. The settlement is recorded as the worker gave it.
     ///
     /// # Errors
     ///
