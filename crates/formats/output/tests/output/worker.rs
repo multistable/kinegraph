@@ -52,13 +52,13 @@ fn what_the_types_write_passes_its_definition() {
     }
 }
 
-/// A body holds no member that its call does not take, and a failure and a violation are exact, while a reply is read past a member more.
+/// A body holds no member that its call does not take, and a failure and a violation that a library writes are exact, while a reply is read past a member more, the violation that `settle` answers with among them.
 ///
-/// Scenario: one member more is planted on each body, on a settlement's failure, on a violation and on each reply, on an attempt and a secret read in what `take` answers, and a violation beside `accepted`.
+/// Scenario: one member more is planted on each body, on a settlement's failure, on a violation judged by `Violation`, on each reply, on an attempt and a secret read in what `take` answers, and on the violation of the reply `violated`; and a violation is set beside `accepted`.
 ///
 /// Expected behavior:
-/// - each body, the failure and the violation have a complaint;
-/// - each reply, the attempt, the secret read and the reply `accepted` with a violation beside it pass.
+/// - each body, the failure and the violation judged by `Violation` have a complaint;
+/// - each reply, the attempt, the secret read, the reply's violation and the reply `accepted` with a violation beside it pass.
 #[test]
 fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
     let space: Space = "team-a".parse().unwrap();
@@ -69,7 +69,7 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
         ("Beat", written(&calls::beat()), ""),
         ("Settle", settle.clone(), ""),
         ("Settle", settle, "/failure"),
-        ("SettleReply", violated.clone(), "/violation"),
+        ("Violation", violated["violation"].clone(), ""),
     ];
     let read_past = [
         ("TakeReply", written(&calls::take_reply(&space)), ""),
@@ -81,6 +81,7 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
         ),
         ("BeatReply", written(&calls::beat_replies()[0]), ""),
         ("SettleReply", violated.clone(), ""),
+        ("SettleReply", violated.clone(), "/violation"),
     ];
 
     for (definition, value, at) in refused {
@@ -104,7 +105,7 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
 
 /// The schema refuses what the pages do not admit in a body or a reply.
 ///
-/// Scenario: what the types write is planted with one fault at a time: a `take` with no kind, a kind with no version, 0 and 101 jobs, a wait of 61 seconds and the protocol 2; an attempt numbered 0, in a space in upper case, with a connection of no character and of 129, a secret named in upper case and by 64 characters, a position that is no pointer, a deadline with an offset and a trace of version `01`; a `beat` with no key; a `beat`, a `settle` with a result and one with a failure, and an attempt that `take` hands out, each numbered 4294967296; a `settle` with both a result and a failure, and with neither; a failure whose error type has one part, that waits -1 seconds, or has no `retryable`; a `beat` answered `go`; and `settle` answered `violated` with no violation, with a violation that has no `found`, and with a violation beside `go_on`, which is no verdict of `settle`.
+/// Scenario: what the types write is planted with one fault at a time: a `take` with no kind, a kind with no version, 0 and 101 jobs, a wait of 61 seconds and the protocol 2; an attempt numbered 0, in a space in upper case, with a connection of no character and of 129, a secret named in upper case and by 64 characters, a position that is no pointer, a deadline with an offset and a trace of version `01`; a `beat` with no key; a `beat`, a `settle` with a result and one with a failure, and an attempt that `take` hands out, each numbered 4294967296; a `settle` with both a result and a failure, and with neither; a failure whose error type has one part, that waits -1 seconds, or has no `retryable`; a `beat` and a `settle` answered with the verdict 1, which is no text; and `settle` answered `violated` with no violation, with a violation that has no `found`, and with one whose place is no pointer.
 ///
 /// Expected behavior:
 /// - each has a complaint.
@@ -183,8 +184,8 @@ pub(crate) fn planted_bodies() -> Vec<(&'static str, Value)> {
     ]
 }
 
-/// Returns the replies of the test above, each planted with its fault, by the definition that refuses it; the answer `go` to a `beat` is judged as it stands.
-fn planted_replies(space: &Space) -> Vec<(&'static str, Value)> {
+/// Returns the replies of the test above, each planted with its fault, by the definition that refuses it; a verdict that is no text is judged as it stands. The readers of `beat` and `settle` are held to refuse those of their replies too, in `protocols::replies`.
+pub(crate) fn planted_replies(space: &Space) -> Vec<(&'static str, Value)> {
     let reply = written(&calls::take_reply(space));
     let violated = written(&calls::settle_replies()[3]);
     let trace = "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
@@ -244,12 +245,13 @@ fn planted_replies(space: &Space) -> Vec<(&'static str, Value)> {
             "TakeReply",
             with(&reply, "/jobs/0", "trace", Some(json!(trace))),
         ),
-        ("BeatReply", json!({"verdict": "go"})),
+        ("BeatReply", json!({"verdict": 1})),
+        ("SettleReply", json!({"verdict": 1})),
         ("SettleReply", with(&violated, "", "violation", None)),
         ("SettleReply", with(&violated, "/violation", "found", None)),
         (
             "SettleReply",
-            with(&violated, "", "verdict", Some(json!("go_on"))),
+            with(&violated, "/violation", "at", Some(json!("key"))),
         ),
     ]
 }

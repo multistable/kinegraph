@@ -8,7 +8,7 @@ use std::net::TcpListener;
 use std::time::Duration;
 
 use kinegraph_sdk::{Class, Context, Server};
-use runs::BeatReply;
+use runs::BeatReplyRead;
 use rustls::crypto::CryptoProvider;
 use serde_json::json;
 
@@ -209,7 +209,7 @@ fn a_call_to_a_server_that_does_not_read_ends_within_its_bound() {
     let (waited, refusal) = stopped.block_on(async {
         let started = tokio::time::Instant::now();
         let refusal = server
-            .call::<BeatReply>(Context::Runs, "settle", &settle, 0)
+            .call::<BeatReplyRead>(Context::Runs, "settle", &settle, 0)
             .await
             .unwrap_err();
         (started.elapsed(), refusal)

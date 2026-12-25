@@ -16,9 +16,9 @@ from datetime import UTC, datetime
 from functools import partial
 from http import HTTPStatus
 from pathlib import Path
-from typing import Protocol, TypeVar, assert_never
+from typing import Annotated, Protocol, TypeAlias, TypeVar, assert_never, get_args
 
-from pydantic import JsonValue, TypeAdapter
+from pydantic import Discriminator, JsonValue, Tag, TypeAdapter
 
 from kinegraph.describe import Context
 from kinegraph.handlers import crashed
@@ -29,7 +29,10 @@ from kinegraph.runs.calls import (
     BeatReply,
     BeatVerdict,
     EffectJob,
-    SettleReplyVerdict,
+    SettleReplyAccepted,
+    SettleReplyEnded,
+    SettleReplyLater,
+    SettleReplyUnknown,
     SettleReplyViolated,
     Take,
     TakeReply,
@@ -77,9 +80,46 @@ HOLD_SECONDS = _bounds("wait_seconds")[1]
 _FIRST_WAIT = 1.0
 _LAST_WAIT = 30.0
 
-# What `settle` answers: the schema's `SettleReply`, which is one of these two.
-_SETTLED: TypeAdapter[SettleReplyVerdict | SettleReplyViolated] = TypeAdapter(
-    SettleReplyVerdict | SettleReplyViolated
+# What `settle` answers: the schema's `SettleReply`, one of this build's four cases or a later one.
+_SettleReply: TypeAlias = (
+    SettleReplyAccepted
+    | SettleReplyEnded
+    | SettleReplyUnknown
+    | SettleReplyViolated
+    | SettleReplyLater
+)
+
+# The case of what `settle` answers that each verdict of this build names, by the verdict that
+# its model takes.
+_SETTLE_CASES = {
+    get_args(case.model_fields["verdict"].annotation)[0]: case.__name__
+    for case in (SettleReplyAccepted, SettleReplyEnded, SettleReplyUnknown, SettleReplyViolated)
+}
+
+
+def _settle_case(reply: object) -> str | None:
+    """Returns the case of what `settle` answers that its verdict names, or none for no text.
+
+    A verdict of this build names its own case, so that `violated` is read with its violation
+    alone; any other text names the later case (versions §2). A model's union would read a known
+    case that is not in its form as the later case, which holds what every case holds.
+    """
+    verdict = reply.get("verdict") if isinstance(reply, dict) else None
+    if not isinstance(verdict, str):
+        return None
+    return _SETTLE_CASES.get(verdict, SettleReplyLater.__name__)
+
+
+# The reader of what `settle` answers, through its verdict.
+_SETTLED: TypeAdapter[_SettleReply] = TypeAdapter(
+    Annotated[
+        Annotated[SettleReplyAccepted, Tag(SettleReplyAccepted.__name__)]
+        | Annotated[SettleReplyEnded, Tag(SettleReplyEnded.__name__)]
+        | Annotated[SettleReplyUnknown, Tag(SettleReplyUnknown.__name__)]
+        | Annotated[SettleReplyViolated, Tag(SettleReplyViolated.__name__)]
+        | Annotated[SettleReplyLater, Tag(SettleReplyLater.__name__)],
+        Discriminator(_settle_case),
+    ]
 )
 
 # Why the work of an attempt is cancelled where the worker stops.
@@ -275,6 +315,8 @@ class Serving:
                     await self._settled(job, body)
                     return
                 why = f"its beat was answered `{said}`"
+                if not isinstance(said, BeatVerdict):
+                    why += ", a verdict that this build does not know"
         except TimeoutError:
             why = "its deadline passed"
         except NotServed:
@@ -289,8 +331,12 @@ class Serving:
 
     async def _beaten(
         self, job: EffectJob, work: asyncio.Task[dict[str, JsonValue]]
-    ) -> BeatVerdict | None:
-        """Beats for an attempt until its work ends, and returns none then, or what ended it."""
+    ) -> BeatVerdict | str | None:
+        """Beats for an attempt until its work ends, and returns none then, or what ended it.
+
+        A verdict that this build does not know is returned as its text, and ends the work as `stop`
+        does (worker §3).
+        """
         beat = Beat(protocol=1, key=job.key, attempt=job.attempt)
         while True:
             done, _ = await asyncio.wait({work}, timeout=_BEAT_SECONDS)
@@ -301,12 +347,15 @@ class Serving:
                 case BeatVerdict.go_on:
                     continue
                 case BeatVerdict.stop | BeatVerdict.unknown:
-                    return answered.verdict
-                case _:
-                    assert_never(answered.verdict)
+                    return BeatVerdict(answered.verdict)
+                case later:
+                    return later
 
     async def _settled(self, job: EffectJob, body: Model | dict[str, JsonValue]) -> None:
-        """Settles an attempt, and says so where what was settled did not pass."""
+        """Settles an attempt, and says so where what was settled did not pass.
+
+        A verdict that this build does not know does nothing more, as `accepted` does (worker §3).
+        """
         answered = await self._called("settle", body, _SETTLED)
         if isinstance(answered, SettleReplyViolated):
             # The violation's place is not said: its steps can be keys of the result, which are

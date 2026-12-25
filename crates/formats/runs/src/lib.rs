@@ -50,9 +50,9 @@ mod status;
 mod violation;
 
 pub use calls::{
-    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName, NotYetWritten,
-    Read, ReadReply, SecretRead, Settle, SettleReply, Settlement, Start, StartReply, StartVerdict,
-    Take, TakeReply, Unwritten, WaitSeconds, Work,
+    Beat, BeatReply, BeatReplyRead, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName,
+    NotYetWritten, Read, ReadReply, SecretRead, Settle, SettleReply, SettleReplyRead, Settlement,
+    Start, StartReply, StartVerdict, Take, TakeReply, Unwritten, WaitSeconds, Word, Work,
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
@@ -69,7 +69,7 @@ pub use pointer::Pointer;
 pub use refusal::{StartRefusal, StartStep};
 pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token};
 pub use status::Status;
-pub use violation::Violation;
+pub use violation::{Violation, ViolationRead};
 
 /// Reads a member that is there as its value, so that null is refused where the member's type refuses it: of a client's body, as a member that is left out is never written as null (API §1), and of an error's details, which errors §1 leaves out where there are none.
 fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(

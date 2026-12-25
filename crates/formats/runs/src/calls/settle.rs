@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `settle`: a worker says how an attempt ended, with a result or a failure, and is told what became of it (worker §3).
+//!
+//! This build writes one of four verdicts, and its worker reads a reply through [`SettleReplyRead`]: a verdict that it does not know is read as that word, and the worker does nothing more for the attempt on it, as it does for `accepted` (worker §3); `violated` is read with its violation alone.
 
 use std::borrow::Cow;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::de::value::{Error as TextError, StrDeserializer};
 use serde::de::{Error as _, Unexpected};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use graphs::{ErrorType, One};
 
-use crate::{Error, Failure, JobKey, Violation};
+use super::Word;
+use crate::{Error, Failure, JobKey, Violation, ViolationRead};
 
 /// The body of `settle`.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,7 +39,7 @@ pub enum Settlement {
     Failure(Failure),
 }
 
-/// What `settle` answers: what became of the settlement. It is read through the form that it is written in: a verdict that is none of the four is refused, and so is `violated` with no violation beside it.
+/// What `settle` answers, as this build writes it: what became of the settlement, one of its four verdicts. A worker reads it as [`SettleReplyRead`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SettleReply {
     /// The attempt is settled as the worker said.
@@ -168,13 +172,9 @@ impl<'de> Deserialize<'de> for Settle {
     }
 }
 
-/// What `settle` answers: a verdict, and the violation beside `violated` alone.
-#[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(
-    untagged,
-    expecting = "a verdict of `settle`: `accepted`, `ended`, `unknown`, or `violated` beside a violation"
-)]
-#[schemars(rename = "SettleReply")]
+/// What `settle` answers, as this build writes it: a verdict, and the violation beside `violated` alone.
+#[derive(Serialize)]
+#[serde(untagged)]
 enum WrittenReply<'a> {
     /// A settlement that was taken, or that changes nothing.
     Verdict(SettleReplyVerdict),
@@ -183,23 +183,23 @@ enum WrittenReply<'a> {
 }
 
 /// What `settle` answers where the settlement was taken, or changes nothing.
-#[derive(Serialize, Deserialize, JsonSchema)]
+#[derive(Serialize)]
 struct SettleReplyVerdict {
     /// What became of the settlement.
     verdict: SettleVerdict,
 }
 
 /// What `settle` answers where what was settled did not pass.
-#[derive(Serialize, Deserialize, JsonSchema)]
+#[derive(Serialize)]
 struct SettleReplyViolated<'a> {
     /// `violated`: what was settled did not pass, and the attempt failed.
     verdict: Violated,
     /// Why what was settled did not pass.
-    violation: Cow<'a, Violation>,
+    violation: &'a Violation,
 }
 
 /// What became of a settlement that was taken, or that changes nothing.
-#[derive(Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum SettleVerdict {
     /// The attempt is settled as the worker said.
@@ -232,20 +232,6 @@ impl<'de> Deserialize<'de> for Violated {
                 &"`violated`",
             ))
         }
-    }
-}
-
-impl JsonSchema for Violated {
-    fn inline_schema() -> bool {
-        true
-    }
-
-    fn schema_name() -> Cow<'static, str> {
-        "Violated".into()
-    }
-
-    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
-        json_schema!({"type": "string", "const": "violated"})
     }
 }
 
@@ -289,35 +275,123 @@ impl Serialize for SettleReply {
             Self::Unknown => verdict(SettleVerdict::Unknown),
             Self::Violated(violation) => WrittenReply::Violated(SettleReplyViolated {
                 verdict: Violated,
-                violation: Cow::Borrowed(violation),
+                violation,
             }),
         };
         written.serialize(serializer)
     }
 }
 
-impl<'de> Deserialize<'de> for SettleReply {
-    /// Reads a reply through the form that it is written in.
+/// What `settle` answers: what became of the settlement, as a worker reads it. A verdict that this build does not know is read as that word (versions §2), and `violated` with its violation alone: without one, or with one that is not in its form, the reply is refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SettleReplyRead {
+    /// The attempt is settled as the worker said.
+    Accepted,
+    /// The attempt had ended before the settlement arrived, and the settlement changes nothing.
+    Ended,
+    /// The engine never handed the attempt out, and the settlement changes nothing.
+    Unknown,
+    /// What was settled did not pass, and the attempt failed with `result.violated` or `failure.violated`.
+    Violated(ViolationRead),
+    /// A verdict that a later build adds, as it was written: the worker does nothing more for the attempt, as for `accepted` (worker §3).
+    Later(String),
+}
+
+/// What `settle` answers, as it is written, before its verdict says which case it is.
+#[derive(Deserialize)]
+struct ReadReply {
+    verdict: Word<SettleVerdict>,
+    #[serde(default)]
+    violation: Option<Value>,
+}
+
+impl<'de> Deserialize<'de> for SettleReplyRead {
+    /// Reads a reply from an object alone, past a member that it does not know (API §9): a verdict of this build is its case, `violated` is read with the violation beside it, and any other text is a later verdict (versions §2). A verdict that is no text is refused, and so is `violated` with no violation, or with one that is not in its form, which is no later verdict.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(match WrittenReply::deserialize(deserializer)? {
-            WrittenReply::Verdict(SettleReplyVerdict { verdict }) => match verdict {
-                SettleVerdict::Accepted => Self::Accepted,
-                SettleVerdict::Ended => Self::Ended,
-                SettleVerdict::Unknown => Self::Unknown,
-            },
-            WrittenReply::Violated(SettleReplyViolated { violation, .. }) => {
-                Self::Violated(violation.into_owned())
+        let ReadReply { verdict, violation } = super::object(deserializer)?;
+        Ok(match verdict {
+            Word::Known(SettleVerdict::Accepted) => Self::Accepted,
+            Word::Known(SettleVerdict::Ended) => Self::Ended,
+            Word::Known(SettleVerdict::Unknown) => Self::Unknown,
+            Word::Later(word) if is_violated(&word) => {
+                let violation = violation.ok_or_else(|| D::Error::missing_field("violation"))?;
+                Self::Violated(ViolationRead::deserialize(violation).map_err(D::Error::custom)?)
             }
+            Word::Later(word) => Self::Later(word),
         })
     }
 }
 
-impl JsonSchema for SettleReply {
+/// Returns whether a verdict is `violated`, as [`Violated`] reads it.
+fn is_violated(word: &str) -> bool {
+    Violated::deserialize(StrDeserializer::<TextError>::new(word)).is_ok()
+}
+
+/// Returns the text that `word` is written as.
+fn written<T: Serialize>(word: T) -> Value {
+    serde_json::to_value(word).unwrap_or(Value::Null)
+}
+
+/// Returns a case of what `settle` answers: an object under its verdict, with its title and its description, which holds and requires the members of `held` beside it.
+fn case(title: &str, verdict: &Value, held: &[(&str, Value)], description: &str) -> Value {
+    let mut properties = Map::from_iter([(
+        "verdict".to_owned(),
+        serde_json::json!({"type": "string", "const": verdict}),
+    )]);
+    let mut required = vec![Value::from("verdict")];
+    for (name, schema) in held {
+        properties.insert((*name).to_owned(), schema.clone());
+        required.push(Value::from(*name));
+    }
+    serde_json::json!({
+        "type": "object",
+        "properties": properties,
+        "required": required,
+        "title": title,
+        "description": description,
+    })
+}
+
+impl JsonSchema for SettleReplyRead {
     fn schema_name() -> Cow<'static, str> {
-        WrittenReply::schema_name()
+        "SettleReply".into()
     }
 
+    /// States the four cases of this build under their verdict, each titled; `violated` holds its violation, which it requires.
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        WrittenReply::json_schema(generator)
+        let mut violation = generator.subschema_for::<ViolationRead>();
+        violation.insert(
+            "description".to_owned(),
+            "Why what was settled did not pass.".into(),
+        );
+        json_schema!({
+            "description": "What `settle` answers: a verdict, and the violation beside `violated` alone.",
+            "anyOf": [
+                case(
+                    "SettleReplyAccepted",
+                    &written(SettleVerdict::Accepted),
+                    &[],
+                    "The attempt is settled as the worker said.",
+                ),
+                case(
+                    "SettleReplyEnded",
+                    &written(SettleVerdict::Ended),
+                    &[],
+                    "The attempt had ended before the settlement arrived, and the settlement changes nothing.",
+                ),
+                case(
+                    "SettleReplyUnknown",
+                    &written(SettleVerdict::Unknown),
+                    &[],
+                    "The engine never handed the attempt out, and the settlement changes nothing.",
+                ),
+                case(
+                    "SettleReplyViolated",
+                    &written(Violated),
+                    &[("violation", violation.to_value())],
+                    "What was settled did not pass, and the attempt failed with `result.violated` or `failure.violated`.",
+                ),
+            ],
+        })
     }
 }

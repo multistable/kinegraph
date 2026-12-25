@@ -42,14 +42,14 @@ from kinegraph.server import Answered, Server
 def test_the_test_server_fails_its_test_with_a_reply_out_of_the_schema() -> None:
     """A reply that a test scripts out of the schema, not served unjudged, fails the test.
 
-    Scenario: the test server answers a beat with a verdict that is none, and its test ends.
+    Scenario: the test server answers a beat with a verdict that is no text, and its test ends.
 
     Expected behavior:
     - the test fails as the server stops, naming the call and the pointer of the fault.
     """
     made = serving(None)
     desk = next(made)
-    desk.replies.append(answered(200, {"verdict": "maybe"}))
+    desk.replies.append(answered(200, {"verdict": 1}))
 
     beat(Server.told(desk.address, "shop", {}))
 
@@ -193,9 +193,9 @@ def test_the_test_server_fails_its_test_with_a_reply_held_past_its_longest_hold(
 def test_the_test_server_judges_a_reply_that_it_held_before_it_reads_its_faults() -> None:
     """A reply held for the stop is judged before the stop reads the server's faults.
 
-    Scenario: the test server holds for its stop a reply to `beat` whose verdict is none of the
-    schema's, written a fifth of a second after the stop wakes it; a beat is asked on a thread of
-    its own, and the server is stopped once it holds the reply.
+    Scenario: the test server holds for its stop a reply to `beat` whose verdict is no text,
+    written a fifth of a second after the stop wakes it; a beat is asked on a thread of its own,
+    and the server is stopped once it holds the reply.
 
     Expected behavior:
     - the beat is answered `200`;
@@ -203,7 +203,7 @@ def test_the_test_server_judges_a_reply_that_it_held_before_it_reads_its_faults(
     """
     made = serving(None)
     desk = next(made)
-    desk.replies.append(held(late(0.2, answered(200, {"verdict": "maybe"}))))
+    desk.replies.append(held(late(0.2, answered(200, {"verdict": 1}))))
 
     asked = asked_aside(desk)
     assert desk.awaited_holds(1, WITHIN), "the beat was not held"
@@ -214,7 +214,7 @@ def test_the_test_server_judges_a_reply_that_it_held_before_it_reads_its_faults(
     assert status == HTTPStatus.OK
     assert str(failed.value) == (
         FAILED + "the reply to `beat` does not pass at `/verdict`: "
-        "'maybe' is not valid under any of the given schemas"
+        "1 is not valid under any of the given schemas"
     )
 
 

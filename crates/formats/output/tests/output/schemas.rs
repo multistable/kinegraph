@@ -117,10 +117,24 @@ pub(crate) fn validator_at(path: &str) -> Result<jsonschema::Validator, String> 
     jsonschema::validator_for(&schema_at(path)?).map_err(|error| error.to_string())
 }
 
-/// The files of the calls `read` and `start` of runs, each with the definition of the body that a client sends beside the reply, which stays as it is (API §1).
-pub(crate) const CALLS: [(&str, &[&str]); 2] = [
+/// The files of the calls `read` and `start` of runs and of the worker's three calls, each with the definitions of what a client or a worker sends beside the reply, which stay as they are (API §1): the worker's bodies, with the objects that only they hold, and the details that a library writes as a failure's.
+pub(crate) const CALLS: [(&str, &[&str]); 3] = [
     ("contracts/schemas/read.v1.json", &["Read"]),
     ("contracts/schemas/start.v1.json", &["Start"]),
+    (
+        "contracts/schemas/worker.v1.json",
+        &[
+            "Take",
+            "KindAndVersion",
+            "Beat",
+            "Settle",
+            "SettleResult",
+            "SettleFailure",
+            "Failure",
+            "SecretNotFound",
+            "Violation",
+        ],
+    ),
 ];
 
 /// The words with which the description of a sum's later case opens, whether the opening adds it to a sum under a tag or a type states it of a sum that is told apart otherwise.

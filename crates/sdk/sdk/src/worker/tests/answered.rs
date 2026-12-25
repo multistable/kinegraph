@@ -1,13 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a worker reads what the server answers its calls at the edge of their form: an attempt numbered at the most of its number, and one past it; the twin of the Python package's `test_worker_answered.py`.
+//! How a worker reads what the server answers its calls at the edge of their form: an attempt numbered at the most of its number, and one past it; a verdict of `settle`, and a kind of value found, that a later build adds; and a known verdict, or one that is no text, out of its form; the twin of the Python package's `test_worker_answered.py`.
 //!
 //! How a worker takes jobs, beats for them and settles them is in `served.rs`; how it reads a job of another form in `started.rs`.
 
 use serde_json::{Value, json};
 
-use super::desk::{Desk, answered};
-use super::{by_call, calls, ending, jobs, order, plain, refusal, served, take};
-use crate::Worker;
+use super::desk::{Desk, Reply, answered, go_on};
+use super::{
+    NAMED, by_call, calls, ending, job, jobs, lines, order, plain, refusal, served, take, wait,
+};
+use crate::{Refused, Worker};
+
+/// Returns the names of the calls that a worker of `shop.order@1` asks, the lines that it says and the refusal that it ends with, where its one job's settlement is answered with the reply given.
+fn settled_with(reply: Reply) -> (Vec<String>, Vec<String>, Refused) {
+    let desk = Desk::serving(None);
+    let before = lines().len();
+    by_call(
+        &desk,
+        vec![
+            ("take", jobs(&[plain("k1")])),
+            ("take", ending()),
+            ("settle", reply),
+        ],
+    );
+
+    let ended = refusal(served(&desk, Worker::default().carry(order()), &[]));
+
+    let names = calls(&desk).into_iter().map(|(name, _)| name).collect();
+    (names, lines().split_off(before), ended)
+}
 
 /// A job numbered at the most of an attempt's number is done and settled with that number, and one numbered past it ends the worker as a reply that is not read.
 ///
@@ -59,4 +80,106 @@ fn a_job_numbered_at_the_most_is_done_and_one_past_it_ends_the_worker() {
     );
     let asked: Vec<String> = calls(&desk).into_iter().map(|(name, _)| name).collect();
     assert_eq!(asked, ["take"]);
+}
+
+/// A settlement answered with a verdict that this build does not know does nothing more for the attempt, as `accepted` does, and the worker goes on (worker §3).
+///
+/// Scenario: a worker that carries `shop.order@1` is handed one job, whose settlement is answered `pause`, a verdict that a later build may add, beside a violation; the next `take` is refused for good.
+///
+/// Expected behavior:
+/// - the worker says nothing of the attempt, takes again, and ends with the refusal of that `take`.
+#[test]
+fn a_settlement_answered_with_a_later_verdict_ends_nothing_more_and_the_worker_goes_on() {
+    let violation = json!({"at": "/slip_id", "expected": "a text", "found": "number"});
+    let later = json!({"verdict": "pause", "violation": violation});
+
+    let (names, said, ended) = settled_with(answered(200, &later, &[]));
+
+    assert_eq!(names, ["take", "settle", "take"]);
+    assert_eq!(said, Vec::<String>::new());
+    assert_eq!(ended.reason(), "malformed");
+}
+
+/// A violation with a member more and a kind of value found that a later build adds is said with its word.
+///
+/// Scenario: a worker that carries `shop.order@1` is handed one job, whose settlement is answered `violated`, with a violation that holds a member `later` and found `date`; the next `take` is refused for good.
+///
+/// Expected behavior:
+/// - the worker says that the settlement did not pass, with what was expected and `date` found, takes again, and ends with the refusal of that `take`.
+#[test]
+fn a_violation_with_a_member_more_and_a_later_found_is_said_with_its_word() {
+    let violation = json!({"at": "/slip_id", "expected": "a text", "found": "date", "later": 1});
+    let violated = json!({"verdict": "violated", "violation": violation});
+
+    let (names, said, ended) = settled_with(answered(200, &violated, &[]));
+
+    assert_eq!(names, ["take", "settle", "take"]);
+    assert_eq!(
+        said,
+        [format!(
+            "the settlement of the attempt at {NAMED} did not pass, and the attempt failed: a text expected, and date found"
+        )]
+    );
+    assert_eq!(ended.reason(), "malformed");
+}
+
+/// A settlement answered `violated` with no violation, or with one that is not in its form, ends the worker as a reply that is not read: the verdict is one that this build knows.
+///
+/// Scenario: a worker that carries `shop.order@1` is handed one job, whose settlement is answered `violated` with no violation, and then with a violation whose place is `key`, which is no pointer; the schema of `settle`'s reply refuses both, so the test server serves them unjudged.
+///
+/// Expected behavior:
+/// - the worker ends with the refusal of a reply that is not read, whose status is 200, after the settlement, and takes no more.
+#[test]
+fn a_settlement_answered_violated_with_no_violation_ends_the_worker_as_a_reply_not_read() {
+    let violation = json!({"at": "key", "expected": "a text", "found": "number"});
+    for reply in [
+        json!({"verdict": "violated"}),
+        json!({"verdict": "violated", "violation": violation}),
+    ] {
+        let (names, _, ended) = settled_with(answered(200, &reply, &[]).unjudged());
+
+        assert_eq!(names, ["take", "settle"], "{reply}");
+        assert_eq!(
+            (ended.reason(), Value::Object(ended.details().clone())),
+            ("reply_unread", json!({"status": 200})),
+            "{reply}"
+        );
+    }
+}
+
+/// A beat answered with a verdict that is no text drops the work and ends the worker as a reply that is not read: no later word is anything but a text.
+///
+/// Scenario: a worker of one slot is handed a job whose work waits, and its beat is answered with the verdict 1, which the schema of `beat`'s reply refuses, so the test server serves it unjudged.
+///
+/// Expected behavior:
+/// - the work is dropped, and the worker says that its beat was refused for good;
+/// - the worker ends with the refusal of a reply that is not read, whose status is 200, and settles nothing.
+#[test]
+fn a_beat_answered_with_no_text_cancels_the_work_and_ends_the_worker() {
+    let desk = Desk::serving(None);
+    let before = lines().len();
+    let no_text = answered(200, &json!({"verdict": 1}), &[]).unjudged();
+    by_call(
+        &desk,
+        vec![
+            ("take", jobs(&[job("k1", "shop.wait@1", None, None, &[])])),
+            ("beat", go_on()),
+            ("beat", no_text),
+        ],
+    );
+
+    let refused = refusal(served(&desk, Worker::default().carry(wait()), &[]));
+
+    assert_eq!(
+        (refused.reason(), Value::Object(refused.details().clone())),
+        ("reply_unread", json!({"status": 200}))
+    );
+    let names: Vec<String> = calls(&desk).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["take", "beat", "beat"]);
+    assert_eq!(
+        lines().split_off(before),
+        [format!(
+            "the work of the attempt at {NAMED} is cancelled: its beat was refused for good"
+        )]
+    );
 }

@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use kinegraph_sdk::{Answered, Class, Refused, Server};
-use runs::{BeatReply, BeatVerdict};
+use runs::{BeatReplyRead, BeatVerdict, Word};
 use serde_json::{Map, Value, json};
 
 use super::beat;
@@ -31,7 +31,7 @@ fn members(value: Value) -> Map<String, Value> {
 }
 
 /// Returns the refusal of a call that is refused.
-fn refused(called: Result<Answered<BeatReply>, Refused>) -> Refused {
+fn refused(called: Result<Answered<BeatReplyRead>, Refused>) -> Refused {
     called.unwrap_err()
 }
 
@@ -65,8 +65,8 @@ fn a_call_is_a_post_of_its_body_at_its_address_with_the_credential() {
     let second = beat(&server, 0);
 
     let go = Answered {
-        reply: BeatReply {
-            verdict: BeatVerdict::GoOn,
+        reply: BeatReplyRead {
+            verdict: Word::Known(BeatVerdict::GoOn),
         },
     };
     assert_eq!((first, second), (Ok(go.clone()), Ok(go)));
@@ -188,7 +188,7 @@ fn a_problem_is_carried_whole() {
 
 /// What is neither the call's reply nor a problem is refused as `reply_unread`.
 ///
-/// Scenario: a beat is answered with a verdict that is none, which the schema of the beat's reply refuses, so the test server serves it unjudged; a page with a status that refuses, a line that is no reply of HTTP, a length that is no number, a status line of 200 000 bytes, which is longer than the reader takes, and more headers than the reader takes. hyper refuses a head once it has read 64 KiB of it without its end, so a head of a little more than 64 KiB that comes in one piece may be read; the Python package's reader refuses a line past 64 KiB exactly, and its case is of 70 000 bytes.
+/// Scenario: a beat is answered with a verdict that is no text, which the schema of the beat's reply refuses, so the test server serves it unjudged; a page with a status that refuses, a line that is no reply of HTTP, a length that is no number, a status line of 200 000 bytes, which is longer than the reader takes, and more headers than the reader takes. hyper refuses a head once it has read 64 KiB of it without its end, so a head of a little more than 64 KiB that comes in one piece may be read; the Python package's reader refuses a line past 64 KiB exactly, and its case is of 70 000 bytes.
 ///
 /// Expected behavior:
 /// - the call is refused as `generic`'s `reply_unread`, with the status where one came before the reader refused the reply: hyper refuses a reply's head whole, so a length that is no number and the headers past the hundredth give none, where the Python package's reader gives the status that it read first.
@@ -208,7 +208,7 @@ fn a_reply_that_is_neither_the_calls_nor_a_problem_is_unread() {
     .concat();
     let cases = [
         (
-            answered(200, &json!({"verdict": "maybe"}), &[]).unjudged(),
+            answered(200, &json!({"verdict": 1}), &[]).unjudged(),
             json!({"status": 200}),
         ),
         (replied(400, b"<html></html>", &[]), json!({"status": 400})),
@@ -353,7 +353,7 @@ fn a_reply_is_waited_for_beyond_the_hold_and_no_longer() {
             stopped.block_on(async {
                 let started = tokio::time::Instant::now();
                 let refusal = unanswered
-                    .call::<BeatReply>(
+                    .call::<BeatReplyRead>(
                         kinegraph_sdk::Context::Runs,
                         "beat",
                         &json!({"protocol": 1, "key": "k1", "attempt": 1}),
@@ -369,8 +369,8 @@ fn a_reply_is_waited_for_beyond_the_hold_and_no_longer() {
     assert_eq!(
         late,
         Ok(Answered {
-            reply: BeatReply {
-                verdict: BeatVerdict::GoOn
+            reply: BeatReplyRead {
+                verdict: Word::Known(BeatVerdict::GoOn)
             }
         })
     );
@@ -406,6 +406,6 @@ fn a_body_is_read_whole_however_it_is_sent() {
 
         let answer = beat(&Server::told(Some(&desk.address), Some("shop"), &told(&[])).unwrap(), 0);
 
-        assert_eq!(answer, Ok(Answered { reply: BeatReply { verdict: BeatVerdict::Stop } }));
+        assert_eq!(answer, Ok(Answered { reply: BeatReplyRead { verdict: Word::Known(BeatVerdict::Stop) } }));
     }
 }

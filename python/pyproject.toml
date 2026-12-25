@@ -63,10 +63,12 @@ use-single-line-docstring = true
 # `uv run --directory python --locked datamodel-codegen --profile worker`. A constraint
 # is written as an annotation, which the type checker reads; a value of any form of
 # JSON as pydantic's `JsonValue`, which is no `Any`; and a name of a form, such as a
-# kind's, as the text that it is, in place of a model of its own.
+# kind's, as the text that it is, in place of a model of its own. A case of a sum that the schema
+# writes inline carries its name as its title, and the model takes that name.
 [tool.datamodel-codegen.profiles.worker]
 input = "../contracts/schemas/worker.v1.json"
 output = "kinegraph/src/kinegraph/runs/calls.py"
+use-title-as-name = true
 use-annotated = true
 untyped-value-type = "pydantic.JsonValue"
 collapse-root-models = true
@@ -76,11 +78,13 @@ custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
 """The worker's three calls, `take`, `beat` and `settle`: the body of each, and its reply.
 
-Beside them, and in no call, stand the details of `secret.not_found` (errors §3.1), as a
-failure's `details` hold them.
+Beside them, and in no call, stand the details of `secret.not_found` and the violation (errors
+§3.1), as a failure's `details` hold them, and as a library writes them.
 
 The calls' models are for two things: writing a body, through `Model.written`, and reading a
-reply that the engine wrote. A body that someone else wrote is judged by its schema and never by
+reply that the engine wrote. A reply's model reads past a member that it does not know (API §9),
+and takes a word that a later build adds to a set as its text (versions §2); what `settle`
+answers is read through its verdict, by the reader that `serving` holds. A body that someone else wrote is judged by its schema and never by
 a model, since a model takes text for a number and reads null as left out.
 
 Written from `contracts/schemas/worker.v1.json`, and never by hand, by:
