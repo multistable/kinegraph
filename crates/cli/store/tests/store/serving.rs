@@ -173,11 +173,10 @@ const BUSY: Duration = Duration::from_millis(1_234);
 /// Returns the settings that `connection` holds, as SQLite reads them back: its busy time in milliseconds, its journal, its `synchronous` and whether it holds its foreign keys.
 fn settings_of(connection: &Connection) -> (i64, String, i64, i64) {
     let read = |name: &str| format!("PRAGMA {name}");
-    let number = |name: &str| -> i64 {
-        (connection.query_row(&read(name), [], |row| row.get(0))).unwrap()
-    };
-    let journal: String = (connection.query_row(&read("journal_mode"), [], |row| row.get(0)))
-        .unwrap();
+    let number =
+        |name: &str| -> i64 { (connection.query_row(&read(name), [], |row| row.get(0))).unwrap() };
+    let journal: String =
+        (connection.query_row(&read("journal_mode"), [], |row| row.get(0))).unwrap();
     (
         number("busy_timeout"),
         journal,
@@ -248,7 +247,11 @@ fn a_further_connection_to_a_file_s_store_reads_what_the_first_wrote() {
 
         assert_eq!(firsts(&further), [1], "{mode:?}");
         assert_eq!(settings_of(&further).0, 1_234, "{mode:?}");
-        assert_eq!(settings_of(&further), settings_of(&opened.connection), "{mode:?}");
+        assert_eq!(
+            settings_of(&further),
+            settings_of(&opened.connection),
+            "{mode:?}"
+        );
     }
 }
 
