@@ -12,7 +12,7 @@ use kinegraph_sqlite::{
 };
 
 use crate::files::{PATIENT, folder};
-use crate::journals::{hot, journaled, listing};
+use crate::journals::{hot, journaled, listing, tables};
 
 /// Returns the journal of the database that `connection` reaches, as SQLite names it.
 #[cfg(test)]
@@ -292,19 +292,6 @@ fn a_database_in_memory_is_at_version_0_with_foreign_keys() {
 
     assert_eq!(number(&kept, "foreign_keys"), 1);
     assert_eq!(version(&kept), Ok(0));
-}
-
-/// Returns the names of the tables of the database that `connection` reaches, in the order of their names.
-#[cfg(test)]
-fn tables(connection: &Connection) -> Vec<String> {
-    let mut listed = connection
-        .prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
-        .unwrap();
-    listed
-        .query_map([], |row| row.get(0))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap()
 }
 
 /// Two connections to one shared database in memory reach one database: each reads what the other wrote, and each takes its busy time and `foreign_keys = ON`.
