@@ -80,7 +80,7 @@ impl<S, D, C: Clock> Task<S, D, C> {
             Befell::Behind => self.queue(run.clone()),
             Befell::Unavailable => {
                 log::warn!(
-                    "the store did not serve a call for the run {} of the space {}: it is tried again",
+                    "the store, or what keeps the deployments, did not serve a call for the run {} of the space {}: it is tried again",
                     run.1.0,
                     run.0.as_str()
                 );
