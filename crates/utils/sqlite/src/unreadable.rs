@@ -27,7 +27,8 @@ pub fn unreadable(error: &Error) -> bool {
         None
     };
     let held = said.is_some_and(|said| {
-        broken(said.code) || (said.code == ErrorCode::Unknown && said.extended_code == NO_SUCH)
+        broken(said.code)
+            || (said.code == ErrorCode::Unknown && said.extended_code.get() == NO_SUCH)
     });
     value || held
 }

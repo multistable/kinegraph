@@ -61,8 +61,8 @@ pub enum Fault {
 /// SQLite's failure to remove a file is [`Fault::Refused`], though it says it as a failed reading or writing: the file that it removes is a journal beside the database, as one that a stopped writer left, which the system lets no one remove where the database's folder may not be written.
 pub(crate) fn fault(error: &Error) -> Fault {
     let code = error.sqlite_error_code();
-    let removing =
-        error.sqlite_error().map(|error| error.extended_code) == Some(ffi::SQLITE_IOERR_DELETE);
+    let removing = error.sqlite_error().map(|error| error.extended_code.get())
+        == Some(ffi::SQLITE_IOERR_DELETE);
     if code == Some(ErrorCode::DatabaseBusy) {
         Fault::Busy
     } else if code.is_some_and(broken) {
