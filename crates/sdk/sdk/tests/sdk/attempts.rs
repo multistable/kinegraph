@@ -198,12 +198,12 @@ fn a_failure_of_a_stated_type_settles_with_its_own_error_type_and_the_rest_as_a_
     );
 }
 
-/// A configuration that the handler's type does not read fails the attempt with `config.violated`, which says where and what, and runs no code.
+/// A configuration that the handler's type does not read fails the attempt with `given.violated`, which says where and what, and runs no code.
 ///
 /// Scenario: the example kind is handed a configuration whose `cents` is a text, then one with no `cents`, then one with a field that the type does not know.
 ///
 /// Expected behavior:
-/// - each settles as `config.violated`, not to be tried again, whose details are the violation: its position, what was expected there, and the kind of what was found;
+/// - each settles as `given.violated`, which another attempt may mend, whose details are the violation: its position, counted from `given`, what was expected there, and the kind of what was found;
 /// - its message names the kind and says the same.
 #[test]
 fn a_configuration_that_its_type_refuses_fails_the_attempt_with_its_violation() {
@@ -214,10 +214,10 @@ fn a_configuration_that_its_type_refuses_fails_the_attempt_with_its_violation() 
     assert_eq!(
         texts,
         json!({
-            "type": "config.violated",
-            "message": "The configuration is refused by the type that `shop.refund@1` takes: it expected u32 at `/cents`, and found string.",
-            "details": {"at": "/cents", "expected": "u32", "found": "string"},
-            "retryable": false
+            "type": "given.violated",
+            "message": "The configuration is refused by the type that `shop.refund@1` takes: it expected u32 at `/config/cents`, and found string.",
+            "details": {"at": "/config/cents", "expected": "u32", "found": "string"},
+            "retryable": true
         })
     );
     assert_eq!(
@@ -226,8 +226,8 @@ fn a_configuration_that_its_type_refuses_fails_the_attempt_with_its_violation() 
             violated(json!({"order_id": "o1", "cents": 5, "tip": 1}))["details"].clone()
         ],
         [
-            json!({"at": "/cents", "expected": "a value, which the field requires", "found": "missing"}),
-            json!({"at": "/tip", "expected": "one of the fields `order_id`, `cents`, `note`", "found": "number"}),
+            json!({"at": "/config/cents", "expected": "a value, which the field requires", "found": "missing"}),
+            json!({"at": "/config/tip", "expected": "one of the fields `order_id`, `cents`, `note`", "found": "number"}),
         ]
     );
 }

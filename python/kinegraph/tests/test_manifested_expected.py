@@ -130,7 +130,7 @@ def violated(config: dict[str, JsonValue]) -> JsonValue:
     body = settled(asyncio.run(keyed.attempt(handed(config))))
     failure = body["failure"]
     assert isinstance(failure, dict)
-    assert failure["type"] == "config.violated"
+    assert failure["type"] == "given.violated"
     assert not RAN
     return failure["details"]
 
@@ -162,13 +162,13 @@ def test_a_value_that_a_message_would_say_is_said_in_the_librarys_words(
     pydantic's UUID parser refuses it, and as a tagged union's tag.
 
     Expected behavior:
-    - the attempt fails with `config.violated`, expecting a value that the type's own reader
-      takes, the Rust library's words;
+    - the attempt fails with `given.violated`, at the value's place under `/config`, expecting a
+      value that the type's own reader takes, the Rust library's words;
     - no part of the violation holds the text.
     """
     violation = violated({**GIVEN, **config})
 
-    assert violation == {"at": at, "expected": OWN_READER, "found": found}
+    assert violation == {"at": "/config" + at, "expected": OWN_READER, "found": found}
     assert PLANTED not in json.dumps(violation)
 
 
@@ -179,13 +179,13 @@ def test_a_message_of_pydantics_own_is_kept_as_it_words_json() -> None:
     as an array, where its words for a Python input name a list.
 
     Expected behavior:
-    - the attempt fails with `config.violated` at the lines, expecting a valid array, in
-      pydantic's words for JSON.
+    - the attempt fails with `given.violated` at the lines, under `/config`, expecting a valid
+      array, in pydantic's words for JSON.
     """
     violation = violated({**GIVEN, "lines": {}})
 
     assert violation == {
-        "at": "/lines",
+        "at": "/config/lines",
         "expected": "Input should be a valid array",
         "found": "object",
     }
@@ -197,13 +197,13 @@ def test_a_bound_of_a_length_is_said_without_the_length_found() -> None:
     Scenario: a kind takes two lines at most, and is handed seven.
 
     Expected behavior:
-    - the attempt fails with `config.violated` at the lines, expecting a list of 2 items at most,
-      in pydantic's words, which say no length of the input.
+    - the attempt fails with `given.violated` at the lines, under `/config`, expecting a list of 2
+      items at most, in pydantic's words, which say no length of the input.
     """
     violation = violated({**GIVEN, "lines": [1, 2, 3, 4, 5, 6, 7]})
 
     assert violation == {
-        "at": "/lines",
+        "at": "/config/lines",
         "expected": "List should have at most 2 items after validation",
         "found": "array",
     }

@@ -60,7 +60,7 @@ def test_a_raised_stated_failure_is_settled_as_its_kind_states_it(desk: Desk) ->
 
 
 def test_a_configuration_that_its_model_refuses_is_settled_as_violated(desk: Desk) -> None:
-    """An attempt whose configuration its kind's model refuses settles `config.violated`.
+    """An attempt whose configuration its kind's model refuses settles `given.violated`.
 
     Scenario: a worker that carries `shop.order@1` is handed a job whose order is a number where
     the model takes a text; the settlement is answered `accepted`, and the next `take` is refused
@@ -68,8 +68,9 @@ def test_a_configuration_that_its_model_refuses_is_settled_as_violated(desk: Des
 
     Expected behavior:
     - the test server receives one settlement of the job's key and attempt, whose failure is
-      `config.violated`, which no other attempt mends, with a message that names the kind, and
-      details that are the violation: its place, what was expected and what was found;
+      `given.violated`, which another attempt may mend, with a message that names the kind, and
+      details that are the violation: its place, counted from `given`, what was expected and
+      what was found;
     - the worker takes again, and ends with the refusal.
     """
     handed = job("k1", config={"order_id": 7})
@@ -78,15 +79,19 @@ def test_a_configuration_that_its_model_refuses_is_settled_as_violated(desk: Des
     with pytest.raises(NotServed):
         Worker([ORDER], server=desk.address, space="shop").run()
 
-    violation = {"at": "/order_id", "expected": "Input should be a valid string", "found": "number"}
+    violation = {
+        "at": "/config/order_id",
+        "expected": "Input should be a valid string",
+        "found": "number",
+    }
     failure = {
-        "type": "config.violated",
+        "type": "given.violated",
         "message": (
             "The configuration is refused by the model of `shop.order@1`: Input should be a valid "
-            "string, at `/order_id`."
+            "string, at `/config/order_id`."
         ),
         "details": violation,
-        "retryable": False,
+        "retryable": True,
     }
     settled = ("settle", {"protocol": 1, "key": "k1", "attempt": 1, "failure": failure})
     assert same(calls(desk), [take(), settled, take()])
