@@ -4,7 +4,7 @@
 use kinegraph_cli_runtime::{print_event, ready_event, refusal_line, result_line};
 use output::{
     Event, Layer, LeafDescription, Line, Migrated, ProgramRefusal, Readied, ServeReady,
-    SettingRefusal, SettingsRefused, StoreUnreachable,
+    SettingRefusal, SettingsRefused, StoreUnreachable, written_bytes,
 };
 use serde_json::{Map, Value, json};
 
@@ -166,6 +166,47 @@ fn a_refusal_of_the_settings_holds_as_many_as_fit_and_the_count_of_all() {
     assert_eq!(
         details(&few),
         json!({"count": 3, "settings": serde_json::to_value(&settings[..3]).unwrap()})
+    );
+}
+
+/// A list fitted to its line's last byte is held whole, and one byte more leaves its last item out.
+///
+/// Scenario: `serve` is refused as `settings_refused` with a count of 2, run with `config`; its two settings are made so that they and the comma between them take exactly what the line without them leaves to 4,096 bytes; then the second's change is one character longer.
+///
+/// Expected behavior:
+/// - the first line is 4,096 bytes, its line feed among them, and holds both settings and the count 2;
+/// - the second holds the first setting alone, and the count 2.
+#[test]
+fn a_list_fitted_to_its_line_s_last_byte_is_held_whole() {
+    let line = |settings: Vec<SettingRefusal>| {
+        let refusal = ProgramRefusal::SettingsRefused(SettingsRefused { count: 2, settings });
+        let given = args(&json!({"config": "settings.toml"}));
+        let line = refusal_line(planted("serve"), &given, &refusal).unwrap();
+        line.text().unwrap()
+    };
+    let details = |text: &str| {
+        let said: Value = serde_json::from_str(text).unwrap();
+        said["error"]["details"].clone()
+    };
+    let first = SettingRefusal::new("key1", Layer::File, "c".repeat(200));
+    let second = |change: usize| SettingRefusal::new("key2", Layer::File, "c".repeat(change));
+    let room = 4096 - line(Vec::new()).len();
+    let left = room - written_bytes(&first).unwrap() - 1 - written_bytes(&second(0)).unwrap();
+    let (exact, over) = (
+        vec![first.clone(), second(left)],
+        vec![first, second(left + 1)],
+    );
+
+    let (fitted, past) = (line(exact.clone()), line(over.clone()));
+
+    assert_eq!(fitted.len(), 4096);
+    assert_eq!(
+        details(&fitted),
+        json!({"count": 2, "settings": serde_json::to_value(&exact).unwrap()})
+    );
+    assert_eq!(
+        details(&past),
+        json!({"count": 2, "settings": serde_json::to_value(&over[..1]).unwrap()})
     );
 }
 
