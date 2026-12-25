@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `read` replies (API §4, §6, §7.1): the bytes that the use case writes of a record, `not_found` and each fault of what keeps the runs; and a `read` that waits, counted among the requests held open, judged as every request is, and refused with when to ask again where as many are held open as there may be.
 
+use std::future::{Future, pending};
 use std::num::NonZeroU64;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use at_once::at_once;
+use kinegraph_access::Space;
+use kinegraph_graphs::WorkflowName;
+use kinegraph_kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
 use kinegraph_runner::Clock as _;
-use kinegraph_runs::{Read, RunId};
+use kinegraph_runs::record::RecordWrite;
+use kinegraph_runs::{Read, RunId, StartKey};
 use serde_json::{Value, json};
 use starting::read;
+
+use kinegraph_run_calls::answer_read;
 
 use crate::{Replied, Server, keeping_deployments, keeping_runs, replied, sent, shop};
 
@@ -151,7 +158,7 @@ fn a_read_that_waits_is_held_open_until_it_is_answered_or_dropped() {
     assert!(server.read_once(&held).is_pending());
 }
 
-/// A `read` is counted among the requests held open where it waits for a second or more, and one that waits for nothing is not: one with no `wait_seconds`, or with 0, is answered while as many are held open as there may be, and one of 1 is refused for their number.
+/// A `read` is counted among the requests held open where it waits for a second or more: one with no `wait_seconds`, or with 0, is answered while as many are held open as there may be, and one of 1 is refused for their number.
 ///
 /// Scenario: a server that holds one request open; in `shop`, `orders` is started; a `read` of its run that waits is polled; then its run is read after 1 with no `wait_seconds`, with 0, and with 1.
 ///
@@ -221,4 +228,73 @@ fn a_read_that_waits_is_judged_before_the_requests_held_open_refuse_it() {
     let full = Server::shop(0);
     let run = full.started();
     refused_for_their_number(full.read_once(&waits(&run)));
+}
+
+/// What keeps the runs and answers no call: each stays pending, as a store does that has not answered yet.
+struct Unanswered;
+
+impl KeptRuns for Unanswered {
+    fn named(
+        &self,
+        _: &Space,
+        _: &WorkflowName,
+        _: &StartKey,
+    ) -> impl Future<Output = Result<Option<RunId>, NotRead>> + Send {
+        pending()
+    }
+
+    fn start(
+        &self,
+        _: &Space,
+        _: &KeptStart,
+    ) -> impl Future<Output = Result<Keep, NotKept>> + Send {
+        pending()
+    }
+
+    fn parts(
+        &self,
+        _: &Space,
+        _: &RunId,
+        _: Option<NonZeroU64>,
+    ) -> impl Future<Output = Result<Option<KeptParts>, NotRead>> + Send {
+        pending()
+    }
+
+    fn write(
+        &self,
+        _: &Space,
+        _: &RunId,
+        _: &RecordWrite,
+    ) -> impl Future<Output = Result<(), NotKept>> + Send {
+        pending()
+    }
+}
+
+/// A `read` that waits for nothing holds nothing open while it is answered (API §6: one that a server answers at once holds nothing open): while its read of the store is not done, the one request that may be held open is free.
+///
+/// Scenario: a server that holds one request open; in `shop`, `orders` is started; a `read` of its run after 1 with no `wait_seconds` is asked of a store that has not answered, and polled once, and kept unanswered; then a `read` of the run that waits is polled once, of the server's own store.
+///
+/// Expected behavior:
+/// - the first is pending at the store;
+/// - the second is held open, pending, and not refused for the number of requests held open.
+#[test]
+fn a_read_that_waits_for_nothing_holds_nothing_open_while_it_is_answered() {
+    let server = Server::shop(1);
+    let run = server.started();
+    let (space, unwaited) = (shop(), json!({"run": run, "after": 1}));
+    let mut context = Context::from_waker(Waker::noop());
+    let mut first = pin!(answer_read(
+        &space,
+        unwaited.as_object().unwrap(),
+        &Unanswered,
+        &server.waiters,
+        &server.clock,
+        &server.holds,
+    ));
+
+    assert!(first.as_mut().poll(&mut context).is_pending());
+    assert!(
+        server.read_once(&waits(&run)).is_pending(),
+        "a read that waits is refused while one that waits for nothing is answered"
+    );
 }

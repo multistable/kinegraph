@@ -251,7 +251,7 @@ fn malformed_at(call: Of, body: &Value, at: &str, found: &str) {
 /// Scenario: for each refusal of the two readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, and its text that is no text; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, or past 64 bits, written whole and as `1e20`; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Beside them, an `after` of 2^53 + 1, which the schema refuses and the reader takes, and a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes. Each is replied to by a server.
 ///
 /// Expected behavior:
-/// - the reader refuses each of `REFUSED`;
+/// - the reader refuses each of `REFUSED` and each label's text past the bound, and takes the `after` of 2^53 + 1, which the schema refuses;
 /// - each is `malformed`, with status 400, at the place and with the kind found that the list says;
 /// - its `expected` is the validator's of the call's schema, and, of a label's text past the bound, which the schema passes, the words of the bound.
 #[test]
@@ -263,10 +263,12 @@ fn every_body_that_a_reader_refuses_is_malformed_at_its_place() {
         malformed_at(call, &body, at, found);
     }
     let past_the_most = json!({"run": "r", "after": 9_007_199_254_740_993_u64});
+    assert!(is_read(Of::Read, &past_the_most));
     assert!(expected_by_the_schema(Of::Read, &past_the_most).is_some());
     malformed_at(Of::Read, &past_the_most, "/after", "number");
     for written in [Written::Letters, Written::Quotes] {
         let body = json!({"workflow": "orders", "labels": {"team": text_of(1_048_577, written)}});
+        assert!(!is_read(Of::Start, &body), "{written:?}");
         assert_eq!(
             expected_by_the_schema(Of::Start, &body),
             None,
