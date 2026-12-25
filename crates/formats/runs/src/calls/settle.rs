@@ -57,7 +57,7 @@ pub enum SettleReply {
 #[derive(Serialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(rename = "Settle")]
-enum WrittenSettle<'a> {
+enum Written<'a> {
     /// An attempt whose work succeeded.
     Result(SettleResult<'a>),
     /// An attempt whose work did not succeed.
@@ -92,10 +92,10 @@ struct SettleFailure<'a> {
     failure: &'a Failure,
 }
 
-/// The body of `settle`, as it is written, before one of a result and a failure is taken from it.
+/// The body of `settle` as it is read, before one of a result and a failure is taken from it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ReadSettle {
+struct Unchecked {
     protocol: One,
     key: JobKey,
     #[serde(deserialize_with = "number::read_whole")]
@@ -103,13 +103,13 @@ struct ReadSettle {
     #[serde(default, deserialize_with = "crate::present")]
     result: Option<Value>,
     #[serde(default, deserialize_with = "super::present_object")]
-    failure: Option<ReadFailure>,
+    failure: Option<UncheckedFailure>,
 }
 
 /// A failure as the body of `settle` holds it: with no member that its schema does not state, where a [`Failure`] read alone reads past one. Its error type is read as [`ErrorType::written`] takes it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ReadFailure {
+struct UncheckedFailure {
     #[serde(rename = "type", deserialize_with = "error_type")]
     error_type: ErrorType,
     message: String,
@@ -126,9 +126,9 @@ fn error_type<'de, D: Deserializer<'de>>(deserializer: D) -> Result<ErrorType, D
     ErrorType::written(&text).ok_or_else(|| D::Error::custom("not an error type"))
 }
 
-impl From<ReadFailure> for Failure {
-    fn from(read: ReadFailure) -> Self {
-        let ReadFailure {
+impl From<UncheckedFailure> for Failure {
+    fn from(read: UncheckedFailure) -> Self {
+        let UncheckedFailure {
             error_type,
             message,
             details,
@@ -150,7 +150,7 @@ impl From<ReadFailure> for Failure {
 impl<'de> Deserialize<'de> for Settle {
     /// Reads a body from an object alone, through the form that it is written in: with each member that the call takes in the form that its schema states and no other member, the failure's own among them. It refuses one that holds both a result and a failure, or neither.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let ReadSettle {
+        let Unchecked {
             protocol: One,
             key,
             attempt,
@@ -238,13 +238,13 @@ impl Serialize for Settle {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let (key, attempt) = (&self.key, self.attempt);
         let written = match &self.settlement {
-            Settlement::Result(result) => WrittenSettle::Result(SettleResult {
+            Settlement::Result(result) => Written::Result(SettleResult {
                 protocol: One,
                 key,
                 attempt,
                 result,
             }),
-            Settlement::Failure(failure) => WrittenSettle::Failure(SettleFailure {
+            Settlement::Failure(failure) => Written::Failure(SettleFailure {
                 protocol: One,
                 key,
                 attempt,
@@ -257,11 +257,11 @@ impl Serialize for Settle {
 
 impl JsonSchema for Settle {
     fn schema_name() -> Cow<'static, str> {
-        WrittenSettle::schema_name()
+        Written::schema_name()
     }
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        WrittenSettle::json_schema(generator)
+        Written::json_schema(generator)
     }
 }
 
@@ -296,9 +296,9 @@ pub enum SettleReplyRead {
     Later(String),
 }
 
-/// What `settle` answers, as it is written, before its verdict says which case it is: the violation is kept as its text, so that it is read as a violation is, a key that it names twice among what that refuses.
+/// What `settle` answers as it is read, before its verdict says which case it is: the violation is kept as its text, so that it is read as a violation is, a key that it names twice among what that refuses.
 #[derive(Deserialize)]
-struct ReadReply {
+struct UncheckedReply {
     verdict: Word<SettleVerdict>,
     #[serde(default)]
     violation: Option<Box<RawValue>>,
@@ -307,7 +307,7 @@ struct ReadReply {
 impl<'de> Deserialize<'de> for SettleReplyRead {
     /// Reads a reply from an object alone, past a member that it does not know (API §9): a verdict of this build is its case, `violated` is read with the violation beside it, and any other text is a later verdict (versions §2). A reply whose `verdict` is no text is refused, and so is one of `violated` with no violation, or with one that is not in its form, which is no later verdict.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let ReadReply { verdict, violation } = super::object(deserializer)?;
+        let UncheckedReply { verdict, violation } = super::object(deserializer)?;
         Ok(match verdict {
             Word::Known(SettleVerdict::Accepted) => Self::Accepted,
             Word::Known(SettleVerdict::Ended) => Self::Ended,
