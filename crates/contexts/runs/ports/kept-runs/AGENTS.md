@@ -3,7 +3,7 @@
 ## Rules
 
 - **What keeps the runs judges nothing:** a record is kept as the texts of its parts and read back byte for byte, a write is ordered, and a start is kept all of it or none of it. Held by the port's suite, which each adapter passes, and by `an_adapter_that_keeps_to_the_port_passes` and `an_adapter_with_a_fault_breaks_its_clause` over the adapter of the port's tests; and, for two starts at once with one key, by each adapter's own tests with two connections to its store, since the suite awaits each start before the next (law S1).
-- **A write of a live run's record is the next after its record, and of its run, by its type:** what makes it so is checked once, where a `NextWrite` is made. Held by `a_write_that_changes_nothing_or_is_the_next_is_made` and `a_write_that_is_not_the_next_after_its_record_is_refused`, in `tests/kept-runs/next.rs`.
+- **A write of a live run's record is the next after its record, and of its run, by its type:** what makes it so is checked once, where a `NextWrite` is made. Held by `a_write_that_changes_nothing_or_is_the_next_is_made` and `a_write_that_is_not_the_next_after_its_record_is_refused`, in `crates/contexts/runs/ports/kept-runs/tests/kept-runs/next.rs`.
 - **Change this file in the change that adds a rule of the port's.**
 
 ## Commands
