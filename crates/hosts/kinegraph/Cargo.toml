@@ -47,12 +47,20 @@ ui-files.workspace = true
 # The tests name a permission, a role and a space of `access`.
 access.workspace = true
 # `at-once` and `kept-deployments` keep a deployment in a store, with no runtime,
-# before a server starts over it.
+# before a server starts over it: its revision through `check` and `deployments`,
+# by the texts that the deployments' tests keep, included by their path. Runs of it
+# are started there through `kept-runs`, `runner` and `runs`, with no runtime, for
+# a server to go on with.
 at-once.workspace = true
+check.workspace = true
+deployments.workspace = true
 # The tests hold the answer to its committed schema. It fetches nothing, since
 # every feature is off.
 jsonschema = { version = "0.65.0", default-features = false }
 kept-deployments.workspace = true
+kept-runs.workspace = true
+runner.workspace = true
+runs.workspace = true
 # tokio's `test-util` lets a test stop the clock, so that the heartbeat's period
 # passes at once.
 tokio = { workspace = true, features = ["test-util"] }

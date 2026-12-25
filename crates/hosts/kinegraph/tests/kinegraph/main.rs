@@ -1,10 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The built program, run as its caller runs it.
 
+extern crate deployments as kinegraph_deployments;
+
 #[cfg(test)]
 mod bounds;
 #[cfg(test)]
+mod carrying;
+#[cfg(test)]
 mod describing;
+#[cfg(test)]
+#[path = "../../../../contexts/releases/domain/deployments/tests/deployments/kept_texts.rs"]
+#[expect(
+    dead_code,
+    reason = "the file is shared; the program's tests keep one revision, by `kept` alone"
+)]
+mod kept_texts;
 #[cfg(test)]
 mod lines;
 #[cfg(test)]
