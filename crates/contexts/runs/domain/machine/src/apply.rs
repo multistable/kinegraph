@@ -29,7 +29,7 @@ pub struct Step {
 /// - an occurrence whose id was taken changes nothing: a `started`, since a runner hands a step the state of the run that an occurrence names, a `timer_fired` of a timer that has fired, and an `attempt_settled` of an attempt that settled (law L4);
 /// - an occurrence that names something of the run that is not open changes nothing, and records no taken id: a `timer_fired` of a key that the run never set or whose firing is closed (machine §5.5), and an `attempt_settled` of an attempt that the run never asked for or after which it asked for another. After a run's end nothing is open, so every occurrence changes nothing (machine §5.10).
 ///
-/// An `attempt_settled` holds what a worker gave, which is judged as errors §4 judges a worker's settlement, or a failure that the engine made of the attempt, as with `attempt.lost` or `attempt.timed_out`, which is taken as it stands (machine §2). The step does not yet give back what it made of a settlement, as a verdict that a runner could answer a worker's `settle` with.
+/// An `attempt_settled` holds what a worker gave, which is judged as errors §4 judges a worker's settlement, or a failure that the engine made of the attempt, as with `attempt.lost` or `attempt.timed_out`, which is taken as it stands (machine §2). A runner judges a worker's settlement before it records it, by [`settled`](crate::settled), which judges as the step does.
 ///
 /// A stop and a message are not occurrences of this build: each comes with its own change.
 ///
