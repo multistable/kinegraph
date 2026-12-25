@@ -28,7 +28,7 @@ pub const DEPLOY: Call<InSpace> = Call {
 
 /// Returns the reply to an admitted `deploy` in `space` with `body`: the deployment's `number` and its `changes`, as `deploy` answers it over `kept`.
 ///
-/// A body that the call does not take is `malformed`, as the crate's head says. A deployment that a stage refuses is `deployment_refused`, with the refusal whole, its stage and its reasons, as its details; where what keeps the deployments did not serve the call it is `unavailable`, and where what it holds cannot be read back, `internal_error`, which the server says once at `error`, naming the space and no value (API §4, deployments §8).
+/// A body that the call does not take is `malformed`, as the crate's head says. A deployment that a stage refuses is `deployment_refused`, with the refusal whole, its stage and its reasons, as its details; where what keeps the deployments did not serve the call it is `unavailable`; and where what it holds, or what the deployment wrote of a stated object, is not read back as it was kept, a fault of the server's own, `internal_error`, which the server says once at `error`, naming the space and nothing of the body (API §4, deployments §8).
 pub async fn answer_deploy(
     space: &Space,
     body: &Map<String, Value>,
@@ -44,7 +44,7 @@ pub async fn answer_deploy(
         Err(NotDeployed::Unavailable) => problem(Refusal::Unavailable),
         Err(NotDeployed::Unreadable) => {
             log::error!(
-                "a deployment in the space `{}` was not made: what keeps the deployments cannot be read back",
+                "a deployment in the space `{}` was not made: what keeps the deployments, or what the deployment wrote of a stated object, was not read back as it was kept, a fault of the server's own",
                 space.as_str()
             );
             problem(Refusal::InternalError)
