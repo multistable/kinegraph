@@ -32,16 +32,12 @@ fn every_role_is_judged_by_the_table_over_every_call() {
 
                 if holds(role, permission) {
                     assert_eq!(empty.status, 200);
-                    assert_eq!(
-                        empty.json().unwrap()["space"],
-                        json!(OWN),
-                        "{role:?} {permission:?}"
-                    );
+                    assert_eq!(empty.json()["space"], json!(OWN), "{role:?} {permission:?}");
                     assert_eq!(problem_of(&past), Some(Reason::UnsupportedMediaType));
                 } else {
                     assert_eq!(problem_of(&empty), Some(Reason::Forbidden));
                     assert_eq!(
-                        empty.json().unwrap()["details"],
+                        empty.json()["details"],
                         json!({"permission": permission, "role": role}),
                         "{role:?} {permission:?}"
                     );
@@ -75,14 +71,11 @@ fn a_call_outside_every_space_is_judged_by_the_role_in_every_space() {
         } else {
             assert_eq!(problem_of(&every), Some(Reason::Forbidden));
             assert_eq!(
-                every.json().unwrap()["details"],
+                every.json()["details"],
                 json!({"permission": "read", "role": role})
             );
         }
         assert_eq!(problem_of(&own), Some(Reason::Forbidden));
-        assert_eq!(
-            own.json().unwrap()["details"],
-            json!({"permission": "read"})
-        );
+        assert_eq!(own.json()["details"], json!({"permission": "read"}));
     }
 }

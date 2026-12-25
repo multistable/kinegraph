@@ -8,6 +8,7 @@
 
 ## Map
 
+- [`api/release-calls`](api/release-calls/AGENTS.md): `deploy` as a call.
 - [`application/deploying`](application/deploying/AGENTS.md): what releases' calls ask, to deploy and to read what was deployed; and what a start asks of releases, a workflow's live revision, and what a start or a run's step asks, a kept revision's checked graph.
 - `ports/kept-deployments`: the port by which releases keeps the deployments of each space and the revisions that they made live, and reads back what is live, the space's workflows, a revision by its digest and the live revision of one workflow; the suite that each adapter passes; and, in its tests, `keeping.rs`, an adapter in memory that its callers' tests include by its path.
 - [`infrastructure/releases-sqlite`](infrastructure/releases-sqlite/AGENTS.md): releases' tables in SQLite, the move that makes them, and the adapter of `ports/kept-deployments` and of access's `deployed-spaces`, with the rules of its own hub.
@@ -17,7 +18,7 @@
 
 Owns the words that [its page](../../../docs/spec/releases.md) lists, each as the page that it names defines it.
 
-Reads from below: a space's name, from access's format; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's id, a kind with its version, a digest and a finding, from graphs' format; the refusal and its reasons, a change and what differs in it, from releases' format.
+Reads from below: a space's name and the permission `deploy`, from access's format; a call in a space, a reply and a problem, and the reading of a call's body, from access's `requests`; what a document names, the check of a document and of a manifest alone, the lock file of manifests, the checked graph, its manifests, the document that the check read and a digest, from graphs' check; a workflow's name, a node's id, a kind with its version, a digest and a finding, from graphs' format; the refusal and its reasons, a change and what differs in it, from releases' format.
 
 What it never says, and what it says at a boundary instead, are its page's.
 

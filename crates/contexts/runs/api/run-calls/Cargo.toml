@@ -12,16 +12,16 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `requests` gives a call's statement, a reply and a problem; `access` a space and a
-# permission; `principals` the principal that asks; `output` the context, a refusal and the
-# calls' published schemas; `validator` holds a body to its schema, and `machine` says its
-# first violation; `pointer` and `found` say where a label's text is past its bound and
-# what is there; `runs` the bodies and a label's bound; `starting` the use cases, the map of
-# checked graphs and the waiters; `kept-runs`, `kept-deployments` and `runner` the ports
-# that the use cases ask, and the clock; `listen` the count of requests held open; hyper's
-# types and `http-body-util` a reply; `serde_json` a body, and the reply of `read` as the
-# bytes that it is (`raw_value`), which `serde` reads by its type; and `log` the server's
-# lines.
+# `requests` gives a call's statement, a reply, a problem, and the reader of a body that holds
+# it to its call's definition and reads it by its type; `access` a space and a permission;
+# `principals` the principal that asks; `output` the context, a refusal and the calls'
+# published schemas, of which `validator` is the type of a definition read once; `pointer`
+# and `found` say where a label's text is past its bound and what is there; `runs` the
+# bodies and a label's bound; `starting` the use cases, the map of checked graphs and the
+# waiters; `kept-runs`, `kept-deployments` and `runner` the ports that the use cases ask,
+# and the clock; `listen` the count of requests held open; hyper's types and
+# `http-body-util` a reply; `serde_json` a body, and the reply of `read` as the bytes that
+# it is (`raw_value`); and `log` the server's lines.
 [dependencies]
 access.workspace = true
 found.workspace = true
@@ -31,14 +31,12 @@ kept-deployments.workspace = true
 kept-runs.workspace = true
 listen.workspace = true
 log.workspace = true
-machine.workspace = true
 output.workspace = true
 pointer.workspace = true
 principals.workspace = true
 requests.workspace = true
 runner.workspace = true
 runs.workspace = true
-serde = { version = "1.0.228", default-features = false, features = ["std"] }
 serde_json = { workspace = true, features = ["raw_value"] }
 starting.workspace = true
 validator.workspace = true
@@ -47,11 +45,13 @@ validator.workspace = true
 # and the runner port's clock that the test moves, each included by its path; the
 # deployments' adapter and the texts that its tests write keep a revision through
 # `deployments`, `check` and `graphs`, and the adapter lists what `releases` names; tokio
-# runs access's judge, which reads a request's body, for the requests that a client sends.
+# runs access's judge, which reads a request's body, for the requests that a client sends;
+# `sha2` finds a listed credential in `requests`' file of replies, included by its path.
 [dev-dependencies]
 at-once.workspace = true
 check.workspace = true
 deployments.workspace = true
 graphs.workspace = true
 releases.workspace = true
+sha2.workspace = true
 tokio.workspace = true

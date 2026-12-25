@@ -262,11 +262,10 @@ fn what_a_runner_and_its_task_give_can_be_sent_between_threads() {
     fn sent_now<T: Send>(_: T) {}
     let server = Server::over(Store::default());
     let (runner, task) = server.runner();
-    let settle = runs::Settle {
-        key: runs::JobKey("k".to_owned()),
-        attempt: std::num::NonZeroU32::MIN,
-        settlement: runs::Settlement::Result(json!({})),
-    };
+    let key = runs::JobKey("k".to_owned());
+    let attempt = std::num::NonZeroU32::MIN;
+    let settlement = runs::Settlement::Result(json!({}));
+    let settle = crate::driver::settle_of(&key, attempt, settlement);
     sent(task.go_on());
     sent_now(kinegraph_runner::Runner::carry_out(
         &runner,
@@ -274,9 +273,7 @@ fn what_a_runner_and_its_task_give_can_be_sent_between_threads() {
         &RunId("r".to_owned()),
     ));
     sent(runner.take(&shop(), &crate::driver::take(None)));
-    let beat: runs::Beat =
-        serde_json::from_value(json!({"protocol": 1, "key": "k", "attempt": 1})).unwrap();
-    sent(runner.beat(&shop(), &beat));
+    sent(runner.beat(&shop(), &crate::limits::beat_of(&key, attempt)));
     sent(runner.settle(&shop(), &settle));
     sent(runner.idle());
 }

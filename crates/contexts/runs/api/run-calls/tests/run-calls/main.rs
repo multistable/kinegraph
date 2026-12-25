@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What runs' calls `start` and `read` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a store that answers nothing where a test asks for one, a runner that carries out every run, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits.
+//! What runs' calls `start` and `read` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a store that answers nothing where a test asks for one, a runner that carries out every run, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits; each reply is read by `requests`' file of replies, included by its path.
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
@@ -12,6 +12,8 @@ extern crate runs as kinegraph_runs;
 
 #[cfg(test)]
 mod bodies;
+#[cfg(test)]
+mod held;
 #[cfg(test)]
 #[path = "../../../../../releases/ports/kept-deployments/tests/kept-deployments/keeping.rs"]
 mod keeping_deployments;
@@ -31,6 +33,13 @@ mod moved;
 #[cfg(test)]
 mod reads;
 #[cfg(test)]
+#[path = "../../../../../access/api/requests/tests/requests/replied.rs"]
+#[expect(
+    dead_code,
+    reason = "these tests judge a request in development mode, sent with no listed credential"
+)]
+mod replied;
+#[cfg(test)]
 mod starts;
 
 #[cfg(test)]
@@ -39,19 +48,15 @@ use std::future::{Future, ready};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::pin::pin;
 use std::task::{Context as TaskContext, Poll, Waker};
-#[cfg(test)]
-use std::time::Duration;
 
 #[cfg(test)]
 use access::Space;
 #[cfg(test)]
 use at_once::at_once;
 #[cfg(test)]
-use http_body_util::{BodyExt as _, Full};
+use http_body_util::Full;
 #[cfg(test)]
 use hyper::body::Bytes;
-#[cfg(test)]
-use hyper::header::HeaderMap;
 #[cfg(test)]
 use hyper::{Request, Response};
 #[cfg(test)]
@@ -61,39 +66,24 @@ use kinegraph_runner::{Runner, Unavailable};
 #[cfg(test)]
 use kinegraph_runs::{Instant, RunId};
 #[cfg(test)]
-use listen::{Bounds, Holds};
+use listen::Holds;
 #[cfg(test)]
 use principals::{Authorization, Gate, Listed, Mode, OwnAddresses, Principal};
 #[cfg(test)]
-use requests::{Admitted, Calls, Judge, Judged, problem};
+use requests::{Calls, Judge};
 #[cfg(test)]
 use serde_json::{Map, Value, json};
 #[cfg(test)]
 use starting::{CheckedGraphs, Waiters};
 
 #[cfg(test)]
+use crate::held::{AT, HELD};
+#[cfg(test)]
 use crate::kept_texts::{document, kept};
 #[cfg(test)]
 use crate::moved::MovedClock;
-
-/// The instant at which a server's clock stands until a test moves it.
 #[cfg(test)]
-const AT: &str = "2026-12-24T21:00:00Z";
-
-/// How many requests a server holds open at once, unless a test says otherwise.
-#[cfg(test)]
-const HELD: usize = 4;
-
-/// The listener's bounds, within which the judge reads a body off.
-#[cfg(test)]
-const BOUNDS: Bounds = Bounds {
-    head: 16_384,
-    head_time: Duration::from_secs(1),
-    body: 4_096,
-    body_time: Duration::from_secs(1),
-    connections: 1,
-    drain_time: Duration::from_secs(1),
-};
+use crate::replied::{BOUNDS, Replied, judged, on_one_thread, replied, shop};
 
 /// A runner that carries out every run that it is asked to.
 #[cfg(test)]
@@ -260,102 +250,29 @@ enum Asked {
 fn sent(server: &Server, path: &str, body: &str) -> Replied {
     let calls: Calls<Asked, ()> = Calls::new([(START, Asked::Start), (READ, Asked::Read)], []);
     let judge = Judge::new(calls, gate(), BOUNDS);
-    let (head, body) = Request::post(path)
+    let request = Request::post(path)
         .body(Full::<Bytes>::from(body.to_owned()))
-        .unwrap()
-        .into_parts();
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .build()
         .unwrap();
-    let reply = runtime.block_on(async {
-        match judge.judge(&head, body).await.unwrap() {
-            Judged::Refused(refusal) => problem(refusal),
-            Judged::Admitted(Admitted::InSpace {
-                answered,
-                principal,
-                space,
-                body,
-            }) => match answered {
-                Asked::Start => {
-                    answer_start(
-                        &principal,
-                        &space,
-                        &body,
-                        &server.runs,
-                        &server.deployments,
-                        &server.graphs,
-                        &server.runner,
-                        &server.clock,
-                    )
-                    .await
-                }
-                Asked::Read => server.answer_read(&space, &body).await,
-            },
-            Judged::Admitted(Admitted::Outside {
-                answered: (),
-                principal: _,
-                body: _,
-            }) => problem(output::Refusal::UnknownRoute),
-        }
-    });
-    replied(reply)
-}
-
-/// A reply, as a test reads it.
-#[cfg(test)]
-#[derive(Clone, Debug)]
-struct Replied {
-    /// Its status.
-    status: u16,
-    /// Its headers.
-    headers: HeaderMap,
-    /// Its body.
-    body: Vec<u8>,
-}
-
-#[cfg(test)]
-impl Replied {
-    /// Returns its body, read as JSON.
-    fn json(&self) -> Value {
-        serde_json::from_slice(&self.body).unwrap()
-    }
-
-    /// Returns the reason of a problem, and its details.
-    fn problem(&self) -> (String, Value) {
-        let problem = self.json();
-        assert_eq!(
-            self.headers["content-type"], "application/problem+json",
-            "{problem}"
-        );
-        assert_eq!(problem["status"], self.status, "{problem}");
-        (
-            problem["reason"].as_str().unwrap().to_owned(),
-            problem["details"].clone(),
-        )
-    }
-}
-
-/// Returns `reply` as a test reads it.
-#[cfg(test)]
-fn replied(reply: Response<Full<Bytes>>) -> Replied {
-    let (parts, body) = reply.into_parts();
-    let body = at_once(body.collect())
-        .unwrap()
-        .unwrap()
-        .to_bytes()
-        .to_vec();
-    Replied {
-        status: parts.status.as_u16(),
-        headers: parts.headers,
-        body,
-    }
-}
-
-/// Returns the space `shop`.
-#[cfg(test)]
-fn shop() -> Space {
-    "shop".parse().unwrap()
+    on_one_thread(judged(
+        &judge,
+        request,
+        async |answered, principal, space, body| match answered {
+            Asked::Start => {
+                answer_start(
+                    &principal,
+                    &space,
+                    &body,
+                    &server.runs,
+                    &server.deployments,
+                    &server.graphs,
+                    &server.runner,
+                    &server.clock,
+                )
+                .await
+            }
+            Asked::Read => server.answer_read(&space, &body).await,
+        },
+    ))
 }
 
 /// Returns the instant that `text` writes.

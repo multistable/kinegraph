@@ -2,11 +2,10 @@
 //! The bodies of `start` and `read` as the calls read them (API §1, §4; types §2.5): every body that the formats' readers refuse is refused first, `malformed` at its place, by the call's published schema in the validator's words, or, of a label's text past a value's bound, by the run's labels' own judgment; every body at a bound is read; and a label named twice is refused by access's judge before the call reads it (API §3, step 5).
 
 use kinegraph_runs::{Read, Start};
-use machine::violated;
 use output::{read_schema, start_schema};
 use serde_json::{Value, json};
-use validator::Validator;
 
+use crate::replied::first_unmet;
 use crate::{Server, sent};
 
 /// One of the two calls.
@@ -32,11 +31,7 @@ fn expected_by_the_schema(call: Of, body: &Value) -> Option<String> {
         Of::Start => (start_schema(), "/$defs/Start"),
         Of::Read => (read_schema(), "/$defs/Read"),
     };
-    let validator = Validator::new(&schema)
-        .unwrap()
-        .at(&definition.parse().unwrap())
-        .unwrap();
-    violated(&validator, body).map(|violation| violation.expected)
+    first_unmet(&schema, definition, body).map(|(_, expected, _)| expected)
 }
 
 /// Returns the reply to `body` of `call` by a server whose space `shop` has `orders` live, the call answered at once.
@@ -254,12 +249,13 @@ fn malformed_at(call: Of, body: &Value, at: &str, found: &str) {
 
 /// Every body that the formats' reader of `start` or of `read` refuses is refused first, `malformed` at its place with what was found there: by its call's published schema, in the validator's words, and, of a label's text past a value's bound, by the run's labels' own judgment, in the words of a text's length.
 ///
-/// Scenario: for each refusal of the two readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, and its text that is no text; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, past 64 bits, written whole and as `1e20`, or past 2^53 − 1, the most (types §2.6), as 2^53; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Beside them, a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes. Each is replied to by a server.
+/// Scenario: for each refusal of the two readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, and its text that is no text; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, past 64 bits, written whole and as `1e20`, or past 2^53 − 1, the most (types §2.6), as 2^53; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Beside them, a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes, in a body that the schema passes and in one whose `workflow` is a number. Each is replied to by a server.
 ///
 /// Expected behavior:
 /// - the reader refuses each of `REFUSED` and each label's text past the bound;
 /// - each is `malformed`, with status 400, at the place and with the kind found that the list says;
-/// - its `expected` is the validator's of the call's schema, and, of a label's text past the bound, which the schema passes, the words of the bound.
+/// - its `expected` is the validator's of the call's schema, and, of a label's text past the bound, which the schema passes, the words of the bound;
+/// - a body that the schema refuses is refused there before a label's bound is judged: the one whose `workflow` is a number is `malformed` at `/workflow`, in the validator's words, whatever its label holds.
 #[test]
 fn every_body_that_a_reader_refuses_is_malformed_at_its_place() {
     for &(call, body, at, found) in REFUSED {
@@ -277,6 +273,13 @@ fn every_body_that_a_reader_refuses_is_malformed_at_its_place() {
             "{written:?}"
         );
         malformed_at(Of::Start, &body, "/labels/team", "string");
+
+        let both = json!({"workflow": 1, "labels": {"team": text_of(1_048_577, written)}});
+        assert!(
+            expected_by_the_schema(Of::Start, &both).is_some(),
+            "{written:?}"
+        );
+        malformed_at(Of::Start, &both, "/workflow", "number");
     }
 }
 

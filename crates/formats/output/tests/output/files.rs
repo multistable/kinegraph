@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The committed files against the types that they are written from, and what each case of a closed set in a generated schema takes of another case's members.
 
-use kinegraph_output::{Generated, generated, read_schema, scenario_schema, start_schema};
+use kinegraph_output::{
+    Generated, deploy_schema, generated, read_schema, scenario_schema, start_schema,
+};
 use pointer::Pointer;
 
 use crate::schemas::is_later_case;
@@ -15,12 +17,15 @@ const START: &str = include_str!("../../../../../contracts/schemas/start.v1.json
 /// The schema of runs' call `read`, as the repository holds it.
 const READ: &str = include_str!("../../../../../contracts/schemas/read.v1.json");
 
+/// The schema of releases' call `deploy`, as the repository holds it.
+const DEPLOY: &str = include_str!("../../../../../contracts/schemas/deploy.v1.json");
+
 /// The schema of `describe`, as the repository holds it.
 const DESCRIBE: &str = include_str!("../../../../../contracts/schemas/describe.v1.json");
 
-/// Returns the file that the crate generates for `describe`, the first that it lists.
+/// Returns the file that the crate generates for `describe`.
 fn describe() -> Option<Generated> {
-    generated().into_iter().next()
+    (generated().into_iter()).find(|file| file.path == "contracts/schemas/describe.v1.json")
 }
 
 /// The committed schema of `describe` is what its type says now.
@@ -74,6 +79,7 @@ fn every_committed_file_is_what_its_type_says() {
     assert_eq!(
         paths,
         [
+            "contracts/schemas/deploy.v1.json",
             "contracts/schemas/describe.v1.json",
             "contracts/schemas/doctor.v1.json",
             "contracts/schemas/document.v1.json",
@@ -231,15 +237,19 @@ fn a_scenario_is_read_against_the_schema_that_its_file_states() {
     assert_eq!(scenario_schema(), committed);
 }
 
-/// The schemas that the bodies of runs' calls `start` and `read` are held to as a server reads them are the ones that their committed files state.
+/// The schemas that the bodies of runs' calls `start` and `read`, and of releases' call `deploy`, are held to as a server reads them are the ones that their committed files state.
 ///
-/// Scenario: `start_schema` and `read_schema` are read, and the committed `contracts/schemas/start.v1.json` and `contracts/schemas/read.v1.json` are parsed as JSON.
+/// Scenario: `start_schema`, `read_schema` and `deploy_schema` are read, and the committed `contracts/schemas/start.v1.json`, `contracts/schemas/read.v1.json` and `contracts/schemas/deploy.v1.json` are parsed as JSON.
 ///
 /// Expected behavior:
 /// - each is the same value as its file.
 #[test]
 fn a_call_s_body_is_read_against_the_schema_that_its_file_states() {
-    for (schema, committed) in [(start_schema(), START), (read_schema(), READ)] {
+    for (schema, committed) in [
+        (start_schema(), START),
+        (read_schema(), READ),
+        (deploy_schema(), DEPLOY),
+    ] {
         let committed: serde_json::Value = serde_json::from_str(committed).unwrap();
         assert_eq!(schema, committed);
     }

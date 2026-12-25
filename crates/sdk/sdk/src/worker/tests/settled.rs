@@ -3,7 +3,6 @@
 //!
 //! How a worker takes jobs, beats for them and settles a result is in `served.rs`; how one attempt makes its body, outside a worker, is in `tests/sdk/attempts.rs`.
 
-use std::cell::Cell;
 use std::future::pending;
 use std::time::Duration;
 
@@ -11,10 +10,13 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::json;
 
-use super::desk::{Desk, answered, go_on, raw};
+use super::desk::{Desk, go_on, raw};
 use super::given::{ran, told};
-use super::{Order, Slip, by_call, calls, ending, job, jobs, kind, order, served, take};
-use crate::worker::Pace;
+use super::replies::accepted;
+use super::{
+    ENDED, Order, PACED, Slip, briefly, by_call, calls, ending, job, jobs, kind, order, served,
+    take,
+};
 use crate::{Failed, Job, Retryable, StatedFailure, Worker};
 
 /// When the payment desk opens again.
@@ -57,10 +59,7 @@ fn a_raised_stated_failure_is_settled_as_its_kind_states_it() {
         vec![
             ("take", jobs(&[job("k1", "shop.close@1", None, None, &[])])),
             ("take", ending()),
-            (
-                "settle",
-                answered(200, &json!({"verdict": "accepted"}), &[]),
-            ),
+            ("settle", accepted()),
         ],
     );
 
@@ -111,10 +110,7 @@ fn a_configuration_that_its_model_refuses_is_settled_as_violated() {
         vec![
             ("take", jobs(&[handed])),
             ("take", ending()),
-            (
-                "settle",
-                answered(200, &json!({"verdict": "accepted"}), &[]),
-            ),
+            ("settle", accepted()),
         ],
     );
 
@@ -139,52 +135,28 @@ fn a_configuration_that_its_model_refuses_is_settled_as_violated() {
     );
 }
 
-thread_local! {
-    /// When the work of `shop.brief@1` ended.
-    static ENDED: Cell<Option<std::time::Instant>> = const { Cell::new(None) };
-}
-
-/// Ends a tenth of a second after it starts, and records when.
-async fn briefly(job: Job, config: Order) -> Result<Slip, Failed> {
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test compares when the work ended with when the beat was asked again"
-    )]
-    let at = std::time::Instant::now();
-    ENDED.set(Some(at));
-    Ok(Slip {
-        slip_id: format!("{}{}", job.key(), config.order_id),
-    })
-}
-
 /// An attempt's work runs on while its beat waits to be asked again, and its settlement follows the beat's answer.
 ///
-/// Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it starts, beats every twentieth of a second and waits half a second after a refusal; its first beat gets no reply, the second is answered `go_on`, and the settlement `accepted`; the next `take` is refused for good.
+/// Scenario: a worker that carries `shop.brief@1`, whose work ends three tenths of a second after it starts, beats every twentieth of a second and waits half a second after a refusal; its first beat gets no reply, the second is answered `go_on`, and the settlement `accepted`; the next `take` is refused for good.
 ///
 /// Expected behavior:
-/// - the work ends while the beat waits, within the first half of its wait, which a work polled only between the beat's calls does not;
+/// - the work ends while the beat waits, before the beat is asked again, which a work polled only between the beat's calls does not;
 /// - the worker beats twice, then settles what the work gave, and takes again.
 #[test]
 fn an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again() {
     let desk = Desk::serving(None);
-    let accepted = answered(200, &json!({"verdict": "accepted"}), &[]);
     by_call(
         &desk,
         vec![
             ("take", jobs(&[job("k1", "shop.brief@1", None, None, &[])])),
             ("beat", raw(b"")),
             ("beat", go_on()),
-            ("settle", accepted),
+            ("settle", accepted()),
             ("take", ending()),
         ],
     );
     let worker = Worker {
-        pace: Pace {
-            beat: Duration::from_millis(50),
-            first_wait: Duration::from_millis(500),
-            last_wait: Duration::from_millis(500),
-        },
+        pace: PACED,
         ..Worker::default()
             .carry(kind("shop.brief@1", briefly))
             .server(&desk.address)
@@ -200,10 +172,11 @@ fn an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again() {
         .map(super::desk::Asked::name)
         .collect::<Vec<_>>();
     assert_eq!(names, ["take", "beat", "beat", "settle", "take"]);
-    let work_ended = ENDED.get().unwrap().duration_since(asked[1].at);
+    let work_ended = ENDED.get().unwrap();
     assert!(
-        work_ended < Duration::from_millis(250),
-        "the work ended {work_ended:?} after the refused beat, not while the beat waited"
+        work_ended < asked[2].at,
+        "the work ended {:?} after the beat was asked again, not while the beat waited",
+        work_ended.duration_since(asked[2].at)
     );
     let settle = &calls(&desk)[3].1;
     assert_eq!(settle["result"], json!({"slip_id": "k1o1"}));

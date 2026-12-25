@@ -14,13 +14,16 @@ members = [
     "crates/contexts/access/ports/deployed-spaces",
     "crates/contexts/graphs/domain/check",
     "crates/contexts/rehearsals/domain/rehearsal",
+    "crates/contexts/releases/api/release-calls",
     "crates/contexts/releases/application/deploying",
     "crates/contexts/releases/domain/deployments",
     "crates/contexts/releases/infrastructure/releases-sqlite",
     "crates/contexts/releases/ports/kept-deployments",
     "crates/contexts/runs/api/run-calls",
+    "crates/contexts/runs/api/worker-calls",
     "crates/contexts/runs/application/starting",
     "crates/contexts/runs/domain/machine",
+    "crates/contexts/runs/infrastructure/runs-clock",
     "crates/contexts/runs/infrastructure/runs-sqlite",
     "crates/contexts/runs/ports/kept-live-runs",
     "crates/contexts/runs/ports/kept-runs",
@@ -107,8 +110,10 @@ releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
 releases-sqlite = { package = "kinegraph-releases-sqlite", path = "crates/contexts/releases/infrastructure/releases-sqlite" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
 runner = { package = "kinegraph-runner", path = "crates/contexts/runs/ports/runner" }
+runner-local = { package = "kinegraph-runner-local", path = "crates/contexts/runs/processes/runner-local" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
-# runs' tables in SQLite, which the local runner's tests read its store through.
+runs-clock = { package = "kinegraph-runs-clock", path = "crates/contexts/runs/infrastructure/runs-clock" }
+# runs' tables in SQLite, in which the server and the local runner's tests keep runs.
 runs-sqlite = { package = "kinegraph-runs-sqlite", path = "crates/contexts/runs/infrastructure/runs-sqlite" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
 sqlite = { package = "kinegraph-sqlite", path = "crates/utils/sqlite" }

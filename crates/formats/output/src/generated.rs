@@ -3,22 +3,20 @@
 //!
 //! Other languages read these files and never the Rust source, so a committed file that differs from its type would tell them something false. Writing and checking share one answer, [`Generated::stale`]: the example `schemas` writes the files, and CI and the tests ask whether one is stale.
 //!
-//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states. The schemas of runs' calls `start` and `read` are given so in `calls`, from `replies`.
+//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states. The schemas of runs' calls `start` and `read`, of the worker's three calls, and of releases' call `deploy`, are given so in `calls`, from `replies`.
 
 mod calls;
 pub(crate) mod most;
 
-pub use calls::{read_schema, start_schema};
+use calls::{DEPLOY_SENT, DeployCall, ReadCall, StartCall, WORKER_SENT, WorkerCalls};
+pub use calls::{deploy_schema, read_schema, start_schema, worker_schema};
 
 use std::borrow::Cow;
 
 use access::Whoami;
 use graphs::{Document, LockFile, Manifest, Rule};
 use rehearsals::{Rehearsed, Scenario, ScenarioRefusal};
-use runs::{
-    Beat, BeatReplyRead, Read, ReadReply, SecretNotFound, Settle, SettleReplyRead, Start,
-    StartReply, Take, TakeReply, Violation, record,
-};
+use runs::record;
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
 use serde_json::{Map, Value, json};
@@ -104,6 +102,11 @@ pub(crate) fn replies() -> Vec<Reply> {
     let reply = |path, schema, sent| Reply { path, schema, sent };
     vec![
         reply(
+            "contracts/schemas/deploy.v1.json",
+            read_past(&schema::<DeployCall>(), DEPLOY_SENT),
+            DEPLOY_SENT,
+        ),
+        reply(
             "contracts/schemas/describe.v1.json",
             schema::<Program>(),
             &[],
@@ -170,50 +173,10 @@ pub(crate) fn replies() -> Vec<Reply> {
 /// The definitions of the leaf's file whose refusals tell their cases apart, which stay as they are: what `describe` gives, told apart by which of `program`, `leaf` and `senses` it holds; a sense, by the one member that it holds; and a reason of the program's own, which holds no `status`, as a reason of the API's does (command line §7).
 const TOLD_APART: &[&str] = &["Described", "Sense", "ProgramReasonItem"];
 
-/// The definitions of the worker's file that a worker sends, which stay as they are: the three bodies, each with the objects that only they hold, and the details that a library writes as a failure's, which the engine judges (errors §3.1, §4).
-const WORKER_SENT: &[&str] = &[
-    "Take",
-    "KindAndVersion",
-    "Beat",
-    "Settle",
-    "SettleResult",
-    "SettleFailure",
-    "Failure",
-    "SecretNotFound",
-    "Violation",
-];
-
 /// Returns the rules of the check's findings (types §3), under `items`, each a [`RuleItem`] in the order of [`Rule::ALL`]: its name, `rule`, its `title`, its `fix` and its `example`, as the format holds them. An example that is not JSON is null, which the format's tests refuse.
 fn rules() -> Value {
     let items: Vec<RuleItem> = Rule::ALL.iter().copied().map(RuleItem::from).collect();
     json!({ "items": items })
-}
-
-/// The worker's three calls, which one file states: the body of each and its reply, each under `$defs`, where a reader takes the one that it reads or writes. Each reply is stated as a worker reads it, through the types of what it reads. The details of `secret.not_found` and of `given.violated`, a violation, which a worker's library writes as a failure's, stand under `$defs` too, and in no call.
-struct WorkerCalls;
-
-impl JsonSchema for WorkerCalls {
-    fn schema_name() -> Cow<'static, str> {
-        "WorkerCalls".into()
-    }
-
-    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        let calls = json_schema!({
-            "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. A reply is read past a member that the worker does not know (API §9), and takes a word that a later build adds to a set, and a later case of what `settle` answers (versions §2); a body holds no member that its call does not take (API §1). Under `$defs` too, and in no call, stand the details of `secret.not_found` and of `given.violated`, a violation (errors §3.1), which a worker's library writes as a failure's `details`, each exact.",
-            "anyOf": [
-                generator.subschema_for::<Take>(),
-                generator.subschema_for::<TakeReply>(),
-                generator.subschema_for::<Beat>(),
-                generator.subschema_for::<BeatReplyRead>(),
-                generator.subschema_for::<Settle>(),
-                generator.subschema_for::<SettleReplyRead>(),
-            ],
-        });
-        // Stated under `$defs` alone, after the calls: a failure's details are no call's body, so the root does not take them.
-        let _ = generator.subschema_for::<SecretNotFound>();
-        let _ = generator.subschema_for::<Violation>();
-        calls
-    }
 }
 
 /// A leaf's description, which one file states, with what `describe` gives under `$defs`: the program, one leaf, or a name's senses (command line §7).
@@ -250,44 +213,6 @@ impl JsonSchema for Results {
                 generator.subschema_for::<Version>(),
                 generator.subschema_for::<Listing>(),
                 generator.subschema_for::<Migrated>(),
-            ],
-        })
-    }
-}
-
-/// The call `start` of runs (API §7.1), which one file states, as `whoami`'s file states that call: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
-struct StartCall;
-
-impl JsonSchema for StartCall {
-    fn schema_name() -> Cow<'static, str> {
-        "StartCall".into()
-    }
-
-    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        json_schema!({
-            "description": "The call `start` of runs (API §7.1, starts §1 to §3): its body, `Start`, and its reply, `StartReply`, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one.",
-            "anyOf": [
-                generator.subschema_for::<Start>(),
-                generator.subschema_for::<StartReply>(),
-            ],
-        })
-    }
-}
-
-/// The call `read` of runs (API §7.1), which one file states, as `whoami`'s file states that call: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
-struct ReadCall;
-
-impl JsonSchema for ReadCall {
-    fn schema_name() -> Cow<'static, str> {
-        "ReadCall".into()
-    }
-
-    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        json_schema!({
-            "description": "The call `read` of runs (API §6, §7.1): its body, `Read`, and its reply, `ReadReply`, the record or an update, with the parts of a record as `record.v1.json` states them, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one. A reply's object takes a member that it does not state, which a client reads past (API §9).",
-            "anyOf": [
-                generator.subschema_for::<Read>(),
-                generator.subschema_for::<ReadReply>(),
             ],
         })
     }

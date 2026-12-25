@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How a worker takes jobs, beats for their attempts and settles them, against the test server; the twin of the Python package's `test_worker_served.py`.
 //!
-//! How a worker asks a refused call again, and which refusals end it, is in `refused.rs`; what it refuses to start with, and where it finds its secrets, in `started.rs`; how a signal stops a program's worker in `tests/sdk/worker.rs`, but for the twin of `test_worker_stopped.py`'s stop while a beat waits, which stands here, since the wait that it stops is the library's pace, which the tests shorten. Each worker here ends where the test server refuses a `take` for good. Python's test of work that ends cancelled unasked has no twin: a handler's future cannot end cancelled by itself.
+//! How a worker asks a refused call again, and which refusals end it, is in `refused.rs`, and what ends an attempt alone in `alone.rs`; what it refuses to start with, and where it finds its secrets, in `started.rs`; how a signal stops a program's worker in `tests/sdk/worker.rs`, but for the twin of `test_worker_stopped.py`'s stop while a beat waits, which stands here, since the wait that it stops is the library's pace, which the tests shorten. Each worker here ends where the test server refuses a `take` for good. Python's test of work that ends cancelled unasked has no twin: a handler's future cannot end cancelled by itself.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::desk::{Desk, Reply, answered, go_on, raw};
 use super::given::{ran, told};
+use super::replies::accepted;
 use super::{
     NAMED, QUICK, beat, by_call, calls, done, ending, job, jobs, kind, lines, order, plain,
     refusal, served, started, take, wait,
@@ -203,7 +204,6 @@ async fn pairs(job: Job, config: Order) -> Result<Slip, Failed> {
 #[test]
 fn a_worker_of_two_slots_takes_two_jobs_and_does_them_at_once() {
     let desk = Desk::serving(None);
-    let accepted = || answered(200, &json!({"verdict": "accepted"}), &[]);
     let handed = [
         job("k1", "shop.pair@1", None, None, &[]),
         job("k2", "shop.pair@1", None, None, &[]),

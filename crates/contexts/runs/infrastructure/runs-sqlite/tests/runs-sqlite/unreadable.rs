@@ -42,15 +42,6 @@ impl From<NotRead> for Answer {
     }
 }
 
-impl From<kept_live_runs::NotRead> for Answer {
-    fn from(refusal: kept_live_runs::NotRead) -> Self {
-        match refusal {
-            kept_live_runs::NotRead::Unavailable => Self::Unavailable,
-            kept_live_runs::NotRead::Unreadable => Self::Unreadable,
-        }
-    }
-}
-
 impl From<kept_live_runs::NotStepped> for Answer {
     fn from(refusal: kept_live_runs::NotStepped) -> Self {
         match refusal {

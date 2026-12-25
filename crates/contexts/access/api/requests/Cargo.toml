@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-requests"
-description = "How every request is judged, in one order, over the calls that the program serves; the problem that a refusal is answered with; and access's own call, whoami."
+description = "How every request is judged, in one order, over the calls that the program serves; beside it, the reading of an admitted call's body that a published schema states, validated against its call's definition and read by its type; the problem that a refusal is answered with; and access's own call, whoami."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,8 @@ workspace = true
 # hyper's types of a request and a reply, and `http-body-util` for a reply's body.
 # `found` says the kind of value that a body that is not taken holds.
 # `nesting` reads a body within its bound.
+# `validator` holds a body that the judge admitted to its call's definition, and `log`
+# says the two faults of the program's own that reading one may meet.
 [dependencies]
 access.workspace = true
 deployed-spaces.workspace = true
@@ -22,16 +24,20 @@ found.workspace = true
 http-body-util = { version = "0.1.5", default-features = false }
 hyper = { version = "1.12.0", default-features = false }
 listen.workspace = true
+log.workspace = true
 nesting.workspace = true
 output.workspace = true
 pointer.workspace = true
 principals.workspace = true
 serde = { version = "1.0.228", default-features = false, features = ["std"] }
 serde_json.workspace = true
+validator.workspace = true
 whoami.workspace = true
 
-# The tests run the judge on a runtime of their own, and find a listed credential
-# by its SHA-256 as the settings will write it.
+# The tests run the judge on a runtime of their own, find a listed credential by its
+# SHA-256 as the settings will write it, and read a reply's body with no runtime (`at-once`),
+# in the file of replies that the routes' tests include too.
 [dev-dependencies]
+at-once.workspace = true
 sha2.workspace = true
 tokio.workspace = true

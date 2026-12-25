@@ -8,13 +8,11 @@ use at_once::at_once;
 use kept_live_runs::{KeptLiveRuns, NotSettled};
 use kinegraph_runner::Unavailable;
 use kinegraph_runner_local::{LocalRunner, NotAnswered};
-use runs::{
-    Beat, BeatReply, BeatVerdict, Command, Instant, Job, JobKey, Occurrence, RunId, Settle,
-};
+use runs::{Beat, BeatReply, BeatVerdict, Instant, JobKey, Occurrence, RunId};
 use runs::{SettleReply, Settled, Settlement};
 use serde_json::{Value, json};
 
-use crate::driver::{handed, take};
+use crate::driver::{asked, handed, settle_of, take};
 use crate::plants::{Method, Plant};
 use crate::{Server, case, on_one_thread, shop, workflow_of};
 
@@ -54,27 +52,6 @@ pub(crate) fn made(server: &Server, run: &RunId) -> Vec<(String, Instant)> {
             Some((made.failure().error.error_type.0.clone(), recorded.at))
         })
         .collect()
-}
-
-/// Returns the number of each attempt of `run` that a step kept on `server` asked for, in the order asked.
-pub(crate) fn asked(server: &Server, run: &RunId) -> Vec<u32> {
-    (server.store.written().into_iter())
-        .filter(|written| written.method == Method::Step && written.run == *run)
-        .flat_map(|written| written.commands)
-        .filter_map(|command| match command {
-            Command::Run(attempt) => Some(attempt.attempt.get()),
-            Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => None,
-        })
-        .collect()
-}
-
-/// Returns the `settle` of `job` with `settlement`.
-pub(crate) fn settle_of(job: &Job, settlement: Settlement) -> Settle {
-    Settle {
-        key: job.key.clone(),
-        attempt: job.attempt,
-        settlement,
-    }
 }
 
 /// Returns the body of a worker's `beat` of the attempt `attempt` of the job `key`.
@@ -126,9 +103,8 @@ fn a_settlement_at_the_instant_of_its_attempt_s_limit_is_ended_and_the_engine_s_
             let run = server.start(&runner, &case("thin_big")).await;
             let jobs = handed(&runner).await;
             server.move_to(after(at, seconds));
-            let answer = runner
-                .settle(&shop(), &settle_of(&jobs[0], settlement))
-                .await;
+            let body = settle_of(&jobs[0].key, jobs[0].attempt, settlement);
+            let answer = runner.settle(&shop(), &body).await;
             assert_eq!(answer, Ok(SettleReply::Ended), "{error_type}");
             let failed = vec![(error_type.to_owned(), after(at, seconds))];
             assert_eq!(made(&server, &run), failed);
@@ -159,7 +135,8 @@ fn a_worker_s_calls_are_unavailable_while_the_failure_of_a_limit_is_not_recorded
             Err(NotAnswered::Unavailable)
         );
         let result = Settlement::Result(json!({"refund_id": "r-1"}));
-        let answer = runner.settle(&shop(), &settle_of(&job, result)).await;
+        let body = settle_of(&job.key, job.attempt, result);
+        let answer = runner.settle(&shop(), &body).await;
         assert_eq!(answer, Err(NotAnswered::Unavailable));
         let reply = runner.take(&shop(), &take(None)).await;
         assert_eq!(reply, Err(Unavailable));
@@ -243,7 +220,10 @@ fn the_task_wakes_of_itself_at_each_limit_and_not_before() {
             server.move_to(limit);
             let _ = runner.idle().await.unwrap();
             assert_eq!(made(&server, &run), vec![(error_type.to_owned(), limit)]);
-            assert_eq!(asked(&server, &run), vec![1, 2], "{error_type}");
+            let numbers: Vec<u32> = (asked(&server, &run).iter())
+                .map(|attempt| attempt.attempt.get())
+                .collect();
+            assert_eq!(numbers, [1, 2], "{error_type}");
         });
     }
 }

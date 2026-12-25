@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a worker asks a refused call again, and which refusals end it, against the test server; the rest of the twin of the Python package's `test_worker_served.py`, whose first part is `served.rs`.
+//! How a worker asks a refused call again, and which refusals of a `take` end it, against the test server, the twin of the Python package's `test_worker_refused.py`; what ends an attempt alone is in `alone.rs`.
 //!
-//! Each worker here ends where the test server refuses a `take` for good, or where a refusal that asking again does not mend ends it first.
+//! Each worker here ends where the test server refuses a `take` for good.
 
 use std::time::Duration;
 
 use serde_json::json;
 
 use super::desk::{Desk, PROBLEM, Reply, answered, problem, raw, unavailable};
-use super::{
-    NAMED, by_call, calls, done, ending, gaps, job, jobs, lines, order, plain, refusal, served,
-    take, wait,
-};
+use super::{by_call, calls, ending, gaps, jobs, lines, order, refusal, served, take};
 use crate::Worker;
 
 /// The most that a `take` asked at once may come after the one before it.
@@ -226,81 +223,4 @@ fn a_refusal_that_asking_again_does_not_mend_ends_the_worker() {
             (class, reason, 1)
         );
     }
-}
-
-/// Returns the refusal of a call of the worker's as `forbidden`, which names the permission `work`.
-fn forbidden() -> Reply {
-    let refused = problem(403, "refused", "forbidden", &json!({"permission": "work"})).unwrap();
-    answered(403, &refused, &[PROBLEM])
-}
-
-/// A refusal for good of an attempt's call ends the worker as one of a `take` does.
-///
-/// Scenario: a worker of two slots is handed a job, whose settlement is refused as `forbidden` once the worker has asked its next `take`, which the test server holds unanswered; so the order of the two is the test's, whatever the scheduler does.
-///
-/// Expected behavior:
-/// - the second `take` asks for the one slot that is free;
-/// - the worker ends with the settlement's refusal.
-#[test]
-fn a_settlement_refused_for_good_ends_the_worker() {
-    let desk = Desk::serving(None);
-    by_call(
-        &desk,
-        vec![
-            ("take", jobs(&[plain("k1")])),
-            ("take", jobs(&[]).held()),
-            ("settle", forbidden().after("take", 2)),
-        ],
-    );
-
-    let ended = refusal(served(
-        &desk,
-        Worker::default().carry(order()).max_jobs(2),
-        &[],
-    ));
-
-    assert_eq!(
-        (ended.class().name(), ended.reason()),
-        ("refused", "forbidden")
-    );
-    let kinds = ["shop.order@1"];
-    let takes = calls(&desk)
-        .into_iter()
-        .filter(|(name, _)| name == "take")
-        .collect::<Vec<_>>();
-    assert_eq!(takes, [take(2, 60, &kinds), take(1, 60, &kinds)]);
-}
-
-/// A beat refused for good ends the worker, and the work of its attempt is dropped.
-///
-/// Scenario: a worker's attempt waits, and its first beat is refused as `forbidden`.
-///
-/// Expected behavior:
-/// - the worker ends with the beat's refusal, and nothing is settled;
-/// - the work is dropped once, and the worker says that its beat was refused for good.
-#[test]
-fn a_beat_refused_for_good_cancels_the_work_and_ends_the_worker() {
-    let desk = Desk::serving(None);
-    by_call(
-        &desk,
-        vec![
-            ("take", jobs(&[job("k1", "shop.wait@1", None, None, &[])])),
-            ("beat", forbidden()),
-        ],
-    );
-
-    let ended = refusal(served(&desk, Worker::default().carry(wait()), &[]));
-
-    let dropped = done().1.into_iter().map(|(key, _)| key).collect::<Vec<_>>();
-    assert_eq!(
-        (ended.class().name(), ended.reason(), dropped),
-        ("refused", "forbidden", vec!["k1".to_owned()])
-    );
-    assert!(!calls(&desk).iter().any(|(name, _)| name == "settle"));
-    assert_eq!(
-        lines(),
-        [format!(
-            "the work of the attempt at {NAMED} is cancelled: its beat was refused for good"
-        )]
-    );
 }
