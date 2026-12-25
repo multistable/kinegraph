@@ -4,9 +4,10 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+use access::Space;
 use check::Graph;
 use kept_deployments::KeptDeployments;
-use kept_live_runs::{KeptLiveRuns, Recorded, StepWrite, Write};
+use kept_live_runs::{FirstLimit, KeptLiveRuns, Recorded, StepWrite, Write};
 use kept_runs::KeptRuns;
 use machine::{Seen, apply, record_after};
 use runner::{Clock, Unavailable};
@@ -40,7 +41,7 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Makes one step of `run`, of the first occurrence recorded for it and not taken, and puts the run at the back of the queue where another is still to be taken. Where the step is kept, the held `read`s of the run are told of its record's number, and each held `take` of its space is tried again where it opened an attempt.
+    /// Makes one step of `run`, of the first occurrence recorded for it and not taken, and puts the run at the back of the queue where another is still to be taken. Where the step is kept, the held `read`s of the run are told of its record's number, and what its writes tell the task is taken, as [`Task::wrote`] says.
     pub(crate) async fn step(&mut self, run: RunOf) {
         if self.aside.contains(&run) {
             return;
@@ -91,14 +92,7 @@ where
             return;
         }
         self.waiters.moved(&run.0, &run.1, after.number);
-        for written in write.writes() {
-            match written {
-                Write::Attempt(_) => self.opened(&run.0),
-                Write::Timer { key: _, at } => {
-                    self.next_timer = earliest(self.next_timer, Some(*at));
-                }
-            }
-        }
+        self.wrote(&run.0, &write);
         if is_live(&after) {
             let more = !untaken.is_empty();
             let steps = Some(Steps {
@@ -115,6 +109,22 @@ where
             );
             if more {
                 self.queue(run);
+            }
+        }
+    }
+
+    /// Takes what the writes of `write`, a step of a run of `space` that the store kept, tell the task: each held `take` of the space is tried again where it opened an attempt, whose wait the next limit then comes no later than, and the next timer comes no later than each timer that it set.
+    fn wrote(&mut self, space: &Space, write: &StepWrite) {
+        for written in write.writes() {
+            match written {
+                Write::Attempt(attempt) => {
+                    self.opened(space);
+                    let waiting = FirstLimit::waiting(attempt).at;
+                    self.next_limit = earliest(self.next_limit, Some(waiting));
+                }
+                Write::Timer { key: _, at } => {
+                    self.next_timer = earliest(self.next_timer, Some(*at));
+                }
             }
         }
     }
