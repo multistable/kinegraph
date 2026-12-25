@@ -13,24 +13,27 @@ use sdk::Worker;
 use serde_json::{Value, json};
 
 use crate::in_space::{DEVELOPMENT, posted, thin};
-use crate::running::{PATIENCE, Running, call, got, opened, sent_within, within};
+use crate::running::{PATIENCE, Running, call, got, opened, sent, within};
 use crate::shared::folder;
 use crate::shop::refund;
 
 /// The last line of a server that ends.
 const END: &str = r#"{"event":"end","ok":true,"next_actions":[]}"#;
 
-/// How long a held call of the tests waits for a change: a minute, past the tests' patience.
+/// How long a held call of the tests waits for a change: a minute, past the tests' patience, so that one answered within that patience was woken.
 const A_MINUTE: u64 = 60;
 
 /// How long the test waits between two looks at a worker's stop.
 const LOOK: Duration = Duration::from_millis(10);
 
-/// Returns what `/v1/spaces/shop/runs/read` of `body` answers at `address`, read as JSON, once the server answers: within [`A_MINUTE`] and the tests' patience, for a read that is held.
+/// Returns what `/v1/spaces/shop/runs/read` of `body` answers at `address`, read as JSON, once the server answers.
+///
+/// # Panics
+///
+/// Where no answer comes within the tests' patience: a read held for [`A_MINUTE`] is answered within it only where something wakes it.
 fn read(address: SocketAddr, body: &Value) -> (u16, Value) {
-    let time = Duration::from_secs(A_MINUTE) + PATIENCE;
     let path = "POST /v1/spaces/shop/runs/read";
-    let answer = sent_within(address, path, "", body.to_string().as_bytes(), time);
+    let answer = sent(address, path, "", body.to_string().as_bytes());
     (answer.status, answer.json())
 }
 
@@ -47,7 +50,7 @@ async fn stop(halt: Arc<AtomicBool>) {
 ///
 /// Expected behavior:
 /// - the deployment is numbered 1, and the run is `started`;
-/// - the held read is answered 200 with a record numbered past its `after`;
+/// - the held read is answered within the tests' patience, shorter than its wait, so it was woken: 200, with a record numbered past its `after`;
 /// - within the tests' patience the run is `completed`, with the output that the document states;
 /// - the worker ends with no error once it is stopped;
 /// - after the signal, `/readyz` comes to be 503; the server ends with 0, its last line `end`.
@@ -135,7 +138,7 @@ fn a_workflow_is_deployed_started_worked_and_read_over_http() {
 ///
 /// Expected behavior:
 /// - `/readyz` is 200 before the signal;
-/// - after it, `/readyz` comes to be 503 `unavailable`, and is 503 `unavailable` at each ask after that, until the address refuses a connection;
+/// - after it, `/readyz` comes to be 503 `unavailable`, and is 503 `unavailable` at each later ask that it answers, until the address refuses a connection;
 /// - the server ends with 0.
 #[test]
 fn readyz_is_unavailable_from_the_signal_to_stop_until_the_server_ends() {
