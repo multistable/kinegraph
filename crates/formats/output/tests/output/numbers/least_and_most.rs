@@ -64,7 +64,10 @@ fn every_published_number_but_a_value_states_its_least_and_its_most() {
         }
         let schema: Value = serde_json::from_str(&file.text).unwrap();
         for at in unstated(&schema, "") {
-            listed.push(format!("`{}` at `{at}` states no least and most", file.path));
+            listed.push(format!(
+                "`{}` at `{at}` states no least and most",
+                file.path
+            ));
         }
     }
 

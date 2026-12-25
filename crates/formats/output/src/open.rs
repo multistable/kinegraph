@@ -173,7 +173,9 @@ fn later_word(words: &[(Value, Option<String>)]) -> Value {
             ("format".to_owned(), json!("uint64")),
             (
                 "description".to_owned(),
-                json!("A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."),
+                json!(
+                    "A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                ),
             ),
         ]);
         state_most(&mut later);

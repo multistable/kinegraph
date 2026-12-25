@@ -143,7 +143,9 @@ fn number_refused(value: &Value) -> Rule {
 
 /// Returns whether `value` is a number from `least` to [`MOST_NUMBER`], compared as a double.
 fn within(value: &Value, least: f64) -> bool {
-    value.as_f64().is_some_and(|number| (least..=MOST_NUMBER).contains(&number))
+    value
+        .as_f64()
+        .is_some_and(|number| (least..=MOST_NUMBER).contains(&number))
 }
 
 /// Returns `retry`, resolved once: each of its fields but `non_retryable_error_types`, which the

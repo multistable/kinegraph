@@ -322,8 +322,18 @@ fn retry_and_timeout_seconds_hold_their_forms() {
         ("attempts", json!(18_446_744_073_709_551_616.0), out, count),
         ("attempts", json!(1e30), out, count),
         ("first_seconds", json!(-1), out, first),
-        ("first_seconds", json!(9_007_199_254_740_992_u64), out, first),
-        ("first_seconds", json!(18_446_744_073_709_551_616.0), out, first),
+        (
+            "first_seconds",
+            json!(9_007_199_254_740_992_u64),
+            out,
+            first,
+        ),
+        (
+            "first_seconds",
+            json!(18_446_744_073_709_551_616.0),
+            out,
+            first,
+        ),
         ("first_seconds", json!(1e30), out, first),
         ("factor", json!(0.5), out, factor),
         ("factor", json!(9_007_199_254_740_992_u64), out, factor),
@@ -381,7 +391,10 @@ fn retry_and_timeout_seconds_hold_their_forms() {
     assert!(taken_with(at, Some(bounds)));
     assert!(taken_with("/kinds/0/retry/hold_seconds", Some(json!(60))));
     assert!(taken_with(timeout, Some(json!(1))));
-    for most in [json!(9_007_199_254_740_991_u64), json!(9_007_199_254_740_991.0)] {
+    for most in [
+        json!(9_007_199_254_740_991_u64),
+        json!(9_007_199_254_740_991.0),
+    ] {
         let mosts = json!({"first_seconds": most, "factor": most});
         assert!(taken_with(at, Some(mosts)), "{most}");
     }

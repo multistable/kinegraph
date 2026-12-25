@@ -76,10 +76,22 @@ fn a_double_with_a_fraction_is_no_whole_number() {
 #[test]
 fn a_whole_number_is_read_within_64_bits_past_2_53_too() {
     for (double, expected) in [
-        (9_007_199_254_740_992.0, Some(WholeNumber::Unsigned(1 << 53))),
-        (9_223_372_036_854_775_808.0, Some(WholeNumber::Unsigned(1 << 63))),
-        (-9_223_372_036_854_775_808.0, Some(WholeNumber::Signed(i64::MIN))),
-        (1e19, Some(WholeNumber::Unsigned(10_000_000_000_000_000_000))),
+        (
+            9_007_199_254_740_992.0,
+            Some(WholeNumber::Unsigned(1 << 53)),
+        ),
+        (
+            9_223_372_036_854_775_808.0,
+            Some(WholeNumber::Unsigned(1 << 63)),
+        ),
+        (
+            -9_223_372_036_854_775_808.0,
+            Some(WholeNumber::Signed(i64::MIN)),
+        ),
+        (
+            1e19,
+            Some(WholeNumber::Unsigned(10_000_000_000_000_000_000)),
+        ),
         (-0.0, Some(WholeNumber::Unsigned(0))),
         (18_446_744_073_709_551_616.0, None),
         (-9_223_372_036_854_777_856.0, None),

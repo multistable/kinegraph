@@ -160,9 +160,7 @@ fn program_details(reason: ProgramReason, generator: &mut SchemaGenerator) -> Sc
 /// Returns the schema of `store_refused`'s details from §5's table of `why`: each word that the table names, described by its stage and by where its row says that it is given, each link written as its text, with the keys beside it, whether or not this build writes it. The line's schema takes any other word with any keys, as it takes a later word of every set that the page does not call closed.
 fn store_refused() -> Schema {
     let text = |description: &str| json!({"type": "string", "description": description});
-    let version = |description: &str| {
-        json!({"type": "integer", "format": "uint32", "minimum": 0, "description": description})
-    };
+    let version = |description: &str| json!({"type": "integer", "format": "uint32", "minimum": 0, "description": description});
     let path = text("The file, as the system resolves it.");
     let sqlstate = text("The database's own code for its refusal.");
     let case = |why: &str, description: &str, keys: Value, required: &[&str]| {
