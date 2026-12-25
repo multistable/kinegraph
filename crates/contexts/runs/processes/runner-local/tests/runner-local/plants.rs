@@ -4,7 +4,9 @@
 use std::num::NonZeroU64;
 
 use graphs::Digest;
-use kept_live_runs::{NotFired, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write};
+use kept_live_runs::{
+    NotBeaten, NotFired, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
+};
 use runs::{Command, RunId};
 
 /// A method of the two ports that the wrapper adapts.
@@ -73,6 +75,10 @@ pub(crate) enum Plant {
     },
     /// A run's occurrences without the start's `started`, its first.
     StartedDropped,
+    /// A beat's refusal, with nothing of it written.
+    Beaten(NotBeaten),
+    /// A record's parts with no part of a firing, so that the record does not hold, as waiting to be handed out, an attempt that the store keeps as ready.
+    FiringsLeftOut,
 }
 
 /// Where the server is ended by force at a write.

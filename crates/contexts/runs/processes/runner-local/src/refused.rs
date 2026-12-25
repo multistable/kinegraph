@@ -28,6 +28,8 @@ pub(crate) enum Case {
     Unreadable,
     /// The run's record holds a part that this build cannot read, or is not one run's.
     NotARecord,
+    /// The run's record does not hold, as waiting to be handed out, an attempt that the store keeps as ready.
+    NotItsAttempts,
     /// No revision of the run's workflow is kept under its revision's digest.
     Unkept,
     /// What keeps the deployments cannot read back what it holds of the run's revision, or the texts kept under its digest are not the revision that they were kept as.
@@ -51,6 +53,9 @@ impl Case {
         match self {
             Self::Unreadable => "the store cannot read back what it holds of the run".to_owned(),
             Self::NotARecord => "its record holds a part that this build cannot read".to_owned(),
+            Self::NotItsAttempts => {
+                "its record does not agree with the attempts that the store keeps of it".to_owned()
+            }
             Self::Unkept => "no revision is kept under its revision's digest".to_owned(),
             Self::NotItsRevision => {
                 "its revision cannot be read back, or its texts are not the revision that they were kept as".to_owned()

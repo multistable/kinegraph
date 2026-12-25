@@ -11,6 +11,7 @@ use serde_json::Map;
 use crate::Tree;
 use crate::actions::{describe_leaf, describe_program, list};
 use crate::cut::cut;
+use crate::tree::{first_word, opens_path};
 
 /// Returns the line of the listing of `words`: of the tree's first words where it holds none, and otherwise of the leaves whose paths open with them.
 ///
@@ -23,14 +24,19 @@ pub fn listing_line(tree: &Tree, words: &[String]) -> Result<Line, Unwritten> {
     } else {
         leaves_under(tree, words)
     };
-    let command = if words.is_empty() {
+    let ran = Ran::of(Map::new(), &listing)?;
+    let command = command_of(words);
+    let next_actions = first.into_iter().chain([describe_program()]).collect();
+    Ok(Line::of_result(command, ran, next_actions))
+}
+
+/// Returns the `command` of words that name no leaf: the program's name, and the words one space apart, cut as a text that the caller gave is.
+pub(crate) fn command_of<S: std::borrow::Borrow<str>>(words: &[S]) -> String {
+    if words.is_empty() {
         PROGRAM.to_owned()
     } else {
         format!("{PROGRAM} {}", cut(&words.join(" ")))
-    };
-    let ran = Ran::of(Map::new(), &listing)?;
-    let next_actions = first.into_iter().chain([describe_program()]).collect();
-    Ok(Line::of_result(command, ran, next_actions))
+    }
 }
 
 /// Returns the line of the program's version, `version`.
@@ -57,8 +63,7 @@ fn first_words(tree: &Tree) -> (Listing, Option<NextAction>) {
     for leaves in tree.groups() {
         let mut first_words: Vec<FirstWord> = Vec::new();
         for leaf in leaves {
-            let path = leaf.leaf().path.as_str();
-            let word = path.split(' ').next().unwrap_or(path);
+            let word = first_word(&leaf.leaf().path);
             if first_words.iter().any(|said| said.word == word) {
                 continue;
             }
@@ -85,10 +90,7 @@ fn first_words(tree: &Tree) -> (Listing, Option<NextAction>) {
 /// Returns the listing of each leaf whose path opens with `words`, and the next action that describes the first.
 fn leaves_under(tree: &Tree, words: &[String]) -> (Listing, Option<NextAction>) {
     let leaves: Vec<LeafItem> = (tree.leaves().iter())
-        .filter(|leaf| {
-            let path: Vec<&str> = leaf.leaf().path.split(' ').collect();
-            path.len() > words.len() && path.iter().zip(words).all(|(word, given)| word == given)
-        })
+        .filter(|leaf| opens_path(&leaf.leaf().path, words))
         .map(|leaf| LeafItem {
             path: leaf.leaf().path.clone(),
             description: leaf.leaf().description.clone(),

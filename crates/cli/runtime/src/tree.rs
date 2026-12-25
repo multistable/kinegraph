@@ -83,17 +83,12 @@ impl Tree {
             if earlier.iter().any(|(_, other)| other == path) {
                 return Err(NotATree::TwoLeaves((*path).to_owned()));
             }
-            let opens = (placed.iter()).any(|(_, other)| {
-                let others: Vec<&str> = other.split(' ').collect();
-                others.len() > words.len() && others.starts_with(&words)
-            });
-            if opens {
+            if (placed.iter()).any(|(_, other)| opens_path(other, &words)) {
                 return Err(NotATree::Opens((*path).to_owned()));
             }
-            let first = words.first().copied().unwrap_or(path);
-            let parted = (placed.iter()).any(|(elsewhere, other)| {
-                elsewhere != group && other.split(' ').next() == Some(first)
-            });
+            let first = first_word(path);
+            let parted = (placed.iter())
+                .any(|(elsewhere, other)| elsewhere != group && first_word(other) == first);
             if parted {
                 return Err(NotATree::Parted(first.to_owned()));
             }
@@ -106,7 +101,7 @@ impl Tree {
         let mut said = Vec::new();
         for leaf in &leaves {
             let path = leaf.leaf().path.as_str();
-            let first = path.split(' ').next().unwrap_or(path);
+            let first = first_word(path);
             let whole = leaves.iter().any(|other| other.leaf().path == first);
             if whole || said.iter().any(|(word, _)| word == first) {
                 continue;
@@ -166,13 +161,22 @@ impl Tree {
     pub(crate) fn opening(&self, words: &[&str]) -> Option<&str> {
         self.leaves.iter().find_map(|leaf| {
             let path = leaf.leaf().path.as_str();
-            let parts: Vec<&str> = path.split(' ').collect();
-            let opens = parts.len() > words.len()
-                && parts.iter().zip(words).all(|(word, given)| word == given);
             let length = words.iter().map(|word| word.len()).sum::<usize>() + words.len();
-            opens
+            (opens_path(path, words))
                 .then(|| path.get(..length.saturating_sub(1)))
                 .flatten()
         })
     }
+}
+
+/// Returns the first word of `path`.
+pub(crate) fn first_word(path: &str) -> &str {
+    path.split(' ').next().unwrap_or(path)
+}
+
+/// Returns whether `words` are the first words of `path`, and not all of it.
+pub(crate) fn opens_path<S: AsRef<str>>(path: &str, words: &[S]) -> bool {
+    let parts: Vec<&str> = path.split(' ').collect();
+    parts.len() > words.len()
+        && (parts.iter().zip(words)).all(|(word, given)| *word == given.as_ref())
 }

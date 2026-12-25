@@ -17,6 +17,8 @@ use serde_json::{Map, Value, json};
 use crate::effects::{failed_with, refund, refunding, runs};
 use crate::{graph_beside, now, reached, settled, settled_as, started, step, step_at};
 
+mod settled;
+
 /// Returns the graph of `refunding`, whose `order_id` is `"o1"`, an expression, and whose node writes `more` beside its `with`, beside the manifest of `shop.refund`.
 pub(crate) fn refunds(more: &Value) -> Graph {
     graph_beside(

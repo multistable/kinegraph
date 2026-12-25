@@ -62,6 +62,21 @@ fn a_record_s_parts_read_back_as_the_record_and_a_member_that_no_case_holds_is_r
     );
 }
 
+/// A record whose run's input nests as deep as a value may reads back as the record: the run's own fields stand one level above the input, past the 127 levels that `serde_json` reads by its default.
+///
+/// Scenario: the record of a running run whose input is lists nested 128 levels around the number 1, the deepest that a value may nest (bounds §1), is written as its parts and read back.
+///
+/// Expected behavior:
+/// - it reads back as the record.
+#[test]
+fn a_record_whose_run_input_nests_as_deep_as_a_value_may_reads_back() {
+    let mut run = values::running_run();
+    run.input = (0..128).fold(json!(1), |inner, _| json!([inner]));
+    let deep = values::record(run);
+
+    assert_eq!(read(&deep.parts()), Ok(deep));
+}
+
 /// A part of a kind that this build does not read is refused, by its kind: one that this build names and no type of it holds, and one that it does not name.
 ///
 /// Scenario: to the parts of a running run's record is added a part of kind `messages`, whose text is an object; then, apart, one of kind `elsewhere`.

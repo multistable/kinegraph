@@ -9,8 +9,8 @@ use found::Found;
 use graphs::{AnotherAttempt, EngineErrorType, Name};
 use pointer::Pointer;
 use runs::{
-    Attempt, AttemptKey, Command, Error, Failure, Firing, Instant, JobKey, OpenJob, Phase, Reached,
-    Settled, Settlement, State, Taken, Violation, attempt_error_details, duration_of,
+    Attempt, AttemptKey, Command, Error, Failure, Firing, Instant, JobKey, Made, OpenJob, Phase,
+    Reached, Settled, Settlement, State, Taken, Violation, attempt_error_details, duration_of,
 };
 use serde_json::{Map, Value, json};
 use validator::{Unmet, Validator};
@@ -260,6 +260,32 @@ pub(crate) fn judged(effect: &Effect, settled: &Settled) -> Judged {
             named: made.failure().retry_after_seconds,
         }),
     }
+}
+
+/// Returns `settlement`, which a worker gave of `attempt`, an attempt of a run of `graph`, as it is to be recorded (worker §3, local §4): as it was given where it passes, and else as the failure that the engine makes of it, with its violation as its details. A result passes where it is within a value's bound (bounds §1) and passes the schema of its effect's port `main`; one that does not is `result.violated`. A failure passes where it is within the bound, its error type is one that the kind states, or one of the four that a library or a provider makes, and its details pass what is stated for that type; one that does not is `failure.violated`, which keeps what the failure said of another attempt (errors §4). It judges as [`apply`](crate::apply) judges a settlement that it takes as given, so the step's state is the same either way. Where `attempt`'s node is no effect's, the settlement is returned as it was given: this build asks for no attempt at the work of another node.
+#[must_use]
+pub fn settled(graph: &Graph, attempt: &Attempt, settlement: Settlement) -> Settled {
+    let given = Settled::Given(settlement);
+    let Some((_, effect)) = effect_of(graph, &attempt.node) else {
+        return given;
+    };
+    let Judged::Failed(failed) = judged(effect, &given) else {
+        return given;
+    };
+    let violated = [
+        EngineErrorType::ResultViolated,
+        EngineErrorType::FailureViolated,
+    ];
+    if !EngineErrorType::of(&failed.error.error_type).is_some_and(|of| violated.contains(&of)) {
+        return given;
+    }
+    let made = Made::new(Failure {
+        error: failed.error,
+        retryable: failed.retryable,
+        retry_after_seconds: failed.named,
+    });
+    // Each of the two types allows what `judged` says of another attempt, and its details are the violation (errors §3.1), so `Made::new` takes it.
+    made.map_or(given, Settled::Made)
 }
 
 /// Returns whether another attempt may follow an attempt that the engine failed with `engine_type`, by its row's last column (errors §3.1), as the published language reads it ([`AnotherAttempt::retryable`]): the row's word where it has one, else as `said`, the failure that did not pass, said; and no other attempt where the type has no row.

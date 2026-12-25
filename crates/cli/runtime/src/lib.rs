@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The [`Tree`] of a build's leaves, the reader of an invocation's words against it, [`read`], the lines of what the tree answers itself, and the writer of a line with its exit class, [`print()`] (command line §1, §5, §7).
+//! The [`Tree`] of a build's leaves, in its groups, the reader of an invocation's words against it, [`read`], the lines of what the tree answers itself (`describe`, the listing and the version) and of a leaf that ran (its result and a refusal of its own), the [`Names`] of the six kinds that `describe` answers, the words read from the pages that the host hands it, the `ready` event of a leaf that stays, the cut of a text that the caller gave, and the writer of a line with its exit class and of an event, [`print()`] (command line §1, §2, §5, §7, §10).
 //!
 //! [`read`] reads the words after the program's name against the tree, as command line §5 says, and gives what they ask for, an [`Invocation`], or why they are refused, a [`Misread`]. It refuses in the page's order: `invalid_word`, then `unknown_leaf`, then `unknown_option`. It reads no variable, so `invalid_variable`, which the page judges next, is the caller's to judge before it answers `--help`; and `invalid_argument`, which the page judges after `--help`, is held until the caller asks for it: in [`Asked::Run`], for a leaf's arguments, or as [`Asked::Refused`], for a switch given a value where no leaf is named. The arguments of [`Asked::Run`] hold each value whole, as the leaf runs with it. A refusal's next actions are made from the tree alone, never from a word as the caller wrote it (command line §10), and a text that the caller gave is carried no longer than its first 128 characters.
 //!
-//! The tree answers three things of its own. [`describe`] gives what `describe` answers for a name: the program's description, which the caller hands it, or the description of the leaf whose path it is, and [`description_line`] its line; [`listing_line`] gives the listing of the tree's first words, in its groups, or of the leaves under the first words of paths; and [`version_line`] the program's version. A leaf's arguments in a line are cut by [`carried`], and any other text that the caller gave by [`cut()`], wherever a line's details are made.
+//! The tree answers three things of its own. [`describe`] gives what `describe` answers for a name: the program's description, which the caller hands it, the description of the leaf whose path it is, or a name's senses, read from the [`Names`] of the six kinds of command line §7, which the caller makes from its tree and the [`Lists`] that it hands them, the pages of the specification among them, whose rows of a form that the reader does not know [`unread`] names; and [`description_line`] gives its line; [`listing_line`] gives the listing of the tree's first words, in its groups, or of the leaves under the first words of paths; and [`version_line`] the program's version. A leaf's arguments in a line are cut by [`carried`], and any other text that the caller gave by [`cut()`], wherever a line's details are made.
 //!
 //! A leaf that ran says its result by [`result_line`], with no next action, and a refusal of its own, of its settings, its store or where it listens, by [`refusal_line`], followed by its description and the program's; a leaf that stays opens its events with [`ready_event`].
 //!
@@ -48,8 +48,10 @@ mod actions;
 mod cut;
 mod described;
 mod fit;
+mod language;
 mod listing;
 mod misread;
+mod names;
 mod nearest;
 mod parameters;
 mod ran;
@@ -58,9 +60,12 @@ mod words;
 mod write;
 
 pub use cut::{carried, cut};
-pub use described::{describe, description_line};
+pub use described::{DESCRIBE, describe, description_line};
+pub use language::unread;
 pub use listing::{listing_line, version_line};
 pub use misread::Misread;
+pub use names::{Lists, Names};
+pub use parameters::member_of;
 pub use ran::{ready_event, refusal_line, result_line};
 pub use tree::{NotATree, Tree};
 pub use words::{Asked, Invocation, read};

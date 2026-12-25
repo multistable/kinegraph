@@ -68,8 +68,23 @@ pub(crate) fn positionals(leaf: &LeafDescription) -> Vec<Positional> {
 
 /// Returns what the option written `--` and `option` takes, by its member's schema: a value, where `leaf`'s parameters state no such member.
 fn takes(leaf: &LeafDescription, option: &str) -> Takes {
-    (members(leaf).and_then(|members| members.get(&option.replace('-', "_"))))
+    (members(leaf).and_then(|members| members.get(&member_of(option))))
         .map_or(Takes::Value, of_schema)
+}
+
+/// Returns the member of a leaf's arguments that the option `option` gives: its name after `--`, with an underscore for each hyphen, so `--started-from` gives `started_from`.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(kinegraph_cli_runtime::member_of("--started-from"), "started_from");
+/// ```
+#[must_use]
+pub fn member_of(option: &str) -> String {
+    option
+        .strip_prefix("--")
+        .unwrap_or(option)
+        .replace('-', "_")
 }
 
 /// Returns what an option whose member's schema is `schema` takes.

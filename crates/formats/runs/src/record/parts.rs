@@ -193,11 +193,11 @@ pub enum NotARecord {
     NotOneRun,
 }
 
-/// Returns the text of `part` read as a part of its kind: judged one JSON object by [`one_object`], then read as the kind's type from the text itself; or [`NotARecord::Unreadable`] of its kind.
+/// Returns the text of `part` read as a part of its kind: judged one JSON object by [`one_object`], then read as the kind's type from the text itself by [`read_json`](nesting::read_json), as deep as anything that is read may nest (bounds §1); or [`NotARecord::Unreadable`] of its kind.
 fn read<T: DeserializeOwned>(part: &PartText) -> Result<T, NotARecord> {
     let unreadable = NotARecord::Unreadable(part.kind.clone());
     let object = one_object(&part.text).map_err(|_| unreadable.clone())?;
-    serde_json::from_str(object.get()).map_err(|_| unreadable)
+    nesting::read_json(object.get().as_bytes()).map_err(|_| unreadable)
 }
 
 impl RecordWrite {

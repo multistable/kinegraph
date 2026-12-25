@@ -76,6 +76,18 @@ pub fn options() -> impl Iterator<Item = &'static str> {
     SETTINGS.iter().filter_map(|setting| setting.option)
 }
 
+/// Returns the name of each setting that a start reads, as a file writes it, in the order of settings §2: the settings whose names `describe` answers (command line §7).
+///
+/// # Examples
+///
+/// ```
+/// let names: Vec<&str> = kinegraph_settings::names().collect();
+/// assert_eq!(names, ["mode", "listen", "address", "store.kind", "store.data", "access.credentials"]);
+/// ```
+pub fn names() -> impl Iterator<Item = &'static str> {
+    SETTINGS.iter().map(|setting| setting.name)
+}
+
 #[cfg(test)]
 #[path = "../../../formats/access/tests/access/tables.rs"]
 mod tables;
