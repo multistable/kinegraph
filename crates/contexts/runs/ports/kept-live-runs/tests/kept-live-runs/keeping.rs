@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An adapter of both ports that keeps in memory, under one lock, and can be told to keep with one fault of this port. It keeps a start and a record through the adapter that `KeptRuns`' tests give its callers, held under that lock, and so passes that port's suite too; beside them it keeps what a runner goes on from, and checks a write's number under the same lock.
 
+mod beats;
 mod fault;
 mod live;
 
@@ -14,14 +15,14 @@ use at_once::at_once;
 use graphs::{Digest, WorkflowName};
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept};
 use kinegraph_kept_live_runs::{
-    FirstLimit, HandOut, Limit, NextWrite, NotBeaten, NotHandedOut, NotRead, NotSettled,
-    NotStepped, StepWrite, Write,
+    FirstLimit, HandOut, NextWrite, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
 };
-use runs::record::{RecordWrite, Worker};
+use runs::record::RecordWrite;
 use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, StartKey, Started, TimerKey};
 
 use crate::records::Keeping as Records;
 
+use self::beats::any_worker;
 pub(crate) use self::fault::Fault;
 
 /// What it keeps of an attempt.
@@ -361,66 +362,6 @@ impl Keeping {
         }
         self.wrote(place, run, hand_out.record().record())
             .map_err(|_| NotHandedOut::Ended)
-    }
-
-    /// Returns `first` as the limits' read gives it, as the fault has it.
-    fn as_given(&self, first: FirstLimit) -> FirstLimit {
-        let limit = match first.limit {
-            Limit::Deadline if self.has(Fault::LostOnly) => Limit::Lost,
-            Limit::Lost if self.has(Fault::DeadlineOnly) => Limit::Deadline,
-            Limit::Wait | Limit::Lost | Limit::Deadline => first.limit,
-        };
-        FirstLimit { limit, ..first }
-    }
-
-    /// Takes a beat at `at` of the attempt `key` of `run`, where `run` holds it.
-    fn beaten(
-        &self,
-        run: Option<&mut Run>,
-        key: &AttemptKey,
-        at: Instant,
-    ) -> Result<(), NotBeaten> {
-        let Some(run) = run else {
-            return Err(NotBeaten::Unknown);
-        };
-        let ended_run = run.ended;
-        let Some(row) = run.attempts.get_mut(key) else {
-            return Err(NotBeaten::Unknown);
-        };
-        let Some(handed_out_at) = row.handed_out_at else {
-            if self.has(Fault::BeatEndedFirst) && ended_run {
-                return Err(NotBeaten::Ended);
-            }
-            return if self.has(Fault::BeatOfAnyAttempt) {
-                Ok(())
-            } else {
-                Err(NotBeaten::Unknown)
-            };
-        };
-        let ended = (row.ended && !self.has(Fault::BeatAfterTheEnd)) || ended_run;
-        let passed = row.first.at <= at && !self.has(Fault::BeatPastItsLimit);
-        if ended || passed {
-            return Err(NotBeaten::Ended);
-        }
-        let timeout = row.opened.timeout_seconds;
-        if self.has(Fault::BeatMovesEveryLimit) {
-            row.first = FirstLimit::handed_out(Some(&any_worker()), handed_out_at, timeout).beaten(
-                handed_out_at,
-                at,
-                timeout,
-            );
-        } else if !self.has(Fault::BeatIgnored) {
-            row.first = row.first.beaten(handed_out_at, at, timeout);
-        }
-        Ok(())
-    }
-}
-
-/// Returns a worker that a fault hands an attempt out to, whoever it was handed out to.
-fn any_worker() -> Worker {
-    Worker {
-        name: "any".to_owned(),
-        build: "any".to_owned(),
     }
 }
 

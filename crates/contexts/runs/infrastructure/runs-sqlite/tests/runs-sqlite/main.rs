@@ -4,6 +4,8 @@
 extern crate sqlite as kinegraph_sqlite;
 
 #[cfg(test)]
+mod beats_at_once;
+#[cfg(test)]
 #[path = "../../../../../../utils/sqlite/tests/sqlite/damaging.rs"]
 mod damaging;
 #[cfg(test)]
