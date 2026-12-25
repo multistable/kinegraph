@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::desk::{Desk, Reply, answered, go_on, raw};
 use super::given::{ran, told};
+use super::replies::accepted;
 use super::{
     NAMED, QUICK, beat, by_call, calls, done, ending, job, jobs, kind, lines, order, plain,
     refusal, served, started, take, wait,
@@ -203,7 +204,6 @@ async fn pairs(job: Job, config: Order) -> Result<Slip, Failed> {
 #[test]
 fn a_worker_of_two_slots_takes_two_jobs_and_does_them_at_once() {
     let desk = Desk::serving(None);
-    let accepted = || answered(200, &json!({"verdict": "accepted"}), &[]);
     let handed = [
         job("k1", "shop.pair@1", None, None, &[]),
         job("k2", "shop.pair@1", None, None, &[]),
