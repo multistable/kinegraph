@@ -4,7 +4,7 @@ What a value may be, where a workflow says so, and what the check proves before 
 
 ## 1. The model
 
-**1. Checked is a type.** Reading a document gives a document. Only the check gives a checked graph, and the machine, the stores and a deployment take nothing else. No door can forget the check, because no door takes what the check did not make.
+**1. Checked is a type.** Reading a document gives a document. Only the check gives a checked graph, and the machine, the stores and a deployment take nothing else. The check cannot be forgotten, because nothing takes what the check did not make.
 
 **2. There is one small language of types.** It says: any value, null, a boolean, an integer, a number, text, one of a fixed set of values, a list, an object, a type or null, a union that a tag tells apart, and a type used by name. A schema is written as JSON Schema, and its *types* are the part of it that the check reads.
 
@@ -294,7 +294,7 @@ Never said, with what is said instead:
 
 ## Why
 
-**Why checked is a type.** A check that each door must remember to call is skipped by the door that forgets. A type cannot be forgotten: there is no other way to get the value.
+**Why checked is a type.** A check that has to be remembered is skipped where it is forgotten. A type cannot be forgotten: there is no other way to get the value.
 
 **Why a small language.** Whether one full JSON Schema fits inside another cannot be decided in general, and where it can it is costly. A small language can be decided, by a list that fits on this page. What it cannot say is not lost: the run enforces it.
 
