@@ -3,9 +3,10 @@
 //!
 //! Written again from `src/nearest.rs` of the crate `munus-cli` of <https://github.com/multistable/munus> at 5788f814411d9ab7c18b1f502f3bcaed481468a1, as `ORIGIN.md` says.
 //!
-//! The path or first word nearest to an invocation's positional words is measured word for word: each word of a candidate against the given word in its place, and a word that has no given word in its place counts its length. Of the candidates at the least distance, the first in the order of the tree leads, a first word that is no leaf's path standing just before its first leaf. The options nearest to one that a leaf lacks are at most three, the nearest first, and of options at the same distance the first in the leaf's order.
+//! The path or first word nearest to an invocation's positional words is measured word for word: each word of a candidate against the given word in its place, and a word that has no given word in its place counts its length. Of the candidates at the least distance, the first in the order of the tree leads, a first word that is no leaf's path standing just before its first leaf. The name nearest to one that `describe` refuses is measured the same way, each word of the refused name beyond a candidate's counting its length too, and of names at the least distance the first by its kind leads, in the order of command line §7's table, and within a kind byte by byte. The options nearest to one that a leaf lacks are at most three, the nearest first, and of options at the same distance the first in the leaf's order.
 
-use crate::Tree;
+use crate::tree::first_word;
+use crate::{Names, Tree};
 
 /// How many options a refusal names as the nearest to one that the leaf lacks.
 const CLOSEST: usize = 3;
@@ -54,7 +55,7 @@ pub(crate) fn nearest<'t>(tree: &'t Tree, given: &[&str]) -> Option<Candidate<'t
     let mut candidates: Vec<Candidate<'t>> = Vec::new();
     for leaf in tree.leaves() {
         let path = leaf.leaf().path.as_str();
-        let first = path.split(' ').next().unwrap_or(path);
+        let first = first_word(path);
         let named = Candidate::FirstWord(first);
         if first != path && tree.leaf(first).is_none() && !candidates.contains(&named) {
             candidates.push(named);
@@ -73,18 +74,33 @@ pub(crate) fn nearest<'t>(tree: &'t Tree, given: &[&str]) -> Option<Candidate<'t
     least.map(|(_, candidate)| candidate)
 }
 
-/// Returns the leaf's path of `tree` nearest to `given`, the words of a name that `describe` was given, where the tree has a leaf: each word of a path against the given word in its place, and a word on either side with none in its place counting its length; of the paths at the least distance, the first byte by byte.
-pub(crate) fn nearest_path<'t>(tree: &'t Tree, given: &[&str]) -> Option<&'t str> {
-    (tree.leaves().iter())
-        .map(|leaf| {
-            let path = leaf.leaf().path.as_str();
-            let beyond: usize = (given.iter().skip(path.split(' ').count()))
+/// Which kind of name is nearest to one that `describe` refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Nearest {
+    /// A leaf's path.
+    Leaf,
+    /// A name of another kind.
+    Name,
+}
+
+/// Returns the name of `names` nearest to `given`, the words of a name that `describe` refused, where there is one, and whether it is a leaf's path: each word of a name against the given word in its place, and a word on either side with none in its place counting its length; of the names at the least distance, the first by its kind, in the order of command line §7's table, and within a kind the first byte by byte.
+pub(crate) fn nearest_name<'n>(names: &'n Names<'_>, given: &[&str]) -> Option<(&'n str, Nearest)> {
+    (names.ranked().into_iter())
+        .map(|(rank, name)| {
+            let beyond: usize = (given.iter().skip(name.split(' ').count()))
                 .map(|word| word.chars().count())
                 .sum();
-            (apart(path, given) + beyond, path)
+            (apart(name, given) + beyond, rank, name)
         })
         .min()
-        .map(|(_, path)| path)
+        .map(|(_, rank, name)| {
+            let kind = if rank == 0 {
+                Nearest::Leaf
+            } else {
+                Nearest::Name
+            };
+            (name, kind)
+        })
 }
 
 /// Returns at most three of `options`, those nearest to `option`, the nearest first.

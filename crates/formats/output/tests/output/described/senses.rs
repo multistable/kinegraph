@@ -17,7 +17,7 @@ const SCHEMA: &str = "contracts/schemas/leaf.v1.json";
 /// Returns a sense of each kind, in the order of command line §7: a reason of the API's and one of the program's own, a rule, an event, a setting, a word of a page, and a word of contexts §3, which holds its part.
 fn every_kind() -> Vec<Sense> {
     vec![
-        Sense::Reason(ReasonSense::Api(ReasonItem::from(Reason::NotFound))),
+        Sense::Reason(ReasonSense::Server(ReasonItem::from(Reason::NotFound))),
         Sense::Reason(ReasonSense::Program(ProgramReasonItem::from(
             ProgramReason::UnknownLeaf,
         ))),

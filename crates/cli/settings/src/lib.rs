@@ -18,4 +18,4 @@ pub use file::Unread;
 pub use output::{FileRefused, FileUnreadable, Layer, NoFile, SettingRefusal};
 pub use read::{Given, Mode, NotRead, Settings, read};
 pub use store::Store;
-pub use table::options;
+pub use table::{names, options};

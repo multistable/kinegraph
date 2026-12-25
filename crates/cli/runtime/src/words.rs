@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 
 use crate::Tree;
 use crate::cut::cut;
+use crate::listing::command_of;
 use crate::misread::{Misread, invalid_argument, invalid_word, unknown_leaf, unknown_option};
 use crate::parameters::{Positional, Takes, options, positionals, required, word_of};
 
@@ -160,11 +161,7 @@ fn of_none<'t>(tree: &'t Tree, words: &[&str]) -> Result<Invocation<'t>, Misread
         .copied()
         .filter(|word| !is_option(word))
         .collect();
-    let command = if given.is_empty() {
-        PROGRAM.to_owned()
-    } else {
-        format!("{PROGRAM} {}", cut(&given.join(" ")))
-    };
+    let command = command_of(&given);
     if !given.is_empty() && !tree.opens(&given) {
         return Err(unknown_leaf(tree, command, &given));
     }
