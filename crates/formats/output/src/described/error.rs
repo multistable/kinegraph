@@ -99,7 +99,12 @@ impl JsonSchema for LeafError {
         Cow::Borrowed("LeafError")
     }
 
+    /// States `exit` between the least and the most exit class of the seven codes, as `Code::ALL` gives them.
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let exits = Code::ALL.map(Code::exit_class);
+        let (least, most) = (exits.iter()).fold((u8::MAX, u8::MIN), |(least, most), &exit| {
+            (least.min(exit), most.max(exit))
+        });
         json_schema!({
             "type": "object",
             "description": "A reason that an invocation of the leaf can meet.",
@@ -107,7 +112,7 @@ impl JsonSchema for LeafError {
                 "reason": {"type": "string", "pattern": REASON_PATTERN, "description": "The reason's fixed name."},
                 "code": generator.subschema_for::<Code>(),
                 "answers": generator.subschema_for::<Answers>(),
-                "exit": {"type": "integer", "minimum": 1, "maximum": 7, "description": "The exit class that a refusal for the reason ends with (command line §4)."},
+                "exit": {"type": "integer", "minimum": least, "maximum": most, "description": "The exit class that a refusal for the reason ends with (command line §4)."},
                 "fix": {"type": "string", "description": "What to do next, as an instruction, the same each time for the reason."},
             },
             "required": ["reason", "code", "answers", "exit", "fix"],
