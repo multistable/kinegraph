@@ -32,7 +32,6 @@ Laws:
 import asyncio
 import contextlib
 import http.client
-import io
 import ipaddress
 import json
 import re
@@ -49,6 +48,7 @@ from pydantic import JsonValue, TypeAdapter, ValidationError
 from kinegraph.describe import Context
 from kinegraph.model import Model
 from kinegraph.problem import Class, Problem
+from kinegraph.server.received import NoReplyError, UnreadError, received, retry_after
 
 # Where a server in development listens, and so where a worker that is told none asks.
 _DEVELOPMENT = "http://127.0.0.1:5463"
@@ -129,19 +129,6 @@ class Refused:
 
 class _UnusableError(Exception):
     """What was read is no credential, for the reason that the message says."""
-
-
-class _NoReplyError(Exception):
-    """The connection ended before a whole reply came."""
-
-
-class _UnreadError(Exception):
-    """What came back is no reply of HTTP, with its status where it gave one."""
-
-    def __init__(self, status: int | None) -> None:
-        """Makes the failure, with the reply's status where it gave one."""
-        super().__init__(status)
-        self.status = status
 
 
 class Server:
@@ -265,7 +252,7 @@ class Server:
             except ValidationError:
                 return unread(status)
             return Answered(read)
-        wait = _retry_after(headers)
+        wait = retry_after(headers)
         try:
             problem = Problem.model_validate_json(given)
         except ValidationError:
@@ -293,9 +280,9 @@ class Server:
             return self._unverified()
         except TimeoutError:
             return self._unreachable(f"no reply came within {patience:g} seconds")
-        except (OSError, asyncio.IncompleteReadError, _NoReplyError) as error:
+        except (OSError, asyncio.IncompleteReadError, NoReplyError) as error:
             return self._unreachable(f"the connection failed: {error}")
-        except _UnreadError as error:
+        except UnreadError as error:
             return unread(error.status)
 
     async def _exchange(
@@ -317,7 +304,7 @@ class Server:
                 lines.append(f"Authorization: Bearer {credential}")
             writer.write(("\r\n".join(lines) + "\r\n\r\n").encode() + content)
             await writer.drain()
-            return await _received(reader)
+            return await received(reader)
         finally:
             # The connection is never used again, and a close would wait for what is still to be
             # written, which a server that does not read never takes, past the call's bound.
@@ -439,62 +426,3 @@ def _utf8(text: str) -> bytes | None:
         return text.encode()
     except UnicodeEncodeError:
         return None
-
-
-async def _received(reader: asyncio.StreamReader) -> tuple[int, http.client.HTTPMessage, bytes]:
-    """Returns a reply's status, headers and body, read whole, as HTTP/1.1 writes them.
-
-    The head is bounded, as a line is; the body is read whole, as no page bounds the reply of a
-    server that the worker trusts, and the call's bound ends one that never ends.
-    """
-    try:
-        first = await reader.readline()
-    except ValueError as error:
-        raise _UnreadError(None) from error
-    if not first:
-        why = "the connection closed before a reply"
-        raise _NoReplyError(why)
-    matched = re.match(rb"HTTP/1\.[0-9] ([0-9]{3})", first)
-    if matched is None:
-        raise _UnreadError(None)
-    status = int(matched[1])
-    try:
-        lines: list[bytes] = []
-        while (line := await reader.readline()).strip():
-            lines.append(line)
-        if not line:
-            why = "the connection closed within the reply's headers"
-            raise _NoReplyError(why)
-        headers = http.client.parse_headers(io.BytesIO(b"".join(lines)))
-        length = headers.get("Content-Length")
-        if headers.get("Transfer-Encoding", "").lower() == "chunked":
-            content = await _chunks(reader)
-        elif length is not None:
-            content = await reader.readexactly(int(length))
-        else:
-            content = await reader.read()
-    except (http.client.HTTPException, ValueError) as error:
-        raise _UnreadError(status) from error
-    return status, headers, content
-
-
-async def _chunks(reader: asyncio.StreamReader) -> bytes:
-    """Returns a body that is sent in chunks, read to its last.
-
-    What follows the last, its trailers, is not read, as the connection closes after it.
-    """
-    content = b""
-    while line := await reader.readline():
-        size = int(line.split(b";", 1)[0], 16)
-        if not size:
-            return content
-        content += await reader.readexactly(size)
-        await reader.readline()
-    why = "the connection closed within the reply's chunks"
-    raise _NoReplyError(why)
-
-
-def _retry_after(headers: http.client.HTTPMessage) -> int | None:
-    """Returns the wait that a `Retry-After` header gives in seconds, where it gives one so."""
-    value = (headers.get("Retry-After") or "").strip()
-    return int(value) if re.fullmatch(r"[0-9]+", value) and int(value) < 2**64 else None
