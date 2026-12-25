@@ -32,16 +32,16 @@ fn the_version_one_is_read_from_one_and_one_point_zero_alone() {
     }
 }
 
-/// An object states the protocol's version 1, another whole number, or none, told apart by its `protocol` alone, whatever else it holds.
+/// An object states the protocol's version 1, an unspoken version from 2 to 4,294,967,295, or none, told apart by its `protocol` alone, whatever else it holds.
 ///
-/// Scenario: objects whose `protocol` holds each form of 1, other whole numbers, the most and the least whole numbers that `serde_json` reads as an integer, numbers with a fraction and what is no number, and one with no `protocol`, are read for the version that they state; each holds a member `note` that no body takes beside it.
+/// Scenario: objects whose `protocol` holds each form of 1; `2` and the most that 32 bits hold, each written whole and with a zero fraction; whole numbers that are no version, `0`, `-1`, one past 32 bits, `1e30`, the most and the least that `serde_json` reads as an integer, and 2^64; numbers with a fraction and what is no number; and one with no `protocol`, are read for the version that they state; each holds a member `note` that no body takes beside it.
 ///
 /// Expected behavior:
 /// - each form of 1 states `One`, as [`One`] reads it;
-/// - `2`, `0`, `-1`, `2.0`, `1e30`, and the most and the least that `serde_json` reads as an integer, each state an unspoken version;
-/// - a number with a fraction, a text, a boolean, null, a list, an object and a missing member state none.
+/// - `2`, `2.0`, `4294967295` and `4294967295.0` each state an unspoken version;
+/// - each whole number that is no version, a number with a fraction, a text, a boolean, null, a list, an object and a missing member state none.
 #[test]
-fn an_object_states_one_another_whole_number_or_none() {
+fn an_object_states_one_an_unspoken_version_or_none() {
     let stated = |protocol: Option<&str>| {
         let mut body = json!({"note": "beside"});
         if let Some(text) = protocol {
@@ -53,23 +53,23 @@ fn an_object_states_one_another_whole_number_or_none() {
     for text in ones() {
         assert_eq!(stated(Some(text)), StatedProtocol::One, "{text}");
     }
-    let unspoken = [
-        "2",
-        "0",
-        "-1",
-        "2.0",
-        "1e30",
-        "18446744073709551615",
-        "-9223372036854775808",
-    ];
-    for text in unspoken {
+    for text in ["2", "2.0", "4294967295", "4294967295.0"] {
         assert_eq!(
             stated(Some(text)),
             StatedProtocol::Unspoken(Unspoken),
             "{text}"
         );
     }
-    for text in no_whole_numbers() {
+    let no_versions = [
+        "0",
+        "-1",
+        "4294967296",
+        "1e30",
+        "18446744073709551615",
+        "-9223372036854775808",
+        "18446744073709551616",
+    ];
+    for text in no_versions.into_iter().chain(no_whole_numbers()) {
         assert_eq!(stated(Some(text)), StatedProtocol::Unstated, "{text}");
     }
     assert_eq!(stated(None), StatedProtocol::Unstated);
