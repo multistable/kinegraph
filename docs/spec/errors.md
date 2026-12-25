@@ -21,7 +21,7 @@ Every way in which the work of a run fails has a name, its *error type*. The eng
 | `retryable` | false where another attempt could not help |
 | `retry_after_seconds` | how long to wait before another attempt, where what failed said so. It is left out otherwise |
 
-**A violation** describes what the types page says that it does (types §2.5): a value that does not pass, or what a kind's own types refuse of what the work is given. It is an exact object of three keys:
+**A violation** describes a value that does not pass a schema (types §2.5), a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11), or what a kind's own types refuse of what the work is given (worker §2). It is an exact object of three keys:
 
 | Key | What it holds |
 |---|---|
