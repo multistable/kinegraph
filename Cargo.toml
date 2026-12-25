@@ -111,7 +111,7 @@ runner = { package = "kinegraph-runner", path = "crates/contexts/runs/ports/runn
 runner-local = { package = "kinegraph-runner-local", path = "crates/contexts/runs/processes/runner-local" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
 runs-clock = { package = "kinegraph-runs-clock", path = "crates/contexts/runs/infrastructure/runs-clock" }
-# runs' tables in SQLite, which the local runner's tests read its store through.
+# runs' tables in SQLite, in which the server and the local runner's tests keep runs.
 runs-sqlite = { package = "kinegraph-runs-sqlite", path = "crates/contexts/runs/infrastructure/runs-sqlite" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
 sqlite = { package = "kinegraph-sqlite", path = "crates/utils/sqlite" }
