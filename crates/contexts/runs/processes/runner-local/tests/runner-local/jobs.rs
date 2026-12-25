@@ -18,7 +18,16 @@ const SCHEMA: &str = include_str!("../../../../../../../contracts/schemas/worker
 
 /// Returns the run of `job`.
 pub(crate) fn run_of(job: &Job) -> &RunId {
-    let Work::Effect { run, .. } = &job.work;
+    let Work::Effect {
+        kind: _,
+        version: _,
+        run,
+        node: _,
+        tag: _,
+        config: _,
+        connection: _,
+        secrets: _,
+    } = &job.work;
     run
 }
 
@@ -60,7 +69,7 @@ fn a_job_holds_its_attempt_as_its_step_wrote_it_with_a_trace_of_its_own() {
         .flat_map(|written| written.commands)
         .filter_map(|command| match command {
             Command::Run(attempt) => Some(attempt),
-            Command::SetTimer { .. } | Command::Finish { .. } => None,
+            Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => None,
         })
         .collect();
     assert_eq!(attempts.len(), 2);

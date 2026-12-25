@@ -128,7 +128,16 @@ async fn settle(runner: &LocalRunner, case: &Case, job: &Job) -> Result<(), Unfi
 
 /// Settles `job` through `runner` as `case` says of its node and its attempt, a worker's settlement alone, and returns what the runner answers.
 async fn answer(runner: &LocalRunner, case: &Case, job: &Job) -> Result<SettleReply, Unfinished> {
-    let Work::Effect { node, .. } = &job.work;
+    let Work::Effect {
+        kind: _,
+        version: _,
+        run: _,
+        node,
+        tag: _,
+        config: _,
+        connection: _,
+        secrets: _,
+    } = &job.work;
     let Some(Settled::Given(settlement)) = case.settlement(node, job.attempt) else {
         return Err(Unfinished);
     };
@@ -166,13 +175,16 @@ pub(crate) fn ran(server: &Server, run: &RunId) -> Ran {
 /// Returns how the run whose record is `record`, which has ended, ended.
 fn ended(record: &Record) -> Ended {
     match &record.run.status {
-        Status::Completed { output, .. } => Ended::Completed {
+        Status::Completed {
+            output,
+            ended_at: _,
+        } => Ended::Completed {
             output: output.clone(),
         },
-        Status::Failed { error, .. } => Ended::Failed {
+        Status::Failed { error, ended_at: _ } => Ended::Failed {
             error: error.clone(),
         },
-        Status::Cancelled { .. } | Status::Pending | Status::Running => Ended::Cancelled,
+        Status::Cancelled { ended_at: _ } | Status::Pending | Status::Running => Ended::Cancelled,
     }
 }
 

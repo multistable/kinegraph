@@ -39,7 +39,9 @@ fn a_settle_is_answered_by_what_the_store_holds_of_its_attempt() {
                 .into_iter()
                 .find_map(|command| match command {
                     Command::Run(attempt) => Some(attempt.job),
-                    Command::SetTimer { .. } | Command::Finish { .. } => None,
+                    Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => {
+                        None
+                    }
                 })
         });
         let job = job.unwrap();
