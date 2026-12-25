@@ -150,6 +150,33 @@ Written from `contracts/schemas/problem.v1.json`, and never by hand, by:
 """
 '''
 
+# Writes the models of a client's call `start` of the runs in the same way: its body, and its reply,
+# `Started`. A case of a sum that the schema writes inline carries its name as its title, and the
+# model takes that name.
+[tool.datamodel-codegen.profiles.start]
+input = "../contracts/schemas/start.v1.json"
+output = "kinegraph/src/kinegraph/runs/start.py"
+model-name-map = { StartReply = "Started" }
+use-title-as-name = true
+use-annotated = true
+untyped-value-type = "pydantic.JsonValue"
+collapse-root-models = true
+collapse-constrained-root-models-as-annotated = true
+base-class = "kinegraph.model.Model"
+custom-file-header = '''
+# SPDX-License-Identifier: Apache-2.0
+"""A client's call `start` of the runs: its body, `Start`, and its reply, `Started` (API §7.1).
+
+The models are for two things: writing a body, through `Model.written`, and reading a reply that
+the engine wrote. A reply's model reads past a member that it does not know (API §9), and takes a
+word that a later build adds to a set as its text (versions §2).
+
+Written from `contracts/schemas/start.v1.json`, and never by hand, by:
+
+    uv run --directory python --locked datamodel-codegen --profile start
+"""
+'''
+
 [tool.ruff]
 line-length = 100
 src = ["kinegraph/src"]
@@ -193,6 +220,8 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
 # A sentence of the schema is written on one line, however long it is (E501), and the
 # generator writes a root model's description on its `root`, not on its class (D101).
 "kinegraph/src/kinegraph/runs/calls.py" = ["E501", "D101"]
+# The same, of a client's call `start`.
+"kinegraph/src/kinegraph/runs/start.py" = ["E501", "D101"]
 # The same, and the generator writes the union of a root model that names itself with
 # `Optional`, whose `X | None` would not run in the generic's brackets (UP045).
 "kinegraph/src/kinegraph/graphs/manifest.py" = ["E501", "D101", "UP045"]
