@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The library's part of one attempt at a job (worker §2, errors §3.1): the secrets put in, the configuration read, the kind's code run, and the body that settles the attempt, withheld.
 //!
-//! Every way that the attempt can end gives a body. A secret that is not found fails it with `secret.not_found`, and the kind's code is not run. A configuration that its type does not read fails it with `config.violated`, whose details are the violation. What the handler gives is the result; a failure that it gives back fails the attempt with its own error type. A panic of the kind's code, wherever it stands, an output that serde cannot write, and details that it cannot write or that are no object fail the attempt with `attempt.crashed`, which another attempt may mend.
+//! Every way that the attempt can end gives a body. A secret that is not found fails it with `secret.not_found`, and the kind's code is not run. A configuration that its type does not read fails it with `given.violated`, whose details are the violation, its place counted from `given`, which another attempt may mend. What the handler gives is the result; a failure that it gives back fails the attempt with its own error type. A panic of the kind's code, wherever it stands, an output that serde cannot write, and details that it cannot write or that are no object fail the attempt with `attempt.crashed`, which another attempt may mend.
 //!
 //! Everything of the kind's code runs inside one future whose panics are caught: the reading of the configuration into its type, whose reader may be written by hand, the handler's call and each poll of what it returns, and the writing of its output. Where a panic's message is written is in the head of `effect.rs`, among the ways in which the library differs from Python's.
 
@@ -13,7 +13,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use graphs::{EngineErrorType, ErrorType};
-use runs::{Error, Failure, Settle, Settlement, Violation, Work};
+use runs::{Error, Failure, Pointer, Settle, Settlement, Violation, Work};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -31,7 +31,7 @@ where
 {
     /// Does one attempt at a job as a worker is handed it, and returns the body that settles it, withheld.
     ///
-    /// `secrets` is the folder of secrets, as `KINEGRAPH_SECRETS` names it, or none where nothing names one. Each secret that the configuration reads is found in its file there, now, and put at its position; the first that is not found fails the attempt with `secret.not_found`, and the kind's code is not run. The configuration with its secrets in is read by the library's one reader into the type that the handler takes; one that it does not read fails the attempt with `config.violated`. This build's library does not hold a filled configuration to the kind's schema (worker §2): it reads it into the type that the handler takes, so a keyword that the type does not hold, such as a bound that an attribute states, is not judged here. The handler's output is the result. A failure that the handler gives back fails the attempt with its error type, and a panic, an output that serde cannot write, and details that it cannot write or that are no object, with `attempt.crashed`. Where a panic's message is written is in the head of `src/effect.rs`. The body is then withheld of each secret's value that the attempt was given.
+    /// `secrets` is the folder of secrets, as `KINEGRAPH_SECRETS` names it, or none where nothing names one. Each secret that the configuration reads is found in its file there, now, and put at its position; the first that is not found fails the attempt with `secret.not_found`, and the kind's code is not run. The configuration with its secrets in is read by the library's one reader into the type that the handler takes; one that it does not read fails the attempt with `given.violated`. This build's library does not hold a filled configuration to the kind's schema (worker §2): it reads it into the type that the handler takes, so a keyword that the type does not hold, such as a bound that an attribute states, is not judged here. The handler's output is the result. A failure that the handler gives back fails the attempt with its error type, and a panic, an output that serde cannot write, and details that it cannot write or that are no object, with `attempt.crashed`. Where a panic's message is written is in the head of `src/effect.rs`. The body is then withheld of each secret's value that the attempt was given.
     ///
     /// # Errors
     ///
@@ -87,17 +87,26 @@ where
         }
     }
 
-    /// Returns the failure `config.violated` of a configuration that the handler's type does not read, whose details are the violation.
+    /// Returns the failure `given.violated` of a configuration that the handler's type does not read, whose details are the violation, its place counted from `given`, under `config`, where the reader counts it from the configuration; another attempt may mend it.
     fn violated(&self, violation: &Violation) -> Settlement {
+        let at =
+            (violation.at.steps()).fold(Pointer::root().key("config"), |at, step| at.key(&step));
         let message = format!(
-            "The configuration is refused by the type that `{}` takes: it expected {} at `{}`, and found {}.",
+            "The configuration is refused by the type that `{}` takes: it expected {} at `{at}`, and found {}.",
             self.named(),
             violation.expected,
-            violation.at,
             violation.found
         );
-        let details = Some(violation.details());
-        failure(EngineErrorType::ConfigViolated, message, details)
+        let violation = Violation {
+            at,
+            expected: violation.expected.clone(),
+            found: violation.found,
+        };
+        failure(
+            EngineErrorType::GivenViolated,
+            message,
+            Some(violation.details()),
+        )
     }
 }
 

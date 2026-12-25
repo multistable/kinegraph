@@ -51,8 +51,10 @@ engine_error_types! {
     SecretNotFound = "secret.not_found",
     /// The provider knows no connection of the name that the node gives (errors §3.1).
     ConnectionNotFound = "connection.not_found",
-    /// The configuration of the node, or of a job that a process asked for, does not pass its kind's schema; or a turn's `with` gives a field or a position that machine §5.11 does not let it give; or its kind's own type refuses it with its secrets in, as the library found (errors §3.1, worker §2).
+    /// The configuration of the node, or of a job that a process asked for, does not pass its kind's schema; or a turn's `with` gives a field or a position that machine §5.11 does not let it give (errors §3.1).
     ConfigViolated = "config.violated",
+    /// The library found that the kind's own types refuse what the work is given (errors §3.1, worker §2).
+    GivenViolated = "given.violated",
     /// An expression of the node failed as it ran, or a guard gave no boolean (errors §3.1).
     ExpressionFailed = "expression.failed",
     /// A value that the engine worked out for a port, or an emission that arrives as an occurrence of its own and closes a firing, does not pass what it is held to (errors §3.1).
@@ -145,14 +147,15 @@ impl EngineErrorType {
             | Self::AttemptTimedOut
             | Self::AttemptNoWorker
             | Self::AttemptCrashed
-            | Self::ResultViolated => Some(AnotherAttempt::Allowed),
+            | Self::ResultViolated
+            | Self::GivenViolated => Some(AnotherAttempt::Allowed),
             Self::AttemptNoRunner
             | Self::ClosingMissing
             | Self::SecretNotFound
-            | Self::ConnectionNotFound
-            | Self::ConfigViolated => Some(AnotherAttempt::NotAllowed),
+            | Self::ConnectionNotFound => Some(AnotherAttempt::NotAllowed),
             Self::FailureViolated => Some(AnotherAttempt::AsTheFailureSaid),
-            Self::ExpressionFailed
+            Self::ConfigViolated
+            | Self::ExpressionFailed
             | Self::EmissionViolated
             | Self::CollectToleranceExceeded
             | Self::CallNotLive
@@ -179,7 +182,7 @@ impl EngineErrorType {
             Self::AttemptCrashed
             | Self::SecretNotFound
             | Self::ConnectionNotFound
-            | Self::ConfigViolated => true,
+            | Self::GivenViolated => true,
             Self::AttemptLost
             | Self::AttemptTimedOut
             | Self::AttemptNoWorker
@@ -187,6 +190,7 @@ impl EngineErrorType {
             | Self::ClosingMissing
             | Self::ResultViolated
             | Self::FailureViolated
+            | Self::ConfigViolated
             | Self::ExpressionFailed
             | Self::EmissionViolated
             | Self::CollectToleranceExceeded
@@ -221,6 +225,7 @@ impl EngineErrorType {
             | Self::SecretNotFound
             | Self::ConnectionNotFound
             | Self::ConfigViolated
+            | Self::GivenViolated
             | Self::ClosingMissing
             | Self::ExpressionFailed
             | Self::EmissionViolated
@@ -291,6 +296,7 @@ impl ErrorType {
             | EngineErrorType::FailureViolated
             | EngineErrorType::SecretNotFound
             | EngineErrorType::ConfigViolated
+            | EngineErrorType::GivenViolated
             | EngineErrorType::ExpressionFailed
             | EngineErrorType::EmissionViolated
             | EngineErrorType::CollectToleranceExceeded

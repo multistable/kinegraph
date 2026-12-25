@@ -8,6 +8,7 @@ use std::num::NonZeroU8;
 
 use access::{Check, Permission, Role};
 use found::Found;
+use graphs::Unspoken;
 use pointer::Pointer;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Serialize, Serializer};
@@ -187,7 +188,26 @@ impl JsonSchema for MalformedFound {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct VersionUnspokenDetails {
     /// The versions of the protocol that the server speaks.
-    pub speaks: Vec<u32>,
+    speaks: Vec<u32>,
+}
+
+impl From<Unspoken> for VersionUnspokenDetails {
+    /// Makes the details from an [`Unspoken`], the one way to make them, so that the versions that they list are those that this build speaks.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use graphs::Unspoken;
+    /// use kinegraph_output::VersionUnspokenDetails;
+    ///
+    /// let details = VersionUnspokenDetails::from(Unspoken);
+    /// assert_eq!(serde_json::to_value(details).unwrap(), serde_json::json!({"speaks": [1]}));
+    /// ```
+    fn from(unspoken: Unspoken) -> Self {
+        Self {
+            speaks: unspoken.speaks(),
+        }
+    }
 }
 
 /// The details of `sender_unproven`.

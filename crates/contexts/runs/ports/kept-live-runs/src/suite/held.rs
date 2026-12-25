@@ -26,7 +26,7 @@ impl Refusal for NotStepped {
         match self {
             Self::Unavailable => Some(Broken::Unavailable(clause)),
             Self::Unreadable => Some(Broken::Unreadable(clause)),
-            Self::Ended | Self::NotNext | Self::Moved => None,
+            Self::Ended | Self::NotNext | Self::OtherRecord => None,
         }
     }
 }
@@ -56,7 +56,7 @@ impl Refusal for NotHandedOut {
         match self {
             Self::Unavailable => Some(Broken::Unavailable(clause)),
             Self::Unreadable => Some(Broken::Unreadable(clause)),
-            Self::Ended | Self::NotWaiting | Self::Moved => None,
+            Self::Ended | Self::NotWaiting | Self::OtherRecord => None,
         }
     }
 }

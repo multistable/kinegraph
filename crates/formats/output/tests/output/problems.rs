@@ -5,7 +5,7 @@ use std::num::NonZeroU8;
 
 use access::{Check, Permission, Role};
 use found::Found;
-use graphs::WorkflowName;
+use graphs::{Unspoken, WorkflowName};
 use kinegraph_output::{
     CredentialRefusedDetails, ForbiddenDetails, MalformedDetails, MalformedFound, Problem, Reason,
     Refusal, SenderUnprovenDetails, TooLargeDetails, VersionUnspokenDetails,
@@ -66,9 +66,7 @@ fn refusal(reason: Reason) -> Option<Refusal> {
             expected: "an integer from 1 to 100".to_owned(),
             found: MalformedFound::Kind(Found::String),
         }),
-        Reason::VersionUnspoken => {
-            Refusal::VersionUnspoken(VersionUnspokenDetails { speaks: vec![1] })
-        }
+        Reason::VersionUnspoken => Refusal::VersionUnspoken(VersionUnspokenDetails::from(Unspoken)),
         Reason::RunLive => Refusal::RunLive,
         Reason::NotOpen => Refusal::NotOpen,
         Reason::MethodNotAllowed => Refusal::MethodNotAllowed,
@@ -120,6 +118,19 @@ fn a_problem_is_made_of_every_reason_but_one() {
     }
 
     assert_eq!(none, NOT_YET);
+}
+
+/// The details of `version_unspoken` list the versions that this build speaks: 1 alone.
+///
+/// Scenario: the problem of `version_unspoken` is written as JSON.
+///
+/// Expected behavior:
+/// - its details are `{"speaks": [1]}`.
+#[test]
+fn an_unspoken_version_s_details_list_the_one_spoken() {
+    let problem = written(Reason::VersionUnspoken).unwrap();
+
+    assert_eq!(problem["details"], json!({"speaks": [1]}));
 }
 
 /// A problem writes its seven members in the page's order, each its reason's, and details under its reason's keys alone.

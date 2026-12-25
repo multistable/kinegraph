@@ -204,7 +204,7 @@ fn positions(
 /// Scenario: 256 generated shelves, whose names hold `/` and `~`, each with a long text planted at one of its positions that holds a count, an item, an enum's variant, a character, a list of fixed length or a tag whose reader written by hand refuses it in words of its own, at any depth, in a list or under a name.
 ///
 /// Expected behavior:
-/// - the attempt fails with `config.violated`, at the position planted, expecting what that position takes, or at a tag a value that the type's own reader takes, since the words of a tag's reader are its own, and finding a string;
+/// - the attempt fails with `given.violated`, at the position planted, counted from `given`, expecting what that position takes, or at a tag a value that the type's own reader takes, since the words of a tag's reader are its own, and finding a string;
 /// - no text of the failure, its message among them, holds the planted text.
 #[test]
 fn a_violation_is_where_the_fault_was_planted_and_holds_no_value() {
@@ -224,10 +224,11 @@ fn a_violation_is_where_the_fault_was_planted_and_holds_no_value() {
 
             let failure = settled(&kind, &config)["failure"].clone();
 
-            prop_assert_eq!(&failure["type"], "config.violated");
+            prop_assert_eq!(&failure["type"], "given.violated");
+            let at = format!("/config{at}");
             prop_assert_eq!(
                 &failure["details"],
-                &json!({"at": at.as_str(), "expected": expected, "found": "string"})
+                &json!({"at": at, "expected": expected, "found": "string"})
             );
             prop_assert!(!texts(&failure).iter().any(|said| said.contains(&text)));
             Ok(())
@@ -366,7 +367,7 @@ enum Takes {
 ///
 /// Expected behavior:
 /// - where `serde_json` reads the configuration so into the type, the attempt's result is what it read;
-/// - where it refuses it, the attempt fails with `config.violated`;
+/// - where it refuses it, the attempt fails with `given.violated`;
 /// - each number past 2^53 is read as the whole number of 64 bits that its double is, and 2^64 as a double.
 #[test]
 fn what_serde_json_reads_the_library_reads_the_same() {
@@ -433,7 +434,7 @@ fn what_serde_json_reads_the_library_reads_the_same() {
             if let Ok(read) = read {
                 prop_assert_eq!(&body["result"], &read);
             } else {
-                prop_assert_eq!(&body["failure"]["type"], "config.violated");
+                prop_assert_eq!(&body["failure"]["type"], "given.violated");
             }
             Ok(())
         })
@@ -474,7 +475,7 @@ struct Coded {
 /// Scenario: a kind takes a code, whose own reader refuses a text that does not open with `c-` and writes the text in its message, and refuses the text `c-` as serde's own readers refuse, in words of its own; it is handed the code `XYZW-secret-text`, then `c-`.
 ///
 /// Expected behavior:
-/// - the attempt fails with `config.violated` at `/code`, expecting a value that the type's own reader takes, and finding a string;
+/// - the attempt fails with `given.violated` at `/config/code`, expecting a value that the type's own reader takes, and finding a string;
 /// - no text of the failure holds the code, or the words of the code's reader.
 #[test]
 fn what_a_reader_written_by_hand_says_is_not_kept() {
@@ -485,7 +486,7 @@ fn what_a_reader_written_by_hand_says_is_not_kept() {
         let failure = settled(&kind, &json!({"code": given}))["failure"].clone();
 
         let expected = "a value that the type's own reader takes";
-        let details = json!({"at": "/code", "expected": expected, "found": "string"});
+        let details = json!({"at": "/config/code", "expected": expected, "found": "string"});
         assert_eq!(failure["details"], details, "{given}");
         let said = texts(&failure);
         assert!(

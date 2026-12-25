@@ -15,12 +15,10 @@ workspace = true
 # access names a scenario's space; graphs a node, a port and a finding of the check; runs an
 # instant, a tag, a failure, a run's status, a start's refusal, a violation and a run's record;
 # pointer a place in a scenario, in an expectation and in a payload; own-members makes each case
-# of a closed set refuse a member that another case states and it does not; number reads the
-# version as a whole number.
+# of a closed set refuse a member that another case states and it does not.
 [dependencies]
 access.workspace = true
 graphs.workspace = true
-number.workspace = true
 own-members.workspace = true
 pointer.workspace = true
 runs.workspace = true

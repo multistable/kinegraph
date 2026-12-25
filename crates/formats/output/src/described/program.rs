@@ -8,6 +8,9 @@ use serde::Serialize;
 
 use crate::Context;
 
+/// The program's name: what it says of itself first, and what opens every invocation that a line names.
+pub const PROGRAM: &str = "kinegraph";
+
 /// What the program says of itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Program {
@@ -36,7 +39,7 @@ impl Program {
     #[must_use]
     pub const fn of(version: &'static str, licence: &'static str) -> Self {
         Self {
-            name: "kinegraph",
+            name: PROGRAM,
             version,
             licence,
             contexts: &Context::ALL,

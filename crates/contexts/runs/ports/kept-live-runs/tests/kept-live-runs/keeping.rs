@@ -126,7 +126,7 @@ enum Held {
     /// It does.
     Yes,
     /// It does not.
-    Moved,
+    OtherRecord,
     /// It does not, and answers the call as made, keeping nothing.
     AsMade,
 }
@@ -165,7 +165,7 @@ impl Keeping {
         } else if self.has(Fault::AsMade) && from < number {
             Held::AsMade
         } else {
-            Held::Moved
+            Held::OtherRecord
         }
     }
 
@@ -253,15 +253,15 @@ impl Keeping {
         match self.held(place.number(), step.record()) {
             Held::Yes => {}
             Held::AsMade => return Ok(()),
-            Held::Moved => {
-                if self.has(Fault::MovedButKept) {
+            Held::OtherRecord => {
+                if self.has(Fault::OtherRecordButKept) {
                     self.take(run, step);
-                } else if self.has(Fault::MovedWritesKept) {
+                } else if self.has(Fault::OtherRecordWritesKept) {
                     let taken = run.taken;
                     self.take(run, step);
                     run.taken = taken;
                 }
-                return Err(NotStepped::Moved);
+                return Err(NotStepped::OtherRecord);
             }
         }
         let mut after = run.clone();
@@ -337,11 +337,11 @@ impl Keeping {
         let held = matches!(self.held(number, hand_out.record()), Held::Yes);
         if !(held || above || self.has(Fault::FromIgnored)) {
             if let Some(row) = (run.attempts.get_mut(hand_out.attempt()))
-                .filter(|_| self.has(Fault::MovedButMarked) && from > number)
+                .filter(|_| self.has(Fault::OtherRecordButMarked) && from > number)
             {
                 row.handed_out_at = Some(hand_out.at());
             }
-            return Err(NotHandedOut::Moved);
+            return Err(NotHandedOut::OtherRecord);
         }
         if let Some(row) = run.attempts.get_mut(hand_out.attempt()) {
             row.handed_out_at = Some(hand_out.at());

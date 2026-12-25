@@ -3,13 +3,14 @@
 //!
 //! Each is a result whose `command` is the program's name and the words given, whose `args` is `{}`, and which exits `0`. The listing of the first words holds the groups of the tree, each with its first words, a first word's sentence its leaf's description where it is a leaf's whole path, and its own in the tree otherwise; the listing of the leaves under the first words of paths holds each leaf whose path opens with them. Its next actions read its first item, `kinegraph describe <path>` for a leaf and `kinegraph <word>` for a first word that is no leaf's path, and then `kinegraph describe`. The version's next action is `kinegraph describe`.
 
-use output::{FirstWord, Group, LeafItem, Line, Listing, NextAction, Ran, Unwritten, Version};
+use output::{
+    FirstWord, Group, LeafItem, Line, Listing, NextAction, PROGRAM, Ran, Unwritten, Version,
+};
 use serde_json::Map;
 
 use crate::Tree;
 use crate::actions::{describe_leaf, describe_program, list};
 use crate::cut::cut;
-use crate::words::PROGRAM;
 
 /// Returns the line of the listing of `words`: of the tree's first words where it holds none, and otherwise of the leaves whose paths open with them.
 ///

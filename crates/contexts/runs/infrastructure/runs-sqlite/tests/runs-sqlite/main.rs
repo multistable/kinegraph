@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The adapter's tests, over databases in memory and in files under cargo's own temporary folder: both ports' suites, the one step of a start, a run's end, each write of the local runner's own port whole and two at once, what it answers where the database does not, what it reads back that the suites do not hold, and its tables.
+//! The adapter's tests, over databases in memory and in files under cargo's own temporary folder: both ports' suites, a start made in one transaction, a run's end, each write of the local runner's own port whole and two at once, what it answers where the database does not, what it reads back that the suites do not hold, and its tables.
 
 extern crate sqlite as kinegraph_sqlite;
 
@@ -11,9 +11,9 @@ mod ended;
 #[cfg(test)]
 mod files;
 #[cfg(test)]
-mod made;
+mod kept_at_once;
 #[cfg(test)]
-mod one_step;
+mod made;
 #[cfg(test)]
 mod order;
 #[cfg(test)]

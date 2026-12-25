@@ -12,8 +12,8 @@
 use std::num::NonZeroU32;
 
 use output::{
-    InvalidArgument, InvalidWord, LeafDescription, Line, NextAction, ProgramRefusal, Refused, Said,
-    UnknownLeaf, UnknownOption, Unmade,
+    InvalidArgument, InvalidWord, LeafDescription, Line, NextAction, PROGRAM, ProgramRefusal,
+    Refused, Said, UnknownLeaf, UnknownOption, Unmade,
 };
 use serde_json::{Map, Value};
 
@@ -23,7 +23,7 @@ use crate::cut::{carried, cut};
 use crate::described::{DESCRIBE, named};
 use crate::nearest::{Candidate, closest, nearest, nearest_path};
 use crate::parameters::options;
-use crate::words::{HELP, HUMAN, PROGRAM, VERBOSE, split};
+use crate::words::{HELP, HUMAN, VERBOSE, split};
 
 /// Why the words are refused, with what the line of the refusal says beside it.
 #[derive(Clone, Debug, PartialEq)]
