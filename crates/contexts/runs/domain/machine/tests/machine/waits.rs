@@ -11,7 +11,7 @@ use runs::{
 };
 use serde_json::json;
 
-use crate::{firing, graph, now, settled, started, step, step_at, wait_timer};
+use crate::{attempt_settled, firing, graph, now, started, step, step_at, wait_timer};
 
 /// Returns the instant written `text`.
 fn at(text: &str) -> Instant {
@@ -139,7 +139,7 @@ fn an_occurrence_that_names_nothing_open_changes_nothing() {
     let never = Occurrence::TimerFired {
         key: wait_timer("done"),
     };
-    let unopened = settled("done", 1, Settlement::Result(json!({})));
+    let unopened = attempt_settled("done", 1, Settlement::Result(json!({})));
     for occurrence in [never, unopened] {
         let stepped = step(&held(), Some(&waiting), &occurrence).unwrap();
         assert_eq!(stepped.state, waiting, "{occurrence:?}");

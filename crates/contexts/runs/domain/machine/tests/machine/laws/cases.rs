@@ -16,7 +16,7 @@ use runs::{
 };
 use serde_json::{Value, json};
 
-use crate::{lock_file, now, settled_as, started, step_at, wait_timer};
+use crate::{attempt_settled_as, lock_file, now, started, step_at, wait_timer};
 
 /// A generated case: a checked graph, the occurrences that arrive for its run in their order, each with the instant at which it is recorded, the first a start, and the document's count of nodes.
 #[derive(Clone, Debug)]
@@ -436,7 +436,11 @@ pub(crate) fn cases() -> impl Strategy<Value = Case> {
                         }
                         Later::Settle(place, number, which) => {
                             if let Some(Timed::Effect(effect)) = at(place) {
-                                occurrences.push(settled_as(effect, number, settlement(which)));
+                                occurrences.push(attempt_settled_as(
+                                    effect,
+                                    number,
+                                    settlement(which),
+                                ));
                             }
                         }
                     }
@@ -450,7 +454,7 @@ pub(crate) fn cases() -> impl Strategy<Value = Case> {
                         Timed::Effect(effect) => {
                             for number in 1..=MOST_ATTEMPTS {
                                 let which = settlement(finals.next().unwrap_or(0));
-                                occurrences.push(settled_as(effect, number, which));
+                                occurrences.push(attempt_settled_as(effect, number, which));
                             }
                         }
                     }
