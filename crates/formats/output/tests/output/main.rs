@@ -68,6 +68,7 @@ mod protocols {
     mod later;
     mod read_past;
     mod replies;
+    mod worker_schema;
 }
 #[cfg(test)]
 mod problems;

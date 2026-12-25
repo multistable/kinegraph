@@ -3,33 +3,14 @@
 
 use access::Space;
 use kinegraph_runs::{BeatReplyRead, SettleReplyRead};
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use super::worker_schema::{reads, takes};
 use crate::planting::as_list;
-use crate::schemas::{complaints_of_at, with};
+use crate::schemas::with;
 use crate::values::written;
 use crate::worker::planted_replies;
 use crate::worker_values as calls;
-
-/// The published schema of the worker's calls.
-const WORKER: &str = "contracts/schemas/worker.v1.json";
-
-/// Returns whether the definition `name` of the published schema, read alone beside the definitions that it names, takes `value`.
-///
-/// # Panics
-///
-/// Where the schema cannot be read, so that a schema that is not there is never taken for one that refuses.
-fn takes(name: &str, value: &Value) -> bool {
-    let complaints = complaints_of_at(WORKER, name, value);
-    assert!(complaints.is_ok(), "{complaints:?}");
-    complaints == Ok(Vec::new())
-}
-
-/// Returns whether serde reads `value` as a `T`.
-fn reads<T: DeserializeOwned>(value: &Value) -> bool {
-    serde_json::from_value::<T>(value.clone()).is_ok()
-}
 
 /// Returns whether the reader of the reply that the definition `name` states reads `value`.
 ///
