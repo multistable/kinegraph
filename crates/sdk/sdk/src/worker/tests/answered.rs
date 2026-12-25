@@ -84,7 +84,7 @@ fn a_job_numbered_at_the_most_is_done_and_one_past_it_ends_the_worker() {
 
 /// A `take` reply that holds a job whose deadline names no instant is a reply that is not read: every deadline of a reply is read as the reply is read, before any job of it starts (worker §2), as the Python package reads it.
 ///
-/// Scenario: a worker that carries `shop.order@1` is handed two jobs in one reply, the second's deadline `2026-13-01T00:00:00Z`, which has an instant's form and names a thirteenth month; a `take` after it would be refused for good.
+/// Scenario: a worker that carries `shop.order@1` is handed two jobs in one reply, the second's deadline `2026-13-01T00:00:00Z`, which has an instant's form and names a thirteenth month; a settlement would be accepted, and a `take` after it refused for good.
 ///
 /// Expected behavior:
 /// - the worker ends with the refusal of a reply that is not read, whose status is 200;
@@ -93,12 +93,15 @@ fn a_job_numbered_at_the_most_is_done_and_one_past_it_ends_the_worker() {
 fn a_job_whose_deadline_names_no_instant_ends_the_worker_as_a_reply_not_read() {
     let mut named_none = plain("k2");
     named_none["deadline"] = json!("2026-13-01T00:00:00Z");
+    let accepted = || answered(200, &json!({"verdict": "accepted"}), &[]);
     let desk = Desk::serving(None);
     by_call(
         &desk,
         vec![
             ("take", jobs(&[plain("k1"), named_none])),
             ("take", ending()),
+            ("settle", accepted()),
+            ("settle", accepted()),
         ],
     );
 

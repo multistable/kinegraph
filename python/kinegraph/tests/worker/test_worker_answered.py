@@ -88,14 +88,16 @@ def test_a_job_whose_deadline_names_no_instant_ends_the_worker_as_a_reply_not_re
 
     Scenario: a worker that carries `shop.order@1` is handed two jobs in one reply, the second's
     deadline `2026-13-01T00:00:00Z`, which has an instant's form and names a thirteenth month; a
-    `take` after it would be refused for good.
+    settlement would be accepted, and a `take` after it refused for good.
 
     Expected behavior:
     - the worker ends with `NotServed`, as a reply that is not read, whose status is 200;
     - no attempt of either job starts, and nothing is beaten or settled.
     """
     named_none = job("k2", deadline="2026-13-01T00:00:00Z")
-    desk.replies += by_call(take=[jobs(job("k1"), named_none), ENDING])
+    desk.replies += by_call(
+        take=[jobs(job("k1"), named_none), ENDING], settle=[ACCEPTED, ACCEPTED]
+    )
 
     with pytest.raises(NotServed) as ended:
         Worker([ORDER], server=desk.address, space="shop").run()
