@@ -4,6 +4,7 @@
 //! The open routes take `GET` alone: `/livez`, whether the server lives; `/readyz`, whether to send it calls; `/v1/describe`, what the program says of itself; `/v1/reasons` and `/v1/reasons/{reason}`, why a request can be refused; and the files of the web page, its index at `/`. Every other request is the judge's, `HEAD` among them, which names no call: it is judged over the table of the calls that the program serves, and refused with a problem (API §4) where it fails a step.
 
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
@@ -80,13 +81,18 @@ pub(crate) struct Routes {
     phases: Phases,
     /// What judges every request but those of the open routes.
     judge: Judge<InSpace, Outside>,
-    /// What says in which spaces something was deployed: releases' tables in the store.
-    deployed: Tables,
+    /// What says in which spaces something was deployed: releases' tables in the store, which the runner reads too.
+    deployed: Arc<Tables>,
 }
 
 impl Routes {
     /// Returns the routes of a server in `phases` whose gate is `gate`, which answers `described` where it is asked what the program says of itself, and reads from `deployed` the spaces in which something was deployed.
-    pub(crate) fn new(described: String, phases: Phases, gate: Gate, deployed: Tables) -> Self {
+    pub(crate) fn new(
+        described: String,
+        phases: Phases,
+        gate: Gate,
+        deployed: Arc<Tables>,
+    ) -> Self {
         Self {
             described: described.into(),
             phases,
@@ -132,7 +138,7 @@ impl Answers for Routes {
                 answered: Outside::Whoami,
                 principal,
                 body,
-            }) => answer_whoami(&principal, &body, &self.deployed).await,
+            }) => answer_whoami(&principal, &body, &*self.deployed).await,
             Judged::Admitted(Admitted::InSpace {
                 answered,
                 principal: _,

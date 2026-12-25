@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The server: it takes its store, listens, says where, and serves until a signal stops it, saying that it is there after each 15 seconds in which nothing else was written (command line §1).
+//! The server: it takes its store, listens, says where, carries the runs that its store holds, and serves until a signal stops it, saying that it is there after each 15 seconds in which nothing else was written (command line §1).
 //!
 //! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken: in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; a store that it refuses is left as it was.
 //!
 //! It starts in two steps, so that `ready`, which says where it listens, is written only once it does, and once it has taken the signals that stop it: a stop that is sent on `ready` is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once, unless it drains already. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
+//!
+//! It carries runs with the local runner (local §1): one [`LocalRunner`] and its task, spawned on the server's runtime as it starts, which goes on with each live run of the store (local §6), over runs' tables and releases' in the store, each through a connection of its own, a map of checked graphs, the waiters of a held `read`, and the server's clock, read from the system's time. Once nothing is served, the runner is dropped, and the task with the runtime, between two of the things that it does, each of which the store keeps whole or not at all, so a server that starts next goes on from the store (local §6).
 //!
 //! The two steps and the race of the signals are those of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
@@ -18,8 +20,10 @@ use std::time::Duration;
 
 use listen::{Bounds, Phases, Stop};
 use output::{ListenRefused, ListenWhy, ProgramRefusal, Readied, ServeReady};
-use releases_sqlite::Tables;
+use runner_local::LocalRunner;
+use runs_clock::SystemClock;
 use settings::Settings;
+use starting::{CHECKED_GRAPHS, CheckedGraphs, Waiters};
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{Signal, SignalKind, signal};
@@ -54,7 +58,7 @@ const HEARTBEAT: Duration = Duration::from_secs(15);
 
 /// A server that listens, and serves once it is asked to.
 pub(crate) struct Listening {
-    /// The runtime that it runs on, of one thread: an answer that reads the store is read on it, and waits there no longer than the store's busy time, `store::BUSY`; every other answer is in memory already.
+    /// The runtime that it runs on, of one thread: an answer that reads the store, and each thing that the runner's task does, which reads and writes the store, run on it, and each waits there no longer than the store's busy time, `store::BUSY`; every other answer is in memory already.
     runtime: Runtime,
     /// The listener.
     listener: TcpListener,
@@ -66,6 +70,16 @@ pub(crate) struct Listening {
     routes: Routes,
     /// Where it is in its run.
     phases: Phases,
+    /// The runner, whose task carries the runs of the store while one of its runners is held.
+    runner: LocalRunner,
+}
+
+/// What the server keeps in its store: each context's tables, through a connection of its own to the one database.
+pub(crate) struct Kept {
+    /// releases' tables.
+    releases: releases_sqlite::Tables,
+    /// runs' tables.
+    runs: runs_sqlite::Tables,
 }
 
 /// Why a server does not listen.
@@ -119,24 +133,28 @@ fn unlistened(address: SocketAddr, error: io::Error) -> Unserved {
     }))
 }
 
-/// Returns releases' tables in the store that `settings` name, which a server in their mode serves as it starts (versions §3): reached, and made and moved where it is older or not there and the server is in development.
+/// Returns releases' tables and runs' in the store that `settings` name, which a server in their mode serves as it starts (versions §3): reached, and made and moved where it is older or not there and the server is in development; runs' through a further connection to it.
 ///
 /// # Errors
 ///
-/// The program's refusal of the store's reason, made from what [`store::served`] gives.
-pub(crate) fn store(settings: &Settings) -> Result<Tables, ProgramRefusal> {
+/// The program's refusal of the store's reason, made from what [`store::served`] or [`store::Opened::further`] gives.
+pub(crate) fn store(settings: &Settings) -> Result<Kept, ProgramRefusal> {
     let opened = store::served(settings.store(), MOVES, settings.mode(), store::BUSY)
         .map_err(ProgramRefusal::from)?;
-    Ok(Tables::new(opened.connection))
+    let runs = opened.further().map_err(ProgramRefusal::from)?;
+    Ok(Kept {
+        releases: releases_sqlite::Tables::new(opened.connection),
+        runs: runs_sqlite::Tables::new(runs),
+    })
 }
 
 impl Listening {
-    /// Listens where `settings` say, with the routes that read from `store`, and takes the signals that stop the server.
+    /// Listens where `settings` say, with the routes that read from `store`, takes the signals that stop the server, and spawns the runner's task over `store` on its runtime.
     ///
     /// # Errors
     ///
     /// [`Unserved`] where it does not come to listen.
-    pub(crate) fn start(settings: &Settings, store: Tables) -> Result<Self, Unserved> {
+    pub(crate) fn start(settings: &Settings, store: Kept) -> Result<Self, Unserved> {
         let address = settings.listen();
         let phases = Phases::new();
         let described = describe::body().map_err(|error| unrun(error.into()))?;
@@ -148,13 +166,27 @@ impl Listening {
             .block_on(TcpListener::bind(address))
             .map_err(|error| unlistened(address, error))?;
         let address = listener.local_addr().map_err(unrun)?;
-        let routes = Routes::new(described, phases.clone(), gate(settings, address), store);
+        let releases = Arc::new(store.releases);
+        let routes = Routes::new(
+            described,
+            phases.clone(),
+            gate(settings, address),
+            Arc::clone(&releases),
+        );
         let signals = {
             let _entered = runtime.enter();
             let interrupt = signal(SignalKind::interrupt()).map_err(unrun)?;
             let terminate = signal(SignalKind::terminate()).map_err(unrun)?;
             (interrupt, terminate)
         };
+        let (runner, task) = LocalRunner::new(
+            Arc::new(store.runs),
+            releases,
+            Arc::new(CheckedGraphs::new(CHECKED_GRAPHS)),
+            Arc::new(Waiters::default()),
+            Arc::new(SystemClock),
+        );
+        runtime.spawn(task.go_on());
         Ok(Self {
             runtime,
             listener,
@@ -162,6 +194,7 @@ impl Listening {
             signals,
             routes,
             phases,
+            runner,
         })
     }
 
@@ -172,7 +205,7 @@ impl Listening {
         })
     }
 
-    /// Serves until `SIGINT` or `SIGTERM`, calling `beat` after each [`HEARTBEAT`] in which it did not, and returns once it holds no connection.
+    /// Serves until `SIGINT` or `SIGTERM`, calling `beat` after each [`HEARTBEAT`] in which it did not, and returns once it holds no connection, with the runner dropped and its task with the runtime, as the module's head says.
     pub(crate) fn serve(self, beat: impl FnMut()) {
         let (mut interrupt, mut terminate) = self.signals;
         let stop = poll_fn(|context| {
@@ -187,6 +220,7 @@ impl Listening {
         let routes = Arc::new(self.routes);
         let served = listen::run(self.listener, routes, BOUNDS, self.phases, stop);
         self.runtime.block_on(beating(served, HEARTBEAT, beat));
+        drop(self.runner);
     }
 }
 
