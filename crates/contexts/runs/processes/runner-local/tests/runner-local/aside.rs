@@ -8,10 +8,11 @@ use kept_live_runs::{NotFired, NotHandedOut, NotSettled, NotStepped};
 use kinegraph_deployments::Kept;
 use kinegraph_runner::Unavailable;
 use log::Level;
-use runs::{Job, RunId};
+use runs::{BeatVerdict, Job, RunId};
 use starting::{CheckedGraphs, Waiters};
 
 use crate::driver::{handed, settle_each, settled, take_of};
+use crate::limits::beat;
 use crate::keeping_deployments::Keeping;
 use crate::moved::MovedClock;
 use crate::plants::{Method, Plant};
@@ -366,4 +367,37 @@ fn a_run_whose_record_does_not_agree_with_its_attempts_is_set_aside() {
     let second = with(&first, Fault::NotItsAttempts);
     assert_eq!(taken_by_one(&second, &earlier), (vec![later], 0));
     said_once(&earlier, Fault::NotItsAttempts);
+}
+
+/// A `settle` of an attempt of a run that is set aside is answered that the runner is unavailable, and nothing of it is recorded, though the attempt's limits came: no limit of such a run is settled until a server starts and tries again (local §7). A `beat` of the attempt is answered as the store answers it: `stop`, its limits having come.
+///
+/// Scenario: a run of the thin workflow whose refund fails twice is started and its first attempt handed out; a second server starts over the store, which cannot read back what it holds of the run as it reads its occurrences, so that it sets the run aside; its clock is then moved an hour on, past the attempt's 90 seconds with no beat and its deadline, and the worker beats the attempt and settles it as failed.
+///
+/// Expected behavior:
+/// - the run is said once as set aside; the beat is answered `stop`, and the settle unavailable;
+/// - the second server keeps no write.
+#[test]
+fn a_settle_of_an_attempt_of_a_run_set_aside_is_unavailable() {
+    listen();
+    let retried = case("thin_retried");
+    let first = Server::new();
+    let (run, job) = on_one_thread(async {
+        let (runner, _task) = first.going();
+        let run = first.start(&runner, &retried).await;
+        (run, handed(&runner).await.remove(0))
+    });
+    let kept = first.store.written().len();
+    let second = with(&first, Fault::OccurrencesUnreadable);
+    let (stopped, answer) = on_one_thread(async {
+        let (runner, _task) = second.going();
+        let _ = runner.idle().await.unwrap();
+        second.move_to(second.now().later_by(Duration::from_hours(1)));
+        let stopped = beat(&runner, &job.key, job.attempt).await;
+        let body = settled(&retried, &job).unwrap();
+        (stopped, runner.settle(&shop(), &body).await)
+    });
+    assert_eq!(set_aside(&run), 1);
+    assert_eq!(stopped, Some(BeatVerdict::Stop));
+    assert_eq!(answer, Err(Unavailable));
+    assert_eq!(first.store.written().len(), kept);
 }

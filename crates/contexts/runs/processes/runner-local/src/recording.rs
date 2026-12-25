@@ -36,7 +36,7 @@ where
         let _ = reply.send(answer);
     }
 
-    /// Records `settlement`, a worker's, of the attempt `key` of `space` at `now`, as the machine judges it, and returns the verdict: the attempt is read and found handed out and not ended, the settlement is judged against its run's revision's checked graph, and what that gives is recorded in one transaction.
+    /// Records `settlement`, a worker's, of the attempt `key` of `space` at `now`, as the machine judges it, and returns the verdict: the attempt is read, and answered unavailable where its run is set aside, with nothing recorded, since no limit of such a run is settled; it is found handed out and not ended, the settlement is judged against its run's revision's checked graph, and what that gives is recorded in one transaction.
     async fn settled(
         &mut self,
         space: &Space,
@@ -58,10 +58,13 @@ where
                 return Err(Unavailable);
             }
         };
+        let run = (space.clone(), kept.run);
+        if self.aside.contains(&run) {
+            return Err(Unavailable);
+        }
         if kept.handed_out_at.is_none() {
             return Ok(SettleReply::Unknown);
         }
-        let run = (space.clone(), kept.run);
         let (false, Some(attempt)) = (kept.ended, kept.attempt) else {
             return Ok(SettleReply::Ended);
         };
