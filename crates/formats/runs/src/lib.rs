@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs: what a worker and the engine say to each other, what a client asks of runs to start a run and read its record, and what it is answered, a failure, a violation, an instant, as the engine writes one and as one is given to it ([`GivenInstant`]), a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused.
+//! The published language of runs: what a worker and the engine say to each other, what a client asks of runs to start a run and read its record, and what it is answered, a failure, a violation, an instant, as the engine writes one and as one is given to it ([`GivenInstant`]), a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, why a start is refused, and the two numbers of a value's bound (bounds §1).
 //!
 //! The types of the worker's calls are the source of the schema by which a worker's library in another language reads and writes the three calls that `docs/spec/worker.md` states, and of the forms that errors §1 gives a failure and a violation. A violation's place is a pointer and its kind one of seven, and a secret's place is a pointer inside the configuration, never the whole of it. A schema says what each member holds and in what form; whether an attempt that a call names was handed out, and what a result must pass, is the engine's to judge. A call's body is written, and read as the call's schema takes it, as the head of `calls.rs` says; each answer is read as a worker reads it, past a member that it does not know (API §9), and a verdict that the protocol does not have is refused.
 //!
@@ -34,7 +34,6 @@
 
 use serde::{Deserialize, Deserializer};
 
-pub mod bound;
 mod calls;
 mod command;
 mod edition;
@@ -71,6 +70,12 @@ pub use refusal::{StartRefusal, StartStep};
 pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token};
 pub use status::Status;
 pub use violation::Violation;
+
+/// The most bytes that a value takes, counted in its canonical form (bounds §1). With [`VALUE_DEEPEST`], it is a value's bound, stated once, for each point at which a value enters (types §2.5) and for a label's text.
+pub const VALUE_MOST_BYTES: usize = 1_048_576;
+
+/// The deepest that a value nests, an object or a list being one deeper than the deepest value that it holds (bounds §1).
+pub const VALUE_DEEPEST: usize = 128;
 
 /// Reads a member that is there as its value, so that null is refused where the member's type refuses it: of a client's body, as a member that is left out is never written as null (API §1), and of an error's details, which errors §1 leaves out where there are none.
 fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(

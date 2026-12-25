@@ -4,7 +4,7 @@
 use found::Found;
 use pointer::Pointer;
 use runs::Violation;
-use runs::bound::{VALUE_DEEPEST, VALUE_MOST_BYTES};
+use runs::{VALUE_DEEPEST, VALUE_MOST_BYTES};
 use serde_json::Value;
 use validator::{Unmet, Validator};
 
