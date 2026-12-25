@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::{Again, begun, failure, refunds};
 use crate::effects::runs;
-use crate::{settled_as, started, step};
+use crate::{attempt_settled_as, started, step};
 
 /// Returns attempt 1 of `refund` in the run of `graph` once it has started.
 fn first_attempt(graph: &Graph) -> Attempt {
@@ -138,10 +138,11 @@ fn what_the_step_takes_of_a_violated_settlement_is_the_same_as_of_one_judged_in_
         let judged_in_the_step = step(
             &graph,
             Some(&state),
-            &settled_as("refund", 1, Settled::Given(settlement.clone())),
+            &attempt_settled_as("refund", 1, Settled::Given(settlement.clone())),
         )
         .unwrap();
-        let judged_before = step(&graph, Some(&state), &settled_as("refund", 1, made)).unwrap();
+        let judged_before =
+            step(&graph, Some(&state), &attempt_settled_as("refund", 1, made)).unwrap();
         assert_eq!(
             judged_before.state, judged_in_the_step.state,
             "{settlement:?}"
