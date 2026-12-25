@@ -29,7 +29,7 @@ pub trait KeptStarts {
         run: &RunId,
     ) -> impl Future<Output = Result<Option<Written>, NotRead>> + Send;
 
-    /// Returns each start, of every space, whose run's record is numbered 1, which no write has passed: in the order of the instants at which they were taken, then of their spaces, then of their runs' ids, each compared byte by byte.
+    /// Returns each start, of every space, whose run's record is numbered 1, which no write has passed: in the order of the instants at which they were taken, compared as instants, then of their spaces, then of their runs' ids, the two compared byte by byte.
     ///
     /// # Errors
     ///
