@@ -76,8 +76,9 @@ mod protocols {
 #[cfg(test)]
 mod problems;
 mod reasons;
-/// A run's record against the schema of its parts.
+/// A run's record against the schema of its parts, and the cases of its sums in each file that holds a run.
 mod record {
+    mod cases;
     mod parts;
 }
 #[cfg(test)]
