@@ -6,6 +6,7 @@
 use serde_json::{Value, json};
 
 use super::desk::{Desk, Reply, answered, go_on};
+use super::replies::accepted;
 use super::{
     NAMED, by_call, calls, done, ending, job, jobs, kind, lines, order, plain, refusal, served,
     started, take, wait,
@@ -45,13 +46,12 @@ fn a_job_numbered_at_the_most_is_done_and_one_past_it_ends_the_worker() {
     let mut handed = plain("k1");
     handed["attempt"] = json!(most);
     let desk = Desk::serving(None);
-    let accepted = answered(200, &json!({"verdict": "accepted"}), &[]);
     by_call(
         &desk,
         vec![
             ("take", jobs(&[handed.clone()])),
             ("take", ending()),
-            ("settle", accepted),
+            ("settle", accepted()),
         ],
     );
 
@@ -95,7 +95,6 @@ fn a_job_numbered_at_the_most_is_done_and_one_past_it_ends_the_worker() {
 fn a_job_whose_deadline_names_no_instant_ends_the_worker_as_a_reply_not_read() {
     let mut named_none = plain("k2");
     named_none["deadline"] = json!("2026-13-01T00:00:00Z");
-    let accepted = || answered(200, &json!({"verdict": "accepted"}), &[]);
     let desk = Desk::serving(None);
     by_call(
         &desk,
