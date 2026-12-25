@@ -353,13 +353,13 @@ fn the_store_refused_schema_is_section_5s_table() {
     assert_eq!(lacking, ["not_verified", "not_a_store", "version"]);
 }
 
-/// A line of `not_ready` that a later build writes passes the schema: a check, an outcome and a cause of a check that was not run that this build does not know, a member more on a check, a role that this build does not know, and a check that no row of this build names, with what it found under keys of its own (command line §8, principals §3). What a check found is told apart by the check's `id`, so a check of a row of this build holds that row's `found`, and no other's.
+/// A line of `not_ready` that a later build writes passes the schema: a check, an outcome and a cause of a check that was not run that this build does not know, a member more on a check, a role that this build does not know, a check that no row of this build names, with what it found under keys of its own, and a `found` on a check whose row names no keys (command line §3 item 2, §8, principals §3). What a check found is told apart by the check's `id`, so a check of a row of this build that names keys holds that row's `found`, and no other's.
 ///
-/// Scenario: a line of `not_ready` with every check of the table is given, one at a time, the `id` `network` on its first check, the `outcome` `skipped` on its second, the `why` `timed_out` on its first, which was not run, and a member `took_ms` on its third; its last is the check `space`, passed with the role `auditor`; its second is a check `network` that passed with `found` `{"latency_ms": 3}`, and the same that failed. Then its fourth, `build`, holds the `found` of `space`, and its second, `server`, holds that of `build`.
+/// Scenario: a line of `not_ready` with every check of the table is given, one at a time, the `id` `network` on its first check, the `outcome` `skipped` on its second, the `why` `timed_out` on its first, which was not run, and a member `took_ms` on its third; its last is the check `space`, passed with the role `auditor`; its second is a check `network` that passed with `found` `{"latency_ms": 3}`, and the same that failed. Then its second, `server`, whose row names no keys, holds the `found` of `build`, and its fourth, `build`, holds that of `space`.
 ///
 /// Expected behavior:
-/// - each line of a later check passes;
-/// - each line whose check holds another row's `found` fails.
+/// - each line of a later check passes, and so does the line whose `server` holds a `found`;
+/// - the line whose `build` holds another row's `found` fails.
 #[test]
 fn a_later_check_of_not_ready_passes_the_schema() {
     let line = refusal(&ProgramRefusal::NotReady(not_ready()));
@@ -390,23 +390,19 @@ fn a_later_check_of_not_ready_passes_the_schema() {
         with(&line, "/error/details/checks/2", "took_ms", Some(json!(12))),
         with(&line, checks, "5", Some(space)),
     ];
+    let server = json!({"id": "server", "outcome": "passed", "found": {"program": "1.0.0", "server": "1.0.0"}});
     let later_found = [
         with(&line, checks, "1", Some(network)),
         with(&line, checks, "1", Some(failed)),
-    ];
-    let build = json!({"id": "build", "outcome": "passed", "found": {"role": "admin"}});
-    let server = json!({"id": "server", "outcome": "passed", "found": {"program": "1.0.0", "server": "1.0.0"}});
-    let another_row = [
-        with(&line, checks, "3", Some(build)),
         with(&line, checks, "1", Some(server)),
     ];
+    let build = json!({"id": "build", "outcome": "passed", "found": {"role": "admin"}});
+    let another_row = with(&line, checks, "3", Some(build));
 
     for line in later.into_iter().chain(later_found) {
         assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
-    for line in another_row {
-        assert_ne!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
-    }
+    assert_ne!(complaints_at(SCHEMA, &another_row), Ok(Vec::new()));
 }
 
 /// The line's schema keeps, of a sum that it opens under a tag, what the sum states beside its cases: a check of `not_ready` holds its `id`, whatever its outcome (command line §8).
