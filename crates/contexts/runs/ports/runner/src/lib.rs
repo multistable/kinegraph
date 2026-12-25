@@ -35,6 +35,6 @@ pub trait Runner {
     ) -> impl Future<Output = Result<(), Unavailable>> + Send;
 }
 
-/// Why a run was not carried out at once: the runner did not reach what it carries runs on, such as its store or Temporal. The run's start stays written, and nothing of it was lost.
+/// The runner did not serve what was asked of it: it did not reach what it carries runs on, such as its store or Temporal, or it has ended. Nothing is lost by it, and what follows is said where it is answered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unavailable;
