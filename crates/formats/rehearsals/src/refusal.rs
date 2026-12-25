@@ -82,7 +82,7 @@ pub enum Unfit {
         /// The expectation's `edge`.
         at: Pointer,
     },
-    /// Item 4: an `output` or a `payload` does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2).
+    /// Item 4: an `output` or a `payload` does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2), or a value's bound (bounds §1).
     PayloadRefused {
         /// The `output` or the `payload`.
         at: Pointer,
