@@ -111,6 +111,24 @@ fn what_lacks_a_member_or_holds_one_that_the_schema_does_not_take_is_not_a_probl
     }
 }
 
+/// A problem whose status is either end of its range is read with that status, as the schema takes it.
+///
+/// Scenario: the problem of `gone` is read with its status 400, the least, and again with 599, the most.
+///
+/// Expected behavior:
+/// - each is read, with the status that it was written with;
+/// - the schema has no complaint of either.
+#[test]
+fn a_status_at_either_end_of_its_range_is_read() {
+    for status in [400, 599] {
+        let mut problem = gone_since();
+        problem["status"] = json!(status);
+
+        assert_eq!(read(&problem).map(|read| read.status()), Some(status));
+        assert_eq!(complaints_at(SCHEMA, &problem), Ok(Vec::new()), "{status}");
+    }
+}
+
 /// A reason's name is read exactly where the schema takes it, in `reason` and at the end of `type`.
 ///
 /// Scenario: every text of at most four characters, each of `a`, `z`, `_`, `A`, `1`, `-` and `é`, is put as the problem of `gone`'s `reason`, and again as the name at the end of its `type`.

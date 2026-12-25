@@ -25,10 +25,10 @@ pub struct Beat {
     pub attempt: NonZeroU32,
 }
 
-/// The body of `beat`, as it is written.
+/// The body of `beat` as it is read, before a [`Beat`] is made of its members.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Written {
+struct Unchecked {
     protocol: One,
     key: JobKey,
     #[serde(deserialize_with = "number::read_whole")]
@@ -38,7 +38,7 @@ struct Written {
 impl<'de> Deserialize<'de> for Beat {
     /// Reads a body from an object alone, with each member that the call takes in the form that its schema states and no other member, the attempt's number written whole or with a zero fraction (types §2.6).
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let Written {
+        let Unchecked {
             protocol,
             key,
             attempt,
@@ -66,16 +66,16 @@ pub struct BeatReplyRead {
     pub verdict: Word<BeatVerdict>,
 }
 
-/// What `beat` answers, as it is written.
+/// What `beat` answers as it is read, before a [`BeatReplyRead`] is made of its verdict.
 #[derive(Deserialize)]
-struct WrittenReply {
+struct UncheckedReply {
     verdict: Word<BeatVerdict>,
 }
 
 impl<'de> Deserialize<'de> for BeatReplyRead {
     /// Reads a reply from an object alone, past a member that it does not know (API §9), with its verdict as a word of this build or a later one (versions §2).
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let WrittenReply { verdict } = super::object(deserializer)?;
+        let UncheckedReply { verdict } = super::object(deserializer)?;
         Ok(Self { verdict })
     }
 }

@@ -134,7 +134,13 @@ impl Reason {
         format!("{}{}", Self::ADDRESS, self.name())
     }
 
-    /// Returns the status of a reply that refuses for the reason.
+    /// The least status of a reply that refuses: 400, the first of HTTP's client errors (RFC 9110 §15.5).
+    pub const LEAST_STATUS: u16 = 400;
+
+    /// The most status of a reply that refuses: 599, the last of HTTP's server errors (RFC 9110 §15.6).
+    pub const MOST_STATUS: u16 = 599;
+
+    /// Returns the status of a reply that refuses for the reason, from [`Reason::LEAST_STATUS`] to [`Reason::MOST_STATUS`].
     #[must_use]
     pub const fn status(self) -> u16 {
         match self {

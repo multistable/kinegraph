@@ -294,7 +294,7 @@ class DeploymentTogetherReasonLater(Model):
 class SenderUnprovenDetails(Model):
     """The details of `sender_unproven`."""
 
-    step: Annotated[int | None, Field(ge=1, le=255)] = None
+    step: Annotated[int | None, Field(ge=1, le=4294967295)] = None
     """The number of the step that did not hold, where the proof has steps (starts §4.2)."""
 
 

@@ -4,7 +4,7 @@
 //! A [`Refusal`] is the one way to make a [`Problem`](crate::Problem), so a problem holds a reason of the list, with its status and its class, and details under that reason's keys alone (API §10, H2). One reason has no case here, and no problem can be made of it: `answer_refused`, whose details are runs' violation, and which waits for the route that answers a question. The details of two reasons are another context's words, each in that context's own type: `start_refused`'s are runs' refusal of a start, and `deployment_refused`'s are releases' refusal of a deployment.
 
 use std::borrow::Cow;
-use std::num::NonZeroU8;
+use std::num::NonZeroU32;
 
 use access::{Check, Permission, Role};
 use found::Found;
@@ -215,5 +215,5 @@ impl From<Unspoken> for VersionUnspokenDetails {
 pub struct SenderUnprovenDetails {
     /// The number of the step that did not hold, where the proof has steps (starts §4.2).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub step: Option<NonZeroU8>,
+    pub step: Option<NonZeroU32>,
 }

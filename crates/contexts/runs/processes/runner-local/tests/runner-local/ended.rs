@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! J1 and J2 of local §8, over SQLite in memory: a server ended by force at each write of a run, before the write reaches the store and after the store kept it, and a server that starts again over the store, which goes on from the store alone (local §6). A server ended between the read of the limits and the write of a failure that the engine makes records that failure once: the next server reads the limit again, and an attempt settled once is not settled again.
+//! J1 and J2 of local §8, over SQLite in memory: a server ended by force at each write of a run, before the write reaches the store and after the store kept it, and a server that starts again over the store, which goes on from the store alone (local §6). A server ended between the read of the limits and the write of a failure that the engine makes records that failure once: the next server reads the limit again, and an attempt settled once is not settled again. A worker's call of a task that has ended is unavailable, and so is one that it was asked before it ended and did not answer.
 
 use std::num::NonZeroU64;
 use std::pin::pin;
 
 use futures_util::future::select;
-use kinegraph_runner::{Case, Observed, Ran, cases, observed};
+use kinegraph_runner::{Case, Observed, Ran, Unavailable, cases, observed};
+use kinegraph_runner_local::NotAnswered;
+use runs::Settlement;
+use serde_json::json;
 
 use crate::driver::ran;
 use crate::driver::{go_on, handed, take_of};
-use crate::limits::{after, beat, made, timed};
+use crate::limits::{after, beat, beat_of, made, settle_of, timed};
 use crate::plants::{Ending, Method};
 use crate::{Server, case, on_one_thread, shop};
 
@@ -141,7 +144,7 @@ fn a_server_that_starts_settles_each_attempt_whose_limit_came_while_none_ran() {
         first.move_to(after(at, 60));
         let job = &beaten[0];
         assert_eq!(crate::jobs::run_of(job), &timed_out);
-        assert!(beat(&runner, &job.key, job.attempt).await.is_some());
+        assert!(beat(&runner, &job.key, job.attempt).await.is_ok());
         let no_worker = first.start(&runner, &case("thin_big")).await;
         let _ = runner.idle().await.unwrap();
         [lost, timed_out, no_worker]
@@ -160,4 +163,34 @@ fn a_server_that_starts_settles_each_attempt_whose_limit_came_while_none_ran() {
             .map(|error_type| vec![(error_type.to_owned(), hour)])
             .collect();
     assert_eq!(failed, expected);
+}
+
+/// A worker's `take`, `beat` and `settle` of a server whose task has ended are each answered unavailable, and so are a `beat` and a `settle` asked before it ended that it did not answer: no task answers them, and a server that starts may.
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is started and its attempt handed out; the worker beats the attempt and settles it with the refund's result, and before the task answers either, it is ended by force; then the worker takes, beats the attempt and settles it again.
+///
+/// Expected behavior:
+/// - the beat and the settle asked before the task ended are each answered unavailable;
+/// - the take, the beat and the settle asked after it ended are each answered unavailable.
+#[test]
+fn a_worker_s_calls_of_a_task_that_has_ended_are_unavailable() {
+    let server = Server::new();
+    on_one_thread(async {
+        let (runner, task) = server.going();
+        let _ = server.start(&runner, &case("thin_big")).await;
+        let job = handed(&runner).await.remove(0);
+        let result = Settlement::Result(json!({"refund_id": "r-1"}));
+        let beat_asked = runner.beat(&shop(), &beat_of(&job.key, job.attempt));
+        let settle_asked = runner.settle(&shop(), &settle_of(&job, result.clone()));
+        task.abort();
+        let _ = task.await;
+        assert_eq!(beat_asked.await, Err(NotAnswered::Unavailable));
+        assert_eq!(settle_asked.await, Err(NotAnswered::Unavailable));
+        let reply = runner.take(&shop(), &take_of(None, 1)).await;
+        assert_eq!(reply, Err(Unavailable));
+        let beaten = beat(&runner, &job.key, job.attempt).await;
+        assert_eq!(beaten, Err(NotAnswered::Unavailable));
+        let answer = runner.settle(&shop(), &settle_of(&job, result)).await;
+        assert_eq!(answer, Err(NotAnswered::Unavailable));
+    });
 }

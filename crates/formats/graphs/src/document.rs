@@ -9,7 +9,9 @@ use serde_json::{Map, Value as Json};
 
 use access::ConnectionName;
 
-use crate::bounds::{LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, MOST_LABEL_CHARACTERS};
+use crate::bounds::{
+    LEAST_FACTOR, LEAST_FIRST_SECONDS, LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, MOST_LABEL_CHARACTERS,
+};
 use crate::{Guard, KindAndVersion, Name, Object, One, Value, WorkflowName};
 
 /// A workflow, as one file states it (document §1).
@@ -194,11 +196,12 @@ pub struct Retry {
     pub attempts: Option<u32>,
     /// The wait before the second attempt, in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 0))]
+    // `number::json` writes each least as a whole number where it is one: `0`, never `0.0`.
+    #[schemars(range(min = number::json(LEAST_FIRST_SECONDS)))]
     pub first_seconds: Option<f64>,
     /// What each later wait is multiplied by.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(range(min = 1))]
+    #[schemars(range(min = number::json(LEAST_FACTOR)))]
     pub factor: Option<f64>,
     /// The types of error after which no further attempt is made.
     #[serde(skip_serializing_if = "Option::is_none")]

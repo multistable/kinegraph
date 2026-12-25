@@ -141,8 +141,8 @@ impl JsonSchema for Problem {
                 },
                 "status": {
                     "type": "integer",
-                    "minimum": 400,
-                    "maximum": 599,
+                    "minimum": Reason::LEAST_STATUS,
+                    "maximum": Reason::MOST_STATUS,
                     "description": "The reply's status.",
                 },
                 "title": {

@@ -33,18 +33,8 @@ pub(crate) enum Begun {
 pub(crate) enum Judged {
     /// A result that passes the schema of `main`.
     Passed(Value),
-    /// A failed attempt.
-    Failed(FailedAttempt),
-}
-
-/// A failed attempt (machine §5.3): a failure that was given and passes what the kind states, the error that the engine makes of what was given and does not pass, or a failure that the engine made of the attempt.
-pub(crate) struct FailedAttempt {
-    /// The attempt's error, which the firing fails with where no other attempt is made.
-    pub(crate) error: Error,
-    /// Whether another attempt could help: the failure's own `retryable`, or, of an error that the engine makes, its row's last column (errors §3.1).
-    pub(crate) retryable: bool,
-    /// The wait before another attempt that the failure named, where it named one.
-    pub(crate) named: Option<Duration>,
+    /// A failed attempt, as the failure that it failed with (machine §5.3): a failure that was given and passes what the kind states, the error that the engine makes of what was given and does not pass, or a failure that the engine made of the attempt. Its error is the one that the firing fails with where no other attempt is made; its `retryable` is the failure's own, or, of an error that the engine makes, its row's last column (errors §3.1); and its `retry_after_seconds` is the wait before another attempt that the failure named, where it named one.
+    Failed(Failure),
 }
 
 /// Starts the firing `firing` of the effect `effect`, whose node `node` stands at `place` in the document's `nodes`, at `now` (machine §5.2, types §2.5).
@@ -124,8 +114,11 @@ pub(crate) fn attempt_settled(
         }
         Judged::Failed(failed) => match another_attempt(effect.retry(), open.attempt, &failed) {
             Some(next) => {
-                let not_before =
-                    now.later_by(wait_before(effect.retry(), open.attempt, failed.named));
+                let not_before = now.later_by(wait_before(
+                    effect.retry(),
+                    open.attempt,
+                    failed.retry_after_seconds,
+                ));
                 commands.push(run(
                     node,
                     effect,
@@ -163,7 +156,7 @@ pub(crate) fn attempt_settled(
 pub(crate) fn another_attempt(
     retry: &Retry,
     number: NonZeroU32,
-    failed: &FailedAttempt,
+    failed: &Failure,
 ) -> Option<NonZeroU32> {
     (failed.retryable && number < retry.attempts())
         .then(|| number.checked_add(1))
@@ -235,30 +228,22 @@ pub(crate) fn judged(effect: &Effect, settled: &Settled) -> Judged {
         Settled::Given(Settlement::Result(result)) => {
             match entered(Some(effect.main_validator()), result) {
                 None => Judged::Passed(result.clone()),
-                Some(violation) => Judged::Failed(FailedAttempt {
+                Some(violation) => Judged::Failed(Failure {
                     error: errors::result_violated(&violation),
                     retryable: engine_retryable(EngineErrorType::ResultViolated, None),
-                    named: None,
+                    retry_after_seconds: None,
                 }),
             }
         }
         Settled::Given(Settlement::Failure(failure)) => match failure_violation(effect, failure) {
-            None => Judged::Failed(FailedAttempt {
-                error: failure.error.clone(),
-                retryable: failure.retryable,
-                named: failure.retry_after_seconds,
-            }),
-            Some(violation) => Judged::Failed(FailedAttempt {
+            None => Judged::Failed(failure.clone()),
+            Some(violation) => Judged::Failed(Failure {
                 error: errors::failure_violated(&violation),
                 retryable: engine_retryable(EngineErrorType::FailureViolated, Some(failure)),
-                named: failure.retry_after_seconds,
+                retry_after_seconds: failure.retry_after_seconds,
             }),
         },
-        Settled::Made(made) => Judged::Failed(FailedAttempt {
-            error: made.failure().error.clone(),
-            retryable: made.failure().retryable,
-            named: made.failure().retry_after_seconds,
-        }),
+        Settled::Made(made) => Judged::Failed(made.failure().clone()),
     }
 }
 
@@ -279,11 +264,7 @@ pub fn settled(graph: &Graph, attempt: &Attempt, settlement: Settlement) -> Sett
     if !EngineErrorType::of(&failed.error.error_type).is_some_and(|of| violated.contains(&of)) {
         return given;
     }
-    let made = Made::new(Failure {
-        error: failed.error,
-        retryable: failed.retryable,
-        retry_after_seconds: failed.named,
-    });
+    let made = Made::new(failed);
     // Each of the two types allows what `judged` says of another attempt, and its details are the violation (errors §3.1), so `Made::new` takes it.
     made.map_or(given, Settled::Made)
 }
