@@ -21,7 +21,7 @@ pub(super) async fn beat<A: KeptRuns + KeptLiveRuns>(
     kit: &Kit,
 ) -> Result<(), Broken> {
     let clause = Clause::Beat;
-    let at = |seconds| kit.at(16, seconds);
+    let at = |seconds| kit.at(15, seconds);
     let mut held = built(Walk::start(&kit.both, space, "beat", at(0)), clause)?;
     started(adapter, &held, clause).await?;
     stepped(adapter, &mut held, clause).await?;
@@ -93,7 +93,7 @@ async fn unheld<A: KeptRuns + KeptLiveRuns>(
     kit: &Kit,
     clause: Clause,
 ) -> Result<(), Broken> {
-    let at = |seconds| kit.at(16, seconds);
+    let at = |seconds| kit.at(15, seconds);
     let mut walk = built(Walk::start(&kit.both, space, "beat-unheld", at(0)), clause)?;
     started(adapter, &walk, clause).await?;
     stepped(adapter, &mut walk, clause).await?;
@@ -156,7 +156,7 @@ async fn ended_runs<A: KeptRuns + KeptLiveRuns>(
     kit: &Kit,
     clause: Clause,
 ) -> Result<(), Broken> {
-    let at = |seconds| kit.at(16, seconds);
+    let at = |seconds| kit.at(15, seconds);
     let mut handed = built(Walk::start(&kit.thin, space, "beat-ended", at(0)), clause)?;
     let mut waited = built(Walk::start(&kit.thin, space, "beat-waited", at(0)), clause)?;
     for walk in [&mut handed, &mut waited] {
