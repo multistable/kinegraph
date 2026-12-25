@@ -129,7 +129,7 @@ impl JsonSchema for WorkerCalls {
     }
 }
 
-/// The call `start` of runs (API §7.1), which one file states, as `whoami`'s file states that call: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
+/// The call `start` of runs (API §7.1), which one file states: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
 pub(super) struct StartCall;
 
 impl JsonSchema for StartCall {
@@ -167,7 +167,7 @@ impl JsonSchema for DeployCall {
     }
 }
 
-/// The call `read` of runs (API §7.1), which one file states, as `whoami`'s file states that call: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
+/// The call `read` of runs (API §7.1), which one file states: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes.
 pub(super) struct ReadCall;
 
 impl JsonSchema for ReadCall {
