@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How a worker asks a refused call again, and which refusals end it, against the test server; the rest of the twin of the Python package's `test_worker_served.py`, whose first part is `served.rs`.
 //!
-//! Each worker here ends where the test server refuses a `take` for good, or where a refusal that asking again does not mend ends it first.
+//! Each worker here ends where the test server refuses a `take` for good: what a `beat` or a `settle` meets ends its attempt alone.
 
 use std::time::Duration;
 
 use serde_json::json;
 
-use super::desk::{Desk, PROBLEM, Reply, answered, problem, raw, unavailable};
+use super::desk::{Desk, PROBLEM, Reply, answered, go_on, problem, raw, unavailable};
 use super::{
-    NAMED, by_call, calls, done, ending, gaps, job, jobs, lines, order, plain, refusal, served,
-    take, wait,
+    NAMED, by_call, calls, done, ending, gaps, job, jobs, kind, lines, order, plain, refusal,
+    served, take, wait,
 };
-use crate::Worker;
+use super::{Order, Slip};
+use crate::{Failed, Job, Worker};
 
 /// The most that a `take` asked at once may come after the one before it.
 const AT_ONCE: Duration = Duration::from_millis(500);
@@ -234,57 +235,91 @@ fn forbidden() -> Reply {
     answered(403, &refused, &[PROBLEM])
 }
 
-/// A refusal for good of an attempt's call ends the worker as one of a `take` does.
+/// Returns the refusal of a call of the worker's as `internal_error`, a fault of the server's own.
+fn faulted() -> Reply {
+    answered(
+        500,
+        &problem(500, "generic", "internal_error", &json!({})).unwrap(),
+        &[PROBLEM],
+    )
+}
+
+/// Returns the replies to beats that are answered `go_on`, more than a test's attempts ask.
+fn going_on() -> Vec<(&'static str, Reply)> {
+    (0..40).map(|_| ("beat", go_on())).collect()
+}
+
+/// Waits, for two seconds at most, until the worker has said a line that holds the text given, and gives a slip of the job's key.
+async fn once_said(job: Job, config: Order, text: &str) -> Result<Slip, Failed> {
+    for _ in 0..200 {
+        if lines().iter().any(|line| line.contains(text)) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    Ok(Slip {
+        slip_id: format!("{}{}", job.key(), config.order_id),
+    })
+}
+
+/// A settlement refused for good ends nothing but its attempt: nothing more is done for it, as for `accepted`, and the worker takes its next job and settles it (worker §3).
 ///
-/// Scenario: a worker of two slots is handed a job, whose settlement is refused as `forbidden` once the worker has asked its next `take`, which the test server holds unanswered; so the order of the two is the test's, whatever the scheduler does.
+/// Scenario: a worker of one slot is handed a job, whose settlement is refused as `forbidden`; it is then handed a second job, whose settlement is accepted, and the `take` after it is refused for good.
 ///
 /// Expected behavior:
-/// - the second `take` asks for the one slot that is free;
-/// - the worker ends with the settlement's refusal.
+/// - the worker settles both jobs, takes again after each, and ends with the refusal of its last `take`;
+/// - it says once that the first settlement was refused for good, by its reason and its class.
 #[test]
-fn a_settlement_refused_for_good_ends_the_worker() {
+fn a_settlement_refused_for_good_ends_nothing_but_its_attempt() {
     let desk = Desk::serving(None);
+    let accepted = answered(200, &json!({"verdict": "accepted"}), &[]);
     by_call(
         &desk,
         vec![
             ("take", jobs(&[plain("k1")])),
-            ("take", jobs(&[]).held()),
-            ("settle", forbidden().after("take", 2)),
+            ("take", jobs(&[plain("k2")])),
+            ("take", ending()),
+            ("settle", forbidden()),
+            ("settle", accepted),
         ],
     );
 
-    let ended = refusal(served(
-        &desk,
-        Worker::default().carry(order()).max_jobs(2),
-        &[],
-    ));
+    let ended = refusal(served(&desk, Worker::default().carry(order()), &[]));
 
-    assert_eq!(
-        (ended.class().name(), ended.reason()),
-        ("refused", "forbidden")
-    );
-    let kinds = ["shop.order@1"];
-    let takes = calls(&desk)
-        .into_iter()
-        .filter(|(name, _)| name == "take")
+    assert_eq!(ended.reason(), "malformed");
+    let asked = calls(&desk);
+    let names = asked
+        .iter()
+        .map(|(name, _)| name.as_str())
         .collect::<Vec<_>>();
-    assert_eq!(takes, [take(2, 60, &kinds), take(1, 60, &kinds)]);
+    assert_eq!(names, ["take", "settle", "take", "settle", "take"]);
+    assert_eq!(
+        (&asked[1].1["key"], &asked[3].1["key"]),
+        (&json!("k1"), &json!("k2"))
+    );
+    assert_eq!(
+        lines(),
+        [format!(
+            "the settlement of the attempt at {NAMED} was refused for good, as `forbidden` of the class `refused`: nothing more is done for the attempt"
+        )]
+    );
 }
 
-/// A beat refused for good ends the worker, and the work of its attempt is dropped.
+/// A beat refused for good drops the work of its attempt alone, which settles nothing, as for `stop`, and the worker goes on (worker §3).
 ///
-/// Scenario: a worker's attempt waits, and its first beat is refused as `forbidden`.
+/// Scenario: a worker's attempt waits, and its first beat is refused as `forbidden`; the next `take` is refused for good.
 ///
 /// Expected behavior:
-/// - the worker ends with the beat's refusal, and nothing is settled;
-/// - the work is dropped once, and the worker says that its beat was refused for good.
+/// - the work is dropped once, nothing is settled, and the worker says that its beat was refused for good, by its reason and its class;
+/// - the worker takes again, and ends with the refusal of that `take`.
 #[test]
-fn a_beat_refused_for_good_cancels_the_work_and_ends_the_worker() {
+fn a_beat_refused_for_good_cancels_the_work_and_the_worker_goes_on() {
     let desk = Desk::serving(None);
     by_call(
         &desk,
         vec![
             ("take", jobs(&[job("k1", "shop.wait@1", None, None, &[])])),
+            ("take", ending()),
             ("beat", forbidden()),
         ],
     );
@@ -293,14 +328,125 @@ fn a_beat_refused_for_good_cancels_the_work_and_ends_the_worker() {
 
     let dropped = done().1.into_iter().map(|(key, _)| key).collect::<Vec<_>>();
     assert_eq!(
-        (ended.class().name(), ended.reason(), dropped),
-        ("refused", "forbidden", vec!["k1".to_owned()])
+        (ended.reason(), dropped),
+        ("malformed", vec!["k1".to_owned()])
     );
-    assert!(!calls(&desk).iter().any(|(name, _)| name == "settle"));
+    let names = calls(&desk)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["take", "beat", "take"]);
     assert_eq!(
         lines(),
         [format!(
-            "the work of the attempt at {NAMED} is cancelled: its beat was refused for good"
+            "the work of the attempt at {NAMED} is cancelled: its beat was refused for good, as `forbidden` of the class `refused`"
+        )]
+    );
+}
+
+/// A settlement refused as a fault of the server's own ends its attempt alone: the work of another attempt that the worker holds goes on and is settled, and the worker takes again.
+///
+/// Scenario: a worker of two slots is handed two jobs at once: `k1` of `shop.order@1`, whose settlement is refused as `internal_error`, and `k2`, whose work ends once the worker has said so; `k2`'s settlement is accepted, each beat is answered `go_on`, and the next `take` is refused for good once both are settled.
+///
+/// Expected behavior:
+/// - `k1` and then `k2` is settled, and the worker asks a `take` for the slot that `k1` freed;
+/// - the worker says once that `k1`'s settlement was refused for good, and drops no work.
+#[test]
+fn a_settlement_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_settle() {
+    let desk = Desk::serving(None);
+    let accepted = answered(200, &json!({"verdict": "accepted"}), &[]);
+    let mut replies = vec![
+        (
+            "take",
+            jobs(&[plain("k1"), job("k2", "shop.after@1", None, None, &[])]),
+        ),
+        ("take", ending().after("settle", 2)),
+        ("settle", faulted()),
+        ("settle", accepted),
+    ];
+    replies.extend(going_on());
+    by_call(&desk, replies);
+    let after = kind("shop.after@1", |job, config| {
+        once_said(job, config, "settlement of the attempt")
+    });
+
+    let ended = refusal(served(
+        &desk,
+        Worker::default().carry(order()).carry(after).max_jobs(2),
+        &[],
+    ));
+
+    assert_eq!(ended.reason(), "malformed");
+    let asked = calls(&desk);
+    let settled = (asked.iter())
+        .filter(|(name, _)| name == "settle")
+        .map(|(_, body)| body["key"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(settled, [json!("k1"), json!("k2")]);
+    let kinds = ["shop.after@1", "shop.order@1"];
+    let takes = (asked.into_iter())
+        .filter(|(name, _)| name == "take")
+        .collect::<Vec<_>>();
+    assert_eq!(takes, [take(2, 60, &kinds), take(1, 60, &kinds)]);
+    assert_eq!(
+        lines(),
+        [format!(
+            "the settlement of the attempt at {NAMED} was refused for good, as `internal_error` of the class `generic`: nothing more is done for the attempt"
+        )]
+    );
+}
+
+/// A beat refused as a fault of the server's own ends its attempt alone: the work of another attempt that the worker holds goes on and is settled, and the worker takes again.
+///
+/// Scenario: a worker of two slots is handed two jobs at once, whose work each ends once the worker has said that the work of an attempt is dropped; the first beat that either asks is refused as `internal_error`, every other is answered `go_on`, the one settlement is accepted, and the next `take` is refused for good once it is.
+///
+/// Expected behavior:
+/// - the work of one attempt is dropped, and the worker says so once, for its beat;
+/// - the other is settled, and the worker asks a `take` for the slot that the first freed.
+#[test]
+fn a_beat_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_settle() {
+    let desk = Desk::serving(None);
+    let accepted = answered(200, &json!({"verdict": "accepted"}), &[]);
+    let mut replies = vec![
+        (
+            "take",
+            jobs(&[
+                job("k1", "shop.after@1", None, None, &[]),
+                job("k2", "shop.after@1", None, None, &[]),
+            ]),
+        ),
+        ("take", ending().after("settle", 1)),
+        ("settle", accepted),
+        ("beat", faulted()),
+    ];
+    replies.extend(going_on());
+    by_call(&desk, replies);
+    let after = kind("shop.after@1", |job, config| {
+        once_said(job, config, "is cancelled")
+    });
+
+    let ended = refusal(served(
+        &desk,
+        Worker::default().carry(after).max_jobs(2),
+        &[],
+    ));
+
+    assert_eq!(ended.reason(), "malformed");
+    let asked = calls(&desk);
+    let settled = (asked.iter())
+        .filter(|(name, _)| name == "settle")
+        .map(|(_, body)| body["key"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(settled.len(), 1);
+    let kinds = ["shop.after@1"];
+    let takes = (asked.into_iter())
+        .filter(|(name, _)| name == "take")
+        .collect::<Vec<_>>();
+    assert_eq!(takes, [take(2, 60, &kinds), take(1, 60, &kinds)]);
+    assert_eq!(
+        lines(),
+        [format!(
+            "the work of the attempt at {NAMED} is cancelled: its beat was refused for good, as `internal_error` of the class `generic`"
         )]
     );
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! One run of a worker: the `take` that asks for jobs while a slot is free, the attempt that each job it is handed is given, on a task of its own, with its beats and its settlement, and how the run ends: at its stop, or at a refusal that asking again does not mend (worker §3 to §5).
+//! One run of a worker: the `take` that asks for jobs while a slot is free, the attempt that each job it is handed is given, on a task of its own, with its beats and its settlement, and how the run ends: at its stop, or at a refusal of a `take` that asking again does not mend, or a job not in form (worker §3 to §5).
 //!
 //! A slot counts until the attempt's task has ended; what the task does is in `attempting.rs`.
 
@@ -48,7 +48,7 @@ impl Default for Pace {
 /// The longest rest after `unavailable`: thirty years, as far as tokio's own `sleep` goes, for a wait that the clock cannot add.
 const FARTHEST_REST: Duration = Duration::from_hours(24 * 365 * 30);
 
-/// The attempts that a worker holds, each on a task of its own, which ends with the refusal that ends the worker, if any.
+/// The attempts that a worker holds, each on a task of its own, which ends with the refusal that ends the worker where its job is not in form.
 type Held = JoinSet<Result<(), Refused>>;
 
 /// One run of a worker: what it was told, the kinds that it carries, its `take`, its secrets and its pace.
@@ -93,7 +93,7 @@ impl Serving {
         }
     }
 
-    /// Serves until `stop` resolves, or until a call is refused in a way that asking again does not mend, and then drops the work of every attempt that it holds, waits for each to end, and returns the refusal, if any.
+    /// Serves until `stop` resolves, or until a `take` is refused in a way that asking again does not mend or a job is not in form, and then drops the work of every attempt that it holds, waits for each to end, and returns the refusal, if any.
     pub(super) async fn served<S: Future<Output = ()>>(&self, stop: S) -> Result<(), Refused> {
         let mut held = Held::new();
         let ended = first(stop, self.taking(&mut held)).await;
@@ -110,7 +110,7 @@ impl Serving {
         failure.map_or(Ok(()), Err)
     }
 
-    /// Takes jobs while a slot is free, and starts an attempt at each, until a call is refused for good.
+    /// Takes jobs while a slot is free, and starts an attempt at each, until a `take` is refused for good or a job is not in form.
     async fn taking(&self, attempts: &mut Held) -> Refused {
         let mut quick = false;
         let mut refusals = 0;
