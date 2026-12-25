@@ -323,7 +323,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 |---|---|---|---|---|
 | `settings` | `--config` names a settings file | what `config check --config <file>` checks ([settings](settings.md) §1) | `config check --config <file>` would be refused | |
 | `server` | always: on the server that §6 gives, the default where neither the option nor the variable names one | that the server answers `GET /v1/describe` (API §2) | the program would be refused as `server_unreachable`, `server_unverified` or `reply_unread` | |
-| `store` | `server` passed | that the server reaches its store: `GET /readyz` (API §2) | the server answers `unavailable`: it does not reach its store, or it was told to stop | |
+| `store` | `server` passed | that the server reaches its store: `GET /readyz` (API §2) | the server answers `unavailable`: it does not reach its store, or `SIGTERM` told it to stop | |
 | `build` | `server` passed | that the program is no newer than the server, by the `version` of each ([versions](versions.md) §4, §5) | the program's version is past the server's | `program` and `server`, the two versions |
 | `credential` | `server` passed | that the server takes what the program presents (§6): `whoami` (API §7.4) | the server answers a problem | `principal`, as `whoami` names it |
 | `space` | `credential` passed, and `--space` or `KINEGRAPH_SPACE` names a space | that the principal has a role in the space, by what `whoami` answered: the role that `spaces` names for the space, or `every_space` where the credential is for every space (API §7.4) | it has neither | `role`, as `whoami` writes it, which is `dev` of the development identity |

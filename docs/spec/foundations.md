@@ -211,7 +211,7 @@ The model's words:
 | **key** | the name that a command or a start carries, so that carrying it out twice counts once |
 | **snapshot** | a run's state, saved |
 | **runner** | what carries out the machine's commands and keeps its occurrences. There are three: the *rehearsal*, which pretends, with a clock that it holds; the *local runner*, on one server; and the *Temporal runner* |
-| **rehearsal** | the runner that pretends: it runs a checked graph as a scenario states, answering in place of each node's work what the scenario's stand-ins give, on a clock that it holds ([scenario](scenario.md)) |
+| **rehearsal** | the runner that pretends: it runs a checked graph as a scenario states, on a clock that it holds, and does none of a kind's work. Where the machine asks for work, it answers as [scenario](scenario.md) §2 says |
 | **edition** | the version of the engine's rules that a run keeps |
 | **law** | a sentence that must be true of every run, with what holds it |
 

@@ -19,7 +19,7 @@ How a client asks a server over HTTP, and how it is answered: the form of a requ
 | Route | What it answers |
 |---|---|
 | `GET /livez` | status 200 and an empty object, for as long as the server runs |
-| `GET /readyz` | the same where the server reaches its store. `unavailable` (§4) where it does not, and for as long as a server that `SIGTERM` told to stop still serves |
+| `GET /readyz` | the same where the server reaches its store and no `SIGTERM` has told it to stop. `unavailable` (§4) where it does not reach its store, and for as long as a server that `SIGTERM` told to stop still serves |
 | `GET /v1/describe` | the program's description: the object that `kinegraph describe` gives under `program` ([command line](cli.md) §7) |
 | `GET /`, and `GET` of each file of the server's own pages | the pages' files, which hold nothing of any space |
 | `GET /v1/reasons`, `GET /v1/reasons/{reason}` | the reasons, or one of them (§4) |
