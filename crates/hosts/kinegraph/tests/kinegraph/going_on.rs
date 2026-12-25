@@ -140,6 +140,12 @@ fn all_taken(at: &Path, runs: &[RunId]) -> bool {
     runs.iter().all(|run| number(&tables, run) > 1)
 }
 
+/// Returns whether development's store in the folder `at` holds one of `runs` past its `started`.
+fn one_taken(at: &Path, runs: &[RunId]) -> bool {
+    let (tables, _releases) = tables(at);
+    runs.iter().any(|run| number(&tables, run) > 1)
+}
+
 /// Returns whether development's store in the folder `at` holds one of `runs` at its `started`, untaken, read in their order, up to the first that is.
 fn untaken(at: &Path, runs: &[RunId]) -> bool {
     let (tables, _releases) = tables(at);
@@ -167,9 +173,10 @@ fn a_server_that_starts_goes_on_with_the_runs_that_its_store_holds() {
 
 /// A server answers `/livez` while it goes on with the runs that its store holds: the runner gives the thread back after each thing that it does, so the server's calls are answered in between.
 ///
-/// Scenario: development's store holds [`RUNS`] runs of the thin workflow, started and untaken, and is weighed; a server in development starts over it, and is asked `/livez` as soon as it says that it listens; once it is answered, the store is read, from the run that the server comes to last.
+/// Scenario: development's store holds [`RUNS`] runs of the thin workflow, started and untaken, and is weighed; a server in development starts over it, and is asked `/livez` as soon as the store holds one of them past its `started`; once it is answered, the store is read, from the run that the server comes to last.
 ///
 /// Expected behavior:
+/// - within the tests' patience, the store holds a run past its `started`;
 /// - `/livez` is answered 200;
 /// - the store still holds a run at its `started`, untaken, once the answer is read;
 /// - the server ends when it is stopped.
@@ -178,11 +185,13 @@ fn a_server_answers_livez_while_it_goes_on_with_many_runs() {
     let (at, runs) = holding("livez", RUNS);
     weigh(&at);
     let (mut running, address) = Running::ready_in(&at, &DEVELOPMENT);
+    let begun = within(PATIENCE, || one_taken(&at, &runs));
 
     let answer = call(address, "GET", "/livez", b"");
     let untaken = untaken(&at, &runs);
     running.signal("INT");
 
+    assert!(begun);
     assert_eq!(answer.status, 200);
     assert!(untaken);
     assert!(running.ended(PATIENCE).is_some());
