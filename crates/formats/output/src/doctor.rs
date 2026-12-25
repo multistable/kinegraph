@@ -114,7 +114,7 @@ impl CheckId {
     }
 }
 
-/// What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, one of a row that names none holds no `found`, and one whose `id` no row of this build names holds any object.
+/// What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, this build gives no `found` to one of a row that names none, and one whose `id` no row of this build names holds any object.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(rename = "DoctorFound", transform = found_later)]
@@ -219,15 +219,15 @@ fn found_later(schema: &mut Schema) {
     }
 }
 
-/// Ties a check's `found` to its `id`, for each check of the table: the case of its row where its row names keys, and no `found` where it names none.
+/// Ties a check's `found` to its `id`, for each check of a row of the table that names keys: the case of its row. A row that names none states nothing of `found`: this build gives it none, and a later build of version 1 may add one, which a reader reads past (command line §3 item 2, versions §2); the `id`, not `found`, tells the rows apart.
 fn found_by_id(schema: &mut Schema) {
-    let tied = CheckId::ALL.map(|id| {
-        let then = id.found_case().map_or_else(
-            || json!({"not": {"required": ["found"]}}),
-            |case| json!({"properties": {"found": {"$ref": format!("#/$defs/DoctorFound/anyOf/{case}")}}}),
-        );
-        json!({"if": {"properties": {"id": {"const": id.name()}}, "required": ["id"]}, "then": then})
-    });
+    let tied: Vec<Value> = (CheckId::ALL.iter())
+        .filter_map(|id| {
+            let case = id.found_case()?;
+            let then = json!({"properties": {"found": {"$ref": format!("#/$defs/DoctorFound/anyOf/{case}")}}});
+            Some(json!({"if": {"properties": {"id": {"const": id.name()}}, "required": ["id"]}, "then": then}))
+        })
+        .collect();
     schema.insert("allOf".to_owned(), json!(tied));
 }
 

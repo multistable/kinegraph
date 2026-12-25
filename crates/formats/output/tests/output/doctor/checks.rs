@@ -341,13 +341,13 @@ fn the_checks_are_a_result_where_none_failed_and_not_ready_where_one_did() {
     );
 }
 
-/// `doctor`'s result passes the schema that the crate writes for it, and so does a result of a later build of version 1, which the schema reads past; the schema refuses a result that holds a failed check, which no build gives, and a check with no `id`.
+/// `doctor`'s result passes the schema that the crate writes for it, and so does a result of a later build of version 1, which the schema reads past; the schema refuses a result that holds a failed check, which no build gives, a check with no `id`, and a check of a row that names keys whose `found` lacks them.
 ///
-/// Scenario: the result of the test, of which no check failed, is validated; then the checks of the test of which two failed; then the result with a check not run given `fix`, a check that passed given `why`, `space` not run as `not_reached`, and a check `network` of a later build added, not run as `not_reached`; then the result with a check that passed without its `id`.
+/// Scenario: the result of the test, of which no check failed, is validated; then the checks of the test of which two failed; then the result with a check not run given `fix`, a check that passed given `why`, `space` not run as `not_reached`, `server`, whose row names no keys, given a `found`, and a check `network` of a later build added, not run as `not_reached`; then the result with a check that passed without its `id`, and with `build` given a `found` without `program` and `server`.
 ///
 /// Expected behavior:
 /// - the result passes, and so does each result of a later build;
-/// - the checks of which two failed are refused, and so is the check with no `id`.
+/// - the checks of which two failed are refused, and so are the check with no `id` and the `found` of `build` without its keys.
 #[test]
 fn the_checks_pass_their_schema() {
     let written = serde_json::to_value(none_failed()).unwrap();
@@ -362,6 +362,7 @@ fn the_checks_pass_their_schema() {
         ("/checks/0", "fix", json!("Give `--config`.")),
         ("/checks/3", "why", json!("not_given")),
         ("/checks/5", "why", json!("not_reached")),
+        ("/checks/1", "found", json!({"version": "0.2.0"})),
     ] {
         let later = with(&written, parent, member, Some(to));
         let complaints = complaints_at(SCHEMA, &later);
@@ -370,5 +371,8 @@ fn the_checks_pass_their_schema() {
     assert_eq!(complaints_at(SCHEMA, &network), Ok(Vec::new()));
     let no_id = with(&written, "/checks/1", "id", None);
     assert_ne!(complaints_at(SCHEMA, &no_id), Ok(Vec::new()));
+    let keyless = Some(json!({"version": "0.2.0"}));
+    let keyless_build = with(&written, "/checks/3", "found", keyless);
+    assert_ne!(complaints_at(SCHEMA, &keyless_build), Ok(Vec::new()));
     assert_eq!(ProgramReason::NotReady.details(), ["count", "checks"]);
 }
