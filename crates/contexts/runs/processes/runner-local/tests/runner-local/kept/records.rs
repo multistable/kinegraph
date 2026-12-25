@@ -72,7 +72,8 @@ impl KeptRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
-                | Plant::StartedDropped),
+                | Plant::StartedDropped
+                | Plant::Beaten(_)),
             ) => astray(Method::Parts, &plant),
             None => read,
         };

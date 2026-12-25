@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runner-local"
-description = "The local runner: one task that carries out every run of one server with its store and nothing else, making each step of a live run, firing each timer whose instant came, handing out the attempts that a worker's `take` may be handed and recording what its `settle` gives."
+description = "The local runner: one task that carries out every run of one server with its store and nothing else, making each step of a live run, firing each timer whose instant came, handing out the attempts that a worker's `take` may be handed, writing each `beat`, recording what its `settle` gives once the machine has judged it, and settling as failed each attempt that no worker ended by its limits."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,7 +17,8 @@ workspace = true
 # revisions; `kept-runs` and `kept-live-runs` the ports that keep the runs and what a live run
 # goes on from; `machine` a run's step and the record that it writes; `runner` the port that
 # the runner implements, and the clock; `runs` the worker's calls and a run's record;
-# `starting` the map of checked graphs and the waiters of a held `read`; `tokio` the task's
+# `starting` the map of checked graphs and the waiters of a held `read`; `serde_json` the
+# violation that a failure that the engine makes holds as its details; `tokio` the task's
 # queue, its answers and its yield; `futures-util` the first of the queue and the clock;
 # `getrandom` the bytes of a job's trace; `lru` the order of use of the runs held; and `log`
 # the server's lines.
@@ -36,6 +37,7 @@ lru.workspace = true
 machine.workspace = true
 runner.workspace = true
 runs.workspace = true
+serde_json.workspace = true
 starting.workspace = true
 # `sync`: the task's queue, and the answers that it gives back.
 tokio = { workspace = true, features = ["sync"] }
@@ -43,13 +45,12 @@ tokio = { workspace = true, features = ["sync"] }
 # The tests run the task on tokio's runtime of one thread, over runs' tables in SQLite in
 # memory (`runs-sqlite`, `sqlite`), each call of which `at-once` answers, and releases' adapter
 # in memory of the deployments, included by its path with the texts that its tests keep, which
-# keep a revision through `deployments` and list what `releases` names; `serde_json` writes a
-# start's event, and `validator` holds a reply to the worker's schema.
+# keep a revision through `deployments` and list what `releases` names; and `validator` holds a
+# reply to the worker's schema.
 [dev-dependencies]
 at-once.workspace = true
 deployments.workspace = true
 releases.workspace = true
 runs-sqlite.workspace = true
-serde_json.workspace = true
 sqlite.workspace = true
 validator.workspace = true

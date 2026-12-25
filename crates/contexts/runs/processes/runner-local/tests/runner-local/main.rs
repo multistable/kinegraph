@@ -12,6 +12,8 @@ extern crate runs as kinegraph_runs;
 #[cfg(test)]
 mod aside;
 #[cfg(test)]
+mod beats;
+#[cfg(test)]
 mod driver;
 #[cfg(test)]
 mod ended;
@@ -33,6 +35,8 @@ mod kept;
     reason = "these tests keep the revisions of the runners' cases by `kept` alone"
 )]
 mod kept_texts;
+#[cfg(test)]
+mod limits;
 #[cfg(test)]
 #[path = "../../../../ports/runner/tests/runner/moved.rs"]
 mod moved;
@@ -263,7 +267,7 @@ pub(crate) fn instant(text: &str) -> Instant {
 
 /// What a runner and its task give can be sent between threads and lives as long as the program, over adapters that can be shared, so that a host spawns the task on a runtime of many threads and a route awaits a call of its own.
 ///
-/// Scenario: a runner's task's `go_on`, and the runner's `carry_out`, `take`, `settle` and `idle`, are each handed to a function that takes a value that can be sent and lives as long as the program.
+/// Scenario: a runner's task's `go_on`, and the runner's `carry_out`, `take`, `beat`, `settle` and `idle`, are each handed to a function that takes a value that can be sent and lives as long as the program.
 ///
 /// Expected behavior:
 /// - it compiles; and each is dropped unasked.
@@ -285,6 +289,9 @@ fn what_a_runner_and_its_task_give_can_be_sent_between_threads() {
         &RunId("r".to_owned()),
     ));
     sent(runner.take(&shop(), &crate::driver::take(None)));
+    let beat: runs::Beat =
+        serde_json::from_value(json!({"protocol": 1, "key": "k", "attempt": 1})).unwrap();
+    sent(runner.beat(&shop(), &beat));
     sent(runner.settle(&shop(), &settle));
     sent(runner.idle());
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! J1 and J2 of local §8, over SQLite in memory: a server ended by force at each write of a run, before the write reaches the store and after the store kept it, and a server that starts again over the store, which goes on from the store alone (local §6).
+//! J1 and J2 of local §8, over SQLite in memory: a server ended by force at each write of a run, before the write reaches the store and after the store kept it, and a server that starts again over the store, which goes on from the store alone (local §6). A server ended between the read of the limits and the write of a failure that the engine makes records that failure once: the next server reads the limit again, and an attempt settled once is not settled again.
 
 use std::num::NonZeroU64;
 use std::pin::pin;
@@ -7,9 +7,11 @@ use std::pin::pin;
 use futures_util::future::select;
 use kinegraph_runner::{Case, Observed, Ran, cases, observed};
 
-use crate::driver::{go_on, ran};
+use crate::driver::ran;
+use crate::driver::{go_on, handed, take_of};
+use crate::limits::{after, beat, made, timed};
 use crate::plants::{Ending, Method};
-use crate::{Server, on_one_thread};
+use crate::{Server, case, on_one_thread, shop};
 
 /// Returns the methods of the writes that the store keeps of a run of `case` that no server's end stops, in their order.
 fn writes_of(case: &Case) -> Vec<Method> {
@@ -59,7 +61,7 @@ fn ended_at(case: &Case, number: u32, ending: Ending) -> (Ran, Vec<NonZeroU64>) 
 
 /// A step is whole or not there, and every occurrence recorded is taken once, in its order, however the server is ended (J1, J2).
 ///
-/// Scenario: of each of the runners' suite's five cases, a run is driven to its end once for each write that the store keeps of it and for each of the two endings: its first server ended by force at that write, before the store keeps it or after it kept it and before it is answered; and a second server over the same store, with the first's clock, drives it on, its worker settling first each job whose settlement was not answered. One ending is left out: a server ended after the store kept a hand-out, before it is answered. No worker then holds the attempt, and this runner settles no attempt as failed of itself, so the run would never end.
+/// Scenario: of each of the runners' suite's five cases, a run is driven to its end once for each write that the store keeps of it and for each of the two endings: its first server ended by force at that write, before the store keeps it or after it kept it and before it is answered; and a second server over the same store, with the first's clock, drives it on, its worker settling first each job whose settlement was not answered. One ending is left out: a server ended after the store kept a hand-out, before it is answered. No worker then holds the attempt, which the engine settles as failed at its deadline, so the run asks for an attempt that the case does not.
 ///
 /// Expected behavior:
 /// - each run gives the observations and the commands, in their order, that the case says, each command once;
@@ -88,4 +90,74 @@ fn a_server_ended_at_any_write_loses_nothing_and_takes_nothing_twice() {
             }
         }
     }
+}
+
+/// A server ended at the write of a failure that the engine makes, before the store keeps it or after, records that failure once: the next server reads the limit again where it was not kept, and does not settle again an attempt that was.
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is started, and no worker takes; its first server is ended by force at the write of `attempt.no_worker` 60 seconds on, before the store keeps it and, apart, after; a second server starts over the store with the first's clock.
+///
+/// Expected behavior:
+/// - of each ending, the run's occurrences hold `attempt.no_worker` once, recorded 60 seconds on.
+#[test]
+fn a_server_ended_at_the_write_of_a_failure_that_the_engine_makes_records_it_once() {
+    for ending in [Ending::Before, Ending::After] {
+        let first = Server::new();
+        let at = first.now();
+        on_one_thread(async {
+            let (runner, task) = first.going();
+            let run = first.start(&runner, &case("thin_big")).await;
+            let _ = runner.idle().await.unwrap();
+            let writes = u32::try_from(first.store.written().len()).unwrap();
+            first.store.end_at(writes + 1, ending);
+            first.move_to(after(at, 60));
+            first.store.ended().await;
+            task.abort();
+            let second = first.again();
+            let (runner, _task) = second.going();
+            let _ = runner.idle().await.unwrap();
+            let failed = vec![("attempt.no_worker".to_owned(), after(at, 60))];
+            assert_eq!(made(&second, &run), failed, "{ending:?}");
+        });
+    }
+}
+
+/// A server that starts settles as failed each attempt whose limit came while no server ran, each with the failure of the limit that it passed first, recorded with the clock of the server that starts (local §6).
+///
+/// Scenario: on a first server, the thin workflow's refund taking 120 seconds, three runs with an order of more than 100 cents are started: the first's attempt handed out at once, the second's handed out at once and beaten 60 seconds on, and the third started then and never taken. The first server is gone, and a second starts over the store an hour on.
+///
+/// Expected behavior:
+/// - the first run's occurrences hold `attempt.lost`, the second's `attempt.timed_out`, and the third's `attempt.no_worker`, each recorded an hour on.
+#[test]
+fn a_server_that_starts_settles_each_attempt_whose_limit_came_while_none_ran() {
+    let first = timed(120);
+    let at = first.now();
+    let runs = on_one_thread(async {
+        let (runner, _task) = first.going();
+        let lost = first.start(&runner, &case("thin_big")).await;
+        let _ = handed(&runner).await;
+        let timed_out = first.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        let beaten = runner.take(&shop(), &take_of(None, 1)).await.unwrap().jobs;
+        first.move_to(after(at, 60));
+        let job = &beaten[0];
+        assert_eq!(crate::jobs::run_of(job), &timed_out);
+        assert!(beat(&runner, &job.key, job.attempt).await.is_some());
+        let no_worker = first.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        [lost, timed_out, no_worker]
+    });
+    first.move_to(after(at, 3_600));
+    let second = first.again();
+    on_one_thread(async {
+        let (runner, _task) = second.going();
+        let _ = runner.idle().await.unwrap();
+    });
+    let failed: Vec<Vec<(String, _)>> = (runs.iter()).map(|run| made(&second, run)).collect();
+    let hour = after(at, 3_600);
+    let expected: Vec<Vec<(String, _)>> =
+        ["attempt.lost", "attempt.timed_out", "attempt.no_worker"]
+            .into_iter()
+            .map(|error_type| vec![(error_type.to_owned(), hour)])
+            .collect();
+    assert_eq!(failed, expected);
 }

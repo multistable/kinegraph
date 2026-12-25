@@ -17,7 +17,7 @@ use starting::{CheckedGraphs, Waiters};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::yield_now;
 
-use crate::handle::{Asked, Settling, Taking};
+use crate::handle::{Asked, Beating, Settling, Taking};
 use crate::held::HeldTake;
 use crate::stepping::Known;
 use crate::{RUNS_HELD, TRIED_AGAIN};
@@ -55,6 +55,10 @@ pub struct Task<S, D, C> {
     listed: bool,
     /// The instant at which the next timer is due, as far as the task knows; none where none is set.
     pub(crate) next_timer: Option<Instant>,
+    /// The instant at which the next attempt's limit comes, as far as the task knows: a hand-out and a step's opened attempt lower it, and nothing raises it but a read of the limits; none where none is kept.
+    pub(crate) next_limit: Option<Instant>,
+    /// Whether a limit that came is not read, or a failure that the engine makes of one is not recorded: a `take`, a `settle` and a `beat` are then unavailable.
+    pub(crate) limits_owed: bool,
     /// The `take`s that wait for an attempt.
     pub(crate) held: Vec<HeldTake>,
     /// Where to say, once the task is idle, when it next wakes of itself.
@@ -67,6 +71,8 @@ pub(crate) enum Work {
     Step(RunOf),
     /// A worker's `take`, with the end of its wait once the task has read it.
     Take(Taking, Option<Instant>),
+    /// A worker's `beat`.
+    Beat(Beating),
     /// A worker's `settle`.
     Settle(Settling),
 }
@@ -104,6 +110,8 @@ impl<S, D, C> Task<S, D, C> {
             again_at: None,
             listed: false,
             next_timer: None,
+            next_limit: None,
+            limits_owed: false,
             held: Vec::new(),
             idle: Vec::new(),
         }
@@ -116,10 +124,12 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Carries out the runs of the store until every [`LocalRunner`](crate::LocalRunner) of the task is dropped and it is idle (local §2 to §6). As it begins, it puts each live run of the store in its queue and fires each timer whose instant came (local §6). Then it does one thing at a time, in the order of its queue, each awaited whole, and gives the thread back to the runtime after each: a step of one run, a firing of the timers whose instant came, a `take` or a `settle`. Where it has nothing to do, it says so to each [`LocalRunner::idle`](crate::LocalRunner::idle) that waits, and waits on its queue and on the server's clock for the instant at which it next wakes of itself.
+    /// Carries out the runs of the store until every [`LocalRunner`](crate::LocalRunner) of the task is dropped and it is idle (local §2 to §6). As it begins, it puts each live run of the store in its queue, settles as failed each attempt whose limit came and fires each timer whose instant came (local §6). Then it does one thing at a time, in the order of its queue, each awaited whole, and gives the thread back to the runtime after each: a settling of the attempts whose limits came, a step of one run, a firing of the timers whose instant came, a `take`, a `beat` or a `settle`. Before any of these at an instant, it settles as failed each attempt whose limit came at or before it. Where it has nothing to do, it says so to each [`LocalRunner::idle`](crate::LocalRunner::idle) that waits, and waits on its queue and on the server's clock for the instant at which it next wakes of itself.
     pub async fn go_on(mut self) {
         self.list().await;
-        self.next_timer = Some(self.clock.now());
+        let now = self.clock.now();
+        self.next_timer = Some(now);
+        self.next_limit = Some(now);
         loop {
             while let Ok(asked) = self.asked.try_recv() {
                 self.receive(asked);
@@ -165,8 +175,12 @@ where
         }
     }
 
-    /// Does what has come by `now`, of the timers, the runs tried again and the held `take`s, and returns whether there was any.
+    /// Does what has come by `now`, of the limits, the timers, the runs tried again and the held `take`s, the limits first, and returns whether there was any.
     async fn due(&mut self, now: Instant) -> bool {
+        if self.next_limit.is_some_and(|at| at <= now) {
+            self.settle_limits(now).await;
+            return true;
+        }
         if self.next_timer.is_some_and(|at| at <= now) {
             self.fire(now).await;
             return true;
@@ -192,13 +206,15 @@ where
                 self.step(run).await;
             }
             Work::Take(taking, until) => self.take(taking, until, now).await,
+            Work::Beat(beating) => self.beat(beating, now).await,
             Work::Settle(settling) => self.settle(settling, now).await,
         }
     }
 
-    /// Returns the instant at which the task next wakes of itself: the earliest of the next timer's, the instant at which a run that the store did not serve is tried again, and each held `take`'s; none where there is none.
+    /// Returns the instant at which the task next wakes of itself: the earliest of the next timer's, the next attempt's limit, the instant at which a run that the store did not serve is tried again, and each held `take`'s; none where there is none.
     fn wake(&self) -> Option<Instant> {
-        earliest(earliest(self.next_timer, self.again_at), self.held_wake())
+        let timed = earliest(self.next_timer, self.next_limit);
+        earliest(earliest(timed, self.again_at), self.held_wake())
     }
 }
 
@@ -216,6 +232,7 @@ impl<S, D, C> Task<S, D, C> {
         match asked {
             Asked::CarryOut { space, run } => self.queue((space, run)),
             Asked::Take(taking) => self.work.push_back(Work::Take(taking, None)),
+            Asked::Beat(beating) => self.work.push_back(Work::Beat(beating)),
             Asked::Settle(settling) => self.work.push_back(Work::Settle(settling)),
             Asked::Idle(reply) => self.idle.push(reply),
         }
