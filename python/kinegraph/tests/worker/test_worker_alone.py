@@ -15,7 +15,8 @@ from jobs import ENDING, NAMED, PACED_WAIT, by_call, calls, job, jobs, served, t
 from pydantic import JsonValue
 from shop import EXAMPLES, ORDER, Order, Slip, briefly
 
-from kinegraph import Effect, Job, effect, serving
+from kinegraph import Effect, Job, effect
+from kinegraph.server import asking
 
 # Each worker here beats and asks a refused call again at the tests' quick pace.
 pytestmark = pytest.mark.usefixtures("quick")
@@ -230,8 +231,8 @@ def test_a_beat_refused_for_good_after_the_work_ended_settles_nothing_and_says_s
     - it says that it asks the beat again, and then that the attempt settles nothing since its
       beat was refused for good, by its reason and its class.
     """
-    monkeypatch.setattr(serving, "_FIRST_WAIT", PACED_WAIT)
-    monkeypatch.setattr(serving, "_LAST_WAIT", PACED_WAIT)
+    monkeypatch.setattr(asking, "_FIRST_WAIT", PACED_WAIT)
+    monkeypatch.setattr(asking, "_LAST_WAIT", PACED_WAIT)
     handed = jobs(job("k1", "shop.brief@1"))
     desk.replies += by_call(take=[handed, ENDING], beat=[raw(b""), FORBIDDEN])
 

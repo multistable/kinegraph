@@ -1,22 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
-"""How a worker reaches its server: what it is told, and each call that it makes there.
+"""How a worker or a client reaches its server: what it is told, and each call that it makes there.
 
-A worker is told its server, its space and its credential as a leaf of the command line is (worker
-§5, command line §6). What the code that starts it names wins over a variable, which is then not
-read, and the credential comes from its variable or its file alone. What it is told is judged where
-it starts, and a worker that a leaf's refusal would stop does not start: `NotStarted` says why, by
-the command line's own reason (command line §5).
+A worker or a client is told its server, its space and its credential as a leaf of the command line
+is (worker §5, command line §6). What the code that makes it names wins over a variable, which is
+then not read, and the credential comes from its variable or its file alone. What it is told is
+judged where it is made, and one that a leaf's refusal would stop is not made: `NotStarted` says
+why, by the command line's own reason (command line §5).
 
 A call is a `POST` of one JSON body at the call's address (API §1), with the credential in the
 `Authorization` header and no `Origin` header (API §3). It is answered with the call's reply, or
 with a refusal as a leaf says one: a server's problem whole, or the program's own reason where no
 problem came (command line §5). What to do with a refusal is the caller's to say, by its class.
 
-The body is written whole before the reply is read. So a problem that a server answers before it has
-read the body, and then closes on it, may be lost as the body is written, and the call refused as
-`server_unreachable`. kinegraph's server reads off a body that it refuses within its call's bound,
-so against it only a body longer than that bound meets this, whether the server refuses the body as
-`too_large` (API §4) or refuses the call for a step that it judges from the head (API §3).
+A call sends the bytes that its caller wrote once, through `written`, so that a call asked again
+sends the same bytes (API §8). The body is written whole before the reply is read. So a problem
+that a server answers before it has read the body, and then closes on it, may be lost as the body
+is written, and the call refused as `server_unreachable`. kinegraph's server reads off a body that
+it refuses within its call's bound, so against it only a body longer than that bound meets this,
+whether the server refuses the body as `too_large` (API §4) or refuses the call for a step that it
+judges from the head (API §3).
 
 Laws:
 - the credential is read again for each call, and where what is read would refuse a leaf, the one
@@ -50,7 +52,7 @@ from kinegraph.model import Model
 from kinegraph.problem import Class, Problem
 from kinegraph.server.received import NoReplyError, UnreadError, received, retry_after
 
-# Where a server in development listens, and so where a worker that is told none asks.
+# Where a server in development listens, and so where a worker or a client that is told none asks.
 _DEVELOPMENT = "http://127.0.0.1:5463"
 
 # How long a reply is waited for, in seconds, beyond the time that the call asks the server to hold
@@ -73,14 +75,23 @@ _ADDRESS = (
 # How a space's name is written, said in each refusal of one.
 _SPACE = "a space's name, of text that UTF-8 writes"
 
+Made = Literal["worker", "client"]
+"""What is told its server: a worker, or a client of the runs."""
+
+# What a refusal for no space says of the space, by what is told it.
+_SPACE_OF: dict[Made, str] = {
+    "worker": "the space whose jobs the worker takes, or name it where the worker is made",
+    "client": "the space whose runs the client starts and reads, or name it where it is made",
+}
+
 Unstarted = Literal["invalid_variable", "invalid_argument", "no_space", "credential_unusable"]
-"""Why a worker does not start: the command line's reason for what refuses a leaf."""
+"""Why a worker or a client is not made: the command line's reason for what refuses a leaf."""
 
 ReplyT = TypeVar("ReplyT", bound=Model)
 
 
 class NotStarted(Exception):  # noqa: N818 -- named as the package names a refusal, `NotAnEffect`
-    """A worker is not started, as what it is told would refuse a leaf of the command line.
+    """A worker or a client is not made, as what it is told would refuse a leaf of the command line.
 
     `reason` is the command line's reason, and `details` what it states under the keys that the
     reason names (command line §5): `variable` and `expected` for `invalid_variable`, `argument`
@@ -132,7 +143,7 @@ class _UnusableError(Exception):
 
 
 class Server:
-    """The server that a worker asks, in its one space, with the credential that it presents."""
+    """The server that a worker or a client asks, in its one space, with its credential."""
 
     def __init__(self, address: SplitResult, space: str, credential: str | Path | None) -> None:
         """Makes the way to a server at its address, judged, with the credential's source.
@@ -150,12 +161,19 @@ class Server:
         self._last = None if credential is None else _credential(credential)
 
     @classmethod
-    def told(cls, server: str | None, space: str | None, environ: Mapping[str, str]) -> "Server":
-        """Returns the server that a worker is told of, or refuses its start as a leaf is refused.
+    def told(
+        cls,
+        server: str | None,
+        space: str | None,
+        environ: Mapping[str, str],
+        made: Made = "worker",
+    ) -> "Server":
+        """Returns the server that a worker or a client is told of, or refuses it as a leaf.
 
-        `server` and `space` are what the code that starts the worker names, and `environ` its
-        variables. A refusal is the first of the command line's order that holds:
-        `invalid_variable`, `invalid_argument`, `no_space` and `credential_unusable`.
+        `server` and `space` are what the code that makes it names, `environ` its variables, and
+        `made` what it is, which the refusal for no space names. A refusal is the first of the
+        command line's order that holds: `invalid_variable`, `invalid_argument`, `no_space` and
+        `credential_unusable`.
         """
         variable = environ.get("KINEGRAPH_SERVER")
         if server is None and variable is not None and _address(variable) is None:
@@ -188,10 +206,7 @@ class Server:
             raise NotStarted(why, reason="invalid_argument", details=details)
         space = space if space is not None else spaced
         if not space:
-            why = (
-                "no space is named: set KINEGRAPH_SPACE to the space whose jobs the worker takes, "
-                "or name it where the worker is made"
-            )
+            why = f"no space is named: set KINEGRAPH_SPACE to {_SPACE_OF[made]}"
             raise NotStarted(why, reason="no_space", details={})
         source = given if named is None else Path(named)
         try:
@@ -218,28 +233,22 @@ class Server:
         self,
         context: Literal[Context.intake, Context.runs, Context.releases, Context.access],
         name: str,
-        body: Model | dict[str, JsonValue],
+        body: bytes,
         reply: type[ReplyT] | TypeAdapter[ReplyT],
         *,
         wait_seconds: int = 0,
     ) -> Answered[ReplyT] | Refused:
         """Returns what the server answers to one call: the call's reply, or the refusal.
 
-        `context` is one of the contexts that take a call (API §1). `body` is the call's body: a
-        model, written as its schema takes it, or the JSON object of a body of `settle` that an
-        attempt gives, written as it is, which may no longer be in its model's form once a secret
-        was withheld from it, and which the engine judges. `reply` reads the call's reply: its
-        model, or an adapter of the models of which it is one; a member that the model does not
-        know is read past, at any depth, whatever the model says of such members (API §9).
+        `context` is one of the contexts that take a call (API §1). `body` is the call's body, as
+        `written` gives it, sent as it is. `reply` reads the call's reply: its model, or an adapter
+        of the models of which it is one; a member that the model does not know is read past, at
+        any depth, whatever the model says of such members (API §9).
         `wait_seconds` is how long the call asks the server to hold it (API §6), beyond which a
         reply is waited for 60 seconds.
         """
         path = f"/v1/spaces/{quote(self.space, safe='')}/{context}/{name}"
-        if isinstance(body, Model):
-            written = body.written()
-        else:
-            written = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
-        exchanged = await self._exchanged(path, written.encode(), wait_seconds)
+        exchanged = await self._exchanged(path, body, wait_seconds)
         if isinstance(exchanged, Refused):
             return exchanged
         status, headers, given = exchanged
@@ -333,6 +342,18 @@ class Server:
                 "file that holds those that verify the server."
             ),
         )
+
+
+def written(body: Model | dict[str, JsonValue]) -> bytes:
+    """Returns the bytes of a call's body, written once, which each try of the call sends.
+
+    A model is written as its schema takes it; a JSON object, the body of `settle` that an attempt
+    gives, as it is, which may no longer be in its model's form once a secret was withheld from it,
+    and which the engine judges.
+    """
+    if isinstance(body, Model):
+        return body.written().encode()
+    return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
 
 
 def unread(status: int | None) -> Refused:

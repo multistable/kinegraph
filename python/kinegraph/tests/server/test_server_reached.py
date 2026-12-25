@@ -21,7 +21,7 @@ from desk import GO_ON, Desk, beat, serving
 from kinegraph.describe import Context
 from kinegraph.problem import Class
 from kinegraph.runs.calls import BeatReply, BeatVerdict, SettleReplyAccepted, SettleResult
-from kinegraph.server import Answered, Refused, Server, reached
+from kinegraph.server import Answered, Refused, Server, reached, written
 
 
 def certified(folder: Path, name: str) -> Iterator[tuple[Desk, Path]]:
@@ -175,7 +175,9 @@ def test_a_call_to_a_server_that_does_not_read_ends_within_its_bound(
     settle = SettleResult(protocol=1, key="k1", attempt=1, result="x" * 16_000_000)
 
     refused = asyncio.run(
-        Server.told(deaf, "shop", {}).call(Context.runs, "settle", settle, SettleReplyAccepted)
+        Server.told(deaf, "shop", {}).call(
+            Context.runs, "settle", written(settle), SettleReplyAccepted
+        )
     )
 
     assert isinstance(refused, Refused)

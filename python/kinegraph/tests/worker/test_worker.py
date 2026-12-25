@@ -24,7 +24,7 @@ from shop import EXAMPLES, ORDER, Keyed, Slip, plain
 
 from kinegraph import Example, Job, NotServed, effect, serving
 from kinegraph.runs.calls import Take
-from kinegraph.server import NotStarted
+from kinegraph.server import NotStarted, asking
 from kinegraph.worker import Worker
 
 # The schema that every lock file passes.
@@ -255,9 +255,10 @@ def test_a_worker_beats_within_its_page_and_waits_as_its_module_says() -> None:
     - the first wait is 1 second, and the last 30, as the module says.
     """
     stated = vars(serving)
+    waits = vars(asking)
 
     assert stated["_BEAT_SECONDS"] <= BEAT_AT_MOST
-    assert (stated["_FIRST_WAIT"], stated["_LAST_WAIT"]) == (1.0, 30.0)
+    assert (waits["_FIRST_WAIT"], waits["_LAST_WAIT"]) == (1.0, 30.0)
 
 
 @dataclass(frozen=True)

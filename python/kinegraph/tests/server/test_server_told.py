@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from desk import CREDENTIAL_FILE
 
-from kinegraph.server import NotStarted, Server
+from kinegraph.server import Made, NotStarted, Server
 
 # What the details of a refusal expect of a server's address, and of a space.
 ADDRESS = (
@@ -345,3 +345,38 @@ def test_the_credential_is_read_for_each_call_and_the_last_good_one_kept(tmp_pat
     read.append(told.credential())
 
     assert read == [first, "second", "second", "second"]
+
+
+@pytest.mark.parametrize(
+    ("made", "said"),
+    [
+        pytest.param(
+            "worker",
+            "no space is named: set KINEGRAPH_SPACE to the space whose jobs the worker takes, or "
+            "name it where the worker is made",
+            id="worker",
+        ),
+        pytest.param(
+            "client",
+            "no space is named: set KINEGRAPH_SPACE to the space whose runs the client starts and "
+            "reads, or name it where it is made",
+            id="client",
+        ),
+    ],
+)
+def test_the_refusal_for_no_space_names_the_space_of_what_is_told(made: Made, said: str) -> None:
+    """The refusal for no space says which space to name: a worker's, or a client's.
+
+    Scenario: a worker, then a client of the runs, is told no space, by neither the code nor the
+    variable.
+
+    Expected behavior:
+    - each is refused as `no_space`, with no details;
+    - the worker's refusal names the space whose jobs it takes, and the client's the space whose
+      runs it starts and reads.
+    """
+    with pytest.raises(NotStarted) as refused:
+        Server.told(None, None, {}, made)
+
+    assert (refused.value.reason, refused.value.details) == ("no_space", {})
+    assert str(refused.value) == said

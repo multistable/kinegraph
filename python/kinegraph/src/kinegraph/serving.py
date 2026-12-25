@@ -38,7 +38,7 @@ from kinegraph.runs.calls import (
     TakeReply,
 )
 from kinegraph.runs.secret import NotInForm
-from kinegraph.server import Answered, Refused, Server, unread
+from kinegraph.server import Answered, Refused, Server, unread, waited, written
 
 # What the worker says of a wait and of an attempt that it ends.
 _LOG = logging.getLogger(__name__)
@@ -75,10 +75,6 @@ _BEAT_SECONDS = 10.0
 # How long a `take` asks the server to hold it, in seconds: the most that its model takes
 # (worker §5).
 _HOLD_SECONDS = _bounds("wait_seconds")[1]
-
-# The first wait before a refused call is asked again, in seconds, and the longest.
-_FIRST_WAIT = 1.0
-_LAST_WAIT = 30.0
 
 # What `settle` answers: the schema's `SettleReply`, one of this build's four cases or a later one.
 _SettleReply: TypeAlias = (
@@ -411,6 +407,8 @@ class Serving:
     ) -> ReplyT:
         """Returns the reply to a call, asked again while asking again may mend its refusal.
 
+        The body is written once, and each try sends its bytes; each waits as `waited` says.
+
         The refusals are counted from the one that the worker said it waits after: a `take` asked
         at once after `unavailable` starts from the count of the one before it, so that across it
         the worker says once that it waits, and once that the call is answered again; where it is
@@ -421,8 +419,9 @@ class Serving:
             _Unavailable: Where it is a `take` that the server holds no room for.
 
         """
+        sent = written(body)
         while True:
-            outcome = await self._told.call(Context.runs, name, body, reply, wait_seconds=hold)
+            outcome = await self._told.call(Context.runs, name, sent, reply, wait_seconds=hold)
             if isinstance(outcome, Answered):
                 if refusals:
                     counted = "1 refusal" if refusals == 1 else f"{refusals} refusals"
@@ -433,9 +432,7 @@ class Serving:
             # A `take` that held nothing open, and is refused as `unavailable` too, waits as any.
             if name == "take" and outcome.reason == "unavailable" and hold:
                 raise _Unavailable(outcome.retry_after_seconds, refusals + 1 if refusals else 0)
-            wait = outcome.retry_after_seconds
-            if wait is None:
-                wait = min(_FIRST_WAIT * 2**refusals, _LAST_WAIT)
+            wait = waited(outcome, refusals)
             if not refusals:
                 _LOG.warning(
                     "`%s` is refused as `%s`: asking again after %s seconds, and again until it "

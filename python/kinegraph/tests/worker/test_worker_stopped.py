@@ -35,10 +35,11 @@ import asyncio
 import sys
 
 from kinegraph import Job, Worker, effect, serving
+from kinegraph.server import asking
 from shop import EXAMPLES, Order, Slip
 
 serving._BEAT_SECONDS = 0.05
-serving._FIRST_WAIT = 1.0
+asking._FIRST_WAIT = 1.0
 
 
 @effect("shop.wait@1", examples=EXAMPLES)

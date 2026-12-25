@@ -1,10 +1,32 @@
 # SPDX-License-Identifier: Apache-2.0
-"""How a worker reaches its server: what it is told, and each call that it makes there.
+"""How a worker or a client reaches its server: what it is told, each call, and when to ask again.
 
-`kinegraph.server.reached` holds the way to a server, what it is told and its call, and
-`kinegraph.server.received` how a reply is read from the connection.
+`kinegraph.server.reached` holds the way to a server, what it is told and its call,
+`kinegraph.server.received` how a reply is read from the connection, and `kinegraph.server.asking`
+how long a refused call waits before it is asked again, and for how long a client asks.
 """
 
-from kinegraph.server.reached import Answered, NotStarted, Refused, Server, Unstarted, unread
+from kinegraph.server.asking import ASKING_SECONDS, waited
+from kinegraph.server.reached import (
+    Answered,
+    Made,
+    NotStarted,
+    Refused,
+    Server,
+    Unstarted,
+    unread,
+    written,
+)
 
-__all__ = ["Answered", "NotStarted", "Refused", "Server", "Unstarted", "unread"]
+__all__ = [
+    "ASKING_SECONDS",
+    "Answered",
+    "Made",
+    "NotStarted",
+    "Refused",
+    "Server",
+    "Unstarted",
+    "unread",
+    "waited",
+    "written",
+]

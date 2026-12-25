@@ -260,7 +260,7 @@ exhaustive = true
 layers = [
     "worker",
     "serving",
-    "handlers | server",
+    "handlers",
     "manifested",
     "placed",
     "(intake) | (rehearsals)",
@@ -268,6 +268,7 @@ layers = [
     "(releases)",
     "graphs",
     "(access)",
+    "server",
     "describe | problem",
     "model",
 ]
