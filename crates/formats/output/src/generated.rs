@@ -6,6 +6,7 @@
 //! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states. The schemas of runs' calls `start` and `read` are given so in `calls`, from `replies`.
 
 mod calls;
+pub(crate) mod most;
 
 pub use calls::{read_schema, start_schema};
 
@@ -15,8 +16,8 @@ use access::Whoami;
 use graphs::{Document, LockFile, Manifest, Rule};
 use rehearsals::{Rehearsed, Scenario, ScenarioRefusal};
 use runs::{
-    Beat, BeatReply, Read, ReadReply, SecretNotFound, Settle, SettleReply, Start, StartReply, Take,
-    TakeReply, record,
+    Beat, BeatReplyRead, Read, ReadReply, SecretNotFound, Settle, SettleReplyRead, Start,
+    StartReply, Take, TakeReply, Violation, record,
 };
 use schemars::transform::RecursiveTransform;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings, json_schema};
@@ -25,7 +26,7 @@ use serde_json::{Map, Value, json};
 use crate::open::opened;
 use crate::{
     Described, LeafDescription, Line, Listing, Migrated, NoneFailed, Problem, Program, Reasons,
-    Version,
+    RuleItem, Version,
 };
 
 /// A file that is written from a type.
@@ -45,7 +46,9 @@ impl Generated {
     }
 }
 
-/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, in the order of their paths, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example. Each file of `replies`, which holds what a server or the program writes, a reply, a line or an event, is written opened. The others are written as their types give them: the files that an author keeps, and the schema of the worker's calls, the replies to the worker's three calls among them.
+/// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, in the order of their paths, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example. Each file of `replies`, which holds what a server or the program writes, a reply, a line or an event, is written opened. The others are written as their types give them: the files that an author keeps.
+///
+/// One file, the worker's, states one type in two forms. A violation as a worker's library writes it is `Violation`, kept as its type gives it with the rest of what a worker sends; as a worker reads it in what `settle` answers, it is `ViolationRead`, in which a reader reads past a member that it does not know.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
     let opened = replies().into_iter().map(|reply| Generated {
@@ -69,10 +72,6 @@ pub fn generated() -> Vec<Generated> {
             Generated {
                 path: "contracts/schemas/scenario.v1.json",
                 text: written(&scenario_schema()),
-            },
-            Generated {
-                path: "contracts/schemas/worker.v1.json",
-                text: schema::<WorkerCalls>(),
             },
         ])
         .collect();
@@ -156,26 +155,34 @@ pub(crate) fn replies() -> Vec<Reply> {
             &["Start"],
         ),
         reply("contracts/schemas/whoami.v1.json", schema::<Whoami>(), &[]),
+        reply(
+            "contracts/schemas/worker.v1.json",
+            read_past(&schema::<WorkerCalls>(), WORKER_SENT),
+            WORKER_SENT,
+        ),
     ]
 }
 
-/// Returns the rules of the check's findings (types §3), under `items`, each in the order of [`Rule::ALL`] with its name, `rule`, its `title`, its `fix` and its `example`, as the format holds them. An example that is not JSON is null, which the format's tests refuse.
+/// The definitions of the worker's file that a worker sends, which stay as they are: the three bodies, each with the objects that only they hold, and the details that a library writes as a failure's, which the engine judges (errors §3.1, §4).
+const WORKER_SENT: &[&str] = &[
+    "Take",
+    "KindAndVersion",
+    "Beat",
+    "Settle",
+    "SettleResult",
+    "SettleFailure",
+    "Failure",
+    "SecretNotFound",
+    "Violation",
+];
+
+/// Returns the rules of the check's findings (types §3), under `items`, each a [`RuleItem`] in the order of [`Rule::ALL`]: its name, `rule`, its `title`, its `fix` and its `example`, as the format holds them. An example that is not JSON is null, which the format's tests refuse.
 fn rules() -> Value {
-    let items: Vec<Value> = Rule::ALL
-        .iter()
-        .map(|rule| {
-            json!({
-                "rule": rule,
-                "title": rule.title(),
-                "fix": rule.fix(),
-                "example": serde_json::from_str::<Value>(rule.example()).ok(),
-            })
-        })
-        .collect();
+    let items: Vec<RuleItem> = Rule::ALL.iter().copied().map(RuleItem::from).collect();
     json!({ "items": items })
 }
 
-/// The worker's three calls, which one file states: the body of each and its reply, each under `$defs`, where a reader takes the one that it reads or writes. The details of `secret.not_found`, which a worker's library writes as a failure's, stand under `$defs` too, and in no call.
+/// The worker's three calls, which one file states: the body of each and its reply, each under `$defs`, where a reader takes the one that it reads or writes. Each reply is stated as a worker reads it, through the types of what it reads. The details of `secret.not_found` and of `given.violated`, a violation, which a worker's library writes as a failure's, stand under `$defs` too, and in no call.
 struct WorkerCalls;
 
 impl JsonSchema for WorkerCalls {
@@ -185,23 +192,24 @@ impl JsonSchema for WorkerCalls {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         let calls = json_schema!({
-            "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. Under `$defs` too, and in no call, stand the details of `secret.not_found` (errors §3.1), which a worker's library writes as a failure's `details`.",
+            "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. A reply is read past a member that the worker does not know (API §9), and takes a word that a later build adds to a set, and a later case of what `settle` answers (versions §2); a body holds no member that its call does not take (API §1). Under `$defs` too, and in no call, stand the details of `secret.not_found` and of `given.violated`, a violation (errors §3.1), which a worker's library writes as a failure's `details`, each exact.",
             "anyOf": [
                 generator.subschema_for::<Take>(),
                 generator.subschema_for::<TakeReply>(),
                 generator.subschema_for::<Beat>(),
-                generator.subschema_for::<BeatReply>(),
+                generator.subschema_for::<BeatReplyRead>(),
                 generator.subschema_for::<Settle>(),
-                generator.subschema_for::<SettleReply>(),
+                generator.subschema_for::<SettleReplyRead>(),
             ],
         });
         // Stated under `$defs` alone, after the calls: a failure's details are no call's body, so the root does not take them.
         let _ = generator.subschema_for::<SecretNotFound>();
+        let _ = generator.subschema_for::<Violation>();
         calls
     }
 }
 
-/// A leaf's description, which one file states, with what `describe` gives under `$defs`: the program or one leaf (command line §7).
+/// A leaf's description, which one file states, with what `describe` gives under `$defs`: the program, one leaf, or a name's senses (command line §7).
 struct LeafParts;
 
 impl JsonSchema for LeafParts {
@@ -211,7 +219,7 @@ impl JsonSchema for LeafParts {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         let leaf = json_schema!({
-            "description": "A leaf's description, as `kinegraph describe <path>` gives it under `leaf` (command line §7). Under `$defs`, `Described` is what `describe` gives: the program under `program`, or one leaf under `leaf`.",
+            "description": "A leaf's description, as `kinegraph describe <path>` gives it under `leaf` (command line §7). Under `$defs`, `Described` is what `describe` gives: the program under `program`; one leaf under `leaf`, with `senses` beside it where its words have any; or a name's senses alone under `senses`.",
             "allOf": [generator.subschema_for::<LeafDescription>()],
         });
         // Stated under `$defs` alone: what `describe` gives is no leaf's description, so the root does not take it.
@@ -404,12 +412,12 @@ fn take_members(object: &mut Map<String, Value>) {
 
 /// Removes from one schema what no published format means.
 ///
-/// The `null` that schemars adds to a field that may be left out goes (schemars adds it to such a field alone, so every property is tightened): the pages give such a field no `null`, and the check refuses a value of a form that its page does not give (document §7 and manifest §7, item 1). A field that holds a value (document §4), such as a message edge's `payload` or a document's `output`, keeps `null` as one of its literals, since the definition of a value states it, and no property does. And `format` goes, since the engine never asserts it (types §2.1), and a reader in another language would take it for a promise.
+/// The `null` that schemars adds to a field that may be left out goes (schemars adds it to such a field alone, so every property is tightened): the pages give such a field no `null`, and the check refuses a value of a form that its page does not give (document §7 and manifest §7, item 1). A field that holds a value (document §4), such as a message edge's `payload` or a document's `output`, keeps `null` as one of its literals, since the definition of a value states it, and no property does. And `format` goes, since the engine never asserts it (types §2.1), and a reader in another language would take it for a promise; the most that it says of a number is stated in its place, as [`most::state_most`] does, since every published number but a value has one (types §2.6).
 fn tighten(schema: &mut Schema) {
     let Some(object) = schema.as_object_mut() else {
         return;
     };
-    object.remove("format");
+    most::state_most(object);
     if let Some(Value::Object(properties)) = object.get_mut("properties") {
         for property in properties.values_mut() {
             if let Value::Object(property) = property {

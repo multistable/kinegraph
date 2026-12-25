@@ -30,6 +30,7 @@ pub struct Firing {
     #[serde(flatten, deserialize_with = "work_read_whole")]
     pub work: Option<OutsideWork>,
     /// The record's number at the write that last changed the firing.
+    #[serde(deserialize_with = "number::read_whole")]
     pub changed: NonZeroU64,
 }
 

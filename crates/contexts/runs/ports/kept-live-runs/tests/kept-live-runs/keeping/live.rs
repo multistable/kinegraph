@@ -7,8 +7,9 @@ use std::num::NonZeroU64;
 use access::Space;
 use graphs::KindAndVersion;
 use kinegraph_kept_live_runs::{
-    HandOut, KeptAttempt, KeptLiveRuns, KeptTimer, LiveRun, NotFired, NotHandedOut, NotRead,
-    NotSettled, NotStepped, Occurrences, ReadyAttempt, ReadyAttempts, Recorded, StepWrite, Timers,
+    HandOut, KeptAttempt, KeptLimit, KeptLiveRuns, KeptTimer, Limit, Limits, LiveRun, NotBeaten,
+    NotFired, NotHandedOut, NotRead, NotSettled, NotStepped, Occurrences, ReadyAttempt,
+    ReadyAttempts, Recorded, StepWrite, Timers,
 };
 use runs::{AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, TimerKey};
 
@@ -197,6 +198,7 @@ impl KeptLiveRuns for Keeping {
         kinds: &[KindAndVersion],
         now: Instant,
         at_most: MaxJobs,
+        leaving_out: &[RunId],
     ) -> impl Future<Output = Result<ReadyAttempts, NotRead>> + Send {
         if let Some(not) = self.unserved(Call::Reads) {
             return ready(Err(not));
@@ -226,15 +228,18 @@ impl KeptLiveRuns for Keeping {
                 })
             })
             .collect();
+        let left_out = |ready: &ReadyAttempt| leaving_out.contains(&ready.run);
         let every_space = self.has(Fault::AnySpace) || self.has(Fault::NextAnySpace);
         let next = (open.iter())
             .filter(|(held, _, _)| *held == space || every_space)
+            .filter(|(_, _, ready)| !left_out(ready) || self.has(Fault::NextOfLeftOut))
             .map(|(_, _, ready)| ready.attempt.not_before)
             .filter(|at| *at > now && !self.has(Fault::NoNext))
             .min();
         let mut attempts: Vec<ReadyAttempt> = (open.into_iter())
             .filter(|(held, ended, _)| !ended && (*held == space || self.has(Fault::AnySpace)))
             .map(|(_, _, ready)| ready)
+            .filter(|ready| !left_out(ready) || self.has(Fault::LeftOutGiven))
             .filter(|ready| ready.attempt.not_before <= now || self.has(Fault::Early))
             .collect();
         if self.has(Fault::ByKey) {
@@ -297,5 +302,79 @@ impl KeptLiveRuns for Keeping {
             Some(row) => self.handed(place, row, hand_out),
         };
         ready(answer)
+    }
+
+    fn beat(
+        &self,
+        space: &Space,
+        key: &AttemptKey,
+        at: Instant,
+    ) -> impl Future<Output = Result<(), NotBeaten>> + Send {
+        if let Some(not) = self.unserved(Call::Writes) {
+            return ready(Err(match not {
+                NotRead::Unavailable => NotBeaten::Unavailable,
+                NotRead::Unreadable => NotBeaten::Unreadable,
+            }));
+        }
+        let mut kept = self.kept.lock().unwrap();
+        let any_space = self.has(Fault::BeatAnySpace);
+        let run = (kept.runs.iter_mut())
+            .find(|((of, _), run)| (of == space || any_space) && run.attempts.contains_key(key))
+            .map(|(_, run)| run);
+        ready(self.beaten(run, key, at))
+    }
+
+    fn limits(&self, until: Instant) -> impl Future<Output = Result<Limits, NotRead>> + Send {
+        if let Some(not) = self.unserved(Call::Reads) {
+            return ready(Err(not));
+        }
+        let kept = self.kept.lock().unwrap();
+        let first_space = kept.runs.keys().next().map(|(space, _)| space.clone());
+        let mut kept_limits: Vec<KeptLimit> = (kept.runs.iter())
+            .filter(|((space, _), run)| {
+                (!run.ended || self.has(Fault::LimitOfEndedRun))
+                    && (!self.has(Fault::LimitsOneSpace) || Some(space) == first_space.as_ref())
+            })
+            .flat_map(|((space, id), run)| {
+                (run.attempts.iter())
+                    .filter(|(_, row)| !row.ended || self.has(Fault::LimitOfSettled))
+                    .filter(|(_, row)| !(self.has(Fault::NoWait) && row.first.limit == Limit::Wait))
+                    .map(|(key, row)| KeptLimit {
+                        space: space.clone(),
+                        run: id.clone(),
+                        key: key.clone(),
+                        first: self.as_given(row.first),
+                    })
+            })
+            .collect();
+        kept_limits.sort_by(|one, other| {
+            let at = one.first.at.cmp(&other.first.at);
+            let key = one.key.0.cmp(&other.key.0);
+            let space = one.space.cmp(&other.space);
+            if self.has(Fault::LimitsByKey) {
+                key.then(at).then(space)
+            } else if self.has(Fault::LimitsBySpace) {
+                at.then(space).then(key)
+            } else if self.has(Fault::LimitsKeysDown) {
+                at.then(key.reverse()).then(space)
+            } else {
+                at.then(key).then(space)
+            }
+        });
+        let next = (kept_limits.iter())
+            .map(|limit| limit.first.at)
+            .filter(|at| *at > until)
+            .min()
+            .filter(|_| !self.has(Fault::LimitsNoNext));
+        let passed = (kept_limits.into_iter())
+            .filter(|limit| {
+                if self.has(Fault::BeforeOnly) {
+                    limit.first.at < until
+                } else {
+                    limit.first.at <= until
+                }
+            })
+            .collect();
+        ready(Ok(Limits { passed, next }))
     }
 }

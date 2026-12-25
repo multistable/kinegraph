@@ -17,16 +17,19 @@ use runs::{
 };
 use serde_json::{Value, json};
 
-use crate::{HandOut, KeptAttempt, KeptTimer, LiveRun, Occurrences, Recorded, StepWrite};
+use crate::{
+    FirstLimit, HandOut, KeptAttempt, KeptLimit, KeptTimer, Limit, LiveRun, Occurrences, Recorded,
+    StepWrite,
+};
 
-/// The suite's own document: after its start, two refunds of `shop.refund@1` at once, `refund` and `again`, and a wait of 30 seconds, `pause`. No document of the runners' fixture opens two attempts of one run at once, or an attempt and a timer.
+/// The suite's own document: after its start, two refunds of `shop.refund@1` at once, `refund`, of 60 seconds, and `again`, of 300, so that a worker's attempt at the first passes its deadline before its 90 seconds and one at the second its 90 seconds first; and a wait of 30 seconds, `pause`. No document of the runners' fixture opens two attempts of one run at once, or an attempt and a timer.
 const BOTH: &str = r#"{
   "kinegraph": 1,
   "name": "both",
   "nodes": [
     {"id": "start", "kind": "on_start@1"},
-    {"id": "refund", "kind": "shop.refund@1", "with": {"order_id": "o1"}},
-    {"id": "again", "kind": "shop.refund@1", "with": {"order_id": "o1"}},
+    {"id": "refund", "kind": "shop.refund@1", "with": {"order_id": "o1"}, "timeout_seconds": 60},
+    {"id": "again", "kind": "shop.refund@1", "with": {"order_id": "o1"}, "timeout_seconds": 300},
     {"id": "pause", "kind": "wait@1", "with": {"duration_seconds": 30}}
   ],
   "edges": [
@@ -275,8 +278,7 @@ impl<'a> Walk<'a> {
         worker: Option<&Worker>,
         at: Instant,
     ) -> Option<(HandOut, Record)> {
-        let key = self.attempt(node)?.key.clone();
-        HandOut::new(&self.record, key, worker, at)
+        HandOut::new(&self.record, self.attempt(node)?, worker, at)
     }
 
     /// Returns the step that takes the next occurrence made from the record above the run's, to the record above the one that the step gives: each number, and each part's `changed`, one greater.
@@ -295,8 +297,8 @@ impl<'a> Walk<'a> {
         worker: Option<&Worker>,
         at: Instant,
     ) -> Option<HandOut> {
-        let key = self.attempt(node)?.key.clone();
-        HandOut::new(&raised(&self.record)?, key, worker, at).map(|(hand_out, _)| hand_out)
+        HandOut::new(&raised(&self.record)?, self.attempt(node)?, worker, at)
+            .map(|(hand_out, _)| hand_out)
     }
 
     /// Notes that the store kept a hand-out, whose record is `record`.
@@ -332,6 +334,17 @@ impl<'a> Walk<'a> {
             run: self.run.clone(),
             key: key.clone(),
             at: *at,
+        })
+    }
+
+    /// Returns the newest attempt at `node` as the limits' read gives it, past `limit` at `at`.
+    #[must_use]
+    pub fn kept_limit(&self, node: &str, limit: Limit, at: Instant) -> Option<KeptLimit> {
+        Some(KeptLimit {
+            space: self.space.clone(),
+            run: self.run.clone(),
+            key: self.attempt(node)?.key.clone(),
+            first: FirstLimit { limit, at },
         })
     }
 

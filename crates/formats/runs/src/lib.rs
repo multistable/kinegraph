@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The published language of runs: what a worker and the engine say to each other, what a client asks of runs to start a run and read its record, and what it is answered, a failure, a violation, an instant, as the engine writes one and as one is given to it ([`GivenInstant`]), a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused.
+//! The published language of runs: what a worker and the engine say to each other, what a client asks of runs to start a run and read its record, and what it is answered, a failure, a violation, an instant, as the engine writes one and as one is given to it ([`GivenInstant`]), a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, why a start is refused, and the two numbers of a value's bound (bounds §1).
 //!
-//! The types of the worker's calls are the source of the schema by which a worker's library in another language reads and writes the three calls that `docs/spec/worker.md` states, and of the forms that errors §1 gives a failure and a violation. A violation's place is a pointer and its kind one of seven, and a secret's place is a pointer inside the configuration, never the whole of it. A schema says what each member holds and in what form; whether an attempt that a call names was handed out, and what a result must pass, is the engine's to judge. A call's body is written, and read as the call's schema takes it, as the head of `calls.rs` says; each answer is read as a worker reads it, past a member that it does not know (API §9), and a verdict that the protocol does not have is refused.
+//! The types of the worker's calls are the source of the schema by which a worker's library in another language reads and writes the three calls that `docs/spec/worker.md` states, and of the forms that errors §1 gives a failure and a violation. A violation's place is a pointer and its kind one of seven, and a secret's place is a pointer inside the configuration, never the whole of it. A schema says what each member holds and in what form; whether an attempt that a call names was handed out, and what a result must pass, is the engine's to judge. A call's body is written, and read as the call's schema takes it, as the head of `calls.rs` says; each answer is read as a worker reads it, past a member that it does not know (API §9), and with a word that it does not know as that word (versions §2); a reply whose verdict is known and that is not in that verdict's form, or whose `verdict` is no text, is refused.
 //!
 //! The bodies of `start` and `read`, [`Start`] and [`Read`], with their replies, are the source of the schemas by which a client in another language writes and reads those two calls (API §7.1). Each body is read as a server reads it, so that what the server refuses as `malformed` (API §4) is refused, and each reply is written and never read here: its type holds what this build writes, and its schema takes beside it a word that a later build adds (versions §2).
 //!
@@ -15,9 +15,9 @@
 //!
 //! A run's [`record`] is what a reader is shown of the run (record §2), one type for each part that this build writes, each with its schema; a [`StartRefusal`] says which step of a start's judging refused it (starts §2), and a [`StartKey`] is a start's key, a text of at least one character, which a record names. A record is read back from the texts of its parts by [`Record::from_parts`](record::Record::from_parts), and a refusal is written and never read. A start's key, and a run's [`Labels`], each by its [`LabelName`] (starts §1), are read as well as written, as a server reads a start's body. Of record §2, these are not written yet, and each comes with what first writes it: a run's `caller`, `stop` and `expires_at`, the statuses that a runner writes, with `written_by` of `runner`, a firing's `asked`, `turns`, `turn_totals` and `called_run`, messages and receipts (§2.5), what a process asked for (§2.7), the summaries of turns (§2.8), and what is open of a called run, an approval, a held firing and a process.
 //!
-//! Of the four error types that a library or a provider makes (errors §4), each of the three for which errors §3.1 states details has them as a type: a [`Violation`] for `given.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema, and [`attempt_error_details`] gives, for each error of an attempt, the schema of the details that errors §3.1 states for its type. The worker's contract states the first of the two, whose failure a worker's library writes, so that a library in another language can write its details from the contract; no library writes the second's failure yet, and it comes into the contract with the first that does.
+//! Of the four error types that a library or a provider makes (errors §4), each of the three for which errors §3.1 states details has them as a type: a [`Violation`] for `given.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema, and [`attempt_error_details`] gives, for each error of an attempt, the schema of the details that errors §3.1 states for its type. The worker's contract states the details of `given.violated` and of `secret.not_found`, whose failures a worker's library writes, so that a library in another language can write their details from the contract; no library writes the failure of `connection.not_found` yet, and its details come into the contract with the first that does.
 //!
-//! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, and the reading of a whole number, [`Whole`] and [`whole_number`], so that a crate which imports the published language alone can name what it must write and read a whole number as types §2.6 does.
+//! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, and the reading of a whole number, [`WholeNumber`] and [`whole_number`], with the most of a published number, [`MOST_AGREED`], and that most as a double, [`MOST_AGREED_DOUBLE`], so that a crate which imports the published language alone can name what it must write and read a whole number as types §2.6 does.
 //!
 //! # Examples
 //!
@@ -50,9 +50,9 @@ mod status;
 mod violation;
 
 pub use calls::{
-    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName, NotYetWritten,
-    Read, ReadReply, SecretRead, Settle, SettleReply, Settlement, Start, StartReply, StartVerdict,
-    Take, TakeReply, Unwritten, WaitSeconds, Work,
+    Beat, BeatReply, BeatReplyRead, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName,
+    NotYetWritten, Read, ReadReply, SecretRead, Settle, SettleReply, SettleReplyRead, Settlement,
+    Start, StartReply, StartVerdict, Take, TakeReply, Unwritten, WaitSeconds, Word, Work,
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
@@ -62,17 +62,27 @@ pub use found::Found;
 pub use instant::{GivenInstant, Instant, NotAnInstant, duration_of};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
 /// Exported again for a library that imports the formats alone.
-pub use number::{Whole, whole_number};
+pub use number::{MOST_AGREED, MOST_AGREED_DOUBLE, WholeNumber, whole_number};
 pub use occurrence::{Occurrence, Settled, Started};
 pub use phase::Phase;
 pub use pointer::Pointer;
 pub use refusal::{StartRefusal, StartStep};
 pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token};
 pub use status::Status;
-pub use violation::Violation;
+pub use violation::{Violation, ViolationRead};
 
-/// Reads a member that is there as its value, so that null is refused where the member's type refuses it: of a client's body, as a member that is left out is never written as null (API §1), and of an error's details, which errors §1 leaves out where there are none.
-fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+/// The most bytes that a value takes, counted in its canonical form (bounds §1). With [`VALUE_DEEPEST`], it is a value's bound, stated once, for each point at which a value enters (types §2.5) and for a label's text.
+pub const VALUE_MOST_BYTES: usize = 1_048_576;
+
+/// The deepest that a value nests, an object or a list being one deeper than the deepest value that it holds (bounds §1).
+pub const VALUE_DEEPEST: usize = 128;
+
+/// Reads a member that is there as its value, so that null is refused where the member's type refuses it and is the value null where it takes one; a member that is left out is none, by the field's `default`. For `#[serde(default, deserialize_with = "…")]`: of a client's or a worker's body, as a member that is left out is never written as null (API §1), of an error's details, which errors §1 leaves out where there are none, and of a result, an event or a payload that may be null, which is told from none (types §2.6).
+///
+/// # Errors
+///
+/// Fails where `T`'s reader refuses the value, as it fails.
+pub fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     deserializer: D,
 ) -> Result<Option<T>, D::Error> {
     T::deserialize(deserializer).map(Some)

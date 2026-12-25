@@ -55,8 +55,6 @@ use hyper::header::HeaderMap;
 #[cfg(test)]
 use hyper::{Request, Response};
 #[cfg(test)]
-use kinegraph_kept_deployments::{Deployment, KeptDeployments as _};
-#[cfg(test)]
 use kinegraph_run_calls::{READ, START, answer_read, answer_start};
 #[cfg(test)]
 use kinegraph_runner::{Runner, Unavailable};
@@ -170,17 +168,7 @@ impl Server {
             held,
         );
         let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
-        let after = at_once(server.deployments.live(&shop()))
-            .unwrap()
-            .unwrap()
-            .last;
-        let deployment = Deployment {
-            after,
-            live: vec![orders],
-        };
-        at_once(server.deployments.keep(&shop(), &deployment))
-            .unwrap()
-            .unwrap();
+        server.deployments.deploy(&shop(), &[orders]);
         server
     }
 

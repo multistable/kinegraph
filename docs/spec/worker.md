@@ -44,7 +44,7 @@ Withholding finds a value as it was given, of four characters or more. It does n
 
 ## 3. The three calls
 
-A worker makes three calls. Each names the space, and carries the protocol's version, which is `1`. The engine refuses a version that it does not speak, with the versions that it does. Its `protocol` is judged once the body is found to be a JSON object, before any other member of it (API §3): where it is a whole number that the engine does not speak, the body is refused for that, whatever its other members are.
+A worker makes three calls. Each names the space, and carries the protocol's version, which is `1`. The engine refuses a version that it does not speak, with the versions that it does. Its `protocol` is judged once the body is found to be a JSON object, before any other member of it (API §3): where it is a whole number from 2 to 4,294,967,295, a version that the engine does not speak, the body is refused for that, whatever its other members are.
 
 | Call | What the worker says | What the engine replies |
 |---|---|---|
@@ -70,11 +70,11 @@ Each reply to a `settle` says what became of it. `accepted` means that the attem
 
 **A job is not handed out early.** Where the machine named an instant before which an attempt must not start (machine §5.3), no worker is handed it before then.
 
-**A worker holds an attempt while it beats.** A worker says `beat` for an attempt at least every 30 seconds until it settles it. An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from each beat, is *lost*: the engine settles it as failed.
+**A worker holds an attempt while it beats.** A worker says `beat` for an attempt at least every 30 seconds until it settles it. An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from its latest beat, is *lost*: the engine settles it as failed.
 
 **An attempt's `timeout_seconds` is its node's** (document §2). An asked job has no node of its own, and its attempts count by its kind's manifest's `timeout_seconds`, and by document §2's value where the manifest states none (machine §5.11).
 
-**An attempt ends by its deadline.** `deadline` is the instant at which the attempt was handed out and its `timeout_seconds` after it. The engine settles as failed an attempt that has not ended by then.
+**An attempt ends by its deadline.** `deadline` is the instant at which the attempt was handed out and its `timeout_seconds` after it. The engine settles as failed an attempt that has not ended by then. An attempt whose 90 seconds with no beat end at that same instant has passed its deadline, and is not lost.
 
 **An attempt that no worker is handed waits.** It waits for a worker that carries its kind and version for its `timeout_seconds`, counted from the instant at which it may start (its `ready_at`, [record](record.md) §2.3). Then the engine settles it as failed. The wait and the deadline are two limits of that one length: an attempt may wait that long, and then take that long.
 

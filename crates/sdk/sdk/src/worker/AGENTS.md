@@ -3,6 +3,7 @@
 ## Rules
 
 - **A worker serves as the Python package's `worker` serves,** by twin tests of the same names, `crates/sdk/sdk/src/worker/tests/` and `crates/sdk/sdk/tests/sdk/worker.rs` against `python/kinegraph/tests/worker/`. A reply to `take` refused whole, and a job not in form, end the worker as a refusal for good does: it stops taking, drops the work that it holds, settles nothing and gives the refusal. The head of `crates/sdk/sdk/src/worker.rs` says the ways in which the two differ, each for its reason. Held by the twin tests.
+- **A verdict of `beat` that the worker does not know ends the work as `stop` does; one of `settle` does nothing more, as `accepted` does; a reply whose verdict is known and that is not in that verdict's form is a reply not read.** Held by the twin tests `an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its_work_ends`, `a_settlement_answered_with_a_later_verdict_ends_nothing_more_and_the_worker_goes_on` and `a_settlement_answered_violated_with_no_violation_ends_the_worker_as_a_reply_not_read`.
 - **Change this file in the change that adds a rule of the worker's, or a word.**
 
 ## Language

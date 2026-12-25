@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What the task records as a run's next occurrence, a worker's settlement once the machine has judged it and a timer's firing, and what it writes of a worker's `beat` (local §2, §4).
+
+use std::num::NonZeroU64;
+
+use access::Space;
+use kept_deployments::KeptDeployments;
+use kept_live_runs::{KeptLiveRuns, NotBeaten, NotFired, NotSettled, Recorded};
+use kept_runs::KeptRuns;
+use machine::attempt_key;
+use runner::{Clock, Unavailable};
+use runs::{
+    AttemptKey, BeatReply, BeatVerdict, Instant, Made, Occurrence, SettleReply, Settled,
+    Settlement, Violation,
+};
+use serde_json::Value;
+use sha2::{Digest as _, Sha256};
+use tokio::task::yield_now;
+
+use crate::TRIED_AGAIN;
+use crate::handle::{Beating, Settling};
+use crate::jobs::hex;
+use crate::refused::{Befell, Case, unchecked};
+use crate::stepping::Known;
+use crate::task::{RunOf, Task, earliest};
+
+impl<S, D, C> Task<S, D, C>
+where
+    S: KeptRuns + KeptLiveRuns,
+    D: KeptDeployments,
+    C: Clock,
+{
+    /// Answers a worker's `settle`, as [`LocalRunner::settle`](crate::LocalRunner::settle) says, at `now`.
+    pub(crate) async fn settle(&mut self, settling: Settling, now: Instant) {
+        let Settling { space, body, reply } = settling;
+        let key = attempt_key(&body.key, body.attempt);
+        let answer = self.settled(&space, key, body.settlement, now).await;
+        let _ = reply.send(answer);
+    }
+
+    /// Records `settlement`, a worker's, of the attempt `key` of `space` at `now`, as the machine judges it, and returns the verdict: the attempt is read, and answered unavailable where its run is set aside, with nothing recorded, since no limit of such a run is settled; it is found handed out and not ended, the settlement is judged against its run's revision's checked graph, and what that gives is recorded in one transaction.
+    async fn settled(
+        &mut self,
+        space: &Space,
+        key: AttemptKey,
+        settlement: Settlement,
+        now: Instant,
+    ) -> Result<SettleReply, Unavailable> {
+        if self.limits_owed {
+            return Err(Unavailable);
+        }
+        let kept = match self.store.attempt(space, &key).await {
+            Ok(Some(kept)) => kept,
+            Ok(None) => return Ok(SettleReply::Unknown),
+            Err(not_read) => {
+                log::warn!(
+                    "the store does not read back an attempt of the space {} ({not_read:?}): its settlement is not recorded",
+                    space.as_str()
+                );
+                return Err(Unavailable);
+            }
+        };
+        let run = (space.clone(), kept.run);
+        if self.aside.contains(&run) {
+            return Err(Unavailable);
+        }
+        if kept.handed_out_at.is_none() {
+            return Ok(SettleReply::Unknown);
+        }
+        let (false, Some(attempt)) = (kept.ended, kept.attempt) else {
+            return Ok(SettleReply::Ended);
+        };
+        let Some(known) = self.known(&run).await? else {
+            return if self.aside.contains(&run) {
+                Err(Unavailable)
+            } else {
+                Ok(SettleReply::Ended)
+            };
+        };
+        let (workflow, revision) = (&known.record.run.workflow, &known.record.run.revision);
+        let graph = (self.graphs)
+            .graph(&*self.deployments, space, workflow, revision)
+            .await;
+        let graph = match graph {
+            Ok(graph) => graph,
+            Err(not_checked) => {
+                let befell = unchecked(revision, not_checked);
+                self.befall(&run, befell);
+                return Err(Unavailable);
+            }
+        };
+        self.runs.put(run.clone(), known);
+        let settled = machine::settled(&graph, &attempt, settlement);
+        let reply = match &settled {
+            Settled::Given(_) => SettleReply::Accepted,
+            Settled::Made(made) => SettleReply::Violated(violation_of(made).ok_or(Unavailable)?),
+        };
+        match (self.store)
+            .record_settled(space, &run.1, &key, &settled, now)
+            .await
+        {
+            Ok(number) => {
+                let occurrence = Occurrence::AttemptSettled {
+                    key,
+                    settlement: settled,
+                };
+                self.recorded(run, number_at(number, now, occurrence));
+                Ok(reply)
+            }
+            Err(NotSettled::Unknown) => Ok(SettleReply::Unknown),
+            Err(NotSettled::Ended) => Ok(SettleReply::Ended),
+            Err(NotSettled::Unavailable) => Err(Unavailable),
+            Err(NotSettled::Unreadable) => {
+                self.befall(&run, Befell::Aside(Case::Unreadable));
+                Err(Unavailable)
+            }
+        }
+    }
+
+    /// Answers a worker's `beat`, as [`LocalRunner::beat`](crate::LocalRunner::beat) says, at `now`: the store writes the beat, and the limits that came by `now` are settled already. A beat whose attempt the store cannot read back is said at `error` at each such beat, naming the space, the SHA-256 of the attempt's key and the case, and sets no run aside, since the store names none.
+    pub(crate) async fn beat(&mut self, beating: Beating, now: Instant) {
+        let Beating { space, body, reply } = beating;
+        let answer = if self.limits_owed {
+            Err(Unavailable)
+        } else {
+            let key = attempt_key(&body.key, body.attempt);
+            match self.store.beat(&space, &key, now).await {
+                Ok(()) => Ok(BeatVerdict::GoOn),
+                Err(NotBeaten::Unknown) => Ok(BeatVerdict::Unknown),
+                Err(NotBeaten::Ended) => Ok(BeatVerdict::Stop),
+                Err(NotBeaten::Unavailable) => {
+                    log::warn!(
+                        "the store did not serve a beat of an attempt of the space {}: nothing of it is written",
+                        space.as_str()
+                    );
+                    Err(Unavailable)
+                }
+                Err(NotBeaten::Unreadable) => {
+                    log::error!(
+                        "a beat of the attempt {} of the space {} is not written: the store cannot read back what it holds of the attempt",
+                        hashed(&key),
+                        space.as_str()
+                    );
+                    Err(Unavailable)
+                }
+            }
+        };
+        let _ = reply.send(answer.map(|verdict| BeatReply { verdict }));
+    }
+
+    /// Fires each timer whose instant came by `now`, in the order of their instants (local §2, §6), each recorded as its run's next occurrence at `now`, and learns the instant of the next. Where the store does not serve the read, or a timer's firing, the timers are read again at most [`TRIED_AGAIN`] later.
+    pub(crate) async fn fire(&mut self, now: Instant) {
+        let timers = match self.store.timers(now).await {
+            Ok(timers) => timers,
+            Err(not_read) => {
+                log::warn!(
+                    "the timers of the store are not read ({not_read:?}): they are read again"
+                );
+                self.next_timer = Some(now.later_by(TRIED_AGAIN));
+                return;
+            }
+        };
+        self.next_timer = timers.next;
+        for timer in timers.came {
+            let run = (timer.space, timer.run);
+            if self.aside.contains(&run) {
+                continue;
+            }
+            let fired = (self.store)
+                .record_fired(&run.0, &run.1, &timer.key, now)
+                .await;
+            match fired {
+                Ok(number) => {
+                    let occurrence = Occurrence::TimerFired { key: timer.key };
+                    self.recorded(run, number_at(number, now, occurrence));
+                }
+                Err(NotFired::Ended) => self.befall(&run, Befell::Gone),
+                Err(NotFired::NotSet) => {}
+                Err(NotFired::Unavailable) => {
+                    let again = Some(now.later_by(TRIED_AGAIN));
+                    self.next_timer = earliest(self.next_timer, again);
+                }
+                Err(NotFired::Unreadable) => self.befall(&run, Befell::Aside(Case::Unreadable)),
+            }
+            yield_now().await;
+        }
+    }
+}
+
+impl<S, D, C> Task<S, D, C> {
+    /// Takes `recorded`, an occurrence that the task recorded for `run`, into what it holds of the run, where it holds what a step needs, and puts the run in the queue.
+    pub(crate) fn recorded(&mut self, run: RunOf, recorded: Recorded) {
+        if let Some(Known {
+            record: _,
+            steps: Some(steps),
+        }) = self.runs.peek_mut(&run)
+        {
+            steps.untaken.push_back(recorded);
+        }
+        self.queue(run);
+    }
+}
+
+/// Returns the occurrence `occurrence`, recorded as number `number` at `at`.
+pub(crate) fn number_at(number: NonZeroU64, at: Instant, occurrence: Occurrence) -> Recorded {
+    Recorded {
+        number,
+        at,
+        occurrence,
+    }
+}
+
+/// Returns the violation that `made`, a failure that the machine made of a settlement that did not pass, holds as its details: `result.violated` and `failure.violated` hold one and nothing beside it (errors §3.1); none where it holds none.
+fn violation_of(made: &Made) -> Option<Violation> {
+    let details = made.failure().error.details.clone()?;
+    serde_json::from_value(Value::Object(details)).ok()
+}
+
+/// Returns how a line names the attempt `key`: by the SHA-256 of its text, in lower-case hexadecimal, and never as it is, since it holds its job's key, which may hold an id from outside the run (security §4).
+fn hashed(key: &AttemptKey) -> String {
+    hex(&Sha256::digest(key.0.as_bytes()))
+}

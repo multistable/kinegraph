@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Two calls of the local runner's own port for one run, made at once through two connections to one database, each another call: two recordings, a step and a hand-out made from one record, and a settlement and a hand-out of one attempt each end as though they came one after the other. And each read of more than one statement, made while steps are made through another connection, reads the store as it was before the steps or as it is after them, never some of each: a run's occurrences, the live runs, the timers that came and the ready attempts.
+//! Two calls of the local runner's own port for one run, made at once through two connections to one database, each another call: two recordings, a step and a hand-out made from one record, and a settlement and a hand-out of one attempt each end as though they came one after the other, and so do a beat and another call for one attempt (`beats`). And each read of more than one statement, made while steps are made through another connection, reads the store as it was before the steps or as it is after them, never some of each: a run's occurrences, the live runs, the timers that came, the ready attempts and the limits that came.
+
+mod beats;
 
 use std::fmt::Debug;
 use std::fs;
@@ -9,7 +11,7 @@ use std::sync::Arc;
 
 use at_once::at_once;
 use graphs::KindAndVersion;
-use kept_live_runs::{KeptLiveRuns, Occurrences, ReadyAttempts, StepWrite, Timers};
+use kept_live_runs::{KeptLiveRuns, Limit, Limits, Occurrences, ReadyAttempts, StepWrite, Timers};
 use kept_runs::KeptRuns;
 use kinegraph_runs_sqlite::Tables;
 use runs::{MaxJobs, Occurrence, RunId};
@@ -365,7 +367,7 @@ fn the_ready_attempts_read_during_steps_are_read_before_them_or_after_them() {
     let before = before("ready");
     let kinds = before.kinds.clone();
     let (unstepped, stepped, made_inside) = one_state(&before, "ready", |tables| {
-        at_once(tables.ready_attempts(&shop(), &kinds, at(50), MaxJobs::MOST))
+        at_once(tables.ready_attempts(&shop(), &kinds, at(50), MaxJobs::MOST, &[]))
             .unwrap()
             .unwrap()
     });
@@ -378,6 +380,33 @@ fn the_ready_attempts_read_during_steps_are_read_before_them_or_after_them() {
             ReadyAttempts::default(),
             vec!["x".to_owned()],
             Some(at(100)),
+            true
+        )
+    );
+}
+
+/// A read of the limits during steps reads those that came, and the next, as they were before the steps, or as they are after them.
+///
+/// Scenario: over the database of `before`, the limits that came by a hundred seconds past noon are read during the steps, at each count of the instructions that SQLite runs for the read, as `one_state` says.
+///
+/// Expected behavior:
+/// - each read during the steps gives the limits as they were before them, none and no next, since `e`'s attempt was settled, or as they are after them, `x`'s wait, with `y`'s next;
+/// - the steps are made during the read at more than one count.
+#[test]
+fn the_limits_read_during_steps_are_read_before_them_or_after_them() {
+    let before = before("limits");
+    let (unstepped, stepped, made_inside) = one_state(&before, "limits", |tables| {
+        at_once(tables.limits(at(100))).unwrap().unwrap()
+    });
+    let runs = (stepped.passed.iter())
+        .map(|limit| (limit.run.0.clone(), limit.first.limit))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        (unstepped, runs, stepped.next, made_inside > 1),
+        (
+            Limits::default(),
+            vec![("x".to_owned(), Limit::Wait)],
+            Some(at(160)),
             true
         )
     );

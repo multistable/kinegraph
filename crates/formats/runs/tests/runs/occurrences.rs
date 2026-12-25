@@ -145,16 +145,17 @@ fn an_occurrence_is_read_past_a_member_that_it_does_not_know() {
     assert_eq!(read::<Occurrence>(&failed_literal), Some(failed));
 }
 
-/// A failure's wait of more seconds than a duration holds is read as the longest wait, and the longest wait is written as 2^64 seconds and read back as itself (types §2.6).
+/// A failure's wait at the most, 2^53 − 1 seconds, is read, written and read back as itself, and one past it is refused (types §2.6).
 ///
-/// Scenario: an attempt settled with a failure whose `retry_after_seconds` is `1e20`, read as an occurrence; that occurrence written; and what was written read again.
+/// Scenario: an attempt settled with a failure whose `retry_after_seconds` is 9007199254740991, read as an occurrence; that occurrence written; what was written read again; and the same attempt settled with a wait of `1e20`.
 ///
 /// Expected behavior:
-/// - it is read as the failure with the longest wait that a duration holds;
-/// - it is written with `retry_after_seconds` of 2^64, the double nearest to that wait's seconds;
-/// - what was written reads back as the same occurrence.
+/// - it is read as the failure with a wait of 2^53 − 1 seconds;
+/// - it is written with `retry_after_seconds` of 9007199254740991, a double exactly;
+/// - what was written reads back as the same occurrence;
+/// - the wait of `1e20` is refused.
 #[test]
-fn a_wait_of_more_seconds_than_a_duration_holds_is_read_as_the_longest() {
+fn a_wait_at_the_most_is_read_and_written_and_one_past_it_is_refused() {
     let settled = |seconds: f64| {
         json!({
             "occurrence": "attempt_settled",
@@ -164,25 +165,28 @@ fn a_wait_of_more_seconds_than_a_duration_holds_is_read_as_the_longest() {
     };
     let longest = Occurrence::AttemptSettled {
         key: AttemptKey(ATTEMPT.to_owned()),
-        settlement: Settled::Given(Settlement::Failure(busy(Some(Duration::MAX)))),
+        settlement: Settled::Given(Settlement::Failure(busy(Some(Duration::from_secs(
+            9_007_199_254_740_991,
+        ))))),
     };
 
-    let read_long = read::<Occurrence>(&settled(1e20));
+    let read_long = read::<Occurrence>(&settled(9_007_199_254_740_991.0));
     let again = written(&longest);
 
     assert_eq!(read_long, Some(longest.clone()));
-    assert_eq!(again, settled(18_446_744_073_709_551_616.0));
+    assert_eq!(again, settled(9_007_199_254_740_991.0));
     assert_eq!(read::<Occurrence>(&again), Some(longest));
+    assert_eq!(read::<Occurrence>(&settled(1e20)), None);
 }
 
-/// A failure's wait is read from the double that JSON's reader takes its numeral to, the nearest one: a numeral past the largest double is refused where it rounds past it and is the longest wait where it does not, and one below 0 that rounds to 0 is a wait of no time.
+/// A failure's wait is read from the double that JSON's reader takes its numeral to, the nearest one: a numeral is refused where it rounds past the most, 2^53 − 1 (types §2.6), or past the largest double, and taken where it rounds to the most, and one below 0 that rounds to 0 is a wait of no time.
 ///
-/// Scenario: a failure whose `retry_after_seconds` is written `1.7976931348623158e308`, which is past the largest double and nearer to it than to where the next double would be; one written `1e309`; and one written `-1e-400`; each read from its text.
+/// Scenario: a failure whose `retry_after_seconds` is written `9007199254740991.4`, which rounds to 2^53 − 1; one written `9007199254740991.6`, which rounds to 2^53; one written `1.7976931348623158e308`, which rounds to the largest double; one written `1e309`, past it; and one written `-1e-400`; each read from its text.
 ///
 /// Expected behavior:
-/// - the first is read as the failure with the longest wait that a duration holds;
-/// - the second is refused;
-/// - the third is read as the failure with a wait of no time at all.
+/// - the first is read as the failure with a wait of 2^53 − 1 seconds;
+/// - the second, the third and the fourth are refused;
+/// - the fifth is read as the failure with a wait of no time at all.
 #[test]
 fn a_wait_is_read_from_the_double_nearest_to_its_numeral() {
     let read = |numeral: &str| {
@@ -193,9 +197,18 @@ fn a_wait_is_read_from_the_double_nearest_to_its_numeral() {
     };
 
     assert_eq!(
-        ["1.7976931348623158e308", "1e309", "-1e-400"].map(read),
         [
-            Some(busy(Some(Duration::MAX))),
+            "9007199254740991.4",
+            "9007199254740991.6",
+            "1.7976931348623158e308",
+            "1e309",
+            "-1e-400"
+        ]
+        .map(read),
+        [
+            Some(busy(Some(Duration::from_secs(9_007_199_254_740_991)))),
+            None,
+            None,
             None,
             Some(busy(Some(Duration::ZERO)))
         ]

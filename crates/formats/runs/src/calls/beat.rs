@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `beat`: a worker's word that it still holds an attempt, and whether it is to go on (worker §3, §4).
 //!
-//! A verdict that is none of the three is refused where a reply is read: the protocol's version says which verdicts there are, and a later `/v1` adds none.
+//! What `beat` answers, in the form that a server of `/v1` writes, is a [`BeatReply`], one of three verdicts, and a worker reads it through [`BeatReplyRead`]: a verdict that it does not know is read as that word, and the worker ends its work on it as it does for `stop` (worker §3).
 
 use std::num::NonZeroU32;
 
@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use graphs::One;
 
+use super::Word;
 use crate::JobKey;
 
 /// The body of `beat`.
@@ -50,11 +51,33 @@ impl<'de> Deserialize<'de> for Beat {
     }
 }
 
-/// What `beat` answers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+/// What `beat` answers, in the form that a server of `/v1` writes: one of three verdicts. A worker reads it as [`BeatReplyRead`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct BeatReply {
     /// Whether the worker goes on with the attempt.
     pub verdict: BeatVerdict,
+}
+
+/// What `beat` answers.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema)]
+#[schemars(rename = "BeatReply")]
+pub struct BeatReplyRead {
+    /// Whether the worker goes on with the attempt.
+    pub verdict: Word<BeatVerdict>,
+}
+
+/// What `beat` answers, as it is written.
+#[derive(Deserialize)]
+struct WrittenReply {
+    verdict: Word<BeatVerdict>,
+}
+
+impl<'de> Deserialize<'de> for BeatReplyRead {
+    /// Reads a reply from an object alone, past a member that it does not know (API §9), with its verdict as a word of this build or a later one (versions §2).
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let WrittenReply { verdict } = super::object(deserializer)?;
+        Ok(Self { verdict })
+    }
 }
 
 /// Whether a worker goes on with an attempt that it beats for.

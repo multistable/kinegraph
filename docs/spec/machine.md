@@ -114,7 +114,7 @@ A node fires under a tag once its join is satisfied there and its own guard hold
 | an approval node | asks `ask`, and `set_timer` for its window |
 | an emit | asks `emit_to_caller` where the run has a caller with a port of that name whose emitting has not been stopped, and settles the firing either way |
 
-A node's configuration is resolved as its firing starts. One that cannot be resolved fails the firing with `expression.failed`, and one that does not pass its kind's schema with `config.violated` ([errors](errors.md) §3.1). Nothing is then asked for (types §2.5).
+A node's configuration is resolved as its firing starts. One that cannot be resolved fails the firing with `expression.failed`, and one that does not pass its kind's schema, or a value's bound, with `config.violated` ([errors](errors.md) §3.1). Nothing is then asked for (types §2.5).
 
 ### 5.3 An attempt that settles
 

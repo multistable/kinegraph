@@ -1,5 +1,5 @@
 {
-  "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. Under `$defs` too, and in no call, stand the details of `secret.not_found` (errors §3.1), which a worker's library writes as a failure's `details`.",
+  "description": "What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. A reply is read past a member that the worker does not know (API §9), and takes a word that a later build adds to a set, and a later case of what `settle` answers (versions §2); a body holds no member that its call does not take (API §1). Under `$defs` too, and in no call, stand the details of `secret.not_found` and of `given.violated`, a violation (errors §3.1), which a worker's library writes as a failure's `details`, each exact.",
   "anyOf": [
     {
       "$ref": "#/$defs/Take"
@@ -110,7 +110,8 @@
         "attempt": {
           "type": "integer",
           "description": "The attempt's number, from 1. With `key` it names the attempt in the calls that follow.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4294967295
         },
         "kind": {
           "$ref": "#/$defs/KindName",
@@ -277,7 +278,8 @@
         "attempt": {
           "type": "integer",
           "description": "The attempt's number, as the worker was handed it.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4294967295
         }
       },
       "required": [
@@ -291,7 +293,15 @@
       "type": "object",
       "properties": {
         "verdict": {
-          "$ref": "#/$defs/BeatVerdict",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BeatVerdict"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "Whether the worker goes on with the attempt."
         }
       },
@@ -349,7 +359,8 @@
         "attempt": {
           "type": "integer",
           "description": "The attempt's number, as the worker was handed it.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4294967295
         },
         "result": {
           "description": "What the work gave. Of an effect, the payload that its node emits on `main`."
@@ -379,7 +390,8 @@
         "attempt": {
           "type": "integer",
           "description": "The attempt's number, as the worker was handed it.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4294967295
         },
         "failure": {
           "$ref": "#/$defs/Failure",
@@ -418,7 +430,8 @@
         "retry_after_seconds": {
           "type": "number",
           "minimum": 0,
-          "description": "How long to wait before another attempt, in seconds, where what failed said so."
+          "description": "How long to wait before another attempt, in seconds, where what failed said so.",
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -434,73 +447,95 @@
       "description": "An error type: two or more parts joined by dots, each a lower-case letter and then lower-case letters, digits and `_` (errors §2)."
     },
     "SettleReply": {
+      "description": "What `settle` answers: a verdict, and the violation beside `violated` alone.",
       "anyOf": [
         {
-          "$ref": "#/$defs/SettleReplyVerdict",
-          "description": "A settlement that was taken, or that changes nothing."
-        },
-        {
-          "$ref": "#/$defs/SettleReplyViolated",
-          "description": "A settlement that did not pass."
-        }
-      ],
-      "description": "What `settle` answers: a verdict, and the violation beside `violated` alone."
-    },
-    "SettleReplyVerdict": {
-      "type": "object",
-      "properties": {
-        "verdict": {
-          "$ref": "#/$defs/SettleVerdict",
-          "description": "What became of the settlement."
-        }
-      },
-      "required": [
-        "verdict"
-      ],
-      "description": "What `settle` answers where the settlement was taken, or changes nothing."
-    },
-    "SettleVerdict": {
-      "oneOf": [
-        {
-          "type": "string",
-          "const": "accepted",
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "accepted"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "title": "SettleReplyAccepted",
           "description": "The attempt is settled as the worker said."
         },
         {
-          "type": "string",
-          "const": "ended",
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "ended"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "title": "SettleReplyEnded",
           "description": "The attempt had ended before the settlement arrived, and the settlement changes nothing."
         },
         {
-          "type": "string",
-          "const": "unknown",
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "unknown"
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "title": "SettleReplyUnknown",
           "description": "The engine never handed the attempt out, and the settlement changes nothing."
-        }
-      ],
-      "description": "What became of a settlement that was taken, or that changes nothing."
-    },
-    "SettleReplyViolated": {
-      "type": "object",
-      "properties": {
-        "verdict": {
-          "type": "string",
-          "const": "violated",
-          "description": "`violated`: what was settled did not pass, and the attempt failed."
         },
-        "violation": {
-          "$ref": "#/$defs/Violation",
-          "description": "Why what was settled did not pass."
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "const": "violated"
+            },
+            "violation": {
+              "$ref": "#/$defs/ViolationRead",
+              "description": "Why what was settled did not pass."
+            }
+          },
+          "required": [
+            "verdict",
+            "violation"
+          ],
+          "title": "SettleReplyViolated",
+          "description": "What was settled did not pass, and the attempt failed with `result.violated` or `failure.violated`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "accepted",
+                  "ended",
+                  "unknown",
+                  "violated"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            }
+          },
+          "required": [
+            "verdict"
+          ],
+          "title": "SettleReplyLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
         }
-      },
-      "required": [
-        "verdict",
-        "violation"
-      ],
-      "description": "What `settle` answers where what was settled did not pass."
+      ]
     },
-    "Violation": {
+    "ViolationRead": {
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "at": {
           "type": "string",
@@ -512,7 +547,15 @@
           "description": "What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."
         },
         "found": {
-          "$ref": "#/$defs/Found",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Found"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
           "description": "The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."
         }
       },
@@ -606,6 +649,31 @@
         }
       ],
       "description": "What was not found of a secret. It is written as its word, such as `folder`."
+    },
+    "Violation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string",
+          "pattern": "^(/([^~/]|~[01])*)*$",
+          "description": "A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1)."
+        },
+        "expected": {
+          "type": "string",
+          "description": "What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."
+        },
+        "found": {
+          "$ref": "#/$defs/Found",
+          "description": "The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."
+        }
+      },
+      "required": [
+        "at",
+        "expected",
+        "found"
+      ],
+      "description": "Where a value does not pass, what was expected there, and the kind of value that was found."
     }
   }
 }

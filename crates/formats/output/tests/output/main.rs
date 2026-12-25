@@ -23,6 +23,7 @@ mod deployment;
 mod described {
     mod leaves;
     mod listing;
+    mod senses;
 }
 /// `doctor`'s checks, against command line §8.
 #[cfg(test)]
@@ -55,18 +56,21 @@ mod names {
 }
 /// How each reader of the formats reads a whole number written with a zero fraction (types §2.6).
 mod numbers {
+    mod least_and_most;
     mod whole;
 }
 mod pages;
 #[path = "../../../runs/tests/runs/worker/planting.rs"]
 mod planting;
 mod problem_reads;
-/// Every file of a protocol, against what a reader of a later build reads past, every file of a reply, against the words and the cases of a later build, and the worker's bodies, against what their readers take.
+/// Every file of a protocol, against what a reader of a later build reads past, every file of a reply, against the words and the cases of a later build, and the worker's bodies and the replies of `beat` and `settle`, against what their readers take.
 #[cfg(test)]
 mod protocols {
     mod bodies;
     mod later;
     mod read_past;
+    mod replies;
+    mod worker_schema;
 }
 #[cfg(test)]
 mod problems;

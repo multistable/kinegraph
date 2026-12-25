@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An instant that a statement compares, written so that its bytes compare as the instants do: an attempt's `ready_at` and a timer's `at`. The format writes an instant with as many digits of a fraction as it needs, none for a whole second, so `…:00Z` would compare after `…:00.5Z`, `Z` coming after `.`. Written here with nine digits of a fraction always, every such text has one width, since its year has four digits and it ends in `Z`, and two of them compare byte by byte as their instants do. Every other instant of these tables is kept as the format writes it.
+//! An instant that a statement compares, written so that its bytes compare as the instants do: an attempt's `ready_at` and `first_limit_at`, and a timer's `at`. The format writes an instant with as many digits of a fraction as it needs, none for a whole second, so `…:00Z` would compare after `…:00.5Z`, `Z` coming after `.`. Written here with nine digits of a fraction always, every such text has one width, since its year has four digits and it ends in `Z`, and two of them compare byte by byte as their instants do. Every other instant of these tables is kept as the format writes it.
 
 use runs::Instant;
 

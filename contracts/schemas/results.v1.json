@@ -133,12 +133,14 @@
         "left": {
           "type": "integer",
           "description": "The version that the store was left at.",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 4294967295
         },
         "found": {
           "type": "integer",
           "description": "The version that the store was found at: none where no file was there and no move had been made of it, since the store was made here.",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 4294967295
         }
       },
       "required": [

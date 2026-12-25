@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The worker's three calls, `take`, `beat` and `settle`: the body of each, and its reply.
 
-Beside them, and in no call, stand the details of `secret.not_found` (errors §3.1), as a
-failure's `details` hold them.
+Beside them, and in no call, stand the details of `secret.not_found` and of `given.violated`, a
+violation (errors §3.1), as a failure's `details` hold them, and as a library writes them.
 
 The calls' models are for two things: writing a body, through `Model.written`, and reading a
-reply that the engine wrote. A body that someone else wrote is judged by its schema and never by
+reply that the engine wrote. A reply's model reads past a member that it does not know (API §9),
+and takes a word that a later build adds to a set as its text (versions §2); what `settle`
+answers is read through its verdict, by the reader that `serving` holds. A body that someone else wrote is judged by its schema and never by
 a model, since a model takes text for a number and reads null as left out.
 
 Written from `contracts/schemas/worker.v1.json`, and never by hand, by:
@@ -40,7 +42,7 @@ class Beat(Model):
     """The protocol's version, which is `1`."""
     key: str
     """The job's key, as the worker was handed it."""
-    attempt: Annotated[int, Field(ge=1)]
+    attempt: Annotated[int, Field(ge=1, le=4294967295)]
     """The attempt's number, as the worker was handed it."""
 
 
@@ -65,21 +67,35 @@ class SettleResult(Model):
     """The protocol's version, which is `1`."""
     key: str
     """The job's key, as the worker was handed it."""
-    attempt: Annotated[int, Field(ge=1)]
+    attempt: Annotated[int, Field(ge=1, le=4294967295)]
     """The attempt's number, as the worker was handed it."""
     result: JsonValue
     """What the work gave. Of an effect, the payload that its node emits on `main`."""
 
 
-class SettleVerdict(StrEnum):
-    """What became of a settlement that was taken, or that changes nothing."""
-
-    accepted = "accepted"
+class SettleReplyAccepted(Model):
     """The attempt is settled as the worker said."""
-    ended = "ended"
+
+    verdict: Literal["accepted"]
+
+
+class SettleReplyEnded(Model):
     """The attempt had ended before the settlement arrived, and the settlement changes nothing."""
-    unknown = "unknown"
+
+    verdict: Literal["ended"]
+
+
+class SettleReplyUnknown(Model):
     """The engine never handed the attempt out, and the settlement changes nothing."""
+
+    verdict: Literal["unknown"]
+
+
+class SettleReplyLater(Model):
+    """Of a case that a later build adds: the members that every case holds."""
+
+    verdict: str
+    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
 
 
 class Found(StrEnum):
@@ -112,6 +128,20 @@ class SecretWhat(StrEnum):
     """The space's folder holds no file of the secret's name that the library can read."""
     text = "text"
     """The secret's file is not UTF-8."""
+
+
+class Violation(Model):
+    """Where a value does not pass, what was expected there, and the kind of value that was found."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
+    """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1)."""
+    expected: str
+    """What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."""
+    found: Found
+    """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
 
 
 class Take(Model):
@@ -156,7 +186,7 @@ class SecretRead(Model):
 class BeatReply(Model):
     """What `beat` answers."""
 
-    verdict: BeatVerdict
+    verdict: BeatVerdict | str
     """Whether the worker goes on with the attempt."""
 
 
@@ -174,28 +204,18 @@ class Failure(Model):
     """An object with the keys that the error type states. An error whose type states none has none."""
     retryable: bool
     """False where another attempt could not help."""
-    retry_after_seconds: Annotated[float | None, Field(ge=0.0)] = None
+    retry_after_seconds: Annotated[float | None, Field(ge=0.0, le=9007199254740991.0)] = None
     """How long to wait before another attempt, in seconds, where what failed said so."""
 
 
-class SettleReplyVerdict(Model):
-    """What `settle` answers where the settlement was taken, or changes nothing."""
-
-    verdict: SettleVerdict
-    """What became of the settlement."""
-
-
-class Violation(Model):
+class ViolationRead(Model):
     """Where a value does not pass, what was expected there, and the kind of value that was found."""
 
-    model_config = ConfigDict(
-        extra="forbid",
-    )
     at: Annotated[str, Field(pattern="^(/([^~/]|~[01])*)*$")]
     """A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1)."""
     expected: str
     """What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote."""
-    found: Found
+    found: Found | str
     """The kind of value that was found there, or `missing` where a required key, or the whole value, is not there."""
 
 
@@ -216,7 +236,7 @@ class EffectJob(Model):
 
     key: str
     """The job's key (machine §4), the same for every attempt at the job. Work that must happen once is made safe to repeat by it."""
-    attempt: Annotated[int, Field(ge=1)]
+    attempt: Annotated[int, Field(ge=1, le=4294967295)]
     """The attempt's number, from 1. With `key` it names the attempt in the calls that follow."""
     kind: Annotated[
         str, Field(pattern="^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})$")
@@ -259,18 +279,17 @@ class SettleFailure(Model):
     """The protocol's version, which is `1`."""
     key: str
     """The job's key, as the worker was handed it."""
-    attempt: Annotated[int, Field(ge=1)]
+    attempt: Annotated[int, Field(ge=1, le=4294967295)]
     """The attempt's number, as the worker was handed it."""
     failure: Failure
     """Why the work did not succeed."""
 
 
 class SettleReplyViolated(Model):
-    """What `settle` answers where what was settled did not pass."""
+    """What was settled did not pass, and the attempt failed with `result.violated` or `failure.violated`."""
 
     verdict: Literal["violated"]
-    """`violated`: what was settled did not pass, and the attempt failed."""
-    violation: Violation
+    violation: ViolationRead
     """Why what was settled did not pass."""
 
 
@@ -294,8 +313,11 @@ class WorkerCalls(
         | BeatReply
         | SettleResult
         | SettleFailure
-        | SettleReplyVerdict
+        | SettleReplyAccepted
+        | SettleReplyEnded
+        | SettleReplyUnknown
         | SettleReplyViolated
+        | SettleReplyLater
     ]
 ):
     root: Annotated[
@@ -305,8 +327,11 @@ class WorkerCalls(
         | BeatReply
         | SettleResult
         | SettleFailure
-        | SettleReplyVerdict
-        | SettleReplyViolated,
+        | SettleReplyAccepted
+        | SettleReplyEnded
+        | SettleReplyUnknown
+        | SettleReplyViolated
+        | SettleReplyLater,
         Field(title="WorkerCalls"),
     ]
-    """What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. Under `$defs` too, and in no call, stand the details of `secret.not_found` (errors §3.1), which a worker's library writes as a failure's `details`."""
+    """What a worker and the engine say to each other in the worker's three calls, `take`, `beat` and `settle` (worker §3, API §7.1): the body of each and its reply, each under `$defs`. A body or a reply is judged by the definition of its own; any of them passes this one. A reply is read past a member that the worker does not know (API §9), and takes a word that a later build adds to a set, and a later case of what `settle` answers (versions §2); a body holds no member that its call does not take (API §1). Under `$defs` too, and in no call, stand the details of `secret.not_found` and of `given.violated`, a violation (errors §3.1), which a worker's library writes as a failure's `details`, each exact."""

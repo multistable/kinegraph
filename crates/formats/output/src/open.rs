@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A published schema of what a server or the program writes, as the contract of a reader in another language: it takes every reply, line and event of its file that a build of its version may write, as versions §2 says of a word of a set and the page of each sum says of its cases.
 //!
-//! Two words are this module's. A *later word* is a word that a later build of the version adds to a set that its page does not call closed, and a reader takes it as a name and reads on (versions §2). A *later case* is a case that such a build adds to a sum, and a reader takes what every case holds and reads on: of a sum under a tag, one whose tag is a later word (versions §2); of another, one that the sum's page leaves to a later build, as scenario §6 does a difference of an entry of `receipts`, command line §7 the senses of a name, and command line §8 a check whose row a later change adds.
+//! Two words of the versions page are said here (versions §2, §7). A *later word* is a word that a later build of the version adds to a set that its page does not call closed, and a reader takes it as a name and reads on (versions §2). A *later case* is a case that such a build adds to a sum, and a reader takes what every case holds and reads on: of a sum under a tag, one whose tag is a later word (versions §2); of another, one that the sum's page leaves to a later build, as scenario §6 does a difference of an entry of `receipts`, and command line §8 a check whose row a later change adds.
 //!
 //! A later word never raises the version (API §9, command line §3 item 3). So every set of words that a reader reads is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are. A set keeps this build's words where it is stated, so that a writer in any language writes with them alone, and a reader takes a later one beside them:
 //!
-//! - where a reader reads a set of words, a definition or one stated in place, it takes this build's words or a later one: a text, or a whole number never below 0 where the set's words are numbers, as an edition is;
+//! - where a reader reads a set of words, a definition or one stated in place, it takes this build's words or a later one: a text, or a whole number never below 0 and at most 9,007,199,254,740,991 where the set's words are numbers, as an edition is;
 //! - a sum under a tag keeps its cases and takes a later one, which holds what [`common`] says every case holds, whose tag is a text that none of its cases holds, and which still requires its tag, so that a case of this build that is not in form is still refused.
 //!
 //! A set is what a type states as a set, a `oneOf`, an `anyOf` or an `enum` of words, even of one word, as an edition's is; a constant is what a type states as one `const`, as a line's `format_version`, a sum's tag in each case and the development identity's name are, and is no set. So whether a word may grow is decided where its type is written, and the transform guesses nothing.
 //!
-//! Every published sum has something that tells its cases apart, and its schema says what. A sum under a tag is told apart by its tag, and is given its later case here. A sum told apart otherwise states what tells its cases apart where its type is written, with the later case of a value of it that this build does not state, and its doc says so. A sum whose cases leave no value for a later case takes none: one told apart by a boolean, as the line is by `ok`, and one whose cases take every value of what tells them apart, as what `whoami` answers is told apart by the principal. A file's root that is any of its parts is no sum of its own: each part is judged by its own definition. No other sum stands exact unless its page calls it closed, and nothing else is opened. A set or a sum is found by its shape, not by its name, so a set that a formats crate adds is open in each reply that reaches it. The transform is given the files of [`replies`](crate::generated::replies) alone: the schema of the worker's calls, the replies to the worker's three calls among them, is written as its types give it. What a client sends beside a reply in one of these files is left as it is, with what it alone reaches, since the build that receives it refuses a word that it does not take (versions §2). The members that no object of a reply refuses are taken out before, for every such file, by `read_past`. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
+//! Every published sum has something that tells its cases apart, and its schema says what. A sum under a tag is told apart by its tag, and is given its later case here. A sum told apart otherwise states what tells its cases apart where its type is written, with the later case of a value of it that this build does not state, and its doc says so. A sum whose cases leave no value for a later case takes none: one told apart by a boolean, as the line is by `ok`, and one whose cases take every value of what tells them apart, as what `whoami` answers is told apart by the principal. A file's root that is any of its parts is no sum of its own: each part is judged by its own definition. No other sum stands exact unless its page calls it closed, and nothing else is opened. A set or a sum is found by its shape, not by its name, so a set that a formats crate adds is open in each reply that reaches it. The transform is given the files of [`replies`](crate::generated::replies) alone, the schema of the worker's calls among them, whose replies a worker reads. What a client sends beside a reply in one of these files is left as it is, with what it alone reaches, since the build that receives it refuses a word that it does not take (versions §2). The members that no object of a reply refuses are taken out before, for every such file, by `read_past`. What this build writes is held by its Rust types, which are closed sums, and by the tests of the writer.
 
 use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
+
+use crate::generated::most::state_most;
 
 /// The definitions of the published schemas that a page calls closed, each with the page's sentence. The others that the pages call closed are no definition of a schema: `format_version` is one constant (command line §3 item 3), and an exit class, which a leaf's error writes as its `exit` in `leaf.v1.json`, is a whole number between bounds, no set, and stays closed as one.
 pub(crate) const CLOSED: [(&str, &str); 4] = [
@@ -162,14 +164,22 @@ fn or_later(set: &Value, later: &Value) -> Value {
     Value::Object(open)
 }
 
-/// Returns the later word of a set whose words are `words`: a text, or a whole number never below 0 where its words are numbers, since that is the form of its words and a later build may add any whole number.
+/// Returns the later word of a set whose words are `words`: a text, or a whole number never below 0 and at most 9,007,199,254,740,991 where its words are numbers, since that is the form of its words and a later build may add any whole number that a published number may be, whose most [`state_most`] states as it does of a number of 64 bits (types §2.6).
 fn later_word(words: &[(Value, Option<String>)]) -> Value {
     if words.iter().all(|(word, _)| word.is_u64()) {
-        json!({
-            "type": "integer",
-            "minimum": 0,
-            "description": "A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2).",
-        })
+        let mut later = Map::from_iter([
+            ("type".to_owned(), json!("integer")),
+            ("minimum".to_owned(), json!(0)),
+            ("format".to_owned(), json!("uint64")),
+            (
+                "description".to_owned(),
+                json!(
+                    "A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+                ),
+            ),
+        ]);
+        state_most(&mut later);
+        Value::Object(later)
     } else {
         json!({
             "type": "string",
