@@ -77,7 +77,7 @@ pub const VALUE_MOST_BYTES: usize = 1_048_576;
 /// The deepest that a value nests, an object or a list being one deeper than the deepest value that it holds (bounds §1).
 pub const VALUE_DEEPEST: usize = 128;
 
-/// Reads a member that is there as its value, so that null is refused where the member's type refuses it and is the value null where it takes one; a member that is left out is none, by the field's `default`. For `#[serde(default, deserialize_with = "…")]`: of a client's body, as a member that is left out is never written as null (API §1), of an error's details, which errors §1 leaves out where there are none, and of a result or an event that may be null, which is told from none (types §2.6).
+/// Reads a member that is there as its value, so that null is refused where the member's type refuses it and is the value null where it takes one; a member that is left out is none, by the field's `default`. For `#[serde(default, deserialize_with = "…")]`: of a client's body, as a member that is left out is never written as null (API §1), of an error's details, which errors §1 leaves out where there are none, and of a result, an event or a payload that may be null, which is told from none (types §2.6).
 ///
 /// # Errors
 ///

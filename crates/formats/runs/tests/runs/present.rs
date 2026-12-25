@@ -26,7 +26,7 @@ struct Held {
 /// - written `1`, it is `1`;
 /// - left out, it is none.
 #[test]
-fn a_value_written_null_is_the_null_and_one_left_out_is_none() {
+fn a_member_of_any_value_written_null_is_the_null_and_one_left_out_is_none() {
     let value = |given: &Value| read::<Held>(given).map(|held| held.value);
     assert_eq!(value(&json!({"value": null})), Some(Some(Value::Null)));
     assert_eq!(value(&json!({"value": 1})), Some(Some(json!(1))));
