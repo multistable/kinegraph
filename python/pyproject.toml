@@ -21,7 +21,7 @@ dev = [
     # For the types of the hook that `packaging/wheel/` gives it.
     "hatchling>=1.33.0",
     # The suite of law 17 generates the values of secrets, and judges what leaves a worker.
-    "hypothesis>=6.170.40",
+    "hypothesis>=6.173.0",
     "import-linter>=2.17",
     # The tests judge a body by its schema, each `pattern` keyword as the engine finds it,
     # through `kinegraph/tests/aids/schemas.py`.
