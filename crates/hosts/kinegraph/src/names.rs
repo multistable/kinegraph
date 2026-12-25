@@ -270,13 +270,12 @@ mod tests {
         assert_eq!(undescribed(&names(&tree, &PAGES), &stated, described), []);
     }
 
-    /// The census finds each wrong planted in `describe`, in the names or in a page, and that wrong alone.
+    /// The census finds each wrong planted in `describe` or in a page, and that wrong alone.
     ///
-    /// Scenario: the census judges a `describe` that drops the last sense of `check`; one that answers `usage` with `check`'s senses; one that refuses `space`; the program's `describe` over names made with no rules; and over the pages and one planted with a row of 9,000 bytes, of the word `long`.
+    /// Scenario: the census judges a `describe` that drops the last sense of `check`; one that answers `usage` with `check`'s senses; one that refuses `space`; and the program's `describe` over the pages and one planted with a row of 9,000 bytes, of the word `long`.
     ///
     /// Expected behavior:
-    /// - it finds `check` unlike its senses, `usage` answered, `space` refused, and `long` past the bound, each alone;
-    /// - over the names with no rules, it finds `not_json` refused, and each fault that it finds is of a rule's name.
+    /// - it finds `check` unlike its senses, `usage` answered, `space` refused, and `long` past the bound, each alone.
     #[test]
     fn the_census_finds_each_planted_wrong() {
         let tree = tree().unwrap();
@@ -314,14 +313,6 @@ mod tests {
             .chain([("zz.md", long.as_str())])
             .collect();
 
-        let no_rules = Names::new(
-            &tree,
-            Lists {
-                rules: Vec::new(),
-                ..lists(&PAGES)
-            },
-        );
-
         assert_eq!(
             undescribed(&names, &stated, drops),
             [Fault::Unlike("check".to_owned())]
@@ -342,6 +333,26 @@ mod tests {
             ),
             [Fault::PastBound("long".to_owned())]
         );
+    }
+
+    /// The census finds a kind left out of the names that `describe` reads, since it asks each name from the source of its kind.
+    ///
+    /// Scenario: the census judges the program's `describe` over names made with no rules, then over names made with no settings.
+    ///
+    /// Expected behavior:
+    /// - over the names with no rules, it finds `not_json` refused, and each fault that it finds is of a rule's name;
+    /// - over the names with no settings, it finds `mode`, a word too, answered with no sense of a setting.
+    #[test]
+    fn the_census_finds_a_kind_left_out_of_the_names() {
+        let tree = tree().unwrap();
+        let stated = stated(&tree, &PAGES);
+        let no_rules = Names::new(
+            &tree,
+            Lists {
+                rules: Vec::new(),
+                ..lists(&PAGES)
+            },
+        );
         let faults = undescribed(&no_rules, &stated, described);
         assert!(
             faults.contains(&Fault::Refused("not_json".to_owned())),
@@ -353,6 +364,18 @@ mod tests {
             };
             assert!(Rule::named(name).is_some(), "{fault:?}");
         }
+        let no_settings = Names::new(
+            &tree,
+            Lists {
+                settings: Vec::new(),
+                ..lists(&PAGES)
+            },
+        );
+        let faults = undescribed(&no_settings, &stated, described);
+        assert!(
+            faults.contains(&Fault::Unkinded("mode".to_owned())),
+            "{faults:?}"
+        );
     }
 
     /// Every row of a table of words on the pages is of a form that the reader knows: it gives a sense, or it is of a form that gives none.
