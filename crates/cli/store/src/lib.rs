@@ -5,16 +5,18 @@
 //!
 //! [`served`] is what `kinegraph serve` does of its store as it starts, before it listens: the store that a server serves, by the table of versions §3. A store at the build's version, or at the next, is served as it stands, and nothing is moved, in either mode. One that is older, or not there, is made and moved as `migrate` makes and moves it, by a server in development, and refused as `version` by one in production, which makes and moves nothing. One newer than the next is refused as `version` in either mode. A store that a server refuses as its version is first read is refused through a connection that is given no setting, so that it stays in the journal that it was in; one that it serves or moves is then opened with its settings, and its version read again, and one that changed between the two readings is judged by the second, after its settings are given. A `memory` store, which a server in development alone may have (settings §4), is made anew at each start and moved by every move, and has no version to read.
 //!
+//! [`Opened::further`] gives a further connection to the store that either opened, for another context's adapter, since a store is one database and each adapter keeps its own connection to it: a `sqlite` store's file is opened again, and a `memory` store is a database in memory that the connections of the process share by its name ([`SharedMemory`]), made anew at each start.
+//!
 //! The moves are the host's: one list, in their one order, each the text of its statements, and a store's version is how many of them it holds. So the version of the store that the build is at is the count of the moves.
 //!
 //! What fails is one of the command line's two reasons of a store, `store_refused` with its `why`, or `store_unreachable`, a [`StoreRefusal`], which a host makes the program's refusal of that reason; [`refusal`] says which, for each way in which SQLite fails.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use output::{MoveNotMade, ProgramRefusal, StoreRefused, StoreUnreachable};
 use settings::{Mode, Store};
-use sqlite::{Connection, Fault, forward, make, memory, open, version, version_in, version_of};
+use sqlite::{Connection, Fault, SharedMemory, forward, make, open, version, version_in, version_of};
 
 /// How long a connection to a `sqlite` store waits for a lock that another holds, such as that of another `migrate` that moves the same store, before the store is `in_use`.
 pub const BUSY: Duration = Duration::from_secs(10);
@@ -47,6 +49,52 @@ pub struct Opened {
     pub found: Option<u32>,
     /// The version that the store was left at: the count of the moves where it was moved, or made; the version found where it is served as it stands, at the build's version or at the next.
     pub left: u32,
+    /// What reaches the store again, for [`Opened::further`].
+    reach: Reach,
+}
+
+impl Opened {
+    /// Returns a further connection to the store that was opened, of either kind, for another context's adapter: a store is one database, and each context's adapter keeps its own connection to it. A `sqlite` store's file is opened again, with the same settings and busy time; a `memory` store is one database in memory that the connections of this process share, which lives while one of its connections is open, so the further connection reaches what this one reaches. A server's adapters each run a call's transaction to its end before the thread goes on, so on the server's one thread no connection waits on another.
+    ///
+    /// # Errors
+    ///
+    /// The refusal that [`refusal`] gives of what SQLite met as it opened the connection: among them `in_use` where another holds a `sqlite` store's file past the busy time, and `version` with no store's version where the file is no longer there.
+    pub fn further(&self) -> Result<Connection, StoreRefusal> {
+        let Reach {
+            kept,
+            busy,
+            server_version,
+        } = &self.reach;
+        match kept {
+            Kept::File(path) => {
+                open(path, *busy).map_err(|fault| refusal(fault, path, *server_version))
+            }
+            Kept::Memory(shared) => {
+                let refused = |fault| refusal(fault, Path::new(IN_MEMORY), *server_version);
+                shared.open(*busy).map_err(refused)
+            }
+        }
+    }
+}
+
+/// What reaches a store that was opened again: where it is kept, how long a connection to it waits for a lock that another holds, and the version of the build, which a refusal names.
+#[derive(Debug)]
+struct Reach {
+    /// Where the store is kept.
+    kept: Kept,
+    /// How long a connection waits for a lock that another holds.
+    busy: Duration,
+    /// The version of the build: the count of its moves.
+    server_version: u32,
+}
+
+/// Where a store that was opened is kept.
+#[derive(Debug)]
+enum Kept {
+    /// In the `sqlite` file at the path.
+    File(PathBuf),
+    /// In memory, in the one database that the connections of this process that open it share.
+    Memory(SharedMemory),
 }
 
 /// Reaches the store that `store` names, makes it where it is missing, moves it forward by `moves` to the count of them, and returns it opened, with the version found and the version left (versions §3).
@@ -74,7 +122,12 @@ pub fn migrate(store: &Store, moves: &[&str], busy: Duration) -> Result<Opened, 
         Err(fault) => return Err(refused(fault)),
     }
     let (connection, reached) = made(path, busy).map_err(refused)?;
-    moved(connection, &reached, moves).map_err(refused)
+    let reach = Reach {
+        kept: Kept::File(path.clone()),
+        busy,
+        server_version,
+    };
+    moved(connection, &reached, moves, reach).map_err(refused)
 }
 
 /// Reaches the store that `store` names, as a server in `mode` serves it as it starts, and returns it opened, with the version found and the version left (versions §3, its table).
@@ -99,8 +152,13 @@ pub fn served(
     let path = match store {
         Store::Memory => {
             let refused = |fault| refusal(fault, Path::new(IN_MEMORY), server_version);
-            let connection = memory().map_err(refused)?;
-            return moved(connection, &Reached::Missing, moves).map_err(refused);
+            let (shared, connection) = SharedMemory::made(busy).map_err(refused)?;
+            let reach = Reach {
+                kept: Kept::Memory(shared),
+                busy,
+                server_version,
+            };
+            return moved(connection, &Reached::Missing, moves, reach).map_err(refused);
         }
         Store::Sqlite { data } => data,
     };
@@ -126,14 +184,20 @@ pub fn served(
     }
     .map_err(refused)?;
     let at = version(&connection).map_err(refused)?;
+    let reach = Reach {
+        kept: Kept::File(path.clone()),
+        busy,
+        server_version,
+    };
     match judged(mode, Some(at), server_version) {
         Judged::Served => Ok(Opened {
             connection,
             found: found(&reached, at),
             left: at,
+            reach,
         }),
         Judged::Unserved => Err(unserved(Some(at))),
-        Judged::Moved => moved(connection, &reached, moves).map_err(refused),
+        Judged::Moved => moved(connection, &reached, moves, reach).map_err(refused),
     }
 }
 
@@ -169,13 +233,19 @@ fn made(path: &Path, busy: Duration) -> Result<(Connection, Reached), Fault> {
     }
 }
 
-/// Makes each of `moves` past the version of the store that `connection` reaches, reached as `reached`, and returns it opened, with the version found and the version left: the count of `moves`.
-fn moved(mut connection: Connection, reached: &Reached, moves: &[&str]) -> Result<Opened, Fault> {
+/// Makes each of `moves` past the version of the store that `connection` reaches, reached as `reached`, and returns it opened, with the version found and the version left, the count of `moves`, and `reach`, which reaches it again.
+fn moved(
+    mut connection: Connection,
+    reached: &Reached,
+    moves: &[&str],
+    reach: Reach,
+) -> Result<Opened, Fault> {
     let versions = forward(&mut connection, moves)?;
     Ok(Opened {
         connection,
         found: found(reached, versions.found),
         left: versions.left,
+        reach,
     })
 }
 

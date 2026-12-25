@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The store that a server serves as it starts, by the table of versions §3, row by row, in each mode, over a build of two moves or fewer.
+//! The store that a server serves as it starts, by the table of versions §3, row by row, in each mode, over a build of two moves or fewer; and a further connection to it, which reaches the same database, in a file or in memory.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use kinegraph_store::{Opened, StoreRefusal, migrate, served};
 use output::StoreRefused;
 use settings::{Mode, Store};
-use sqlite::{forward, make, open, version};
+use sqlite::{Connection, forward, make, open, version};
 
 use crate::journals::{hot, journaled, listing, tables};
 use crate::shared::{PATIENT, folder};
@@ -154,6 +154,78 @@ fn a_store_in_memory_is_made_anew_and_moved_by_every_move() {
 
     assert_eq!((opened.found, opened.left), (None, 2));
     assert_eq!(tables(&opened.connection).len(), 2);
+}
+
+/// Returns the numbers that the table `first` of the store that `connection` reaches holds, in their order.
+fn firsts(connection: &Connection) -> Vec<i64> {
+    let mut read = connection
+        .prepare("SELECT x FROM first ORDER BY x")
+        .unwrap();
+    (read.query_map([], |row| row.get(0)).unwrap())
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// A further connection to a store in memory reaches the one database that the first reaches: each reads what the other wrote.
+///
+/// Scenario: a build of the two moves serves, in development, a `memory` store, and a further connection is opened to it; the first writes 1 in the table `first`, and the further one writes 2.
+///
+/// Expected behavior:
+/// - the further connection reaches the two tables;
+/// - each reads 1 and 2 in `first`.
+#[test]
+fn a_further_connection_to_a_store_in_memory_reaches_the_same_database() {
+    let opened = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+    let further = opened.further().unwrap();
+    opened
+        .connection
+        .execute("INSERT INTO first VALUES (1)", [])
+        .unwrap();
+    further.execute("INSERT INTO first VALUES (2)", []).unwrap();
+
+    assert_eq!(tables(&further).len(), 2);
+    assert_eq!(firsts(&opened.connection), [1, 2]);
+    assert_eq!(firsts(&further), [1, 2]);
+}
+
+/// Two stores in memory of one process are two databases, as two servers' or two tests' are.
+///
+/// Scenario: a build of the two moves serves, in development, two `memory` stores; the first is written 1 in its table `first`.
+///
+/// Expected behavior:
+/// - the second's `first`, and a further connection's to it, hold nothing.
+#[test]
+fn two_stores_in_memory_are_two_databases() {
+    let one = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+    let other = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+    one.connection
+        .execute("INSERT INTO first VALUES (1)", [])
+        .unwrap();
+
+    assert_eq!(firsts(&other.connection), Vec::<i64>::new());
+    assert_eq!(firsts(&other.further().unwrap()), Vec::<i64>::new());
+}
+
+/// A further connection to a `sqlite` store reads what the first wrote, in either mode.
+///
+/// Scenario: a store made and moved by the two moves is served in each mode, and a further connection is opened to it; the first writes 1 in the table `first`.
+///
+/// Expected behavior:
+/// - the further connection reads 1 in `first`.
+#[test]
+fn a_further_connection_to_a_file_s_store_reads_what_the_first_wrote() {
+    for mode in MODES {
+        let (path, store) = store(&format!("further-{mode:?}"));
+        moved(&path, 2);
+        let opened = served(&store, &MOVES, mode, PATIENT).unwrap();
+        let further = opened.further().unwrap();
+        opened
+            .connection
+            .execute("INSERT INTO first VALUES (1)", [])
+            .unwrap();
+
+        assert_eq!(firsts(&further), [1], "{mode:?}");
+    }
 }
 
 /// A store whose connection does not keep a setting that it is given is not admitted, with that setting.
