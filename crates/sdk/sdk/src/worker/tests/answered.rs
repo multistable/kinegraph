@@ -232,3 +232,26 @@ fn a_beat_answered_with_no_text_cancels_the_work_and_the_worker_goes_on() {
         )]
     );
 }
+
+/// A settlement answered with a reply whose `verdict` is no text is a reply that is not read: nothing more is done for its attempt, as for a settlement refused for good, and the worker goes on; no later word is anything but a text.
+///
+/// Scenario: a worker that carries `shop.order@1` is handed one job, whose settlement is answered with a reply whose `verdict` is 1, which the schema of `settle`'s reply refuses, so the test server serves it unjudged; the next `take` is refused for good.
+///
+/// Expected behavior:
+/// - the worker says once that the settlement was refused for good, as a reply not read, whose class is `generic`;
+/// - it takes again, and ends with the refusal of that `take`.
+#[test]
+fn a_settlement_answered_with_no_text_ends_nothing_more_and_the_worker_goes_on() {
+    let no_text = answered(200, &json!({"verdict": 1}), &[]).unjudged();
+
+    let (names, said, ended) = settled_with(no_text);
+
+    assert_eq!(names, ["take", "settle", "take"]);
+    assert_eq!(
+        said,
+        [format!(
+            "the settlement of the attempt at {NAMED} was refused for good, as `reply_unread` of the class `generic`: nothing more is done for the attempt"
+        )]
+    );
+    assert_eq!(ended.reason(), "malformed");
+}
