@@ -179,8 +179,7 @@
           },
           "required": [
             "change",
-            "workflow",
-            "revision"
+            "workflow"
           ],
           "title": "ChangeLater",
           "description": "Of a case that a later build adds: the members that every case holds."
