@@ -6,7 +6,7 @@
 //! A later word never raises the version (API §9, command line §3 item 3). So every set of words that a reader reads is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are. A set keeps this build's words where it is stated, so that a writer in any language writes with them alone, and a reader takes a later one beside them:
 //!
 //! - where a reader reads a set of words, a definition or one stated in place, it takes this build's words or a later one: a text, or a whole number never below 0 and at most 9,007,199,254,740,991 where the set's words are numbers, as an edition is;
-//! - a sum under a tag keeps its cases and takes a later one, which holds what [`common`] says every case holds, whose tag is a text that none of its cases holds, and which still requires its tag, so that a case of this build that is not in form is still refused; of a sum of [`LATER_HOLDS`], it requires only what its page says that a later case holds.
+//! - a sum under a tag keeps its cases and takes a later one, which holds what [`common`] says every case holds, whose tag is a text that none of its cases holds, and which still requires its tag, so that a case of this build that is not in form is still refused; of a sum of [`LATER_HOLDS`], it requires only what its page says that a later case holds, and of a sum of [`LATER_STATES`], it states besides the member that its page gives a reader of a later case.
 //!
 //! A set is what a type states as a set, a `oneOf`, an `anyOf` or an `enum` of words, even of one word, as an edition's is; a constant is what a type states as one `const`, as a line's `format_version`, a sum's tag in each case and the development identity's name are, and is no set. So whether a word may grow is decided where its type is written, and the transform guesses nothing.
 //!
@@ -43,6 +43,14 @@ pub(crate) const LATER_HOLDS: [(&str, &[&str], &str); 1] = [(
     "Change",
     &["change", "workflow"],
     "A reader that does not know the word by which a change says which of the three it is (§6), its `change` (API §7.2), takes what is live from the change alone: the revision that it names, and none where it names none (deployments §7).",
+)];
+
+/// The sums under a tag whose page gives a reader of a later case a member that not every case of this build holds, each with the member, the later case's description, and the member's, which says the page's sentence: a later case of each states the member, in the form that the cases that hold it state, and does not require it. Where [`LATER_HOLDS`] says what a later case must hold, where that is less than every case holds, this says what it may state beside it.
+pub(crate) const LATER_STATES: [(&str, &str, &str, &str); 1] = [(
+    "Run",
+    "ended_at",
+    "Of a case that a later build adds: the members that every case holds, and `ended_at` where the run has ended.",
+    "The instant at which the run ended, where it has ended. A reader that does not know the status reads this member: the run has ended where it is there, and is live otherwise (record §2, §3).",
 )];
 
 /// The description of the case that a sum takes of a later build.
@@ -195,7 +203,7 @@ fn later_word(words: &[(Value, Option<String>)]) -> Value {
     }
 }
 
-/// Adds to a sum under `tag` the case of one that a later build adds, an object that holds what [`common`] says every case holds, whose tag is a text that none of the cases holds, and which requires the tag; a sum of [`LATER_HOLDS`] requires only the members that its row names. The cases become an `anyOf`, as a later case is told from the others by its tag alone. A sum that is a definition `named` gives its later case the title of the name and `Later`, by which a model in another language names the case, as it names the others by theirs; a sum stated in place gives none.
+/// Adds to a sum under `tag` the case of one that a later build adds, an object that holds what [`common`] says every case holds, whose tag is a text that none of the cases holds, and which requires the tag; a sum of [`LATER_HOLDS`] requires only the members that its row names, and one of [`LATER_STATES`] states its row's member, which it does not require, and takes its row's description. The cases become an `anyOf`, as a later case is told from the others by its tag alone. A sum that is a definition `named` gives its later case the title of the name and `Later`, by which a model in another language names the case, as it names the others by theirs; a sum stated in place gives none.
 fn add_later_case(schema: &mut Value, tag: &str, named: Option<&str>) {
     let Value::Object(object) = schema else {
         return;
@@ -223,6 +231,17 @@ fn add_later_case(schema: &mut Value, tag: &str, named: Option<&str>) {
     if !needed.contains(&tag) {
         needed.push(tag);
     }
+    let mut described = LATER_CASE;
+    if let Some((_, member, case, said)) = LATER_STATES.iter().find(|(sum, ..)| Some(*sum) == named)
+        && let Some(Value::Object(stated)) = (cases.iter())
+            .find_map(|case| case.pointer(&format!("/properties/{member}")))
+            .cloned()
+    {
+        let mut stated = stated;
+        stated.insert("description".to_owned(), json!(said));
+        properties.insert((*member).to_owned(), Value::Object(stated));
+        described = case;
+    }
     let mut later = Map::new();
     later.insert("type".to_owned(), json!("object"));
     later.insert("properties".to_owned(), Value::Object(properties));
@@ -230,7 +249,7 @@ fn add_later_case(schema: &mut Value, tag: &str, named: Option<&str>) {
     if let Some(named) = named {
         later.insert("title".to_owned(), json!(format!("{named}Later")));
     }
-    later.insert("description".to_owned(), json!(LATER_CASE));
+    later.insert("description".to_owned(), json!(described));
     let mut all = cases;
     all.push(Value::Object(later));
     object.insert("anyOf".to_owned(), Value::Array(all));
@@ -353,7 +372,7 @@ fn common(cases: &[Value]) -> (Map<String, Value>, Vec<Value>) {
 mod tests {
     use serde_json::{Map, Value, json};
 
-    use super::{LATER_CASE, later_word, opened, words};
+    use super::{LATER_CASE, LATER_STATES, later_word, opened, words};
     use crate::generated::replies;
 
     /// Returns the two later words: a text's and a whole number's.
@@ -364,9 +383,11 @@ mod tests {
         ]
     }
 
-    /// Returns whether `schema` is the later case that the opening gives a sum under a tag.
+    /// Returns whether `schema` is the later case that the opening gives a sum under a tag, by its description: that of every such case, or that of a sum of [`LATER_STATES`].
     fn is_opened_case(schema: &Value) -> bool {
-        schema.get("description") == Some(&json!(LATER_CASE))
+        let said = schema.get("description");
+        said == Some(&json!(LATER_CASE))
+            || (LATER_STATES.iter()).any(|(_, _, case, _)| said == Some(&json!(case)))
     }
 
     /// Returns whether `schema` is a sum's later case: the opening's, or one that a type states, each of whose descriptions opens as the output tests' predicate reads it.
