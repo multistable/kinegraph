@@ -7,9 +7,11 @@ use serde_json::{Value, json};
 
 use super::desk::{Desk, Reply, answered, go_on};
 use super::{
-    NAMED, by_call, calls, ending, job, jobs, lines, order, plain, refusal, served, take, wait,
+    NAMED, by_call, calls, done, ending, job, jobs, kind, lines, order, plain, refusal, served,
+    started, take, wait,
 };
-use crate::{Refused, Worker};
+use super::{Order, Slip};
+use crate::{Failed, Job, Refused, Worker};
 
 /// Returns the names of the calls that a worker of `shop.order@1` asks, the lines that it says and the refusal that it ends with, where its one job's settlement is answered with the reply given.
 fn settled_with(reply: Reply) -> (Vec<String>, Vec<String>, Refused) {
@@ -88,7 +90,7 @@ fn a_job_numbered_at_the_most_is_done_and_one_past_it_ends_the_worker() {
 ///
 /// Expected behavior:
 /// - the worker ends with the refusal of a reply that is not read, whose status is 200;
-/// - no attempt of either job starts, and nothing is beaten or settled.
+/// - no job's work starts, and nothing is beaten or settled.
 #[test]
 fn a_job_whose_deadline_names_no_instant_ends_the_worker_as_a_reply_not_read() {
     let mut named_none = plain("k2");
@@ -105,14 +107,27 @@ fn a_job_whose_deadline_names_no_instant_ends_the_worker_as_a_reply_not_read() {
         ],
     );
 
-    let ended = refusal(served(&desk, Worker::default().carry(order()), &[]));
+    let ended = refusal(served(
+        &desk,
+        Worker::default().carry(kind("shop.order@1", records)),
+        &[],
+    ));
 
     assert_eq!(
         (ended.reason(), Value::Object(ended.details().clone())),
         ("reply_unread", json!({"status": 200}))
     );
+    assert_eq!(done().0, Vec::<String>::new());
     let asked: Vec<String> = calls(&desk).into_iter().map(|(name, _)| name).collect();
     assert_eq!(asked, ["take"]);
+}
+
+/// Records that the job's work started, and gives a slip of the job's key and the order.
+async fn records(job: Job, config: Order) -> Result<Slip, Failed> {
+    started(job.key());
+    Ok(Slip {
+        slip_id: format!("{}{}", job.key(), config.order_id),
+    })
 }
 
 /// A settlement answered with a verdict that this build does not know does nothing more for the attempt, as `accepted` does, and the worker goes on (worker §3).

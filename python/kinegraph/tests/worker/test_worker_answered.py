@@ -92,16 +92,25 @@ def test_a_job_whose_deadline_names_no_instant_ends_the_worker_as_a_reply_not_re
 
     Expected behavior:
     - the worker ends with `NotServed`, as a reply that is not read, whose status is 200;
-    - no attempt of either job starts, and nothing is beaten or settled.
+    - no job's work runs, and nothing is beaten or settled.
     """
+    ran: list[str] = []
+
+    @effect("shop.order@1", examples=EXAMPLES)
+    async def recorded(handed: Job, config: Order) -> Slip:
+        """Record that the job's work ran, and give a slip of the order."""
+        ran.append(handed.key)
+        return Slip(slip_id=config.order_id)
+
     named_none = job("k2", deadline="2026-13-01T00:00:00Z")
     desk.replies += by_call(take=[jobs(job("k1"), named_none), ENDING], settle=[ACCEPTED, ACCEPTED])
 
     with pytest.raises(NotServed) as ended:
-        Worker([ORDER], server=desk.address, space="shop").run()
+        Worker([recorded], server=desk.address, space="shop").run()
 
     assert (ended.value.code, ended.value.reason) == ("generic", "reply_unread")
     assert ended.value.details == {"status": 200}
+    assert ran == []
     assert [name for name, _ in calls(desk)] == ["take"]
 
 
