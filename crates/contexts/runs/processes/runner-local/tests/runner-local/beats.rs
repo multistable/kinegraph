@@ -66,25 +66,18 @@ fn a_beat_is_answered_by_what_the_store_holds_of_its_attempt() {
     });
 }
 
-/// A `beat` that the store does not serve is answered unavailable, and one whose attempt it cannot read back unreadable, and the worker may beat again; the second is said at `error`, naming the space, the SHA-256 of the attempt's key in lower-case hexadecimal and the case, and no line writes the key as it is (security §4).
+/// A `beat` that the store does not serve is answered unavailable, and the worker may beat again.
 ///
-/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker beats it while the store does not serve the beat, then while it cannot read back what it holds of the attempt, and then once more.
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker beats it while the store does not serve the beat, and then once more.
 ///
 /// Expected behavior:
-/// - the first is answered unavailable, the second unreadable, and the third `go_on`;
-/// - one line is said at `error` that holds the SHA-256 of the attempt's key, which names the space `shop` and that the store cannot read back what it holds of the attempt;
-/// - no line holds the attempt's key as it is.
+/// - the first is answered unavailable, and the second `go_on`.
 #[test]
 fn a_beat_that_the_store_does_not_serve_is_unavailable() {
-    listen();
     let server = Server::new();
-    let plants = [NotBeaten::Unavailable, NotBeaten::Unreadable];
-    for (number, not_beaten) in (1..).zip(plants) {
-        server
-            .store
-            .plant(Method::Beat, number, Plant::Beaten(not_beaten));
-    }
-    let job = on_one_thread(async {
+    let plant = Plant::Beaten(NotBeaten::Unavailable);
+    server.store.plant(Method::Beat, 1, plant);
+    on_one_thread(async {
         let (runner, _task) = server.going();
         let _ = server.start(&runner, &case("thin_big")).await;
         let job = handed(&runner).await.remove(0);
@@ -94,8 +87,37 @@ fn a_beat_that_the_store_does_not_serve_is_unavailable() {
         );
         assert_eq!(
             beat(&runner, &job.key, job.attempt).await,
-            Err(NotAnswered::Unreadable)
+            Ok(BeatVerdict::GoOn)
         );
+    });
+}
+
+/// A `beat` whose attempt the store cannot read back is answered unreadable, and the worker may beat again; each such beat is said at `error`, naming the space, the SHA-256 of the attempt's key in lower-case hexadecimal and the case, and no line writes the key as it is (security §4).
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker beats it twice while the store cannot read back what it holds of the attempt, and then once more.
+///
+/// Expected behavior:
+/// - the first two are answered unreadable, and the third `go_on`;
+/// - two lines are said at `error` that hold the SHA-256 of the attempt's key, each of which names the space `shop` and that the store cannot read back what it holds of the attempt;
+/// - no line holds the attempt's key as it is.
+#[test]
+fn a_beat_whose_attempt_the_store_cannot_read_back_is_unreadable() {
+    listen();
+    let server = Server::new();
+    for number in [1, 2] {
+        let plant = Plant::Beaten(NotBeaten::Unreadable);
+        server.store.plant(Method::Beat, number, plant);
+    }
+    let job = on_one_thread(async {
+        let (runner, _task) = server.going();
+        let _ = server.start(&runner, &case("thin_big")).await;
+        let job = handed(&runner).await.remove(0);
+        for _ in 0..2 {
+            assert_eq!(
+                beat(&runner, &job.key, job.attempt).await,
+                Err(NotAnswered::Unreadable)
+            );
+        }
         assert_eq!(
             beat(&runner, &job.key, job.attempt).await,
             Ok(BeatVerdict::GoOn)
@@ -111,13 +133,12 @@ fn a_beat_that_the_store_does_not_serve_is_unavailable() {
         .filter(|(level, _)| *level == Level::Error)
         .map(|(_, line)| line)
         .collect();
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(said[0].contains("of the space shop"), "{}", said[0]);
-    assert!(
-        said[0].ends_with("the store cannot read back what it holds of the attempt"),
-        "{}",
-        said[0]
-    );
+    assert_eq!(said.len(), 2, "{said:?}");
+    for line in &said {
+        assert!(line.contains("of the space shop"), "{line}");
+        let case = "the store cannot read back what it holds of the attempt";
+        assert!(line.ends_with(case), "{line}");
+    }
     assert_eq!(said_with(&key.0), Vec::new());
 }
 
