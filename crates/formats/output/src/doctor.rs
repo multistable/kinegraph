@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `doctor` says, check by check: its result, and the details of `not_ready` (command line §8).
 //!
-//! A [`Check`] holds its `id` and its `outcome`, and what the outcome holds beside it: `found`, `fix`, `reason` and `next` of one that was run, `why` of one that was not. What a check found has keys of its own for each check that its row gives some to, so [`Check::new`] refuses a check that holds what another check finds. [`Checks`] holds every check of the table, in its order, so [`Checks::new`] refuses a list that is not the table's, and one in which a check was run, or not run, otherwise than its row's "Run where" says. [`Checks::split`] says which the checks are: [`NoneFailed`], `doctor`'s result, where none failed, and [`NotReady`], the details of `not_ready`, where one did; each is made by it alone, so a result holds no failed check and a refusal holds one. The schema of the result says so too: no check's `outcome` is `failed`, and none is `not_reached`. That the ids, their order and the keys of `found` are §8's table is held by `the_checks_are_section_8s_table`.
+//! A [`Check`] holds its `id` and its `outcome`, and what the outcome holds beside it: `found`, `fix`, `reason` and `next` of one that was run, `why` of one that was not. What a check found has keys of its own for each check that its row gives some to, so [`Check::new`] refuses a check that holds what another check finds. [`Checks`] holds every check of the table, in its order, so [`Checks::new`] refuses a list that is not the table's, and one in which a check was run, or not run, otherwise than its row's "Run where" says. [`Checks::split`] says which the checks are: [`NoneFailed`], `doctor`'s result, where none failed, and [`NotReady`], the details of `not_ready`, where one did; each is made by it alone, so a result holds no failed check and a refusal holds one. The schema of the result says so too: no check's `outcome` is `failed`. That the ids, their order and the keys of `found` are §8's table is held by `the_checks_are_section_8s_table`.
 
 use std::borrow::Cow;
 
@@ -114,7 +114,7 @@ impl CheckId {
     }
 }
 
-/// What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, one of a row that names none holds no `found`, and one whose `id` no row of this build names holds any object.
+/// What a check that was run read, under the keys that its row gives. It is published as `DoctorFound`, since the line's schema publishes another `Found`, what `malformed` finds. Its cases are told apart by the check's `id` beside it: each check of a row that names keys holds that row's case, this build gives no `found` to one of a row that names none, and one whose `id` no row of this build names holds any object.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(rename = "DoctorFound", transform = found_later)]
@@ -219,15 +219,15 @@ fn found_later(schema: &mut Schema) {
     }
 }
 
-/// Ties a check's `found` to its `id`, for each check of the table: the case of its row where its row names keys, and no `found` where it names none.
+/// Ties a check's `found` to its `id`, for each check of a row of the table that names keys: the case of its row. A row that names none states nothing of `found`: this build gives it none, and a later build of version 1 may add one, which a reader reads past (command line §3 item 2, versions §2); the `id`, not `found`, tells the rows apart.
 fn found_by_id(schema: &mut Schema) {
-    let tied = CheckId::ALL.map(|id| {
-        let then = id.found_case().map_or_else(
-            || json!({"not": {"required": ["found"]}}),
-            |case| json!({"properties": {"found": {"$ref": format!("#/$defs/DoctorFound/anyOf/{case}")}}}),
-        );
-        json!({"if": {"properties": {"id": {"const": id.name()}}, "required": ["id"]}, "then": then})
-    });
+    let tied: Vec<Value> = (CheckId::ALL.iter())
+        .filter_map(|id| {
+            let case = id.found_case()?;
+            let then = json!({"properties": {"found": {"$ref": format!("#/$defs/DoctorFound/anyOf/{case}")}}});
+            Some(json!({"if": {"properties": {"id": {"const": id.name()}}, "required": ["id"]}, "then": then}))
+        })
+        .collect();
     schema.insert("allOf".to_owned(), json!(tied));
 }
 
@@ -447,15 +447,13 @@ impl JsonSchema for NotReady {
     }
 }
 
-/// Gives `schema`, the schema of the checks, the sentence of a `doctor` in which none failed, and the clause that says so: no check's `outcome` is `failed`, and none is `not_reached`, since where none failed `server` passed, so each check that rests on it was run, and `space` rests on `credential`, which passed.
+/// Gives `schema`, the schema of the checks, the sentence of a `doctor` in which none failed, and the clause that says so: no check's `outcome` is `failed`, since where a check fails `doctor` is refused (command line §8), whatever build of version 1 ran it. A check not run as `not_reached` is no fault of a result: where none failed this build gives none, as `server` passed and `space` rests on `credential`, which passed, but a check that a later build adds may rest on one not run as `not_given`, and a reader reads past it.
 fn none_failed(schema: &mut Schema) {
-    let said = "The checks of a `doctor` in which none failed: its result, as this build gives it (command line §7, §8). A `not_ready` line of any build of version 1 is read by the line's schema, which takes what a later build adds (command line §3).";
+    let said = "The checks of a `doctor` in which none failed: its result, of any build of version 1 (command line §7, §8). A reader reads past what a later build adds to it, as it does in the details of `not_ready` (command line §3).";
     schema.insert("description".to_owned(), json!(said));
     if let Some(Value::Object(items)) = schema.pointer_mut("/properties/checks/items") {
         let failed =
             json!({"properties": {"outcome": {"const": "failed"}}, "required": ["outcome"]});
-        let not_reached =
-            json!({"properties": {"why": {"const": "not_reached"}}, "required": ["why"]});
-        items.insert("not".to_owned(), json!({"anyOf": [failed, not_reached]}));
+        items.insert("not".to_owned(), failed);
     }
 }

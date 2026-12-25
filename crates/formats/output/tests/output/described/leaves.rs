@@ -346,12 +346,12 @@ fn a_leaf_error_is_its_reasons() {
     assert_eq!(written[1]["exit"], 4);
 }
 
-/// Each leaf's description passes the schema that the crate writes for it, and what `describe` gives passes its definition in each of the three answers of command line §7: `program`; `leaf`, with `senses` beside it; and `senses` alone. The schema refuses a fourth example, a path that is no path, an effect that is none of the three, which the page calls closed, what §7 rules out of a leaf that stays, of one that does not, and of one that asks no server, and what `describe` gives holding both `program` and `leaf`, with a leaf out of form, or out of form.
+/// Each leaf's description passes the schema that the crate writes for it, and what `describe` gives passes its definition in each of the three answers of command line §7: `program`; `leaf`, with `senses` beside it; and `senses` alone. The schema reads past a member that a later build of version 1 may add to a leaf of either kind, a `result` and a `timeout_seconds` beside a leaf that stays and `events` beside one that does not; it refuses a fourth example, a path that is no path, an effect that is none of the three, which the page calls closed, a leaf without what §7 asks of a leaf that stays, or of one that does not, a permission of one that asks no server, and what `describe` gives holding both `program` and `leaf`, with a leaf out of form, or out of form.
 ///
-/// Scenario: the two leaves of the test are validated against `leaf.v1.json`, and each, and the program, under the name of what it describes, against `Described`, and so are a leaf with the senses of its words beside it, and senses alone; then a leaf is given a fourth example, another a path with a capital letter, and another the effect `archive`; then the leaf that stays is given a `result` and a `timeout_seconds`, the leaf that does not stay is given `events` and loses its `result`, and the leaf that asks no server is given a permission; then the leaf that stays loses its `events`, and is given `heartbeat` alone as its events, and the leaf that does not stay loses its `result`, and then its `timeout_seconds`. Then `Described` is given the program and a leaf together, a leaf with senses and the program beside them, a leaf with senses whose effect is `archive`, a program that is a number, and an empty object.
+/// Scenario: the two leaves of the test are validated against `leaf.v1.json`, and each, and the program, under the name of what it describes, against `Described`, and so are a leaf with the senses of its words beside it, and senses alone; then the leaf that stays is given a `result` and a `timeout_seconds`, and the leaf that does not stay is given `events`; then a leaf is given a fourth example, another a path with a capital letter, and another the effect `archive`; then the leaf that does not stay, given `events`, loses its `result`, and the leaf that asks no server is given a permission; then the leaf that stays loses its `events`, and is given `heartbeat` alone as its events, and the leaf that does not stay loses its `result`, and then its `timeout_seconds`. Then `Described` is given the program and a leaf together, a leaf with senses and the program beside them, a leaf with senses whose effect is `archive`, a program that is a number, and an empty object.
 ///
 /// Expected behavior:
-/// - each passes;
+/// - each passes, and so does each leaf of a later build;
 /// - each fault is refused.
 #[test]
 fn each_leaf_description_passes_the_leaf_schema() {
@@ -380,11 +380,14 @@ fn each_leaf_description_passes_the_leaf_schema() {
     let stays_with_a_result = with(&leaves[1], "", "result", Some(json!("whoami.v1.json")));
     let events = Some(json!(["ready", "end"]));
     let finishes_with_events = with(&leaves[0], "", "events", events);
+    let stays_with_a_time = with(&stays_with_a_result, "", "timeout_seconds", Some(json!(60)));
+    for later in [&stays_with_a_time, &finishes_with_events] {
+        assert_eq!(complaints_at(SCHEMA, later), Ok(Vec::new()), "{later}");
+    }
     for planted in [
         with(&leaves[0], "", "examples", Some(examples)),
         with(&leaves[1], "", "path", Some(json!("Serve"))),
         with(&leaves[0], "", "effect", Some(json!("archive"))),
-        with(&stays_with_a_result, "", "timeout_seconds", Some(json!(60))),
         with(&finishes_with_events, "", "result", None),
         with(&leaves[1], "", "permissions", Some(json!(["read"]))),
         with(&leaves[1], "", "events", None),

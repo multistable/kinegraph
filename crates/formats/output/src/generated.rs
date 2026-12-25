@@ -113,10 +113,14 @@ pub(crate) fn replies() -> Vec<Reply> {
         ),
         reply(
             "contracts/schemas/doctor.v1.json",
-            schema::<NoneFailed>(),
+            read_past(&schema::<NoneFailed>(), &[]),
             &[],
         ),
-        reply("contracts/schemas/leaf.v1.json", schema::<LeafParts>(), &[]),
+        reply(
+            "contracts/schemas/leaf.v1.json",
+            read_past(&schema::<LeafParts>(), TOLD_APART),
+            &[],
+        ),
         reply(
             "contracts/schemas/line.v1.json",
             read_past(&schema::<Line>(), &[]),
@@ -165,6 +169,9 @@ pub(crate) fn replies() -> Vec<Reply> {
         ),
     ]
 }
+
+/// The definitions of the leaf's file whose refusals tell their cases apart, which stay as they are: what `describe` gives, told apart by which of `program`, `leaf` and `senses` it holds; a sense, by the one member that it holds; and a reason of the program's own, which holds no `status`, as a reason of the API's does (command line §7).
+const TOLD_APART: &[&str] = &["Described", "Sense", "ProgramReasonItem"];
 
 /// Returns the rules of the check's findings (types §3), under `items`, each a [`RuleItem`] in the order of [`Rule::ALL`]: its name, `rule`, its `title`, its `fix` and its `example`, as the format holds them. An example that is not JSON is null, which the format's tests refuse.
 fn rules() -> Value {
@@ -285,7 +292,7 @@ fn written(schema: &Value) -> String {
     format!("{schema:#}\n")
 }
 
-/// Returns the schema `text` of a protocol's file with no member stated as refused, whatever type stated it, but in the definitions under `$defs` that `leaves` names: no object refuses a member that it does not know, and no object states a member `false`. A reader of a record or of a problem reads past a member that it does not know (API §1, §9), and so does a reader of what a rehearsal gives (scenario §6) and of the line (command line §3); a protocol changes by adding alone (versions §2), so a member that one case of this build refuses may be one that a later build adds to it. Each of the files says so of every object in it, and this is the one place that says it. A `oneOf` whose cases stated a member `false` is then an `anyOf`, since a value of one case may now pass another, and is judged by the case that it is. A file that states a call's body beside its reply leaves the body's definition, since the server refuses a member that the call does not take (API §1), and a reply's objects, which a client reads, are read past as every other. A body that comes to hold an object of its own names that definition in `leaves` too, or its refusals are taken out with the rest. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
+/// Returns the schema `text` of a protocol's file with no member stated as refused, whatever type stated it, but in the definitions under `$defs` that `leaves` names: no object refuses a member that it does not know, and no object states a member `false`. A reader of a record or of a problem reads past a member that it does not know (API §1, §9), and so does a reader of what a rehearsal gives (scenario §6), of the line, and of `doctor`'s result and a leaf's description, which the line carries (command line §3 item 2); a protocol changes by adding alone (versions §2), so a member that one case of this build refuses may be one that a later build adds to it. Each of the files says so of every object in it, and this is the one place that says it. A `oneOf` whose cases stated a member `false` is then an `anyOf`, since a value of one case may now pass another, and is judged by the case that it is. A file that states a call's body beside its reply leaves the body's definition, since the server refuses a member that the call does not take (API §1), and a reply's objects, which a client reads, are read past as every other. A sum whose cases are told apart by what each refuses leaves its definitions too, and so does a case of one that refuses what tells it apart, since a reader that read past those members could not tell the cases apart. A body that comes to hold an object of its own names that definition in `leaves` too, or its refusals are taken out with the rest. An object whose keys a pattern states, such as a map by JSON Pointer, keeps its refusal: its keys are what it holds, not the members of a type that a later edition may add to, so a key that its pattern does not take is no member read past.
 fn read_past(text: &str, leaves: &[&str]) -> String {
     let Ok(mut schema) = serde_json::from_str::<Value>(text) else {
         return text.to_owned();
