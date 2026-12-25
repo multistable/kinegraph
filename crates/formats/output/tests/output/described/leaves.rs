@@ -54,7 +54,7 @@ fn whoami() -> Leaf {
 }
 
 /// Returns `serve`, a leaf that asks no server and stays.
-fn serve() -> Leaf {
+pub(super) fn serve() -> Leaf {
     Leaf {
         path: "serve".to_owned(),
         description: "Start a server.".to_owned(),
@@ -346,7 +346,7 @@ fn a_leaf_error_is_its_reasons() {
     assert_eq!(written[1]["exit"], 4);
 }
 
-/// Each leaf's description passes the schema that the crate writes for it, and what `describe` gives passes its definition in each of the three answers of command line §7: `program`; `leaf`, with `senses` beside it; and `senses` alone, which this build does not give. The schema refuses a fourth example, a path that is no path, an effect that is none of the three, which the page calls closed, what §7 rules out of a leaf that stays, of one that does not, and of one that asks no server, and what `describe` gives holding both `program` and `leaf`, with a leaf out of form, or out of form.
+/// Each leaf's description passes the schema that the crate writes for it, and what `describe` gives passes its definition in each of the three answers of command line §7: `program`; `leaf`, with `senses` beside it; and `senses` alone. The schema refuses a fourth example, a path that is no path, an effect that is none of the three, which the page calls closed, what §7 rules out of a leaf that stays, of one that does not, and of one that asks no server, and what `describe` gives holding both `program` and `leaf`, with a leaf out of form, or out of form.
 ///
 /// Scenario: the two leaves of the test are validated against `leaf.v1.json`, and each, and the program, under the name of what it describes, against `Described`, and so are a leaf with the senses of its words beside it, and senses alone; then a leaf is given a fourth example, another a path with a capital letter, and another the effect `archive`; then the leaf that stays is given a `result` and a `timeout_seconds`, the leaf that does not stay is given `events` and loses its `result`, and the leaf that asks no server is given a permission; then the leaf that stays loses its `events`, and is given `heartbeat` alone as its events, and the leaf that does not stay loses its `result`, and then its `timeout_seconds`. Then `Described` is given the program and a leaf together, a leaf with senses and the program beside them, a leaf with senses whose effect is `archive`, a program that is a number, and an empty object.
 ///
@@ -359,7 +359,9 @@ fn each_leaf_description_passes_the_leaf_schema() {
         .into_iter()
         .map(|leaf| serde_json::to_value(LeafDescription::new(leaf).unwrap()).unwrap())
         .collect();
-    let program = Described::Program(Program::of("1.2.3", "Apache-2.0"));
+    let program = Described::Program {
+        program: Program::of("1.2.3", "Apache-2.0"),
+    };
 
     for leaf in &leaves {
         assert_eq!(complaints_at(SCHEMA, leaf), Ok(Vec::new()), "{leaf}");
@@ -452,7 +454,9 @@ fn each_leaf_result_names_a_published_schema() {
     };
     let results = [
         named(&reply),
-        named(&Described::Program(Program::of("1.2.3", "Apache-2.0"))),
+        named(&Described::Program {
+            program: Program::of("1.2.3", "Apache-2.0"),
+        }),
         named(&none_failed()),
         named(&Version {
             version: "0.1.0".to_owned(),

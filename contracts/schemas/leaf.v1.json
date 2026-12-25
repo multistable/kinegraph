@@ -363,45 +363,68 @@
       "description": "Who can clear a refusal for a reason."
     },
     "Described": {
+      "description": "What `describe` gives, in the three answers of command line §7: the program; one leaf, with the senses of its words beside it where they are also a name of another kind; or the senses of a name that is no leaf's path. The answers are told apart by which of `program`, `leaf` and `senses` they hold, and each refuses the members that tell the others apart, a leaf's `senses` being its own; what each holds beside them is read past, as a reader reads past a member that it does not know (versions §2, command line §3). An answer that holds none of the three is one that a later build gives.",
       "oneOf": [
         {
           "type": "object",
           "properties": {
             "program": {
-              "$ref": "#/$defs/Program"
-            }
+              "$ref": "#/$defs/Program",
+              "description": "The program's description."
+            },
+            "leaf": false,
+            "senses": false
           },
           "required": [
             "program"
           ],
-          "additionalProperties": false,
           "description": "The program, by `kinegraph describe`."
         },
         {
           "type": "object",
           "properties": {
             "leaf": {
-              "$ref": "#/$defs/LeafDescription"
+              "$ref": "#/$defs/LeafDescription",
+              "description": "The leaf's description."
+            },
+            "senses": {
+              "description": "The other senses of its words, where they have any.",
+              "$ref": "#/$defs/Senses"
             },
             "program": false
           },
           "required": [
             "leaf"
           ],
-          "description": "One leaf, by `kinegraph describe <path>`."
+          "description": "One leaf, by `kinegraph describe <path>`, with the senses of its words beside it where they are also a name of another kind."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "senses": {
+              "$ref": "#/$defs/Senses",
+              "description": "The name's senses."
+            },
+            "program": false,
+            "leaf": false
+          },
+          "required": [
+            "senses"
+          ],
+          "description": "A name that is no leaf's path, by `kinegraph describe <name>`: its senses."
         },
         {
           "type": "object",
           "title": "DescribedLater",
-          "description": "Of a case that a later build adds: an answer of `describe` that holds neither `program` nor `leaf`, such as a name's senses under `senses` alone, which command line §7 states and this build does not give.",
+          "description": "Of a case that a later build adds: an answer of `describe` that holds none of `program`, `leaf` and `senses`.",
           "properties": {
             "program": false,
-            "leaf": false
+            "leaf": false,
+            "senses": false
           },
           "minProperties": 1
         }
-      ],
-      "description": "What `describe` gives: the program, or one leaf, under the name of what it describes. Command line §7 states three answers: `program`; or `leaf`, with `senses` beside it where the words are also a name of another kind; or `senses` alone. This build gives the first two, and no senses. The cases are told apart by which of `program` and `leaf` they hold: the leaf's reads past what stands beside `leaf`, as a reader reads past a member that it does not know (versions §2, command line §3), and an answer that holds neither is one that this build does not give, such as `senses` alone."
+      ]
     },
     "Program": {
       "type": "object",
@@ -476,6 +499,337 @@
         }
       ],
       "description": "A part of the program with its own words and its own code."
+    },
+    "Senses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Sense"
+      },
+      "minItems": 1,
+      "description": "The senses of one name, at least one: a reason's first, then a rule's, an event's, a setting's and a word's, each kind in the order of its list (command line §7)."
+    },
+    "Sense": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "$ref": "#/$defs/ReasonSense"
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "additionalProperties": false,
+          "description": "Of a reason: the program's own, or the API's."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "$ref": "#/$defs/RuleItem"
+            }
+          },
+          "required": [
+            "rule"
+          ],
+          "additionalProperties": false,
+          "description": "Of a finding's rule."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "event": {
+              "$ref": "#/$defs/EventSense"
+            }
+          },
+          "required": [
+            "event"
+          ],
+          "additionalProperties": false,
+          "description": "Of an event of a leaf that stays."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "setting": {
+              "$ref": "#/$defs/SettingSense"
+            }
+          },
+          "required": [
+            "setting"
+          ],
+          "additionalProperties": false,
+          "description": "Of a setting that a server reads."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "word": {
+              "$ref": "#/$defs/WordSense"
+            }
+          },
+          "required": [
+            "word"
+          ],
+          "additionalProperties": false,
+          "description": "Of a word of the language."
+        },
+        {
+          "type": "object",
+          "title": "SenseLater",
+          "description": "Of a case that a later build adds: a sense of another kind, under the one member that names that kind (command line §7).",
+          "properties": {
+            "reason": false,
+            "rule": false,
+            "event": false,
+            "setting": false,
+            "word": false
+          },
+          "minProperties": 1,
+          "maxProperties": 1
+        }
+      ],
+      "description": "One sense of a name: an object with one member, named for its kind (command line §7)."
+    },
+    "ReasonSense": {
+      "description": "The sense of a reason: the API's, as `GET /v1/reasons/{reason}` answers it, or the program's own, which holds no `status`. `status` tells the two apart.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ReasonItem",
+          "description": "A reason of the API's (API §4)."
+        },
+        {
+          "$ref": "#/$defs/ProgramReasonItem",
+          "description": "A reason of the program's own (command line §5)."
+        }
+      ]
+    },
+    "ReasonItem": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "The reason's name.",
+          "pattern": "^[a-z]+(_[a-z]+)*$"
+        },
+        "status": {
+          "type": "integer",
+          "description": "The status of a reply that refuses for it.",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "code": {
+          "$ref": "#/$defs/Class",
+          "description": "Its class."
+        },
+        "title": {
+          "type": "string",
+          "description": "Its sentence."
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The keys that a problem of it may hold in its details."
+        },
+        "answers": {
+          "$ref": "#/$defs/Answers",
+          "description": "Who can clear a refusal for it."
+        },
+        "fix": {
+          "type": "string",
+          "description": "What the client does next."
+        }
+      },
+      "required": [
+        "reason",
+        "status",
+        "code",
+        "title",
+        "details",
+        "answers",
+        "fix"
+      ],
+      "description": "One reason, with what a problem of it says each time: what `GET /v1/reasons/{reason}` answers."
+    },
+    "Class": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "unauthenticated",
+          "description": "The client presents a credential, or a good one."
+        },
+        {
+          "type": "string",
+          "const": "not_found",
+          "description": "The client named something that is not there for it."
+        },
+        {
+          "type": "string",
+          "const": "invalid_input",
+          "description": "The client sent a request that is not written as the server takes it, and mends the request."
+        },
+        {
+          "type": "string",
+          "const": "refused",
+          "description": "The client was understood, and asked for what may not be done as things stand."
+        },
+        {
+          "type": "string",
+          "const": "transient",
+          "description": "The client may make the same request again."
+        },
+        {
+          "type": "string",
+          "const": "generic",
+          "description": "The client met a fault of the server's own."
+        }
+      ],
+      "description": "Which of six kinds a reason is, written as a problem's `code`."
+    },
+    "ProgramReasonItem": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "The reason's name.",
+          "pattern": "^[a-z]+(_[a-z]+)*$"
+        },
+        "code": {
+          "$ref": "#/$defs/Code",
+          "description": "Its code, which sets the exit class."
+        },
+        "title": {
+          "type": "string",
+          "description": "Its sentence: its message, the same at every refusal for it (command line §2)."
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The keys that a refusal of it holds in its details."
+        },
+        "answers": {
+          "$ref": "#/$defs/Answers",
+          "description": "Who can clear a refusal for it."
+        },
+        "fix": {
+          "type": "string",
+          "description": "What to do next."
+        },
+        "status": false
+      },
+      "required": [
+        "reason",
+        "code",
+        "title",
+        "details",
+        "answers",
+        "fix"
+      ],
+      "description": "A reason of the program's own, with what a refusal of it says each time: the members of what `GET /v1/reasons/{reason}` answers of a reason of the API's, but `status`, which no refusal of the program's own has and which tells it apart from a reason of the API's."
+    },
+    "RuleItem": {
+      "type": "object",
+      "properties": {
+        "rule": {
+          "type": "string",
+          "description": "The rule's name, as a finding writes it.",
+          "pattern": "^[a-z]+(_[a-z]+)*$"
+        },
+        "title": {
+          "type": "string",
+          "description": "One sentence that says what was found."
+        },
+        "fix": {
+          "type": "string",
+          "description": "One sentence that says how what was found is mended."
+        },
+        "example": {
+          "description": "What the check is given, as the texts of its files, and every finding that it makes of them: null where the rule's example is not JSON, which the format's tests refuse."
+        }
+      },
+      "required": [
+        "rule",
+        "title",
+        "fix",
+        "example"
+      ],
+      "description": "A finding's rule, as `contracts/rules.json` holds it: its name, its title, its fix and its example (types §3)."
+    },
+    "EventSense": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EventName"
+            },
+            {
+              "type": "string",
+              "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+            }
+          ],
+          "description": "The event's name, as `event` writes it."
+        },
+        "description": {
+          "type": "string",
+          "description": "The sentence that the line's schema gives the event."
+        }
+      },
+      "required": [
+        "event",
+        "description"
+      ],
+      "description": "An event of a leaf that stays: its name, and the sentence that the line's schema gives it."
+    },
+    "SettingSense": {
+      "type": "object",
+      "properties": {
+        "setting": {
+          "type": "string",
+          "description": "The setting's name, as a file writes it."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the setting's row of settings §2 says of it."
+        }
+      },
+      "required": [
+        "setting",
+        "description"
+      ],
+      "description": "A setting that a server reads: its name as a file writes it, and what the row of settings §2 says of it."
+    },
+    "WordSense": {
+      "type": "object",
+      "properties": {
+        "word": {
+          "type": "string",
+          "description": "The row's first cell, as it writes it."
+        },
+        "page": {
+          "type": "string",
+          "description": "The file of the page whose row it is, such as `cli.md`."
+        },
+        "part": {
+          "type": "string",
+          "description": "Of a row of contexts §3 alone: its second cell, as it writes it, which tells that word's senses apart there."
+        },
+        "meaning": {
+          "type": "string",
+          "description": "What the row says: its cell as it is written, with its links, its bold and its code marks."
+        }
+      },
+      "required": [
+        "word",
+        "page",
+        "meaning"
+      ],
+      "description": "A row that gives a word a meaning: its first cell, its page, its part where it is a row of contexts §3, and what it says, each cell as it is written (command line §7)."
     }
   }
 }
