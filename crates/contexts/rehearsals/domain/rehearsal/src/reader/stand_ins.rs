@@ -5,13 +5,13 @@ use std::collections::BTreeMap;
 
 use check::{Effect, Graph, Shape};
 use graphs::Name;
-use machine::violated;
+use machine::entered;
 use pointer::Pointer;
 use rehearsals::{Answer, StandIn, Unfit};
 
 use super::{Fault, failure};
 
-/// Returns what item 4 finds of `stand_ins`, by node in the order of their ids: a node that the graph does not have; one that takes no stand-in; a stand-in of another shape than its node's; and of an effect's answers, in their order, an `output` that does not pass the schema of `main`, or an `error` that its node cannot fail with or that says of another attempt what its type's row does not.
+/// Returns what item 4 finds of `stand_ins`, by node in the order of their ids: a node that the graph does not have; one that takes no stand-in; a stand-in of another shape than its node's; and of an effect's answers, in their order, an `output` that is past a value's bound or does not pass the schema of `main`, or an `error` that its node cannot fail with or that says of another attempt what its type's row does not.
 ///
 /// In this build the check checks triggers, transforms, switches, waits and effects alone, so a checked graph's node either takes no stand-in, the machine doing its work itself, or is an effect, whose work settles once. `emits` is a stand-in of another shape for each node that takes one, and no emission is held to its node's ports until a node that stays open is checked.
 ///
@@ -52,14 +52,14 @@ pub(super) fn unfit(
     Ok(reasons)
 }
 
-/// Returns what item 4 finds of `answer`, an answer at `at` for an attempt at `effect`'s work: an `output` that does not pass the schema of `main`, with its violation counted from the output (types §2.2), or an `error` that an attempt of the node cannot fail with, or that says of another attempt what its type's row does not (scenario §2, errors §5).
+/// Returns what item 4 finds of `answer`, an answer at `at` for an attempt at `effect`'s work: an `output` past a value's bound or that does not pass the schema of `main`, with its violation counted from the output (bounds §1, types §2.2), judged as the run judges a result, or an `error` that an attempt of the node cannot fail with, or that says of another attempt what its type's row does not (scenario §2, errors §5).
 ///
 /// # Errors
 ///
 /// The fault that an `error` meets ([`failure::refused`]).
 fn answered(effect: &Effect, answer: &Answer, at: &Pointer) -> Result<Option<Unfit>, Fault> {
     match answer {
-        Answer::Output { output } => Ok(violated(effect.main_validator(), output).map(
+        Answer::Output { output } => Ok(entered(Some(effect.main_validator()), output).map(
             |violation| Unfit::PayloadRefused {
                 at: at.key("output"),
                 violation,

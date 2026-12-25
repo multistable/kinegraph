@@ -95,17 +95,22 @@ fn a_job_is_taken_done_and_settled() {
     }
 }
 
-/// A beat answered `stop` or `unknown` drops the work, which settles nothing.
+/// A beat answered `stop`, `unknown` or a verdict that this build does not know drops the work, which settles nothing (worker §3).
 ///
-/// Scenario: a worker of one slot is handed a job whose work waits, its first beat is answered `go_on` and its second `stop`, and then `unknown`.
+/// Scenario: a worker of one slot is handed a job whose work waits, its first beat is answered `go_on` and its second `stop`, then `unknown`, then `pause`, which a later build may add.
 ///
 /// Expected behavior:
 /// - the worker beats for the attempt by its key and number, and settles nothing;
-/// - the work is dropped once, and the worker says why;
+/// - the work is dropped once, and the worker says why, of `pause` that this build does not know it;
 /// - the next `take` is asked only once the work was dropped.
 #[test]
 fn an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its_work_ends() {
-    for verdict in ["stop", "unknown"] {
+    let rows = [
+        ("stop", "`stop`"),
+        ("unknown", "`unknown`"),
+        ("pause", "`pause`, a verdict that this build does not know"),
+    ];
+    for (verdict, said) in rows {
         let desk = Desk::serving(None);
         let before = (lines().len(), done().1.len());
         by_call(
@@ -136,7 +141,7 @@ fn an_attempt_that_its_beat_ends_is_cancelled_and_holds_its_slot_until_its_work_
         assert_eq!(
             lines().split_off(before.0),
             [format!(
-                "the work of the attempt at {NAMED} is cancelled: its beat was answered `{verdict}`"
+                "the work of the attempt at {NAMED} is cancelled: its beat was answered {said}"
             )]
         );
         assert!(desk.asked().last().unwrap().at >= dropped[0].1);

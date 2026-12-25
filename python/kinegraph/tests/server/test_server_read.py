@@ -6,20 +6,24 @@ without judging them by their schema. How a call reaches its server is in `test_
 """
 
 import asyncio
+from typing import TYPE_CHECKING
 
 from desk import BEAT, Desk, answered, unjudged
 from jobs import job, take
-from pydantic import JsonValue, TypeAdapter
 
+from kinegraph import serving
 from kinegraph.describe import Context
 from kinegraph.runs.calls import (
     BeatReply,
     BeatVerdict,
-    SettleReplyVerdict,
+    SettleReplyAccepted,
     SettleReplyViolated,
     TakeReply,
 )
 from kinegraph.server import Answered, Server
+
+if TYPE_CHECKING:
+    from pydantic import JsonValue
 
 
 def test_a_member_that_a_reply_does_not_know_is_read_past(desk: Desk) -> None:
@@ -27,9 +31,9 @@ def test_a_member_that_a_reply_does_not_know_is_read_past(desk: Desk) -> None:
 
     Scenario: what `take` answers, with a member more at the reply, at its job and under the
     job's `given`; what `beat` answers with a member more; and what `settle` answers with
-    `violated`, with a member more at the reply and in its violation, read by the adapter of
-    the two replies and by the model of `violated`, and `accepted` beside a violation that it
-    does not take, are read.
+    `violated`, with a member more at the reply and in its violation, read by the worker's reader
+    of the reply and by the model of `violated`, and `accepted` beside a violation that it does not
+    take, are read.
 
     Expected behavior:
     - each reads as the reply without the member: the job, `go_on`, the violation twice, and
@@ -52,7 +56,7 @@ def test_a_member_that_a_reply_does_not_know_is_read_past(desk: Desk) -> None:
         unjudged(answered(200, {"verdict": "accepted", "violation": violation})),
     ]
     told = Server.told(desk.address, "shop", {})
-    settled = TypeAdapter(SettleReplyVerdict | SettleReplyViolated)
+    settled = serving._SETTLED  # noqa: SLF001 -- the worker's own reader  # pyright: ignore[reportPrivateUsage] -- the worker's own reader
     settle: dict[str, JsonValue] = {"protocol": 1, "key": "k1", "attempt": 1, "result": None}
     taking = take()[1]
     assert isinstance(taking, dict)
@@ -70,5 +74,5 @@ def test_a_member_that_a_reply_does_not_know_is_read_past(desk: Desk) -> None:
         Answered(TakeReply.model_validate({"jobs": [handed]})),
         Answered(BeatReply(verdict=BeatVerdict.go_on)),
         *[Answered(SettleReplyViolated.model_validate(violated))] * 2,
-        Answered(SettleReplyVerdict.model_validate({"verdict": "accepted"})),
+        Answered(SettleReplyAccepted(verdict="accepted")),
     )
