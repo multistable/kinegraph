@@ -11,8 +11,8 @@ use access::Space;
 use at_once::at_once;
 use graphs::KindAndVersion;
 use kept_live_runs::{
-    HandOut, KeptAttempt, KeptLiveRuns, LiveRun, NotFired, NotHandedOut, NotRead, NotSettled,
-    NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers, Write,
+    HandOut, KeptAttempt, KeptLiveRuns, Limits, LiveRun, NotBeaten, NotFired, NotHandedOut,
+    NotRead, NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers, Write,
 };
 use runs::{AttemptKey, Command, Instant, MaxJobs, RunId, Settled, TimerKey};
 use runs_sqlite::{MAKE_TABLES, Tables};
@@ -454,6 +454,50 @@ impl KeptLiveRuns for Store {
                         .then(|| not_a_step(Method::HandOut, hand_out.record().run()))
                 },
             ),
+        };
+        answer_or_never(answer)
+    }
+
+    fn beat(
+        &self,
+        space: &Space,
+        key: &AttemptKey,
+        at: Instant,
+    ) -> impl Future<Output = Result<(), NotBeaten>> + Send {
+        let answer = match self.planted(Method::Beat) {
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::Unread(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped),
+            ) => astray(Method::Beat, &plant),
+            None => self.write(
+                || at_once(self.tables.beat(space, key, at)).unwrap(),
+                |_| None,
+            ),
+        };
+        answer_or_never(answer)
+    }
+
+    fn limits(&self, until: Instant) -> impl Future<Output = Result<Limits, NotRead>> + Send {
+        let answer = match self.planted(Method::Limits) {
+            Some(Plant::Unread(not_read)) => Some(Err(not_read)),
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped),
+            ) => astray(Method::Limits, &plant),
+            None => self.read(self.tables.limits(until)),
         };
         answer_or_never(answer)
     }

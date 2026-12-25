@@ -36,6 +36,10 @@ pub(crate) enum Method {
     Attempt,
     /// `KeptLiveRuns::hand_out`.
     HandOut,
+    /// `KeptLiveRuns::beat`.
+    Beat,
+    /// `KeptLiveRuns::limits`.
+    Limits,
 }
 
 /// Panics, naming `plant` and `method`: a test planted at `method` what it does not give, which would else read as a call with nothing planted.
