@@ -172,7 +172,7 @@ mod tests {
     impl Write for Full {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
             *self.count.lock().unwrap() += 1;
-            self.begun.send(()).unwrap();
+            let _told = self.begun.send(());
             let _given = self.held.recv();
             Ok(bytes.len())
         }
@@ -208,7 +208,7 @@ mod tests {
 
     impl Write for Slow {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.begun.send(()).unwrap();
+            let _told = self.begun.send(());
             let _paced = self.pace.recv_timeout(Duration::from_millis(50));
             self.bytes.lock().unwrap().extend_from_slice(bytes);
             Ok(bytes.len())
