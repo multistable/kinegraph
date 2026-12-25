@@ -138,6 +138,10 @@ fn a_problem_whose_details_nest_as_deep_as_a_value_may_is_read() {
 
     assert_eq!(
         (refusal.class(), refusal.reason(), refusal.details()),
-        (Class::InvalidInput, "malformed", details.as_object().unwrap())
+        (
+            Class::InvalidInput,
+            "malformed",
+            details.as_object().unwrap()
+        )
     );
 }

@@ -23,7 +23,7 @@
 //! - a space that the code names is a Rust text, so the Python package's refusal of one that UTF-8 does not write has no twin;
 //! - [`Server::call`] takes any of the six contexts that `output::Context` names, where Python's `call` takes the four of API §1 that take a call: Python narrows the generated set with a `Literal` of its members, where Rust would need a published type of its own, and the worker's loop names `runs` alone;
 //! - Python's `Refused.code` is [`Refused::class`] here: Python keeps the problem's member by its name, as `class` is a word of its language, where the client names it as `output::ProblemRead::class` does;
-//! - serde_json reads a reply and a problem that nest as deep as what is read may (`runs::read_json`, bounds §1), where Python's reader, pydantic's, refuses one that nests past 200, as `reply_unread`, or as `server_unreachable` beside a status that something in front of a server answers: that bound is pydantic's own, and no call that the package makes can move it. No reply of a server of this build nests past 132, a `take` whose job's configuration stands four levels down.
+//! - `serde_json` reads a reply and a problem that nest as deep as what is read may (`runs::read_json`, bounds §1), where Python's reader, pydantic's, refuses one that nests past 200, as `reply_unread`, or as `server_unreachable` beside a status that something in front of a server answers: that bound is pydantic's own, and no call that the package makes can move it. No reply of a server of this build nests past 132, a `take` whose job's configuration stands four levels down.
 
 mod exchange;
 mod refusal;
