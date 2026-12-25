@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::{hour, job, number, recorded, records, seen};
 use crate::settlements::{Again, failure, refunds};
-use crate::{begun, digest, ended, graph, settled, started, step_at, wait_timer};
+use crate::{attempt_settled, begun, digest, ended, graph, started, step_at, wait_timer};
 
 /// The run's own fields are the state's, with what the runner saw, and what the run waits for; a step that changes none of them leaves the part as it stood, with its number.
 ///
@@ -27,7 +27,7 @@ fn a_run_s_own_fields_are_the_state_s_with_what_the_runner_saw() {
         &graph,
         &[
             started("start", json!({})),
-            settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
+            attempt_settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
         ],
         &seen(),
     );
@@ -148,8 +148,8 @@ fn a_run_that_ends_holds_how_it_ended_and_when() {
         &graph,
         &[
             started("start", json!({})),
-            settled("refund", 1, busy.clone()),
-            settled("refund", 1, busy),
+            attempt_settled("refund", 1, busy.clone()),
+            attempt_settled("refund", 1, busy),
         ],
         &seen(),
     );

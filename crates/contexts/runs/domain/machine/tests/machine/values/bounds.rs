@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use validator::Validator;
 
 use crate::effects::failed_with;
-use crate::{document, ended, graph, graph_beside, reached, settled, started, step};
+use crate::{attempt_settled, document, ended, graph, graph_beside, reached, started, step};
 
 /// What a violation of a value larger than the bound expected.
 const LARGER: &str = "a value of at most 1048576 bytes, written in its canonical form";
@@ -86,7 +86,7 @@ fn settling(graph: &check::Graph, settlement: Settlement) -> State {
     let begun = step(graph, None, &started("start", json!({})))
         .unwrap()
         .state;
-    step(graph, Some(&begun), &settled("note", 1, settlement))
+    step(graph, Some(&begun), &attempt_settled("note", 1, settlement))
         .unwrap()
         .state
 }
