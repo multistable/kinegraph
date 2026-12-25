@@ -8,7 +8,7 @@
 mod calls;
 pub(crate) mod most;
 
-pub use calls::{read_schema, start_schema};
+pub use calls::{read_schema, start_schema, worker_schema};
 
 use std::borrow::Cow;
 
