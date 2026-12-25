@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Every file of a protocol reads past what a later build adds: no object in it refuses a member, whether another case holds it or none does, but a call's body, which the server reads and refuses a member more of (API §1, §9; scenario §6; command line §3; versions §2).
+//! Every file of a protocol reads past what a later build adds: no object in it refuses a member, whether another case holds it or none does, but in the definitions that it leaves: a call's body, which the server reads and refuses a member more of, a sum whose cases are told apart by what each refuses, and a case of another sum that refuses what tells it apart (API §1, §9; scenario §6; command line §3; versions §2).
 
 use kinegraph_output::{ProgramRefusal, Reason, ScenarioRefused};
 use serde_json::{Value, json};
@@ -10,8 +10,13 @@ use crate::record_values;
 use crate::schemas::{CALLS, complaints_at, complaints_of_at, schema_at, with};
 use crate::values::written;
 
-/// The files of a protocol beside the calls of [`CALLS`]: the line, a problem, a record's parts and what a rehearsal gives, none of which holds a call's body.
-const PROTOCOLS: [(&str, &[&str]); 4] = [
+/// The files of a protocol beside the calls of [`CALLS`]: `doctor`'s result, a leaf's description, the line, a problem, a record's parts and what a rehearsal gives, none of which holds a call's body; each with the definitions that it leaves, those of the leaf's file whose refusals tell their cases apart.
+const PROTOCOLS: [(&str, &[&str]); 6] = [
+    ("contracts/schemas/doctor.v1.json", &[]),
+    (
+        "contracts/schemas/leaf.v1.json",
+        &["Described", "Sense", "ProgramReasonItem"],
+    ),
     ("contracts/schemas/line.v1.json", &[]),
     ("contracts/schemas/problem.v1.json", &[]),
     ("contracts/schemas/record.v1.json", &[]),
@@ -45,12 +50,12 @@ fn refused(schema: &Value, at: &str) -> Vec<String> {
     }
 }
 
-/// No file of a protocol states a member as refused: a reader of each reads past a member that it does not know, of another case or of none.
+/// No file of a protocol states a member as refused outside the definitions that it leaves: a reader of each reads past a member that it does not know, of another case or of none.
 ///
-/// Scenario: each committed file of a protocol is walked, but for the bodies of calls that it leaves; then a schema whose case states `kind` as `false`, and one that states `additionalProperties: false`, are walked.
+/// Scenario: each committed file of a protocol is walked, outside the definitions that it leaves; then a schema whose case states `kind` as `false`, and one that states `additionalProperties: false`, are walked.
 ///
 /// Expected behavior:
-/// - no file states a member as refused;
+/// - no file states a member as refused outside the definitions that it leaves;
 /// - each planted schema is found where it refuses.
 #[test]
 fn no_file_of_a_protocol_states_a_member_as_refused() {
@@ -67,7 +72,7 @@ fn no_file_of_a_protocol_states_a_member_as_refused() {
     assert_eq!(refused(&closed, ""), ["/additionalProperties"]);
 }
 
-/// A case of every file of a protocol takes a key that another case states: a later build may add that key to the case (API §9, scenario §6, command line §3).
+/// A case of the line, of a problem, of a record's parts and of what a rehearsal gives takes a key that another case states: a later build may add that key to the case (API §9, scenario §6, command line §3). The members of a later build in `doctor`'s result and in a leaf's description are held by `the_checks_pass_their_schema` and by `each_leaf_description_passes_the_leaf_schema`.
 ///
 /// Scenario: a line of `scenario_refused` with a scenario refused as `document_unreadable`, with its `at` and with `findings`, which only `document_refused` states, is judged by the line's schema; the same refusal by the definition `ScenarioRefusal` of the rehearsal's schema; a `deployment_refused` problem whose `name_twice` reason holds `kind`, which only `manifest_unasked` and `manifest_refused` state, by the problem's schema; and a running run with an `ended_at`, which only a run that ended states, by the definition `Run` of the record's schema.
 ///
@@ -96,14 +101,14 @@ fn a_case_takes_a_key_that_another_case_states() {
     let running = written(&record_values::running_run());
     let at = Some(json!("2026-12-22T09:31:00Z"));
 
-    assert_eq!(complaints_at(PROTOCOLS[0].0, &line), Ok(Vec::new()));
-    assert_eq!(complaints_at(PROTOCOLS[1].0, &deployment), Ok(Vec::new()));
+    assert_eq!(complaints_at(PROTOCOLS[2].0, &line), Ok(Vec::new()));
+    assert_eq!(complaints_at(PROTOCOLS[3].0, &deployment), Ok(Vec::new()));
     assert_eq!(
-        complaints_of_at(PROTOCOLS[2].0, "Run", &with(&running, "", "ended_at", at)),
+        complaints_of_at(PROTOCOLS[4].0, "Run", &with(&running, "", "ended_at", at)),
         Ok(Vec::new())
     );
     assert_eq!(
-        complaints_of_at(PROTOCOLS[3].0, "ScenarioRefusal", &unreadable),
+        complaints_of_at(PROTOCOLS[5].0, "ScenarioRefusal", &unreadable),
         Ok(Vec::new())
     );
 }

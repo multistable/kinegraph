@@ -116,7 +116,24 @@
         "errors"
       ],
       "description": "A leaf's description, as `describe` writes it: §7's fields in the table's order, each that the table gives \"where\" something holds only where it does.",
-      "oneOf": [
+      "then": {
+        "properties": {
+          "permissions": {
+            "maxItems": 0
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "server": {
+            "const": false
+          }
+        },
+        "required": [
+          "server"
+        ]
+      },
+      "anyOf": [
         {
           "properties": {
             "stays": {
@@ -135,9 +152,7 @@
                   }
                 }
               ]
-            },
-            "result": false,
-            "timeout_seconds": false
+            }
           },
           "required": [
             "events"
@@ -147,32 +162,14 @@
           "properties": {
             "stays": {
               "const": false
-            },
-            "events": false
+            }
           },
           "required": [
             "result",
             "timeout_seconds"
           ]
         }
-      ],
-      "if": {
-        "properties": {
-          "server": {
-            "const": false
-          }
-        },
-        "required": [
-          "server"
-        ]
-      },
-      "then": {
-        "properties": {
-          "permissions": {
-            "maxItems": 0
-          }
-        }
-      }
+      ]
     },
     "Effect": {
       "oneOf": [
