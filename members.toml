@@ -203,7 +203,7 @@ report = "cases"
 fix = "Change `packaging/npm/kinegraph.js` so that the case holds. `node packaging/npm/check.js` runs them all."
 
 [member.python]
-holds = "The Python packages: `kinegraph`, with what a handler is written with, and the models of what the program answers, of the worker's calls, of a client's call `start`, of a manifest and of a problem."
+holds = "The Python packages: `kinegraph`, with what a handler is written with, the client of a space's runs, and the models of what the program answers, of the worker's calls, of a client's calls `start` and `read`, of a manifest and of a problem."
 # The rules of all Python, and the tools that hold them.
 publishes = ["python/pyproject.toml", "python/uv.lock"]
 reads = ["crates"]
@@ -232,6 +232,11 @@ fix = "Run `uv run --directory python --locked datamodel-codegen --profile probl
 run = "uv run --directory python --locked datamodel-codegen --profile start --check"
 report = "diff"
 fix = "Run `uv run --directory python --locked datamodel-codegen --profile start`, and commit what it writes."
+
+[member.python.check.read-models]
+run = "uv run --directory python --locked datamodel-codegen --profile read --check"
+report = "diff"
+fix = "Run `uv run --directory python --locked datamodel-codegen --profile read`, and commit what it writes."
 
 [member.python.check.layout]
 run = "uv run --directory python --locked ruff format --check --output-format github"
