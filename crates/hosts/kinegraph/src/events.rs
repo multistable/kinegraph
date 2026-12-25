@@ -89,7 +89,8 @@ fn written(
     mut out: impl Write,
     say: &Sender<String>,
 ) {
-    for event in taken.iter().chain(ending.recv().ok()) {
+    let last = std::iter::once_with(|| ending.recv().ok()).flatten();
+    for event in taken.iter().chain(last) {
         match cli_runtime::print_event(&event, &mut out) {
             Ok(Ok(())) => {}
             Ok(Err(error)) => {
