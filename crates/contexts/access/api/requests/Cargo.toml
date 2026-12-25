@@ -15,6 +15,8 @@ workspace = true
 # hyper's types of a request and a reply, and `http-body-util` for a reply's body.
 # `found` says the kind of value that a body that is not taken holds.
 # `nesting` reads a body within its bound.
+# `validator` holds a body that the judge admitted to its call's definition, and `log`
+# says the two faults of the program's own that reading one may meet.
 [dependencies]
 access.workspace = true
 deployed-spaces.workspace = true
@@ -22,12 +24,14 @@ found.workspace = true
 http-body-util = { version = "0.1.5", default-features = false }
 hyper = { version = "1.12.0", default-features = false }
 listen.workspace = true
+log.workspace = true
 nesting.workspace = true
 output.workspace = true
 pointer.workspace = true
 principals.workspace = true
 serde = { version = "1.0.228", default-features = false, features = ["std"] }
 serde_json.workspace = true
+validator.workspace = true
 whoami.workspace = true
 
 # The tests run the judge on a runtime of their own, and find a listed credential
