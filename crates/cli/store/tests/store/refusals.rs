@@ -108,6 +108,29 @@ fn each_fault_is_the_command_line_s_refusal_of_it() {
     }
 }
 
+/// The path of a store is cut where its refusal holds it, as a text that the caller gave (command line §10).
+///
+/// Scenario: SQLite cannot make a store whose path is 200 characters long, nor read one that is no database there.
+///
+/// Expected behavior:
+/// - each refusal holds the path's first 128 characters, followed by `…`.
+#[test]
+fn a_long_path_is_cut_where_the_refusal_holds_it() {
+    let path = format!("/{}", "p".repeat(199));
+    let cut = format!("/{}…", "p".repeat(127));
+
+    let refusals =
+        [Fault::Unmade, Fault::NotADatabase].map(|fault| refusal(fault, Path::new(&path), 2));
+
+    assert_eq!(
+        refusals,
+        [
+            refused(StoreRefused::NotMade { path: cut.clone() }),
+            refused(StoreRefused::NotAStore { path: cut }),
+        ]
+    );
+}
+
 /// A store's refusal is the program's refusal of the same reason, with the same details.
 ///
 /// Scenario: `store_refused` with `in_use`, `store_refused` with `not_moved`, its two versions and the table that a move left dangling, and `store_unreachable` with what the system said, are each made the program's refusal.

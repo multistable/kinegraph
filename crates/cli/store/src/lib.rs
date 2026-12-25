@@ -195,7 +195,7 @@ const fn found(reached: &Reached, at: u32) -> Option<u32> {
     }
 }
 
-/// Returns the refusal of the `sqlite` store in the file at `path`, of a build at `server_version`, for what SQLite met there (command line §5).
+/// Returns the refusal of the `sqlite` store in the file at `path`, of a build at `server_version`, for what SQLite met there (command line §5). The path is cut as a text that the caller gave (command line §10).
 ///
 /// - A file that is missing, which only a reading that makes none meets, is `version` with no store's version, as a server in production that finds none is refused.
 /// - A file that the system refuses to make, or a folder above it, is `not_made`.
@@ -207,7 +207,7 @@ const fn found(reached: &Reached, at: u32) -> Option<u32> {
 /// - Any other failure of SQLite, in a move or outside one, is `store_unreachable`, with what SQLite said.
 #[must_use]
 pub fn refusal(fault: Fault, path: &Path, server_version: u32) -> StoreRefusal {
-    let path = || path.display().to_string();
+    let path = || cli_runtime::cut(&path.display().to_string());
     let refused = match fault {
         Fault::Missing => StoreRefused::Version {
             server_version,

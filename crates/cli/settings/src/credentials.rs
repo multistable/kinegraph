@@ -69,7 +69,7 @@ fn credential(
         return None;
     };
     for key in table.keys().filter(|key| !KEYS.contains(&key.as_str())) {
-        let key = as_written("", key);
+        let key = cli_runtime::cut(&as_written("", key));
         let change = format!(
             "Remove `{key}` from credential {ordinal}: a credential has the keys `name`, `role`, `space` and `sha256` alone."
         );

@@ -484,15 +484,16 @@ jobs:
           pnpm --dir ui install --frozen-lockfile
           pnpm --dir ui --recursive run test:program
       # The chart's store is a SQLite file on its claim, which the init container
-      # `migrate` moves before the server starts. What `migrate` prints says what it
-      # found there: no `found` where it made the store, and the version where one
-      # was there. The cluster is new, so the first install had an empty claim.
+      # `migrate` moves before the server starts. The result of the line that
+      # `migrate` prints says what it found there: no `found` where it made the
+      # store, and the version where one was there. The cluster is new, so the
+      # first install had an empty claim.
       - name: Hold that the first start made the store on its empty volume
         id: made
         run: |
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/made"
-          jq --exit-status '(has("found") | not) and .left >= 1' "$RUNNER_TEMP/made"
-          echo "STORE_VERSION=$(jq .left "$RUNNER_TEMP/made")" >> "$GITHUB_ENV"
+          jq --exit-status '(.result | has("found") | not) and .result.left >= 1' "$RUNNER_TEMP/made"
+          echo "STORE_VERSION=$(jq .result.left "$RUNNER_TEMP/made")" >> "$GITHUB_ENV"
       # On one node, a claim that one node mounts lets two pods mount it at once, and
       # the server takes no hold on its store, so a rollout that ran two pods would
       # pass every other step. Only the pods that Kubernetes reports while a rollout
@@ -510,14 +511,14 @@ jobs:
             exit 1
           fi
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
-          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.result.found == $version and .result.left == $version' "$RUNNER_TEMP/found"
       - name: Upgrade the release with other settings, and hold that two pods were never there at once
         id: upgrade
         run: |
           # A list given by `--set` is given whole: the first credential is given again.
           charts/kinegraph/ci/rollout.sh helm upgrade kinegraph charts/kinegraph --namespace kinegraph --reuse-values --set "access.credentials[0].name=ci" --set "access.credentials[0].role=viewer" --set "access.credentials[0].space=*" --set "access.credentials[0].sha256=$(printf '%064d' 0)" --set "access.credentials[1].name=upgrade" --set "access.credentials[1].role=viewer" --set "access.credentials[1].space=*" --set "access.credentials[1].sha256=$(printf '%064d' 1)" --wait --timeout 90s
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
-          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.result.found == $version and .result.left == $version' "$RUNNER_TEMP/found"
       # The three lines of the chart's page that stop the server for a copy of its
       # volume and start it again, with another list of credentials in place of
       # another image: Helm, the release's one manager, gives `replicas` both times.
@@ -541,7 +542,7 @@ jobs:
             exit 1
           fi
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
-          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.result.found == $version and .result.left == $version' "$RUNNER_TEMP/found"
       - name: Uninstall, hold that the claim is kept, install again and hold that it finds the same store, then remove the claim
         id: reinstall
         run: |
@@ -561,7 +562,7 @@ jobs:
           fi
           helm install kinegraph charts/kinegraph --namespace kinegraph --values "$RUNNER_TEMP/values.yaml" --wait --timeout 90s
           kubectl logs --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --container migrate | tee "$RUNNER_TEMP/found"
-          jq --exit-status --argjson version "$STORE_VERSION" '.found == $version and .left == $version' "$RUNNER_TEMP/found"
+          jq --exit-status --argjson version "$STORE_VERSION" '.result.found == $version and .result.left == $version' "$RUNNER_TEMP/found"
           helm uninstall kinegraph --namespace kinegraph
           kubectl wait --for=delete pod --namespace kinegraph --selector app.kubernetes.io/name=kinegraph,app.kubernetes.io/instance=kinegraph --timeout 90s
           kubectl delete persistentvolumeclaim kinegraph --namespace kinegraph --wait --timeout 90s
