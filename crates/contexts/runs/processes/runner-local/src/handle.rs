@@ -47,7 +47,7 @@ impl LocalRunner {
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where no attempt is handed out because the store did not serve a hand-out, or the read of the attempts that may be handed out is not answered, whatever the cause; where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded; or where the task has ended. No attempt is handed out by the call, and the worker asks again. A run's record that cannot be read, or that does not agree with what the store keeps of the run's attempts, and a hand-out that the store cannot read back, set the run aside and do not stop the call (local §7); a part of a record that this build cannot read is a record that cannot be read.
+    /// [`Unavailable`] where no attempt is handed out because the store did not serve a hand-out, or the read of the attempts that may be handed out is not answered, whatever the cause; where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded; or where the task has ended. The worker asks again. A run's record that cannot be read, or that does not agree with what the store keeps of the run's attempts, and a hand-out that the store cannot read back, set the run aside and do not stop the call (local §7); a part of a record that this build cannot read is a record that cannot be read.
     pub fn take(
         &self,
         space: &Space,
