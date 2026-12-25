@@ -78,7 +78,7 @@ pub fn entered(schema: Option<&Validator>, value: &Value) -> Option<Violation> {
     past_the_bound(value).or_else(|| schema.and_then(|schema| violated(schema, value)))
 }
 
-/// Returns nothing where `value` is within a value's bound (bounds §1), or the violation that describes it: at the whole value, with the value's kind as found, and as expected the bound that it passes. How deep it nests is asked first, so that its canonical form is written only of a value that nests within the bound, which the writer of the form needs; a value past both is described by its depth.
+/// Returns nothing where `value` is within a value's bound (bounds §1), or the violation that describes it: at the whole value, with the value's kind as found, and as expected the bound that it does not pass. How deep it nests is asked first, so that its canonical form is written only of a value that nests within the bound, which the writer of the form needs; a value past both is described by its depth.
 ///
 /// A value with no canonical form, which holds a number that no finite double holds, has no size within the bound, and is described by its size. Only `serde_json`'s feature `arbitrary_precision` makes such a value, and no crate of the workspace turns it on.
 ///

@@ -115,12 +115,12 @@ fn a_held_read_is_answered_once_a_write_past_its_after_is_told() {
     let two = NonZeroU64::new(2).unwrap();
 
     assert_eq!(polled(read.as_mut(), &flag), None);
-    server.waiters.moved(&shop(), &other, two);
-    server.waiters.moved(&depot, &run, two);
-    server.waiters.moved(&shop(), &run, NonZeroU64::MIN);
+    server.waiters.written(&shop(), &other, two);
+    server.waiters.written(&depot, &run, two);
+    server.waiters.written(&shop(), &run, NonZeroU64::MIN);
     assert!(!flag.woken());
     written_again(&server.runs, &run, 2);
-    server.waiters.moved(&shop(), &run, two);
+    server.waiters.written(&shop(), &run, two);
     assert!(flag.woken());
     let reply = polled(read.as_mut(), &flag).unwrap();
     assert_eq!(reply["number"], json!(2));
@@ -219,7 +219,7 @@ impl KeptRuns for Racing<'_> {
         if !*written {
             *written = true;
             written_again(&self.server.runs, run, 2);
-            (self.server.waiters).moved(space, run, NonZeroU64::new(2).unwrap());
+            (self.server.waiters).written(space, run, NonZeroU64::new(2).unwrap());
         }
         ready(parts)
     }
@@ -287,7 +287,7 @@ fn a_held_read_that_is_dropped_takes_its_waiter_out() {
     assert!(!waiting(&server.waiters));
     server
         .waiters
-        .moved(&shop(), &run, NonZeroU64::new(2).unwrap());
+        .written(&shop(), &run, NonZeroU64::new(2).unwrap());
     assert!(!flag.woken());
 }
 
@@ -314,7 +314,7 @@ fn a_dropped_held_read_takes_out_its_own_waiter_and_no_other() {
     written_again(&server.runs, &run, 2);
     server
         .waiters
-        .moved(&shop(), &run, NonZeroU64::new(2).unwrap());
+        .written(&shop(), &run, NonZeroU64::new(2).unwrap());
     assert!(second_flag.woken());
     let reply = polled(second.as_mut(), &second_flag).unwrap();
     assert_eq!(reply["number"], json!(2));
@@ -343,7 +343,7 @@ fn one_write_told_wakes_every_held_read_of_its_run() {
     written_again(&server.runs, &run, 2);
     server
         .waiters
-        .moved(&shop(), &run, NonZeroU64::new(2).unwrap());
+        .written(&shop(), &run, NonZeroU64::new(2).unwrap());
     assert!(first_flag.woken());
     assert!(second_flag.woken());
     for (read, flag) in [
@@ -389,7 +389,7 @@ fn a_held_read_answers_what_its_second_read_gives() {
         server.runs.plant(fault);
         server
             .waiters
-            .moved(&shop(), &run, NonZeroU64::new(2).unwrap());
+            .written(&shop(), &run, NonZeroU64::new(2).unwrap());
         assert_eq!(
             read.as_mut().poll(&mut context),
             Poll::Ready(Err(answered)),

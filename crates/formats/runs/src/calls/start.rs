@@ -32,10 +32,10 @@ pub struct Start {
     pub trigger: Option<Name>,
 }
 
-/// The body of `start`, as it is written.
+/// The body of `start` as it is read, before a [`Start`] is made of its members.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Written {
+struct Unchecked {
     /// The workflow's name.
     workflow: WorkflowName,
     /// The event.
@@ -55,7 +55,7 @@ struct Written {
 impl<'de> Deserialize<'de> for Start {
     /// Reads a body from an object alone, with each member that the call takes in the form that its page gives and no other member.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let Written {
+        let Unchecked {
             workflow,
             event,
             key,

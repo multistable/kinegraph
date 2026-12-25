@@ -207,22 +207,10 @@ impl RecordWrite {
         let parts = (record.parts().into_iter())
             .filter(|part| after.is_none_or(|after| part.changed > after))
             .collect();
-        let ends = match &record.run.status {
-            Status::Pending | Status::Running => false,
-            Status::Completed {
-                output: _,
-                ended_at: _,
-            }
-            | Status::Failed {
-                error: _,
-                ended_at: _,
-            }
-            | Status::Cancelled { ended_at: _ } => true,
-        };
         Self {
             number: record.number,
             parts,
-            ends,
+            ends: record.run.status.has_ended(),
         }
     }
 }
