@@ -15,7 +15,6 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{Error, duration_of};
 
-
 pub use made::{Made, NotMade};
 
 /// An error, with whether another attempt could help.
