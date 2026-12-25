@@ -13,6 +13,7 @@ use runs::record::{Record, Status};
 use runs::{Command, Ended, Job, RunId, Settle, SettleReply, Settled, Take, Work};
 use serde_json::json;
 
+use crate::plants::Method;
 use crate::{Server, shop};
 
 /// How long the worker asks that a `take` is held, in seconds.
@@ -128,6 +129,12 @@ async fn settle(runner: &LocalRunner, case: &Case, job: &Job) -> Result<(), Unfi
 
 /// Settles `job` through `runner` as `case` says of its node and its attempt, a worker's settlement alone, and returns what the runner answers.
 async fn answer(runner: &LocalRunner, case: &Case, job: &Job) -> Result<SettleReply, Unfinished> {
+    let body = settled(case, job).ok_or(Unfinished)?;
+    runner.settle(&shop(), &body).await.map_err(|_| Unfinished)
+}
+
+/// Returns the body of the `settle` that `case` says of `job`'s node and its attempt, a worker's settlement alone; none where the case says none.
+pub(crate) fn settled(case: &Case, job: &Job) -> Option<Settle> {
     let Work::Effect {
         kind: _,
         version: _,
@@ -139,14 +146,13 @@ async fn answer(runner: &LocalRunner, case: &Case, job: &Job) -> Result<SettleRe
         secrets: _,
     } = &job.work;
     let Some(Settled::Given(settlement)) = case.settlement(node, job.attempt) else {
-        return Err(Unfinished);
+        return None;
     };
-    let body = Settle {
+    Some(Settle {
         key: job.key.clone(),
         attempt: job.attempt,
         settlement: settlement.clone(),
-    };
-    runner.settle(&shop(), &body).await.map_err(|_| Unfinished)
+    })
 }
 
 /// Returns what was seen of `run`, which has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it.
@@ -154,7 +160,7 @@ pub(crate) fn ran(server: &Server, run: &RunId) -> Ran {
     let record = server.record(run);
     let mut commands = Vec::new();
     for written in server.store.written() {
-        if written.method != "step" || written.run != *run {
+        if written.method != Method::Step || written.run != *run {
             continue;
         }
         commands.extend(written.commands);

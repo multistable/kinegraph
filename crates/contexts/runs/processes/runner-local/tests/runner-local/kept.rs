@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A wrapper of runs' tables in SQLite, in memory, which a runner's task is handed: it counts the calls of each method, plants an answer at the call that a test names, ends the server by force at the write that a test names, before the tables keep it or after they kept it and before it is answered, and notes each write that the tables keep, in the order kept. A wrapper made again over the same tables is the store as a server that starts again finds it.
+//! A wrapper of runs' tables in SQLite, in memory, which a runner's task is handed: it counts the calls of each method, plants an answer at the call that a test names (`plants.rs`), ends the server by force at the write that a test names, before the tables keep it or after they kept it and before it is answered, and notes each write that the tables keep, in the order kept. A wrapper made again over the same tables is the store as a server that starts again finds it.
 
 use std::collections::BTreeMap;
 use std::future::{Future, pending};
@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use access::Space;
 use at_once::at_once;
-use graphs::{Digest, KindAndVersion, WorkflowName};
+use graphs::{KindAndVersion, WorkflowName};
 use kept_live_runs::{
     HandOut, KeptAttempt, KeptLiveRuns, LiveRun, NotFired, NotHandedOut, NotRead, NotSettled,
     NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers, Write,
@@ -20,63 +20,11 @@ use runs::{AttemptKey, Command, Instant, MaxJobs, RunId, Settled, StartKey, Time
 use runs_sqlite::{MAKE_TABLES, Tables};
 use tokio::sync::Notify;
 
+use crate::plants::{Ending, Method, Plant, Written, astray};
+
 /// Returns what `held` holds. A test that panicked while it held it left nothing half written, so what it left is read as it stands.
 fn held<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
     held.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// An answer that the wrapper gives at a call in place of the tables', or a change that it makes to theirs.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Plant {
-    /// A step's refusal, with nothing of the step kept.
-    Stepped(NotStepped),
-    /// A hand-out's refusal, with nothing of it kept.
-    HandedOut(NotHandedOut),
-    /// A timer's firing's refusal, with nothing of it recorded.
-    Fired(NotFired),
-    /// A settlement's refusal, with nothing of it recorded.
-    Settled(NotSettled),
-    /// A read of the port of the live runs that is not read.
-    Unread(NotRead),
-    /// A read of a record's parts that is not read.
-    PartsUnread(kept_runs::NotRead),
-    /// A record's parts whose first part's text is a list, so that they are read as no record.
-    PartsDamaged,
-    /// A record's parts in whose texts the digest `was` is written `named`, so that the record names another revision.
-    RevisionNamed {
-        /// The digest of the revision that the record names.
-        was: Digest,
-        /// The digest that it names in its place.
-        named: Digest,
-    },
-    /// A run's occurrences without the start's `started`, its first.
-    StartedDropped,
-}
-
-/// Where the server is ended by force at a write.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Ending {
-    /// Before the write reaches the tables, which keep nothing of it.
-    Before,
-    /// After the tables kept the write, before it is answered.
-    After,
-}
-
-/// A write that the tables kept.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Written {
-    /// The write's method: `step`, `hand_out`, `record_settled` or `record_fired`.
-    pub(crate) method: &'static str,
-    /// Its run.
-    pub(crate) run: RunId,
-    /// For a step, the number of the occurrence that it took.
-    pub(crate) taken: Option<NonZeroU64>,
-    /// For a step, the commands that its writes carry out, in their order: a `run` for each attempt and a `set_timer` for each timer.
-    pub(crate) commands: Vec<Command>,
-    /// For a step, whether its record's write ends the run.
-    pub(crate) ends: bool,
-    /// Where the counter that the test gave stood as the write was kept, 0 where it gave none.
-    pub(crate) polled: u64,
 }
 
 /// The wrapper.
@@ -86,9 +34,9 @@ pub(crate) struct Store {
     /// Each write kept, in the order kept, which a wrapper made again over the tables shares.
     log: Arc<Mutex<Vec<Written>>>,
     /// How many times each method was called.
-    calls: Mutex<BTreeMap<&'static str, u32>>,
+    calls: Mutex<BTreeMap<Method, u32>>,
     /// Each answer planted, by its method and the number of its call.
-    plants: Mutex<Vec<(&'static str, u32, Plant)>>,
+    plants: Mutex<Vec<(Method, u32, Plant)>>,
     /// How many writes were asked.
     writes: Mutex<u32>,
     /// The write at which the server is ended, and where.
@@ -146,7 +94,7 @@ impl Store {
     }
 
     /// Plants `plant` at call `number` of `method`, counted from 1 over every call of the wrapper.
-    pub(crate) fn plant(&self, method: &'static str, number: u32, plant: Plant) {
+    pub(crate) fn plant(&self, method: Method, number: u32, plant: Plant) {
         held(&self.plants).push((method, number, plant));
     }
 
@@ -174,12 +122,12 @@ impl Store {
     }
 
     /// Returns how many times `method` was called.
-    pub(crate) fn calls(&self, method: &str) -> u32 {
-        held(&self.calls).get(method).copied().unwrap_or_default()
+    pub(crate) fn calls(&self, method: Method) -> u32 {
+        held(&self.calls).get(&method).copied().unwrap_or_default()
     }
 
     /// Counts a call of `method`, and returns what is planted at it, where anything is.
-    fn planted(&self, method: &'static str) -> Option<Plant> {
+    fn planted(&self, method: Method) -> Option<Plant> {
         let number = {
             let mut calls = held(&self.calls);
             let count = calls.entry(method).or_default();
@@ -247,7 +195,7 @@ async fn answer_or_never<T>(answer: Option<T>) -> T {
 }
 
 /// Returns a write that the tables kept of `run` by `method`, which is not a step.
-fn not_a_step(method: &'static str, run: &RunId) -> Written {
+fn not_a_step(method: Method, run: &RunId) -> Written {
     Written {
         method,
         run: run.clone(),
@@ -278,7 +226,9 @@ impl KeptRuns for Store {
         workflow: &WorkflowName,
         key: &StartKey,
     ) -> impl Future<Output = Result<Option<RunId>, kept_runs::NotRead>> + Send {
-        let _ = self.planted("named");
+        if let Some(plant) = self.planted(Method::Named) {
+            astray(Method::Named, &plant);
+        }
         answer_or_never(self.read(self.tables.named(space, workflow, key)))
     }
 
@@ -287,7 +237,9 @@ impl KeptRuns for Store {
         space: &Space,
         start: &KeptStart,
     ) -> impl Future<Output = Result<Keep, NotKept>> + Send {
-        let _ = self.planted("start");
+        if let Some(plant) = self.planted(Method::Start) {
+            astray(Method::Start, &plant);
+        }
         answer_or_never(self.read(self.tables.start(space, start)))
     }
 
@@ -298,7 +250,7 @@ impl KeptRuns for Store {
         after: Option<NonZeroU64>,
     ) -> impl Future<Output = Result<Option<KeptParts>, kept_runs::NotRead>> + Send {
         let read = self.read(self.tables.parts(space, run, after));
-        let answer = match self.planted("parts") {
+        let answer = match self.planted(Method::Parts) {
             Some(Plant::PartsUnread(not_read)) => Some(Err(not_read)),
             Some(Plant::PartsDamaged) => read.map(|read| {
                 read.map(|kept| {
@@ -320,7 +272,15 @@ impl KeptRuns for Store {
                     })
                 })
             }),
-            Some(_) | None => read,
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::Unread(_)
+                | Plant::StartedDropped),
+            ) => astray(Method::Parts, &plant),
+            None => read,
         };
         answer_or_never(answer)
     }
@@ -331,16 +291,28 @@ impl KeptRuns for Store {
         run: &RunId,
         write: &RecordWrite,
     ) -> impl Future<Output = Result<(), NotKept>> + Send {
-        let _ = self.planted("write");
+        if let Some(plant) = self.planted(Method::Write) {
+            astray(Method::Write, &plant);
+        }
         answer_or_never(self.read(self.tables.write(space, run, write)))
     }
 }
 
 impl KeptLiveRuns for Store {
     fn live(&self) -> impl Future<Output = Result<Vec<LiveRun>, NotRead>> + Send {
-        let answer = match self.planted("live") {
+        let answer = match self.planted(Method::Live) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
-            Some(_) | None => self.read(self.tables.live()),
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped),
+            ) => astray(Method::Live, &plant),
+            None => self.read(self.tables.live()),
         };
         answer_or_never(answer)
     }
@@ -351,7 +323,7 @@ impl KeptLiveRuns for Store {
         run: &RunId,
     ) -> impl Future<Output = Result<Occurrences, NotRead>> + Send {
         let read = self.read(self.tables.occurrences(space, run));
-        let answer = match self.planted("occurrences") {
+        let answer = match self.planted(Method::Occurrences) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
             Some(Plant::StartedDropped) => read.map(|read| {
                 read.map(|mut occurrences| {
@@ -359,7 +331,16 @@ impl KeptLiveRuns for Store {
                     occurrences
                 })
             }),
-            Some(_) | None => read,
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }),
+            ) => astray(Method::Occurrences, &plant),
+            None => read,
         };
         answer_or_never(answer)
     }
@@ -369,13 +350,23 @@ impl KeptLiveRuns for Store {
         space: &Space,
         step: &StepWrite,
     ) -> impl Future<Output = Result<(), NotStepped>> + Send {
-        let answer = match self.planted("step") {
+        let answer = match self.planted(Method::Step) {
             Some(Plant::Stepped(not_stepped)) => Some(Err(not_stepped)),
-            Some(_) | None => self.write(
+            Some(
+                plant @ (Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::Unread(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped),
+            ) => astray(Method::Step, &plant),
+            None => self.write(
                 || at_once(self.tables.step(space, step)).unwrap(),
                 |answer| {
                     answer.is_ok().then(|| Written {
-                        method: "step",
+                        method: Method::Step,
                         run: step.record().run().clone(),
                         taken: Some(step.taken()),
                         commands: commands(step),
@@ -396,11 +387,25 @@ impl KeptLiveRuns for Store {
         settled: &Settled,
         now: Instant,
     ) -> impl Future<Output = Result<NonZeroU64, NotSettled>> + Send {
-        let answer = match self.planted("record_settled") {
+        let answer = match self.planted(Method::RecordSettled) {
             Some(Plant::Settled(not_settled)) => Some(Err(not_settled)),
-            Some(_) | None => self.write(
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Unread(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped),
+            ) => astray(Method::RecordSettled, &plant),
+            None => self.write(
                 || at_once(self.tables.record_settled(space, run, key, settled, now)).unwrap(),
-                |answer| answer.is_ok().then(|| not_a_step("record_settled", run)),
+                |answer| {
+                    answer
+                        .is_ok()
+                        .then(|| not_a_step(Method::RecordSettled, run))
+                },
             ),
         };
         answer_or_never(answer)
@@ -413,20 +418,40 @@ impl KeptLiveRuns for Store {
         key: &TimerKey,
         now: Instant,
     ) -> impl Future<Output = Result<NonZeroU64, NotFired>> + Send {
-        let answer = match self.planted("record_fired") {
+        let answer = match self.planted(Method::RecordFired) {
             Some(Plant::Fired(not_fired)) => Some(Err(not_fired)),
-            Some(_) | None => self.write(
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Settled(_)
+                | Plant::Unread(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped),
+            ) => astray(Method::RecordFired, &plant),
+            None => self.write(
                 || at_once(self.tables.record_fired(space, run, key, now)).unwrap(),
-                |answer| answer.is_ok().then(|| not_a_step("record_fired", run)),
+                |answer| answer.is_ok().then(|| not_a_step(Method::RecordFired, run)),
             ),
         };
         answer_or_never(answer)
     }
 
     fn timers(&self, until: Instant) -> impl Future<Output = Result<Timers, NotRead>> + Send {
-        let answer = match self.planted("timers") {
+        let answer = match self.planted(Method::Timers) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
-            Some(_) | None => self.read(self.tables.timers(until)),
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped),
+            ) => astray(Method::Timers, &plant),
+            None => self.read(self.tables.timers(until)),
         };
         answer_or_never(answer)
     }
@@ -437,10 +462,26 @@ impl KeptLiveRuns for Store {
         kinds: &[KindAndVersion],
         now: Instant,
         at_most: MaxJobs,
+        leaving_out: &[RunId],
     ) -> impl Future<Output = Result<ReadyAttempts, NotRead>> + Send {
-        let answer = match self.planted("ready_attempts") {
+        let answer = match self.planted(Method::ReadyAttempts) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
-            Some(_) | None => self.read(self.tables.ready_attempts(space, kinds, now, at_most)),
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped),
+            ) => astray(Method::ReadyAttempts, &plant),
+            None => {
+                let read = self
+                    .tables
+                    .ready_attempts(space, kinds, now, at_most, leaving_out);
+                self.read(read)
+            }
         };
         answer_or_never(answer)
     }
@@ -450,9 +491,19 @@ impl KeptLiveRuns for Store {
         space: &Space,
         key: &AttemptKey,
     ) -> impl Future<Output = Result<Option<KeptAttempt>, NotRead>> + Send {
-        let answer = match self.planted("attempt") {
+        let answer = match self.planted(Method::Attempt) {
             Some(Plant::Unread(not_read)) => Some(Err(not_read)),
-            Some(_) | None => self.read(self.tables.attempt(space, key)),
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::HandedOut(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped),
+            ) => astray(Method::Attempt, &plant),
+            None => self.read(self.tables.attempt(space, key)),
         };
         answer_or_never(answer)
     }
@@ -462,14 +513,24 @@ impl KeptLiveRuns for Store {
         space: &Space,
         hand_out: &HandOut,
     ) -> impl Future<Output = Result<(), NotHandedOut>> + Send {
-        let answer = match self.planted("hand_out") {
+        let answer = match self.planted(Method::HandOut) {
             Some(Plant::HandedOut(not_handed_out)) => Some(Err(not_handed_out)),
-            Some(_) | None => self.write(
+            Some(
+                plant @ (Plant::Stepped(_)
+                | Plant::Fired(_)
+                | Plant::Settled(_)
+                | Plant::Unread(_)
+                | Plant::PartsUnread(_)
+                | Plant::PartsDamaged
+                | Plant::RevisionNamed { was: _, named: _ }
+                | Plant::StartedDropped),
+            ) => astray(Method::HandOut, &plant),
+            None => self.write(
                 || at_once(self.tables.hand_out(space, hand_out)).unwrap(),
                 |answer| {
                     answer
                         .is_ok()
-                        .then(|| not_a_step("hand_out", hand_out.record().run()))
+                        .then(|| not_a_step(Method::HandOut, hand_out.record().run()))
                 },
             ),
         };

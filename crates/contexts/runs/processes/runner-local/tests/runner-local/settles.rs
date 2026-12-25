@@ -7,7 +7,7 @@ use runs::{Command, JobKey, Settle, SettleReply, Settlement};
 use serde_json::json;
 
 use crate::driver::handed;
-use crate::kept::Plant;
+use crate::plants::{Method, Plant};
 use crate::{Server, case, on_one_thread, shop};
 
 /// Returns a `settle` of the attempt `attempt` of the job `job`, with the refund's result.
@@ -68,10 +68,12 @@ fn a_settle_that_the_store_does_not_serve_is_unavailable() {
     let server = Server::new();
     server
         .store
-        .plant("attempt", 1, Plant::Unread(NotRead::Unavailable));
-    server
-        .store
-        .plant("record_settled", 1, Plant::Settled(NotSettled::Unavailable));
+        .plant(Method::Attempt, 1, Plant::Unread(NotRead::Unavailable));
+    server.store.plant(
+        Method::RecordSettled,
+        1,
+        Plant::Settled(NotSettled::Unavailable),
+    );
     on_one_thread(async {
         let (runner, _task) = server.going();
         let _ = server.start(&runner, &case("thin_big")).await;

@@ -15,6 +15,7 @@ use runs::record::Status;
 
 use crate::driver::{handed, settle_each, take_of};
 use crate::kept::Store;
+use crate::plants::Method;
 use crate::{Server, case, on_one_thread, shop};
 
 /// Returns the number `number` of an occurrence.
@@ -33,7 +34,7 @@ fn two_runs_whose_occurrences_come_at_once_go_on_in_turn() {
     let server = Server::new();
     let steps = || -> Vec<(RunId, NonZeroU64)> {
         (server.store.written().into_iter())
-            .filter(|written| written.method == "step")
+            .filter(|written| written.method == Method::Step)
             .map(|written| (written.run, written.taken.unwrap()))
             .collect()
     };
@@ -85,13 +86,16 @@ fn a_run_carried_out_again_is_stepped_once_for_each_occurrence() {
         run
     });
     let taken: Vec<NonZeroU64> = (server.store.written().into_iter())
-        .filter(|written| written.method == "step" && written.run == run)
+        .filter(|written| written.method == Method::Step && written.run == run)
         .filter_map(|written| written.taken)
         .collect();
     assert_eq!(taken, [number(1), number(2)]);
     assert!(matches!(
         server.record(&run).run.status,
-        Status::Completed { .. }
+        Status::Completed {
+            output: _,
+            ended_at: _
+        }
     ));
 }
 
@@ -115,14 +119,14 @@ fn the_task_goes_on_with_more_runs_than_it_holds() {
         }
         let _ = runner.idle().await.unwrap();
         let (parts, occurrences) = (
-            server.store.calls("parts"),
-            server.store.calls("occurrences"),
+            server.store.calls(Method::Parts),
+            server.store.calls(Method::Occurrences),
         );
         let jobs = runner.take(&shop(), &take_of(None, 1)).await.unwrap().jobs;
         let runs: Vec<&RunId> = (jobs.iter()).map(crate::jobs::run_of).collect();
         assert_eq!(runs, vec![&started[0]]);
-        assert_eq!(server.store.calls("parts"), parts + 1);
-        assert_eq!(server.store.calls("occurrences"), occurrences);
+        assert_eq!(server.store.calls(Method::Parts), parts + 1);
+        assert_eq!(server.store.calls(Method::Occurrences), occurrences);
         settle_each(&runner, &big, &jobs).await;
         loop {
             let jobs = handed(&runner).await;
@@ -135,7 +139,13 @@ fn the_task_goes_on_with_more_runs_than_it_holds() {
         for run in &started {
             let status = server.record(run).run.status;
             assert!(
-                matches!(status, Status::Completed { .. }),
+                matches!(
+                    status,
+                    Status::Completed {
+                        output: _,
+                        ended_at: _
+                    }
+                ),
                 "{run:?}: {status:?}"
             );
         }
@@ -144,10 +154,10 @@ fn the_task_goes_on_with_more_runs_than_it_holds() {
 
 /// The task gives the thread back to the runtime after each thing that it does, so that another task of the runtime goes on between any two of its writes.
 ///
-/// Scenario: a task of the runtime counts each of its polls, and asks at each to be polled again at once, so that it goes on whenever the runner's task gives the thread back; over a wrapper that notes the count with each write kept, two runs of the two waits are started and the clock is moved a minute on, then a second more, so that the task fires four timers at once and makes the steps that take them, then fires the four that those steps set and makes the steps that end the runs.
+/// Scenario: a task of the runtime counts each of its polls, and asks at each to be polled again at once, so that it goes on whenever the runner's task gives the thread back; over a wrapper that notes the count with each write kept, two runs of the two waits are started and the clock is moved a minute on, then a second more, so that the task fires four timers at once and makes the steps that take them, then fires the four that those steps set and makes the steps that end the runs; then two runs of the thin workflow with an order of more than 100 cents are stepped to their open attempts, and a worker takes two jobs in one `take`.
 ///
 /// Expected behavior:
-/// - the count rises between every two writes that the tables keep, of the 18 that they keep.
+/// - the `take` is handed both attempts, and the count rises between every two writes that the tables keep, of the 22 that they keep, the two hand-outs among them.
 #[test]
 fn the_task_gives_the_thread_back_after_each_thing_that_it_does() {
     let counter = Arc::new(AtomicU64::new(0));
@@ -169,10 +179,18 @@ fn the_task_gives_the_thread_back_after_each_thing_that_it_does() {
         let _ = runner.idle().await.unwrap();
         server.move_to(server.now().later_by(Duration::from_secs(1)));
         let _ = runner.idle().await.unwrap();
+        let thin = case("thin_big");
+        for _ in 0..2 {
+            let _ = server.start(&runner, &thin).await;
+        }
+        let _ = runner.idle().await.unwrap();
+        let taken = runner.take(&shop(), &take_of(None, 2)).await.unwrap();
+        assert_eq!(taken.jobs.len(), 2);
     });
-    let polled: Vec<u64> = (server.store.written().iter())
-        .map(|written| written.polled)
-        .collect();
-    assert_eq!(polled.len(), 18, "{polled:?}");
+    let written = server.store.written();
+    let handed_out = (written.iter()).filter(|written| written.method == Method::HandOut);
+    assert_eq!(handed_out.count(), 2);
+    let polled: Vec<u64> = written.iter().map(|written| written.polled).collect();
+    assert_eq!(polled.len(), 22, "{polled:?}");
     assert!(polled.windows(2).all(|two| two[0] < two[1]), "{polled:?}");
 }

@@ -9,7 +9,7 @@ use kept_live_runs::{HandOut, KeptLiveRuns, NotHandedOut, ReadyAttempt};
 use kept_runs::KeptRuns;
 use runner::{Clock, Unavailable};
 use runs::record::Worker;
-use runs::{Attempt, Instant, Job, RunId, TakeReply, WaitSeconds, Work};
+use runs::{Attempt, Instant, Job, MaxJobs, RunId, TakeReply, WaitSeconds, Work};
 use tokio::task::yield_now;
 
 use crate::handle::Taking;
@@ -24,42 +24,56 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Answers a worker's `take` at `now`, as [`LocalRunner::take`](crate::LocalRunner::take) says, where its worker still waits: `until` is the end of its wait, none where the task has not read it before, and it is then `wait_seconds` from `now`. Where no attempt is handed it and its wait is not up, it is held.
+    /// Answers a worker's `take` at `now`, as [`LocalRunner::take`](crate::LocalRunner::take) says, where its worker still waits: `until` is the end of its wait, none where the task has not read it before, and it is then `wait_seconds` from `now`. Where no attempt is handed it and its wait is not up, it is held; where none is handed it because the store did not serve a hand-out, it is answered that the runner is unavailable.
+    ///
+    /// The store is asked for the ready attempts of the runs of the space that are not set aside. Where a hand-out sets a run aside and fewer jobs are handed out than were asked for, while the store gave as many attempts as it was asked for, the store is asked again for the rest, leaving that run out too. Each such ask follows one that set at least one more run aside, and the runs of a space are finite, so the asking ends.
     pub(crate) async fn take(&mut self, taking: Taking, until: Option<Instant>, now: Instant) {
         if taking.reply.is_closed() {
             return;
         }
         let until = until.unwrap_or_else(|| now.later_by(wait(&taking)));
         let body = &taking.body;
-        let ready = (self.store)
-            .ready_attempts(&taking.space, &body.kinds, now, body.max_jobs)
-            .await;
-        let ready = match ready {
-            Ok(ready) => ready,
-            Err(not_read) => {
-                log::warn!(
-                    "the attempts that may be handed out in the space {} are not read ({not_read:?})",
-                    taking.space.as_str()
-                );
-                let _ = taking.reply.send(Err(Unavailable));
-                return;
-            }
-        };
         let worker = Worker {
             name: body.name.clone(),
             build: body.build.clone(),
         };
-        let mut jobs = Vec::new();
-        for attempt in ready.attempts {
-            if let Some(job) = self.hand_out(&taking.space, attempt, &worker, now).await {
-                jobs.push(job);
+        let (mut jobs, mut unserved, mut next) = (Vec::new(), false, None);
+        while let Some(at_most) = MaxJobs::new(body.max_jobs.jobs().saturating_sub(count(&jobs))) {
+            let leaving_out = self.set_aside_in(&taking.space);
+            let ready = (self.store)
+                .ready_attempts(&taking.space, &body.kinds, now, at_most, &leaving_out)
+                .await;
+            let ready = match ready {
+                Ok(ready) => ready,
+                Err(not_read) => {
+                    log::warn!(
+                        "the attempts that may be handed out in the space {} are not read ({not_read:?})",
+                        taking.space.as_str()
+                    );
+                    unserved = true;
+                    break;
+                }
+            };
+            next = ready.next;
+            let (set_aside, full) = (self.aside.len(), ready.attempts.len() == count_of(at_most));
+            for attempt in ready.attempts {
+                match self.hand_out(&taking.space, attempt, &worker, now).await {
+                    Ok(Some(job)) => jobs.push(job),
+                    Ok(None) => {}
+                    Err(Unavailable) => unserved = true,
+                }
+            }
+            if !(full && self.aside.len() > set_aside) {
+                break;
             }
         }
-        if jobs.is_empty() && now < until {
+        if jobs.is_empty() && unserved {
+            let _ = taking.reply.send(Err(Unavailable));
+        } else if jobs.is_empty() && now < until {
             self.held.push(HeldTake {
                 taking,
                 until,
-                next: ready.next,
+                next,
                 opened: false,
             });
         } else {
@@ -67,21 +81,38 @@ where
         }
     }
 
+    /// Returns the runs of `space` that are set aside.
+    fn set_aside_in(&self, space: &Space) -> Vec<RunId> {
+        (self.aside.iter())
+            .filter(|(held, _)| held == space)
+            .map(|(_, run)| run.clone())
+            .collect()
+    }
+
     /// Hands out `ready`, an attempt of `space`, to `worker` at `now`, in one transaction with the run's record (local §4), and returns the job that the worker is handed for it; none where the run is set aside, or the attempt is not handed out, which is then left out of the reply.
+    ///
+    /// # Errors
+    ///
+    /// [`Unavailable`] where the store did not serve the hand-out, which is then left out of the reply too.
     async fn hand_out(
         &mut self,
         space: &Space,
         ready: ReadyAttempt,
         worker: &Worker,
         now: Instant,
-    ) -> Option<Job> {
+    ) -> Result<Option<Job>, Unavailable> {
         let run = (space.clone(), ready.run);
         if self.aside.contains(&run) {
-            return None;
+            return Ok(None);
         }
-        let known = self.known(&run).await?;
-        let (hand_out, after) =
-            HandOut::new(&known.record, ready.attempt.key.clone(), Some(worker), now)?;
+        let Some(known) = self.known(&run).await else {
+            return Ok(None);
+        };
+        let Some((hand_out, after)) =
+            HandOut::new(&known.record, ready.attempt.key.clone(), Some(worker), now)
+        else {
+            return Ok(None);
+        };
         let Some(trace) = trace() else {
             log::error!(
                 "no trace is made for an attempt of the run {} of the space {}: the attempt is not handed out",
@@ -89,22 +120,26 @@ where
                 space.as_str()
             );
             self.runs.put(run, known);
-            return None;
+            return Ok(None);
         };
         match self.store.hand_out(space, &hand_out).await {
             Ok(()) => {}
             Err(NotHandedOut::Ended) => {
                 self.befall(&run, Befell::Gone);
-                return None;
+                return Ok(None);
             }
-            Err(
-                NotHandedOut::NotWaiting | NotHandedOut::OtherRecord | NotHandedOut::Unavailable,
-            ) => {
-                return None;
+            Err(NotHandedOut::NotWaiting | NotHandedOut::OtherRecord) => return Ok(None),
+            Err(NotHandedOut::Unavailable) => {
+                log::warn!(
+                    "the store did not serve the hand-out of an attempt of the run {} of the space {}: it is left out of the reply",
+                    run.1.0,
+                    space.as_str()
+                );
+                return Err(Unavailable);
             }
             Err(NotHandedOut::Unreadable) => {
                 self.befall(&run, Befell::Aside(Case::Unreadable));
-                return None;
+                return Ok(None);
             }
         }
         self.waiters.moved(space, &run.1, after.number);
@@ -118,8 +153,18 @@ where
             },
         );
         yield_now().await;
-        Some(job)
+        Ok(Some(job))
     }
+}
+
+/// Returns how many jobs `jobs` holds, as a count of jobs, which is at most [`MaxJobs::MOST`]'s.
+fn count(jobs: &[Job]) -> u8 {
+    u8::try_from(jobs.len()).unwrap_or(u8::MAX)
+}
+
+/// Returns how many attempts `at_most` asks for.
+fn count_of(at_most: MaxJobs) -> usize {
+    usize::from(at_most.jobs())
 }
 
 /// Returns how long `taking`'s worker waits for an attempt: its `wait_seconds`, or none where it gives none (API §6).

@@ -11,13 +11,13 @@ use crate::task::{RunOf, Task};
 /// What befalls a run, by what the store, the map of checked graphs or the machine answered of it. In each, the task drops what it held of the run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Befell {
-    /// The run has ended, or the store keeps no run of its id: it is not gone on with.
+    /// The run has ended, or the store keeps no run of its id: it is dropped.
     Gone,
     /// The store holds another record of the run than the one that the step was made from, or the step's occurrence is not the next to take: the run is read again, at the back of the queue.
     Behind,
     /// The store did not serve the call: the run is tried again when the task next wakes, at most [`TRIED_AGAIN`](crate::TRIED_AGAIN) later.
     Unavailable,
-    /// A step of the run cannot be made, for the case given (local §7): it is not stepped, none of its attempts is handed out, and it is looked at again when a server starts.
+    /// A step of the run cannot be made, for the case given (local §7): the run is set aside.
     Aside(Case),
 }
 
@@ -30,7 +30,7 @@ pub(crate) enum Case {
     NotARecord,
     /// No revision of the run's workflow is kept under its revision's digest.
     Unkept,
-    /// The texts kept under the run's revision's digest are not the revision that they were kept as.
+    /// What keeps the deployments cannot read back what it holds of the run's revision, or the texts kept under its digest are not the revision that they were kept as.
     NotItsRevision,
     /// This build's check refuses the run's revision, by the rules named.
     Refused {
@@ -53,7 +53,7 @@ impl Case {
             Self::NotARecord => "its record holds a part that this build cannot read".to_owned(),
             Self::Unkept => "no revision is kept under its revision's digest".to_owned(),
             Self::NotItsRevision => {
-                "its revision's texts are not the revision that they were kept as".to_owned()
+                "its revision cannot be read back, or its texts are not the revision that they were kept as".to_owned()
             }
             Self::Refused { revision, rules } => format!(
                 "this build's check refuses its revision {}, by the rules {}",
@@ -67,7 +67,7 @@ impl Case {
 }
 
 impl<S, D, C: Clock> Task<S, D, C> {
-    /// Answers what befell `run`, as [`Befell`] says of each case, and drops what the task held of it.
+    /// Answers what befell `run`, as [`Befell`] says of each case, and drops what the task held of it. A run that is set aside is said so once, at `error`, as it is set aside: what befalls it again says nothing more.
     pub(crate) fn befall(&mut self, run: &RunOf, befell: Befell) {
         self.runs.pop(run);
         match befell {
@@ -83,13 +83,14 @@ impl<S, D, C: Clock> Task<S, D, C> {
                 self.try_again_later();
             }
             Befell::Aside(case) => {
-                log::error!(
-                    "the run {} of the space {} is not gone on with until a server starts: {}",
-                    run.1.0,
-                    run.0.as_str(),
-                    case.said()
-                );
-                self.aside.insert(run.clone());
+                if self.aside.insert(run.clone()) {
+                    log::error!(
+                        "the run {} of the space {} is set aside until a server starts: {}",
+                        run.1.0,
+                        run.0.as_str(),
+                        case.said()
+                    );
+                }
             }
         }
     }

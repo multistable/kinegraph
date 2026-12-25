@@ -5,14 +5,14 @@ use std::num::NonZeroU64;
 use std::pin::pin;
 
 use futures_util::future::select;
-use kinegraph_runner::{Case, Observed, Ran, observed};
+use kinegraph_runner::{Case, Observed, Ran, cases, observed};
 
 use crate::driver::{go_on, ran};
-use crate::kept::Ending;
-use crate::{Server, case, on_one_thread};
+use crate::plants::{Ending, Method};
+use crate::{Server, on_one_thread};
 
 /// Returns the methods of the writes that the store keeps of a run of `case` that no server's end stops, in their order.
-fn writes_of(case: &Case) -> Vec<&'static str> {
+fn writes_of(case: &Case) -> Vec<Method> {
     let server = Server::new();
     on_one_thread(async {
         let (runner, _task) = server.going();
@@ -50,7 +50,7 @@ fn ended_at(case: &Case, number: u32, ending: Ending) -> (Ran, Vec<NonZeroU64>) 
             .unwrap();
         let ran = ran(&second, &run);
         let taken = (second.store.written().into_iter())
-            .filter(|written| written.method == "step" && written.run == run)
+            .filter(|written| written.method == Method::Step && written.run == run)
             .filter_map(|written| written.taken)
             .collect();
         (ran, taken)
@@ -59,25 +59,25 @@ fn ended_at(case: &Case, number: u32, ending: Ending) -> (Ran, Vec<NonZeroU64>) 
 
 /// A step is whole or not there, and every occurrence recorded is taken once, in its order, however the server is ended (J1, J2).
 ///
-/// Scenario: of the thin workflow whose refund fails twice and of the two waits, a run is driven to its end once for each write that the store keeps of it and for each of the two endings: its first server ended by force at that write, before the store keeps it or after it kept it and before it is answered; and a second server over the same store, with the first's clock, drives it on, its worker settling first each job whose settlement was not answered. A hand-out kept whose reply never left is left out: no worker holds its attempt, and this runner ends no attempt of itself.
+/// Scenario: of each of the runners' suite's five cases, a run is driven to its end once for each write that the store keeps of it and for each of the two endings: its first server ended by force at that write, before the store keeps it or after it kept it and before it is answered; and a second server over the same store, with the first's clock, drives it on, its worker settling first each job whose settlement was not answered. One ending is left out: a server ended after the store kept a hand-out, before it is answered. No worker then holds the attempt, and this runner settles no attempt as failed of itself, so the run would never end.
 ///
 /// Expected behavior:
 /// - each run gives the observations and the commands, in their order, that the case says, each command once;
 /// - the steps that the store keeps take the run's occurrences 1, 2, 3 and on, each once and in that order.
 #[test]
 fn a_server_ended_at_any_write_loses_nothing_and_takes_nothing_twice() {
-    for name in ["thin_retried", "two_waits"] {
-        let case = case(name);
+    for case in cases() {
+        let name = case.name;
         let writes = writes_of(&case);
         for (at, method) in (1..).zip(&writes) {
             for ending in [Ending::Before, Ending::After] {
-                if *method == "hand_out" && ending == Ending::After {
+                if *method == Method::HandOut && ending == Ending::After {
                     continue;
                 }
                 let (ran, taken) = ended_at(&case, at, ending);
                 let seen = observed(&ran);
                 let expected: &Observed = &case.expected;
-                let at_write = format!("{name}, write {at} ({method}), {ending:?}");
+                let at_write = format!("{name}, write {at} ({method:?}), {ending:?}");
                 assert_eq!(seen.run, expected.run, "{at_write}");
                 assert_eq!(seen.firings, expected.firings, "{at_write}");
                 assert_eq!(seen.tokens, expected.tokens, "{at_write}");

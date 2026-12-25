@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the task waits for, and what wakes it: the instant that `idle` gives, which is the earliest of the next timer's, the end of a held `take`'s wait and the instant at which an attempt that it asks for may start; a held `take`, answered once a step opens an attempt of its kinds; and a held `read`, which a step or a hand-out of its run wakes.
+//! What the task waits for, what wakes it, and when it ends: the instant that `idle` gives, which is the earliest of the next timer's, the end of a held `take`'s wait and the instant at which an attempt that it asks for may start; a held `take`, answered once a step opens an attempt of its kinds; a held `read`, which a step or a hand-out of its run wakes; a `take` that its worker no longer waits for; and the end of the task, once every runner of it is dropped and it is idle.
 
 use std::pin::pin;
 use std::time::Duration;
@@ -8,8 +8,10 @@ use at_once::at_once;
 use runs::{Instant, Read};
 use serde_json::{Value, json};
 use starting::read;
+use tokio::task::yield_now;
 
 use crate::driver::{handed, settle_each, take};
+use crate::plants::Method;
 use crate::{AT, Server, case, instant, on_one_thread, shop};
 
 /// Returns the instant `seconds` after [`AT`].
@@ -142,4 +144,58 @@ fn a_held_read_is_answered_once_a_write_of_its_run_is_kept() {
         assert_eq!(answered["number"], json!(number + 2));
         assert_eq!(server.now(), instant(AT));
     });
+}
+
+/// The task ends once every runner of it is dropped and it is idle, a timer still to come.
+///
+/// Scenario: a run of the two waits is started, whose first timer is 30 seconds on; the runner is cloned, and once the task is idle both are dropped, and the test gives the thread back to the runtime as many as ten times.
+///
+/// Expected behavior:
+/// - the task's handle has ended, and the run's first timer is not fired.
+#[test]
+fn the_task_ends_once_every_runner_is_dropped_and_it_is_idle() {
+    let server = Server::new();
+    on_one_thread(async {
+        let (runner, task) = server.going();
+        let _ = server.start(&runner, &case("two_waits")).await;
+        let other = runner.clone();
+        assert_eq!(other.idle().await.unwrap(), Some(after(30.0)));
+        drop((runner, other));
+        for _ in 0..10 {
+            if task.is_finished() {
+                break;
+            }
+            yield_now().await;
+        }
+        assert!(task.is_finished());
+        assert_eq!(task.await.ok(), Some(()));
+    });
+    let fired = (server.store.written().into_iter())
+        .filter(|written| written.method == Method::RecordFired);
+    assert_eq!(fired.count(), 0);
+}
+
+/// A `take` that its worker no longer waits for, as its future was dropped before the task read it, hands out nothing; a later `take` is handed the attempt.
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt; a `take` is polled once, which puts it on the task's queue, and dropped before the task goes on; then a worker takes again.
+///
+/// Expected behavior:
+/// - the second `take` is handed the attempt, and the tables keep one hand-out.
+#[test]
+fn a_take_dropped_before_the_task_reads_it_hands_out_nothing() {
+    let server = Server::new();
+    let jobs = on_one_thread(async {
+        let (runner, _task) = server.going();
+        let _ = server.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        {
+            let mut asked = pin!(runner.take(&shop(), &take(None)));
+            assert!(at_once(asked.as_mut()).is_none());
+        }
+        handed(&runner).await
+    });
+    assert_eq!(jobs.len(), 1);
+    let handed_out =
+        (server.store.written().into_iter()).filter(|written| written.method == Method::HandOut);
+    assert_eq!(handed_out.count(), 1);
 }
