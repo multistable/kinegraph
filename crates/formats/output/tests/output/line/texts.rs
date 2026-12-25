@@ -190,7 +190,7 @@ fn a_line_nests_no_deeper_than_what_is_read() {
 /// Expected behavior:
 /// - the line reads back as it was written;
 /// - each other version is refused as another version, never as malformed;
-/// - the fields that no version names are read past, and the unknown reason is kept by its name;
+/// - the fields that no version names are read past, and the later build's reason is kept by its name;
 /// - a text that is not one JSON object is refused as no JSON, and a result with a `fix` as malformed.
 #[test]
 fn a_line_of_another_version_is_refused_unread() {
@@ -250,8 +250,8 @@ fn a_known_reason_with_another_code_or_answers_is_refused() {
         };
         line.to_string()
     };
-    let mut unknown = value.clone();
-    unknown["error"]["reason"] = json!("leaf_retired");
+    let mut later = value.clone();
+    later["error"]["reason"] = json!("leaf_retired");
 
     for (member, to) in &faults {
         assert_eq!(
@@ -260,7 +260,7 @@ fn a_known_reason_with_another_code_or_answers_is_refused() {
             "{member}"
         );
         assert!(
-            Line::read(&planted(&unknown, member, to)).is_ok(),
+            Line::read(&planted(&later, member, to)).is_ok(),
             "{member}"
         );
     }

@@ -295,7 +295,7 @@ fn each_place_is_the_one_that_section_2_gives() {
 /// Expected behavior:
 /// - each line's `error` holds the problem's class, reason, title and details, and `answers` of its reason, and its `fix` is the problem's;
 /// - each passes the line's schema;
-/// - the unknown reason is carried by its name, as `unknown`, with no `answers`, and passes the schema too.
+/// - the later build's reason is carried by its name, `run_archived`, with no `answers`, and passes the schema too.
 #[test]
 fn a_problem_is_carried_whole() {
     let carried = |problem: &Value| -> Value {
