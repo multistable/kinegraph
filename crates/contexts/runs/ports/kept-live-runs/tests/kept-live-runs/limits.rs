@@ -177,22 +177,33 @@ fn a_beat_before_the_latest_leaves_the_90_seconds_and_a_wait_as_they_are() {
 
 /// Beats at one set of instants keep one first limit, whatever the order in which they are taken.
 ///
-/// Scenario: an attempt of 300 seconds handed out to a worker, beaten 60, 140, 220 and then 100 seconds in; and beaten 60, 140, 100 and then 220 seconds in.
+/// Scenario: an attempt of 300 seconds handed out to a worker, beaten 60, 140, 220 and then 100 seconds in, and 60, 140, 100 and then 220 seconds in; and beaten 100, 140 and then 60 seconds in, and 60, 100 and then 140 seconds in.
 ///
 /// Expected behavior:
-/// - each passes its deadline first, 300 seconds in, since its latest beat's 90 seconds, 310 seconds in, are past it.
+/// - beaten up to 220 seconds in, in either order, it passes its deadline first, 300 seconds in, since its latest beat's 90 seconds, 310 seconds in, are past it;
+/// - beaten up to 140 seconds in, in either order, it is lost 230 seconds in, 90 seconds after its latest beat.
 #[test]
 fn beats_taken_in_either_order_keep_one_limit() {
     let worker = worker();
     let long = FirstLimit::handed_out(Some(&worker), handed_out_at(), timeout(300));
-    let beaten = |order: [u64; 4]| {
-        (order.into_iter()).fold(long, |kept, seconds| {
-            kept.beaten(handed_out_at(), later(seconds), timeout(300))
+    let beaten = |order: &[u64]| {
+        (order.iter()).fold(long, |kept, seconds| {
+            kept.beaten(handed_out_at(), later(*seconds), timeout(300))
         })
     };
     assert_eq!(
-        [beaten([60, 140, 220, 100]), beaten([60, 140, 100, 220])],
-        [first(Limit::Deadline, later(300)); 2]
+        [
+            beaten(&[60, 140, 220, 100]),
+            beaten(&[60, 140, 100, 220]),
+            beaten(&[100, 140, 60]),
+            beaten(&[60, 100, 140]),
+        ],
+        [
+            first(Limit::Deadline, later(300)),
+            first(Limit::Deadline, later(300)),
+            first(Limit::Lost, later(230)),
+            first(Limit::Lost, later(230)),
+        ]
     );
 }
 
