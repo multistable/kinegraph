@@ -31,8 +31,8 @@ fn a_generated_model_file_is_passed_by_and_any_other_python_file_is_held_to_its_
     let tools = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/tools/bin");
     tree.run(&format!("ln -sf {tools}/ast-grep ast-grep"));
     let text = format!(
-        "# SPDX-License-Identifier: Apache-2.0\n\"\"\"A file of 600 lines.\"\"\"\n{}",
-        "WORDS = 1\n".repeat(598)
+        "\"\"\"A file of 600 lines.\"\"\"\n{}",
+        "WORDS = 1\n".repeat(599)
     );
     for path in PASSED.iter().chain([&HELD]) {
         tree.write(path, &text);
