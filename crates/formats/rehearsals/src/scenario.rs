@@ -89,7 +89,7 @@ pub enum StandIn {
 #[serde(untagged)]
 #[schemars(deny_unknown_fields)]
 pub enum Answer {
-    /// The attempt gives a payload for `main`, which must pass the port's schema.
+    /// The attempt gives a payload for `main`, which must pass the port's schema and a value's bound (bounds §1).
     Output {
         /// The payload that the attempt gives for `main`.
         output: Value,

@@ -3,7 +3,7 @@
 //!
 //! A [`ProblemRead`] is a type apart from [`Problem`]. A problem is made from a refusal alone, so that its status, its class and its details are its reason's (API §10, H2); a problem that is read is made from what a server wrote, and may name a reason that this build does not know, which a client takes by its class (API §9). So it holds the reason as its name, and [`ProblemRead::reason`] says which reason of this build it is, if any. It states no schema of its own: the schema is [`Problem`]'s.
 //!
-//! Each member is held as the schema states it: `type` the address of a reason's name, `status` from 400 to 599, `code` one of the six classes, `reason` a reason's name, and `details` an object. A member that it does not know is read past. A `status` written with a zero fraction, such as `410.0`, is read as the whole number, as the schema takes it (types §2.6). The reader differs from the schema in one way: it takes a form that the schema refuses: a reader that serde derives takes an object written as the list of its members in their order too, so a problem written as the list of its seven members is read; no server writes one. A problem of a reason that this build knows is refused where its class is not that reason's, and one that names a reason of the program's own is refused, since the line that carries a problem holds its reason's code and `answers` (command line §5), and no line could carry either: a leaf meets such a reply as `reply_unread`. That a reason of this build has its own status, address and details is not held.
+//! Each member is held as the schema states it: `type` the address of a reason's name, `status` from [`Reason::LEAST_STATUS`] to [`Reason::MOST_STATUS`], `code` one of the six classes, `reason` a reason's name, and `details` an object. A member that it does not know is read past. A `status` written with a zero fraction, such as `410.0`, is read as the whole number, as the schema takes it (types §2.6). The reader differs from the schema in one way: it takes a form that the schema refuses: a reader that serde derives takes an object written as the list of its members in their order too, so a problem written as the list of its seven members is read; no server writes one. A problem of a reason that this build knows is refused where its class is not that reason's, and one that names a reason of the program's own is refused, since the line that carries a problem holds its reason's code and `answers` (command line §5), and no line could carry either: a leaf meets such a reply as `reply_unread`. That a reason of this build has its own status, address and details is not held.
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -130,8 +130,12 @@ impl<'de> Deserialize<'de> for ProblemRead {
                 "a problem's `type` is the address of a reason's name",
             ));
         }
-        if !(400..=599).contains(&read.status) {
-            return Err(D::Error::custom("a problem's `status` is from 400 to 599"));
+        if !(Reason::LEAST_STATUS..=Reason::MOST_STATUS).contains(&read.status) {
+            return Err(D::Error::custom(format_args!(
+                "a problem's `status` is from {} to {}",
+                Reason::LEAST_STATUS,
+                Reason::MOST_STATUS
+            )));
         }
         if !is_a_reasons_name(&read.reason) {
             return Err(D::Error::custom("a problem's `reason` is a reason's name"));

@@ -354,7 +354,13 @@ def refused(model: str, where: str, said: str) -> str:
         pytest.param(plain, {"kind": "Shop.refund@1"}, KIND, id="namespace-form"),
         pytest.param(plain, {"kind": ".refund@1"}, KIND, id="empty-namespace"),
         pytest.param(plain, {"kind": "shop.@1"}, KIND, id="empty-name"),
-        pytest.param(plain, {"timeout_seconds": 0}, "1 at least", id="timeout"),
+        pytest.param(plain, {"timeout_seconds": 0}, "from 1 to 4,294,967,295", id="timeout"),
+        pytest.param(
+            plain,
+            {"timeout_seconds": 4294967296},
+            "from 1 to 4,294,967,295",
+            id="timeout-past-the-most",
+        ),
         pytest.param(
             plain, {"connection": "x"}, "`connection` is `required` or `optional`", id="connection"
         ),
