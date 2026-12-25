@@ -66,7 +66,7 @@ impl StepWrite {
             Command::Run(_) | Command::SetTimer { key: _, at: _ } => false,
         });
         // A `finish` beside a record that does not end the run is refused above, since no ending is a status of a live run.
-        let alone = !record.record.ends || (finish && commands.len() == 1);
+        let alone = !record.record().ends || (finish && commands.len() == 1);
         (alone && opened_by(&writes, before, after)).then_some(Self {
             taken,
             writes,
@@ -246,8 +246,8 @@ impl HandOut {
     ) -> Option<(Self, Record)> {
         let after = record_handed_out(before, &attempt.key, worker, at);
         let record = NextWrite::after(before, &after)?;
-        let changes = record.record.number != record.from;
-        (changes && !record.record.ends).then(|| {
+        let changes = record.record().number != record.made_from();
+        (changes && !record.record().ends).then(|| {
             let hand_out = Self {
                 attempt: attempt.key.clone(),
                 at,

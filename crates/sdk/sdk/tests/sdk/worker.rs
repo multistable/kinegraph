@@ -16,8 +16,8 @@ use crate::aids::desk::{Desk, PROBLEM, answered, raw, unavailable};
 use crate::aids::given::{NAMED, job};
 use crate::aids::held::locks;
 
-/// How long a test waits for each thing that it waits for of the program, its first calls, a line that it says or its end: each wait is given the whole of it, and no time is set for a test as a whole.
-const ALLOWED: Duration = Duration::from_secs(3);
+/// How long a test waits for each thing that it waits for of the program, its first calls, a line that it says or its end, before it fails: each wait is given the whole of it, and no time is set for a test as a whole. It bounds a hang and never a speed: what these tests wait for comes at once from a program that is right, and from one that is wrong not within an hour, if ever, as their work waits an hour and their rest 2^64 - 1 seconds.
+const PATIENCE: Duration = Duration::from_secs(30);
 
 /// Returns the path of the example program, which `cargo test` builds in the folder of the build's profile, among the folders that hold this test's binary.
 fn example() -> PathBuf {
@@ -102,7 +102,7 @@ fn the_program_writes_its_manifests_or_nothing_and_needs_nothing_it_is_told() {
         .spawn()
         .unwrap();
 
-    let (read, closed) = (ended(read, ALLOWED), ended(closed, ALLOWED));
+    let (read, closed) = (ended(read, PATIENCE), ended(closed, PATIENCE));
 
     assert_eq!(
         (read.status.code(), read.err.len()),
@@ -148,21 +148,21 @@ fn stopped(desk: &Desk, stop: &str, asked: usize, said: Option<&str>) -> Ended {
         }
     });
     let mut heard = Vec::new();
-    if !desk.awaited(asked, ALLOWED) {
+    if !desk.awaited(asked, PATIENCE) {
         killed(
             running,
             &format!(
-                "the worker did not make its first {asked} calls in {ALLOWED:?}, so it was sent no signal"
+                "the worker did not make its first {asked} calls in {PATIENCE:?}, so it was sent no signal"
             ),
         );
     }
     if let Some(said) = said {
         while !heard.iter().any(|line| line == said) {
-            let Ok(line) = lines.recv_timeout(ALLOWED) else {
+            let Ok(line) = lines.recv_timeout(PATIENCE) else {
                 killed(
                     running,
                     &format!(
-                        "the worker did not say {said:?} in {ALLOWED:?}, but {heard:?}, so it was sent no signal"
+                        "the worker did not say {said:?} in {PATIENCE:?}, but {heard:?}, so it was sent no signal"
                     ),
                 );
             };
@@ -177,7 +177,7 @@ fn stopped(desk: &Desk, stop: &str, asked: usize, said: Option<&str>) -> Ended {
         .status()
         .unwrap();
     assert!(sent.success());
-    let mut gave = ended(running, ALLOWED);
+    let mut gave = ended(running, PATIENCE);
     reader.join().unwrap();
     heard.extend(lines.try_iter());
     gave.err = heard;
@@ -188,7 +188,7 @@ fn stopped(desk: &Desk, stop: &str, asked: usize, said: Option<&str>) -> Ended {
 fn killed(running: Child, why: &str) -> ! {
     let id = running.id().to_string();
     let _ = Command::new("kill").args(["-s", "KILL", &id]).status();
-    let _ = ended(running, ALLOWED);
+    let _ = ended(running, PATIENCE);
     panic!("{why}");
 }
 
