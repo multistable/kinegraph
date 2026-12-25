@@ -24,8 +24,8 @@ workspace = true
 # writes the event that starts its own document from `serde_json`'s values. The port's
 # own types use `machine` and `runs` too: a step's write reads `runs`' commands and
 # records, and makes each attempt's keys again by `machine`'s `job_key` and
-# `attempt_key`; a hand-out is made by `machine`'s `record_handed_out`, of a `runs`
-# record, to a `runs` worker.
+# `attempt_key`, and a finish's key by its `finish_key`; a hand-out is made by
+# `machine`'s `record_handed_out`, of a `runs` record, to a `runs` worker.
 [dependencies]
 access.workspace = true
 check.workspace = true

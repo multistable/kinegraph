@@ -122,10 +122,5 @@ pub(super) fn pending(revision: &Digest, started: &Started, now: Instant, seen: 
 
 /// Returns whether the firing of `node` under `tag` that `firings` hold has a newest attempt that was handed out and has not ended: whether a job of that firing is handed out (record §2.6). It is how both a step's record and a hand-out's say it.
 pub(super) fn handed_out(firings: &[Firing], node: &Name, tag: &Tag) -> bool {
-    firings.iter().any(|firing| {
-        firing.node == *node
-            && firing.tag == *tag
-            && (firing.newest())
-                .is_some_and(|newest| newest.handed_out_at.is_some() && newest.ended_at.is_none())
-    })
+    (firings.iter()).any(|firing| firing.node == *node && firing.tag == *tag && firing.handed_out())
 }

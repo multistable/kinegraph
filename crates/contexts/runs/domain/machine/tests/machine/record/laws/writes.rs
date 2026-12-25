@@ -3,7 +3,7 @@
 
 use graphs::{Name, WorkflowName};
 use kinegraph_machine::{Seen, Step, attempt_key, record_after, record_handed_out};
-use runs::record::{Attempt, Open, Record};
+use runs::record::{Attempt, Firing, Open, Record};
 use runs::{AttemptKey, Instant, Occurrence, State, Tag};
 
 use crate::laws::cases::{Case, steps};
@@ -101,9 +101,8 @@ fn waiting(record: &Record) -> Vec<(AttemptKey, Instant)> {
             else {
                 return None;
             };
-            newest(record, node, tag)
-                .filter(|newest| newest.handed_out_at.is_none() && newest.ended_at.is_none())
-                .map(|newest| (attempt_key(key, newest.attempt), newest.ready_at))
+            (record.firing(node, tag).and_then(Firing::waiting))
+                .map(|waiting| (attempt_key(key, waiting.attempt), waiting.ready_at))
         })
         .collect()
 }

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `take`: a worker asks for jobs of the kinds that it carries, and is answered with the attempts that it is handed (worker §3, API §7.1).
 //!
-//! Of the bounds that API §7.1 sets, 1 to 100 jobs is its type's, [`MaxJobs`], and at least one kind is stated by the schema alone: a [`Take`] of no kind is made and written as it is. A wait of 60 seconds at most is its type's, [`WaitSeconds`], which `read` takes too.
+//! 1 to 100 jobs, which API §7.1 sets, is its type's, [`MaxJobs`], and a wait of 60 seconds at most, which API §6 sets, is its type's, [`WaitSeconds`], which `read` takes too. API §7.1 asks that at least one of `kinds` and `namespaces` hold something; this build states no `namespaces` (providers §4), so a take names one kind at least: a [`Take`] of no kind is made and written as it is, and refused where it is read.
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use graphs::{KindAndVersion, One};
 
@@ -28,6 +29,44 @@ pub struct Take {
     /// How long the worker will wait for a job, in seconds. Left out, it waits for none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wait_seconds: Option<WaitSeconds>,
+}
+
+/// The body of `take`, as it is written, before a body of no kind is refused.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    protocol: One,
+    name: String,
+    build: String,
+    kinds: Vec<KindAndVersion>,
+    max_jobs: MaxJobs,
+    #[serde(default, deserialize_with = "crate::present")]
+    wait_seconds: Option<WaitSeconds>,
+}
+
+impl<'de> Deserialize<'de> for Take {
+    /// Reads a body from an object alone, with each member that the call takes in the form that its schema states and no other member, and refuses one of no kind.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let Written {
+            protocol,
+            name,
+            build,
+            kinds,
+            max_jobs,
+            wait_seconds,
+        } = super::object(deserializer)?;
+        if kinds.is_empty() {
+            return Err(D::Error::custom("no kind"));
+        }
+        Ok(Self {
+            protocol,
+            name,
+            build,
+            kinds,
+            max_jobs,
+            wait_seconds,
+        })
+    }
 }
 
 /// What `take` answers: the attempts that the worker is handed, which may be none.
