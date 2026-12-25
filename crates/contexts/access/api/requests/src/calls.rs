@@ -46,7 +46,7 @@ pub struct Call<R> {
     pub body: usize,
 }
 
-/// The most bytes of a body, which is twice what a value may be, for every call but those that say more (API §1). It is also what the listener reads off a refused request.
+/// The most bytes of a body, which is twice what a value may be, for every call but those that say more (API §1).
 pub const BODY: usize = 2_097_152;
 
 /// Every call that a server serves: those in a space, each with what the program answers it by, `S`, and those outside every space, each with what it answers it by, `O`.
