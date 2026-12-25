@@ -89,7 +89,7 @@ struct Written {
 }
 
 impl<'de> Deserialize<'de> for ViolationRead {
-    /// Reads a violation from an object alone, as a reply that holds it is read, past a member that it does not know (API §9), with its kind of value as a word of this build or a later one (versions §2), and refused where it names a key twice.
+    /// Reads a violation from an object alone, as a reply that holds it is read, past a member that it does not know (API §9), with its kind of value as a word of this build or a later one (versions §2), and refused where it names twice a key that it takes.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let Written {
             at,
