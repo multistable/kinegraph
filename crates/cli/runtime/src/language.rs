@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The words of the language as the pages of the specification give them: each row that gives a word a meaning, and what settings §2 says of a setting (command line §7).
 //!
-//! The runtime holds no page: its caller hands it each page as its file name and its text. A row gives a word a meaning where it is a row of a page's Words, under `| Word | Meaning |`, with a column `Whose` or without; a row of a context page's Language under the same header, which defines its word there; or a row of contexts §3 whose part opens with a context's name or with `the program`, links a page of the specification, or is `every page, where it stands alone`, and whose meaning does not open *not said*. A row gives none where it stands in a `Not said` table; in a Language table headed `Defined on`, whose rows point to the page that defines their word; or in contexts §3, where its meaning opens *not said*, or its part names a hub (`AGENTS.md`), `REVIEW.md`, a skill or GitHub Actions and no page. Any other row of those tables is of a form that the reader does not know, and [`unread`] names it, so that a page's change that writes a new form is seen in that change.
+//! The runtime holds no page: its caller hands it each page as its file name and its text. A row gives a word a meaning where it is a row of a page's Words, under `| Word | Meaning |`, with a column `Whose` or without; a row of a context page's Language under the same header, which defines its word there; or a row of contexts §3 whose part opens with a context's name or with `the program`, links a page of the specification, or is `every page, where it stands alone`, and whose meaning does not open *not said*. A row gives none where it stands in a `Not said` table; in a Language table headed `Defined on`, whose rows point to the page that defines their word; or in contexts §3, where its meaning opens *not said*, or its part names a hub (`AGENTS.md`), `REVIEW.md`, a skill or GitHub Actions and no page. Any other row of those tables is of a form that the reader does not know, and [`unread`] names it, so that a page's change that writes a new form is seen in that change. Every page holds a table of words, so [`unread`] names a page in which the reader finds no row of one at all, as a page whose words are written in a form that it does not know: a heading of another form, or a table without its outer pipes.
 //!
 //! A row of a page's Words or Language names its word by each term in bold in its first cell, without the code marks around it; a row of contexts §3 names it by its first cell. A sense holds its cells as the row writes them.
 
@@ -54,30 +54,36 @@ pub(crate) fn words(pages: &[(&str, &str)]) -> Vec<(Vec<String>, WordSense)> {
     let mut given = Vec::new();
     for (file, text) in sorted {
         for (table, row) in rows(file, text) {
-            if let Row::Gives(names, sense) = read(file, &table, row) {
-                given.push((names, sense));
+            match read(file, &table, row) {
+                Row::Gives(names, sense) => given.push((names, sense)),
+                Row::Silent | Row::Unread => {}
             }
         }
     }
     given
 }
 
-/// Returns each row of a table of words in `pages` that is of a form that the reader does not know, as its page's file name and the row as it is written.
+/// Returns each row of a table of words in `pages` that is of a form that the reader does not know, as its page's file name and the row as it is written, and each page in which the reader finds no row of a table of words, as its file name and `no table of words`.
 ///
 /// # Examples
 ///
 /// ```
 /// let page = "## 5. Words\n\n| Word | Meaning |\n|---|---|\n| **run** | one running of a workflow |\n| run | no word in bold |\n";
-/// let unread = kinegraph_cli_runtime::unread(&[("runs.md", page)]);
-/// assert_eq!(unread, ["runs.md: | run | no word in bold |"]);
+/// let unread = kinegraph_cli_runtime::unread(&[("runs.md", page), ("api.md", "## Words\n")]);
+/// assert_eq!(unread, ["runs.md: | run | no word in bold |", "api.md: no table of words"]);
 /// ```
 #[must_use]
 pub fn unread(pages: &[(&str, &str)]) -> Vec<String> {
     let mut found = Vec::new();
     for (file, text) in pages {
-        for (table, row) in rows(file, text) {
-            if matches!(read(file, &table, row), Row::Unread) {
-                found.push(format!("{file}: {row}"));
+        let rows = rows(file, text);
+        if rows.is_empty() {
+            found.push(format!("{file}: no table of words"));
+        }
+        for (table, row) in rows {
+            match read(file, &table, row) {
+                Row::Unread => found.push(format!("{file}: {row}")),
+                Row::Gives(_, _) | Row::Silent => {}
             }
         }
     }
@@ -173,10 +179,26 @@ fn is_rule(line: &str) -> bool {
             .all(|letter| matches!(letter, '|' | '-' | ':' | ' '))
 }
 
-/// Returns the cells of the row `line`, each without the spaces around it.
+/// Returns the cells of the row `line`, each without the spaces around it: the text between two pipes that no backslash escapes, so that an empty cell is a cell.
 fn cells(line: &str) -> Vec<&str> {
-    let inner = line.trim().trim_start_matches('|').trim_end_matches('|');
-    inner.split(" | ").map(str::trim).collect()
+    let line = line.trim();
+    let inner = line.strip_prefix('|').unwrap_or(line);
+    let inner = inner.strip_suffix('|').unwrap_or(inner);
+    let mut found = Vec::new();
+    let mut start = 0;
+    let mut escaped = false;
+    for (at, letter) in inner.char_indices() {
+        match letter {
+            '\\' => escaped = !escaped,
+            '|' if !escaped => {
+                found.push(inner.get(start..at).unwrap_or_default().trim());
+                start = at + 1;
+            }
+            _ => escaped = false,
+        }
+    }
+    found.push(inner.get(start..).unwrap_or_default().trim());
+    found
 }
 
 /// Returns what `row`, of `table` on the page `file`, is.

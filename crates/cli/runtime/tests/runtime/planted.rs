@@ -123,8 +123,8 @@ pub(crate) const RUNS: (&str, &str) = ("runs", "Start runs, and find them.");
 /// The planted tree, made once.
 pub(crate) static TREE: LazyLock<Tree> = LazyLock::new(tree);
 
-/// A page of words: a Words table whose rows name `check` with what follows its comma, `type` and `fit` in one cell, `unknown` in code marks, `command line` in two words, `not_jsoa`, and `ready`, an event's name too; and a `Not said` table, which gives none.
-const WORDS: &str = "# B\n\n## 4. Words\n\n| Word | Meaning |\n|---|---|\n| **check**, of `doctor` | one thing that `doctor` looks at |\n| **type**, **fit** | what a value is, and whether it is one |\n| **`unknown`** | a word that no list holds |\n| **command line** | the program |\n| **not_jsoa** | a word one letter from a rule |\n| **ready** | able to take a call |\n\n| Not said | Said |\n|---|---|\n| **check**, of a document | judge |\n";
+/// A page of words: a Words table whose rows name `check` with what follows its comma, `type` and `fit` in one cell, `unknown` in code marks, `command line` in two words, `not_jsoa`, `ready`, an event's name too, and `store's version`, whose apostrophe a shell reads; and a `Not said` table, which gives none.
+const WORDS: &str = "# B\n\n## 4. Words\n\n| Word | Meaning |\n|---|---|\n| **check**, of `doctor` | one thing that `doctor` looks at |\n| **type**, **fit** | what a value is, and whether it is one |\n| **`unknown`** | a word that no list holds |\n| **command line** | the program |\n| **not_jsoa** | a word one letter from a rule |\n| **ready** | able to take a call |\n| **store's version** | the version that a store is at |\n\n| Not said | Said |\n|---|---|\n| **check**, of a document | judge |\n";
 
 /// A context page's Language: a `Defined on` table, whose rows point and give none, and a row that defines `check` there.
 const LANGUAGE: &str = "# A\n\n## Language\n\n| Word | Defined on |\n|---|---|\n| **answer** | [runs](runs.md) |\n\n| Word | Meaning |\n|---|---|\n| **check** | what turns a document into a checked graph |\n\n## 1. Else\n\n| Word | Meaning |\n|---|---|\n| **elsewhere** | a row of no table of words |\n";
@@ -132,8 +132,8 @@ const LANGUAGE: &str = "# A\n\n## Language\n\n| Word | Defined on |\n|---|---|\n
 /// Contexts §3: `answer` of runs, which gives a sense, and of runs again, whose meaning opens *not said*; `check` of the tools' hub alone, which gives none, and of the repository's hub and a page, which gives its sense.
 const CONTEXTS: &str = "# Contexts\n\n## 3. Where a word changes its meaning\n\n| Word | Part | What it means there |\n|---|---|---|\n| answer | runs | what a person gives an approval |\n| answer | runs | not said of what an attempt gives back |\n| check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change owes |\n| check | the repository, in [`AGENTS.md`](../../AGENTS.md), and the [command line](cli.md) page | the plain sense |\n";
 
-/// Settings §2, which describes `mode` and `listen`.
-const SETTINGS: &str = "# Settings\n\n## 2. The settings\n\n| Setting | Takes | What it says |\n|---|---|---|\n| `mode` | a mode | How the server runs |\n| `listen` | an address | Where the server listens |\n";
+/// Settings §2, which describes `mode`, whose `Default` cell is empty, and `listen`, and its Words, whose one table says what is not said.
+const SETTINGS: &str = "# Settings\n\n## 2. The settings\n\n| Setting | Takes | Default | What it says |\n|---|---|---|---|\n| `mode` | a mode | | How the server runs |\n| `listen` | an address | `[::1]:1` | Where the server listens |\n\n## 3. Words\n\n| Not said | Said |\n|---|---|\n| **config** | settings |\n";
 
 /// The planted pages, out of the order of their file names.
 pub(crate) const PAGES: [(&str, &str); 4] = [

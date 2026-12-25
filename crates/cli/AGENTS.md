@@ -14,11 +14,15 @@
 
 ## Map
 
-- `runtime`: the tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines of what the tree answers itself (`describe`, the listing and the version) and of a leaf that ran (its result and a refusal of its own), the names of the six kinds that `describe` answers, the words read from the pages that the host hands it, and the `ready` event of a leaf that stays, the cut of a text that the caller gave, and the writer of a line with its exit class and of an event (command line §1, §2, §5, §7, §10). The host reads its words, and prints its lines and events, through it.
+- `runtime`: the tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines of what the tree answers itself (`describe`, the listing and the version) and of a leaf that ran (its result and a refusal of its own), the names of the six kinds that `describe` answers, the words read from the pages that the host hands it, the `ready` event of a leaf that stays, the cut of a text that the caller gave, and the writer of a line with its exit class and of an event (command line §1, §2, §5, §7, §10). The host reads its words, and prints its lines and events, through it.
 - `settings`: a server's settings, read once as it starts (settings §1 to §4): the table of the settings read, the file walked strictly, the listed credentials, the store and its rules, and the rules that rest on more than one setting; and what a start does not take, handed to the program as its refusal (command line §5).
 - `store`: a server's store, as its settings name it: reached and its version read; for `migrate`, made where it is missing and moved forward by the moves that a host hands it; as a server starts, served by versions §3's table; or refused with the reason that the command line gives (command line §5).
 
 ## Language
+
+Owns:
+
+- **unread**, of a row of a page's table of words: of a form that the runtime's reader of the pages does not know, which `unread` names by its page and the row, as it names a page with no table of words. `settings::Unread` is another thing: why a settings file is not read.
 
 Reads from the [command line page](../../docs/spec/cli.md):
 
@@ -30,6 +34,7 @@ Reads from the [command line page](../../docs/spec/cli.md):
 - **listing**: what the program answers where it is given no word but `--human` or `--verbose`, or the first words of paths (§15).
 - **first words**, of a path: its leading words, short of the whole path; the tree's first words are the first word of each path (§15).
 - **description**: what `describe` returns: of the program, of a leaf, or of a name's senses (§15).
+- **name**, of `describe`: the words that `describe` is asked for, of one of the six kinds of §7; `Names` is its plural, and no word of its own (§15).
 - **path**, of a leaf: the words that name it in the tree, such as `runs start` (§15).
 - **line**: the one JSON object that the program prints for an invocation that asks for it (§15).
 - **reason**: the fixed name of why a refusal was given: the program's own, or a server's, which the program carries whole (§15).

@@ -199,13 +199,34 @@ fn a_refused_name_is_led_by_the_name_nearest_to_it() {
     );
 }
 
+/// A next action writes each word of the nearest name as one shell word, so that it runs as it is written, and says the name as it is.
+///
+/// Scenario: `describe` is given `stores version`, 1 from the planted word `store's version`; then the words that a shell makes of the next action's command after `kinegraph describe`, `store's` and `version`.
+///
+/// Expected behavior:
+/// - the refusal is led by `kinegraph describe 'store'\''s' version`, its first word in single quotes and its second bare, and its description names `store's version` unquoted;
+/// - `describe` of `store's` and `version`, one space apart, answers the word's one sense.
+#[test]
+fn the_nearest_name_is_written_as_shell_words() {
+    assert_eq!(
+        described("stores version")["next_actions"][0],
+        json!({
+            "command": "kinegraph describe 'store'\\''s' version",
+            "description": "Describe `store's version`, the name nearest to what was asked.",
+        })
+    );
+    let shell_made = ["store's", "version"].join(" ");
+    assert_eq!(kinds(&senses(&shell_made)), ["word"]);
+}
+
 /// The reader names each row of a table of words that is of a form it does not know, by its page and the row, and none of a form that it knows.
 ///
-/// Scenario: the planted pages, then a page whose Words row names no term in bold, whose Words table has another header, and whose contexts §3 row names a part of no form that gives a sense or none.
+/// Scenario: the planted pages, then a page whose Words row names no term in bold, whose Words table has another header, and whose contexts §3 row names a part of no form that gives a sense or none; then a page whose Words heading has no number, and one whose table is written without its outer pipes.
 ///
 /// Expected behavior:
 /// - the planted pages have no row unread;
-/// - each of the three rows is named, as its page's file name and the row.
+/// - each of the three rows is named, as its page's file name and the row;
+/// - each of the last two pages is named as a page with no table of words.
 #[test]
 fn a_row_of_a_form_that_the_reader_does_not_know_is_named() {
     assert_eq!(unread(&PAGES), Vec::<String>::new());
@@ -218,5 +239,11 @@ fn a_row_of_a_form_that_the_reader_does_not_know_is_named() {
             "w.md: | **other** | another header |",
             "contexts.md: | run | somewhere else | a run |",
         ]
+    );
+    let unnumbered = "## Words\n\n| Word | Meaning |\n|---|---|\n| **run** | a run |\n";
+    let unpiped = "## 2. Words\n\nWord | Meaning\n---|---\n**run** | a run\n";
+    assert_eq!(
+        unread(&[("u.md", unnumbered), ("p.md", unpiped)]),
+        ["u.md: no table of words", "p.md: no table of words"]
     );
 }

@@ -17,7 +17,7 @@ use output::{
 };
 use serde_json::{Map, Value};
 
-use crate::actions::{describe_leaf, describe_program, list, once};
+use crate::actions::{describe_leaf, describe_program, list, once, shell_words};
 use crate::cut::{carried, cut};
 use crate::described::{DESCRIBE, named};
 use crate::nearest::{Candidate, Nearest, closest, nearest, nearest_name};
@@ -90,14 +90,14 @@ fn refused(command: String, refusal: ProgramRefusal, first: Vec<NextAction>) -> 
     }
 }
 
-/// Returns the next action that describes `name`, the leaf or the name of another kind nearest to what was asked, as `kind` says.
+/// Returns the next action that describes `name`, the leaf or the name of another kind nearest to what was asked, as `kind` says: its command writes each word of the name as one shell word, and its description says the name as it is.
 fn describe_nearest(name: &str, kind: Nearest) -> NextAction {
     let what = match kind {
         Nearest::Leaf => "leaf",
         Nearest::Name => "name",
     };
     NextAction {
-        command: format!("{PROGRAM} {DESCRIBE} {name}"),
+        command: format!("{PROGRAM} {DESCRIBE} {}", shell_words(name)),
         description: format!("Describe `{name}`, the {what} nearest to what was asked."),
     }
 }
