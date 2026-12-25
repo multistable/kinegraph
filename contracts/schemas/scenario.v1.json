@@ -185,7 +185,8 @@
         "retry_after_seconds": {
           "type": "number",
           "minimum": 0,
-          "description": "How long to wait before another attempt, in seconds, where what failed said so."
+          "description": "How long to wait before another attempt, in seconds, where what failed said so.",
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -214,7 +215,8 @@
         "after_seconds": {
           "type": "number",
           "minimum": 0,
-          "description": "How long after the firing started, in seconds. It is 0 where left out."
+          "description": "How long after the firing started, in seconds. It is 0 where left out.",
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -231,7 +233,8 @@
             "after_seconds": {
               "type": "number",
               "minimum": 0,
-              "description": "How long after the run's start, in seconds. It is 0 where left out."
+              "description": "How long after the run's start, in seconds. It is 0 where left out.",
+              "maximum": 9007199254740991
             },
             "message": {
               "$ref": "#/$defs/Message",
@@ -250,7 +253,8 @@
             "after_seconds": {
               "type": "number",
               "minimum": 0,
-              "description": "How long after the run's start, in seconds. It is 0 where left out."
+              "description": "How long after the run's start, in seconds. It is 0 where left out.",
+              "maximum": 9007199254740991
             },
             "answer": {
               "$ref": "#/$defs/ArrivedAnswer",
@@ -269,7 +273,8 @@
             "after_seconds": {
               "type": "number",
               "minimum": 0,
-              "description": "How long after the run's start, in seconds. It is 0 where left out."
+              "description": "How long after the run's start, in seconds. It is 0 where left out.",
+              "maximum": 9007199254740991
             },
             "stop": {
               "$ref": "#/$defs/Stop",
