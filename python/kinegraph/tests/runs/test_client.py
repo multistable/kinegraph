@@ -419,15 +419,18 @@ def test_a_run_of_a_status_that_the_client_does_not_know_has_ended_where_it_hold
     assert given == Record.model_validate(replies[-1])
 
 
+@pytest.mark.usefixtures("quick")
 def test_a_held_read_refused_as_unavailable_waits_as_its_retry_after_says(desk: Desk) -> None:
     """A held read refused as `unavailable` is asked again no sooner than its `Retry-After`.
 
-    Scenario: a record is read after 1, held for 60 seconds, and the server refuses it as
-    `unavailable` with `Retry-After: 1`, then answers it.
+    Scenario: the client's own waits are made a hundredth of a second; a record is read after 1,
+    held for 60 seconds, and the server refuses it as `unavailable` with `Retry-After: 1`, then
+    answers it.
 
     Expected behavior:
     - the record is given;
-    - the second try came at least a second after the first, with the same bytes.
+    - the second try came at least a second after the first, as the header says and the client's
+      own wait does not, with the same bytes.
     """
     waits = 1.0
     desk.replies += [
