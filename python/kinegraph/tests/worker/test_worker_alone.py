@@ -220,10 +220,10 @@ def test_a_beat_refused_for_good_after_the_work_ended_settles_nothing_and_says_s
 
     The attempt settles nothing, as for `stop`, and the worker says so once.
 
-    Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it
-    starts, beats every twentieth of a second and waits half a second after a refusal that asking
-    again may mend; its first beat gets no reply, so the work ends while the beat waits, and the
-    beat asked again is refused as `forbidden`; the next `take` is refused for good.
+    Scenario: a worker that carries `shop.brief@1`, whose work ends three tenths of a second after
+    it starts, beats every twentieth of a second and waits half a second after a refusal that
+    asking again may mend; its first beat gets no reply, so the work ends while the beat waits,
+    and the beat asked again is refused as `forbidden`; the next `take` is refused for good.
 
     Expected behavior:
     - the worker beats twice, settles nothing, and takes again;

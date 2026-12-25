@@ -241,7 +241,7 @@ fn a_beat_refused_as_a_fault_of_the_servers_leaves_the_other_attempt_to_settle()
 
 /// A beat refused for good after the work ended, while it was asked, leaves nothing to drop: the attempt settles nothing, as for `stop`, and the worker says so once.
 ///
-/// Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it starts, beats every twentieth of a second and waits half a second after a refusal that asking again may mend; its first beat gets no reply, so the work ends while the beat waits, and the beat asked again is refused as `forbidden`; the next `take` is refused for good.
+/// Scenario: a worker that carries `shop.brief@1`, whose work ends three tenths of a second after it starts, beats every twentieth of a second and waits half a second after a refusal that asking again may mend; its first beat gets no reply, so the work ends while the beat waits, and the beat asked again is refused as `forbidden`; the next `take` is refused for good.
 ///
 /// Expected behavior:
 /// - the worker beats twice, settles nothing, and takes again;

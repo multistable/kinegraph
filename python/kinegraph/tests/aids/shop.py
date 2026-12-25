@@ -75,8 +75,8 @@ ENDED: list[float] = []
 
 @effect("shop.brief@1", examples=EXAMPLES)
 async def briefly(job: Job, config: Order) -> Slip:
-    """End a tenth of a second after starting, and record when, in `ENDED`."""
-    await asyncio.sleep(0.1)
+    """End three tenths of a second after starting, and record when, in `ENDED`."""
+    await asyncio.sleep(0.3)
     ENDED.append(time.monotonic())
     return Slip(slip_id=job.key + config.order_id)
 

@@ -97,14 +97,14 @@ def test_an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again(
 ) -> None:
     """An attempt's work runs on while its beat waits to be asked again, and its settlement follows.
 
-    Scenario: a worker that carries `shop.brief@1`, whose work ends a tenth of a second after it
-    starts, beats every twentieth of a second and waits half a second after a refusal; its first
-    beat gets no reply, the second is answered `go_on`, and the settlement `accepted`; the next
-    `take` is refused for good.
+    Scenario: a worker that carries `shop.brief@1`, whose work ends three tenths of a second after
+    it starts, beats every twentieth of a second and waits half a second after a refusal; its
+    first beat gets no reply, the second is answered `go_on`, and the settlement `accepted`; the
+    next `take` is refused for good.
 
     Expected behavior:
-    - the work ends while the beat waits, within the first half of its wait, which a work held
-      while the beat waits does not;
+    - the work ends while the beat waits, before the beat is asked again, which a work held while
+      the beat waits does not;
     - the worker beats twice, then settles what the work gave, and takes again.
     """
     monkeypatch.setattr(serving, "_FIRST_WAIT", PACED_WAIT)
@@ -118,8 +118,6 @@ def test_an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again(
 
     asked = calls(desk)
     assert [name for name, _ in asked] == ["take", "beat", "beat", "settle", "take"]
-    ended = ENDED[0] - desk.asked[1].at
-    assert ended < PACED_WAIT / 2, (
-        f"the work ended {ended} s after the refused beat, not while it waited"
-    )
+    late = ENDED[0] - desk.asked[2].at
+    assert late < 0, f"the work ended {late} s after the beat was asked again, not while it waited"
     assert asked[3][1] == {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}

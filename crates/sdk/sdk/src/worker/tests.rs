@@ -113,9 +113,9 @@ thread_local! {
     pub(super) static ENDED: Cell<Option<std::time::Instant>> = const { Cell::new(None) };
 }
 
-/// Ends a tenth of a second after it starts, and records when, in `ENDED`.
+/// Ends three tenths of a second after it starts, and records when, in `ENDED`.
 pub(super) async fn briefly(job: Job, config: Order) -> Result<Slip, Failed> {
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
     #[expect(
         clippy::disallowed_methods,
         reason = "a test compares when the work ended with when the beat was asked again"
