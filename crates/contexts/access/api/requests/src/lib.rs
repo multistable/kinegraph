@@ -13,5 +13,5 @@ mod whoami;
 
 pub use calls::{BODY, Call, Calls, InSpace, Method, Outside};
 pub use judge::{Admitted, Judge, Judged};
-pub use reply::{json, problem, unavailable_retry_after};
+pub use reply::{RETRY_AFTER_SECONDS, json, problem, unavailable_retry_after};
 pub use whoami::{WHOAMI, answer_whoami};

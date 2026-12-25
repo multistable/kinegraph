@@ -8,7 +8,7 @@ use hyper::body::Bytes;
 use kept_runs::KeptRuns;
 use listen::Holds;
 use output::{Context, Refusal};
-use requests::{BODY, Call, InSpace, json, problem, unavailable_retry_after};
+use requests::{BODY, Call, InSpace, RETRY_AFTER_SECONDS, json, problem, unavailable_retry_after};
 use runner::Clock;
 use runs::Read;
 use serde_json::value::RawValue;
@@ -26,9 +26,6 @@ pub const READ: Call<InSpace> = Call {
     },
     body: BODY,
 };
-
-/// How long a request that would be held open past as many as there may be is told to wait before it asks again, in seconds (API §6).
-const RETRY_AFTER_SECONDS: u32 = 15;
 
 /// Returns the reply to an admitted `read` in `space` with `body`: the record, or the update after `after`, as `read` answers it over `kept`, `waiters` and `clock`, written as the bytes that it gives.
 ///
