@@ -37,7 +37,8 @@ machine.workspace = true
 runner.workspace = true
 runs.workspace = true
 starting.workspace = true
-tokio.workspace = true
+# `sync`: the task's queue, and the answers that it gives back.
+tokio = { workspace = true, features = ["sync"] }
 
 # The tests run the task on tokio's runtime of one thread, over runs' tables in SQLite in
 # memory (`runs-sqlite`, `sqlite`), each call of which `at-once` answers, and releases' adapter
