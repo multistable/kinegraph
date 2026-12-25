@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The jobs that a worker's `take` is handed (local §4, worker §2): each the attempt as its step wrote it, with no connection, a deadline its `timeout_seconds` after its hand-out and a trace made at its hand-out; and the reply, as the worker's schema has it.
+//! The jobs that a worker's `take` is handed (local §4, worker §2): each the attempt as its step wrote it, with no connection, a deadline its `timeout_seconds` after its hand-out, and a trace made at its hand-out; the first limit that the store keeps of a hand-out; and the reply, as the worker's schema has it.
 
 use std::time::Duration;
 
-use kept_live_runs::{NotHandedOut, NotRead};
+use at_once::at_once;
+use kept_live_runs::{FirstLimit, KeptLiveRuns, Limit, NotHandedOut, NotRead};
 use kinegraph_runner::Unavailable;
 use runs::{Command, Job, RunId, Work};
 use serde_json::{Value, json};
@@ -44,14 +45,15 @@ fn is_trace(trace: &str) -> bool {
     matches!(parts.as_slice(), ["00", id, parent, "00"] if hex(id, 32) && hex(parent, 16))
 }
 
-/// A job holds its attempt as the step that asked for it wrote it, names no connection, has its deadline `timeout_seconds` after its hand-out, and has a trace made at its hand-out, which another hand-out does not share.
+/// A job holds its attempt as the step that asked for it wrote it, names no connection, has its deadline `timeout_seconds` after its hand-out, which the store keeps as the attempt's first limit where it comes before the 90 seconds of a beat, and has a trace made at its hand-out, which another hand-out does not share.
 ///
 /// Scenario: a run of the thin workflow whose refund fails twice is started; its first attempt is handed out and settled as failed; the clock is moved two seconds on and its second attempt is handed out.
 ///
 /// Expected behavior:
 /// - each job holds the key, the number, the node, the tag, the kind, the version, the configuration and the secrets of the attempt that its step wrote, in the space `shop`, with no connection;
 /// - its deadline is its attempt's `timeout_seconds` after the instant at which it was handed out;
-/// - its trace is written as `traceparent` is, version `00` with flags `00`, and the two jobs' traces differ.
+/// - its trace is written as `traceparent` is, version `00` with flags `00`, and the two jobs' traces differ;
+/// - the second attempt's first limit, as the tables keep it, is its deadline, at the second job's deadline.
 #[test]
 fn a_job_holds_its_attempt_as_its_step_wrote_it_with_a_trace_of_its_own() {
     let server = Server::new();
@@ -103,6 +105,18 @@ fn a_job_holds_its_attempt_as_its_step_wrote_it_with_a_trace_of_its_own() {
         assert!(is_trace(&job.trace), "{}", job.trace);
     }
     assert_ne!(first[0].trace, second[0].trace);
+    let until = at.later_by(Duration::from_secs(60));
+    let limits = at_once(server.store.tables().limits(until))
+        .unwrap()
+        .unwrap();
+    let kept: Vec<_> = (limits.passed.iter())
+        .map(|kept| (&kept.key, kept.first))
+        .collect();
+    let deadline = FirstLimit {
+        limit: Limit::Deadline,
+        at: second[0].deadline,
+    };
+    assert_eq!(kept, [(&attempts[1].key, deadline)]);
 }
 
 /// What `take` answers passes the definition `TakeReply` of the worker's schema.

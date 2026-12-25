@@ -109,7 +109,7 @@ where
             return Ok(None);
         };
         let Some((hand_out, after)) =
-            HandOut::new(&known.record, ready.attempt.key.clone(), Some(worker), now)
+            HandOut::new(&known.record, &ready.attempt, Some(worker), now)
         else {
             return Ok(None);
         };

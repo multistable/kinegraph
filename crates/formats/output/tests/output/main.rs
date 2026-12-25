@@ -23,6 +23,7 @@ mod deployment;
 mod described {
     mod leaves;
     mod listing;
+    mod senses;
 }
 /// `doctor`'s checks, against command line §8.
 #[cfg(test)]
