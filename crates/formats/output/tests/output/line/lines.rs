@@ -345,7 +345,7 @@ fn a_problem_is_carried_whole() {
 /// Expected behavior:
 /// - `no_file` is the program's, and answers `caller`;
 /// - `forbidden` is the API's, and answers `server`;
-/// - `run_archived` is unknown, and answers none.
+/// - `run_archived` is a later build's, and answers none.
 #[test]
 fn a_reason_is_read_as_whose_it_is() {
     assert_eq!(
@@ -360,9 +360,9 @@ fn a_reason_is_read_as_whose_it_is() {
         LineReason::named("no_file").answers(),
         Some(Answers::Caller)
     );
-    let unknown = LineReason::named("run_archived");
-    assert_eq!(unknown, LineReason::Unknown("run_archived".to_owned()));
-    assert_eq!(unknown.answers(), None);
+    let later = LineReason::named("run_archived");
+    assert_eq!(later, LineReason::Later("run_archived".to_owned()));
+    assert_eq!(later.answers(), None);
     assert_eq!(Code::from(Reason::Forbidden.class()), Code::Refused);
 }
 

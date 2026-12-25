@@ -111,7 +111,7 @@ impl From<&ProblemRead> for Refused {
     /// Returns the refusal that carries a server's problem whole (command line §5).
     fn from(problem: &ProblemRead) -> Self {
         let reason = problem.reason().map_or_else(
-            || LineReason::Unknown(problem.reason_name().to_owned()),
+            || LineReason::Later(problem.reason_name().to_owned()),
             LineReason::Server,
         );
         Self {
@@ -178,8 +178,8 @@ pub enum LineReason {
     Program(ProgramReason),
     /// One of the API's, which a server's problem named (API §4).
     Server(Reason),
-    /// A name that is no reason of this build's: a server's, of a later release.
-    Unknown(String),
+    /// A name that is no reason of this build's, as it was written: a server's, of a later release.
+    Later(String),
 }
 
 impl LineReason {
@@ -187,7 +187,7 @@ impl LineReason {
     #[must_use]
     pub fn named(name: &str) -> Self {
         ProgramReason::named(name).map_or_else(
-            || Reason::named(name).map_or_else(|| Self::Unknown(name.to_owned()), Self::Server),
+            || Reason::named(name).map_or_else(|| Self::Later(name.to_owned()), Self::Server),
             Self::Program,
         )
     }
@@ -198,7 +198,7 @@ impl LineReason {
         match self {
             Self::Program(reason) => reason.name(),
             Self::Server(reason) => reason.name(),
-            Self::Unknown(name) => name,
+            Self::Later(name) => name,
         }
     }
 
@@ -208,7 +208,7 @@ impl LineReason {
         match self {
             Self::Program(reason) => Some((reason.code(), reason.answers())),
             Self::Server(reason) => Some((Code::from(reason.class()), reason.answers())),
-            Self::Unknown(_) => None,
+            Self::Later(_) => None,
         }
     }
 
@@ -218,7 +218,7 @@ impl LineReason {
         match self {
             Self::Program(reason) => Some(reason.answers()),
             Self::Server(reason) => Some(reason.answers()),
-            Self::Unknown(_) => None,
+            Self::Later(_) => None,
         }
     }
 }
