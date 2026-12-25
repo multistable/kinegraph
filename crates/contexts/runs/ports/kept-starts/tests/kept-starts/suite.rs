@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The suite passes an adapter of both ports that keeps to them, and catches each fault of this port at its clause.
+
+use at_once::at_once;
+use kinegraph_access::Space;
+use kinegraph_kept_starts::{Broken, Clause, suite};
+
+use crate::keeping::{Fault, Keeping};
+
+/// Returns the two spaces that the suite is run over.
+#[cfg(test)]
+fn spaces() -> (Space, Space) {
+    ("shop".parse().unwrap(), "audit".parse().unwrap())
+}
+
+/// An adapter that keeps to the port passes, at once.
+///
+/// Scenario: the suite is run over an empty adapter of both ports that keeps in memory, with no fault.
+///
+/// Expected behavior:
+/// - it passes when it is first asked.
+#[test]
+fn an_adapter_that_keeps_to_the_port_passes() {
+    let (space, other) = spaces();
+
+    assert_eq!(
+        at_once(suite(&Keeping::default(), &space, &other)),
+        Some(Ok(()))
+    );
+}
+
+/// An adapter with a fault breaks the clause that the fault is against, and none before it.
+///
+/// Scenario: the suite is run over an empty adapter for each fault: it reads no start back; reads a start back by its run's id in whichever space keeps it; lists as waiting every start whose run has not ended; lists the starts that wait by their runs' ids; reads a start back after the write that ended its run; or lists, of the starts that wait, those of the first start's space alone.
+///
+/// Expected behavior:
+/// - each breaks, by its answer, the clause named beside it below.
+#[test]
+fn an_adapter_with_a_fault_breaks_its_clause() {
+    let (space, other) = spaces();
+    let faults = [
+        (Fault::NeverWritten, Clause::Written),
+        (Fault::AnySpace, Clause::Absent),
+        (Fault::WhileLive, Clause::Waiting),
+        (Fault::ByRun, Clause::Waiting),
+        (Fault::AfterTheEnd, Clause::Ended),
+        (Fault::FirstSpaceAlone, Clause::Spaces),
+    ];
+
+    for (fault, clause) in faults {
+        assert_eq!(
+            at_once(suite(&Keeping::with(fault), &space, &other)),
+            Some(Err(Broken::Unequal(clause))),
+            "{fault:?}"
+        );
+    }
+}
+
+/// An adapter that does not answer, or cannot read what it keeps, breaks the first clause so.
+///
+/// Scenario: the suite is run over an adapter that answers that it is unavailable at every read of this port, and over one that answers that what it keeps cannot be read at every read of this port.
+///
+/// Expected behavior:
+/// - the first breaks `Written` as unavailable, and the second as unreadable.
+#[test]
+fn an_adapter_that_does_not_answer_or_cannot_read_is_caught() {
+    let (space, other) = spaces();
+    let broken = [Fault::Unavailable, Fault::Unreadable]
+        .map(|fault| at_once(suite(&Keeping::with(fault), &space, &other)));
+
+    assert_eq!(
+        broken,
+        [
+            Some(Err(Broken::Unavailable(Clause::Written))),
+            Some(Err(Broken::Unreadable(Clause::Written)))
+        ]
+    );
+}
