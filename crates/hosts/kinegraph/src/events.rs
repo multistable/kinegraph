@@ -82,14 +82,14 @@ fn said(told: &Receiver<String>, stderr: &mut impl Write) {
     }
 }
 
-/// Writes each event that `taken` gives on `out` until it gives none more, then the one that `ending` holds, unless the system refuses a write first; and tells `say` what went wrong.
+/// Writes each event that `taken` gives on `out` until it gives none more, then waits for the one that `ending` gives, or for its giver to go, and writes it, unless the system refuses a write first; and tells `say` what went wrong.
 fn written(
     taken: &Receiver<Event>,
     ending: &Receiver<Event>,
     mut out: impl Write,
     say: &Sender<String>,
 ) {
-    for event in taken.iter().chain(ending.try_iter()) {
+    for event in taken.iter().chain(ending.recv().ok()) {
         match cli_runtime::print_event(&event, &mut out) {
             Ok(Ok(())) => {}
             Ok(Err(error)) => {
@@ -108,13 +108,13 @@ fn written(
 #[cfg(test)]
 mod tests {
     use std::io::{self, Write};
-    use std::sync::mpsc::{Receiver, Sender, channel};
+    use std::sync::mpsc::{Receiver, Sender, channel, sync_channel};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
     use output::{End, Ended, Event, Heartbeat, Readied, Ready, ServeReady};
 
-    use super::Teller;
+    use super::{Teller, written};
 
     /// Returns a server's `ready`.
     fn ready() -> Event {
@@ -298,6 +298,35 @@ mod tests {
 
         assert_eq!(names(&bytes), ["ready", "end"]);
         assert_eq!(stderr, b"");
+    }
+
+    /// `end` is written though the events close before it is handed over, since the writer then waits for it.
+    ///
+    /// Scenario: the writer is started on a stream that takes every write; what hands it events goes first, and `end` is handed over 50 milliseconds after.
+    ///
+    /// Expected behavior:
+    /// - the writer ends within 5 seconds;
+    /// - the stream holds `end`, and nothing else;
+    /// - nothing is said.
+    #[test]
+    fn end_is_written_though_the_events_close_before_it_is_handed_over() {
+        let (bytes, (wrote, _written)) = (Arc::new(Mutex::new(Vec::new())), channel());
+        let (kept, (say, said)) = (Arc::clone(&bytes), channel());
+
+        bounded(move || {
+            let ((events, taken), (last, ending)) = (sync_channel(0), sync_channel(1));
+            let writer = std::thread::spawn(move || {
+                written(&taken, &ending, Kept { bytes: kept, wrote }, &say);
+            });
+            drop(events);
+            let (_pacer, pace) = channel::<()>();
+            let _paced = pace.recv_timeout(Duration::from_millis(50));
+            let _handed = last.send(end());
+            writer.join().unwrap();
+        });
+
+        assert_eq!(names(&bytes), ["end"]);
+        assert_eq!(said.try_iter().count(), 0);
     }
 
     /// While a full stream holds the writer, no heartbeat waits for it, none waits behind another, and `end` holds the exit no longer than `ENDING`.
