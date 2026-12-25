@@ -10,7 +10,7 @@ use serde_json::{Number, Value};
 
 use crate::parsing::FILE;
 
-/// The largest magnitude to which every whole number is a double: 2^53.
+/// The largest magnitude to which every whole number is a double: 2^53. It is the property's own, not `number::EXACT_UP_TO`, since an oracle is not the code that it judges.
 const EXACT_UP_TO: f64 = 9_007_199_254_740_992.0;
 
 /// Returns `number` as the double nearest to it, as a whole number where that double has no fraction and a magnitude of at most 2^53.
