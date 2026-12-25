@@ -77,7 +77,7 @@ fn head_names_no_call() {
 
 /// Every request but those of the open routes is judged, and one that names no call is `unknown_route`, as a problem, which a caller that sent a body reads; an address under `/v1/reasons/` that names no reason names no call either.
 ///
-/// Scenario: a running server in development mode is sent `GET` on paths that no route has, then `POST` with a body of 2,097,152 bytes, the most that a call takes, on such a path and on `/v1/describe`.
+/// Scenario: a running server in development mode is sent `GET` on paths that no route has, then `POST` with a body of 2,097,152 bytes, the most that every call but `deploy` takes, on such a path and on `/v1/describe`.
 ///
 /// Expected behavior:
 /// - each call on no route, `/v1/reasons/nothing` among them, and the `POST` on an open route, is answered 404 `unknown_route`.
