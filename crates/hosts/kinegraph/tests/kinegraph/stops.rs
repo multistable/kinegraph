@@ -7,10 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use crate::running::{PATIENCE, Running, call, opened, within};
-
-/// The last event of a server that a signal stopped: it ended well, and nothing follows.
-const END: &str = r#"{"event":"end","ok":true,"next_actions":[]}"#;
+use crate::running::{END, PATIENCE, Running, call, opened, within};
 
 /// A server says that it is there after 15 seconds in which it wrote nothing else.
 ///

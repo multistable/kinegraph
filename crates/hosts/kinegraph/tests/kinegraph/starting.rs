@@ -18,15 +18,12 @@ use settings::Store;
 
 use crate::lines::{parts, said};
 use crate::migrating::{version, written};
-use crate::running::{PATIENCE, Running, sent};
+use crate::running::{DEVELOPMENT, PATIENCE, Running, sent};
 use crate::settings::{LISTED, PRODUCTION};
 use crate::shared::folder;
 
 /// A server in production that keeps a SQLite store in `production.db` and lists the tests' credential, [`LISTED`], as an admin in every space.
 const EVERY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/every.toml");
-
-/// The words of a start on a port of `127.0.0.1` that the system chooses, in development.
-const DEVELOPMENT: [&str; 2] = ["--listen", "127.0.0.1:0"];
 
 /// The words of a start on a port of `127.0.0.1` that the system chooses, in production, on [`PRODUCTION`].
 const IN_PRODUCTION: [&str; 4] = ["--config", PRODUCTION, "--listen", "127.0.0.1:0"];
