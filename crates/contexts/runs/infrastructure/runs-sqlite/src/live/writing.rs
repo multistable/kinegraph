@@ -95,7 +95,7 @@ pub(super) fn stepped(
 
 /// Records `settled` of the attempt `key` of `run` in `space` as the run's next occurrence, at `now`, and ends the attempt, or answers why it is not recorded, in the port's order; [`NotRead`] as [`stepped`] says.
 ///
-/// The attempt's marks; the run's digest and ended mark; the run's next number; the occurrence's `INSERT`; the attempt's end; and the commit.
+/// The attempt's marks; the run's digest and ended mark; its progress, for the run's next number; the occurrence's `INSERT`; the progress, with that number as the last given; the attempt's end; and the commit.
 pub(super) fn settled(
     connection: &mut Connection,
     space: &Space,
@@ -138,7 +138,7 @@ pub(super) fn settled(
 
 /// Records that the timer `key` of `run` in `space` fired, as the run's next occurrence, at `now`, and removes the timer, or answers why it is not recorded; [`NotRead`] as [`stepped`] says.
 ///
-/// The run's digest and ended mark; the timer's removal; the run's next number; the occurrence's `INSERT`; and the commit.
+/// The run's digest and ended mark; the timer's removal; its progress, for the run's next number; the occurrence's `INSERT`; the progress, with that number as the last given; and the commit.
 pub(super) fn fired(
     connection: &mut Connection,
     space: &Space,
@@ -389,10 +389,10 @@ pub(super) fn progress(
         return Ok((0, NonZeroU64::MIN));
     };
     let taken = u64::try_from(taken).map_err(|_| NotRead::Unreadable)?;
-    let given = (u64::try_from(given).ok())
-        .and_then(NonZeroU64::new)
-        .filter(|given| taken <= given.get())
-        .ok_or(NotRead::Unreadable)?;
+    let given = store::counted(given)?;
+    if taken > given.get() {
+        return Err(NotRead::Unreadable);
+    }
     Ok((taken, given))
 }
 

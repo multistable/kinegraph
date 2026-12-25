@@ -27,10 +27,6 @@ runs.workspace = true
 serde_json = { workspace = true, features = ["unbounded_depth"] }
 sqlite.workspace = true
 
-# `at-once` runs the ports' suites and the adapter's calls in its tests, with no runtime;
-# `machine` and `runner` walk a run of the runners' fixture by the machine's own steps, as a
-# runner makes them, for the writes of the local runner's own port that the tests keep.
+# `at-once` runs the ports' suites and the adapter's calls in its tests, with no runtime.
 [dev-dependencies]
 at-once.workspace = true
-machine.workspace = true
-runner.workspace = true

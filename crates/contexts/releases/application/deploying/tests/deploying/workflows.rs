@@ -7,7 +7,7 @@ use kinegraph_deploying::{NotListed, workflows};
 use releases::{Workflow, WorkflowsBody, WorkflowsReply};
 
 use crate::keeping::{Fault, Keeping};
-use crate::{deploy, document, kept, shop};
+use crate::{document, kept, shop};
 
 /// Returns the body of `workflows` with `limit` and `after`.
 fn body(limit: Option<u8>, after: Option<&str>) -> WorkflowsBody {
@@ -33,7 +33,7 @@ fn deployed(names: &[&str]) -> Keeping {
     let revisions: Vec<_> = (names.iter())
         .map(|name| kept(name, &document(name, &1.into()).to_string(), &[]))
         .collect();
-    deploy(&adapter, &shop(), &revisions);
+    adapter.deploy(&shop(), &revisions);
     adapter
 }
 

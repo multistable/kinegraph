@@ -78,7 +78,7 @@ impl Waiters {
         }
     }
 
-    /// Returns what the waiters hold. A caller that panicked while it held it left nothing half written, since each change is one step of the map, so what it left is read as it stands.
+    /// Returns what the waiters hold. A caller that panicked while it held it left nothing half written, since each change is one call of the map, so what it left is read as it stands.
     fn held(&self) -> MutexGuard<'_, Held> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }

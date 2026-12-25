@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An adapter of the port that keeps the deployments of each space in memory, and can be told to keep them with one fault. It stands once, here, and the tests of the port's callers include it by its path, naming the port's crate `kinegraph_kept_deployments`, and access's, deployments', graphs' and releases' `kinegraph_access`, `kinegraph_deployments`, `kinegraph_graphs` and `kinegraph_releases`.
+//! An adapter of the port that keeps the deployments of each space in memory, and can be told to keep them with one fault; [`Keeping::deploy`] keeps a deployment over a space's last, as the tests of the port's callers arrange what is live. It stands once, here, and the tests of the port's callers include it by its path, naming the port's crate `kinegraph_kept_deployments`, and access's, deployments', graphs' and releases' `kinegraph_access`, `kinegraph_deployments`, `kinegraph_graphs` and `kinegraph_releases`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::{Future, ready};
@@ -102,6 +102,22 @@ impl Keeping {
             fault: Some(fault),
             ..Self::default()
         }
+    }
+
+    /// Keeps in `space` a deployment over the space's last that makes `revisions` live, as they are and unchecked.
+    ///
+    /// # Panics
+    ///
+    /// Where the adapter does not answer at once, or does not keep it, as one with a fault may not: a test that arranges what is live fails there.
+    pub(crate) fn deploy(&self, space: &Space, revisions: &[Kept]) {
+        let after = at_once::at_once(self.live(space)).unwrap().unwrap().last;
+        let deployment = Deployment {
+            after,
+            live: revisions.to_vec(),
+        };
+        at_once::at_once(self.keep(space, &deployment))
+            .unwrap()
+            .unwrap();
     }
 
     /// Returns whether it keeps with `fault`.
