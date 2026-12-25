@@ -6,8 +6,7 @@ use std::time::Duration;
 
 use at_once::at_once;
 use kept_live_runs::{KeptLiveRuns, NotSettled};
-use kinegraph_runner::Unavailable;
-use kinegraph_runner_local::LocalRunner;
+use kinegraph_runner_local::{LocalRunner, NotAnswered};
 use runs::{
     Beat, BeatReply, BeatVerdict, Command, Instant, Job, JobKey, Occurrence, RunId, Settle,
 };
@@ -77,12 +76,12 @@ pub(crate) fn settle_of(job: &Job, settlement: Settlement) -> Settle {
     }
 }
 
-/// Returns what `runner` answers a `beat` in `shop` of the attempt `attempt` of the job `key`, its verdict where it gives one.
+/// Returns what `runner` answers a `beat` in `shop` of the attempt `attempt` of the job `key`: its verdict, or why it gives none.
 pub(crate) async fn beat(
     runner: &LocalRunner,
     key: &JobKey,
     attempt: NonZeroU32,
-) -> Option<BeatVerdict> {
+) -> Result<BeatVerdict, NotAnswered> {
     let body: Beat = serde_json::from_value(json!({
         "protocol": 1,
         "key": key,
@@ -90,7 +89,7 @@ pub(crate) async fn beat(
     }))
     .unwrap();
     let reply = runner.beat(&shop(), &body).await;
-    reply.ok().map(|BeatReply { verdict }| verdict)
+    reply.map(|BeatReply { verdict }| verdict)
 }
 
 /// A `settle` at the instant of its attempt's limit is answered `ended`, whether what was settled passes or not, and the failure that the engine made at that limit is the one recorded.
@@ -132,7 +131,7 @@ fn a_settlement_at_the_instant_of_its_attempt_s_limit_is_ended_and_the_engine_s_
     }
 }
 
-/// While the failure that the engine makes of an attempt at its limit is not recorded, a `beat`, a `settle` and a `take` are answered that the runner is unavailable, and nothing of the worker's is recorded; the task reads the limits again at most a minute later, and then records the failure.
+/// While the failure that the engine makes of an attempt at its limit is not recorded, a `beat`, a `settle` and a `take` are answered unavailable, and nothing of the worker's is recorded; the task reads the limits again at most a minute later, and then records the failure.
 ///
 /// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once; 90 seconds on, as its 90 seconds with no beat come, the store does not serve the record of the failure that the engine makes of it, and the worker beats it, settles it with the refund's result and takes; then the clock is moved a minute on and the worker beats it again.
 ///
@@ -150,19 +149,22 @@ fn a_worker_s_calls_are_unavailable_while_the_failure_of_a_limit_is_not_recorded
         let run = server.start(&runner, &case("thin_big")).await;
         let job = handed(&runner).await.remove(0);
         server.move_to(after(at, 90));
-        assert_eq!(beat(&runner, &job.key, job.attempt).await, None);
+        assert_eq!(
+            beat(&runner, &job.key, job.attempt).await,
+            Err(NotAnswered::Unavailable)
+        );
         let result = Settlement::Result(json!({"refund_id": "r-1"}));
         let answer = runner.settle(&shop(), &settle_of(&job, result)).await;
-        assert_eq!(answer, Err(Unavailable));
+        assert_eq!(answer, Err(NotAnswered::Unavailable));
         let reply = runner.take(&shop(), &take(None)).await;
-        assert_eq!(reply, Err(Unavailable));
+        assert_eq!(reply, Err(NotAnswered::Unavailable));
         let settled = (server.store.written().into_iter())
             .filter(|written| written.method == Method::RecordSettled && written.run == run);
         assert_eq!(settled.count(), 0);
         server.move_to(after(at, 150));
         assert_eq!(
             beat(&runner, &job.key, job.attempt).await,
-            Some(BeatVerdict::Stop)
+            Ok(BeatVerdict::Stop)
         );
         let lost = vec![("attempt.lost".to_owned(), after(at, 150))];
         assert_eq!(made(&server, &run), lost);
@@ -223,7 +225,7 @@ fn the_task_wakes_of_itself_at_each_limit_and_not_before() {
                 server.move_to(after(at, beaten));
                 assert_eq!(
                     beat(&runner, &jobs[0].key, jobs[0].attempt).await,
-                    Some(BeatVerdict::GoOn)
+                    Ok(BeatVerdict::GoOn)
                 );
                 assert_eq!(runner.idle().await, Ok(Some(after(at, 90))));
                 server.move_to(after(at, 90));

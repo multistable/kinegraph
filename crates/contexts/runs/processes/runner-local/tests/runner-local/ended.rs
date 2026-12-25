@@ -141,7 +141,7 @@ fn a_server_that_starts_settles_each_attempt_whose_limit_came_while_none_ran() {
         first.move_to(after(at, 60));
         let job = &beaten[0];
         assert_eq!(crate::jobs::run_of(job), &timed_out);
-        assert!(beat(&runner, &job.key, job.attempt).await.is_some());
+        assert!(beat(&runner, &job.key, job.attempt).await.is_ok());
         let no_worker = first.start(&runner, &case("thin_big")).await;
         let _ = runner.idle().await.unwrap();
         [lost, timed_out, no_worker]

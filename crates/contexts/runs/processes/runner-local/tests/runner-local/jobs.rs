@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use at_once::at_once;
 use kept_live_runs::{FirstLimit, KeptLiveRuns, Limit, NotHandedOut, NotRead};
-use kinegraph_runner::Unavailable;
+use kinegraph_runner_local::NotAnswered;
 use runs::{Command, Job, RunId, Work};
 use serde_json::{Value, json};
 use validator::Validator;
@@ -161,21 +161,23 @@ fn what_take_answers_passes_the_worker_schema() {
     }
 }
 
-/// A `take` of which no attempt is handed out because the store did not serve its read of the attempts that may be handed out, a hand-out, or the read of a run's record that a hand-out makes, is answered that the runner is unavailable; one that was handed some is given them.
+/// A `take` of which no attempt is handed out because the store did not serve its read of the attempts that may be handed out, a hand-out, or the read of a run's record that a hand-out makes, is answered unavailable; one that was handed some is given them. One of which none is handed out because the store cannot read back what it holds of the attempts that may be handed out is answered unreadable.
 ///
-/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt, and a worker takes while the store does not serve that read; then takes again. The same, the store not serving the attempt's hand-out. The same, the store refusing the first hand-out as made from another record, so that the task reads the record again at the next, and not serving that read; the worker takes three times. Then two such runs, the second started a second after the first, so that the first's attempt is ready first, the store not serving the first hand-out; a worker takes, with no wait.
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped to its open attempt, and a worker takes while the store does not serve that read; then takes again. The same, the store not serving the attempt's hand-out. The same, the store refusing the first hand-out as made from another record, so that the task reads the record again at the next, and not serving that read; the worker takes three times. The same, the store unable to read back what it holds of the attempts at that read. Then two such runs, the second started a second after the first, so that the first's attempt is ready first, the store not serving the first hand-out; a worker takes, with no wait.
 ///
 /// Expected behavior:
 /// - the first `take` is answered unavailable, and the second is handed the attempt, both where the read and where the hand-out is not served;
 /// - where the record's read is not served, the first `take` is handed nothing, the second is answered unavailable, and the third is handed the attempt;
+/// - where the store cannot read back the attempts, the first `take` is answered unreadable, and the second is handed the attempt;
 /// - of the two runs, the worker is handed the second run's attempt alone.
 #[test]
 fn a_take_that_the_store_does_not_serve_is_unavailable() {
     let plants = [
-        (Method::ReadyAttempts, Plant::Unread(NotRead::Unavailable)),
-        (Method::HandOut, Plant::HandedOut(NotHandedOut::Unavailable)),
+        (Method::ReadyAttempts, Plant::Unread(NotRead::Unavailable), NotAnswered::Unavailable),
+        (Method::HandOut, Plant::HandedOut(NotHandedOut::Unavailable), NotAnswered::Unavailable),
+        (Method::ReadyAttempts, Plant::Unread(NotRead::Unreadable), NotAnswered::Unreadable),
     ];
-    for (method, plant) in plants {
+    for (method, plant, refused) in plants {
         let server = Server::new();
         server.store.plant(method, 1, plant);
         on_one_thread(async {
@@ -183,7 +185,7 @@ fn a_take_that_the_store_does_not_serve_is_unavailable() {
             let _ = server.start(&runner, &case("thin_big")).await;
             let _ = runner.idle().await.unwrap();
             let first = runner.take(&shop(), &take(None)).await;
-            assert_eq!(first, Err(Unavailable), "{method:?}");
+            assert_eq!(first, Err(refused), "{method:?}");
             assert_eq!(handed(&runner).await.len(), 1, "{method:?}");
         });
     }
@@ -216,7 +218,7 @@ fn record_unserved() {
         server.store.plant(Method::Parts, next, plant);
         let _ = runner.idle().await.unwrap();
         let second = runner.take(&shop(), &take(None)).await;
-        assert_eq!(second, Err(Unavailable));
+        assert_eq!(second, Err(NotAnswered::Unavailable));
         assert_eq!(handed(&runner).await.len(), 1);
     });
 }

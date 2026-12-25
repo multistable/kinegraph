@@ -12,7 +12,7 @@ use runs::record::Worker;
 use runs::{Attempt, Instant, Job, MaxJobs, RunId, TakeReply, WaitSeconds, Work};
 use tokio::task::yield_now;
 
-use crate::handle::Taking;
+use crate::handle::{NotAnswered, Taking};
 use crate::held::HeldTake;
 use crate::refused::{Befell, Case};
 use crate::stepping::Known;
@@ -24,15 +24,15 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Answers a worker's `take` at `now`, as [`LocalRunner::take`](crate::LocalRunner::take) says, where its worker still waits: `until` is the end of its wait, none where the task has not read it before, and it is then `wait_seconds` from `now`. Where no attempt is handed it and its wait is not up, it is held; where none is handed it because the store did not serve a hand-out, or the limits are owed, it is answered that the runner is unavailable.
+    /// Answers a worker's `take` at `now`, as [`LocalRunner::take`](crate::LocalRunner::take) says, where its worker still waits: `until` is the end of its wait, none where the task has not read it before, and it is then `wait_seconds` from `now`. Where no attempt is handed it and its wait is not up, it is held; where none is handed it because the store did not serve the read of the ready attempts or a hand-out, or cannot read back what it holds of the ready attempts, or the limits are owed, it is not answered, as [`LocalRunner::take`](crate::LocalRunner::take) says.
     ///
     /// The store is asked for the ready attempts of the runs of the space that are not set aside. Where a hand-out sets a run aside and fewer jobs are handed out than were asked for, while the store gave as many attempts as it was asked for, the store is asked again for the rest, leaving that run out too. Each such ask follows one that set at least one more run aside, and the runs of a space are finite, so the asking ends.
     pub(crate) async fn take(&mut self, taking: Taking, until: Option<Instant>, now: Instant) {
         if taking.reply.is_closed() {
             return;
         }
-        if self.limits_owed {
-            let _ = taking.reply.send(Err(Unavailable));
+        if let Some(owed) = self.limits_owed {
+            let _ = taking.reply.send(Err(owed));
             return;
         }
         let until = until.unwrap_or_else(|| now.later_by(wait(&taking)));
@@ -41,7 +41,7 @@ where
             name: body.name.clone(),
             build: body.build.clone(),
         };
-        let (mut jobs, mut unserved, mut next) = (Vec::new(), false, None);
+        let (mut jobs, mut unanswered, mut next) = (Vec::new(), None, None);
         while let Some(at_most) = MaxJobs::new(body.max_jobs.jobs().saturating_sub(count(&jobs))) {
             let leaving_out = self.set_aside_in(&taking.space);
             let ready = (self.store)
@@ -54,7 +54,7 @@ where
                         "the attempts that may be handed out in the space {} are not read ({not_read:?})",
                         taking.space.as_str()
                     );
-                    unserved = true;
+                    unanswered = Some(NotAnswered::unread(not_read));
                     break;
                 }
             };
@@ -64,15 +64,15 @@ where
                 match self.hand_out(&taking.space, attempt, &worker, now).await {
                     Ok(Some(job)) => jobs.push(job),
                     Ok(None) => {}
-                    Err(Unavailable) => unserved = true,
+                    Err(Unavailable) => unanswered = Some(NotAnswered::Unavailable),
                 }
             }
             if !(full && self.aside.len() > set_aside) {
                 break;
             }
         }
-        if jobs.is_empty() && unserved {
-            let _ = taking.reply.send(Err(Unavailable));
+        if let (true, Some(refusal)) = (jobs.is_empty(), unanswered) {
+            let _ = taking.reply.send(Err(refusal));
         } else if jobs.is_empty() && now < until {
             self.held.push(HeldTake {
                 taking,

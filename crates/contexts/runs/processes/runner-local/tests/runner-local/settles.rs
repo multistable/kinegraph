@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a worker's `settle` is answered (local §4, worker §3): `accepted` once the settlement is recorded; `violated`, with its violation, once a settlement that does not pass is recorded as the failure that the engine makes of it; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `ended` where the attempt has ended, whatever was settled; and unavailable where the store did not serve the call.
+//! What a worker's `settle` is answered (local §4, worker §3): `accepted` once the settlement is recorded; `violated`, with its violation, once a settlement that does not pass is recorded as the failure that the engine makes of it; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `ended` where the attempt has ended, whatever was settled; unavailable where the store or the deployments did not serve the call; and unreadable where the store cannot read back what it holds of the attempt or of the run, or the run's revision is kept nowhere.
 
 use std::sync::Arc;
 
 use graphs::ErrorType;
 use kept_live_runs::{NotRead, NotSettled};
-use kinegraph_runner::Unavailable;
+use kinegraph_runner_local::NotAnswered;
 use log::Level;
 use runs::{
     Command, Error, Failure, Found, Job, JobKey, Pointer, RunId, Settle, SettleReply, Settlement,
@@ -73,7 +73,7 @@ fn a_settle_is_answered_by_what_the_store_holds_of_its_attempt() {
     });
 }
 
-/// A `settle` whose read of the attempt, or whose record, the store does not serve is answered that the runner is unavailable, and the worker may settle again.
+/// A `settle` whose read of the attempt, or whose record, the store does not serve is answered unavailable, and the worker may settle again.
 ///
 /// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker settles it while the store does not serve the read of the attempt, then while it does not serve the record of the settlement, and then once more.
 ///
@@ -95,8 +95,9 @@ fn a_settle_that_the_store_does_not_serve_is_unavailable() {
         let _ = server.start(&runner, &case("thin_big")).await;
         let jobs = handed(&runner).await;
         let body = settle_of(&jobs[0].key, 1);
-        assert_eq!(runner.settle(&shop(), &body).await, Err(Unavailable));
-        assert_eq!(runner.settle(&shop(), &body).await, Err(Unavailable));
+        let unavailable = Err(NotAnswered::Unavailable);
+        assert_eq!(runner.settle(&shop(), &body).await, unavailable);
+        assert_eq!(runner.settle(&shop(), &body).await, unavailable);
         assert_eq!(
             runner.settle(&shop(), &body).await,
             Ok(SettleReply::Accepted)
@@ -217,7 +218,7 @@ fn held(first: &Server) -> (RunId, Job) {
     })
 }
 
-/// A `settle` whose run's revision's graph the deployments do not serve is answered that the runner is unavailable, records nothing and says nothing at `error`, and a server that is served them answers the same `settle` `accepted`.
+/// A `settle` whose run's revision's graph the deployments do not serve is answered unavailable, records nothing and says nothing at `error`, and a server that is served them answers the same `settle` `accepted`.
 ///
 /// Scenario: a run of the thin workflow with an order of more than 100 cents is started and its attempt handed out; a second server starts over the store, which does not serve its list of live runs, and is not served the deployments; the worker settles the attempt with the refund's result there; then a third server starts over the store, served them, and the worker settles it again.
 ///
@@ -236,7 +237,7 @@ fn a_settle_whose_graph_is_not_served_is_unavailable() {
         let (runner, _task) = second.going();
         runner.settle(&shop(), &body).await
     });
-    assert_eq!(answer, Err(Unavailable));
+    assert_eq!(answer, Err(NotAnswered::Unavailable));
     assert_eq!(first.store.written().len(), kept);
     let errors = (said_with(&run.0).into_iter()).filter(|(level, _)| *level == Level::Error);
     assert_eq!(errors.count(), 0);
@@ -248,12 +249,12 @@ fn a_settle_whose_graph_is_not_served_is_unavailable() {
     assert_eq!(answer, Ok(SettleReply::Accepted));
 }
 
-/// A `settle` whose run's revision is kept nowhere is answered that the runner is unavailable, records nothing, and sets the run aside, said once at `error` (local §7).
+/// A `settle` whose run's revision is kept nowhere is answered unreadable, records nothing, and sets the run aside, said once at `error` (local §7).
 ///
 /// Scenario: a run of the thin workflow with an order of more than 100 cents is started and its attempt handed out; a second server starts over the store, which does not serve its list of live runs, with no revision kept; the worker settles the attempt with the refund's result there.
 ///
 /// Expected behavior:
-/// - the second server answers unavailable and keeps no write;
+/// - the second server answers unreadable and keeps no write;
 /// - it says one line of the run at `error`, that it is set aside as no revision is kept under its revision's digest.
 #[test]
 fn a_settle_whose_revision_is_not_kept_sets_its_run_aside() {
@@ -267,7 +268,7 @@ fn a_settle_whose_revision_is_not_kept_sets_its_run_aside() {
         let body = settle_of(&job.key, job.attempt.get());
         runner.settle(&shop(), &body).await
     });
-    assert_eq!(answer, Err(Unavailable));
+    assert_eq!(answer, Err(NotAnswered::Unreadable));
     assert_eq!(first.store.written().len(), kept);
     let said: Vec<String> = (said_with(&run.0).into_iter())
         .filter(|(level, _)| *level == Level::Error)
@@ -284,4 +285,45 @@ fn a_settle_whose_revision_is_not_kept_sets_its_run_aside() {
         "{}",
         said[0]
     );
+}
+
+/// A `settle` whose attempt the store cannot read back is answered unreadable, and so is one whose run's record it cannot read back as the `settle` reads it, which sets the run aside: what the store holds is a fault of the server's own (local §7).
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker settles it while the store cannot read back what it holds of the attempt, and then once more. Then such a run is started and its attempt handed out, and a second server starts over the store, which does not serve its list of live runs; the worker settles the attempt there while the store cannot read back the run's record, and then once more.
+///
+/// Expected behavior:
+/// - of the first run, the first `settle` is answered unreadable, and the second `accepted`;
+/// - of the second, both are answered unreadable, the second as the run is set aside, and the second server keeps no write.
+#[test]
+fn a_settle_whose_attempt_or_record_the_store_cannot_read_back_is_unreadable() {
+    let server = Server::new();
+    let unreadable = Plant::Unread(NotRead::Unreadable);
+    server.store.plant(Method::Attempt, 1, unreadable);
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let _ = server.start(&runner, &case("thin_big")).await;
+        let jobs = handed(&runner).await;
+        let body = settle_of(&jobs[0].key, 1);
+        let answer = runner.settle(&shop(), &body).await;
+        assert_eq!(answer, Err(NotAnswered::Unreadable));
+        let answer = runner.settle(&shop(), &body).await;
+        assert_eq!(answer, Ok(SettleReply::Accepted));
+    });
+
+    let first = Server::new();
+    let (_, job) = held(&first);
+    let kept = first.store.written().len();
+    let second = unlisted(&first, Keeping::default());
+    let next = second.store.calls(Method::Parts) + 1;
+    let plant = Plant::PartsUnread(kept_runs::NotRead::Unreadable);
+    second.store.plant(Method::Parts, next, plant);
+    let answers = on_one_thread(async {
+        let (runner, _task) = second.going();
+        let body = settle_of(&job.key, job.attempt.get());
+        let once = runner.settle(&shop(), &body).await;
+        (once, runner.settle(&shop(), &body).await)
+    });
+    let unreadable = || Err(NotAnswered::Unreadable);
+    assert_eq!(answers, (unreadable(), unreadable()));
+    assert_eq!(first.store.written().len(), kept);
 }

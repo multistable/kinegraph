@@ -8,7 +8,7 @@ use kept_deployments::KeptDeployments;
 use kept_live_runs::{KeptLiveRuns, NotBeaten, NotFired, NotSettled, Recorded};
 use kept_runs::KeptRuns;
 use machine::attempt_key;
-use runner::{Clock, Unavailable};
+use runner::Clock;
 use runs::{
     AttemptKey, BeatReply, BeatVerdict, Instant, Made, Occurrence, SettleReply, Settled,
     Settlement, Violation,
@@ -18,7 +18,7 @@ use sha2::{Digest as _, Sha256};
 use tokio::task::yield_now;
 
 use crate::TRIED_AGAIN;
-use crate::handle::{Beating, Settling};
+use crate::handle::{Beating, NotAnswered, Settling};
 use crate::jobs::hex;
 use crate::refused::{Befell, Case, unchecked};
 use crate::stepping::Known;
@@ -38,16 +38,16 @@ where
         let _ = reply.send(answer);
     }
 
-    /// Records `settlement`, a worker's, of the attempt `key` of `space` at `now`, as the machine judges it, and returns the verdict: the attempt is read, and answered unavailable where its run is set aside, with nothing recorded, since no limit of such a run is settled; it is found handed out and not ended, the settlement is judged against its run's revision's checked graph, and what that gives is recorded in one transaction.
+    /// Records `settlement`, a worker's, of the attempt `key` of `space` at `now`, as the machine judges it, and returns the verdict, in the steps that [`LocalRunner::settle`](crate::LocalRunner::settle) says: the attempt is read, and not answered where its run is set aside, with nothing recorded, since no limit of such a run is settled; it is found handed out and not ended, the settlement is judged against its run's revision's checked graph, and what that gives is recorded in one transaction.
     async fn settled(
         &mut self,
         space: &Space,
         key: AttemptKey,
         settlement: Settlement,
         now: Instant,
-    ) -> Result<SettleReply, Unavailable> {
-        if self.limits_owed {
-            return Err(Unavailable);
+    ) -> Result<SettleReply, NotAnswered> {
+        if let Some(owed) = self.limits_owed {
+            return Err(owed);
         }
         let kept = match self.store.attempt(space, &key).await {
             Ok(Some(kept)) => kept,
@@ -57,12 +57,12 @@ where
                     "the store does not read back an attempt of the space {} ({not_read:?}): its settlement is not recorded",
                     space.as_str()
                 );
-                return Err(Unavailable);
+                return Err(NotAnswered::unread(not_read));
             }
         };
         let run = (space.clone(), kept.run);
         if self.aside.contains(&run) {
-            return Err(Unavailable);
+            return Err(NotAnswered::Unreadable);
         }
         if kept.handed_out_at.is_none() {
             return Ok(SettleReply::Unknown);
@@ -70,9 +70,9 @@ where
         let (false, Some(attempt)) = (kept.ended, kept.attempt) else {
             return Ok(SettleReply::Ended);
         };
-        let Some(known) = self.known(&run).await? else {
+        let Some(known) = (self.known(&run).await).map_err(|_| NotAnswered::Unavailable)? else {
             return if self.aside.contains(&run) {
-                Err(Unavailable)
+                Err(NotAnswered::Unreadable)
             } else {
                 Ok(SettleReply::Ended)
             };
@@ -84,16 +84,17 @@ where
         let graph = match graph {
             Ok(graph) => graph,
             Err(not_checked) => {
-                let befell = unchecked(revision, not_checked);
-                self.befall(&run, befell);
-                return Err(Unavailable);
+                self.befall(&run, unchecked(revision, not_checked));
+                return Err(self.unanswered(&run));
             }
         };
         self.runs.put(run.clone(), known);
         let settled = machine::settled(&graph, &attempt, settlement);
         let reply = match &settled {
             Settled::Given(_) => SettleReply::Accepted,
-            Settled::Made(made) => SettleReply::Violated(violation_of(made).ok_or(Unavailable)?),
+            Settled::Made(made) => {
+                SettleReply::Violated(violation_of(made).ok_or(NotAnswered::Unreadable)?)
+            }
         };
         match (self.store)
             .record_settled(space, &run.1, &key, &settled, now)
@@ -109,19 +110,28 @@ where
             }
             Err(NotSettled::Unknown) => Ok(SettleReply::Unknown),
             Err(NotSettled::Ended) => Ok(SettleReply::Ended),
-            Err(NotSettled::Unavailable) => Err(Unavailable),
+            Err(NotSettled::Unavailable) => Err(NotAnswered::Unavailable),
             Err(NotSettled::Unreadable) => {
                 self.befall(&run, Befell::Aside(Case::Unreadable));
-                Err(Unavailable)
+                Err(NotAnswered::Unreadable)
             }
+        }
+    }
+
+    /// Returns how a call of `run` is answered that stops where the store or the deployments did not serve it, or where it set the run aside: unreadable where the run is set aside, and else unavailable.
+    fn unanswered(&self, run: &RunOf) -> NotAnswered {
+        if self.aside.contains(run) {
+            NotAnswered::Unreadable
+        } else {
+            NotAnswered::Unavailable
         }
     }
 
     /// Answers a worker's `beat`, as [`LocalRunner::beat`](crate::LocalRunner::beat) says, at `now`: the store writes the beat, and the limits that came by `now` are settled already. A beat whose attempt the store cannot read back is said at `error` at each such beat, naming the space, the SHA-256 of the attempt's key and the case, and sets no run aside, since the store names none.
     pub(crate) async fn beat(&mut self, beating: Beating, now: Instant) {
         let Beating { space, body, reply } = beating;
-        let answer = if self.limits_owed {
-            Err(Unavailable)
+        let answer = if let Some(owed) = self.limits_owed {
+            Err(owed)
         } else {
             let key = attempt_key(&body.key, body.attempt);
             match self.store.beat(&space, &key, now).await {
@@ -133,7 +143,7 @@ where
                         "the store did not serve a beat of an attempt of the space {}: nothing of it is written",
                         space.as_str()
                     );
-                    Err(Unavailable)
+                    Err(NotAnswered::Unavailable)
                 }
                 Err(NotBeaten::Unreadable) => {
                     log::error!(
@@ -141,7 +151,7 @@ where
                         hashed(&key),
                         space.as_str()
                     );
-                    Err(Unavailable)
+                    Err(NotAnswered::Unreadable)
                 }
             }
         };
