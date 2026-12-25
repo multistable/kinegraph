@@ -2,6 +2,7 @@
 //! The built program, run as its caller runs it.
 
 extern crate deployments as kinegraph_deployments;
+extern crate sdk as kinegraph_sdk;
 
 #[cfg(test)]
 mod bounds;
@@ -9,6 +10,8 @@ mod bounds;
 mod describing;
 #[cfg(test)]
 mod going_on;
+#[cfg(test)]
+mod in_space;
 #[cfg(test)]
 #[path = "../../../../contexts/releases/domain/deployments/tests/deployments/kept_texts.rs"]
 #[expect(
@@ -25,6 +28,8 @@ mod routes;
 #[cfg(test)]
 mod running;
 #[cfg(test)]
+mod serving;
+#[cfg(test)]
 mod settings;
 #[cfg(test)]
 #[path = "../../../../utils/sqlite/tests/sqlite/files.rs"]
@@ -33,6 +38,13 @@ mod settings;
     reason = "the file is shared; the program's tests give no busy time, and take its folders alone"
 )]
 mod shared;
+#[cfg(test)]
+#[path = "../../../../sdk/sdk/tests/sdk/shop.rs"]
+#[expect(
+    dead_code,
+    reason = "the file is shared; the program's tests carry its kind, `refund`, alone"
+)]
+mod shop;
 #[cfg(test)]
 mod starting;
 #[cfg(test)]

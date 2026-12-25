@@ -42,6 +42,15 @@ impl Answer {
         reason.unwrap_or_default().to_owned()
     }
 
+    /// Returns the body read as JSON.
+    ///
+    /// # Panics
+    ///
+    /// Where the body is not JSON.
+    pub(crate) fn json(&self) -> serde_json::Value {
+        serde_json::from_slice(&self.body).unwrap()
+    }
+
     /// Returns the value of the header `name`, or an empty text where the answer has none.
     pub(crate) fn header(&self, name: &str) -> &str {
         (self.head.lines())
@@ -234,8 +243,13 @@ pub(crate) fn within(time: Duration, mut holds: impl FnMut() -> bool) -> bool {
 
 /// Returns a connection to `address` on which `bytes` are written, and nothing read yet.
 pub(crate) fn opened(address: SocketAddr, bytes: &[u8]) -> TcpStream {
+    opened_for(address, bytes, PATIENCE)
+}
+
+/// Returns a connection to `address` on which `bytes` are written, and nothing read yet, whose reads wait `time` at most.
+fn opened_for(address: SocketAddr, bytes: &[u8], time: Duration) -> TcpStream {
     let mut stream = TcpStream::connect(address).unwrap();
-    stream.set_read_timeout(Some(PATIENCE)).unwrap();
+    stream.set_read_timeout(Some(time)).unwrap();
     stream.write_all(bytes).unwrap();
     stream
 }
@@ -255,11 +269,57 @@ pub(crate) fn call(address: SocketAddr, method: &str, path: &str, body: &[u8]) -
 ///
 /// Where the connection is reset, or closes with no whole answer.
 pub(crate) fn sent(address: SocketAddr, asked: &str, headers: &str, body: &[u8]) -> Answer {
+    sent_within(address, asked, headers, body, PATIENCE)
+}
+
+/// Returns the answer of the server at `address` to a call as [`sent`] sends it, read for `time` at most: for a call that the server holds open.
+///
+/// # Panics
+///
+/// Where the connection is reset, or closes with no whole answer, or no answer comes within `time`.
+pub(crate) fn sent_within(
+    address: SocketAddr,
+    asked: &str,
+    headers: &str,
+    body: &[u8],
+    time: Duration,
+) -> Answer {
     let length = body.len();
     let head =
         format!("{asked} HTTP/1.1\r\nhost: {address}\r\n{headers}content-length: {length}\r\n\r\n");
+    answered(opened_for(address, &[head.as_bytes(), body].concat(), time))
+}
+
+/// Returns the answer of the server at `address` to a call whose line opens with `asked`, its method and its path, whose head declares a body of `length` bytes, none of which is sent: for a body that the server refuses by its head alone.
+///
+/// # Panics
+///
+/// Where the connection is reset, or closes with no whole answer.
+pub(crate) fn declared(address: SocketAddr, asked: &str, length: usize) -> Answer {
+    let head = format!("{asked} HTTP/1.1\r\nhost: {address}\r\ncontent-length: {length}\r\n\r\n");
+    answered(opened(address, head.as_bytes()))
+}
+
+/// Returns the answer of the server at `address` to `GET` of `path`, or none where the address refuses a connection.
+///
+/// # Panics
+///
+/// Where the connection is taken, then reset, or closes with no whole answer.
+pub(crate) fn got(address: SocketAddr, path: &str) -> Option<Answer> {
+    let head = format!("GET {path} HTTP/1.1\r\nhost: {address}\r\ncontent-length: 0\r\n\r\n");
+    let mut stream = TcpStream::connect(address).ok()?;
+    stream.set_read_timeout(Some(PATIENCE)).unwrap();
+    stream.write_all(head.as_bytes()).unwrap();
+    Some(answered(stream))
+}
+
+/// Returns the answer read on `stream` to its end.
+///
+/// # Panics
+///
+/// Where the connection is reset, or closes with no whole answer.
+fn answered(mut stream: TcpStream) -> Answer {
     let mut raw = Vec::new();
-    let mut stream = opened(address, &[head.as_bytes(), body].concat());
     stream.read_to_end(&mut raw).unwrap();
     let end = (raw.windows(4))
         .position(|bytes| bytes == b"\r\n\r\n")
