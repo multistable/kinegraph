@@ -8,6 +8,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use kinegraph_settings::{FileUnreadable, Given, Layer, NoFile, NotRead, Unread, read};
+use output::{ProgramRefusal, SettingsRefused};
 
 use crate::given::{folder, read_named, refused, settings, written};
 
@@ -92,7 +93,7 @@ fn a_table_of_settings_written_as_a_value_is_refused() {
 /// Scenario: `--config` names a file that is not there; a path under a file, as though it were a folder; the tests' folder; a file that is not UTF-8; a file whose second line gives a key no value; a file `mode = "😀" 😀`, whose fault comes after a character of four bytes and two UTF-16 units; and a file that no one may read, which is let be read again once it has been tried.
 ///
 /// Expected behavior:
-/// - `NoFile`, twice; `Unreadable`, as a folder; `Unreadable`, as not UTF-8; `Unreadable`, as no TOML at line 2, column 10, with what the reader of TOML says there; `Unreadable`, as no TOML at line 1, column 12, counted in code points (13 in UTF-16 units, 15 in bytes); `ReadRefused`; each with the path that was read, as the line writes it.
+/// - `NoFile`, twice; `Unreadable`, as a folder; `Unreadable`, as not UTF-8; `Unreadable`, as no TOML at line 2, column 10, and nothing of what the reader of TOML says there; `Unreadable`, as no TOML at line 1, column 12, counted in code points (13 in UTF-16 units, 15 in bytes); `ReadRefused`; each with the path that was read, as the line writes it.
 #[test]
 fn a_file_that_is_not_read_is_said_with_its_path() {
     let not_toml = written(b"mode = \"development\"\nlisten = \n");
@@ -112,10 +113,7 @@ fn a_file_that_is_not_read_is_said_with_its_path() {
 
     let at = |name: &str| folder().join(name).to_string_lossy().into_owned();
     let count = |count: u32| NonZeroU32::new(count).unwrap();
-    let unreadable = |details: FileUnreadable| Unread::Unreadable {
-        details,
-        said: None,
-    };
+    let unreadable = Unread::Unreadable;
 
     for name in ["missing.toml", under.as_str()] {
         assert_eq!(unread(name), Unread::NoFile(NoFile { path: at(name) }));
@@ -130,28 +128,21 @@ fn a_file_that_is_not_read_is_said_with_its_path() {
             path: at(&not_utf8)
         })
     );
-    let Unread::Unreadable { details, said } = unread(&not_toml) else {
-        panic!("no TOML is read");
-    };
     assert_eq!(
-        details,
-        FileUnreadable::NotToml {
+        unread(&not_toml),
+        unreadable(FileUnreadable::NotToml {
             path: at(&not_toml),
             line: count(2),
             column: count(10),
-        }
+        })
     );
-    assert!(said.is_some_and(|said| !said.is_empty()));
-    let Unread::Unreadable { details, said: _ } = unread(&wide) else {
-        panic!("no TOML is read");
-    };
     assert_eq!(
-        details,
-        FileUnreadable::NotToml {
+        unread(&wide),
+        unreadable(FileUnreadable::NotToml {
             path: at(&wide),
             line: count(1),
             column: count(12),
-        }
+        })
     );
     assert!(matches!(
         refused,
@@ -190,4 +181,55 @@ fn the_folder_is_asked_for_only_for_a_relative_path() {
         Err(NotRead::File(Unread::NoFile(NoFile { path: name })))
     );
     assert!(asked.get());
+}
+
+/// What a start does not take is handed to the program as one refusal of the command line's: the file's reason with its details, or `settings_refused` with every setting that does not pass and their count (command line §5).
+///
+/// Scenario: `--config` names a file that is not there; then a file whose second line gives a key no value; then a file that writes `moed`, with `--listen` given an address and no port.
+///
+/// Expected behavior:
+/// - the first is `no_file`, with the file's path, and its class is 3;
+/// - the second is `file_unreadable`, `not_toml` at line 2, column 10, and its class is 6;
+/// - the third is `settings_refused`, with the count 2 and the two refusals in their order, the file's key first, and its class is 6.
+#[test]
+fn what_a_start_does_not_take_is_one_refusal_of_the_program_s() {
+    let not_toml = written(b"mode = \"development\"\nlisten = \n");
+    let refusal = |not_read: Result<_, NotRead>| ProgramRefusal::from(not_read.unwrap_err());
+    let at = |name: &str| folder().join(name).to_string_lossy().into_owned();
+
+    let missing = refusal(read_named(Some(Path::new("missing.toml")), &[], &[]));
+    let unreadable = refusal(read_named(Some(Path::new(&not_toml)), &[], &[]));
+    let refused = refusal(settings(
+        Some("moed = 1"),
+        &[("--listen", "127.0.0.1")],
+        &[],
+    ));
+
+    assert_eq!(
+        missing,
+        ProgramRefusal::NoFile(NoFile {
+            path: at("missing.toml")
+        })
+    );
+    assert_eq!(
+        unreadable,
+        ProgramRefusal::FileUnreadable(FileUnreadable::NotToml {
+            path: at(&not_toml),
+            line: NonZeroU32::new(2).unwrap(),
+            column: NonZeroU32::new(10).unwrap(),
+        })
+    );
+    let ProgramRefusal::SettingsRefused(SettingsRefused { count, settings }) = &refused else {
+        panic!("the settings are refused as another: {refused:?}");
+    };
+    let named: Vec<_> = (settings.iter())
+        .map(|refusal| (refusal.setting.as_str(), refusal.layer))
+        .collect();
+    assert_eq!(
+        (*count, named),
+        (2, vec![("moed", Layer::File), ("listen", Layer::Option)])
+    );
+    let classes =
+        [&missing, &unreadable, &refused].map(|refusal| refusal.reason().code().exit_class());
+    assert_eq!(classes, [3, 6, 6]);
 }

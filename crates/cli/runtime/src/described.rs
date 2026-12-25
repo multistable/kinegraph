@@ -3,14 +3,13 @@
 //!
 //! Its `args` holds the words of the name, one space apart, as `name`, and is `{}` where no word is given. Of the six kinds of names that command line §7 lists, it answers a leaf's path alone, and refuses any other name as `unknown_leaf`. After the program's description, the next actions describe each leaf, in the order of the tree; after a leaf's, the next action describes the program. `<path> --help` and `kinegraph --help` are answered as `describe` is.
 
-use output::{Described, Line, Program, Ran, Unwritten};
+use output::{Described, Line, PROGRAM, Program, Ran, Unwritten};
 use serde_json::{Map, Value};
 
 use crate::Tree;
 use crate::actions::{describe_leaf, describe_program};
 use crate::cut::carried;
 use crate::misread::{Misread, unknown_name};
-use crate::words::PROGRAM;
 
 /// The path of the leaf `describe`.
 pub(crate) const DESCRIBE: &str = "describe";

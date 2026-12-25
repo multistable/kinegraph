@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::path::{Path, PathBuf};
 
+use output::{ProgramRefusal, SettingsRefused};
 use principals::Listed;
 
 use crate::file::{Unread, Written, written};
@@ -49,6 +50,21 @@ pub enum NotRead {
     File(Unread),
     /// The settings do not pass: every refusal that the start finds, those of the file's keys first, then those of each setting in the order of settings §2, then those of the rules that rest on more than one.
     Refused(Vec<SettingRefusal>),
+}
+
+impl From<NotRead> for ProgramRefusal {
+    /// Returns the refusal that the program says of settings that it does not take (command line §5): the file's, `no_file`, `read_refused` or `file_unreadable`, with its details; or `settings_refused`, with every setting that does not pass and their count.
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::File(Unread::NoFile(no_file)) => Self::NoFile(no_file),
+            NotRead::File(Unread::ReadRefused(refused)) => Self::ReadRefused(refused),
+            NotRead::File(Unread::Unreadable(details)) => Self::FileUnreadable(details),
+            NotRead::Refused(settings) => Self::SettingsRefused(SettingsRefused {
+                count: u32::try_from(settings.len()).unwrap_or(u32::MAX),
+                settings,
+            }),
+        }
+    }
 }
 
 /// The settings that a start runs with.

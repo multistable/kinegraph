@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The file that `--config` names: read as TOML, and walked strictly, so that a key that no setting names is refused (settings §1).
+//!
+//! A key and a path are texts that the caller gave, so each is cut where a refusal holds it, as a line carries such a text (command line §10).
 
 use std::collections::BTreeMap;
-use std::fmt;
 use std::io::ErrorKind;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
@@ -20,45 +21,13 @@ pub enum Unread {
     NoFile(NoFile),
     /// The system refuses to read it: `read_refused`.
     ReadRefused(FileRefused),
-    /// It is not text, since it is a folder or is not UTF-8, or it is no TOML: `file_unreadable`.
-    Unreadable {
-        /// Which of these, with the place where it stops being TOML.
-        details: FileUnreadable,
-        /// What the reader of TOML says at that place, for a file that is no TOML.
-        said: Option<String>,
-    },
+    /// It is not text, since it is a folder or is not UTF-8, or it is no TOML: `file_unreadable`, with the place where it stops being TOML. What the reader of TOML says there is not kept: the place is the caller's to read.
+    Unreadable(FileUnreadable),
 }
 
-impl fmt::Display for Unread {
-    /// Writes why the file is not read, with its path, on one line.
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoFile(NoFile { path }) => write!(formatter, "no file is at `{path}`"),
-            Self::ReadRefused(FileRefused { path, why }) => {
-                write!(formatter, "`{path}` is not read: {why}")
-            }
-            Self::Unreadable { details, said } => {
-                let said = said.as_deref().map_or_default(|said| format!(": {said}"));
-                match details {
-                    FileUnreadable::Folder { path } => {
-                        write!(formatter, "`{path}` is unreadable: it is a folder")
-                    }
-                    FileUnreadable::NotUtf8 { path } => {
-                        write!(formatter, "`{path}` is unreadable: it is not UTF-8")
-                    }
-                    FileUnreadable::NotToml { path, line, column } => write!(
-                        formatter,
-                        "`{path}` is unreadable: it is no TOML at line {line}, column {column}{said}"
-                    ),
-                }
-            }
-        }
-    }
-}
-
-/// Returns a path as the line writes it.
+/// Returns a path as the line writes it: cut as a text that the caller gave (command line §10).
 fn written_as(path: &Path) -> String {
-    path.to_string_lossy().into_owned()
+    cli_runtime::cut(&path.to_string_lossy())
 }
 
 /// The value that the file writes for each setting, by its name.
@@ -93,11 +62,7 @@ pub(crate) fn written(
     };
     if path.is_dir() {
         let path = written_as(&path);
-        let details = FileUnreadable::Folder { path };
-        return Err(Unread::Unreadable {
-            details,
-            said: None,
-        });
+        return Err(Unread::Unreadable(FileUnreadable::Folder { path }));
     }
     let bytes = match std::fs::read(&path) {
         Ok(bytes) => bytes,
@@ -112,11 +77,7 @@ pub(crate) fn written(
     };
     let Ok(text) = String::from_utf8(bytes) else {
         let path = written_as(&path);
-        let details = FileUnreadable::NotUtf8 { path };
-        return Err(Unread::Unreadable {
-            details,
-            said: None,
-        });
+        return Err(Unread::Unreadable(FileUnreadable::NotUtf8 { path }));
     };
     let table = match toml::from_str::<toml::Table>(&text) {
         Ok(table) => table,
@@ -127,7 +88,7 @@ pub(crate) fn written(
     Ok(written)
 }
 
-/// Returns why the file at `path`, whose text is `text`, is no TOML: where it stops being TOML, as `error` says, and what `error` says there.
+/// Returns why the file at `path`, whose text is `text`, is no TOML: where it stops being TOML, as `error` says.
 fn not_toml(path: String, text: &str, error: &toml::de::Error) -> Unread {
     let offset = error.span().map_or(0, |span| span.start);
     let before = text.get(..offset).unwrap_or_default();
@@ -139,13 +100,11 @@ fn not_toml(path: String, text: &str, error: &toml::de::Error) -> Unread {
         .chars()
         .count()
         + 1;
-    let details = FileUnreadable::NotToml {
+    Unread::Unreadable(FileUnreadable::NotToml {
         path,
         line: counted(line),
         column: counted(column),
-    };
-    let said = Some(error.message().trim_end().to_owned());
-    Unread::Unreadable { details, said }
+    })
 }
 
 /// Returns a count from 1 as the line writes it, the greatest that it writes where the count is past it.
@@ -191,12 +150,12 @@ fn walk(
                 "Write `{name}` with no quotes, as keys joined by dots or under its table: quoted, a key with a dot is one key, which no setting has."
             ),
             Key::Other => {
-                let written = as_written(within, &key);
+                let written = cli_runtime::cut(&as_written(within, &key));
                 format!("Remove `{written}`: this server reads no setting by that name.")
             }
         };
         refusals.push(SettingRefusal::new(
-            &as_written(within, &key),
+            &cli_runtime::cut(&as_written(within, &key)),
             Layer::File,
             change,
         ));
