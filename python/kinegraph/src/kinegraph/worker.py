@@ -21,7 +21,9 @@ Laws:
   again, after the refusal's wait or else a wait that doubles from 1 second to 30; any other
   refusal ends `run()` with `NotServed`, and so does a job not in form, or a reply to `settle`
   whose verdict is known and that is not in that verdict's form, or a reply to either whose
-  `verdict` is no text, each as a reply not read;
+  `verdict` is no text, each as a reply not read, and a `take` reply that holds a job that this
+  build cannot read, which is that refusal already: the worker stops taking, cancels the work of
+  every attempt that it holds, and settles nothing;
 - each attempt finds its secrets under the folder that `KINEGRAPH_SECRETS` named at the start,
   and each of their values, where it stands as it was given, is withheld from what it settles
   (worker §2);
@@ -108,8 +110,9 @@ class Worker:
             NotStarted: Where it carries no kind, or `max_jobs` is not within the bounds that
                 `Take` states for it, each as `invalid_argument`, or where what the worker is
                 told would refuse a leaf of the command line.
-            NotServed: Where the server refused a call in a way that asking again does not mend,
-                or handed out a job not in form, which is refused as a reply that is not read.
+            NotServed: Where the server refused a call in a way that asking again does not mend;
+                a job not in form, or a `take` reply that holds a job that this build cannot
+                read, is a reply that is not read.
 
         """
         carried = _carried(self._handlers)
