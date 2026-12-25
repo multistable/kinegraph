@@ -16,7 +16,7 @@ pub const LOST_AFTER: Duration = Duration::from_secs(90);
 pub enum Limit {
     /// It waited for a worker for its `timeout_seconds`, counted from its `ready_at`.
     Wait,
-    /// It went [`LOST_AFTER`] with no beat, from its hand-out to a worker or from its last beat.
+    /// It went [`LOST_AFTER`] with no beat, from its hand-out to a worker or from its latest beat.
     Lost,
     /// Its deadline came: its hand-out, and its `timeout_seconds` after it.
     Deadline,
@@ -65,16 +65,18 @@ impl FirstLimit {
         }
     }
 
-    /// Returns this first limit after a beat at `at` of an attempt of `timeout_seconds` that was handed out at `handed_out_at`. A beat moves the 90 seconds and no other limit: where this is [`Limit::Lost`], the 90 seconds count from `at`, and the deadline is first where it comes no later, as [`FirstLimit::handed_out`] says; a wait or a deadline is given as it is. An instant is its caller's: a beat at an instant before the last moves the 90 seconds back.
+    /// Returns this first limit after a beat at `at` of an attempt of `timeout_seconds` that was handed out at `handed_out_at`. A beat moves the 90 seconds and no other limit, and they are counted from the latest beat's instant: where this is [`Limit::Lost`], it becomes the later of its instant and `at` and 90 seconds, or the deadline where that is at or past it, as [`FirstLimit::handed_out`] says; a beat at an instant before the latest's leaves it as it is, so that beats given in either order keep one limit. A wait or a deadline is given as it is: a deadline is kept only where the latest beat's 90 seconds were at or past it.
     #[must_use]
     pub fn beaten(self, handed_out_at: Instant, at: Instant, timeout_seconds: NonZeroU32) -> Self {
         match self.limit {
-            Limit::Lost => Self::held(handed_out_at, at, timeout_seconds),
-            Limit::Wait | Limit::Deadline => self,
+            Limit::Lost if at.later_by(LOST_AFTER) > self.at => {
+                Self::held(handed_out_at, at, timeout_seconds)
+            }
+            Limit::Wait | Limit::Lost | Limit::Deadline => self,
         }
     }
 
-    /// Returns the first limit of an attempt of `timeout_seconds` handed out to a worker at `handed_out_at`, whose last beat is `beat`.
+    /// Returns the first limit of an attempt of `timeout_seconds` handed out to a worker at `handed_out_at`, whose latest beat is `beat`.
     fn held(handed_out_at: Instant, beat: Instant, timeout_seconds: NonZeroU32) -> Self {
         let lost = beat.later_by(LOST_AFTER);
         let deadline = deadline(handed_out_at, timeout_seconds);

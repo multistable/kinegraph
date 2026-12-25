@@ -313,8 +313,9 @@ impl KeptLiveRuns for Keeping {
             }));
         }
         let mut kept = self.kept.lock().unwrap();
+        let any_space = self.has(Fault::BeatAnySpace);
         let run = (kept.runs.iter_mut())
-            .find(|((of, _), run)| of == space && run.attempts.contains_key(key))
+            .find(|((of, _), run)| (of == space || any_space) && run.attempts.contains_key(key))
             .map(|(_, run)| run);
         ready(self.beaten(run, key, at))
     }
@@ -342,23 +343,20 @@ impl KeptLiveRuns for Keeping {
                     })
             })
             .collect();
-        if self.has(Fault::LimitsByKey) {
-            kept_limits.sort_by(|one, other| {
-                (&one.key.0, one.first.at, &one.space).cmp(&(
-                    &other.key.0,
-                    other.first.at,
-                    &other.space,
-                ))
-            });
-        } else {
-            kept_limits.sort_by(|one, other| {
-                (one.first.at, &one.key.0, &one.space).cmp(&(
-                    other.first.at,
-                    &other.key.0,
-                    &other.space,
-                ))
-            });
-        }
+        kept_limits.sort_by(|one, other| {
+            let at = one.first.at.cmp(&other.first.at);
+            let key = one.key.0.cmp(&other.key.0);
+            let space = one.space.cmp(&other.space);
+            if self.has(Fault::LimitsByKey) {
+                key.then(at).then(space)
+            } else if self.has(Fault::LimitsBySpace) {
+                at.then(space).then(key)
+            } else if self.has(Fault::LimitsKeysDown) {
+                at.then(key.reverse()).then(space)
+            } else {
+                at.then(key).then(space)
+            }
+        });
         let next = (kept_limits.iter())
             .map(|limit| limit.first.at)
             .filter(|at| *at > until)

@@ -151,25 +151,49 @@ fn an_attempt_handed_to_no_worker_has_its_deadline_alone_and_a_beat_leaves_it() 
     );
 }
 
-/// A beat at an instant before the last moves the 90 seconds back, as its caller gave it; a wait is left as it is.
+/// A beat at an instant before the latest beat's leaves the 90 seconds as they are, counted from the latest; a wait is left as it is.
 ///
 /// Scenario: an attempt of 300 seconds handed out to a worker and beaten 60 seconds in, then beaten 30 seconds in; and the wait of an attempt beaten.
 ///
 /// Expected behavior:
-/// - it is lost 120 seconds in, 90 seconds after the last beat's instant, though it is the earlier of the two;
+/// - it is lost 150 seconds in, 90 seconds after the latest beat's instant;
 /// - the wait is as it was.
 #[test]
-fn a_beat_at_an_earlier_instant_moves_the_90_seconds_back_and_leaves_a_wait() {
+fn a_beat_before_the_latest_leaves_the_90_seconds_and_a_wait_as_they_are() {
     let worker = worker();
     let long = FirstLimit::handed_out(Some(&worker), handed_out_at(), timeout(300));
     let beaten = long.beaten(handed_out_at(), later(60), timeout(300));
-    let back = beaten.beaten(handed_out_at(), later(30), timeout(300));
+    let earlier = beaten.beaten(handed_out_at(), later(30), timeout(300));
     let waits = first(Limit::Wait, later(60));
     assert_eq!(
-        [back, waits.beaten(handed_out_at(), later(10), timeout(300))],
-        [first(Limit::Lost, later(120)), waits]
+        [
+            earlier,
+            waits.beaten(handed_out_at(), later(10), timeout(300))
+        ],
+        [first(Limit::Lost, later(150)), waits]
     );
     assert_eq!(LOST_AFTER, Duration::from_secs(90));
+}
+
+/// Beats at one set of instants keep one first limit, whatever the order in which they are taken.
+///
+/// Scenario: an attempt of 300 seconds handed out to a worker, beaten 60, 140, 220 and then 100 seconds in; and beaten 60, 140, 100 and then 220 seconds in.
+///
+/// Expected behavior:
+/// - each passes its deadline first, 300 seconds in, since its latest beat's 90 seconds, 310 seconds in, are past it.
+#[test]
+fn beats_taken_in_either_order_keep_one_limit() {
+    let worker = worker();
+    let long = FirstLimit::handed_out(Some(&worker), handed_out_at(), timeout(300));
+    let beaten = |order: [u64; 4]| {
+        (order.into_iter()).fold(long, |kept, seconds| {
+            kept.beaten(handed_out_at(), later(seconds), timeout(300))
+        })
+    };
+    assert_eq!(
+        [beaten([60, 140, 220, 100]), beaten([60, 140, 100, 220])],
+        [first(Limit::Deadline, later(300)); 2]
+    );
 }
 
 /// Each limit names the engine's error type of errors §3.1 with which an attempt past it is settled, and a failure of that type that allows another attempt is one that the engine makes.

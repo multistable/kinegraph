@@ -32,6 +32,9 @@ impl Keeping {
         let Some(row) = run.attempts.get_mut(key) else {
             return Err(NotBeaten::Unknown);
         };
+        if self.has(Fault::BeatEndedBeforeHandOut) && row.ended {
+            return Err(NotBeaten::Ended);
+        }
         let Some(handed_out_at) = row.handed_out_at else {
             if self.has(Fault::BeatEndedFirst) && ended_run {
                 return Err(NotBeaten::Ended);

@@ -10,9 +10,9 @@ use super::{Broken, Clause, settles, started, stepped};
 use crate::walking::{Kit, Walk};
 use crate::{KeptLimit, KeptLiveRuns, Limit, Limits};
 
-/// Holds the limits' read to [`Clause::Limits`], over three runs of the suite's own document, two in one space and one of the same id in the other, and one run of the thin workflow that a write ended.
+/// Holds the limits' read to [`Clause::Limits`], over five runs of the suite's own document, three in one space and two of the same ids in the other, and one run of the thin workflow that a write ended.
 ///
-/// The run whose id sorts after the other's in the first space, and the one of its id in the other space, start at the clause's first instant, and the run whose id sorts first a second later, so the order of the limits' instants and that of the keys differ. Each attempt waits at first, `refund` for 60 seconds and `again` for 300. The later run's two attempts are handed out to the worker as they are ready, so that `refund` passes its deadline first and `again` its 90 seconds; the earlier run's `again` is handed out to no worker, so that it passes its deadline alone, 300 seconds on; and the earlier run's `refund`, waiting, is then ended by the engine. The thin run's attempt waits as a write ends its run.
+/// The run whose id sorts after the other's in the first space, and the one of its id in the other space, start at the clause's first instant, and the run whose id sorts first a second later, so the order of the limits' instants and that of the keys differ. A run whose id sorts after both, in each space, starts at the first instant too, and its attempts only wait: so at one instant the waits of two runs' attempts of one space differ by key alone, and in whichever order the two spaces sort, two attempts differ by key and by space in opposite orders. Each attempt waits at first, `refund` for 60 seconds and `again` for 300. The later run's two attempts are handed out to the worker as they are ready, so that `refund` passes its deadline first and `again` its 90 seconds; the earlier run's `again` is handed out to no worker, so that it passes its deadline alone, 300 seconds on; and the earlier run's `refund`, waiting, is then ended by the engine. The thin run's attempt waits as a write ends its run.
 pub(super) async fn limits<A: KeptRuns + KeptLiveRuns>(
     adapter: &A,
     space: &Space,
@@ -24,8 +24,17 @@ pub(super) async fn limits<A: KeptRuns + KeptLiveRuns>(
     let mut earlier = built(Walk::start(&kit.both, space, "limits-b", first), clause)?;
     let mut later = built(Walk::start(&kit.both, space, "limits-a", second), clause)?;
     let mut there = built(Walk::start(&kit.both, other, "limits-b", first), clause)?;
+    let mut last = built(Walk::start(&kit.both, space, "limits-d", first), clause)?;
+    let mut last_there = built(Walk::start(&kit.both, other, "limits-d", first), clause)?;
     let mut thin = built(Walk::start(&kit.thin, space, "limits-c", first), clause)?;
-    for walk in [&mut earlier, &mut later, &mut there, &mut thin] {
+    for walk in [
+        &mut earlier,
+        &mut later,
+        &mut there,
+        &mut last,
+        &mut last_there,
+        &mut thin,
+    ] {
         started(adapter, walk, clause).await?;
         stepped(adapter, walk, clause).await?;
     }
@@ -40,7 +49,7 @@ pub(super) async fn limits<A: KeptRuns + KeptLiveRuns>(
     answers(adapter.hand_out(space, &hand_out).await, &Ok(()), clause)?;
     earlier.handed_out(record);
 
-    let walks = [&earlier, &later, &there, &thin];
+    let walks = [&earlier, &later, &there, &last, &last_there, &thin];
     let at = |seconds| kit.at(13, seconds);
     let none_yet = limits_of(adapter, &walks, at(59), clause).await?;
     let none = Limits {
@@ -51,6 +60,8 @@ pub(super) async fn limits<A: KeptRuns + KeptLiveRuns>(
     let waited = [
         earlier.kept_limit("refund", Limit::Wait, at(60)),
         there.kept_limit("refund", Limit::Wait, at(60)),
+        last.kept_limit("refund", Limit::Wait, at(60)),
+        last_there.kept_limit("refund", Limit::Wait, at(60)),
     ];
     let waited = Limits {
         passed: in_order(built(waited.into_iter().collect(), clause)?),
@@ -66,16 +77,20 @@ pub(super) async fn limits<A: KeptRuns + KeptLiveRuns>(
 
     let passed = [
         there.kept_limit("refund", Limit::Wait, at(60)),
+        last.kept_limit("refund", Limit::Wait, at(60)),
+        last_there.kept_limit("refund", Limit::Wait, at(60)),
         later.kept_limit("refund", Limit::Deadline, at(61)),
         later.kept_limit("again", Limit::Lost, at(91)),
         earlier.kept_limit("again", Limit::Deadline, at(300)),
         there.kept_limit("again", Limit::Wait, at(300)),
+        last.kept_limit("again", Limit::Wait, at(300)),
+        last_there.kept_limit("again", Limit::Wait, at(300)),
     ];
     let passed = Limits {
         passed: in_order(built(passed.into_iter().collect(), clause)?),
         next: None,
     };
-    let walks = [&earlier, &later, &there, &thin];
+    let walks = [&earlier, &later, &there, &last, &last_there, &thin];
     same(
         &limits_of(adapter, &walks, at(400), clause).await?,
         &passed,

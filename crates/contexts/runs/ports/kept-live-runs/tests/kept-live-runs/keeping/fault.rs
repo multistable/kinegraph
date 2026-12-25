@@ -102,6 +102,10 @@ pub(crate) enum Fault {
     LimitsNoNext,
     /// It orders the limits by their keys first.
     LimitsByKey,
+    /// It orders the limits of one instant by their spaces, then their keys.
+    LimitsBySpace,
+    /// It orders the limits of one instant by their keys, down.
+    LimitsKeysDown,
     /// It gives the limit of an attempt that was settled.
     LimitOfSettled,
     /// It gives the limit of an attempt of a run that ended.
@@ -122,4 +126,8 @@ pub(crate) enum Fault {
     BeatPastItsLimit,
     /// It moves the first limit of an attempt at a beat as though it was handed out to a worker, whatever limit it keeps.
     BeatMovesEveryLimit,
+    /// It finds the attempt of a beat by its key in any space.
+    BeatAnySpace,
+    /// It answers a beat of an attempt that ended, and was never handed out, as ended.
+    BeatEndedBeforeHandOut,
 }
