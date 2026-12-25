@@ -274,7 +274,11 @@ fn a_settle_whose_revision_is_not_kept_sets_its_run_aside() {
         .map(|(_, line)| line)
         .collect();
     assert_eq!(said.len(), 1, "{said:?}");
-    assert!(said[0].contains("is set aside until a server starts"), "{}", said[0]);
+    assert!(
+        said[0].contains("is set aside until a server starts"),
+        "{}",
+        said[0]
+    );
     assert!(
         said[0].ends_with("no revision is kept under its revision's digest"),
         "{}",

@@ -12,8 +12,8 @@ use runs::{BeatVerdict, Job, RunId};
 use starting::{CheckedGraphs, Waiters};
 
 use crate::driver::{handed, settle_each, settled, take_of};
-use crate::limits::beat;
 use crate::keeping_deployments::Keeping;
+use crate::limits::beat;
 use crate::moved::MovedClock;
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};

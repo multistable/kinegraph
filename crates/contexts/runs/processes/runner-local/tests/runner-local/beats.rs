@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; and unavailable where the store did not serve the call or cannot read back what it holds of the attempt, while the limits that came are not read, and while what the store holds of the limits cannot be read back.
 
+use std::fmt::Write as _;
 use std::num::NonZeroU32;
 
 use kept_live_runs::{NotBeaten, NotRead};
@@ -94,9 +95,10 @@ fn a_beat_that_the_store_does_not_serve_is_unavailable() {
         job
     });
     let key = machine::attempt_key(&job.key, job.attempt);
-    let hashed: String = (Sha256::digest(key.0.as_bytes()).iter())
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+    let hashed = (Sha256::digest(key.0.as_bytes()).iter()).fold(String::new(), |mut text, byte| {
+        let _ = write!(text, "{byte:02x}");
+        text
+    });
     let said: Vec<String> = (said_with(&hashed).into_iter())
         .filter(|(level, _)| *level == Level::Error)
         .map(|(_, line)| line)
