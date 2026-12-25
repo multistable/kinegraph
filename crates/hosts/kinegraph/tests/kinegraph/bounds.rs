@@ -222,14 +222,14 @@ fn a_path_that_is_not_there_is_cut_where_its_refusal_holds_it() {
 
 /// A refusal's line is made in a time that grows with its settings, not with their square.
 ///
-/// Scenario: each of `serve` and `migrate` is run with `--config` naming settings of 5,000 keys that no setting has.
+/// Scenario: each of `serve` and `migrate` is run with `--config` naming settings of 10,000 keys that no setting has.
 ///
 /// Expected behavior:
 /// - each ends within 20 seconds, which a debug build that fits the list once takes well within;
-/// - its line is as `holds_the_settings_that_fit` asks, with `count` 5,000.
+/// - its line is as `holds_the_settings_that_fit` asks, with `count` 10,000.
 #[test]
 fn thousands_of_settings_are_fitted_in_one_pass() {
-    let at = written("bounds-thousands", "settings.toml", &keys(5000));
+    let at = written("bounds-thousands", "settings.toml", &keys(10_000));
     for leaf in ["serve", "migrate"] {
         let mut child = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
             .args([leaf, "--config", "settings.toml"])
@@ -248,7 +248,7 @@ fn thousands_of_settings_are_fitted_in_one_pass() {
 
         assert!(ended, "{leaf} did not end within 20 seconds");
         holds_the_settings_that_fit(leaf, &output, &at, "settings.toml", &[]);
-        assert_eq!(line(&output)["details"]["count"], 5000, "{leaf}");
+        assert_eq!(line(&output)["details"]["count"], 10_000, "{leaf}");
     }
 }
 
