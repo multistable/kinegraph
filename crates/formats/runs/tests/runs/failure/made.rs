@@ -269,7 +269,10 @@ fn each_failure_past_a_limit_is_the_engine_s_of_its_error_type() {
             retryable: true,
             retry_after_seconds: None,
         };
-        assert_eq!(limit.made().map(|made| made.failure().clone()), Some(expected));
+        assert_eq!(
+            limit.made().map(|made| made.failure().clone()),
+            Some(expected)
+        );
     }
     assert_eq!(LOST_AFTER, Duration::from_secs(90));
 }
