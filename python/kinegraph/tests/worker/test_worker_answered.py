@@ -233,3 +233,32 @@ def test_a_beat_answered_with_no_text_cancels_the_work_and_the_worker_goes_on(
             "`reply_unread` of the class `generic`"
         )
     ]
+
+
+def test_a_settlement_answered_with_no_text_ends_nothing_more_and_the_worker_goes_on(
+    desk: Desk, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A settlement answered with a reply whose `verdict` is no text ends nothing more.
+
+    It is a reply that is not read: nothing more is done for its attempt, as for a settlement
+    refused for good, and the worker goes on; no later word is anything but a text.
+
+    Scenario: a worker that carries `shop.order@1` is handed one job, whose settlement is answered
+    with a reply whose `verdict` is 1, which the schema of `settle`'s reply refuses, so the test
+    server serves it unjudged; the next `take` is refused for good.
+
+    Expected behavior:
+    - the worker says once that the settlement was refused for good, as a reply not read, whose
+      class is `generic`;
+    - it takes again, and ends with the refusal of that `take`.
+    """
+    ended = settled_with(desk, unjudged(answered(200, {"verdict": 1})))
+
+    assert [name for name, _ in calls(desk)] == ["take", "settle", "take"]
+    assert [record.getMessage() for record in caplog.records] == [
+        (
+            f"the settlement of the attempt at {NAMED} was refused for good, as `reply_unread` of "
+            "the class `generic`: nothing more is done for the attempt"
+        )
+    ]
+    assert ended.reason == "malformed"
