@@ -79,6 +79,7 @@ pub struct Run {
     /// What the run waits for (record §2.6). A run that is live and whose `open` is empty is between two steps.
     pub open: Vec<Open>,
     /// The record's number at the write that last changed these fields.
+    #[serde(deserialize_with = "number::read_whole")]
     pub changed: NonZeroU64,
 }
 
@@ -214,6 +215,7 @@ pub struct Token {
     /// The instant at which the machine took it.
     pub at: Instant,
     /// The record's number at the write that added it.
+    #[serde(deserialize_with = "number::read_whole")]
     pub changed: NonZeroU64,
 }
 

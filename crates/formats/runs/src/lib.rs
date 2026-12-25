@@ -17,7 +17,7 @@
 //!
 //! Of the four error types that a library or a provider makes (errors §4), each of the three for which errors §3.1 states details has them as a type: a [`Violation`] for `given.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema, and [`attempt_error_details`] gives, for each error of an attempt, the schema of the details that errors §3.1 states for its type. The worker's contract states the first of the two, whose failure a worker's library writes, so that a library in another language can write its details from the contract; no library writes the second's failure yet, and it comes into the contract with the first that does.
 //!
-//! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, and the reading of a whole number, [`WholeNumber`] and [`whole_number`], so that a crate which imports the published language alone can name what it must write and read a whole number as types §2.6 does.
+//! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, and the reading of a whole number, [`WholeNumber`] and [`whole_number`], with the most of a published number, [`MOST_AGREED`], so that a crate which imports the published language alone can name what it must write and read a whole number as types §2.6 does.
 //!
 //! # Examples
 //!
@@ -62,7 +62,7 @@ pub use found::Found;
 pub use instant::{GivenInstant, Instant, NotAnInstant, duration_of};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
 /// Exported again for a library that imports the formats alone.
-pub use number::{WholeNumber, whole_number};
+pub use number::{MOST_AGREED, WholeNumber, whole_number};
 pub use occurrence::{Occurrence, Settled, Started};
 pub use phase::Phase;
 pub use pointer::Pointer;

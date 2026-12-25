@@ -187,3 +187,72 @@ fn a_field_read_whole_takes_a_zero_fraction_and_leaves_the_rest_to_its_type() {
     );
     assert_eq!(listed(json!({"counts": [2.0]})), None);
 }
+
+/// A body whose wide fields `read_whole` reads.
+#[derive(Debug, PartialEq, Deserialize)]
+struct Wide {
+    /// A whole number of no sign, of 64 bits.
+    #[serde(default, deserialize_with = "read_whole")]
+    count: Option<u64>,
+    /// A whole number with a sign, of 64 bits.
+    #[serde(default, deserialize_with = "read_whole")]
+    offset: Option<i64>,
+}
+
+/// A field that `read_whole` reads refuses a number past the most, 2^53 − 1 in magnitude, though its type holds it.
+///
+/// Scenario: a count of 64 bits of no sign read from text written `9007199254740991`, `9007199254740991.0`, `9007199254740992`, `1e19`, `1e30` and `18446744073709551616`; an offset of 64 bits with a sign written `-9007199254740991` and `-9007199254740992`.
+///
+/// Expected behavior:
+/// - the count is 2^53 − 1 written whole and written with a zero fraction, and the offset −(2^53 − 1);
+/// - each of the others is refused, as an invalid value that says the most, past 2^64 as one of a double.
+#[test]
+fn a_field_read_whole_refuses_a_number_past_the_most() {
+    let read = |text: &str| serde_json::from_str::<Wide>(text).map_err(|error| error.to_string());
+    let most = 9_007_199_254_740_991;
+    for taken in [
+        r#"{"count": 9007199254740991}"#,
+        r#"{"count": 9007199254740991.0}"#,
+    ] {
+        assert_eq!(
+            read(taken),
+            Ok(Wide {
+                count: Some(most),
+                offset: None
+            }),
+            "{taken}"
+        );
+    }
+    assert_eq!(
+        read(r#"{"offset": -9007199254740991}"#),
+        Ok(Wide {
+            count: None,
+            offset: Some(-9_007_199_254_740_991)
+        })
+    );
+    for (refused, unexpected) in [
+        (
+            r#"{"count": 9007199254740992}"#,
+            "integer `9007199254740992`",
+        ),
+        (r#"{"count": 1e19}"#, "integer `10000000000000000000`"),
+        (
+            r#"{"count": 1e30}"#,
+            "floating point `1000000000000000000000000000000.0`",
+        ),
+        (
+            r#"{"count": 18446744073709551616}"#,
+            "floating point `18446744073709551616.0`",
+        ),
+        (
+            r#"{"offset": -9007199254740992}"#,
+            "integer `-9007199254740992`",
+        ),
+    ] {
+        let error = read(refused).unwrap_err();
+        let said = format!(
+            "invalid value: {unexpected}, expected a number of at most {most} in magnitude"
+        );
+        assert!(error.starts_with(&said), "{refused}: {error}");
+    }
+}
