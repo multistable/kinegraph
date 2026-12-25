@@ -3,18 +3,19 @@
 //!
 //! Other languages read these files and never the Rust source, so a committed file that differs from its type would tell them something false. Writing and checking share one answer, [`Generated::stale`]: the example `schemas` writes the files, and CI and the tests ask whether one is stale.
 //!
-//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states. The schemas of runs' calls `start` and `read`, and of the worker's three calls, are given so in `calls`, from `replies`.
+//! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states. The schemas of runs' calls `start` and `read`, of the worker's three calls, and of releases' call `deploy`, are given so in `calls`, from `replies`.
 
 mod calls;
 pub(crate) mod most;
 
-pub use calls::{read_schema, start_schema, worker_schema};
+pub use calls::{deploy_schema, read_schema, start_schema, worker_schema};
 
 use std::borrow::Cow;
 
 use access::Whoami;
 use graphs::{Document, LockFile, Manifest, Rule};
 use rehearsals::{Rehearsed, Scenario, ScenarioRefusal};
+use releases::{Deploy, DeployReply};
 use runs::{
     Beat, BeatReplyRead, Read, ReadReply, SecretNotFound, Settle, SettleReplyRead, Start,
     StartReply, Take, TakeReply, Violation, record,
@@ -104,6 +105,11 @@ pub(crate) fn replies() -> Vec<Reply> {
     let reply = |path, schema, sent| Reply { path, schema, sent };
     vec![
         reply(
+            "contracts/schemas/deploy.v1.json",
+            read_past(&schema::<DeployCall>(), DEPLOY_SENT),
+            DEPLOY_SENT,
+        ),
+        reply(
             "contracts/schemas/describe.v1.json",
             schema::<Program>(),
             &[],
@@ -162,6 +168,9 @@ pub(crate) fn replies() -> Vec<Reply> {
         ),
     ]
 }
+
+/// The definitions of `deploy`'s file that a client sends, which stay as they are: the body, and the two ways in which it states a workflow.
+const DEPLOY_SENT: &[&str] = &["Deploy", "StatedWorkflow"];
 
 /// The definitions of the worker's file that a worker sends, which stay as they are: the three bodies, each with the objects that only they hold, and the details that a library writes as a failure's, which the engine judges (errors §3.1, §4).
 const WORKER_SENT: &[&str] = &[
@@ -262,6 +271,25 @@ impl JsonSchema for StartCall {
             "anyOf": [
                 generator.subschema_for::<Start>(),
                 generator.subschema_for::<StartReply>(),
+            ],
+        })
+    }
+}
+
+/// The call `deploy` of releases (API §7.2), which one file states, as `start`'s file states that call: its body and its reply, each under `$defs`, where a reader takes the one that it reads or writes. Its refusal, `deployment_refused`, stands under the problem's file.
+struct DeployCall;
+
+impl JsonSchema for DeployCall {
+    fn schema_name() -> Cow<'static, str> {
+        "DeployCall".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "The call `deploy` of releases (API §7.2; deployments §2, §5 to §7): its body, `Deploy`, and its reply, `DeployReply`, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one. A body holds no member that the call does not take (API §1); a reply's object takes a member that it does not state, which a client reads past (API §9). The refusal of a deployment, `deployment_refused`, is a problem's (`problem.v1.json`).",
+            "anyOf": [
+                generator.subschema_for::<Deploy>(),
+                generator.subschema_for::<DeployReply>(),
             ],
         })
     }

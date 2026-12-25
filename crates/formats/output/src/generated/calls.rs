@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The schemas of runs' calls `start` and `read`, and of the worker's three calls, as their files state them, opened as [`generated`](crate::generated) writes them, so that whatever holds a call's body to its schema holds it to exactly what its file states.
+//! The schemas of runs' calls `start` and `read`, of the worker's three calls, and of releases' call `deploy`, as their files state them, opened as [`generated`](crate::generated) writes them, so that whatever holds a call's body to its schema holds it to exactly what its file states.
 
 use serde_json::Value;
 
@@ -52,6 +52,22 @@ pub fn read_schema() -> Value {
 #[must_use]
 pub fn worker_schema() -> Value {
     published("contracts/schemas/worker.v1.json")
+}
+
+/// Returns the schema of releases' call `deploy` (API §7.2, deployments §2), as JSON: the one from which `contracts/schemas/deploy.v1.json` is written, opened, its body under `$defs/Deploy` as its type gives it, with the two ways of stating a workflow under `$defs/StatedWorkflow`, and its reply under `$defs/DeployReply`, so that whatever holds a body to its schema holds it to exactly what the file states.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_output::deploy_schema;
+///
+/// let schema = deploy_schema();
+/// assert_eq!(schema["$defs"]["Deploy"]["additionalProperties"], false);
+/// assert_eq!(schema["$defs"]["Deploy"]["required"], serde_json::json!(["workflows"]));
+/// ```
+#[must_use]
+pub fn deploy_schema() -> Value {
+    published("contracts/schemas/deploy.v1.json")
 }
 
 /// Returns the schema of the reply whose file is `path`, opened as [`generated`](crate::generated) writes it, as JSON; null where no reply's file is `path`, which each caller here names.
