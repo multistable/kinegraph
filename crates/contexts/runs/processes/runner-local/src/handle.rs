@@ -38,7 +38,7 @@ impl LocalRunner {
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where no attempt is handed out because the store did not serve the read of the attempts that may be handed out or a hand-out of one, where the limits that came at or before the call's instant are not read, or a failure that the engine makes of one is not yet recorded, or where the task has ended.
+    /// [`Unavailable`] where no attempt is handed out because the store did not serve the read of the attempts that may be handed out or a hand-out of one; where the limits that came at or before the call's instant are not read, a failure that the engine makes of one is not recorded, or the store cannot read back what it holds of the limits; or where the task has ended.
     pub fn take(
         &self,
         space: &Space,
@@ -60,11 +60,11 @@ impl LocalRunner {
         }
     }
 
-    /// Answers a worker's `settle` in `space` (local §4, worker §3): `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `ended` where the attempt or its run has ended, as it has where one of its limits came at or before the call's instant, whether what was settled passes or not; and otherwise the settlement as the machine judges it ([`machine::settled`]), recorded as the run's next occurrence and answered once it is recorded: `accepted` where it passed, and `violated`, with its violation, where it did not.
+    /// Answers a worker's `settle` in `space` (local §4, worker §3): `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `ended` where the attempt or its run has ended, as it has where one of its limits came at or before the call's instant and its run is not set aside, whether what was settled passes or not; and otherwise the settlement as the machine judges it ([`machine::settled`]), recorded as the run's next occurrence and answered once it is recorded: `accepted` where it passed, and `violated`, with its violation, where it did not.
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the store did not serve the call or cannot read back what it holds of the run, where the limits that came at or before the call's instant are not read, or a failure that the engine makes of one is not yet recorded, where the run's revision's graph cannot be read, or where the task has ended.
+    /// [`Unavailable`] where the attempt's run is set aside, with nothing of the settle recorded, since no limit of such a run is settled until a server starts and tries again; where the store did not serve the call or cannot read back what it holds of the run; where the limits that came at or before the call's instant are not read, a failure that the engine makes of one is not recorded, or the store cannot read back what it holds of the limits; where the run's revision's graph cannot be read; or where the task has ended.
     pub fn settle(
         &self,
         space: &Space,
@@ -90,7 +90,7 @@ impl LocalRunner {
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the store did not serve the call or cannot read back what it holds of the attempt, where the limits that came at or before the call's instant are not read, or a failure that the engine makes of one is not yet recorded, or where the task has ended.
+    /// [`Unavailable`] where the store did not serve the call or cannot read back what it holds of the attempt; where the limits that came at or before the call's instant are not read, a failure that the engine makes of one is not recorded, or the store cannot read back what it holds of the limits; or where the task has ended.
     pub fn beat(
         &self,
         space: &Space,
