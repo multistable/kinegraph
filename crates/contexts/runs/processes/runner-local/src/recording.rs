@@ -10,10 +10,8 @@ use kept_runs::KeptRuns;
 use machine::attempt_key;
 use runner::Clock;
 use runs::{
-    AttemptKey, BeatReply, BeatVerdict, Instant, Made, Occurrence, SettleReply, Settled,
-    Settlement, Violation,
+    AttemptKey, BeatReply, BeatVerdict, Instant, Occurrence, SettleReply, Settled, Settlement,
 };
-use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use tokio::task::yield_now;
 
@@ -92,8 +90,9 @@ where
         let settled = machine::settled(&graph, &attempt, settlement);
         let reply = match &settled {
             Settled::Given(_) => SettleReply::Accepted,
+            // The machine makes a failure only of a settlement that did not pass, as `result.violated` or `failure.violated`, whose violation `Made::new` holds: so each made failure here gives one, and the settle that the types still allow, of one that gives none, is answered as unreadable.
             Settled::Made(made) => {
-                SettleReply::Violated(violation_of(made).ok_or(NotAnswered::Unreadable)?)
+                SettleReply::Violated(made.violation().ok_or(NotAnswered::Unreadable)?)
             }
         };
         match (self.store)
@@ -218,12 +217,6 @@ pub(crate) fn number_at(number: NonZeroU64, at: Instant, occurrence: Occurrence)
         at,
         occurrence,
     }
-}
-
-/// Returns the violation that `made`, a failure that the machine made of a settlement that did not pass, holds as its details: `result.violated` and `failure.violated` hold one and nothing beside it (errors §3.1); none where it holds none.
-fn violation_of(made: &Made) -> Option<Violation> {
-    let details = made.failure().error.details.clone()?;
-    serde_json::from_value(Value::Object(details)).ok()
 }
 
 /// Returns how a line names the attempt `key`: by the SHA-256 of its text, in lower-case hexadecimal, and never as it is, since it holds its job's key, which may hold an id from outside the run (security §4).
