@@ -8,11 +8,12 @@ use kept_live_runs::{NotFired, NotHandedOut, NotSettled, NotStepped};
 use kinegraph_deployments::Kept;
 use kinegraph_runner::Unavailable;
 use log::Level;
-use runs::{Job, RunId};
+use runs::{BeatVerdict, Job, RunId};
 use starting::{CheckedGraphs, Waiters};
 
 use crate::driver::{handed, settle_each, settled, take_of};
 use crate::keeping_deployments::Keeping;
+use crate::limits::beat;
 use crate::moved::MovedClock;
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
@@ -25,6 +26,8 @@ enum Fault {
     Unreadable,
     /// The run's record holds a part that this build cannot read.
     NotARecord,
+    /// The run's record is read with no part of a firing, so that it does not hold, as waiting to be handed out, the attempt that the store keeps as ready.
+    NotItsAttempts,
     /// No revision is kept under the run's revision's digest.
     Unkept,
     /// The texts kept under the run's revision's digest are another workflow's.
@@ -56,6 +59,9 @@ impl Fault {
             | Self::SettleUnreadable
             | Self::FireUnreadable => "the store cannot read back what it holds of the run",
             Self::NotARecord => "its record holds a part that this build cannot read",
+            Self::NotItsAttempts => {
+                "its record does not agree with the attempts that the store keeps of it"
+            }
             Self::Unkept => "no revision is kept under its revision's digest",
             Self::NotItsRevision => {
                 "its revision cannot be read back, or its texts are not the revision that they were kept as"
@@ -94,6 +100,7 @@ fn with(before: &Server, fault: Fault) -> Server {
         Fault::FireUnreadable => deploy(&deployments, &shop(), &[revision(&case("two_waits"))]),
         Fault::Unreadable
         | Fault::NotARecord
+        | Fault::NotItsAttempts
         | Fault::Unapplied
         | Fault::OccurrencesUnreadable
         | Fault::StepUnreadable
@@ -117,6 +124,7 @@ fn with(before: &Server, fault: Fault) -> Server {
             Plant::PartsUnread(kept_runs::NotRead::Unreadable),
         ),
         Fault::NotARecord => server.store.plant(Method::Parts, 1, Plant::PartsDamaged),
+        Fault::NotItsAttempts => server.store.plant(Method::Parts, 1, Plant::FiringsLeftOut),
         Fault::Unapplied => server
             .store
             .plant(Method::Occurrences, 1, Plant::StartedDropped),
@@ -342,4 +350,54 @@ fn a_run_that_a_take_sets_aside_takes_no_place_in_it() {
     let second = with(&first, Fault::HandOutUnreadable);
     assert_eq!(taken_by_one(&second, &earlier), (vec![later], 0));
     assert_eq!(set_aside(&earlier), 1);
+}
+
+/// A run whose record does not hold, as waiting to be handed out, an attempt that the store keeps as ready is set aside as a `take` meets it (local §7), and takes no place in it: the store is asked again, leaving that run out.
+///
+/// Scenario: two runs of the thin workflow whose refund fails twice, the first's second attempt ready before the second's first; a second server starts over the store, which reads the first run's record with no part of a firing; a worker takes one job, with no wait.
+///
+/// Expected behavior:
+/// - the first run is not set aside before the worker takes, and the worker is handed the second run's attempt;
+/// - the server says one line of the first run, at `error`, which names the space and that its record does not agree with the attempts that the store keeps of it.
+#[test]
+fn a_run_whose_record_does_not_agree_with_its_attempts_is_set_aside() {
+    listen();
+    let first = Server::new();
+    let (earlier, later) = two_ready(&first);
+    let second = with(&first, Fault::NotItsAttempts);
+    assert_eq!(taken_by_one(&second, &earlier), (vec![later], 0));
+    said_once(&earlier, Fault::NotItsAttempts);
+}
+
+/// A `settle` of an attempt of a run that is set aside is answered that the runner is unavailable, and nothing of it is recorded, though the attempt's limits came: no limit of such a run is settled until a server starts and tries again (local §7). A `beat` of the attempt is answered as the store answers it: `stop`, its limits having come.
+///
+/// Scenario: a run of the thin workflow whose refund fails twice is started and its first attempt handed out; a second server starts over the store, which cannot read back what it holds of the run as it reads its occurrences, so that it sets the run aside; its clock is then moved an hour on, past the attempt's 90 seconds with no beat and its deadline, and the worker beats the attempt and settles it as failed.
+///
+/// Expected behavior:
+/// - the run is said once as set aside; the beat is answered `stop`, and the settle unavailable;
+/// - the second server keeps no write.
+#[test]
+fn a_settle_of_an_attempt_of_a_run_set_aside_is_unavailable() {
+    listen();
+    let retried = case("thin_retried");
+    let first = Server::new();
+    let (run, job) = on_one_thread(async {
+        let (runner, _task) = first.going();
+        let run = first.start(&runner, &retried).await;
+        (run, handed(&runner).await.remove(0))
+    });
+    let kept = first.store.written().len();
+    let second = with(&first, Fault::OccurrencesUnreadable);
+    let (stopped, answer) = on_one_thread(async {
+        let (runner, _task) = second.going();
+        let _ = runner.idle().await.unwrap();
+        second.move_to(second.now().later_by(Duration::from_hours(1)));
+        let stopped = beat(&runner, &job.key, job.attempt).await;
+        let body = settled(&retried, &job).unwrap();
+        (stopped, runner.settle(&shop(), &body).await)
+    });
+    assert_eq!(set_aside(&run), 1);
+    assert_eq!(stopped, Some(BeatVerdict::Stop));
+    assert_eq!(answer, Err(Unavailable));
+    assert_eq!(first.store.written().len(), kept);
 }

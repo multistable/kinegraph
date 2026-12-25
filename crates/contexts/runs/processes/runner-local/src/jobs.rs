@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use access::Space;
 use kept_deployments::KeptDeployments;
-use kept_live_runs::{HandOut, KeptLiveRuns, NotHandedOut, ReadyAttempt};
+use kept_live_runs::{HandOut, KeptLiveRuns, NotHandedOut, ReadyAttempt, deadline};
 use kept_runs::KeptRuns;
 use runner::{Clock, Unavailable};
 use runs::record::Worker;
@@ -16,7 +16,7 @@ use crate::handle::Taking;
 use crate::held::HeldTake;
 use crate::refused::{Befell, Case};
 use crate::stepping::Known;
-use crate::task::Task;
+use crate::task::{Task, earliest};
 
 impl<S, D, C> Task<S, D, C>
 where
@@ -24,11 +24,15 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Answers a worker's `take` at `now`, as [`LocalRunner::take`](crate::LocalRunner::take) says, where its worker still waits: `until` is the end of its wait, none where the task has not read it before, and it is then `wait_seconds` from `now`. Where no attempt is handed it and its wait is not up, it is held; where none is handed it because the store did not serve a hand-out, it is answered that the runner is unavailable.
+    /// Answers a worker's `take` at `now`, as [`LocalRunner::take`](crate::LocalRunner::take) says, where its worker still waits: `until` is the end of its wait, none where the task has not read it before, and it is then `wait_seconds` from `now`. Where no attempt is handed it and its wait is not up, it is held; where none is handed it because the store did not serve a hand-out, or the limits are owed, it is answered that the runner is unavailable.
     ///
     /// The store is asked for the ready attempts of the runs of the space that are not set aside. Where a hand-out sets a run aside and fewer jobs are handed out than were asked for, while the store gave as many attempts as it was asked for, the store is asked again for the rest, leaving that run out too. Each such ask follows one that set at least one more run aside, and the runs of a space are finite, so the asking ends.
     pub(crate) async fn take(&mut self, taking: Taking, until: Option<Instant>, now: Instant) {
         if taking.reply.is_closed() {
+            return;
+        }
+        if self.limits_owed {
+            let _ = taking.reply.send(Err(Unavailable));
             return;
         }
         let until = until.unwrap_or_else(|| now.later_by(wait(&taking)));
@@ -89,7 +93,7 @@ where
             .collect()
     }
 
-    /// Hands out `ready`, an attempt of `space`, to `worker` at `now`, in one transaction with the run's record (local §4), and returns the job that the worker is handed for it; none where the run is set aside, or the attempt is not handed out, which is then left out of the reply.
+    /// Hands out `ready`, an attempt of `space`, to `worker` at `now`, in one transaction with the run's record (local §4), and returns the job that the worker is handed for it; none where the run is set aside, or the attempt is not handed out, which is then left out of the reply. Where the run's record does not hold the attempt as waiting to be handed out, the run is set aside (local §7). Once it is handed out, the next limit is no later than its first.
     ///
     /// # Errors
     ///
@@ -111,6 +115,7 @@ where
         let Some((hand_out, after)) =
             HandOut::new(&known.record, &ready.attempt, Some(worker), now)
         else {
+            self.befall(&run, Befell::Aside(Case::NotItsAttempts));
             return Ok(None);
         };
         let Some(trace) = trace() else {
@@ -143,6 +148,7 @@ where
             }
         }
         self.waiters.moved(space, &run.1, after.number);
+        self.next_limit = earliest(self.next_limit, Some(hand_out.first_limit().at));
         let job = job(space, &run.1, &ready.attempt, now, trace);
         let steps = known.steps;
         self.runs.put(
@@ -173,9 +179,8 @@ fn wait(taking: &Taking) -> Duration {
     Duration::from_secs(u64::from(seconds))
 }
 
-/// Returns the job that a worker is handed for `attempt`, an attempt of the run `run` of `space` handed out at `now` under `trace` (worker §2): the attempt as the step that asked for it wrote it, which names no connection, and a deadline `timeout_seconds` after `now` (worker §4).
+/// Returns the job that a worker is handed for `attempt`, an attempt of the run `run` of `space` handed out at `now` under `trace` (worker §2): the attempt as the step that asked for it wrote it, which names no connection, and a deadline at its hand-out's instant and its `timeout_seconds` after it, as the store counts it ([`deadline`]) (worker §4).
 fn job(space: &Space, run: &RunId, attempt: &Attempt, now: Instant, trace: String) -> Job {
-    let timeout = Duration::from_secs(u64::from(attempt.timeout_seconds.get()));
     Job {
         key: attempt.job.clone(),
         attempt: attempt.attempt,
@@ -190,7 +195,7 @@ fn job(space: &Space, run: &RunId, attempt: &Attempt, now: Instant, trace: Strin
             connection: None,
             secrets: attempt.secrets.clone(),
         },
-        deadline: now.later_by(timeout),
+        deadline: deadline(now, attempt.timeout_seconds),
         trace,
     }
 }
@@ -209,7 +214,7 @@ fn trace() -> Option<String> {
 }
 
 /// Returns `bytes` in lower-case hexadecimal, two digits for each.
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     (bytes.iter())
         .flat_map(|byte| [byte >> 4, byte & 0x0f])
         .filter_map(|digit| char::from_digit(u32::from(digit), 16))

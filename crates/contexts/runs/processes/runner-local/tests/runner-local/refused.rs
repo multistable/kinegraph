@@ -94,7 +94,7 @@ fn a_hand_out_that_the_store_refuses_is_left_out_of_the_reply() {
 
 /// A read or a write that the store does not serve is made again when the task next wakes, at most a minute later.
 ///
-/// Scenario: a run of the two waits is started, which sets its timers 30 and 60 seconds on, and the clock is moved to the first; the store does not serve, once each: the run's first step; the read of the timers that came; and the first timer's firing. Then a run of the thin workflow with an order of more than 100 cents whose first step the store did not serve, and a second server that starts over the store, which does not serve, once each: its read of the live runs; its read of the run's record; and its read of the deployments, at every call, after which a third server starts over the store with them served. Then two such runs, the second started 30 seconds after the first, the store not serving the first step of each.
+/// Scenario: a run of the two waits is started, which sets its timers 30 and 60 seconds on, and the clock is moved to the first; the store does not serve, once each: the run's first step; the read of the timers that came; and the first timer's firing. Then a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, whose first step the store did not serve, and a second server that starts over the store, which does not serve, once each: its read of the live runs; its read of the run's record; and its read of the deployments, at every call, after which a third server starts over the store with them served. Then two such runs, the second started 30 seconds after the first, the store not serving the first step of each.
 ///
 /// Expected behavior:
 /// - of the step, the task next wakes a minute after its refusal, and then makes it and fires the two timers that it sets, whose instants have come by then;
@@ -156,9 +156,9 @@ fn a_call_that_the_store_does_not_serve_is_made_again_at_most_a_minute_later() {
     two_refusals();
 }
 
-/// Returns a server whose store holds a run of the thin workflow with an order of more than 100 cents, started at [`crate::AT`], whose first step it did not serve, and the run's id.
+/// Returns a server whose store holds a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, started at [`crate::AT`], whose first step it did not serve, and the run's id: the wait of the attempt that the step opens comes after each instant to which these tests move the clock.
 fn unstepped() -> (Server, RunId) {
-    let first = Server::new();
+    let first = crate::limits::timed(300);
     let plant = Plant::Stepped(NotStepped::Unavailable);
     first.store.plant(Method::Step, 1, plant);
     let run = on_one_thread(async {
@@ -224,12 +224,17 @@ fn unserved_deployments() {
     assert_eq!((wake, steps_of(&first, &run)), (Some(at), 0));
     let errors = (said_with(&run.0).into_iter()).filter(|(level, _)| *level == Level::Error);
     assert_eq!(errors.count(), 0);
-    assert_eq!(woken(&first.again(), &run).1, 1);
+    let third = first.again();
+    on_one_thread(async {
+        let (runner, _task) = third.going();
+        let _ = runner.idle().await.unwrap();
+    });
+    assert_eq!(steps_of(&third, &run), 1);
 }
 
-/// Of two runs whose first steps the store does not serve, 30 seconds apart, the task next wakes a minute after the first refusal, and steps the first run then.
+/// Of two runs whose first steps the store does not serve, 30 seconds apart, the task next wakes a minute after the first refusal, and steps the first run then. Their refund takes 300 seconds, so that the wait of the first's attempt has not come then.
 fn two_refusals() {
-    let server = Server::new();
+    let server = crate::limits::timed(300);
     for number in [1, 2] {
         let plant = Plant::Stepped(NotStepped::Unavailable);
         server.store.plant(Method::Step, number, plant);
