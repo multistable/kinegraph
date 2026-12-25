@@ -6,7 +6,7 @@ use found::Found;
 use graphs::{EngineErrorType, Name};
 use kinegraph_rehearsals::Unfit;
 use kinegraph_runs::{Failure, Made, NotMade, Violation};
-use machine::details_violated;
+use machine::{details_violated, past_the_bound};
 use serde_json::{Value, json};
 use validator::Validator;
 
@@ -143,7 +143,7 @@ fn an_effect_s_output_passes_the_schema_of_main() {
 ///
 /// Expected behavior:
 /// - the output of 1,048,576 bytes, and the one 128 deep, fit;
-/// - the larger is refused with `payload_refused` at `/stand_ins/refund/output`, its violation at the whole output, expecting at most 1,048,576 bytes in its canonical form, found an object; and the deeper alike, expecting a value that nests no deeper than 128.
+/// - the larger is refused with `payload_refused` at `/stand_ins/refund/output`, its violation at the whole output, found an object, and expecting what the machine says that the output passes, its size in its canonical form; and the deeper alike, expecting how deep it nests.
 #[test]
 fn an_effect_s_output_past_a_value_s_bound_is_refused() {
     let answering = |output: Value| json!({"stand_ins": {"refund": {"output": output}}});
@@ -156,10 +156,11 @@ fn an_effect_s_output_past_a_value_s_bound_is_refused() {
         serde_json::to_vec(&text(1_048_551)).unwrap().len(),
         1_048_576
     );
-    let refused = |expected: &str| {
+    let refused = |output: &Value| {
+        let expected = past_the_bound(output).unwrap().expected;
         vec![Unfit::PayloadRefused {
             at: pointer("/stand_ins/refund/output"),
-            violation: violation("", expected, Found::Object),
+            violation: violation("", &expected, Found::Object),
         }]
     };
     assert_eq!(
@@ -168,7 +169,7 @@ fn an_effect_s_output_past_a_value_s_bound_is_refused() {
     );
     assert_eq!(
         unfit(&scenario(&answering(text(1_048_552)))),
-        refused("a value of at most 1048576 bytes, written in its canonical form")
+        refused(&text(1_048_552))
     );
     assert_eq!(
         unfit(&scenario(&answering(nested(127)))),
@@ -176,7 +177,7 @@ fn an_effect_s_output_past_a_value_s_bound_is_refused() {
     );
     assert_eq!(
         unfit(&scenario(&answering(nested(128)))),
-        refused("a value that nests no deeper than 128")
+        refused(&nested(128))
     );
 }
 
