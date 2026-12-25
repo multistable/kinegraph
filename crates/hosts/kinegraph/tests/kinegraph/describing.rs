@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the built program answers from its tree, each as one line on standard output with nothing on standard error: `describe`, `--help`, the listing, `--version`, and the refusals of its words (command line §1, §5, §7).
+//! What the built program answers from its tree and its names, each as one line on standard output with nothing on standard error: `describe`, `--help`, the listing, `--version`, and the refusals of its words (command line §1, §5, §7).
 
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
@@ -91,8 +91,8 @@ fn describe_prints_its_line_with_the_programs_description() {
 /// Expected behavior:
 /// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
 /// - `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
-/// - `serve`'s examples are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description and a leaf's;
-/// - `serve`'s reasons are those of its words, its settings, its store and its address; `migrate`'s the same but its address; `describe`'s those of its words and of a name that is no leaf's path; each in that order;
+/// - `serve`'s examples are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
+/// - `serve`'s reasons are those of its words, its settings, its store and its address; `migrate`'s the same but its address; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
 /// - `--help` alone prints the line that `describe` prints.
 #[test]
 fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
@@ -123,7 +123,11 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
         (
             "describe",
             json!({"effect": "read", "stays": false, "timeout_seconds": 10}),
-            json!(["kinegraph describe", "kinegraph describe serve"]),
+            json!([
+                "kinegraph describe",
+                "kinegraph describe serve",
+                "kinegraph describe not_found"
+            ]),
             vec!["unknown_option", "invalid_argument", "unknown_leaf"],
         ),
     ] {
@@ -147,6 +151,64 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
         assert_eq!(commands(&described), ["kinegraph describe"], "{path}");
     }
     assert_eq!(line(&["--help"]), line(&["describe"]));
+}
+
+/// A name of another kind than a leaf's is answered with its senses alone, read from the program's own lists and from the pages of the specification that it holds, and a name of none of the six kinds is refused.
+///
+/// Scenario: the program is run with `describe not_found`, a reason of the API's; with `describe result`, a word of three rows of contexts §3 and one of the runs page; with `describe space`, a word of the access page; and with `describe usage`, which is an exit's class and a name of none of the six kinds.
+///
+/// Expected behavior:
+/// - each of the first three exits 0, its `command` is `kinegraph describe`, its `args` the name, its result `senses` alone, and its next action describes the program;
+/// - `not_found`'s one sense is a reason's, with its `status`, 404;
+/// - `result`'s four senses are each a word's, those of contexts §3 first, in the order of the page, each with its part, then the runs page's, with none;
+/// - `space`'s one sense is the access page's word;
+/// - `usage` is refused as `describe`'s `unknown_leaf` of the name, whose fix says that the next actions name the nearest, of any kind, and exits 2.
+#[test]
+fn a_name_of_another_kind_is_answered_with_its_senses() {
+    let senses = |name: &str| {
+        let (line, exit) = line(&["describe", name]);
+        assert_eq!(exit, Some(0), "{name}");
+        assert_eq!(
+            (&line["command"], &line["args"]),
+            (&json!("kinegraph describe"), &json!({"name": name})),
+        );
+        let result = line["result"].as_object().unwrap();
+        assert_eq!(result.keys().collect::<Vec<_>>(), ["senses"], "{name}");
+        assert_eq!(commands(&line), ["kinegraph describe"], "{name}");
+        result["senses"].as_array().unwrap().clone()
+    };
+
+    let reason = senses("not_found");
+    assert_eq!(reason.len(), 1);
+    assert_eq!(reason[0]["reason"]["reason"], "not_found");
+    assert_eq!(reason[0]["reason"]["status"], 404);
+    let result = senses("result");
+    let pages: Vec<(&str, bool)> = (result.iter())
+        .map(|sense| {
+            let word = &sense["word"];
+            (word["page"].as_str().unwrap(), word.get("part").is_some())
+        })
+        .collect();
+    assert_eq!(
+        pages,
+        [
+            ("contexts.md", true),
+            ("contexts.md", true),
+            ("contexts.md", true),
+            ("runs.md", false)
+        ]
+    );
+    let space = senses("space");
+    assert_eq!(space.len(), 1);
+    assert_eq!(space[0]["word"]["page"], "access.md");
+    let (refused, exit) = line(&["describe", "usage"]);
+    assert_eq!(exit, Some(2));
+    assert_eq!(refused["error"]["reason"], "unknown_leaf");
+    assert_eq!(refused["args"], json!({"name": "usage"}));
+    assert_eq!(
+        refused["fix"],
+        "Name a leaf of the tree, or give describe a name that a line can hold: the next actions name the nearest and list every leaf."
+    );
 }
 
 /// The bare program lists its first words, in the groups of command line §8, each with its leaf's description, and so it does given `--verbose` alone.

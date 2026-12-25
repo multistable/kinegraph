@@ -64,7 +64,7 @@ impl ProgramReason {
                 "Give each word as UTF-8 text: `index` counts the word that is not, from 1 after the program's name."
             }
             Self::UnknownLeaf => {
-                "Name a leaf of the tree: the next actions describe the nearest leaf and list every leaf."
+                "Name a leaf of the tree, or give describe a name that a line can hold: the next actions name the nearest and list every leaf."
             }
             Self::UnknownOption => {
                 "Give only the options that the leaf's description lists, after its path: `closest` names those nearest to what was given."

@@ -3,7 +3,7 @@
 
 use std::ffi::OsString;
 
-use kinegraph_cli_runtime::{Asked, Tree, describe, read};
+use kinegraph_cli_runtime::{Asked, Lists, Names, Tree, describe, read};
 use output::Program;
 use serde_json::{Value, json};
 
@@ -101,7 +101,7 @@ fn of_candidates_at_one_distance_the_first_in_the_tree_leads() {
 
 /// A word of a candidate that has no given word in its place counts its length, so a longer path is no nearer for the words that were not given.
 ///
-/// Scenario: a tree of `sarve now`, under `sarve`, and `serve`, and `describe` given `sxrve`, which is 1 from `sarve` and from `serve`. `describe` measures paths alone, and `sarve now` comes before `serve` byte by byte, so this count alone tells the two apart. The reader of words measures the first word `sarve` too, which is no farther than a path under it and stands before it, so in a tree that the page allows the count tells none of its candidates apart.
+/// Scenario: a tree of `sarve now`, under `sarve`, and `serve`, with no name of another kind, and `describe` given `sxrve`, which is 1 from `sarve` and from `serve`. `describe` measures names alone, and `sarve now` comes before `serve` byte by byte, so this count alone tells the two apart. The reader of words measures the first word `sarve` too, which is no farther than a path under it and stands before it, so in a tree that the page allows the count tells none of its candidates apart.
 ///
 /// Expected behavior:
 /// - `sxrve` is led by `kinegraph describe serve`, which is 1 from it, and not by `sarve now`, which is 1 and 3 from it.
@@ -116,7 +116,8 @@ fn a_word_with_no_given_word_in_its_place_counts_its_length() {
         &[("sarve", "Start sarves, and find them.")],
     )
     .unwrap();
-    let misread = describe(&tree, Program::of("1.2.3", "Apache-2.0"), Some("sxrve")).unwrap_err();
+    let names = Names::new(&tree, Lists::default());
+    let misread = describe(&names, Program::of("1.2.3", "Apache-2.0"), Some("sxrve")).unwrap_err();
     assert_eq!(
         misread.next_actions()[0].command,
         "kinegraph describe serve"

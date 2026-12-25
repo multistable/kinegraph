@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-cli-runtime"
-description = "The tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines of what the tree answers itself (`describe`, the listing and the version), and the writer of a line with its exit class."
+description = "The tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines of what the tree answers itself (`describe`, the listing and the version) and of a leaf that ran (its result and a refusal of its own), the names of the six kinds that `describe` answers, the words read from the pages that the host hands it, the `ready` event of a leaf that stays, the cut of a text that the caller gave, and the writer of a line with its exit class and of an event."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,3 +17,7 @@ workspace = true
 [dependencies]
 output.workspace = true
 serde_json.workspace = true
+
+# The tests plant a rule among the names that `describe` answers.
+[dev-dependencies]
+graphs.workspace = true

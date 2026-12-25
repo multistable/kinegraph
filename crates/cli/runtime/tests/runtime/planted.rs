@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A tree planted for the tests, and how they read words against it.
+//! A tree planted for the tests, the names planted over it, and how the tests read words against it.
 //!
 //! It holds a leaf of each form that the reader tells apart, in four groups: `serve`, whose options take one value each, and `migrate`, a second leaf of one word; `describe`, whose one positional argument takes every word left; under the first word `runs`, which is no leaf's path and has a sentence of its own, `runs start`, which needs a positional argument and takes a switch and a list, and `runs find`; and `check`, whose template writes a switch before its positional argument.
+//!
+//! Its names are its paths, the events that `serve` writes, `ready` and `end`, and the four lists of [`lists`]: the reasons `unknown_leaf`, of the program's own, and `not_found`, of the API's; the rule `not_json`; the settings `mode` and `listen`, which the planted settings page describes, and `held`, which it does not; and the words of the planted pages, which [`PAGES`] gives out of the order of their file names.
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::num::NonZeroU32;
 use std::sync::LazyLock;
 
-use kinegraph_cli_runtime::{Asked, Invocation, Misread, Tree, read};
-use output::{Asks, Effect, EventName, Lasting, Leaf, LeafDescription, ResultSchema, Version};
+use graphs::Rule;
+use kinegraph_cli_runtime::{Asked, Invocation, Lists, Misread, Names, Tree, read};
+use output::{
+    Asks, Effect, EventName, Lasting, Leaf, LeafDescription, ProgramReason, ProgramReasonItem,
+    Reason, ReasonItem, ReasonSense, ResultSchema, RuleItem, Version,
+};
 use serde_json::{Map, Value, json};
 
 /// Returns the leaf of `path`, with `template`, `parameters` and `examples`, that finishes.
@@ -116,6 +122,49 @@ pub(crate) const RUNS: (&str, &str) = ("runs", "Start runs, and find them.");
 
 /// The planted tree, made once.
 pub(crate) static TREE: LazyLock<Tree> = LazyLock::new(tree);
+
+/// A page of words: a Words table whose rows name `check` with what follows its comma, `type` and `fit` in one cell, `unknown` in code marks, `command line` in two words, `not_jsoa`, `ready`, an event's name too, and `store's version`, whose apostrophe a shell reads; and a `Not said` table, which gives none.
+const WORDS: &str = "# B\n\n## 4. Words\n\n| Word | Meaning |\n|---|---|\n| **check**, of `doctor` | one thing that `doctor` looks at |\n| **type**, **fit** | what a value is, and whether it is one |\n| **`unknown`** | a word that no list holds |\n| **command line** | the program |\n| **not_jsoa** | a word one letter from a rule |\n| **ready** | able to take a call |\n| **store's version** | the version that a store is at |\n\n| Not said | Said |\n|---|---|\n| **check**, of a document | judge |\n";
+
+/// A context page's Language: a `Defined on` table, whose rows point and give none, and a row that defines `check` there.
+const LANGUAGE: &str = "# A\n\n## Language\n\n| Word | Defined on |\n|---|---|\n| **answer** | [runs](runs.md) |\n\n| Word | Meaning |\n|---|---|\n| **check** | what turns a document into a checked graph |\n\n## 1. Else\n\n| Word | Meaning |\n|---|---|\n| **elsewhere** | a row of no table of words |\n";
+
+/// Contexts §3: `answer` of runs, which gives a sense, and of runs again, whose meaning opens *not said*; `check` of the tools' hub alone, which gives none, and of the repository's hub and a page, which gives its sense.
+const CONTEXTS: &str = "# Contexts\n\n## 3. Where a word changes its meaning\n\n| Word | Part | What it means there |\n|---|---|---|\n| answer | runs | what a person gives an approval |\n| answer | runs | not said of what an attempt gives back |\n| check | the tools, in [`tools/AGENTS.md`](../../tools/AGENTS.md) | a command that a change owes |\n| check | the repository, in [`AGENTS.md`](../../AGENTS.md), and the [command line](cli.md) page | the plain sense |\n";
+
+/// Settings §2, which describes `mode`, whose `Default` cell is empty, and `listen`, and its Words, whose one table says what is not said.
+const SETTINGS: &str = "# Settings\n\n## 2. The settings\n\n| Setting | Takes | Default | What it says |\n|---|---|---|---|\n| `mode` | a mode | | How the server runs |\n| `listen` | an address | `[::1]:1` | Where the server listens |\n\n## 3. Words\n\n| Not said | Said |\n|---|---|\n| **config** | settings |\n";
+
+/// The planted pages, out of the order of their file names.
+pub(crate) const PAGES: [(&str, &str); 4] = [
+    ("b.md", WORDS),
+    ("a.md", LANGUAGE),
+    ("contexts.md", CONTEXTS),
+    ("settings.md", SETTINGS),
+];
+
+/// Returns the planted lists, over `pages`.
+pub(crate) fn lists<'p>(pages: &'p [(&'p str, &'p str)]) -> Lists<'p> {
+    Lists {
+        reasons: vec![
+            (
+                ProgramReason::UnknownLeaf.name(),
+                ReasonSense::Program(ProgramReasonItem::from(ProgramReason::UnknownLeaf)),
+            ),
+            (
+                Reason::NotFound.name(),
+                ReasonSense::Server(ReasonItem::from(Reason::NotFound)),
+            ),
+        ],
+        rules: vec![(Rule::NotJson.name(), RuleItem::from(Rule::NotJson))],
+        settings: vec!["mode", "listen", "held"],
+        pages,
+    }
+}
+
+/// The names planted over the planted tree, made once.
+pub(crate) static NAMES: LazyLock<Names<'static>> =
+    LazyLock::new(|| Names::new(&TREE, lists(&PAGES)));
 
 /// Returns what the words of `line`, parted by spaces, ask of the planted tree.
 pub(crate) fn words(line: &str) -> Result<Invocation<'static>, Misread> {
