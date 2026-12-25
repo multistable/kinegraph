@@ -8,12 +8,6 @@ use serde_json::Value;
 use crate::tree::Tree;
 use crate::workflow::{held, ran, steps};
 
-/// Puts this checkout's pinned `tool` in the root of `tree`.
-fn pinned(tree: &Tree, tool: &str) {
-    let tools = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/tools/bin");
-    tree.run(&format!("ln -s {tools}/{tool} {tool}"));
-}
-
 /// What the workspace depends on is held to `deny.toml`.
 ///
 /// Scenario: the repository's own check and policy read a workspace of which one crate takes a supplier's, under the GPL, and one from a git repository.
@@ -34,7 +28,7 @@ fn a_dependency_is_held_to_the_policy() {
         "dependencies",
         &format!("[member.one]\nholds = \"\"\n[member.one.check.dependencies]\n{check}\n"),
     );
-    pinned(&tree, "cargo-deny");
+    tree.pinned("cargo-deny");
     tree.write("deny.toml", &read("deny.toml"));
     tree.write(
         "Cargo.toml",
@@ -109,8 +103,8 @@ fn each_scan_refuses_its_fault() {
     let tree = Tree::copy("scans");
     // Git names an ignored folder only beside files that it holds.
     tree.run("git add .");
-    pinned(&tree, "zizmor");
-    pinned(&tree, "uv");
+    tree.pinned("zizmor");
+    tree.pinned("uv");
     let scan = |id: &str| {
         let id = format!("\n        id: {id}\n");
         let step = steps.iter().find(|step| step.contains(&id)).unwrap();
@@ -152,7 +146,7 @@ fn a_scan_that_misses_its_canary_is_not_trusted() {
     let (_, strict) = workflow.split_once("strict=(").unwrap();
     let (strict, _) = strict.split_once(")\n").unwrap();
     let tree = Tree::new("canary", "");
-    pinned(&tree, "betterleaks");
+    tree.pinned("betterleaks");
     tree.write(".github/betterleaks.toml", &held("betterleaks.toml"));
     tree.write("canary.sh", &held("secrets-canary.sh"));
     tree.write("no-waivers/empty", "");
@@ -200,7 +194,7 @@ fn a_secret_in_a_change_is_found() {
     let (_, script) = step.split_once("run: |\n").unwrap();
 
     let tree = Tree::new("secrets", "");
-    pinned(&tree, "betterleaks");
+    tree.pinned("betterleaks");
     tree.write(".github/betterleaks.toml", &held("betterleaks.toml"));
     tree.write(".github/secrets-canary.sh", &held("secrets-canary.sh"));
     tree.write(".gitignore", "/betterleaks\n/target/\n/*.sh\n");

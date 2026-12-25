@@ -81,6 +81,12 @@ impl Tree {
         fs::read_to_string(self.0.join(name)).unwrap()
     }
 
+    /// Puts this checkout's pinned `tool` in the root, where `run` finds it before any other.
+    pub(crate) fn pinned(&self, tool: &str) {
+        let tools = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/tools/bin");
+        self.run(&format!("ln -s {tools}/{tool} {tool}"));
+    }
+
     /// Runs the tool here with the words of `line`.
     pub(crate) fn xtask(&self, line: &str) -> Said {
         self.run(&format!("{} {line}", env!("CARGO_BIN_EXE_xtask")))
