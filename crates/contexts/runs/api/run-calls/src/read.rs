@@ -10,7 +10,7 @@ use listen::Holds;
 use output::{Context, Refusal};
 use requests::{BODY, Call, InSpace, RETRY_AFTER_SECONDS, json, problem, unavailable_retry_after};
 use runner::Clock;
-use runs::Read;
+use runs::{Read, WaitSeconds};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 use starting::{NotReplied, Waiters, read};
@@ -42,7 +42,8 @@ pub async fn answer_read(
         Ok(body) => body,
         Err(refusal) => return problem(refusal),
     };
-    let waits = body.wait_seconds.is_some_and(|wait| wait.seconds() > 0);
+    let wait = body.wait_seconds.unwrap_or(WaitSeconds::ZERO);
+    let waits = !wait.duration().is_zero();
     let counted = waits.then(|| holds.hold());
     if let Some(None) = counted {
         let judged = Read {
