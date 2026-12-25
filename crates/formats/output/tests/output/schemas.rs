@@ -119,7 +119,10 @@ pub(crate) fn validator_at(path: &str) -> Result<jsonschema::Validator, String> 
 
 /// The files of releases' call `deploy`, of the calls `read` and `start` of runs and of the worker's three calls, each with the definitions of what a client or a worker sends beside the reply, which stay as they are (API §1): `deploy`'s body with the two ways in which it states a workflow; the worker's bodies, with the objects that only they hold, and the details that a library writes as a failure's.
 pub(crate) const CALLS: [(&str, &[&str]); 4] = [
-    ("contracts/schemas/deploy.v1.json", &["Deploy", "StatedWorkflow"]),
+    (
+        "contracts/schemas/deploy.v1.json",
+        &["Deploy", "StatedWorkflow"],
+    ),
     ("contracts/schemas/read.v1.json", &["Read"]),
     ("contracts/schemas/start.v1.json", &["Start"]),
     (

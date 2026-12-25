@@ -29,8 +29,8 @@ fn mapped(map: &str) -> Option<Vec<Stated>> {
 /// Returns the contexts of the answer, in its order, each with the sentence that the generated schema gives it, or none where a context is in the one and not in the other.
 fn answered() -> Option<Vec<Stated>> {
     let answer = serde_json::to_value(Program::of("1.2.3", "Apache-2.0")).ok()?;
-    let describe = (generated().into_iter())
-        .find(|file| file.path == "contracts/schemas/describe.v1.json")?;
+    let describe =
+        (generated().into_iter()).find(|file| file.path == "contracts/schemas/describe.v1.json")?;
     let schema: Value = serde_json::from_str(&describe.text).ok()?;
     let names = answer.get("contexts")?.as_array()?;
     let cases = schema.pointer("/$defs/Context/oneOf")?.as_array()?;
