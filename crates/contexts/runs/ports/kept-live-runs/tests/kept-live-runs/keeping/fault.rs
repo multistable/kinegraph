@@ -118,15 +118,15 @@ pub(crate) enum Fault {
     LimitsOneSpace,
     /// It keeps, as the first limit of an attempt that it hands out, the limit of one handed out to a worker, whoever it was handed out to.
     HandOutLimitIgnored,
-    /// It answers a beat as taken, and moves nothing.
+    /// It answers a beat as kept, and moves nothing.
     BeatIgnored,
-    /// It answers a beat of an attempt that was never handed out as taken.
+    /// It answers a beat of an attempt that was never handed out as kept.
     BeatOfAnyAttempt,
-    /// It takes a beat of an attempt that was settled.
+    /// It keeps a beat of an attempt that was settled.
     BeatAfterTheEnd,
     /// It answers a beat of an attempt that was never handed out as ended, where its run has ended.
     BeatEndedFirst,
-    /// It takes a beat of an attempt whose first limit is at or before the beat's instant.
+    /// It keeps a beat of an attempt whose first limit is at or before the beat's instant.
     BeatPastItsLimit,
     /// It moves the first limit of an attempt at a beat as though it was handed out to a worker, whatever limit it keeps.
     BeatMovesEveryLimit,

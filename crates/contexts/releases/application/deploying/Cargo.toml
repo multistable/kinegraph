@@ -29,6 +29,7 @@ kept-deployments.workspace = true
 releases.workspace = true
 serde_json.workspace = true
 
-# `at-once` runs the use cases in their tests, over the port's adapter in memory.
+# `at-once` runs the use cases in their tests, over the port's adapter in memory, which
+# answers its own calls through it as it keeps a deployment over a space's last.
 [dev-dependencies]
 at-once.workspace = true

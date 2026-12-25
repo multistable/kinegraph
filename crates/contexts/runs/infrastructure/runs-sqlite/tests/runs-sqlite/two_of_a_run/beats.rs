@@ -15,13 +15,13 @@ use crate::racing::raced;
 use crate::shared::PATIENT;
 use crate::walked::{Walking, begin, kit};
 
-/// Of a beat and a worker's settlement of one attempt at once, the settlement is recorded, and the beat is taken before it or refused as ended.
+/// Of a beat and a worker's settlement of one attempt at once, the settlement is recorded, and the beat is kept before it or refused as ended.
 ///
-/// Scenario: a run of the suite's own document, `c`, is started and stepped, and its attempt at `again`, of 300 seconds, is handed out to the worker; while a third connection holds the write lock, one adapter takes a beat of it ten seconds in, and another records the worker's settlement of it a second in, on two threads; then the limits that came by an hour in are read.
+/// Scenario: a run of the suite's own document, `c`, is started and stepped, and its attempt at `again`, of 300 seconds, is handed out to the worker; while a third connection holds the write lock, one adapter keeps a beat of it ten seconds in, and another records the worker's settlement of it a second in, on two threads; then the limits that came by an hour in are read.
 ///
 /// Expected behavior:
 /// - the settlement is recorded as the run's occurrence numbered 2;
-/// - the beat is taken, or refused as ended;
+/// - the beat is kept, or refused as ended;
 /// - the attempt is among no limits.
 #[test]
 fn of_a_beat_and_a_settlement_of_one_attempt_at_once_the_settlement_is_recorded() {
@@ -68,13 +68,13 @@ fn of_a_beat_and_a_settlement_of_one_attempt_at_once_the_settlement_is_recorded(
     );
 }
 
-/// Of a beat and the hand-out of one attempt at once, the hand-out is kept, and the beat is refused as unknown before it or taken after it.
+/// Of a beat and the hand-out of one attempt at once, the hand-out is kept, and the beat is refused as unknown before it or kept after it.
 ///
-/// Scenario: a run of the suite's own document, `c`, is started and stepped, which opens its attempt at `again`, of 300 seconds; while a third connection holds the write lock, one adapter hands it out to the worker, and another takes a beat of it ten seconds in, on two threads; then the limits that came by 95 seconds in are read.
+/// Scenario: a run of the suite's own document, `c`, is started and stepped, which opens its attempt at `again`, of 300 seconds; while a third connection holds the write lock, one adapter hands it out to the worker, and another keeps a beat of it ten seconds in, on two threads; then the limits that came by 95 seconds in are read.
 ///
 /// Expected behavior:
 /// - the hand-out is kept;
-/// - the beat is refused as unknown, and the attempt is lost 90 seconds in, among the limits; or it is taken, and the attempt is lost 100 seconds in, not among them.
+/// - the beat is refused as unknown, and the attempt is lost 90 seconds in, among the limits; or it is kept, and the attempt is lost 100 seconds in, not among them.
 #[test]
 fn of_a_beat_and_a_hand_out_of_one_attempt_at_once_the_beat_is_unknown_or_after_it() {
     let path = database("beat-and-hand-out");
