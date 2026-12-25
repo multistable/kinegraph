@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! One attempt at a job, on a task of its own: its work, polled beside its beats, and its settlement, within its deadline (worker §4).
 //!
-//! An attempt's work is dropped where its beat is answered `stop` or `unknown`, where its deadline passes, where its beat is refused for good, and where the worker stops, and the worker says why, of every attempt that it was handed, whether or not its work was first polled. The deadline is read on the wall's clock, once, as the attempt starts.
+//! An attempt's work is dropped where its beat is answered `stop`, `unknown` or a verdict that this build does not know, where its deadline passes, where its beat is refused for good, and where the worker stops, and the worker says why, of every attempt that it was handed, whether or not its work was first polled. The deadline is read on the wall's clock, once, as the attempt starts.
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::future::{Future, poll_fn};
 use std::path::Path;
@@ -12,7 +13,7 @@ use std::task::Poll;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use graphs::One;
-use runs::{Beat, BeatReply, BeatVerdict, Instant, SettleReply, Work};
+use runs::{Beat, BeatReplyRead, BeatVerdict, Instant, SettleReplyRead, Word, Work};
 use sha2::{Digest as _, Sha256};
 
 use super::serving::{Either, Pace, Unmended, called, first, written};
@@ -38,7 +39,7 @@ impl Attempt {
     pub(super) fn done(self, job: runs::Job) -> impl Future<Output = Result<(), Refused>> {
         let said = Dropped {
             named: named(&job),
-            why: "the worker stopped",
+            why: Cow::Borrowed("the worker stopped"),
             done: false,
         };
         self.dropped_or_done(job, said)
@@ -49,7 +50,7 @@ impl Attempt {
         let left = left_until(job.deadline);
         let beaten = tokio::time::timeout(left, self.beaten(&job, &mut said)).await;
         beaten.unwrap_or_else(|_| {
-            said.why = "its deadline passed";
+            said.why = Cow::Borrowed("its deadline passed");
             Ok(())
         })
     }
@@ -71,28 +72,33 @@ impl Attempt {
                 break;
             }
             let answered = work
-                .beside(called::<BeatReply>(
+                .beside(called::<BeatReplyRead>(
                     &self.told, self.pace, "beat", &beat, 0, 0,
                 ))
                 .await;
             match answered.map_err(Unmended::refused) {
                 Err(refused) => {
-                    said.why = "its beat was refused for good";
+                    said.why = Cow::Borrowed("its beat was refused for good");
                     return Err(refused);
                 }
-                Ok(BeatReply {
-                    verdict: BeatVerdict::GoOn,
-                }) => {}
-                Ok(BeatReply {
-                    verdict: verdict @ (BeatVerdict::Stop | BeatVerdict::Unknown),
-                }) => {
-                    said.why = if verdict == BeatVerdict::Stop {
-                        "its beat was answered `stop`"
-                    } else {
-                        "its beat was answered `unknown`"
-                    };
-                    return Ok(());
-                }
+                Ok(BeatReplyRead { verdict }) => match verdict {
+                    Word::Known(BeatVerdict::GoOn) => {}
+                    Word::Known(BeatVerdict::Stop) => {
+                        said.why = Cow::Borrowed("its beat was answered `stop`");
+                        return Ok(());
+                    }
+                    Word::Known(BeatVerdict::Unknown) => {
+                        said.why = Cow::Borrowed("its beat was answered `unknown`");
+                        return Ok(());
+                    }
+                    // A verdict that this build does not know ends the work as `stop` does (worker §3).
+                    Word::Later(later) => {
+                        said.why = Cow::Owned(format!(
+                            "its beat was answered `{later}`, a verdict that this build does not know"
+                        ));
+                        return Ok(());
+                    }
+                },
             }
         }
         match work.taken() {
@@ -102,21 +108,24 @@ impl Attempt {
         }
     }
 
-    /// Settles an attempt, and says so where what was settled did not pass.
+    /// Settles an attempt, and says so where what was settled did not pass. A verdict that this build does not know does nothing more, as `accepted` does (worker §3).
     async fn settled(&self, job: &runs::Job, withheld: &Withheld) -> Result<(), Refused> {
         let settled =
-            called::<SettleReply>(&self.told, self.pace, "settle", &written(withheld), 0, 0)
+            called::<SettleReplyRead>(&self.told, self.pace, "settle", &written(withheld), 0, 0)
                 .await
                 .map_err(Unmended::refused)?;
         match settled {
             // The violation's place is not said: its steps can be keys of the result, which are the run's content (security §4). The reply and the run's record keep it.
-            SettleReply::Violated(violation) => log::warn!(
+            SettleReplyRead::Violated(violation) => log::warn!(
                 "the settlement of the attempt at {} did not pass, and the attempt failed: {} expected, and {} found",
                 named(job),
                 violation.expected,
                 violation.found
             ),
-            SettleReply::Accepted | SettleReply::Ended | SettleReply::Unknown => {}
+            SettleReplyRead::Accepted
+            | SettleReplyRead::Ended
+            | SettleReplyRead::Unknown
+            | SettleReplyRead::Later(_) => {}
         }
         Ok(())
     }
@@ -127,7 +136,7 @@ struct Dropped {
     /// How a line names the attempt.
     named: String,
     /// Why its work is dropped.
-    why: &'static str,
+    why: Cow<'static, str>,
     /// Whether its work was done, so that nothing is dropped.
     done: bool,
 }

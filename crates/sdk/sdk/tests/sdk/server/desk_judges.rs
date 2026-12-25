@@ -64,14 +64,14 @@ fn among(faults: &[String], said: &str) -> bool {
 
 /// A reply that a test scripts out of the schema, not served unjudged, fails the test.
 ///
-/// Scenario: the test server answers a beat with a verdict that is none, and is stopped.
+/// Scenario: the test server answers a beat with a reply whose `verdict` is no text, and is stopped.
 ///
 /// Expected behavior:
 /// - it fails its test, naming the call and the pointer of the fault.
 #[test]
 fn the_test_server_fails_its_test_with_a_reply_out_of_the_schema() {
     let desk = Desk::serving(None);
-    desk.reply(answered(200, &json!({"verdict": "maybe"}), &[]));
+    desk.reply(answered(200, &json!({"verdict": 1}), &[]));
 
     let _ = beat(
         &Server::told(Some(&desk.address), Some("shop"), &told(&[])).unwrap(),
