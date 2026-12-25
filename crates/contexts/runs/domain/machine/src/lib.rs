@@ -27,7 +27,7 @@ mod timer;
 mod values;
 
 pub use apply::{Step, apply};
-pub use attempts::details_violated;
+pub use attempts::{details_violated, settled};
 pub use edge::{EdgeState, ErrorEdge, Port, edge_state};
 pub use end::ending;
 pub use join::{Judgment, judge};
