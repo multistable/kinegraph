@@ -6,12 +6,22 @@ use serde_json::{Map, Value, json};
 use super::{LATER_CASE, LATER_STATES, later_word, opened, words};
 use crate::generated::replies;
 
-/// Returns the two later words: a text's and a whole number's.
+/// Returns the two later words: a text's and a whole number's, the number's of a set that states no least.
 fn later_words() -> [Value; 2] {
+    let stated = json!({});
     [
-        later_word(&[(json!("word"), None)]),
-        later_word(&[(json!(1), None)]),
+        later_word(&stated, &[(json!("word"), None)]),
+        later_word(&stated, &[(json!(1), None)]),
     ]
+}
+
+/// Returns whether `schema` is a later word that the opening gives: one of [`later_words`], a whole number's with the least that its set states in the place of 0.
+fn is_later_word(schema: &Value) -> bool {
+    let mut least_taken = schema.clone();
+    if let Value::Object(object) = &mut least_taken {
+        object.insert("minimum".to_owned(), json!(0));
+    }
+    later_words().contains(schema) || later_words()[1] == least_taken
 }
 
 /// Returns whether `schema` is the later case that the opening gives a sum under a tag, by its description: that of every such case, or that of a sum of [`LATER_STATES`].
@@ -37,7 +47,7 @@ fn undone(schema: &Value) -> Value {
                 .collect();
             let cases = object.get("anyOf").and_then(Value::as_array);
             let set = cases.and_then(|cases| match cases.as_slice() {
-                [Value::Object(set), later] if later_words().contains(later) => Some(set.clone()),
+                [Value::Object(set), later] if is_later_word(later) => Some(set.clone()),
                 _ => None,
             });
             if let Some(mut set) = set {
@@ -74,7 +84,7 @@ fn as_any_of(schema: &Value) -> Value {
 
 /// Returns how many later words and later cases `schema` holds, the opening's and those that its types state.
 fn laters(schema: &Value) -> usize {
-    let here = usize::from(later_words().contains(schema) || is_later_case(schema));
+    let here = usize::from(is_later_word(schema) || is_later_case(schema));
     let inside: usize = match schema {
         Value::Array(items) => items.iter().map(laters).sum(),
         Value::Object(object) => object.values().map(laters).sum(),
