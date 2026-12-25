@@ -196,7 +196,7 @@ fn ended(record: &Record) -> Ended {
 
 /// Returns whether the run whose record is `record` has not ended.
 pub(crate) fn is_live(record: &Record) -> bool {
-    matches!(record.run.status, Status::Pending | Status::Running)
+    !record.run.status.has_ended()
 }
 
 /// Returns the jobs that a worker's `take` held for no time is handed in `shop` through `runner`, once the runner is idle.

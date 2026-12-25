@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! [`Waiters`]: the held `read`s that wait, each for its run's record to pass a number (API §6), by their run, and what wakes them: a write of the run told by [`Waiters::moved`].
+//! [`Waiters`]: the held `read`s that wait, each for its run's record to pass a number (API §6), by their run, and what wakes them: a write of the run told by [`Waiters::written`].
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -11,7 +11,7 @@ use std::task::{Context, Poll, Waker};
 use access::Space;
 use runs::RunId;
 
-/// The held `read`s that wait, each for its run's record to pass a number, by their space and their run. [`Waiters::moved`] is told of a write that moved a record, and wakes each held `read` of that run that the write passed.
+/// The held `read`s that wait, each for its run's record to pass a number, by their space and their run. [`Waiters::written`] is told of a write of a record, and wakes each held `read` of that run that the write passed.
 #[derive(Debug, Default)]
 pub struct Waiters {
     /// The waiters, and the number that the next is given.
@@ -40,7 +40,7 @@ struct Waiting {
 
 impl Waiters {
     /// Is told that the record of `run` in `space` was written at `number`, and wakes each held `read` of that run whose `after` is below it, once. It does not await: it takes the one lock that every held `read`'s poll and drop take, reads the waiters of that run alone, marks each that the write passed, and wakes them once it has let the lock go; each held `read` then reads the record again in its own task.
-    pub fn moved(&self, space: &Space, run: &RunId, number: NonZeroU64) {
+    pub fn written(&self, space: &Space, run: &RunId, number: NonZeroU64) {
         let woken: Vec<Waker> = {
             let mut held = self.held();
             let Some(waiting) = held.waiting.get_mut(&(space.clone(), run.clone())) else {

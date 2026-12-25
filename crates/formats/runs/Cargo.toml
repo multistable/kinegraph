@@ -15,8 +15,9 @@ workspace = true
 # found and pointer say a violation's kind and place, and a secret's place; pointer also says
 # where a state read differs from what this build writes. own-members makes each case of a
 # closed set refuse a member that another case states and it does not. nesting counts how deep
-# `read`'s reply nests once it is written from a record's kept parts; serde_json holds each
-# part's text as one value and writes it out as it was kept (`raw_value`).
+# `read`'s reply nests once it is written from a record's kept parts, and reads each part's text
+# within its bound; serde_json holds each part's text as one value and writes it out as it was
+# kept (`raw_value`).
 [dependencies]
 access.workspace = true
 found.workspace = true

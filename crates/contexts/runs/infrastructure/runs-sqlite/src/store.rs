@@ -9,7 +9,7 @@
 //!
 //! Each takes a transaction and neither commits it nor rolls it back: the one that began it does. One that writes is to be begun with `sqlite::write`, so that what it reads stays as it read it until it commits.
 //!
-//! [`run_ended`] makes the one call from this module into the other: a run's end touches the tables of both, which is why one crate gives both ports over one connection. It also gives that module [`read_text`], the reader of a text that the format writes, which counts its nesting first.
+//! [`run_ended`] makes the one call from this module into the other: a run's end touches the tables of both, which is why one crate gives both ports over one connection. An occurrence, such as a `started` or a settlement, and an attempt hold values that may nest as deep as a value may (bounds §1), with their own object above them, so this module and the other each read them by `nesting::read_json`; a text that nests deeper, or holds more than one value, is unreadable.
 
 mod keeping;
 mod reading;
@@ -23,8 +23,6 @@ use graphs::Digest;
 use kept_runs::{NotKept, NotRead};
 use runs::record::PartText;
 use runs::{Instant, Occurrence, RunId};
-use serde_json::Deserializer;
-use serde_json::de::StrRead;
 use sqlite::{Error, OptionalExtension, Transaction, params, unreadable};
 
 pub(crate) use self::keeping::{start, whole, write};
@@ -138,32 +136,12 @@ pub(crate) fn first_occurrence(
         .optional()
         .map_err(|error| failed(&error))?;
     row.map(|(started, at)| {
-        let started = read_text(&started, Deserializer::into_iter::<Occurrence>)
-            .ok_or(NotRead::Unreadable)?;
+        let started = nesting::read_json::<Occurrence>(started.as_bytes())
+            .map_err(|_| NotRead::Unreadable)?;
         let at = at.parse().map_err(|_| NotRead::Unreadable)?;
         Ok((started, at))
     })
     .transpose()
-}
-
-/// Returns the value that `text` writes, an occurrence or an attempt, read by `values` as a stream of values of its type (`Deserializer::into_iter`), or none where it is not one such value as the format writes it.
-///
-/// An occurrence, such as a `started` or a settlement, and an attempt hold values that may nest as deep as a value may (bounds §1), and their own object is one level more, past the 128 that `serde_json` reads by its default. So the text's nesting is counted first, and one that nests past [`nesting::DEEPEST`] is none; the rest is read with no limit of `serde_json`'s own, as `Line::read` reads a line.
-pub(crate) fn read_text<'a, T, E, Values>(
-    text: &'a str,
-    values: impl FnOnce(Deserializer<StrRead<'a>>) -> Values,
-) -> Option<T>
-where
-    Values: Iterator<Item = Result<T, E>>,
-{
-    if nesting::past(text.as_bytes(), nesting::DEEPEST).is_some() {
-        return None;
-    }
-    let mut reader = Deserializer::from_str(text);
-    reader.disable_recursion_limit();
-    let mut read = values(reader);
-    let value = read.next()?.ok()?;
-    read.next().is_none().then_some(value)
 }
 
 /// Returns the digest of the revision that `run` in `space` runs, and whether a write ended it; or none where no run of that id is kept in the space.

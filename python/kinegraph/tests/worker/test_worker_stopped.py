@@ -12,6 +12,7 @@ import signal
 import subprocess
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import IO
 
@@ -264,7 +265,7 @@ def test_an_attempt_stopped_before_its_work_was_first_polled_says_so(
 
     async def taken_and_stopped() -> None:
         loop = Serving(told, [waits], 1)
-        loop._start(handed)  # noqa: SLF001 -- a case that no public door places  # pyright: ignore[reportPrivateUsage] -- a case that no public door places
+        loop._start(handed, datetime.fromisoformat(handed.deadline))  # noqa: SLF001 -- a case that no public door places  # pyright: ignore[reportPrivateUsage] -- a case that no public door places
         held = list(loop._held)  # noqa: SLF001 -- a case that no public door places  # pyright: ignore[reportPrivateUsage] -- a case that no public door places
         for task in held:
             task.cancel()

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; and unavailable where the store did not serve the call or cannot read back what it holds of the attempt, while the limits that came are not read, and while what the store holds of the limits cannot be read back.
+//! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; unavailable where the store did not serve the call and while the limits that came are not read, whatever the cause; and unreadable where the store cannot read back what it holds of the attempt.
 
 use std::fmt::Write as _;
 use std::num::NonZeroU32;
 
+use access::Space;
 use kept_live_runs::{NotBeaten, NotRead};
 use kinegraph_runner::Unavailable;
+use kinegraph_runner_local::NotAnswered;
 use log::Level;
 use runs::{BeatVerdict, Command, JobKey, Settle, SettleReply, Settlement};
 use serde_json::json;
@@ -43,12 +45,12 @@ fn a_beat_is_answered_by_what_the_store_holds_of_its_attempt() {
         let _ = server.start(&runner, &case("thin_big")).await;
         let _ = runner.idle().await.unwrap();
         let (job, attempt) = opened(&server);
-        let unknown = Some(BeatVerdict::Unknown);
+        let unknown = Ok(BeatVerdict::Unknown);
         assert_eq!(beat(&runner, &job, attempt).await, unknown);
         let other = JobKey("[\"elsewhere\"]".to_owned());
         assert_eq!(beat(&runner, &other, attempt).await, unknown);
         assert_eq!(handed(&runner).await.len(), 1);
-        assert_eq!(beat(&runner, &job, attempt).await, Some(BeatVerdict::GoOn));
+        assert_eq!(beat(&runner, &job, attempt).await, Ok(BeatVerdict::GoOn));
         let result = Settlement::Result(json!({"refund_id": "r-1"}));
         let body = Settle {
             key: job.clone(),
@@ -60,37 +62,65 @@ fn a_beat_is_answered_by_what_the_store_holds_of_its_attempt() {
             Ok(SettleReply::Accepted)
         );
         let _ = runner.idle().await.unwrap();
-        assert_eq!(beat(&runner, &job, attempt).await, Some(BeatVerdict::Stop));
+        assert_eq!(beat(&runner, &job, attempt).await, Ok(BeatVerdict::Stop));
     });
 }
 
-/// A `beat` that the store does not serve, or whose attempt it cannot read back, is answered that the runner is unavailable, and the worker may beat again; the second is said at `error`, naming the space, the SHA-256 of the attempt's key in lower-case hexadecimal and the case, and no line writes the key as it is (security §4).
+/// A `beat` that the store does not serve is answered unavailable, and the worker may beat again.
 ///
-/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker beats it while the store does not serve the beat, then while it cannot read back what it holds of the attempt, and then once more.
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker beats it while the store does not serve the beat, and then once more.
 ///
 /// Expected behavior:
-/// - the first two are answered unavailable, and the third `go_on`;
-/// - one line is said at `error` that holds the SHA-256 of the attempt's key, which names the space `shop` and that the store cannot read back what it holds of the attempt;
-/// - no line holds the attempt's key as it is.
+/// - the first is answered unavailable, and the second `go_on`.
 #[test]
 fn a_beat_that_the_store_does_not_serve_is_unavailable() {
+    let server = Server::new();
+    let plant = Plant::Beaten(NotBeaten::Unavailable);
+    server.store.plant(Method::Beat, 1, plant);
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let _ = server.start(&runner, &case("thin_big")).await;
+        let job = handed(&runner).await.remove(0);
+        assert_eq!(
+            beat(&runner, &job.key, job.attempt).await,
+            Err(NotAnswered::Unavailable)
+        );
+        assert_eq!(
+            beat(&runner, &job.key, job.attempt).await,
+            Ok(BeatVerdict::GoOn)
+        );
+    });
+}
+
+/// A `beat` whose attempt the store cannot read back is answered unreadable, and the worker may beat again; each such beat is said at `error`, naming the space, the SHA-256 of the attempt's key in lower-case hexadecimal and the case, and no line writes the key as it is (security §4).
+///
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker beats it twice while the store cannot read back what it holds of the attempt, and then once more.
+///
+/// Expected behavior:
+/// - the first two are answered unreadable, and the third `go_on`;
+/// - two lines are said at `error` that hold the SHA-256 of the attempt's key, each of which names the space `shop` and that the store cannot read back what it holds of the attempt;
+/// - no line holds the attempt's key as it is.
+#[test]
+fn a_beat_whose_attempt_the_store_cannot_read_back_is_unreadable() {
     listen();
     let server = Server::new();
-    let plants = [NotBeaten::Unavailable, NotBeaten::Unreadable];
-    for (number, not_beaten) in (1..).zip(plants) {
-        server
-            .store
-            .plant(Method::Beat, number, Plant::Beaten(not_beaten));
+    for number in [1, 2] {
+        let plant = Plant::Beaten(NotBeaten::Unreadable);
+        server.store.plant(Method::Beat, number, plant);
     }
     let job = on_one_thread(async {
         let (runner, _task) = server.going();
         let _ = server.start(&runner, &case("thin_big")).await;
         let job = handed(&runner).await.remove(0);
-        assert_eq!(beat(&runner, &job.key, job.attempt).await, None);
-        assert_eq!(beat(&runner, &job.key, job.attempt).await, None);
+        for _ in 0..2 {
+            assert_eq!(
+                beat(&runner, &job.key, job.attempt).await,
+                Err(NotAnswered::Unreadable)
+            );
+        }
         assert_eq!(
             beat(&runner, &job.key, job.attempt).await,
-            Some(BeatVerdict::GoOn)
+            Ok(BeatVerdict::GoOn)
         );
         job
     });
@@ -103,17 +133,16 @@ fn a_beat_that_the_store_does_not_serve_is_unavailable() {
         .filter(|(level, _)| *level == Level::Error)
         .map(|(_, line)| line)
         .collect();
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(said[0].contains("of the space shop"), "{}", said[0]);
-    assert!(
-        said[0].ends_with("the store cannot read back what it holds of the attempt"),
-        "{}",
-        said[0]
-    );
+    assert_eq!(said.len(), 2, "{said:?}");
+    for line in &said {
+        assert!(line.contains("of the space shop"), "{line}");
+        let case = "the store cannot read back what it holds of the attempt";
+        assert!(line.ends_with(case), "{line}");
+    }
     assert_eq!(said_with(&key.0), Vec::new());
 }
 
-/// While the limits that came are not read, a `beat`, a `settle` and a `take` are answered that the runner is unavailable, as the port's own answer would be `stop`; the task reads the limits again at most a minute later, and then the attempt has failed.
+/// While the limits that came are not read, a `beat`, a `settle` and a `take` are answered unavailable, as the port's own answer would be `stop`; the task reads the limits again at most a minute later, and then the attempt has failed.
 ///
 /// Scenario: a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is started and its attempt handed out at once; the store does not serve the read of the limits 90 seconds on, as the attempt's 90 seconds with no beat come, and the worker beats it, settles it and takes; then the clock is moved a minute on and the worker beats it again.
 ///
@@ -131,17 +160,20 @@ fn a_beat_while_the_limits_are_unread_is_unavailable() {
         let run = server.start(&runner, &case("thin_big")).await;
         let job = handed(&runner).await.remove(0);
         server.move_to(after(at, 90));
-        assert_eq!(beat(&runner, &job.key, job.attempt).await, None);
+        assert_eq!(
+            beat(&runner, &job.key, job.attempt).await,
+            Err(NotAnswered::Unavailable)
+        );
         let result = Settlement::Result(json!({"refund_id": "r-1"}));
         let answer = runner.settle(&shop(), &settle_of(&job, result)).await;
-        assert_eq!(answer, Err(Unavailable));
+        assert_eq!(answer, Err(NotAnswered::Unavailable));
         let reply = runner.take(&shop(), &take(None)).await;
         assert_eq!(reply, Err(Unavailable));
         assert_eq!(made(&server, &run), Vec::new());
         server.move_to(after(at, 150));
         assert_eq!(
             beat(&runner, &job.key, job.attempt).await,
-            Some(BeatVerdict::Stop)
+            Ok(BeatVerdict::Stop)
         );
         let lost = vec![("attempt.lost".to_owned(), after(at, 150))];
         assert_eq!(made(&server, &run), lost);
@@ -165,28 +197,29 @@ fn a_beat_with_an_earlier_instant_after_a_stop_is_still_stop() {
         server.move_to(after(at, 90));
         assert_eq!(
             beat(&runner, &job.key, job.attempt).await,
-            Some(BeatVerdict::Stop)
+            Ok(BeatVerdict::Stop)
         );
         server.move_to(after(at, 60));
         assert_eq!(
             beat(&runner, &job.key, job.attempt).await,
-            Some(BeatVerdict::Stop)
+            Ok(BeatVerdict::Stop)
         );
     });
 }
 
-/// While the store cannot read back what it holds of the limits, a `take`, a `beat` and a `settle` are answered that the runner is unavailable, however often the task reads the limits again; the server says so once, at `error`, with no value in the line, and not at `warn`; once a read of the limits answers, the calls are served, and the next such fault is said again.
+/// While the store cannot read back what it holds of the limits, a `take`, a `beat` and a `settle` are answered unavailable, in every space, since the read is of every space, however often the task reads the limits again; the server says so once, at `error`, with no value in the line, and not at `warn`; once a read of the limits answers, the calls are served, and the next such fault is said again.
 ///
-/// Scenario: the store cannot read back what it holds of the limits at its first three reads; a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is stepped to its open attempt; a worker takes, beats the attempt and settles it with the refund's result as the run starts, a minute on and two minutes on; then, three minutes on, it does the same, at the fourth read, which answers; then the store cannot read back what it holds of the limits at its fifth read, and the worker takes at the instant at which the task next wakes.
+/// Scenario: the store cannot read back what it holds of the limits at its first three reads; a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is stepped to its open attempt; a worker takes, beats the attempt and settles it with the refund's result as the run starts, a minute on and two minutes on, and a worker of the space `depot` takes too; then, three minutes on, it does the same, at the fourth read, which answers; then the store cannot read back what it holds of the limits at its fifth read, and the worker takes at the instant at which the task next wakes.
 ///
 /// Expected behavior:
-/// - as the run starts, a minute on and two minutes on, the take, the beat and the settle are each answered unavailable;
+/// - as the run starts, a minute on and two minutes on, the take, the beat and the settle are each answered unavailable, and so is the take in `depot`;
 /// - three minutes on, the take is handed the attempt, the beat is answered `go_on` and the settle `accepted`;
 /// - one line is said, at `error`, that the store cannot read back what it holds of the limits, until the fifth read; then the last take is answered unavailable, and a second such line is said;
 /// - no line is said at `warn` that the limits are not read as unreadable.
 #[test]
 fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
     listen();
+    let depot: Space = "depot".parse().unwrap();
     let server = timed(300);
     let at = server.now();
     for number in 1..=3 {
@@ -207,13 +240,16 @@ fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
             server.move_to(after(at, 60 * minutes));
             let reply = runner.take(&shop(), &take(None)).await;
             assert_eq!(reply, Err(Unavailable), "{minutes}");
-            assert_eq!(beat(&runner, &job, attempt).await, None, "{minutes}");
+            let elsewhere = runner.take(&depot, &take(None)).await;
+            assert_eq!(elsewhere, Err(Unavailable), "{minutes}");
+            let beaten = beat(&runner, &job, attempt).await;
+            assert_eq!(beaten, Err(NotAnswered::Unavailable), "{minutes}");
             let answer = runner.settle(&shop(), &body).await;
-            assert_eq!(answer, Err(Unavailable), "{minutes}");
+            assert_eq!(answer, Err(NotAnswered::Unavailable), "{minutes}");
         }
         server.move_to(after(at, 180));
         assert_eq!(handed(&runner).await.len(), 1);
-        assert_eq!(beat(&runner, &job, attempt).await, Some(BeatVerdict::GoOn));
+        assert_eq!(beat(&runner, &job, attempt).await, Ok(BeatVerdict::GoOn));
         let answer = runner.settle(&shop(), &body).await;
         assert_eq!(answer, Ok(SettleReply::Accepted));
         assert_eq!(said_unreadable(), 1);

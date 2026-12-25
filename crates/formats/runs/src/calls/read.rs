@@ -34,10 +34,10 @@ pub struct Read {
     pub wait_seconds: Option<WaitSeconds>,
 }
 
-/// The body of `read`, as it is written, before a wait with no `after` is refused.
+/// The body of `read` as it is read, before a wait with no `after` is refused.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Written {
+struct Unchecked {
     /// The run's id.
     run: RunId,
     /// The record's number after which the reply holds what changed.
@@ -51,7 +51,7 @@ struct Written {
 impl<'de> Deserialize<'de> for Read {
     /// Reads a body from an object alone that gives `after` wherever it gives `wait_seconds`, and refuses one that does not.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let Written {
+        let Unchecked {
             run,
             after,
             wait_seconds,
