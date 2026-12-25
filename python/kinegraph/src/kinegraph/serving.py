@@ -167,7 +167,10 @@ class Carried(Protocol):
 
 
 class NotServed(Exception):  # noqa: N818 -- named as the package names a refusal, `NotStarted`
-    """The refusal of a call that asking again does not mend, which a worker's `run()` ends with.
+    """The refusal of a `take` that asking again does not mend, which a worker's `run()` ends with.
+
+    A job not in form ends it as a reply not read. Within the loop it is the refusal of any call,
+    and what a `beat` or a `settle` meets ends its attempt alone.
 
     It carries the refusal as a leaf says it (command line §5): `code`, its class, which is
     `not_found`, `refused`, `invalid_input` or `generic`; `reason`; `details`; and `fix`. The
@@ -216,7 +219,7 @@ class Serving:
         self._failure: BaseException | None = None
 
     async def served(self) -> None:
-        """Serves until a signal stops the worker, or until a call is refused for good."""
+        """Serves until a signal stops it, a `take` is refused for good or a job is not in form."""
         loop = asyncio.get_running_loop()
         for stop in (signal.SIGINT, signal.SIGTERM):
             loop.add_signal_handler(stop, self._ended.set)
@@ -291,7 +294,7 @@ class Serving:
     def _attempted(
         self, job: EffectJob, ended_itself: asyncio.Event, task: asyncio.Task[None]
     ) -> None:
-        """Frees an attempt's slot, and ends the worker where the attempt was refused for good.
+        """Frees an attempt's slot, and ends the worker where the attempt's job is not in form.
 
         An attempt whose task the stop cancelled before its first step never ran its own `finally`,
         so it is said here, as one cancelled later is: a stop runs no step of a handler.
@@ -315,8 +318,8 @@ class Serving:
         left = (deadline - datetime.now(UTC)).total_seconds()
         try:
             async with asyncio.timeout(left):
-                said = await self._beaten(job, work)
-                if said is None and work.cancelled():
+                ended = await self._beaten(job, work)
+                if ended is None and work.cancelled():
                     _LOG.warning(
                         "the work of the attempt at %s ended cancelled, which the worker did not "
                         "ask for: the attempt fails as `attempt.crashed`",
@@ -324,21 +327,16 @@ class Serving:
                     )
                     await self._settled(job, crashed(job, _UNASKED))
                     return
-                if said is None:
+                if ended is None:
                     try:
                         body = work.result()
                     except NotInForm as unformed:
                         raise NotServed(unread(HTTPStatus.OK.value)) from unformed
                     await self._settled(job, body)
                     return
-                why = f"its beat was answered `{said}`"
-                if not isinstance(said, BeatVerdict):
-                    why += ", a verdict that this build does not know"
+                why = ended
         except TimeoutError:
             why = "its deadline passed"
-        except NotServed:
-            why = "its beat was refused for good"
-            raise
         finally:
             ended_itself.set()
             if not work.done():
@@ -346,34 +344,48 @@ class Serving:
                 _LOG.warning("the work of the attempt at %s is cancelled: %s", _named(job), why)
                 await asyncio.wait({work})
 
-    async def _beaten(
-        self, job: EffectJob, work: asyncio.Task[dict[str, JsonValue]]
-    ) -> BeatVerdict | str | None:
-        """Beats for an attempt until its work ends, and returns none then, or what ended it.
+    async def _beaten(self, job: EffectJob, work: asyncio.Task[dict[str, JsonValue]]) -> str | None:
+        """Beats for an attempt until its work ends, and returns none then, or why its work ends.
 
-        A verdict that this build does not know is returned as its text, and ends the work as `stop`
-        does (worker §3).
+        A verdict that this build does not know ends the work as `stop` does, and so does a beat
+        refused for good or whose reply is not read, which ends the attempt alone (worker §3).
         """
         beat = Beat(protocol=1, key=job.key, attempt=job.attempt)
         while True:
             done, _ = await asyncio.wait({work}, timeout=_BEAT_SECONDS)
             if done:
                 return None
-            answered = await self._called("beat", beat, BeatReply)
+            try:
+                answered = await self._called("beat", beat, BeatReply)
+            except NotServed as refused:
+                why = f"its beat was {_refused_as(refused)}"
+                if work.done():
+                    _LOG.warning("the attempt at %s settles nothing: %s", _named(job), why)
+                return why
             # A verdict is this build's or a later one's text, so no closed set is matched here.
             verdict = answered.verdict
             if verdict == BeatVerdict.go_on:
                 continue
+            why = f"its beat was answered `{verdict}`"
             if verdict in {BeatVerdict.stop, BeatVerdict.unknown}:
-                return BeatVerdict(verdict)
-            return verdict
+                return why
+            return f"{why}, a verdict that this build does not know"
 
     async def _settled(self, job: EffectJob, body: Model | dict[str, JsonValue]) -> None:
         """Settles an attempt, and says so where what was settled did not pass.
 
-        A verdict that this build does not know does nothing more, as `accepted` does (worker §3).
+        A verdict that this build does not know does nothing more, as `accepted` does, and nor does
+        a settlement refused for good or whose reply is not read, which the worker says (worker §3).
         """
-        answered = await self._called("settle", body, _SETTLED)
+        try:
+            answered = await self._called("settle", body, _SETTLED)
+        except NotServed as refused:
+            _LOG.warning(
+                "the settlement of the attempt at %s was %s: nothing more is done for the attempt",
+                _named(job),
+                _refused_as(refused),
+            )
+            return
         if isinstance(answered, SettleReplyViolated):
             # The violation's place is not said: its steps can be keys of the result, which are
             # the run's content (security §4). The reply and the run's record keep it.
@@ -443,6 +455,14 @@ def _mended(code: Class) -> bool:
             return False
         case _:
             assert_never(code)
+
+
+def _refused_as(refused: NotServed) -> str:
+    """Returns how a line says a call's refusal for good: by its reason and its class.
+
+    Nothing of its details is said, which are of the reply's body (security §4).
+    """
+    return f"refused for good, as `{refused.reason}` of the class `{refused.code}`"
 
 
 def _deadline(job: EffectJob) -> datetime:

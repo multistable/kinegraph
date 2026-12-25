@@ -175,47 +175,64 @@ def test_a_violation_with_a_member_more_and_a_later_found_is_said_with_its_word(
         ),
     ],
 )
-def test_a_settlement_answered_violated_with_no_violation_ends_the_worker_as_a_reply_not_read(
-    desk: Desk, reply: JsonValue
+def test_a_settlement_answered_violated_with_no_violation_ends_nothing_but_its_attempt(
+    desk: Desk, caplog: pytest.LogCaptureFixture, reply: JsonValue
 ) -> None:
-    """A settlement answered `violated` without its violation in form is a reply that is not read.
+    """A settlement answered `violated` without its violation in form ends its attempt alone.
+
+    It is a reply that is not read, and the verdict is one that this build knows: as a settlement
+    refused for good, it does nothing more for the attempt (worker §3).
 
     Scenario: a worker that carries `shop.order@1` is handed one job, whose settlement is answered
     `violated` with no violation, and then with a violation whose place is `key`, which is no
-    pointer; the schema of `settle`'s reply refuses both, so the test server serves them unjudged.
+    pointer; the schema of `settle`'s reply refuses both, so the test server serves them unjudged;
+    the next `take` is refused for good.
 
     Expected behavior:
-    - the worker ends with `NotServed`, as a reply that is not read, whose status is 200, after
-      the settlement, and takes no more.
+    - the worker says once that the settlement was refused for good, as a reply not read, whose
+      class is `generic`;
+    - it takes again, and ends with the refusal of that `take`.
     """
     ended = settled_with(desk, unjudged(answered(200, reply)))
 
-    assert [name for name, _ in calls(desk)] == ["take", "settle"]
-    assert (ended.code, ended.reason, ended.details) == ("generic", "reply_unread", {"status": 200})
+    assert [name for name, _ in calls(desk)] == ["take", "settle", "take"]
+    assert [record.getMessage() for record in caplog.records] == [
+        (
+            f"the settlement of the attempt at {NAMED} was refused for good, as `reply_unread` of "
+            "the class `generic`: nothing more is done for the attempt"
+        )
+    ]
+    assert ended.reason == "malformed"
 
 
-def test_a_beat_answered_with_no_text_cancels_the_work_and_ends_the_worker(
+def test_a_beat_answered_with_no_text_cancels_the_work_and_the_worker_goes_on(
     desk: Desk, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A beat answered with a reply whose `verdict` is no text cancels the work and ends the worker.
+    """A beat answered with a reply whose `verdict` is no text cancels the work of its attempt.
+
+    It is a reply that is not read, which ends the attempt alone, and the worker goes on; no later
+    word is anything but a text.
 
     Scenario: a worker of one slot is handed a job whose work waits, and its beat is answered with
     a reply whose `verdict` is 1, which the schema of `beat`'s reply refuses, so the test server
-    serves it unjudged.
+    serves it unjudged; the next `take` is refused for good.
 
     Expected behavior:
-    - the work is cancelled, and the worker says that its beat was refused for good;
-    - the worker ends with `NotServed`, as a reply that is not read, whose status is 200, and
-      settles nothing.
+    - the work is cancelled, and the worker says that its beat was refused for good, as a reply
+      not read, whose class is `generic`;
+    - the worker settles nothing, takes again, and ends with the refusal of that `take`.
     """
     no_text = unjudged(answered(200, {"verdict": 1}))
-    desk.replies += by_call(take=[jobs(job("k1", "shop.wait@1"))], beat=[GO_ON, no_text])
+    desk.replies += by_call(take=[jobs(job("k1", "shop.wait@1")), ENDING], beat=[GO_ON, no_text])
 
     with pytest.raises(NotServed) as ended:
         Worker([waits], server=desk.address, space="shop").run()
 
-    assert (ended.value.reason, ended.value.details) == ("reply_unread", {"status": 200})
-    assert [name for name, _ in calls(desk)] == ["take", "beat", "beat"]
+    assert ended.value.reason == "malformed"
+    assert [name for name, _ in calls(desk)] == ["take", "beat", "beat", "take"]
     assert [record.getMessage() for record in caplog.records] == [
-        f"the work of the attempt at {NAMED} is cancelled: its beat was refused for good"
+        (
+            f"the work of the attempt at {NAMED} is cancelled: its beat was refused for good, as "
+            "`reply_unread` of the class `generic`"
+        )
     ]
