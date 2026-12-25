@@ -290,12 +290,12 @@ fn each_place_is_the_one_that_section_2_gives() {
 
 /// A server's problem is carried whole: its class as the code, its reason, its title as the message, its details and its fix, and who answers it is the one that the list of reasons gives; a reason that this build does not know is carried by its name, with no `answers`.
 ///
-/// Scenario: a problem of every reason of which one can be made, written as a server writes it, is read and carried into a refusal's line; then a problem of a reason that no build knows is.
+/// Scenario: a problem of every reason of which one can be made, written as a server writes it, is read and carried into a refusal's line; then a problem of a later build's reason is.
 ///
 /// Expected behavior:
 /// - each line's `error` holds the problem's class, reason, title and details, and `answers` of its reason, and its `fix` is the problem's;
 /// - each passes the line's schema;
-/// - the unknown reason is carried by its name, as `unknown`, with no `answers`, and passes the schema too.
+/// - the later build's reason is carried by its name, `run_archived`, with no `answers`, and passes the schema too.
 #[test]
 fn a_problem_is_carried_whole() {
     let carried = |problem: &Value| -> Value {
@@ -345,7 +345,7 @@ fn a_problem_is_carried_whole() {
 /// Expected behavior:
 /// - `no_file` is the program's, and answers `caller`;
 /// - `forbidden` is the API's, and answers `server`;
-/// - `run_archived` is unknown, and answers none.
+/// - `run_archived` is a later build's, and answers none.
 #[test]
 fn a_reason_is_read_as_whose_it_is() {
     assert_eq!(
@@ -360,9 +360,9 @@ fn a_reason_is_read_as_whose_it_is() {
         LineReason::named("no_file").answers(),
         Some(Answers::Caller)
     );
-    let unknown = LineReason::named("run_archived");
-    assert_eq!(unknown, LineReason::Unknown("run_archived".to_owned()));
-    assert_eq!(unknown.answers(), None);
+    let later = LineReason::named("run_archived");
+    assert_eq!(later, LineReason::Later("run_archived".to_owned()));
+    assert_eq!(later.answers(), None);
     assert_eq!(Code::from(Reason::Forbidden.class()), Code::Refused);
 }
 

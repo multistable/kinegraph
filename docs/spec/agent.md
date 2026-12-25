@@ -226,12 +226,12 @@ No law has its holder yet, and the change that builds a holder names it in this 
 
 | | Law | Its holder, to come |
 |---|---|---|
-| A1 | **A use is done at most once.** However often a turn or an attempt is tried, and wherever the engine stops, each use of a tool that a settled turn took up is at most one job, and each use of `ask` at most one question; no use of a turn that did not settle is a job or a question at all | cases under both runners that stop the engine at every step, and count the jobs at a worker that each case holds, and the questions that each run's record shows |
-| A2 | **A settled turn asks no second time.** A run that goes on after its engine stopped asks the model for no turn that had settled | the same cases, which count how often the service that each case holds is asked |
-| A3 | **A model writes values alone.** Nothing that a model writes is resolved: not as the read of a secret, of the input or of a step, and not as a template | cases whose model writes what a document would read |
-| A4 | **No more than `turns`.** No firing asks its model in more than `turns` turns, whatever the replies hold | a property over generated replies |
-| A5 | **An outcome's port takes what passes it.** No turn emits on an outcome's port a value whose `data` does not pass the outcome's `data_schema`, and the turns of one firing emit on one no more often than its `cap`, whatever the replies hold | a property of what each turn settles with, over generated replies and generated outcomes |
-| A6 | **A `say` is kept at most once.** Each `say` that a turn took stands at most once in the transcript, however often a turn or an attempt is tried and wherever the engine stops. An asking that follows gives it after the results of the uses that were open when it was taken, and each `say` after those that arrived before it | the cases of A1, with messages sent at every step |
+| M1 | **A use is done at most once.** However often a turn or an attempt is tried, and wherever the engine stops, each use of a tool that a settled turn took up is at most one job, and each use of `ask` at most one question; no use of a turn that did not settle is a job or a question at all | cases under both runners that stop the engine at every step, and count the jobs at a worker that each case holds, and the questions that each run's record shows |
+| M2 | **A settled turn asks no second time.** A run that goes on after its engine stopped asks the model for no turn that had settled | the same cases, which count how often the service that each case holds is asked |
+| M3 | **A model writes values alone.** Nothing that a model writes is resolved: not as the read of a secret, of the input or of a step, and not as a template | cases whose model writes what a document would read |
+| M4 | **No more than `turns`.** No firing asks its model in more than `turns` turns, whatever the replies hold | a property over generated replies |
+| M5 | **An outcome's port takes what passes it.** No turn emits on an outcome's port a value whose `data` does not pass the outcome's `data_schema`, and the turns of one firing emit on one no more often than its `cap`, whatever the replies hold | a property of what each turn settles with, over generated replies and generated outcomes |
+| M6 | **A `say` is kept at most once.** Each `say` that a turn took stands at most once in the transcript, however often a turn or an attempt is tried and wherever the engine stops. An asking that follows gives it after the results of the uses that were open when it was taken, and each `say` after those that arrived before it | the cases of M1, with messages sent at every step |
 
 ## 10. Words
 
@@ -266,7 +266,7 @@ Never said, with what is said instead:
 
 **Why a model writes values alone.** An expression is a read of the run and of its secrets. A document's author writes it, and whoever deploys the document answers for it. A model writes what its data and its tools' results lead it to write, and nobody answers for that. So what it writes is never resolved.
 
-**Why the node states what may be asked.** A schema that a model wrote would be one that no check had read, and a model writes values alone (law A3): here, an item's name and what the person needs to know to answer. The node's schemas are read with the document (§8), so an author decides what a person may be asked, and in what form the answer comes. An item whose `schema` is that of a text takes any words.
+**Why the node states what may be asked.** A schema that a model wrote would be one that no check had read, and a model writes values alone (law M3): here, an item's name and what the person needs to know to answer. The node's schemas are read with the document (§8), so an author decides what a person may be asked, and in what form the answer comes. An item whose `schema` is that of a text takes any words.
 
 **Why a tool's failure and a person's no go back to the model.** The model can do something about either: try another way, or say that it cannot go on. The agent's own failure is kept for what the model cannot mend, and a graph that routes `failed` routes only that.
 
