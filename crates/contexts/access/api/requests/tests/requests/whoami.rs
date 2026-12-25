@@ -38,13 +38,13 @@ fn whoami_answers_each_kind_of_principal() {
 
     let operator = whoami(Some(&bearer(Role::Operator, For::Own)), "", &deployed).unwrap();
     assert_eq!(
-        operator.json().unwrap(),
+        operator.json(),
         json!({"principal": "listed:operator-north", "spaces": [{"space": "north", "role": "operator"}]})
     );
 
     let worker = whoami(Some(&bearer(Role::Worker, For::Every)), "{}", &deployed).unwrap();
     assert_eq!(
-        worker.json().unwrap(),
+        worker.json(),
         json!({"principal": "listed:worker-every", "spaces": both("worker"), "every_space": "worker"})
     );
 
@@ -55,7 +55,7 @@ fn whoami_answers_each_kind_of_principal() {
     )
     .unwrap();
     assert_eq!(
-        dev.json().unwrap(),
+        dev.json(),
         json!({"principal": "dev", "spaces": both("dev"), "every_space": "dev"})
     );
 }
@@ -75,7 +75,7 @@ fn whoami_takes_nothing_and_is_asked_with_post() {
     let member = whoami(Some(&admin), r#"{"space": 1}"#, &deployed).unwrap();
     assert_eq!(problem_of(&member), Some(Reason::Malformed));
     assert_eq!(
-        member.json().unwrap()["details"],
+        member.json()["details"],
         json!({"at": "/space", "expected": "no member", "found": "number"})
     );
 

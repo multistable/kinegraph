@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What runs' calls `start` and `read` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a store that answers nothing where a test asks for one, a runner that carries out every run, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits.
+//! What runs' calls `start` and `read` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a store that answers nothing where a test asks for one, a runner that carries out every run, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits; each reply is read by `requests`' file of replies, included by its path.
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
@@ -31,6 +31,11 @@ mod moved;
 #[cfg(test)]
 mod reads;
 #[cfg(test)]
+#[path = "../../../../../access/api/requests/tests/requests/replied.rs"]
+#[expect(
+    dead_code,
+    reason = "these tests judge a request in development mode, with no listed credential"
+)]
 mod replied;
 #[cfg(test)]
 mod starts;
@@ -74,7 +79,7 @@ use crate::kept_texts::{document, kept};
 #[cfg(test)]
 use crate::moved::MovedClock;
 #[cfg(test)]
-use crate::replied::{BOUNDS, Replied, replied, shop};
+use crate::replied::{BOUNDS, Replied, on_one_thread, replied, shop};
 
 /// The instant at which a server's clock stands until a test moves it.
 #[cfg(test)]
@@ -253,11 +258,7 @@ fn sent(server: &Server, path: &str, body: &str) -> Replied {
         .body(Full::<Bytes>::from(body.to_owned()))
         .unwrap()
         .into_parts();
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .build()
-        .unwrap();
-    let reply = runtime.block_on(async {
+    let reply = on_one_thread(async {
         match judge.judge(&head, body).await.unwrap() {
             Judged::Refused(refusal) => problem(refusal),
             Judged::Admitted(Admitted::InSpace {

@@ -37,7 +37,8 @@ validator.workspace = true
 # serves nothing, whose calls name a kept revision (`deployments`), a workflow's name and a
 # digest (`graphs`); `at-once` runs the use case and reads a reply's body; and access's judge
 # is run on tokio's runtime within the listener's bounds (`listen`), in production mode over
-# two listed credentials (`principals`), each found by its SHA-256 (`sha2`).
+# two listed credentials (`principals`), each found by its SHA-256 (`sha2`), the reply read and
+# the request sent by `requests`' file of replies, which the tests include by its path.
 [dev-dependencies]
 at-once.workspace = true
 deployments.workspace = true

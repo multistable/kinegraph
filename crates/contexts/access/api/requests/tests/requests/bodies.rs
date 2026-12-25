@@ -30,7 +30,7 @@ fn malformed(replied: &Replied) -> Option<(String, String, String)> {
     if problem_of(replied)? != Reason::Malformed {
         return None;
     }
-    let details = replied.json()?.get("details")?.clone();
+    let details = replied.json().get("details")?.clone();
     let text = |key: &str| Some(details.get(key)?.as_str()?.to_owned());
     Some((text("at")?, text("expected")?, text("found")?))
 }
@@ -88,7 +88,7 @@ fn a_body_that_names_json_or_nothing_is_read() {
 fn a_body_is_read_to_its_calls_bound() {
     let object = |length: usize| format!("{{{}}}", " ".repeat(length - 2));
     let whoami = |body: String| Asked::post("/v1/access/whoami").body(body);
-    let limit = |replied: &Replied| replied.json().unwrap()["details"]["limit_bytes"].clone();
+    let limit = |replied: &Replied| replied.json()["details"]["limit_bytes"].clone();
 
     assert_eq!(as_dev(&whoami(object(2_097_152))).unwrap().status, 200);
 
@@ -116,7 +116,7 @@ fn a_body_nests_no_deeper_than_256() {
     let expected = "a JSON object that nests no deeper than 256";
 
     let deepest = read(nested(256)).unwrap();
-    assert_eq!(deepest.json().unwrap()["members"], json!(1));
+    assert_eq!(deepest.json()["members"], json!(1));
     assert_eq!(
         malformed(&read(nested(257)).unwrap()),
         Some((String::new(), expected.to_owned(), "object".to_owned()))
@@ -146,7 +146,7 @@ fn a_body_nests_no_deeper_than_256() {
 /// - each other is `malformed` at the whole body, expected a JSON object, found its kind, or `not JSON` for the last three.
 #[test]
 fn a_body_is_one_json_object() {
-    assert_eq!(read("").unwrap().json().unwrap()["members"], json!(0));
+    assert_eq!(read("").unwrap().json()["members"], json!(0));
 
     for (body, found) in [
         (b"[]".to_vec(), "array"),
@@ -224,7 +224,7 @@ fn a_body_that_names_a_key_twice_in_one_object_is_malformed() {
 fn the_same_key_in_two_objects_is_read() {
     let body = r#"{"a": {"k": 1}, "b": {"k": 2}, "k": [{"k": 1}, {"k": 2}]}"#;
 
-    assert_eq!(read(body).unwrap().json().unwrap()["members"], json!(3));
+    assert_eq!(read(body).unwrap().json()["members"], json!(3));
 }
 
 /// A body that is not JSON, nests deeper than its bound, or is no object, is said so before any key named twice in it.

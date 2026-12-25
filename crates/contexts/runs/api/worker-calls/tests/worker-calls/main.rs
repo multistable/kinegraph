@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the worker's calls `take`, `beat` and `settle` reply (API §3, §4, §6, §7.1), each test on tokio's runtime of one thread, on which the local runner's task is spawned as a host spawns it: over runs' tables in SQLite in memory, and releases' tables in SQLite in memory, in whose space `shop` the thin workflow of the runner port's cases is deployed; a run of it started by starting's `start`, so that its refund's attempt is open; and the runner port's clock that the test moves, included by its path, which these tests never move. A body judged by its protocol, then held to its call's definition in the worker's published schema before its type reads it; each reply; its refusals, of a runner whose task has ended and of an attempt that runs' tables cannot read back, planted by SQL; and a `take` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in production mode, over the listed credentials of a worker and of a viewer, and answered as a server answers what the judge admits; each reply is read as `run-calls`' tests read one, by their file that these include by its path.
+//! What the worker's calls `take`, `beat` and `settle` reply (API §3, §4, §6, §7.1), each test on tokio's runtime of one thread, on which the local runner's task is spawned as a host spawns it: over runs' tables in SQLite in memory, and releases' tables in SQLite in memory, in whose space `shop` the thin workflow of the runner port's cases is deployed; a run of it started by starting's `start`, so that its refund's attempt is open; and the runner port's clock that the test moves, included by its path, which these tests never move. A body judged by its protocol, then held to its call's definition in the worker's published schema before its type reads it; each reply; its refusals, of a runner whose task has ended and of an attempt that runs' tables cannot read back, planted by SQL; and a `take` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in production mode, over the listed credentials of a worker and of a viewer, and answered as a server answers what the judge admits; each reply is read, and each request sent on a runtime of one thread with a listed credential, by `requests`' file of replies, included by its path.
 
 extern crate runner as kinegraph_runner;
 extern crate runs as kinegraph_runs;
@@ -16,7 +16,7 @@ mod bodies;
 )]
 mod moved;
 #[cfg(test)]
-#[path = "../../../run-calls/tests/run-calls/replied.rs"]
+#[path = "../../../../../access/api/requests/tests/requests/replied.rs"]
 mod replied;
 #[cfg(test)]
 mod settles;
@@ -43,8 +43,6 @@ use kinegraph_worker_calls::{BEAT, SETTLE, TAKE, answer_beat, answer_settle, ans
 #[cfg(test)]
 use listen::Holds;
 #[cfg(test)]
-use principals::{Gate, Listed, ListedCredential, Mode, Spaces};
-#[cfg(test)]
 use releases::{Deploy, StatedWorkflow};
 #[cfg(test)]
 use requests::{Admitted, Calls, Judge, Judged, problem};
@@ -57,8 +55,6 @@ use runs::{RunId, Start};
 #[cfg(test)]
 use serde_json::{Map, Value, json};
 #[cfg(test)]
-use sha2::{Digest as _, Sha256};
-#[cfg(test)]
 use sqlite::{Connection, forward, memory};
 #[cfg(test)]
 use starting::{CheckedGraphs, Waiters, start};
@@ -66,7 +62,7 @@ use starting::{CheckedGraphs, Waiters, start};
 #[cfg(test)]
 use crate::moved::MovedClock;
 #[cfg(test)]
-use crate::replied::{BOUNDS, Replied, replied, shop};
+use crate::replied::{BOUNDS, Replied, credential, gate, on_one_thread, replied, shop};
 
 /// The instant at which a server's clock stands.
 #[cfg(test)]
@@ -264,37 +260,6 @@ fn settling(job: &Value, settlement: &Value) -> Value {
     body
 }
 
-/// Runs `test` to its end on a runtime of one thread with a timer, on which each runner's task is spawned; what is still spawned is dropped with the runtime.
-#[cfg(test)]
-fn on_one_thread<T>(test: impl Future<Output = T>) -> T {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .build()
-        .unwrap();
-    runtime.block_on(test)
-}
-
-/// Returns the listed credential of `role` for `shop`, of the listed form: 43 characters.
-#[cfg(test)]
-fn credential(role: Role) -> String {
-    format!("{:_<43}", format!("{}-shop", role.name()))
-}
-
-/// Returns what knows the credentials of a server in production mode, which lists one for `shop` of a worker and one of a viewer.
-#[cfg(test)]
-fn gate() -> Gate {
-    let listed = [Role::Worker, Role::Viewer].map(|role| ListedCredential {
-        name: format!("{}-shop", role.name()),
-        role,
-        spaces: Spaces::One(shop()),
-        sha256: Sha256::digest(credential(role).as_bytes()).into(),
-    });
-    Gate {
-        listed: Listed::new(listed).unwrap(),
-        mode: Mode::Production,
-    }
-}
-
 /// What a server answers what access's judge admits by: one of the worker's three calls.
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -318,7 +283,7 @@ async fn sent(server: &Server, call: &str, role: Role, body: &str) -> Replied {
         ],
         [],
     );
-    let judge = Judge::new(calls, gate(), BOUNDS);
+    let judge = Judge::new(calls, gate(&[Role::Worker, Role::Viewer]), BOUNDS);
     let (head, body) = Request::post(format!("/v1/spaces/shop/runs/{call}"))
         .header("authorization", format!("Bearer {}", credential(role)))
         .header("content-type", "application/json")

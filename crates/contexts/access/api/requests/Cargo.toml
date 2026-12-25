@@ -34,8 +34,10 @@ serde_json.workspace = true
 validator.workspace = true
 whoami.workspace = true
 
-# The tests run the judge on a runtime of their own, and find a listed credential
-# by its SHA-256 as the settings will write it.
+# The tests run the judge on a runtime of their own, find a listed credential by its
+# SHA-256 as the settings will write it, and read a reply's body with no runtime (`at-once`),
+# in the file of replies that the routes' tests include too.
 [dev-dependencies]
+at-once.workspace = true
 sha2.workspace = true
 tokio.workspace = true

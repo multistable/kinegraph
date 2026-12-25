@@ -12,6 +12,12 @@ mod by_name;
 mod credentials;
 mod order;
 mod permissions;
+#[cfg(test)]
+#[expect(
+    dead_code,
+    reason = "the suites judge their own planted calls over their own credentials, of `north` and of every space, and read a reply's problem by `problem_of`"
+)]
+mod replied;
 mod served;
 mod spaces;
 mod taken;

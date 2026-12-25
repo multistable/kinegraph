@@ -1,39 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the suites serve: planted calls, a listed credential of each role for one space and for every space, and a reply checked as a problem.
+//! What the suites serve: planted calls, a listed credential of each role for one space and for every space, and a reply checked as a problem; a reply is read, and a request judged within the listener's bounds, as `replied` says.
 
 use std::collections::BTreeSet;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::time::Duration;
 
 use access::{Permission, Role, Space};
-use http_body_util::{BodyExt as _, Full};
+use http_body_util::Full;
 use hyper::Request;
 use hyper::body::{Body, Bytes};
-use hyper::header::{CONTENT_TYPE, HeaderMap, HeaderValue, WWW_AUTHENTICATE};
+use hyper::header::{CONTENT_TYPE, HeaderValue, WWW_AUTHENTICATE};
 use kinegraph_requests::{
     Admitted, Call, Calls, InSpace, Judge, Judged, Method, Outside, WHOAMI, answer_whoami, json,
     problem,
 };
-use listen::Bounds;
 use output::{Context, Reason};
 use principals::{Gate, Listed, ListedCredential, Mode, OwnAddresses, Spaces};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 use crate::answering::Answering;
+use crate::replied::{BOUNDS, Replied, on_one_thread, replied};
 
 /// The most bytes of a planted call's body.
 pub(crate) const PLANTED: usize = 1_024;
-
-/// The listener's bounds, within which a refused request's body is read off.
-pub(crate) const BOUNDS: Bounds = Bounds {
-    head: 16_384,
-    head_time: Duration::from_secs(1),
-    body: 4_096,
-    body_time: Duration::from_secs(1),
-    connections: 1,
-    drain_time: Duration::from_secs(1),
-};
 
 /// The port that the suites' server listens on.
 pub(crate) const PORT: u16 = 5463;
@@ -203,24 +192,6 @@ impl Asked {
     }
 }
 
-/// A reply, as a suite reads it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Replied {
-    /// Its status.
-    pub(crate) status: u16,
-    /// Its headers.
-    pub(crate) headers: HeaderMap,
-    /// Its body.
-    pub(crate) body: Vec<u8>,
-}
-
-impl Replied {
-    /// Returns its body, read as JSON, or none where it is not JSON.
-    pub(crate) fn json(&self) -> Option<Value> {
-        serde_json::from_slice(&self.body).ok()
-    }
-}
-
 /// Returns the reply to `asked`, judged by `judge` and answered as the suites' program answers it, with `deployed` for `whoami`; or none where the request is cut off.
 pub(crate) fn served(judge: &Judging, deployed: &Answering, asked: &Asked) -> Option<Replied> {
     served_with(judge, deployed, asked.request()?)
@@ -232,11 +203,7 @@ pub(crate) fn served_with<B: Body>(
     deployed: &Answering,
     request: Request<B>,
 ) -> Option<Replied> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .build()
-        .ok()?;
-    runtime.block_on(async {
+    on_one_thread(async {
         let (head, body) = request.into_parts();
         let reply = match judge.judge(&head, body).await.ok()? {
             Judged::Refused(refusal) => problem(refusal),
@@ -265,13 +232,7 @@ pub(crate) fn served_with<B: Body>(
                 "members": body.len(),
             })),
         };
-        let (parts, body) = reply.into_parts();
-        let body = body.collect().await.ok()?.to_bytes().to_vec();
-        Some(Replied {
-            status: parts.status.as_u16(),
-            headers: parts.headers,
-            body,
-        })
+        Some(replied(reply))
     })
 }
 
@@ -288,7 +249,7 @@ pub(crate) fn as_dev(asked: &Asked) -> Option<Replied> {
 /// Returns the reason of a reply that is a problem as API §4 writes one, or none where it is not: as `application/problem+json`, with the seven members and no other, its reason's address, status, class, title and fix, details under its reason's keys alone, and `WWW-Authenticate: Bearer` where its status is 401 and nowhere else (the judge gives no 401 of the door's).
 pub(crate) fn problem_of(replied: &Replied) -> Option<Reason> {
     let media = replied.headers.get(CONTENT_TYPE)?.to_str().ok()?;
-    let value = replied.json()?;
+    let value: Value = serde_json::from_slice(&replied.body).ok()?;
     let members = value.as_object()?;
     let reason = Reason::named(members.get("reason")?.as_str()?)?;
     let details = members.get("details")?.as_object()?;

@@ -45,11 +45,13 @@ validator.workspace = true
 # and the runner port's clock that the test moves, each included by its path; the
 # deployments' adapter and the texts that its tests write keep a revision through
 # `deployments`, `check` and `graphs`, and the adapter lists what `releases` names; tokio
-# runs access's judge, which reads a request's body, for the requests that a client sends.
+# runs access's judge, which reads a request's body, for the requests that a client sends;
+# `sha2` finds a listed credential in `requests`' file of replies, included by its path.
 [dev-dependencies]
 at-once.workspace = true
 check.workspace = true
 deployments.workspace = true
 graphs.workspace = true
 releases.workspace = true
+sha2.workspace = true
 tokio.workspace = true
