@@ -208,6 +208,7 @@
           "required": [
             "status"
           ],
+          "title": "RunPending",
           "description": "The run's start is kept, and its first step is not made yet (record §1)."
         },
         {
@@ -222,6 +223,7 @@
             "status",
             "edition"
           ],
+          "title": "RunRunning",
           "description": "The run has started, and has not ended."
         },
         {
@@ -245,6 +247,7 @@
             "ended_at",
             "edition"
           ],
+          "title": "RunCompleted",
           "description": "The run ended with its output worked out."
         },
         {
@@ -269,6 +272,7 @@
             "ended_at",
             "edition"
           ],
+          "title": "RunFailed",
           "description": "The run failed."
         },
         {
@@ -288,6 +292,7 @@
             "ended_at",
             "edition"
           ],
+          "title": "RunCancelled",
           "description": "The run was asked to stop, and stopped."
         },
         {
@@ -305,13 +310,17 @@
                 ]
               },
               "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            },
+            "ended_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which the run ended, where it has ended. A reader that does not know the status reads this member: the run has ended where it is there, and is live otherwise (record §2, §3)."
             }
           },
           "required": [
             "status"
           ],
           "title": "RunLater",
-          "description": "Of a case that a later build adds: the members that every case holds."
+          "description": "Of a case that a later build adds: the members that every case holds, and `ended_at` where the run has ended."
         }
       ]
     },
@@ -441,6 +450,7 @@
             "kind",
             "handed_out"
           ],
+          "title": "OpenJob",
           "description": "A job: the work of a firing, done outside the machine."
         },
         {
@@ -487,6 +497,7 @@
             "name",
             "at"
           ],
+          "title": "OpenTimer",
           "description": "A timer that a firing set."
         },
         {
@@ -617,6 +628,7 @@
           "required": [
             "phase"
           ],
+          "title": "FiringPending",
           "description": "The firing waits for its work to start."
         },
         {
@@ -635,6 +647,7 @@
             "phase",
             "started_at"
           ],
+          "title": "FiringRunning",
           "description": "Its work has started, and has not settled."
         },
         {
@@ -667,6 +680,7 @@
             "started_at",
             "ended_at"
           ],
+          "title": "FiringSucceeded",
           "description": "Its work succeeded."
         },
         {
@@ -695,6 +709,7 @@
             "started_at",
             "ended_at"
           ],
+          "title": "FiringFailed",
           "description": "It failed."
         },
         {
@@ -708,6 +723,7 @@
           "required": [
             "phase"
           ],
+          "title": "FiringSkipped",
           "description": "It did no work, and no in-edge failed."
         },
         {
@@ -721,6 +737,7 @@
           "required": [
             "phase"
           ],
+          "title": "FiringUpstreamFailed",
           "description": "It did no work, and an in-edge failed."
         },
         {
@@ -743,6 +760,7 @@
             "phase",
             "ended_at"
           ],
+          "title": "FiringCancelled",
           "description": "It was cancelled, whether it had started or not (foundations §2.4)."
         },
         {

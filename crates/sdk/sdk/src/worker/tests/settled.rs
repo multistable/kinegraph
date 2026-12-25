@@ -10,8 +10,9 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::json;
 
-use super::desk::{Desk, answered, go_on, raw};
+use super::desk::{Desk, go_on, raw};
 use super::given::{ran, told};
+use super::replies::accepted;
 use super::{
     ENDED, Order, PACED, Slip, briefly, by_call, calls, ending, job, jobs, kind, order, served,
     take,
@@ -58,10 +59,7 @@ fn a_raised_stated_failure_is_settled_as_its_kind_states_it() {
         vec![
             ("take", jobs(&[job("k1", "shop.close@1", None, None, &[])])),
             ("take", ending()),
-            (
-                "settle",
-                answered(200, &json!({"verdict": "accepted"}), &[]),
-            ),
+            ("settle", accepted()),
         ],
     );
 
@@ -112,10 +110,7 @@ fn a_configuration_that_its_model_refuses_is_settled_as_violated() {
         vec![
             ("take", jobs(&[handed])),
             ("take", ending()),
-            (
-                "settle",
-                answered(200, &json!({"verdict": "accepted"}), &[]),
-            ),
+            ("settle", accepted()),
         ],
     );
 
@@ -150,14 +145,13 @@ fn a_configuration_that_its_model_refuses_is_settled_as_violated() {
 #[test]
 fn an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again() {
     let desk = Desk::serving(None);
-    let accepted = answered(200, &json!({"verdict": "accepted"}), &[]);
     by_call(
         &desk,
         vec![
             ("take", jobs(&[job("k1", "shop.brief@1", None, None, &[])])),
             ("beat", raw(b"")),
             ("beat", go_on()),
-            ("settle", accepted),
+            ("settle", accepted()),
             ("take", ending()),
         ],
     );
