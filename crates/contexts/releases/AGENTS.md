@@ -8,6 +8,7 @@
 
 ## Map
 
+- [`api/release-calls`](api/release-calls/AGENTS.md): `deploy` as a call.
 - [`application/deploying`](application/deploying/AGENTS.md): what releases' calls ask, to deploy and to read what was deployed; and what a start asks of releases, a workflow's live revision, and what a start or a run's step asks, a kept revision's checked graph.
 - `ports/kept-deployments`: the port by which releases keeps the deployments of each space and the revisions that they made live, and reads back what is live, the space's workflows, a revision by its digest and the live revision of one workflow; the suite that each adapter passes; and, in its tests, `keeping.rs`, an adapter in memory that its callers' tests include by its path.
 - [`infrastructure/releases-sqlite`](infrastructure/releases-sqlite/AGENTS.md): releases' tables in SQLite, the move that makes them, and the adapter of `ports/kept-deployments` and of access's `deployed-spaces`, with the rules of its own hub.
