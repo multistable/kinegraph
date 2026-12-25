@@ -10,7 +10,7 @@
 
 ## Map
 
-- `api/requests`: the judge of every request, in API §3's order, over the calls that a host puts together from each context's; beside it, the reading of an admitted call's body, held to its call's definition in a published schema and read by its type; the replies of a refusal; and access's own call, `whoami`.
+- `api/requests`: the judge of every request, in API §3's order, over the calls that a host puts together from each context's; beside it, the reading of an admitted call's body that a published schema states, validated against its call's definition and read by its type; the replies of a refusal; and access's own call, `whoami`.
 - `application/whoami`: what `whoami` answers each kind of principal (principals §3).
 - `ports/deployed-spaces`: the port by which access learns the spaces in which something was deployed, with which a credential for every space is answered (principals §3); the suite that each adapter passes, which `crates/utils/at-once` runs with no runtime; and, in its tests, `answering.rs`, the adapter that the tests of its callers include by its path.
 - `domain/principals`: a credential read into its principal, with the origin rule, and the principal judged in a space by the table of roles (principals §2 to §4).
