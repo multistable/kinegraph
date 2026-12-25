@@ -14,7 +14,7 @@ use kept_live_runs::{
 use runs::{AttemptKey, Instant, MaxJobs, RunId, Settled, TimerKey};
 
 use super::{Store, answer_or_never};
-use crate::plants::{Method, Plant, Written, astray};
+use crate::plants::{Method, Plant, Written, misplanted};
 
 impl KeptLiveRuns for Store {
     fn live(&self) -> impl Future<Output = Result<Vec<LiveRun>, NotRead>> + Send {
@@ -25,13 +25,12 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::Live, &plant),
+            ) => misplanted(Method::Live, &plant),
             None => self.read(self.tables.live()),
         };
         answer_or_never(answer)
@@ -56,12 +55,11 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::Occurrences, &plant),
+            ) => misplanted(Method::Occurrences, &plant),
             None => read,
         };
         answer_or_never(answer)
@@ -79,13 +77,12 @@ impl KeptLiveRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::Step, &plant),
+            ) => misplanted(Method::Step, &plant),
             None => self.write(
                 || at_once(self.tables.step(space, step)).unwrap(),
                 |answer| {
@@ -118,13 +115,12 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Unread(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::RecordSettled, &plant),
+            ) => misplanted(Method::RecordSettled, &plant),
             None => self.write(
                 || at_once(self.tables.record_settled(space, run, key, settled, now)).unwrap(),
                 |answer| {
@@ -151,13 +147,12 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::RecordFired, &plant),
+            ) => misplanted(Method::RecordFired, &plant),
             None => self.write(
                 || at_once(self.tables.record_fired(space, run, key, now)).unwrap(),
                 |answer| {
@@ -178,13 +173,12 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::Timers, &plant),
+            ) => misplanted(Method::Timers, &plant),
             None => self.read(self.tables.timers(until)),
         };
         answer_or_never(answer)
@@ -205,13 +199,12 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::ReadyAttempts, &plant),
+            ) => misplanted(Method::ReadyAttempts, &plant),
             None => {
                 let read = self
                     .tables
@@ -234,13 +227,12 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::Attempt, &plant),
+            ) => misplanted(Method::Attempt, &plant),
             None => self.read(self.tables.attempt(space, key)),
         };
         answer_or_never(answer)
@@ -258,13 +250,12 @@ impl KeptLiveRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::HandOut, &plant),
+            ) => misplanted(Method::HandOut, &plant),
             None => self.write(
                 || at_once(self.tables.hand_out(space, hand_out)).unwrap(),
                 |answer| {
@@ -291,12 +282,11 @@ impl KeptLiveRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::Beat, &plant),
+            ) => misplanted(Method::Beat, &plant),
             None => self.write(
                 || at_once(self.tables.beat(space, key, at)).unwrap(),
                 |_| None,
@@ -313,13 +303,12 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
                 | Plant::Beaten(_)
                 | Plant::FiringsLeftOut),
-            ) => astray(Method::Limits, &plant),
+            ) => misplanted(Method::Limits, &plant),
             None => self.read(self.tables.limits(until)),
         };
         answer_or_never(answer)

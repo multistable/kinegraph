@@ -19,6 +19,8 @@ use access::Space;
 use graphs::{Digest, KindAndVersion};
 use runs::{Attempt, AttemptKey, Instant, MaxJobs, Occurrence, RunId, Settled, TimerKey};
 
+/// Why nothing is read of what is kept: the one refusal of a read of both ports, since one store keeps what each keeps.
+pub use kept_runs::NotRead;
 pub use limits::{FirstLimit, LOST_AFTER, Limit, deadline};
 pub use next::{HandOut, NextWrite, StepWrite, Write};
 pub use suite::{Broken, Clause, suite};
@@ -226,15 +228,6 @@ pub struct KeptAttempt {
     pub ended: bool,
     /// Its text, as the step that asked for it wrote it; none once its run has ended.
     pub attempt: Option<Attempt>,
-}
-
-/// Why nothing is read of what is kept.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NotRead {
-    /// The store did not serve the call, for any cause but the one that [`NotRead::Unreadable`] names. Nothing is known of what it holds.
-    Unavailable,
-    /// The store answered, and what it holds cannot be read back as it was kept. Asking again is answered the same until what it holds is mended.
-    Unreadable,
 }
 
 /// Why a step is not kept.

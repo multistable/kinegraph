@@ -17,10 +17,9 @@ workspace = true
 # revisions; `kept-runs` and `kept-live-runs` the ports that keep the runs and what a live run
 # goes on from; `machine` a run's step and the record that it writes; `runner` the port that
 # the runner implements, and the clock; `runs` the worker's calls and a run's record;
-# `starting` the map of checked graphs and the waiters of a held `read`; `serde_json` the
-# violation that a failure that the engine makes holds as its details; `sha2` the SHA-256 by
-# which a line names an attempt's key (security §4); `tokio` the task's
-# queue, its answers and its yield; `futures-util` the first of the queue and the clock;
+# `starting` the map of checked graphs and the waiters of a held `read`; `sha2` the SHA-256 by
+# which a line names an attempt's key (security §4); `tokio` the task's queue, its answers
+# and its yield; `futures-util` the first of the queue and the clock;
 # `getrandom` the bytes of a job's trace; `lru` the order of use of the runs held; and `log`
 # the server's lines.
 [dependencies]
@@ -38,7 +37,6 @@ lru.workspace = true
 machine.workspace = true
 runner.workspace = true
 runs.workspace = true
-serde_json.workspace = true
 sha2.workspace = true
 starting.workspace = true
 # `sync`: the task's queue, and the answers that it gives back.
@@ -47,12 +45,14 @@ tokio = { workspace = true, features = ["sync"] }
 # The tests run the task on tokio's runtime of one thread, over runs' tables in SQLite in
 # memory (`runs-sqlite`, `sqlite`), each call of which `at-once` answers, and releases' adapter
 # in memory of the deployments, included by its path with the texts that its tests keep, which
-# keep a revision through `deployments` and list what `releases` names; and `validator` holds a
-# reply to the worker's schema.
+# keep a revision through `deployments` and list what `releases` names; `serde_json` reads
+# and writes the JSON that the tests hand the runner and read back from it; and `validator`
+# holds a reply to the worker's schema.
 [dev-dependencies]
 at-once.workspace = true
 deployments.workspace = true
 releases.workspace = true
 runs-sqlite.workspace = true
+serde_json.workspace = true
 sqlite.workspace = true
 validator.workspace = true

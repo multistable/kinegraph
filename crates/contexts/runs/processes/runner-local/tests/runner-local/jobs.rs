@@ -6,11 +6,11 @@ use std::time::Duration;
 use at_once::at_once;
 use kept_live_runs::{FirstLimit, KeptLiveRuns, Limit, NotHandedOut, NotRead};
 use kinegraph_runner::Unavailable;
-use runs::{Command, Job, RunId, Work};
+use runs::{Job, RunId, Work};
 use serde_json::{Value, json};
 use validator::Validator;
 
-use crate::driver::{handed, settle_each, take};
+use crate::driver::{asked, handed, settle_each, take};
 use crate::plants::{Method, Plant};
 use crate::{Server, case, on_one_thread, shop};
 
@@ -58,22 +58,16 @@ fn is_trace(trace: &str) -> bool {
 fn a_job_holds_its_attempt_as_its_step_wrote_it_with_a_trace_of_its_own() {
     let server = Server::new();
     let retried = case("thin_retried");
-    let (first, second, at) = on_one_thread(async {
+    let (run, first, second, at) = on_one_thread(async {
         let (runner, _task) = server.going();
-        let _ = server.start(&runner, &retried).await;
+        let run = server.start(&runner, &retried).await;
         let first = handed(&runner).await;
         settle_each(&runner, &retried, &first).await;
         let at = server.now().later_by(Duration::from_secs(2));
         server.move_to(at);
-        (first, handed(&runner).await, at)
+        (run, first, handed(&runner).await, at)
     });
-    let attempts: Vec<runs::Attempt> = (server.store.written().into_iter())
-        .flat_map(|written| written.commands)
-        .filter_map(|command| match command {
-            Command::Run(attempt) => Some(attempt),
-            Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => None,
-        })
-        .collect();
+    let attempts = asked(&server, &run);
     assert_eq!(attempts.len(), 2);
     let handed_at = [crate::instant(crate::AT), at];
     for ((jobs, attempt), handed_at) in [&first, &second].into_iter().zip(&attempts).zip(handed_at)
@@ -214,7 +208,7 @@ fn record_unserved() {
         let _ = server.start(&runner, &case("thin_big")).await;
         assert_eq!(handed(&runner).await.len(), 0);
         let next = server.store.calls(Method::Parts) + 1;
-        let plant = Plant::PartsUnread(kept_runs::NotRead::Unavailable);
+        let plant = Plant::Unread(NotRead::Unavailable);
         server.store.plant(Method::Parts, next, plant);
         let _ = runner.idle().await.unwrap();
         let second = runner.take(&shop(), &take(None)).await;
