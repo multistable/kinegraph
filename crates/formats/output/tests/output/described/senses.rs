@@ -3,8 +3,8 @@
 
 use graphs::Rule;
 use kinegraph_output::{
-    Described, EventName, EventSense, LeafDescription, ProgramReason, ProgramReasonItem, Reason,
-    ReasonItem, ReasonSense, RuleItem, Sense, Senses, SettingSense, WordSense,
+    Described, EventName, EventSense, LeafDescription, Program, ProgramReason, ProgramReasonItem,
+    Reason, ReasonItem, ReasonSense, RuleItem, Sense, Senses, SettingSense, WordSense,
 };
 use serde_json::{Value, json};
 
@@ -85,12 +85,12 @@ fn a_name_s_senses_are_each_one_member_named_for_its_kind() {
     }
 }
 
-/// The schema refuses an answer of senses that is not of their form: none, a sense of two members, a sense of a kind of this build that is not of its kind's form, and `senses` beside `program`.
+/// The schema refuses an answer of senses that is not of their form: none, a sense of two members, of two kinds, of a known kind with a member beside it, or of a later kind with one beside it, a sense of a kind of this build that is not of its kind's form, and `senses` beside `program`.
 ///
-/// Scenario: the answer of the senses of each kind is given an empty list of senses; a sense that holds both `word` and `rule`; a word's sense without its `meaning`; a reason's sense that is a text; and the program beside its senses.
+/// Scenario: the answer of the senses of each kind is given an empty list of senses; a sense that holds both `word` and `rule`; a word's sense with `note` beside `word`; a sense of the later kind `workflow` with `rank` beside it; a word's sense without its `meaning`; a reason's sense that is a text; and the program beside its senses.
 ///
 /// Expected behavior:
-/// - each is refused.
+/// - each is refused: a sense is one member alone, of a known kind or of a later one.
 #[test]
 fn an_answer_of_senses_out_of_form_is_refused() {
     let written = serde_json::to_value(Described::Senses {
@@ -104,11 +104,91 @@ fn an_answer_of_senses_out_of_form_is_refused() {
     for planted in [
         json!({"senses": []}),
         json!({"senses": [{"word": word, "rule": rule}]}),
+        json!({"senses": [{"word": word, "note": 1}]}),
+        json!({"senses": [{"workflow": {}, "rank": 1}]}),
         json!({"senses": [{"word": without_meaning}]}),
         json!({"senses": [{"reason": "not_found"}]}),
         with(&written, "", "program", Some(json!({"name": "kinegraph"}))),
     ] {
         assert_ne!(complaints(&planted), Ok(Vec::new()), "{planted}");
+    }
+}
+
+/// A leaf's answer holds `senses` only where its words have some, and passes the schema either way.
+///
+/// Scenario: `serve`'s description is written as `describe` gives it, with no senses beside it, and then with a word's sense beside it; each is validated against `Described`.
+///
+/// Expected behavior:
+/// - with no senses, the answer holds `leaf` alone, and no member `senses`;
+/// - with a sense, it holds `leaf` and `senses`, that sense alone;
+/// - each passes.
+#[test]
+fn a_leaf_s_answer_holds_senses_only_where_its_words_have_some() {
+    let leaf = || Box::new(LeafDescription::new(serve()).unwrap());
+    let sense = every_kind().into_iter().nth(5).unwrap();
+    let senses = Senses::new(vec![sense.clone()]);
+
+    let none = serde_json::to_value(Described::Leaf {
+        leaf: leaf(),
+        senses: None,
+    })
+    .unwrap();
+    let some = serde_json::to_value(Described::Leaf {
+        leaf: leaf(),
+        senses,
+    })
+    .unwrap();
+
+    let keys = |answer: &Value| {
+        answer
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(keys(&none), ["leaf"]);
+    assert_eq!(keys(&some), ["leaf", "senses"]);
+    assert_eq!(
+        some["senses"],
+        json!([serde_json::to_value(sense).unwrap()])
+    );
+    for answer in [&none, &some] {
+        assert_eq!(complaints(answer), Ok(Vec::new()), "{answer}");
+    }
+}
+
+/// Each answer of `describe` reads past a member that this build does not know beside the one that names its case, as a reader reads past what a later build adds (versions §2).
+///
+/// Scenario: the program's answer, a leaf's and a name's senses are each written, and each is given a member `note` beside `program`, `leaf` or `senses`; each is validated against `Described`.
+///
+/// Expected behavior:
+/// - each passes.
+#[test]
+fn an_answer_reads_past_a_member_that_this_build_does_not_know() {
+    let answers = [
+        Described::Program {
+            program: Program::of("1.2.3", "Apache-2.0"),
+        },
+        Described::Leaf {
+            leaf: Box::new(LeafDescription::new(serve()).unwrap()),
+            senses: None,
+        },
+        Described::Senses {
+            senses: Senses::new(every_kind()).unwrap(),
+        },
+    ];
+
+    for answer in answers {
+        let written = serde_json::to_value(answer).unwrap();
+        let noted = with(
+            &written,
+            "",
+            "note",
+            Some(json!("a member of a later build")),
+        );
+
+        assert_eq!(complaints(&noted), Ok(Vec::new()), "{noted}");
     }
 }
 
