@@ -104,7 +104,7 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
 
 /// The schema refuses what the pages do not admit in a body or a reply.
 ///
-/// Scenario: what the types write is planted with one fault at a time: a `take` with no kind, a kind with no version, 0 and 101 jobs, a wait of 61 seconds and the protocol 2; an attempt numbered 0, in a space in upper case, with a connection of no character and of 129, a secret named in upper case and by 64 characters, a position that is no pointer, a deadline with an offset and a trace of version `01`; a `beat` with no key; a `settle` with both a result and a failure, and with neither; a failure whose error type has one part, that waits -1 seconds, or has no `retryable`; a `beat` answered `go`; and `settle` answered `violated` with no violation, with a violation that has no `found`, and with a violation beside `go_on`, which is no verdict of `settle`.
+/// Scenario: what the types write is planted with one fault at a time: a `take` with no kind, a kind with no version, 0 and 101 jobs, a wait of 61 seconds and the protocol 2; an attempt numbered 0, in a space in upper case, with a connection of no character and of 129, a secret named in upper case and by 64 characters, a position that is no pointer, a deadline with an offset and a trace of version `01`; a `beat` with no key; a `beat`, a `settle` with a result and one with a failure, and an attempt that `take` hands out, each numbered 4294967296; a `settle` with both a result and a failure, and with neither; a failure whose error type has one part, that waits -1 seconds, or has no `retryable`; a `beat` answered `go`; and `settle` answered `violated` with no violation, with a violation that has no `found`, and with a violation beside `go_on`, which is no verdict of `settle`.
 ///
 /// Expected behavior:
 /// - each has a complaint.
@@ -114,6 +114,36 @@ fn a_planted_body_or_reply_is_refused() {
     for (definition, planted) in planted_bodies().into_iter().chain(planted_replies(&space)) {
         let found = complaints(definition, &planted);
         assert_ne!(found, Ok(Vec::new()), "{planted}");
+    }
+}
+
+/// Returns the number one past an attempt's most, 4294967296.
+fn past_most() -> Value {
+    json!(u64::from(u32::MAX) + 1)
+}
+
+/// An attempt's number at its most, 4294967295, passes each definition that names an attempt.
+///
+/// Scenario: a `beat`, a `settle` with a result and one with a full failure, and what `take` answers, its first attempt, are each written with the attempt 4294967295, and validated against their definitions.
+///
+/// Expected behavior:
+/// - each passes.
+#[test]
+fn an_attempt_at_its_most_passes_its_definition() {
+    let space: Space = "team-a".parse().unwrap();
+    let most = Some(json!(u32::MAX));
+    let [result, _, failure] = calls::settles().map(|settle| written(&settle));
+    let reply = written(&calls::take_reply(&space));
+    for (definition, value) in [
+        (
+            "Beat",
+            with(&written(&calls::beat()), "", "attempt", most.clone()),
+        ),
+        ("Settle", with(&result, "", "attempt", most.clone())),
+        ("Settle", with(&failure, "", "attempt", most.clone())),
+        ("TakeReply", with(&reply, "/jobs/0", "attempt", most)),
+    ] {
+        assert_eq!(complaints(definition, &value), Ok(Vec::new()), "{value}");
     }
 }
 
@@ -133,6 +163,12 @@ pub(crate) fn planted_bodies() -> Vec<(&'static str, Value)> {
         ("Take", with(&take, "", "wait_seconds", Some(json!(61)))),
         ("Take", with(&take, "", "protocol", Some(json!(2)))),
         ("Beat", with(&written(&calls::beat()), "", "key", None)),
+        (
+            "Beat",
+            with(&written(&calls::beat()), "", "attempt", Some(past_most())),
+        ),
+        ("Settle", with(&result, "", "attempt", Some(past_most()))),
+        ("Settle", with(&failure, "", "attempt", Some(past_most()))),
         ("Settle", with(&result, "", "failure", Some(both))),
         ("Settle", with(&result, "", "result", None)),
         (
@@ -156,6 +192,10 @@ fn planted_replies(space: &Space) -> Vec<(&'static str, Value)> {
         (
             "TakeReply",
             with(&reply, "/jobs/0", "attempt", Some(json!(0))),
+        ),
+        (
+            "TakeReply",
+            with(&reply, "/jobs/0", "attempt", Some(past_most())),
         ),
         (
             "TakeReply",

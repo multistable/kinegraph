@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How the worker's three bodies are read, against worker §3, API §7.1 and errors §1: each written body is read back as itself, and a body is refused where a member is missing, more or in another form than the call's schema states, by its reader alone.
+//! How the worker's three bodies are read, against worker §3, API §7.1 and errors §1: each written body is read back as itself, and a body is refused where a member is missing, more or in another form than the call's schema states, by its reader alone. An attempt's number is read up to its most in each body, and in the job that a worker is handed, from which a body takes it.
 
-use kinegraph_runs::{Beat, Failure, Settle, Settlement, Take};
+use std::num::NonZeroU32;
+
+use kinegraph_runs::{Beat, Failure, Job, Settle, Settlement, Take};
 use serde_json::{Value, json};
 
 use crate::literals::{read, written};
@@ -149,6 +151,45 @@ fn a_settle_is_refused_where_a_member_is_not_as_its_schema_states() {
         assert_eq!(read::<Settle>(&planted), None, "{planted}");
     }
     assert_eq!(read::<Settle>(&as_list(&settle)), None);
+}
+
+/// An attempt's number is read up to its most, 4294967295, and refused past it, in each body that names an attempt and in the job that a worker is handed.
+///
+/// Scenario: the `beat`, the `settle` with a result, the one with a full failure, and the full job are each read with `attempt` 4294967295, and then with 4294967296.
+///
+/// Expected behavior:
+/// - each is read with the attempt 4294967295;
+/// - each is refused with the attempt 4294967296.
+#[test]
+fn an_attempt_is_read_up_to_its_most_and_refused_past_it() {
+    let most = NonZeroU32::MAX;
+    let past = json!(u64::from(u32::MAX) + 1);
+    let [result, _, full] = values::settles();
+    let beat = written(&values::beat());
+    let settles = [written(&result), written(&full)];
+    let job = written(&values::full_job("team-a".parse().unwrap()));
+
+    let at_most = |body: &Value| planted(body, "", "attempt", Some(json!(most.get())));
+    assert_eq!(
+        read::<Beat>(&at_most(&beat)).map(|beat| beat.attempt),
+        Some(most)
+    );
+    for settle in &settles {
+        assert_eq!(
+            read::<Settle>(&at_most(settle)).map(|settle| settle.attempt),
+            Some(most)
+        );
+        let planted = planted(settle, "", "attempt", Some(past.clone()));
+        assert_eq!(read::<Settle>(&planted), None, "{planted}");
+    }
+    assert_eq!(
+        read::<Job>(&at_most(&job)).map(|job| job.attempt),
+        Some(most)
+    );
+    let beat_past = planted(&beat, "", "attempt", Some(past.clone()));
+    assert_eq!(read::<Beat>(&beat_past), None);
+    let job_past = planted(&job, "", "attempt", Some(past));
+    assert_eq!(read::<Job>(&job_past), None);
 }
 
 /// A failure read alone, as a record's part and a library read it, is read past a member that it does not know.

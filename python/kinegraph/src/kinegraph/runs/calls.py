@@ -40,7 +40,7 @@ class Beat(Model):
     """The protocol's version, which is `1`."""
     key: str
     """The job's key, as the worker was handed it."""
-    attempt: Annotated[int, Field(ge=1)]
+    attempt: Annotated[int, Field(ge=1, le=4294967295)]
     """The attempt's number, as the worker was handed it."""
 
 
@@ -65,7 +65,7 @@ class SettleResult(Model):
     """The protocol's version, which is `1`."""
     key: str
     """The job's key, as the worker was handed it."""
-    attempt: Annotated[int, Field(ge=1)]
+    attempt: Annotated[int, Field(ge=1, le=4294967295)]
     """The attempt's number, as the worker was handed it."""
     result: JsonValue
     """What the work gave. Of an effect, the payload that its node emits on `main`."""
@@ -216,7 +216,7 @@ class EffectJob(Model):
 
     key: str
     """The job's key (machine §4), the same for every attempt at the job. Work that must happen once is made safe to repeat by it."""
-    attempt: Annotated[int, Field(ge=1)]
+    attempt: Annotated[int, Field(ge=1, le=4294967295)]
     """The attempt's number, from 1. With `key` it names the attempt in the calls that follow."""
     kind: Annotated[
         str, Field(pattern="^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})$")
@@ -259,7 +259,7 @@ class SettleFailure(Model):
     """The protocol's version, which is `1`."""
     key: str
     """The job's key, as the worker was handed it."""
-    attempt: Annotated[int, Field(ge=1)]
+    attempt: Annotated[int, Field(ge=1, le=4294967295)]
     """The attempt's number, as the worker was handed it."""
     failure: Failure
     """Why the work did not succeed."""

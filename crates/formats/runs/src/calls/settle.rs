@@ -68,6 +68,7 @@ struct SettleResult<'a> {
     /// The job's key, as the worker was handed it.
     key: &'a JobKey,
     /// The attempt's number, as the worker was handed it.
+    #[schemars(range(max = u32::MAX))]
     attempt: NonZeroU32,
     /// What the work gave. Of an effect, the payload that its node emits on `main`.
     result: &'a Value,
@@ -82,6 +83,7 @@ struct SettleFailure<'a> {
     /// The job's key, as the worker was handed it.
     key: &'a JobKey,
     /// The attempt's number, as the worker was handed it.
+    #[schemars(range(max = u32::MAX))]
     attempt: NonZeroU32,
     /// Why the work did not succeed.
     failure: &'a Failure,
