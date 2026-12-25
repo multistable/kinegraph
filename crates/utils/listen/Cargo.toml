@@ -6,9 +6,11 @@
 # reading of a head for its host, its values and its path. Three things differ:
 # the bound on a head is exact, whatever its value, the `date` header is sent,
 # and a body kept whole is read to one bound, as `src/body.rs` says.
+# `src/holds.rs` is not copied: it counts the requests that a server holds open,
+# each until what counts it is dropped.
 [package]
 name = "kinegraph-listen"
-description = "The HTTP listener that holds every caller to the bounds its user gives it: the accept loop, the reading of a call's body, whole or off, the stop and its drain."
+description = "The HTTP listener that holds every caller to the bounds its user gives it: the accept loop, the reading of a call's body, whole or off, the stop and its drain; and how many requests a server holds open."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
