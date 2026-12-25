@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A write is the next after the record that it was made from, and of its run, by its type; a step writes what its commands ask for, each open in the record after it, and each that the record after it opens; and a hand-out is made by the machine's own function, of one attempt that may be handed out.
+//! A step writes what its commands ask for, each open in the record after it, and each that the record after it opens; and a hand-out is made by the machine's own function, of one attempt that may be handed out.
 
 use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
@@ -7,69 +7,11 @@ use std::time::Duration;
 use check::Graph;
 use kept_runs::NextWrite;
 use kinegraph_kept_live_runs::{FirstLimit, HandOut, StepWrite, Write};
-use machine::{
-    Seen, Step, apply, attempt_key, finish_key, judge_start, record_after, record_at_start,
-    record_handed_out,
-};
-use runs::record::{Firing, Open, Record, RecordWrite, Status, Worker};
-use runs::{
-    Attempt, AttemptKey, Command, Ended, Instant, Labels, Occurrence, RunId, TimerKey, TimerName,
-};
+use machine::{Step, apply, attempt_key, finish_key, record_after, record_handed_out};
+use runs::record::{Firing, Open, Record, Worker};
+use runs::{Attempt, AttemptKey, Command, Ended, Instant, Occurrence, RunId, TimerKey, TimerName};
 
-/// The instant at which each run of these tests starts, and at which its first step is made.
-fn at() -> Instant {
-    "2026-12-23T09:00:00Z".parse().unwrap()
-}
-
-/// Returns the graph of the runners' thin workflow.
-fn thin() -> Graph {
-    let case = (runner::cases().into_iter())
-        .find(|case| case.name == "thin_big")
-        .unwrap();
-    case.graph().unwrap()
-}
-
-/// A run of the thin workflow of an order of 500 cents, as its start wrote its record, and as its first step left it.
-struct FirstStep {
-    /// The record that the start wrote, numbered 1.
-    before: Record,
-    /// The record after the first step, numbered 2, whose job `refund` is open.
-    after: Record,
-    /// The first step.
-    step: Step,
-}
-
-/// Returns the run `run` of `graph`, started and stepped once at [`at`].
-fn first_step(graph: &Graph, run: &str) -> FirstStep {
-    let event = serde_json::json!({"order_id": "o1", "cents": 500});
-    let started = judge_start(
-        graph,
-        RunId(run.to_owned()),
-        "shop".parse().unwrap(),
-        None,
-        event,
-    )
-    .unwrap();
-    let before = record_at_start(graph.digest(), &started, at(), &seen(graph));
-    let started = Occurrence::Started(started);
-    let step = apply(graph, graph.digest(), None, &started, at()).unwrap();
-    let after = record_after(&before, graph, &started, at(), &step, &seen(graph));
-    FirstStep {
-        before,
-        after,
-        step,
-    }
-}
-
-/// Returns what a runner saw of a run of `graph` that it started with no key.
-fn seen(graph: &Graph) -> Seen {
-    Seen {
-        workflow: graph.name().clone(),
-        key: None,
-        started_by: None,
-        labels: Labels::default(),
-    }
-}
+use crate::stepped::{FirstStep, at, completed, first_step, numbered, seen, thin};
 
 /// Returns the step that takes the settlement of `run`'s first attempt that the runners' case `thin_retried` gives, a failure that is retried, a second after [`at`], and the record after it, in which the job is still open and its newest attempt is the retry.
 fn retried(graph: &Graph, run: &FirstStep) -> (Step, Record) {
@@ -147,77 +89,6 @@ fn set_timer() -> Command {
         key: TimerKey("set".to_owned()),
         at: at(),
     }
-}
-
-/// Returns `record` with its number set to `number`.
-fn numbered(record: &Record, number: u64) -> Record {
-    Record {
-        number: NonZeroU64::new(number).unwrap(),
-        ..record.clone()
-    }
-}
-
-/// Returns `record` with the run ended, as completed at [`at`].
-fn completed(record: &Record) -> Record {
-    let mut ended = record.clone();
-    ended.run.status = Status::Completed {
-        output: serde_json::json!({}),
-        ended_at: at(),
-    };
-    ended
-}
-
-/// A write that changes nothing, and one that is the next and changes what it carries, are each made from their two records, the one that ends the run among them, and each names the run.
-///
-/// Scenario: writes of the thin run `r1`: from its first record to itself; from it to the record after the first step; and from it to that record with the run completed.
-///
-/// Expected behavior:
-/// - each is made, says that it was made from 1 and names `r1`, and holds the parts changed after 1 of the record after, as `RecordWrite::of` makes them.
-#[test]
-fn a_write_that_changes_nothing_or_is_the_next_is_made() {
-    let graph = thin();
-    let run = first_step(&graph, "r1");
-    let afters = [run.before.clone(), run.after.clone(), completed(&run.after)];
-
-    for after in afters {
-        let made = NextWrite::after(&run.before, &after).unwrap();
-
-        assert_eq!(
-            (made.run(), made.made_from(), made.record()),
-            (
-                &RunId("r1".to_owned()),
-                NonZeroU64::MIN,
-                &RecordWrite::of(&after, Some(NonZeroU64::MIN))
-            )
-        );
-    }
-}
-
-/// A write that is not the next after its record, or not of its run, is not made.
-///
-/// Scenario: writes from the thin run `r1`'s first record to: the record after the first step of the run `r2`; the first record numbered 2, which changes no part; the record after the first step numbered 3; that record with the run's own fields changed at 3; that record numbered 1; and the first record with the run completed and no part changed.
-///
-/// Expected behavior:
-/// - none is made.
-#[test]
-fn a_write_that_is_not_the_next_after_its_record_is_refused() {
-    let graph = thin();
-    let run = first_step(&graph, "r1");
-    let mut changed_past = run.after.clone();
-    changed_past.run.changed = NonZeroU64::new(3).unwrap();
-    let afters = [
-        first_step(&graph, "r2").after,
-        numbered(&run.before, 2),
-        numbered(&run.after, 3),
-        changed_past,
-        numbered(&run.after, 1),
-        completed(&run.before),
-    ];
-
-    assert_eq!(
-        afters.map(|after| NextWrite::after(&run.before, &after).is_some()),
-        [false; 6]
-    );
 }
 
 /// A step writes each command's write, in their order, and nothing for `finish`, where each is open in the record after it, and the record's write is the next.

@@ -22,6 +22,11 @@ graphs.workspace = true
 runs.workspace = true
 serde_json.workspace = true
 
-# `at-once` runs the suite in the port's tests, with no runtime.
+# `at-once` runs the suite in the port's tests, with no runtime. The tests of
+# `NextWrite` make their records as a runner does: of the runners' thin workflow, which
+# `runner` holds, as `check`'s graph, started and stepped by `machine`.
 [dev-dependencies]
 at-once.workspace = true
+check.workspace = true
+machine.workspace = true
+runner.workspace = true

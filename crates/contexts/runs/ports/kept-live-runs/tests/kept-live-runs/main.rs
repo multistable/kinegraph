@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The port's writes, which are the next and of their run by their type, and its suite against an adapter that keeps to the port and adapters that do not.
+//! The port's writes, a step's and a hand-out's, which are what their records ask for by their types, and its suite against an adapter that keeps to the port and adapters that do not.
 
 extern crate access as kinegraph_access;
 extern crate graphs as kinegraph_graphs;
@@ -19,4 +19,7 @@ mod next;
     reason = "these tests keep records through it with none of its faults"
 )]
 mod records;
+#[cfg(test)]
+#[path = "../../../kept-runs/tests/kept-runs/stepped.rs"]
+mod stepped;
 mod suite;
