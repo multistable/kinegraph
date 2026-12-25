@@ -45,9 +45,9 @@ tokio = { workspace = true, features = ["sync"] }
 # The tests run the task on tokio's runtime of one thread, over runs' tables in SQLite in
 # memory (`runs-sqlite`, `sqlite`), each call of which `at-once` answers, and releases' adapter
 # in memory of the deployments, included by its path with the texts that its tests keep, which
-# keep a revision through `deployments` and list what `releases` names; `serde_json` writes
-# and reads the documents, the events and the bodies of the worker's calls that they send; and
-# `validator` holds a reply to the worker's schema.
+# keep a revision through `deployments` and list what `releases` names; `serde_json` reads
+# and writes the JSON that the tests hand the runner and read back from it; and `validator`
+# holds a reply to the worker's schema.
 [dev-dependencies]
 at-once.workspace = true
 deployments.workspace = true
