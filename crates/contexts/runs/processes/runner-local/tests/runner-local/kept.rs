@@ -12,9 +12,9 @@ use at_once::at_once;
 use graphs::KindAndVersion;
 use kept_live_runs::{
     HandOut, KeptAttempt, KeptLiveRuns, Limits, LiveRun, NotBeaten, NotFired, NotHandedOut,
-    NotRead, NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers, Write,
+    NotRead, NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
 };
-use runs::{AttemptKey, Command, Instant, MaxJobs, RunId, Settled, TimerKey};
+use runs::{AttemptKey, Instant, MaxJobs, RunId, Settled, TimerKey};
 use runs_sqlite::{MAKE_TABLES, Tables};
 use tokio::sync::Notify;
 
@@ -194,31 +194,6 @@ async fn answer_or_never<T>(answer: Option<T>) -> T {
     }
 }
 
-/// Returns a write that the tables kept of `run` by `method`, which is not a step.
-fn not_a_step(method: Method, run: &RunId) -> Written {
-    Written {
-        method,
-        run: run.clone(),
-        taken: None,
-        commands: Vec::new(),
-        ends: false,
-        polled: 0,
-    }
-}
-
-/// Returns the commands that `step`'s writes carry out, in their order.
-fn commands(step: &StepWrite) -> Vec<Command> {
-    (step.writes().iter())
-        .map(|write| match write {
-            Write::Attempt(attempt) => Command::Run((**attempt).clone()),
-            Write::Timer { key, at } => Command::SetTimer {
-                key: key.clone(),
-                at: *at,
-            },
-        })
-        .collect()
-}
-
 impl KeptLiveRuns for Store {
     fn live(&self) -> impl Future<Output = Result<Vec<LiveRun>, NotRead>> + Send {
         let answer = match self.planted(Method::Live) {
@@ -290,7 +265,7 @@ impl KeptLiveRuns for Store {
                         method: Method::Step,
                         run: step.record().run().clone(),
                         taken: Some(step.taken()),
-                        commands: commands(step),
+                        commands: Written::commands(step),
                         ends: step.record().record().ends,
                         polled: 0,
                     })
@@ -325,7 +300,7 @@ impl KeptLiveRuns for Store {
                 |answer| {
                     answer
                         .is_ok()
-                        .then(|| not_a_step(Method::RecordSettled, run))
+                        .then(|| Written::not_a_step(Method::RecordSettled, run))
                 },
             ),
         };
@@ -353,7 +328,11 @@ impl KeptLiveRuns for Store {
             ) => astray(Method::RecordFired, &plant),
             None => self.write(
                 || at_once(self.tables.record_fired(space, run, key, now)).unwrap(),
-                |answer| answer.is_ok().then(|| not_a_step(Method::RecordFired, run)),
+                |answer| {
+                    answer
+                        .is_ok()
+                        .then(|| Written::not_a_step(Method::RecordFired, run))
+                },
             ),
         };
         answer_or_never(answer)
@@ -451,7 +430,7 @@ impl KeptLiveRuns for Store {
                 |answer| {
                     answer
                         .is_ok()
-                        .then(|| not_a_step(Method::HandOut, hand_out.record().run()))
+                        .then(|| Written::not_a_step(Method::HandOut, hand_out.record().run()))
                 },
             ),
         };

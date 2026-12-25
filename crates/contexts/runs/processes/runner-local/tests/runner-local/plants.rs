@@ -4,7 +4,7 @@
 use std::num::NonZeroU64;
 
 use graphs::Digest;
-use kept_live_runs::{NotFired, NotHandedOut, NotRead, NotSettled, NotStepped};
+use kept_live_runs::{NotFired, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write};
 use runs::{Command, RunId};
 
 /// A method of the two ports that the wrapper adapts.
@@ -99,4 +99,31 @@ pub(crate) struct Written {
     pub(crate) ends: bool,
     /// Where the counter that the test gave stood as the write was kept, 0 where it gave none.
     pub(crate) polled: u64,
+}
+
+impl Written {
+    /// Returns a write that the tables kept of `run` by `method`, which is not a step.
+    pub(crate) fn not_a_step(method: Method, run: &RunId) -> Self {
+        Self {
+            method,
+            run: run.clone(),
+            taken: None,
+            commands: Vec::new(),
+            ends: false,
+            polled: 0,
+        }
+    }
+
+    /// Returns the commands that `step`'s writes carry out, in their order.
+    pub(crate) fn commands(step: &StepWrite) -> Vec<Command> {
+        (step.writes().iter())
+            .map(|write| match write {
+                Write::Attempt(attempt) => Command::Run((**attempt).clone()),
+                Write::Timer { key, at } => Command::SetTimer {
+                    key: key.clone(),
+                    at: *at,
+                },
+            })
+            .collect()
+    }
 }
