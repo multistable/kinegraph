@@ -8,6 +8,16 @@ use std::process::Command;
 /// Prints the file `$1` on the stream `$3`, and exits with `$2`.
 const SAYS: &str = "cat \"$1\" >&\"$3\"\nexit \"$2\"\n";
 
+/// Returns the root of this checkout, the repository whose tool the tests build.
+pub(crate) fn repository() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Returns what the file at `path`, from the root of this checkout, holds.
+pub(crate) fn read(path: &str) -> String {
+    fs::read_to_string(repository().join(path)).unwrap()
+}
+
 /// A repository, by its root.
 pub(crate) struct Tree(PathBuf);
 
@@ -43,7 +53,7 @@ impl Tree {
         // What a test staged would be kept, though this repository holds it no more.
         tree.run("git read-tree --empty");
         tree.run("git clean --quiet --force -d");
-        let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let here = repository();
         let listed = Command::new("git")
             .args(["ls-files", "--cached", "--others", "--exclude-standard"])
             .current_dir(&here)

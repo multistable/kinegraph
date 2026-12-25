@@ -2,22 +2,11 @@
 //! The size rule of Python against the paths that it passes by, which `tools/xtask/rules/file-size.python.yml` lists under `ignores:`: they are the files that the generator writes from a published schema, as `python/pyproject.toml` sets it, and no file written by hand. The rule is run by the pinned ast-grep with the repository's own settings, by the command of the check `rules` of `python` in `members.toml`.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
 
-use crate::tree::Tree;
+use crate::tree::{Tree, read, repository};
 
 /// A Python file at a path that the rule does not pass by, in the package of the models.
 const HELD: &str = "python/kinegraph/src/kinegraph/runs/sized.py";
-
-/// Returns this checkout's root.
-fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-/// Returns what the file at `path` from the repository's root holds.
-fn read(path: &str) -> String {
-    std::fs::read_to_string(repository().join(path)).unwrap()
-}
 
 /// Returns the paths that the rule passes by, from the repository's root, as its `ignores:` lists them one to a line.
 fn passed() -> BTreeSet<String> {

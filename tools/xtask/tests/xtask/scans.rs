@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use crate::tree::Tree;
+use crate::tree::{Tree, read};
 use crate::workflow::{held, ran, steps};
 
 /// What the workspace depends on is held to `deny.toml`.
@@ -17,8 +17,6 @@ use crate::workflow::{held, ran, steps};
 /// - so is each licence of the list that no crate there carries, and nothing else is.
 #[test]
 fn a_dependency_is_held_to_the_policy() {
-    let repository = format!("{}/../..", env!("CARGO_MANIFEST_DIR"));
-    let read = |path: &str| std::fs::read_to_string(format!("{repository}/{path}")).unwrap();
     let members = read("members.toml");
     let (_, check) = members
         .split_once("\n[member.crates.check.dependencies]\n")
