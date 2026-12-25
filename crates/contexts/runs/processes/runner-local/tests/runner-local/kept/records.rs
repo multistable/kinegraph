@@ -45,7 +45,7 @@ impl KeptRuns for Store {
     ) -> impl Future<Output = Result<Option<KeptParts>, kept_runs::NotRead>> + Send {
         let read = self.read(self.tables.parts(space, run, after));
         let answer = match self.planted(Method::Parts) {
-            Some(Plant::PartsUnread(not_read)) => Some(Err(not_read)),
+            Some(Plant::Unread(not_read)) => Some(Err(not_read)),
             Some(Plant::PartsDamaged) => read.map(|read| {
                 read.map(|kept| {
                     kept.map(|mut kept| {
@@ -79,7 +79,6 @@ impl KeptRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::Unread(_)
                 | Plant::StartedDropped
                 | Plant::Beaten(_)),
             ) => astray(Method::Parts, &plant),

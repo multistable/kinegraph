@@ -60,10 +60,8 @@ pub(crate) enum Plant {
     Fired(NotFired),
     /// A settlement's refusal, with nothing of it recorded.
     Settled(NotSettled),
-    /// A read of the port of the live runs that is not read.
+    /// A read that is not read: of the port of the live runs, or of a record's parts.
     Unread(NotRead),
-    /// A read of a record's parts that is not read.
-    PartsUnread(kept_runs::NotRead),
     /// A record's parts whose first part's text is a list, so that they are read as no record.
     PartsDamaged,
     /// A record's parts in whose texts the digest `was` is written `named`, so that the record names another revision.

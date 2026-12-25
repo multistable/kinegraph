@@ -113,11 +113,7 @@ fn with(before: &Server, fault: Fault) -> Server {
     };
     let unreadable = kept_live_runs::NotRead::Unreadable;
     match fault {
-        Fault::Unreadable => server.store.plant(
-            Method::Parts,
-            1,
-            Plant::PartsUnread(kept_runs::NotRead::Unreadable),
-        ),
+        Fault::Unreadable => server.store.plant(Method::Parts, 1, Plant::Unread(unreadable)),
         Fault::NotARecord => server.store.plant(Method::Parts, 1, Plant::PartsDamaged),
         Fault::NotItsAttempts => server.store.plant(Method::Parts, 1, Plant::FiringsLeftOut),
         Fault::Unapplied => server

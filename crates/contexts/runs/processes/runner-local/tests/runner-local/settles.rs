@@ -339,7 +339,7 @@ fn a_settle_whose_attempt_or_record_the_store_cannot_read_back_is_unreadable() {
     let kept = first.store.written().len();
     let second = unlisted(&first, Keeping::default());
     let next = second.store.calls(Method::Parts) + 1;
-    let plant = Plant::PartsUnread(kept_runs::NotRead::Unreadable);
+    let plant = Plant::Unread(NotRead::Unreadable);
     second.store.plant(Method::Parts, next, plant);
     let answers = on_one_thread(async {
         let (runner, _task) = second.going();

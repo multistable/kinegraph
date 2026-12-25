@@ -25,7 +25,6 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -56,7 +55,6 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::Beaten(_)
@@ -79,7 +77,6 @@ impl KeptLiveRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -118,7 +115,6 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Unread(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -151,7 +147,6 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -178,7 +173,6 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -205,7 +199,6 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -234,7 +227,6 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -258,7 +250,6 @@ impl KeptLiveRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -291,7 +282,6 @@ impl KeptLiveRuns for Store {
                 | Plant::Fired(_)
                 | Plant::Settled(_)
                 | Plant::Unread(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped
@@ -313,7 +303,6 @@ impl KeptLiveRuns for Store {
                 | Plant::HandedOut(_)
                 | Plant::Fired(_)
                 | Plant::Settled(_)
-                | Plant::PartsUnread(_)
                 | Plant::PartsDamaged
                 | Plant::RevisionNamed { was: _, named: _ }
                 | Plant::StartedDropped

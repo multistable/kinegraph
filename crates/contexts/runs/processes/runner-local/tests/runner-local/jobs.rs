@@ -208,7 +208,7 @@ fn record_unserved() {
         let _ = server.start(&runner, &case("thin_big")).await;
         assert_eq!(handed(&runner).await.len(), 0);
         let next = server.store.calls(Method::Parts) + 1;
-        let plant = Plant::PartsUnread(kept_runs::NotRead::Unavailable);
+        let plant = Plant::Unread(NotRead::Unavailable);
         server.store.plant(Method::Parts, next, plant);
         let _ = runner.idle().await.unwrap();
         let second = runner.take(&shop(), &take(None)).await;

@@ -196,7 +196,7 @@ fn starting_unserved() {
         (Method::Live, Plant::Unread(NotRead::Unavailable)),
         (
             Method::Parts,
-            Plant::PartsUnread(kept_runs::NotRead::Unavailable),
+            Plant::Unread(NotRead::Unavailable),
         ),
     ];
     for (method, plant) in plants {
