@@ -350,7 +350,7 @@ fn a_made_failure_waits_as_long_as_it_names() {
 
 /// A retry's wait is made a duration in one place: rounded to the nearest nanosecond, and the latest instant where it is longer than any (machine §5.3).
 ///
-/// Scenario: `refund` says `first_seconds` 1.0000000005, and, apart, 1.0000000004999, just under half a nanosecond past a second, and 1e300; attempt 1 fails with a `shop.busy` that may be tried again.
+/// Scenario: `refund` says `first_seconds` 1.0000000005, and, apart, 1.0000000004999, just under half a nanosecond past a second, and 9007199254740991, 2^53 − 1, the most of a number (types §2.6); attempt 1 fails with a `shop.busy` that may be tried again.
 ///
 /// Expected behavior:
 /// - the first asks attempt 2 not before 1.000000001 s after the step's instant, the second 1 s after it, and the third not before the last instant that can be written.
@@ -359,7 +359,10 @@ fn a_retry_s_wait_is_rounded_to_the_nearest_nanosecond_and_saturates() {
     let cases: [(f64, Instant); 3] = [
         (1.000_000_000_5, now().later_by(Duration::new(1, 1))),
         (1.000_000_000_499_9, now().later_by(Duration::from_secs(1))),
-        (1e300, "9999-12-31T23:59:59.999999999Z".parse().unwrap()),
+        (
+            9_007_199_254_740_991.0,
+            "9999-12-31T23:59:59.999999999Z".parse().unwrap(),
+        ),
     ];
     for (first_seconds, not_before) in cases {
         let graph = refunds(&json!({"retry": {"first_seconds": first_seconds}}));
@@ -382,15 +385,17 @@ fn a_retry_s_wait_is_rounded_to_the_nearest_nanosecond_and_saturates() {
 
 /// A retry's wait that is no number is no wait: a first wait of 0 seconds stays no wait however far the factor has grown (machine §5.3).
 ///
-/// Scenario: `refund` says `attempts` 4, `first_seconds` 0 and `factor` 1e300, so that before attempt 4 the factor has grown past every double, and 0 seconds times it are no number; attempts 1, 2 and 3 each fail with a `shop.busy` that may be tried again.
+/// Scenario: `refund` says `attempts` 22, `first_seconds` 0 and `factor` 9007199254740991, 2^53 − 1, the most of a number (types §2.6), so that before attempt 22 the factor has grown past every double, and 0 seconds times it are no number; attempts 1 to 21 each fail with a `shop.busy` that may be tried again.
 ///
 /// Expected behavior:
-/// - each of attempts 2, 3 and 4 is asked for not before the step's own instant.
+/// - each of attempts 2 to 22 is asked for not before the step's own instant.
 #[test]
 fn a_retry_s_wait_that_is_no_number_is_no_wait() {
-    let graph = refunds(&json!({"retry": {"attempts": 4, "first_seconds": 0, "factor": 1e300}}));
+    let graph = refunds(&json!({
+        "retry": {"attempts": 22, "first_seconds": 0, "factor": 9_007_199_254_740_991_u64}
+    }));
     let mut state = begun(&graph);
-    for attempt in 1..=3 {
+    for attempt in 1..=21 {
         let busy = failure("shop.busy", &Value::Null, Again::May);
         let stepped = step(&graph, Some(&state), &settled("refund", attempt, busy)).unwrap();
         assert_eq!(

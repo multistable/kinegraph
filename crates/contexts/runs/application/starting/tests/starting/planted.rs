@@ -234,14 +234,7 @@ impl Deployments {
 
     /// Keeps in `space`, through the adapter and uncounted, a deployment over the space's last that makes `revisions` live, as they are and unchecked.
     pub(crate) fn deploy(&self, space: &Space, revisions: &[Kept]) {
-        let after = at_once(self.adapter.live(space)).unwrap().unwrap().last;
-        let deployment = Deployment {
-            after,
-            live: revisions.to_vec(),
-        };
-        at_once(self.adapter.keep(space, &deployment))
-            .unwrap()
-            .unwrap();
+        self.adapter.deploy(space, revisions);
     }
 }
 

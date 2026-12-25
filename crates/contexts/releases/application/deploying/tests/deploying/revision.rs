@@ -9,7 +9,7 @@ use serde_json::json;
 use access::Space;
 
 use crate::keeping::{Fault, Keeping};
-use crate::{deploy, document, effect, kept, object, pay, refunds, shop};
+use crate::{document, effect, kept, object, pay, refunds, shop};
 
 /// A revision is answered as it was kept: its document, and its manifests in the order kept, each read from its text as it was written, across lines and with characters past ASCII.
 ///
@@ -42,7 +42,7 @@ fn a_revision_is_answered_with_its_document_and_its_manifests_as_kept() {
         format!("{other:#}\n"),
     ];
     let kept = kept("refunds", &text, &[&manifests[0], &manifests[1]]);
-    deploy(&adapter, &shop(), std::slice::from_ref(&kept));
+    adapter.deploy(&shop(), std::slice::from_ref(&kept));
     let body = RevisionBody {
         workflow: kept.workflow.clone(),
         revision: kept.digest.clone(),
@@ -75,7 +75,7 @@ fn a_revision_kept_with_a_manifest_that_its_document_does_not_ask_for_is_answere
         &refunds.to_string(),
         &[&pay("Pay an order.").to_string(), &ship.to_string()],
     );
-    deploy(&adapter, &shop(), std::slice::from_ref(&kept));
+    adapter.deploy(&shop(), std::slice::from_ref(&kept));
     let body = RevisionBody {
         workflow: kept.workflow.clone(),
         revision: kept.digest.clone(),
@@ -102,8 +102,8 @@ fn a_revision_no_longer_live_is_answered_as_it_was_kept() {
     let first = document("refunds", &json!(1));
     let kept_first = kept("refunds", &first.to_string(), &[]);
     let later = kept("refunds", &document("refunds", &json!(2)).to_string(), &[]);
-    deploy(&adapter, &shop(), std::slice::from_ref(&kept_first));
-    deploy(&adapter, &shop(), &[later]);
+    adapter.deploy(&shop(), std::slice::from_ref(&kept_first));
+    adapter.deploy(&shop(), &[later]);
     let body = RevisionBody {
         workflow: kept_first.workflow.clone(),
         revision: kept_first.digest.clone(),
@@ -129,7 +129,7 @@ fn a_revision_not_kept_for_its_workflow_under_its_digest_is_not_found() {
     let adapter = Keeping::default();
     let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
     let refunds = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
-    deploy(&adapter, &shop(), &[orders.clone(), refunds.clone()]);
+    adapter.deploy(&shop(), &[orders.clone(), refunds.clone()]);
     let shop = shop();
     let other = "north".parse().unwrap();
     let ask = |space: &Space, workflow: &deployments::Kept, digest: &deployments::Kept| {
@@ -181,7 +181,7 @@ fn kept_texts_not_read_as_the_revision_are_unreadable() {
     );
     for kept in &revisions {
         let adapter = Keeping::default();
-        deploy(&adapter, &shop(), std::slice::from_ref(kept));
+        adapter.deploy(&shop(), std::slice::from_ref(kept));
         let body = RevisionBody {
             workflow: kept.workflow.clone(),
             revision: kept.digest.clone(),
@@ -219,7 +219,7 @@ fn texts_that_are_not_the_revision_kept_are_unreadable() {
 
     for kept in &astray {
         let adapter = Keeping::default();
-        deploy(&adapter, &shop(), std::slice::from_ref(kept));
+        adapter.deploy(&shop(), std::slice::from_ref(kept));
         let body = RevisionBody {
             workflow: kept.workflow.clone(),
             revision: kept.digest.clone(),

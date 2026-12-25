@@ -10,7 +10,7 @@ use graphs::bounds::{
     LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, TIMEOUT_SECONDS_LEFT_OUT,
 };
 use graphs::{Exhausted, Rule};
-use number::{Whole, whole_number};
+use number::{MOST_AGREED, MOST_AGREED_DOUBLE, WholeNumber, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -49,6 +49,8 @@ pub(crate) fn retry<'v>(
         grouped(LEAST_HOLD_SECONDS),
         grouped(MOST_HOLD_SECONDS)
     );
+    let first_seconds = format!("a number from 0 to {}", grouped(MOST_AGREED));
+    let factor = format!("a number from 1 to {}", grouped(MOST_AGREED));
     let forms: [(&str, Fits, &str, Refusing); 4] = [
         (
             "attempts",
@@ -58,14 +60,14 @@ pub(crate) fn retry<'v>(
         ),
         (
             "first_seconds",
-            |value| at_least(value, 0.0),
-            "a number of 0 or more",
+            |value| within(value, 0.0),
+            first_seconds.as_str(),
             number_refused,
         ),
         (
             "factor",
-            |value| at_least(value, 1.0),
-            "a number of 1 or more",
+            |value| within(value, 1.0),
+            factor.as_str(),
             number_refused,
         ),
         (
@@ -104,10 +106,10 @@ pub(crate) fn timeout(findings: &mut Findings, at: &Pointer, timeout: &Value) {
 /// (types §2.6); none where it is not one.
 pub(crate) fn whole(value: &Value, least: u32, most: u32) -> Option<u32> {
     match value.as_number().and_then(whole_number)? {
-        Whole::Unsigned(whole) => u32::try_from(whole)
+        WholeNumber::Unsigned(whole) => u32::try_from(whole)
             .ok()
             .filter(|whole| (least..=most).contains(whole)),
-        Whole::Signed(_) => None,
+        WholeNumber::Signed(_) => None,
     }
 }
 
@@ -124,8 +126,8 @@ pub(crate) fn whole_refused(value: &Value) -> Rule {
     }
 }
 
-/// Returns the rule of `value`, which a field of numbers from a least one refuses: out of its
-/// bounds where it is a number, and of another form where it is none.
+/// Returns the rule of `value`, which a field of numbers from a least to a most refuses:
+/// [`Rule::OutOfBounds`] where it is a number, and of another form where it is none.
 fn number_refused(value: &Value) -> Rule {
     if value.is_number() {
         Rule::OutOfBounds
@@ -134,9 +136,12 @@ fn number_refused(value: &Value) -> Rule {
     }
 }
 
-/// Returns whether `value` is a number of `least` or more, compared as a double.
-fn at_least(value: &Value, least: f64) -> bool {
-    value.as_f64().is_some_and(|number| number >= least)
+/// Returns whether `value` is a number from `least` to the most of a published number not held in
+/// 32 bits, [`MOST_AGREED_DOUBLE`] (types §2.6), compared as a double.
+fn within(value: &Value, least: f64) -> bool {
+    value
+        .as_f64()
+        .is_some_and(|number| (least..=MOST_AGREED_DOUBLE).contains(&number))
 }
 
 /// Returns `retry`, resolved once: each of its fields but `non_retryable_error_types`, which the

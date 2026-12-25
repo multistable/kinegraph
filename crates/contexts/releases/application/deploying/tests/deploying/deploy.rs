@@ -19,7 +19,7 @@ use releases::{
 use serde_json::{Value, json};
 
 use crate::keeping::{Fault, Keeping};
-use crate::{deploy, document, effect, kept, named, object, pay, paying, shop};
+use crate::{document, effect, kept, named, object, pay, paying, shop};
 
 /// Returns a workflow stated by `document`.
 fn by_document(document: &Value) -> StatedWorkflow {
@@ -218,7 +218,7 @@ fn a_revision_stated_by_its_digest_is_made_live_again_as_it_was_kept() {
         &text(&paying("refunds", &json!(1))),
         &[&text(&pay("Pay an order."))],
     );
-    deploy(&adapter, &shop(), std::slice::from_ref(&first));
+    adapter.deploy(&shop(), std::slice::from_ref(&first));
     deployed(
         &adapter,
         &body(
@@ -338,7 +338,7 @@ impl KeptDeployments for Racing {
         deployment: &Deployment,
     ) -> impl Future<Output = Result<NonZeroU32, NotKept>> + Send {
         if !self.raced.swap(true, Ordering::Relaxed) {
-            deploy(&self.inner, space, std::slice::from_ref(&self.other));
+            self.inner.deploy(space, std::slice::from_ref(&self.other));
         }
         self.inner.keep(space, deployment)
     }
@@ -355,7 +355,7 @@ impl KeptDeployments for Racing {
 fn a_digest_that_names_no_revision_of_its_workflow_is_digest_unknown() {
     let adapter = Keeping::default();
     let refunds = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
-    deploy(&adapter, &shop(), std::slice::from_ref(&refunds));
+    adapter.deploy(&shop(), std::slice::from_ref(&refunds));
     let before = live(&adapter);
     let nothing = named(&document("orders", &json!(9)), &[]);
     let stated_by = |revision: &str| {
@@ -472,7 +472,7 @@ fn texts_kept_that_are_not_the_revision_make_no_deployment() {
 
     for (planted, stated) in cases {
         let adapter = Keeping::default();
-        deploy(&adapter, &shop(), std::slice::from_ref(&planted));
+        adapter.deploy(&shop(), std::slice::from_ref(&planted));
         let before = live(&adapter);
 
         assert_eq!(

@@ -14,6 +14,8 @@ workspace = true
 
 [dependencies]
 access.workspace = true
+# number reads a whole number written with a zero fraction as that number, as a version is read.
+number.workspace = true
 pointer.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }

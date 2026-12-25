@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What releases' calls ask: to deploy, and to read what was deployed (API §7.2); and what a start asks of releases: the live revision of one workflow, and a kept revision's checked graph. Each use case answers its call's body with its call's reply, in releases' published language, asking the port [`KeptDeployments`] for what it keeps; or says why it answers none.
+//! What releases' calls ask: to deploy, and to read what was deployed (API §7.2); and what a start asks of releases, the live revision of one workflow, and what a start or a run's step asks, a kept revision's checked graph. Each use case answers its call's body with its call's reply, in releases' published language, asking the port [`KeptDeployments`] for what it keeps; or says why it answers none.
 //!
 //! [`deploy`] keeps in a space the deployment that its body states, judged against what is live by the first two stages, and answers its number and its changes; where another deployment was kept in the space since what is live was read, it judges the deployment again against the space as that one left it (deployments §5).
 //!

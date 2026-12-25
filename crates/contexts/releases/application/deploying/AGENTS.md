@@ -1,4 +1,4 @@
-`crates/contexts/releases/application/deploying/` is what releases' calls ask: to deploy, and to read what was deployed (API §7.2); in this build, a deployment, a space's workflows and one of its revisions; and what a start asks of releases: a workflow's live revision, and a kept revision's checked graph; each over `ports/kept-deployments`, with why it answers none. [The releases hub](../../AGENTS.md) and the hubs above it hold for it too.
+`crates/contexts/releases/application/deploying/` is what releases' calls ask: to deploy, and to read what was deployed (API §7.2); in this build, a deployment, a space's workflows and one of its revisions; and what a start asks of releases, a workflow's live revision, and what a start or a run's step asks, a kept revision's checked graph; each over `ports/kept-deployments`, with why it answers none. [The releases hub](../../AGENTS.md) and the hubs above it hold for it too.
 
 ## Rules
 

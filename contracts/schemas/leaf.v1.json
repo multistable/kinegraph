@@ -68,7 +68,8 @@
         "timeout_seconds": {
           "type": "integer",
           "description": "How long the leaf may take in all, in whole seconds, across every call that it makes. A leaf that stays states none.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4294967295
         },
         "server": {
           "type": "boolean",
