@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-worker-calls"
+description = "The worker's calls `take`, `beat` and `settle`, as API §7.1 and worker §3 state them: each body's protocol judged, the body held to the worker's published schema and read, and what the local runner gives written as the reply or the problem."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `requests` gives a call's statement, a reply, a problem and when to ask again; `access` a
+# space and a permission; `graphs` the protocol's version that a body states; `output` the
+# context, a refusal and the worker's published schema; `validator` holds a body to its
+# schema, and `machine` says its first violation; `pointer` where a body's definition stands
+# in the schema; `runs` the bodies; `runner-local` the runner that answers each call; `listen`
+# the count of requests held open; hyper's types and `http-body-util` a reply; `serde_json` a
+# body, which `serde` reads by its type; and `log` the server's lines.
+[dependencies]
+access.workspace = true
+graphs.workspace = true
+http-body-util.workspace = true
+hyper = { version = "1.12.0", default-features = false }
+listen.workspace = true
+log.workspace = true
+machine.workspace = true
+output.workspace = true
+pointer.workspace = true
+requests.workspace = true
+runner-local.workspace = true
+runs.workspace = true
+serde = { version = "1.0.228", default-features = false, features = ["std"] }
+serde_json.workspace = true
+validator.workspace = true
+
+# The tests spawn the runner's task on tokio's runtime of one thread, over runs' tables in
+# SQLite in memory (`runs-sqlite`, `sqlite`), and releases' (`releases-sqlite`), in which the
+# thin workflow of the runner port's cases (`runner`) is deployed by `deploying` with its body
+# (`releases`), and run by `starting`'s `start`, with a clock of their own through the port's
+# `Clock`; `at-once` reads a reply's body; and access's judge is run in production mode over
+# two listed credentials (`principals`), each found by its SHA-256 (`sha2`).
+[dev-dependencies]
+at-once.workspace = true
+deploying.workspace = true
+principals.workspace = true
+releases.workspace = true
+releases-sqlite.workspace = true
+runner.workspace = true
+runs-sqlite.workspace = true
+sha2.workspace = true
+sqlite.workspace = true
+starting.workspace = true
+tokio.workspace = true

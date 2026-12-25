@@ -17,6 +17,7 @@
 
 - [`processes/runner-local`](processes/runner-local/AGENTS.md): the local runner.
 - [`api/run-calls`](api/run-calls/AGENTS.md): `start` and `read` as calls.
+- [`api/worker-calls`](api/worker-calls/AGENTS.md): `take`, `beat` and `settle` as calls.
 - [`application/starting`](application/starting/AGENTS.md): what runs' calls `start` and `read` ask, a start judged and kept and a record read, held where the caller waits; the map of checked graphs that a start reads, and the waiters of held `read`s.
 - [`ports/kept-runs`](ports/kept-runs/AGENTS.md): the port by which runs keeps the runs of each space, and the suite that each adapter passes.
 - [`ports/kept-live-runs`](ports/kept-live-runs/AGENTS.md): the port by which the local runner keeps what a live run goes on from, and the suite that each adapter of it and of `ports/kept-runs` passes.
