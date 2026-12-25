@@ -4,7 +4,7 @@
 //! The calls are made to the test server of `desk.rs`, whose replies here are written as given, without judging them by their schema. How a call reaches its server is in `calls.rs`.
 
 use kinegraph_sdk::{Answered, Context, Server};
-use runs::{BeatReply, SettleReply, TakeReply};
+use runs::{BeatReplyRead, SettleReplyRead, TakeReply};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -62,13 +62,13 @@ fn a_member_that_a_reply_does_not_know_is_read_past() {
                 .call::<TakeReply>(Context::Runs, "take", &take, 0)
                 .await,
             server
-                .call::<BeatReply>(Context::Runs, "beat", &beat_body(), 0)
+                .call::<BeatReplyRead>(Context::Runs, "beat", &beat_body(), 0)
                 .await,
             server
-                .call::<SettleReply>(Context::Runs, "settle", &settle, 0)
+                .call::<SettleReplyRead>(Context::Runs, "settle", &settle, 0)
                 .await,
             server
-                .call::<SettleReply>(Context::Runs, "settle", &settle, 0)
+                .call::<SettleReplyRead>(Context::Runs, "settle", &settle, 0)
                 .await,
         )
     });

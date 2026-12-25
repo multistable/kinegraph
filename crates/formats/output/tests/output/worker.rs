@@ -3,11 +3,13 @@
 
 use access::{ConnectionName, SecretName, Space};
 use kinegraph_runs::{Instant, SecretNotFound, SecretWhat};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::connection_texts::{admitted, refused};
 use crate::instant_texts::{ADMITTED as INSTANTS, REFUSED_FOR_CALENDAR, REFUSED_FOR_FORM};
-use crate::schemas::{complaints_at, complaints_of_at, with};
+use crate::schemas::{
+    complaints_at, complaints_of_at, definition_at, is_later_case, is_later_word, with,
+};
 use crate::space_texts::{ADMITTED, REFUSED};
 use crate::values::written;
 use crate::worker_values as calls;
@@ -52,13 +54,63 @@ fn what_the_types_write_passes_its_definition() {
     }
 }
 
-/// A body holds no member that its call does not take, and a failure and a violation are exact, while a reply is read past a member more.
+/// Returns `schema` with each object that it states closed to a member more, and with no later build's word or case: what this build writes is held to the case of its own, as the readers' definitions take more.
+fn known_and_closed(schema: &Value) -> Value {
+    let Value::Object(object) = schema else {
+        return schema.clone();
+    };
+    let mut known = Map::new();
+    for (keyword, value) in object {
+        let value = match (keyword.as_str(), value) {
+            ("properties" | "$defs", Value::Object(named)) => (named.iter())
+                .map(|(name, member)| (name.clone(), known_and_closed(member)))
+                .collect(),
+            ("anyOf" | "oneOf", Value::Array(cases)) => (cases.iter())
+                .filter(|case| !is_later_word(case) && !is_later_case(case))
+                .map(known_and_closed)
+                .collect(),
+            ("items", item) => known_and_closed(item),
+            _ => value.clone(),
+        };
+        known.insert(keyword.clone(), value);
+    }
+    if known.contains_key("properties") {
+        known
+            .entry("additionalProperties")
+            .or_insert(Value::Bool(false));
+    }
+    Value::Object(known)
+}
+
+/// What the types write of `beat`'s and `settle`'s replies is in the form of its own case, with no member more and no later word: their definitions come from the readers, which take more.
 ///
-/// Scenario: one member more is planted on each body, on a settlement's failure, on a violation and on each reply, on an attempt and a secret read in what `take` answers, and a violation beside `accepted`.
+/// Scenario: what `beat` answers with each of its three verdicts, and what `settle` answers with each of its four, are written as JSON and validated against their definitions in `contracts/schemas/worker.v1.json`, each read alone, with each object that the schema states closed to a member more and no later build's word or case left in it.
 ///
 /// Expected behavior:
-/// - each body, the failure and the violation have a complaint;
-/// - each reply, the attempt, the secret read and the reply `accepted` with a violation beside it pass.
+/// - each passes.
+#[test]
+fn what_the_types_write_of_a_reply_is_its_own_case_closed() {
+    let mut written_replies = Vec::new();
+    written_replies.extend(calls::beat_replies().map(|reply| ("BeatReply", written(&reply))));
+    written_replies.extend(calls::settle_replies().map(|reply| ("SettleReply", written(&reply))));
+
+    for (name, reply) in written_replies {
+        let closed = known_and_closed(&definition_at(SCHEMA, name).unwrap());
+        assert_eq!(
+            crate::schemas::complaints(&closed, &reply),
+            Ok(Vec::new()),
+            "{reply}"
+        );
+    }
+}
+
+/// A body holds no member that its call does not take, and a failure and a violation that a library writes are exact, while a reply is read past a member more, the violation that `settle` answers with among them.
+///
+/// Scenario: one member more is planted on each body, on a settlement's failure, on a violation judged by `Violation`, on each reply, on an attempt and a secret read in what `take` answers, and on the violation of the reply `violated`; and a violation is set beside `accepted`.
+///
+/// Expected behavior:
+/// - each body, the failure and the violation judged by `Violation` have a complaint;
+/// - each reply, the attempt, the secret read, the reply's violation and the reply `accepted` with a violation beside it pass.
 #[test]
 fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
     let space: Space = "team-a".parse().unwrap();
@@ -69,7 +121,7 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
         ("Beat", written(&calls::beat()), ""),
         ("Settle", settle.clone(), ""),
         ("Settle", settle, "/failure"),
-        ("SettleReply", violated.clone(), "/violation"),
+        ("Violation", violated["violation"].clone(), ""),
     ];
     let read_past = [
         ("TakeReply", written(&calls::take_reply(&space)), ""),
@@ -81,6 +133,7 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
         ),
         ("BeatReply", written(&calls::beat_replies()[0]), ""),
         ("SettleReply", violated.clone(), ""),
+        ("SettleReply", violated.clone(), "/violation"),
     ];
 
     for (definition, value, at) in refused {
@@ -104,7 +157,7 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
 
 /// The schema refuses what the pages do not admit in a body or a reply.
 ///
-/// Scenario: what the types write is planted with one fault at a time: a `take` with no kind, a kind with no version, 0 and 101 jobs, a wait of 61 seconds and the protocol 2; an attempt numbered 0, in a space in upper case, with a connection of no character and of 129, a secret named in upper case and by 64 characters, a position that is no pointer, a deadline with an offset and a trace of version `01`; a `beat` with no key; a `settle` with both a result and a failure, and with neither; a failure whose error type has one part, that waits -1 seconds, or has no `retryable`; a `beat` answered `go`; and `settle` answered `violated` with no violation, with a violation that has no `found`, and with a violation beside `go_on`, which is no verdict of `settle`.
+/// Scenario: what the types write is planted with one fault at a time: a `take` with no kind, a kind with no version, 0 and 101 jobs, a wait of 61 seconds and the protocol 2; an attempt numbered 0, in a space in upper case, with a connection of no character and of 129, a secret named in upper case and by 64 characters, a position that is no pointer, a deadline with an offset and a trace of version `01`; a `beat` with no key; a `beat`, a `settle` with a result and one with a failure, and an attempt that `take` hands out, each numbered 4294967296; a `settle` with both a result and a failure, and with neither; a failure whose error type has one part, that waits -1 seconds, or has no `retryable`; a `beat` and a `settle` answered with a reply whose `verdict` is 1, which is no text; and `settle` answered `violated` with no violation, with a violation that has no `found`, and with one whose place is no pointer.
 ///
 /// Expected behavior:
 /// - each has a complaint.
@@ -114,6 +167,36 @@ fn a_planted_body_or_reply_is_refused() {
     for (definition, planted) in planted_bodies().into_iter().chain(planted_replies(&space)) {
         let found = complaints(definition, &planted);
         assert_ne!(found, Ok(Vec::new()), "{planted}");
+    }
+}
+
+/// Returns the number one past an attempt's most, 4294967296.
+fn past_most() -> Value {
+    json!(u64::from(u32::MAX) + 1)
+}
+
+/// An attempt's number at its most, 4294967295, passes each definition that names an attempt.
+///
+/// Scenario: a `beat`, a `settle` with a result and one with a full failure, and what `take` answers, its first attempt, are each written with the attempt 4294967295, and validated against their definitions.
+///
+/// Expected behavior:
+/// - each passes.
+#[test]
+fn an_attempt_at_its_most_passes_its_definition() {
+    let space: Space = "team-a".parse().unwrap();
+    let most = Some(json!(u32::MAX));
+    let [result, _, failure] = calls::settles().map(|settle| written(&settle));
+    let reply = written(&calls::take_reply(&space));
+    for (definition, value) in [
+        (
+            "Beat",
+            with(&written(&calls::beat()), "", "attempt", most.clone()),
+        ),
+        ("Settle", with(&result, "", "attempt", most.clone())),
+        ("Settle", with(&failure, "", "attempt", most.clone())),
+        ("TakeReply", with(&reply, "/jobs/0", "attempt", most)),
+    ] {
+        assert_eq!(complaints(definition, &value), Ok(Vec::new()), "{value}");
     }
 }
 
@@ -133,6 +216,12 @@ pub(crate) fn planted_bodies() -> Vec<(&'static str, Value)> {
         ("Take", with(&take, "", "wait_seconds", Some(json!(61)))),
         ("Take", with(&take, "", "protocol", Some(json!(2)))),
         ("Beat", with(&written(&calls::beat()), "", "key", None)),
+        (
+            "Beat",
+            with(&written(&calls::beat()), "", "attempt", Some(past_most())),
+        ),
+        ("Settle", with(&result, "", "attempt", Some(past_most()))),
+        ("Settle", with(&failure, "", "attempt", Some(past_most()))),
         ("Settle", with(&result, "", "failure", Some(both))),
         ("Settle", with(&result, "", "result", None)),
         (
@@ -147,8 +236,8 @@ pub(crate) fn planted_bodies() -> Vec<(&'static str, Value)> {
     ]
 }
 
-/// Returns the replies of the test above, each planted with its fault, by the definition that refuses it; the answer `go` to a `beat` is judged as it stands.
-fn planted_replies(space: &Space) -> Vec<(&'static str, Value)> {
+/// Returns the replies of the test above, each planted with its fault, by the definition that refuses it; a reply whose `verdict` is no text is judged as it stands. The readers of `beat` and `settle` are held to refuse those of their replies too, in `protocols::replies`.
+pub(crate) fn planted_replies(space: &Space) -> Vec<(&'static str, Value)> {
     let reply = written(&calls::take_reply(space));
     let violated = written(&calls::settle_replies()[3]);
     let trace = "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
@@ -156,6 +245,10 @@ fn planted_replies(space: &Space) -> Vec<(&'static str, Value)> {
         (
             "TakeReply",
             with(&reply, "/jobs/0", "attempt", Some(json!(0))),
+        ),
+        (
+            "TakeReply",
+            with(&reply, "/jobs/0", "attempt", Some(past_most())),
         ),
         (
             "TakeReply",
@@ -204,12 +297,13 @@ fn planted_replies(space: &Space) -> Vec<(&'static str, Value)> {
             "TakeReply",
             with(&reply, "/jobs/0", "trace", Some(json!(trace))),
         ),
-        ("BeatReply", json!({"verdict": "go"})),
+        ("BeatReply", json!({"verdict": 1})),
+        ("SettleReply", json!({"verdict": 1})),
         ("SettleReply", with(&violated, "", "violation", None)),
         ("SettleReply", with(&violated, "/violation", "found", None)),
         (
             "SettleReply",
-            with(&violated, "", "verdict", Some(json!("go_on"))),
+            with(&violated, "/violation", "at", Some(json!("key"))),
         ),
     ]
 }

@@ -2,12 +2,16 @@
 //! A violation: what describes a value that does not pass a schema, a bound or a rule of what a process may ask for, or a configuration that its kind's own type refuses in a worker (types §2.5, errors §1, worker §2).
 //!
 //! It is the same at every point of entry, and never says which point that was: what carries it says that. So it never carries the value either, and a reply that holds it tells nothing of the value but its kind.
+//!
+//! A [`Violation`] is what this build writes, and holds no member more; a [`ViolationRead`] is one as a worker reads it in what `settle` answers, past a member that it does not know and with a kind of value that a later build adds (versions §2).
 
 use found::Found;
 use pointer::Pointer;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
+
+use crate::Word;
 
 /// Where a value does not pass, what was expected there, and the kind of value that was found.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -62,5 +66,40 @@ impl Violation {
             ("expected".to_owned(), Value::from(self.expected.as_str())),
             ("found".to_owned(), Value::from(self.found.to_string())),
         ])
+    }
+}
+
+/// Where a value does not pass, what was expected there, and the kind of value that was found.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema)]
+pub struct ViolationRead {
+    /// A JSON Pointer (RFC 6901) to the position in the value, empty where the whole value is meant, as for a bound. Of a configuration that its kind's type refuses, it is the place that the library's reader names: the fault's own, or the nearest above it that the reader can say, and never a place beside the fault; `found` is said of that place (errors §1).
+    pub at: Pointer,
+    /// What the schema, the bound, the rule or the type expected there, as text. The wording is its writer's own, the engine's or the library's, and never text that a kind's code wrote.
+    pub expected: String,
+    /// The kind of value that was found there, or `missing` where a required key, or the whole value, is not there.
+    pub found: Word<Found>,
+}
+
+/// A violation, as it is written.
+#[derive(Deserialize)]
+struct Written {
+    at: Pointer,
+    expected: String,
+    found: Word<Found>,
+}
+
+impl<'de> Deserialize<'de> for ViolationRead {
+    /// Reads a violation from an object alone, as a reply that holds it is read, past a member that it does not know (API §9), with its kind of value as a word of this build or a later one (versions §2), and refused where it names twice a key that it takes.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let Written {
+            at,
+            expected,
+            found,
+        } = crate::calls::object(deserializer)?;
+        Ok(Self {
+            at,
+            expected,
+            found,
+        })
     }
 }

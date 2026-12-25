@@ -18,14 +18,14 @@ use validator::{Unmet, Validator};
 use crate::phase::advance;
 use crate::values::configuration::resolve_configuration;
 use crate::values::reading::node_sources;
-use crate::values::violation::{violated, violation};
+use crate::values::violation::{entered, past_the_bound, too_large, violated, violation};
 use crate::{attempt_key, errors, job_key, ready};
 
 /// What an effect's firing comes to as it starts (machine §5.2).
 pub(crate) enum Begun {
     /// Its configuration passes, its job is open, and the step asks for this `run`, of attempt 1.
     Asked(Command),
-    /// Its configuration could not be worked out, or does not pass its kind's `config`: the firing fails with this error, and nothing is asked for.
+    /// Its configuration could not be worked out, or is past a value's bound or does not pass its kind's `config`: the firing fails with this error, and nothing is asked for.
     Failed(Error),
 }
 
@@ -49,7 +49,7 @@ pub(crate) struct FailedAttempt {
 
 /// Starts the firing `firing` of the effect `effect`, whose node `node` stands at `place` in the document's `nodes`, at `now` (machine §5.2, types §2.5).
 ///
-/// Its configuration is worked out over what the node reads, a field that gives no value left out, and validated against its kind's `config`. Where an expression of it fails, the firing fails with `expression.failed`, and where the configuration does not pass, with `config.violated`, whose `details` are the violation counted from the configuration; nothing is asked for. Otherwise the job opens, with the configuration as it was resolved, and the step asks `run` for attempt 1, which must not start before `now`. This build reads no secret, so the configuration fills no position from one and the `run` names none.
+/// Its configuration is worked out over what the node reads, a field that gives no value left out, held to a value's bound (bounds §1), and validated against its kind's `config`. Where an expression of it fails, the firing fails with `expression.failed`, and where the configuration is past the bound or does not pass, with `config.violated`, whose `details` are the violation counted from the configuration; nothing is asked for. Otherwise the job opens, with the configuration as it was resolved, and the step asks `run` for attempt 1, which must not start before `now`. This build reads no secret, so the configuration fills no position from one and the `run` names none.
 pub(crate) fn first_attempt(
     graph: &Graph,
     state: &mut State,
@@ -66,7 +66,8 @@ pub(crate) fn first_attempt(
             return Begun::Failed(errors::expression_failed(&failed.position));
         }
     };
-    if let Some(violation) = violated(effect.config_validator(), &Value::Object(config.clone())) {
+    let resolved = Value::Object(config.clone());
+    if let Some(violation) = entered(Some(effect.config_validator()), &resolved) {
         return Begun::Failed(errors::config_violated(&violation));
     }
     let job = job_key(&state.run, &firing.node, &firing.tag);
@@ -93,7 +94,7 @@ pub(crate) fn first_attempt(
 
 /// Returns the state and the commands, before its end, of the step that takes the `attempt_settled` of `key` with `settled` at `now`; or none where `key` is not the key of the newest attempt of a job that is open, as of an attempt that settled before, one after which another was asked for, or one that the run never asked for. Such an occurrence changes nothing and records no taken id (machine §5.3, §5.9).
 ///
-/// The attempt's key is taken, and the settlement is judged. A result is validated against the schema of `main`: one that passes closes the job, and the firing succeeds and emits it on `main`; one that does not is a failed attempt, with `result.violated`. A failure is judged against what the kind states (errors §4): one that does not pass is a failed attempt with `failure.violated`, which keeps what the failure said of another attempt. A failure that the engine made is a failed attempt as it stands (machine §2). After a failed attempt, [`another_attempt`] decides: the step asks `run` for the next attempt under the job's key, with the configuration as it was resolved, not to start before `now` and [`wait_before`] it; or the job closes and the firing fails with the attempt's error. Every node that then becomes ready fires.
+/// The attempt's key is taken, and the settlement is judged. A result is held to a value's bound (bounds §1) and validated against the schema of `main`: one that passes both closes the job, and the firing succeeds and emits it on `main`; one that does not is a failed attempt, with `result.violated`. A failure is held to the bound and judged against what the kind states (errors §4): one that does not pass is a failed attempt with `failure.violated`, which keeps what the failure said of another attempt. A failure that the engine made is a failed attempt as it stands (machine §2). After a failed attempt, [`another_attempt`] decides: the step asks `run` for the next attempt under the job's key, with the configuration as it was resolved, not to start before `now` and [`wait_before`] it; or the job closes and the firing fails with the attempt's error. Every node that then becomes ready fires.
 pub(crate) fn attempt_settled(
     graph: &Graph,
     state: &State,
@@ -232,7 +233,7 @@ pub(crate) fn effect_of<'g>(graph: &'g Graph, id: &Name) -> Option<(&'g Node, &'
 pub(crate) fn judged(effect: &Effect, settled: &Settled) -> Judged {
     match settled {
         Settled::Given(Settlement::Result(result)) => {
-            match violated(effect.main_validator(), result) {
+            match entered(Some(effect.main_validator()), result) {
                 None => Judged::Passed(result.clone()),
                 Some(violation) => Judged::Failed(FailedAttempt {
                     error: errors::result_violated(&violation),
@@ -270,10 +271,17 @@ fn engine_retryable(engine_type: EngineErrorType, said: Option<&Failure>) -> boo
     }
 }
 
-/// Returns nothing where `failure` passes what `effect`'s kind states, or the violation that describes it, counted from the failure (errors §4).
+/// Returns nothing where `failure` is within a value's bound and passes what `effect`'s kind states, or the violation that describes it, counted from the failure (bounds §1, errors §4).
 ///
-/// A failure passes where its error type is one that the kind states, or one of the four that a library or a provider makes, and its `details` pass [`details_violated`].
+/// The bound is asked first, of the failure as it is written ([`past_the_bound`]). One that could not be written would be answered as past the bound, and no failure reaches that: only a map whose keys are not texts stops `serde_json` writing a value, and a failure's type holds none. A failure within the bound passes where its error type is one that the kind states, or one of the four that a library or a provider makes, and its `details` pass [`details_violated`].
 fn failure_violation(effect: &Effect, failure: &Failure) -> Option<Violation> {
+    let bound = serde_json::to_value(failure).map_or_else(
+        |_| Some(too_large(Found::Object)),
+        |written| past_the_bound(&written),
+    );
+    if bound.is_some() {
+        return bound;
+    }
     let error_type = &failure.error.error_type;
     if effect.states(error_type)
         || EngineErrorType::of(error_type).is_some_and(EngineErrorType::in_a_failure)
