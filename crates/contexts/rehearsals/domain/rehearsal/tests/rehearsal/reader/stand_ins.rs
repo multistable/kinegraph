@@ -137,7 +137,7 @@ fn an_effect_s_output_passes_the_schema_of_main() {
     );
 }
 
-/// An effect's `output` is held to a value's bound before the schema of `main`, as the run holds a result, and one past it is refused (scenario §6 item 4, bounds §1).
+/// An effect's `output` is held to a value's bound, as the run holds a result, and one past it is refused (scenario §6 item 4, bounds §1).
 ///
 /// Scenario: under a `main` that takes any member beside a text `refund_id`, `refund`'s stand-in answers `{"refund_id": "r1", "t": …}`, whose text of 1,048,551 letters makes it 1,048,576 bytes, then one of a letter more; and `{"refund_id": "r1", "v": …}`, whose object `v` nests 127 deep, so that the output nests 128 deep, then 128 deep, so that it nests 129.
 ///
