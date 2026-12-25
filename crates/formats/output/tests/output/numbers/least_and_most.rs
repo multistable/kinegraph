@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! That every number of a published schema states its least and its most (types §2.6), so that a reader in another language refuses what the engine's reader refuses: each written from a type, by the format that the type gives it, and each written by hand, by the format that its schema gives it.
+//! That every number of a published schema states its least and its most (types §2.6), so that a reader in another language refuses what the engine's reader refuses: each written from a type, by the format that the type gives it, and each written by hand, by the format that its schema gives it. And that none states as its most the one of a type held in 8 or 16 bits, which `state_most` does not take, and which no page gives: types §2.6 gives a published number one of two mosts, by whether it is held in 32 bits.
 
 use kinegraph_output::generated;
 use serde_json::Value;
@@ -23,7 +23,19 @@ fn states_least_and_most(schema: &Value) -> bool {
     (has("minimum") && has("maximum")) || has("const") || has("enum")
 }
 
-/// Returns the pointer of each number in `schema`, at `at`, that states no least and most, but those within a value's definition.
+/// Returns the most that `schema`, a number's, states where it is the greatest of a type held in 8 or 16 bits, `u8`, `u16`, `i8` or `i16`, which that type states of itself; none where it states another or none.
+fn narrow_most(schema: &Value) -> Option<u64> {
+    let narrow = [
+        u64::from(u8::MAX),
+        u64::from(u16::MAX),
+        u64::from(i8::MAX.unsigned_abs()),
+        u64::from(i16::MAX.unsigned_abs()),
+    ];
+    let most = schema.get("maximum").and_then(Value::as_u64)?;
+    narrow.contains(&most).then_some(most)
+}
+
+/// Returns what is wrong with each number in `schema`, at `at`, that states no least and most, or a most of a type held in 8 or 16 bits, each with its pointer, but those within a value's definition.
 fn unstated(schema: &Value, at: &str) -> Vec<String> {
     let within = |value: &&str| at == *value || at.starts_with(&format!("{value}/"));
     if VALUES.iter().any(within) {
@@ -31,7 +43,14 @@ fn unstated(schema: &Value, at: &str) -> Vec<String> {
     }
     let mut found = Vec::new();
     if is_number(schema) && !states_least_and_most(schema) {
-        found.push(at.to_owned());
+        found.push(format!("at `{at}` states no least and most"));
+    }
+    if is_number(schema)
+        && let Some(most) = narrow_most(schema)
+    {
+        found.push(format!(
+            "at `{at}` states {most}, the most of a type held in 8 or 16 bits"
+        ));
     }
     let pointer = |key: &str| format!("{at}/{}", key.replace('~', "~0").replace('/', "~1"));
     match schema {
@@ -50,12 +69,14 @@ fn unstated(schema: &Value, at: &str) -> Vec<String> {
     found
 }
 
-/// Every number of a published schema, but one within a value, states its least and its most.
+/// Every number of a published schema, but one within a value, states its least and its most, and none states the most of a type held in 8 or 16 bits.
 ///
 /// Scenario: each schema that `generated` writes under `contracts/schemas/` is walked, and each of its numbers, of `type` `integer` or `number`, is looked at, but those under the definitions of a value, `Literal`, `Comparand` and `Value`.
 ///
 /// Expected behavior:
-/// - each states a `minimum` and a `maximum`, or a `const` or an `enum`, so that no line is listed.
+/// - each states a `minimum` and a `maximum`, or a `const` or an `enum`;
+/// - none states as its `maximum` 255, 65,535, 127 or 32,767, the greatest of `u8`, `u16`, `i8` and `i16`;
+/// - so no line is listed.
 #[test]
 fn every_published_number_but_a_value_states_its_least_and_its_most() {
     let mut listed = Vec::new();
@@ -64,11 +85,8 @@ fn every_published_number_but_a_value_states_its_least_and_its_most() {
             continue;
         }
         let schema: Value = serde_json::from_str(&file.text).unwrap();
-        for at in unstated(&schema, "") {
-            listed.push(format!(
-                "`{}` at `{at}` states no least and most",
-                file.path
-            ));
+        for wrong in unstated(&schema, "") {
+            listed.push(format!("`{}` {wrong}", file.path));
         }
     }
 
