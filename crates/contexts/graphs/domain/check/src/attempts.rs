@@ -10,7 +10,7 @@ use graphs::bounds::{
     LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, TIMEOUT_SECONDS_LEFT_OUT,
 };
 use graphs::{Exhausted, Rule};
-use number::{WholeNumber, whole_number};
+use number::{MOST_AGREED, WholeNumber, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -27,6 +27,11 @@ const RETRY: [&str; 6] = [
     "exhausted",
     "hold_seconds",
 ];
+
+/// The most of `first_seconds` and of `factor`, [`MOST_AGREED`], as a double: the most of a
+/// published number not held in 32 bits (types §2.6).
+#[expect(clippy::cast_precision_loss, reason = "2^53 − 1 is a double exactly")]
+const MOST_NUMBER: f64 = MOST_AGREED as f64;
 
 /// Returns whether a value is of a field's form.
 type Fits = fn(&Value) -> bool;
@@ -49,6 +54,8 @@ pub(crate) fn retry<'v>(
         grouped(LEAST_HOLD_SECONDS),
         grouped(MOST_HOLD_SECONDS)
     );
+    let first_seconds = format!("a number from 0 to {}", grouped(MOST_AGREED));
+    let factor = format!("a number from 1 to {}", grouped(MOST_AGREED));
     let forms: [(&str, Fits, &str, Refusing); 4] = [
         (
             "attempts",
@@ -58,14 +65,14 @@ pub(crate) fn retry<'v>(
         ),
         (
             "first_seconds",
-            |value| at_least(value, 0.0),
-            "a number of 0 or more",
+            |value| within(value, 0.0),
+            first_seconds.as_str(),
             number_refused,
         ),
         (
             "factor",
-            |value| at_least(value, 1.0),
-            "a number of 1 or more",
+            |value| within(value, 1.0),
+            factor.as_str(),
             number_refused,
         ),
         (
@@ -124,8 +131,8 @@ pub(crate) fn whole_refused(value: &Value) -> Rule {
     }
 }
 
-/// Returns the rule of `value`, which a field of numbers from a least one refuses: out of its
-/// bounds where it is a number, and of another form where it is none.
+/// Returns the rule of `value`, which a field of numbers from a least to a most refuses:
+/// [`Rule::OutOfBounds`] where it is a number, and of another form where it is none.
 fn number_refused(value: &Value) -> Rule {
     if value.is_number() {
         Rule::OutOfBounds
@@ -134,9 +141,9 @@ fn number_refused(value: &Value) -> Rule {
     }
 }
 
-/// Returns whether `value` is a number of `least` or more, compared as a double.
-fn at_least(value: &Value, least: f64) -> bool {
-    value.as_f64().is_some_and(|number| number >= least)
+/// Returns whether `value` is a number from `least` to [`MOST_NUMBER`], compared as a double.
+fn within(value: &Value, least: f64) -> bool {
+    value.as_f64().is_some_and(|number| (least..=MOST_NUMBER).contains(&number))
 }
 
 /// Returns `retry`, resolved once: each of its fields but `non_retryable_error_types`, which the
