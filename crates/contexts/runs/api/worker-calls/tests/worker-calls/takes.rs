@@ -58,10 +58,10 @@ fn a_take_with_no_attempt_is_replied_to_with_none() {
 
 /// A `take` that waits is held open until a step opens an attempt that it may be handed, and is then replied to with it (worker §3).
 ///
-/// Scenario: in `shop`, where no run was started, a worker's `take` that waits 60 seconds is polled once; a run of the thin workflow is then started with an order of 500 cents, and the `take` is polled again.
+/// Scenario: in `shop`, where no run was started, a worker's `take` that waits 60 seconds is polled once, and again once the runner has nothing left to do; a run of the thin workflow is then started with an order of 500 cents, and the `take` is polled again.
 ///
 /// Expected behavior:
-/// - at its first poll it is held, with no reply;
+/// - at both of its first two polls it is held, with no reply, so the runner holds it and does not answer it at once;
 /// - once the run's first step has opened its refund's first attempt, it is replied to with status 200 and that one job.
 #[test]
 fn a_take_held_open_is_answered_once_a_step_opens_an_attempt() {
@@ -70,6 +70,8 @@ fn a_take_held_open_is_answered_once_a_step_opens_an_attempt() {
         let (space, body) = (shop(), taken(Some(60)));
         let mut context = Context::from_waker(Waker::noop());
         let mut held = pin!(server.answer_take(&space, body.as_object().unwrap()));
+        assert!(held.as_mut().poll(&mut context).is_pending());
+        let _ = server.runner.idle().await.unwrap();
         assert!(held.as_mut().poll(&mut context).is_pending());
 
         let _ = server.started().await;
