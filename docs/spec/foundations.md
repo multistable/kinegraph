@@ -139,7 +139,7 @@ A receive has no in-edge and no firing. Each message that it admits is a token w
 
 ### 2.6 Bounds
 
-The graph has no cycle. A firing emits on a port up to the port's cap. The cap is the number that the kind's manifest states for the port, and a port for which it states none emits once. Where a node's own configuration declares the port, the cap is 500 unless the node says another number, and a call's port for an emit of its callee has that emit's cap. A receive admits messages up to its cap, which is 500 unless it says another number. A map takes items up to its cap, which is 500 unless it says another number. Calls nest at most 5 deep. The occurrences that a runner keeps of a run are cut at a fixed size, where the run goes on from a snapshot.
+The graph has no cycle. A firing emits on a port up to the port's cap. The cap is the number that the kind's manifest states for the port, and a port for which it states none emits once. Where a node's own configuration declares the port, the cap is 500 unless the node says another number, and a call's port for an emit of its callee has that emit's cap. A receive admits messages up to its cap, which is 500 unless it says another number. A map takes at most its `max_items` items, which is 500 unless it says another number. Calls nest at most 5 deep. The occurrences that a runner keeps of a run are cut at a fixed size, where the run goes on from a snapshot.
 
 So the firings and tokens of a run are bounded by numbers that its documents state or leave at these defaults, and no run makes firings without end. Two things have no bound: the events that one firing which stays open takes in, and the time that a run lasts. A run waits for as long as something that it names is still open.
 
@@ -211,6 +211,7 @@ The model's words:
 | **key** | the name that a command or a start carries, so that carrying it out twice counts once |
 | **snapshot** | a run's state, saved |
 | **runner** | what carries out the machine's commands and keeps its occurrences. There are three: the *rehearsal*, which pretends, with a clock that it holds; the *local runner*, on one server; and the *Temporal runner* |
+| **rehearsal** | the runner that pretends: it runs a checked graph as a scenario states, answering in place of each node's work what the scenario's stand-ins give, on a clock that it holds ([scenario](scenario.md)) |
 | **edition** | the version of the engine's rules that a run keeps |
 | **law** | a sentence that must be true of every run, with what holds it |
 
