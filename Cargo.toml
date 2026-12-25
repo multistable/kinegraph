@@ -105,7 +105,6 @@ pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predicate" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
 rehearsals = { package = "kinegraph-rehearsals", path = "crates/formats/rehearsals" }
-release-calls = { package = "kinegraph-release-calls", path = "crates/contexts/releases/api/release-calls" }
 releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
 releases-sqlite = { package = "kinegraph-releases-sqlite", path = "crates/contexts/releases/infrastructure/releases-sqlite" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
