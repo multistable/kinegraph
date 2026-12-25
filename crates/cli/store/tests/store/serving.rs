@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use kinegraph_store::{Opened, StoreRefusal, migrate, served};
 use output::StoreRefused;
@@ -166,16 +167,35 @@ fn firsts(connection: &Connection) -> Vec<i64> {
         .unwrap()
 }
 
-/// A further connection to a store in memory reaches the one database that the first reaches: each reads what the other wrote.
+/// The busy time with which these tests serve a store, which no other test gives.
+const BUSY: Duration = Duration::from_millis(1_234);
+
+/// Returns the settings that `connection` holds, as SQLite reads them back: its busy time in milliseconds, its journal, its `synchronous` and whether it holds its foreign keys.
+fn settings_of(connection: &Connection) -> (i64, String, i64, i64) {
+    let read = |name: &str| format!("PRAGMA {name}");
+    let number = |name: &str| -> i64 {
+        (connection.query_row(&read(name), [], |row| row.get(0))).unwrap()
+    };
+    let journal: String = (connection.query_row(&read("journal_mode"), [], |row| row.get(0)))
+        .unwrap();
+    (
+        number("busy_timeout"),
+        journal,
+        number("synchronous"),
+        number("foreign_keys"),
+    )
+}
+
+/// A further connection to a store in memory reaches the one database that the first reaches, each reading what the other wrote, and waits for a lock the busy time that the store was served with.
 ///
-/// Scenario: a build of the two moves serves, in development, a `memory` store, and a further connection is opened to it; the first writes 1 in the table `first`, and the further one writes 2.
+/// Scenario: a build of the two moves serves, in development, a `memory` store with a busy time of 1,234 ms, and a further connection is opened to it; the first writes 1 in the table `first`, and the further one writes 2.
 ///
 /// Expected behavior:
-/// - the further connection reaches the two tables;
+/// - the further connection reaches the two tables, and reads its busy time back as 1,234 ms;
 /// - each reads 1 and 2 in `first`.
 #[test]
 fn a_further_connection_to_a_store_in_memory_reaches_the_same_database() {
-    let opened = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+    let opened = served(&Store::Memory, &MOVES, Mode::Development, BUSY).unwrap();
     let further = opened.further().unwrap();
     opened
         .connection
@@ -184,6 +204,7 @@ fn a_further_connection_to_a_store_in_memory_reaches_the_same_database() {
     further.execute("INSERT INTO first VALUES (2)", []).unwrap();
 
     assert_eq!(tables(&further).len(), 2);
+    assert_eq!(settings_of(&further).0, 1_234);
     assert_eq!(firsts(&opened.connection), [1, 2]);
     assert_eq!(firsts(&further), [1, 2]);
 }
@@ -206,18 +227,19 @@ fn two_stores_in_memory_are_two_databases() {
     assert_eq!(firsts(&other.further().unwrap()), Vec::<i64>::new());
 }
 
-/// A further connection to a `sqlite` store reads what the first wrote, in either mode.
+/// A further connection to a `sqlite` store reads what the first wrote, in either mode, and holds the first's settings and the busy time that the store was served with.
 ///
-/// Scenario: a store made and moved by the two moves is served in each mode, and a further connection is opened to it; the first writes 1 in the table `first`.
+/// Scenario: a store made and moved by the two moves is served in each mode with a busy time of 1,234 ms, and a further connection is opened to it; the first writes 1 in the table `first`.
 ///
 /// Expected behavior:
-/// - the further connection reads 1 in `first`.
+/// - the further connection reads 1 in `first`;
+/// - it reads back a busy time of 1,234 ms, and the journal, `synchronous` and foreign keys that the first reads back.
 #[test]
 fn a_further_connection_to_a_file_s_store_reads_what_the_first_wrote() {
     for mode in MODES {
         let (path, store) = store(&format!("further-{mode:?}"));
         moved(&path, 2);
-        let opened = served(&store, &MOVES, mode, PATIENT).unwrap();
+        let opened = served(&store, &MOVES, mode, BUSY).unwrap();
         let further = opened.further().unwrap();
         opened
             .connection
@@ -225,6 +247,8 @@ fn a_further_connection_to_a_file_s_store_reads_what_the_first_wrote() {
             .unwrap();
 
         assert_eq!(firsts(&further), [1], "{mode:?}");
+        assert_eq!(settings_of(&further).0, 1_234, "{mode:?}");
+        assert_eq!(settings_of(&further), settings_of(&opened.connection), "{mode:?}");
     }
 }
 
