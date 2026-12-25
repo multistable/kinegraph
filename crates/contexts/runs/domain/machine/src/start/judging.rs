@@ -5,7 +5,7 @@
 //!
 //! A trigger's `input_mapping` reads `event` alone, and the check refuses one that reads another source (document §5, §7 item 14), so no start reaches the judging with one. A mapping that gives no value, as `event.none` does, is refused here, at `input`, with no violation: the judging refuses what the mapping gives.
 //!
-//! A refusal leaves its violation out at `workflow`, and at `input` where the mapping fails or gives no value; at `event`, and at `input` where the input does not pass `input_schema`, it carries the violation that the validator which the graph hands out describes.
+//! A refusal leaves its violation out at `workflow`, and at `input` where the mapping fails or gives no value; at `event`, and at `input` where the input is past a value's bound or does not pass `input_schema`, it carries the violation that [`entered`] describes, the bound's before the schema's, by the validator that the graph hands out (bounds §1, types §2.5).
 
 use access::Space;
 use check::{Graph, Node, Shape, Trigger, positions};
@@ -15,13 +15,13 @@ use serde_json::Value;
 
 use crate::values::reading::mapping_sources;
 use crate::values::resolve;
-use crate::values::violation::violated;
+use crate::values::violation::entered;
 
 /// Judges the start of a run of `graph` (starts §2), and returns the start that it becomes, which a `started` occurrence carries, or the refusal of the step that refused it. A start carries the run's id `run`, its `space`, the trigger that it names, or none, and its `event`, as it was delivered. The steps come in the page's order, and the first that refuses answers:
 ///
 /// - **`workflow`**: the start names a node that is not one of the graph's triggers, or names none where the graph has more than one trigger (starts §1); where it names none and the graph has one, it starts from that one.
-/// - **`event`**: the event does not pass the trigger's `event_schema`, with the violation of the first keyword that it does not meet, in the validator's order (types §2.5). A trigger that states none takes any event.
-/// - **`input`**: the trigger's `input_mapping`, worked out over `{event}` alone (document §5), fails as it runs or gives no value (types §2.4, T6), with no violation; or the input does not pass the graph's `input_schema`, with its violation. With no mapping, the event is the input.
+/// - **`event`**: the event is past a value's bound, or does not pass the trigger's `event_schema`, with the violation of the bound, or of the first keyword that it does not meet, in the validator's order (bounds §1, types §2.5). A trigger that states none takes any event within the bound.
+/// - **`input`**: the trigger's `input_mapping`, worked out over `{event}` alone (document §5), fails as it runs or gives no value (types §2.4, T6), with no violation; or the input is past a value's bound, or does not pass the graph's `input_schema`, with its violation. With no mapping, the event is the input.
 ///
 /// It reads nothing but its arguments: the same arguments give the same answer.
 ///
@@ -38,9 +38,7 @@ pub fn judge_start(
     let refused = |step: StartStep, violation| StartRefusal { step, violation };
     let (place, node, taken) =
         triggered(graph, trigger).map_err(|_| refused(StartStep::Workflow, None))?;
-    if let Some(violation) =
-        (taken.event_validator()).and_then(|validator| violated(validator, &event))
-    {
+    if let Some(violation) = entered(taken.event_validator(), &event) {
         return Err(refused(StartStep::Event, Some(violation)));
     }
     let input = match taken.input_mapping() {
@@ -53,9 +51,7 @@ pub fn judge_start(
                 .ok_or_else(|| refused(StartStep::Input, None))?
         }
     };
-    if let Some(violation) =
-        (graph.input_validator()).and_then(|validator| violated(validator, &input))
-    {
+    if let Some(violation) = entered(graph.input_validator(), &input) {
         return Err(refused(StartStep::Input, Some(violation)));
     }
     Ok(Started {

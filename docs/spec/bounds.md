@@ -8,7 +8,7 @@ Most bounds are stated on the page of what they bound, and §3 says where. This 
 
 **A value is at most 1,048,576 bytes,** counted in its canonical form ([document](document.md) §1), **and nests at most 128 deep** (§7).
 
-**The bound holds wherever a value enters.** At each point of entry of the types page's table ([types](types.md) §2.5), a value that is larger or deeper does not pass, whatever its schema says, and what follows is what follows there of any value that does not pass. Its violation points at the whole value, and gives the bound as what was expected.
+**The bound holds wherever a value enters.** At each point of entry of the types page's table ([types](types.md) §2.5), a value that is larger or deeper does not pass, whatever its schema says, and what follows is what follows there of any value that does not pass. Its violation points at the whole value, and gives the bound as what was expected. The bound is of the value that enters. What the engine puts around one on a port is not counted: the `value` that holds what a transform works out ([kinds](kinds.md) §2), and `matched_at` beside a trigger's event ([document](document.md) §5). A failure is counted as the engine writes it ([errors](errors.md) §1).
 
 A run's output is a value too. One that does not pass the bound cannot be worked out, and the run ends as `failed` ([machine](machine.md) §5.10).
 
@@ -87,7 +87,7 @@ Each law names what holds it.
 
 | # | Law | Held by |
 |---|---|---|
-| B1 | **A value has one bound, wherever it enters.** At each point of entry and under each runner, a value of 1,048,576 bytes that nests 128 deep passes the bound, and a value one byte larger or one deeper does not, with the same violation | the bounds' suite, which gives both values to each point of entry, under the local runner and under the Temporal runner |
+| B1 | **A value has one bound, wherever it enters.** At each point of entry and under each runner, a value of 1,048,576 bytes that nests 128 deep passes the bound, and a value one byte larger or one deeper does not, with the same violation | the bounds' suite, which gives both values to each point of entry, under the local runner and under the Temporal runner; so far, of the machine with no runner, `a_value_at_the_bound_is_within_it_and_one_past_it_is_not`, `a_start_whose_event_or_input_is_past_the_bound_is_refused`, `a_configuration_past_the_bound_fails_the_firing_with_config_violated`, `a_result_past_the_bound_fails_the_attempt_with_result_violated`, `a_failure_past_the_bound_fails_the_attempt_with_failure_violated`, `a_transform_s_value_past_the_bound_fails_its_firing_with_emission_violated`, `a_switch_s_emission_past_the_bound_fails_its_firing_with_emission_violated` and `an_output_past_the_bound_fails_the_run_with_no_output_at_the_output`, over the eight points of entry that it carries out in this build |
 | B2 | **What is past a bound is refused, and never tried.** The check refuses an expression, a predicate and a predicate's pattern past its bound, and a file that nests deeper than 256, before any of them is evaluated or read into a graph | the check's cases, one planted at each bound and one past it |
 
 ## 7. Words

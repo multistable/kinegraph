@@ -19,7 +19,8 @@ workspace = true
 # the occurrences, the commands and the state, the run's id, the types of the keys, and
 # the parts of a run's record, which the machine works out after each step;
 # `access` gives a run's space; `canonical` writes each key as the canonical form of the
-# list of its parts (machine §4); `jsonata` evaluates an expression that the graph gives
+# list of its parts (machine §4), and the canonical form of a value that is counted against
+# a value's bound, which `runs` states (bounds §1); `jsonata` evaluates an expression that the graph gives
 # parsed, and says what it reads (document §4): its evaluator reads a clock beneath it as each evaluation starts,
 # for `JSONata`'s functions of time, and it refuses every expression that names one that
 # reads it or draws at random, so what an expression gives depends on what it reads alone;

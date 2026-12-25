@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run that reads its values, against document §4 and §6, kinds §2, types §2.6, errors §3.1 and §3.3 and foundations §2.3: a transform's value that holds expressions, what each expression reads, an expression that fails, and the output, worked out as the run completes.
+//! A run that reads its values, against document §4 and §6, kinds §2, types §2.6, errors §3.1 and §3.3 and foundations §2.3: a transform's value that holds expressions, what each expression reads, an expression that fails, and the output, worked out as the run completes; and, in `bounds`, a value's bound at each point of entry (bounds §1, types §2.5).
 
 use std::time::Duration;
 
@@ -8,6 +8,8 @@ use runs::{Ended, Error, Occurrence, Reached, State, Status};
 use serde_json::{Value, json};
 
 use crate::{document, ended, graph, now, reached, started, step, step_at, wait_timer};
+
+mod bounds;
 
 /// Returns the payload that `node` emitted in the run of `state`, where it emitted one.
 fn emitted<'s>(state: &'s State, node: &str) -> Option<&'s Value> {
