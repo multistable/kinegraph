@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """How a worker reads what the server answers its calls at the edge of their form.
 
-An attempt numbered at the most of its number, and one past it; a verdict of `settle`, and a kind
-of value found, that a later build adds; and a reply whose verdict is known and that is not in that
-verdict's form, and one whose `verdict` is no text. How a worker takes jobs, beats for them and
-settles them is in `test_worker_served.py`; how it reads a job of another form in `test_worker.py`.
-Each worker here ends where the test server refuses a `take` for good, or where it cannot read a
-reply.
+An attempt numbered at the most of its number, and one past it; a job whose deadline names no
+instant; a verdict of `settle`, and a kind of value found, that a later build adds; and a reply
+whose verdict is known and that is not in that verdict's form, and one whose `verdict` is no
+text. How a worker takes jobs, beats for them and settles them is in `test_worker_served.py`;
+how it reads a job of another form in `test_worker.py`. Each worker here ends where the test
+server refuses a `take` for good, or where it cannot read a reply.
 """
 
 import asyncio
@@ -69,6 +69,32 @@ def test_a_job_numbered_at_the_most_is_done_and_one_past_it_ends_the_worker(desk
 
     desk.asked.clear()
     desk.replies += by_call(take=[unjudged(jobs({**job("k1"), "attempt": MOST + 1}))])
+
+    with pytest.raises(NotServed) as ended:
+        Worker([ORDER], server=desk.address, space="shop").run()
+
+    assert (ended.value.code, ended.value.reason) == ("generic", "reply_unread")
+    assert ended.value.details == {"status": 200}
+    assert [name for name, _ in calls(desk)] == ["take"]
+
+
+def test_a_job_whose_deadline_names_no_instant_ends_the_worker_as_a_reply_not_read(
+    desk: Desk,
+) -> None:
+    """A `take` reply that holds a job whose deadline names no instant is a reply not read.
+
+    Every deadline of a reply is read as the reply is read, before any job of it starts (worker
+    §2), as the Rust library reads it.
+
+    Scenario: a worker that carries `shop.order@1` is handed two jobs in one reply, the second's
+    deadline `2026-13-01T00:00:00Z`, which has an instant's form and names a thirteenth month.
+
+    Expected behavior:
+    - the worker ends with `NotServed`, as a reply that is not read, whose status is 200;
+    - no attempt of either job starts, and nothing is beaten or settled.
+    """
+    named_none = job("k2", deadline="2026-13-01T00:00:00Z")
+    desk.replies += by_call(take=[jobs(job("k1"), named_none)])
 
     with pytest.raises(NotServed) as ended:
         Worker([ORDER], server=desk.address, space="shop").run()
