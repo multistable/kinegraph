@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A call's body, once access's judge has taken it as one JSON object within its bounds that names no key twice (API §1; §3, step 5): held to the definition of the body in its call's published schema by the one validator, then to the one rule of a body that the schema cannot state, and only then read by its type, as access's reader of a body reads every call's.
 //!
-//! Each schema is the one from which its call's file is written ([`output::start_schema`], [`output::read_schema`]), read once, and never a second statement of it. The body is held to it, and read by its type, by access's reader of a body ([`requests::held`], [`requests::read_as`]), which says what it refuses: `malformed` with the first violation in the validator's words, and `internal_error` for a fault of the program's own. The rule that the schema cannot state, which `start` judges between the two, is a label's text past a value's bound, counted in bytes as JSON writes the text, which [`Labels`] judges: a schema counts characters.
+//! Each schema is the one from which its call's file is written ([`output::start_schema`], [`output::read_schema`]), read once, and never a second statement of it. The body is held to it, and read by its type, by access's reader of a body ([`requests::validated`], [`requests::read_as`]), which says what it refuses: `malformed` with the first violation in the validator's words, and `internal_error` for a fault of the program's own. The rule that the schema cannot state, which `start` judges between the two, is a label's text past a value's bound, counted in bytes as JSON writes the text, which [`Labels`] judges: a schema counts characters.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 use found::Found;
 use output::{MalformedDetails, MalformedFound, Refusal};
 use pointer::Pointer;
-use requests::{definition, held, read_as};
+use requests::{definition, read_as, validated};
 use runs::{LabelName, Labels, Read, Start};
 use serde_json::{Map, Value};
 use validator::Validator;
@@ -28,7 +28,7 @@ static READ: LazyLock<Option<Validator>> =
 ///
 /// [`Refusal::Malformed`] where the schema of its body refuses it, with its first violation, or where a label's text is past a value's bound, at that label; [`Refusal::InternalError`] where the schema cannot be read, or the body passes both and its type does not read it.
 pub(crate) fn start(body: &Map<String, Value>) -> Result<Start, Refusal> {
-    let passed = held(START.as_ref(), "start", body)?;
+    let passed = validated(START.as_ref(), "start", body)?;
     if let Some(details) = label_past_its_bound(body) {
         return Err(Refusal::Malformed(details));
     }
@@ -41,7 +41,7 @@ pub(crate) fn start(body: &Map<String, Value>) -> Result<Start, Refusal> {
 ///
 /// [`Refusal::Malformed`] where the schema of its body refuses it, with its first violation; [`Refusal::InternalError`] where the schema cannot be read, or the body passes it and its type does not read it.
 pub(crate) fn read(body: &Map<String, Value>) -> Result<Read, Refusal> {
-    read_as("read", held(READ.as_ref(), "read", body)?)
+    read_as("read", validated(READ.as_ref(), "read", body)?)
 }
 
 /// Returns what a label's text past a value's bound is said to have expected, in the manner of the validator's words for a text's length (types §2.5).

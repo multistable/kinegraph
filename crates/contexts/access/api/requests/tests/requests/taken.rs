@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a call takes of an admitted body (API §3, step 5; types §2.5): the body held to its call's definition, `malformed` at the first keyword that it does not meet, in the validator's words; read by its type; and the two faults of the program's own, `internal_error`.
 
-use kinegraph_requests::{definition, held, read_as};
+use kinegraph_requests::{definition, read_as, validated};
 use output::Refusal;
 use serde_json::{Map, Value, json};
 use validator::Validator;
@@ -46,7 +46,7 @@ fn a_body_that_its_definition_refuses_is_malformed_at_the_first_keyword_that_it_
         (json!({"run": "r", "x": 1}), "/x", "number"),
         (json!({"run": 7, "after": 0}), "/after", "number"),
     ] {
-        let Err(Refusal::Malformed(details)) = held(ask.as_ref(), "ask", body.as_object().unwrap())
+        let Err(Refusal::Malformed(details)) = validated(ask.as_ref(), "ask", body.as_object().unwrap())
         else {
             panic!("{body} is malformed");
         };
@@ -75,7 +75,7 @@ fn a_body_that_its_definition_passes_and_its_type_does_not_read_is_internal_erro
     let ask = definition(&published(), "Ask");
     let body = json!({"run": "r", "after": 2});
 
-    let passed = held(ask.as_ref(), "ask", body.as_object().unwrap());
+    let passed = validated(ask.as_ref(), "ask", body.as_object().unwrap());
     assert_eq!(passed, Ok(body.clone()));
     assert_eq!(
         read_as::<Map<String, Value>>("ask", body.clone()),
@@ -103,7 +103,7 @@ fn a_schema_that_the_validator_does_not_read_is_internal_error() {
     for (given, what) in [(unread, "unread"), (unnamed, "unnamed")] {
         assert!(given.is_none(), "{what}");
         assert_eq!(
-            held(given.as_ref(), "ask", body.as_object().unwrap()),
+            validated(given.as_ref(), "ask", body.as_object().unwrap()),
             Err(Refusal::InternalError),
             "{what}"
         );
