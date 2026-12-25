@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A wrapper of runs' tables in SQLite, in memory, which a runner's task is handed: it counts the calls of each method, plants an answer at the call that a test names (`plants.rs`), ends the server by force at the write that a test names, before the tables keep it or after they kept it and before it is answered, and notes each write that the tables keep, in the order kept. A wrapper made again over the same tables is the store as a server that starts again finds it. Its calls of the port that keeps the runs are `kept/records.rs`'s.
+//! A wrapper of runs' tables in SQLite, in memory, which a runner's task is handed: it counts the calls of each method, plants an answer at the call that a test names (`plants.rs`), ends the server by force at the write that a test names, before the tables keep it or after they kept it and before it is answered, and notes each write that the tables keep but a beat, which names no run, in the order kept. A wrapper made again over the same tables is the store as a server that starts again finds it. Its calls of the port that keeps the runs are `kept/records.rs`'s.
 
 use std::collections::BTreeMap;
 use std::future::{Future, pending};
@@ -31,7 +31,7 @@ fn held<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
 pub(crate) struct Store {
     /// The tables, which a wrapper made again over them shares.
     tables: Arc<Tables>,
-    /// Each write kept, in the order kept, which a wrapper made again over the tables shares.
+    /// Each write kept but a beat, in the order kept, which a wrapper made again over the tables shares.
     log: Arc<Mutex<Vec<Written>>>,
     /// How many times each method was called.
     calls: Mutex<BTreeMap<Method, u32>>,
@@ -116,7 +116,7 @@ impl Store {
         self.ended.load(Ordering::SeqCst)
     }
 
-    /// Returns each write kept, in the order kept.
+    /// Returns each write kept but a beat, in the order kept.
     pub(crate) fn written(&self) -> Vec<Written> {
         held(&self.log).clone()
     }
