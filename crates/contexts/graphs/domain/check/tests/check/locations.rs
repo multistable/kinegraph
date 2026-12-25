@@ -53,7 +53,11 @@ fn a_line_ends_at_each_of_the_three_breaks() {
 fn a_member_is_at_its_key_and_an_item_where_it_starts() {
     let text = "{\"a/b\": 1, \"~\": 2,\n  \"list\": [ 3,\n    {\"c\": 4}]}";
     let parsed = parse(text, Some(FILE)).unwrap();
-    let at = |at: &Pointer| parsed.location(at).map(|found| (found.line.get(), found.column.get()));
+    let at = |at: &Pointer| {
+        parsed
+            .location(at)
+            .map(|found| (found.line.get(), found.column.get()))
+    };
     assert_eq!(at(&Pointer::root()), Some((1, 1)));
     let indented = parse("\n  {\"a\": 1}", Some(FILE)).unwrap();
     let root = indented.location(&Pointer::root());
@@ -119,7 +123,10 @@ fn a_long_key_over_many_items_is_parsed_and_located() {
     let parsed = parse(&text, Some(FILE)).unwrap();
     let last = Pointer::root().key(&key).index(49_999);
     let found = parsed.location(&last).unwrap();
-    assert_eq!((found.line, found.column), (counted(1), counted(text.len() - 2)));
+    assert_eq!(
+        (found.line, found.column),
+        (counted(1), counted(text.len() - 2))
+    );
 }
 
 /// A finding is written with its place in a file beside `at`, as `file`, `line` and `column`, and with none of the three where the text is no file's (types §3).

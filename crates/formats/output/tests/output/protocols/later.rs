@@ -306,8 +306,10 @@ fn each_reply_reads_a_later_word_and_a_later_case_and_nothing_else() {
 fn editions(schema: &Value) -> Vec<Value> {
     match schema {
         Value::Object(object) => {
-            let first = (object.get("anyOf").and_then(Value::as_array)).and_then(|cases| cases.first());
-            let reads = first.and_then(|first| first.get("$ref")) == Some(&json!("#/$defs/Edition"));
+            let first =
+                (object.get("anyOf").and_then(Value::as_array)).and_then(|cases| cases.first());
+            let reads =
+                first.and_then(|first| first.get("$ref")) == Some(&json!("#/$defs/Edition"));
             let within = object.values().flat_map(editions);
             if reads {
                 return std::iter::once(schema.clone()).chain(within).collect();
@@ -340,7 +342,11 @@ fn a_later_edition_is_a_number_from_1() {
         for mut edition in read {
             edition["$defs"] = schema["$defs"].clone();
             for number in [1, 2] {
-                assert_eq!(complaints(&edition, &json!(number)), Ok(Vec::new()), "{path}");
+                assert_eq!(
+                    complaints(&edition, &json!(number)),
+                    Ok(Vec::new()),
+                    "{path}"
+                );
             }
             assert_ne!(complaints(&edition, &json!(0)), Ok(Vec::new()), "{path}");
         }

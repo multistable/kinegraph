@@ -4,8 +4,8 @@
 use std::num::NonZeroU32;
 
 use kinegraph_output::{
-    Answers, Code, LeafError, Line, LineReason, Named, NoFile, ProblemRead, ProgramReason, ProgramRefusal,
-    Ran, Reason, Refused, Said, ServerAsked, Source, SpaceAsked, Unmade,
+    Answers, Code, LeafError, Line, LineReason, Named, NoFile, ProblemRead, ProgramReason,
+    ProgramRefusal, Ran, Reason, Refused, Said, ServerAsked, Source, SpaceAsked, Unmade,
 };
 use serde_json::{Map, Value, json};
 
