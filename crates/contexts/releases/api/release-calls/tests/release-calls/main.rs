@@ -17,12 +17,6 @@ use std::time::Duration;
 #[cfg(test)]
 use access::Role;
 #[cfg(test)]
-use http_body_util::Full;
-#[cfg(test)]
-use hyper::Request;
-#[cfg(test)]
-use hyper::body::Bytes;
-#[cfg(test)]
 use kept_deployments::KeptDeployments;
 #[cfg(test)]
 use kinegraph_release_calls::{DEPLOY, answer_deploy};
@@ -31,14 +25,14 @@ use listen::Bounds;
 #[cfg(test)]
 use releases_sqlite::{MAKE_TABLES, Tables};
 #[cfg(test)]
-use requests::{Admitted, Calls, Judge, Judged, problem};
+use requests::{Calls, Judge};
 #[cfg(test)]
 use serde_json::{Value, json};
 #[cfg(test)]
 use sqlite::{forward, memory};
 
 #[cfg(test)]
-use crate::replied::{BOUNDS, Replied, credential, gate, on_one_thread, replied, shop};
+use crate::replied::{BOUNDS, Replied, gate, judged, on_one_thread, posted, replied, shop};
 
 /// Returns releases' tables in a database in memory, in which `planted`, statements of SQL, are first run where they are given.
 #[cfg(test)]
@@ -89,27 +83,11 @@ async fn sent(kept: &impl KeptDeployments, role: Role, body: Vec<u8>) -> Replied
         ..BOUNDS
     };
     let judge = Judge::new(calls, gate(&[Role::Admin, Role::Operator]), bounds);
-    let (head, body) = Request::post("/v1/spaces/shop/releases/deploy")
-        .header("authorization", format!("Bearer {}", credential(role)))
-        .header("content-type", "application/json")
-        .body(Full::<Bytes>::from(body))
-        .unwrap()
-        .into_parts();
-    let reply = match judge.judge(&head, body).await.unwrap() {
-        Judged::Refused(refusal) => problem(refusal),
-        Judged::Admitted(Admitted::InSpace {
-            answered: (),
-            principal: _,
-            space,
-            body,
-        }) => answer_deploy(&space, &body, kept).await,
-        Judged::Admitted(Admitted::Outside {
-            answered: (),
-            principal: _,
-            body: _,
-        }) => problem(output::Refusal::UnknownRoute),
-    };
-    replied(reply)
+    let request = posted("/v1/spaces/shop/releases/deploy", role, body);
+    judged(&judge, request, async |(), _, space, body| {
+        answer_deploy(&space, &body, kept).await
+    })
+    .await
 }
 
 /// What `answer_deploy` gives is a future that can be sent to another thread, so that a host serves it on a runtime of many threads.

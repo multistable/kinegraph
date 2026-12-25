@@ -3,6 +3,7 @@
 
 extern crate access as kinegraph_access;
 extern crate deployed_spaces as kinegraph_deployed_spaces;
+extern crate kinegraph_requests as requests;
 
 #[path = "../../../../ports/deployed-spaces/tests/deployed-spaces/answering.rs"]
 mod answering;
@@ -15,7 +16,7 @@ mod permissions;
 #[cfg(test)]
 #[expect(
     dead_code,
-    reason = "the suites judge their own planted calls over their own credentials, of `north` and of every space, and read a reply's problem by `problem_of`"
+    reason = "the suites judge their own planted calls over their own credentials, of `north` and of every space, answer them as their own program does, and read a reply's problem by `problem_of`"
 )]
 mod replied;
 mod served;

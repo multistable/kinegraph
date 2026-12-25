@@ -4,22 +4,13 @@
 use access::Role;
 use output::deploy_schema;
 use serde_json::{Value, json};
-use validator::Validator;
 
+use crate::replied::first_unmet;
 use crate::{deployed, document, on_one_thread, sent, stating, tables};
 
-/// Returns what the validator says of `body` held to the definition of `deploy`'s body in its published schema: the place, the words and the kind found of the first keyword that it does not meet.
+/// Returns what the validator says of `body` against the definition of `deploy`'s body in its published schema: the place, the words and the kind found of the first keyword that it does not meet.
 fn by_the_schema(body: &Value) -> Option<(String, String, String)> {
-    let definition = Validator::new(&deploy_schema())
-        .ok()?
-        .at(&"/$defs/Deploy".parse().ok()?)?;
-    let unmet = definition.unmet(body);
-    let first = unmet.first()?;
-    Some((
-        first.at.as_str().to_owned(),
-        first.expectation(),
-        first.found.to_string(),
-    ))
+    first_unmet(&deploy_schema(), "/$defs/Deploy", body)
 }
 
 /// Every body that the call's published schema refuses is `malformed` at its place, with what the validator says was expected there and the kind of value found: `prune`, `labels` and `evidence` among them, which this build does not take.

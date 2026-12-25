@@ -13,6 +13,8 @@ extern crate runs as kinegraph_runs;
 #[cfg(test)]
 mod bodies;
 #[cfg(test)]
+mod held;
+#[cfg(test)]
 #[path = "../../../../../releases/ports/kept-deployments/tests/kept-deployments/keeping.rs"]
 mod keeping_deployments;
 #[cfg(test)]
@@ -34,7 +36,7 @@ mod reads;
 #[path = "../../../../../access/api/requests/tests/requests/replied.rs"]
 #[expect(
     dead_code,
-    reason = "these tests judge a request in development mode, with no listed credential"
+    reason = "these tests judge a request in development mode, sent with no listed credential"
 )]
 mod replied;
 #[cfg(test)]
@@ -68,26 +70,20 @@ use listen::Holds;
 #[cfg(test)]
 use principals::{Authorization, Gate, Listed, Mode, OwnAddresses, Principal};
 #[cfg(test)]
-use requests::{Admitted, Calls, Judge, Judged, problem};
+use requests::{Calls, Judge};
 #[cfg(test)]
 use serde_json::{Map, Value, json};
 #[cfg(test)]
 use starting::{CheckedGraphs, Waiters};
 
 #[cfg(test)]
+use crate::held::{AT, HELD};
+#[cfg(test)]
 use crate::kept_texts::{document, kept};
 #[cfg(test)]
 use crate::moved::MovedClock;
 #[cfg(test)]
-use crate::replied::{BOUNDS, Replied, on_one_thread, replied, shop};
-
-/// The instant at which a server's clock stands until a test moves it.
-#[cfg(test)]
-const AT: &str = "2026-12-24T21:00:00Z";
-
-/// How many requests a server holds open at once, unless a test says otherwise.
-#[cfg(test)]
-const HELD: usize = 4;
+use crate::replied::{BOUNDS, Replied, judged, on_one_thread, replied, shop};
 
 /// A runner that carries out every run that it is asked to.
 #[cfg(test)]
@@ -254,42 +250,29 @@ enum Asked {
 fn sent(server: &Server, path: &str, body: &str) -> Replied {
     let calls: Calls<Asked, ()> = Calls::new([(START, Asked::Start), (READ, Asked::Read)], []);
     let judge = Judge::new(calls, gate(), BOUNDS);
-    let (head, body) = Request::post(path)
+    let request = Request::post(path)
         .body(Full::<Bytes>::from(body.to_owned()))
-        .unwrap()
-        .into_parts();
-    let reply = on_one_thread(async {
-        match judge.judge(&head, body).await.unwrap() {
-            Judged::Refused(refusal) => problem(refusal),
-            Judged::Admitted(Admitted::InSpace {
-                answered,
-                principal,
-                space,
-                body,
-            }) => match answered {
-                Asked::Start => {
-                    answer_start(
-                        &principal,
-                        &space,
-                        &body,
-                        &server.runs,
-                        &server.deployments,
-                        &server.graphs,
-                        &server.runner,
-                        &server.clock,
-                    )
-                    .await
-                }
-                Asked::Read => server.answer_read(&space, &body).await,
-            },
-            Judged::Admitted(Admitted::Outside {
-                answered: (),
-                principal: _,
-                body: _,
-            }) => problem(output::Refusal::UnknownRoute),
-        }
-    });
-    replied(reply)
+        .unwrap();
+    on_one_thread(judged(
+        &judge,
+        request,
+        async |answered, principal, space, body| match answered {
+            Asked::Start => {
+                answer_start(
+                    &principal,
+                    &space,
+                    &body,
+                    &server.runs,
+                    &server.deployments,
+                    &server.graphs,
+                    &server.runner,
+                    &server.clock,
+                )
+                .await
+            }
+            Asked::Read => server.answer_read(&space, &body).await,
+        },
+    ))
 }
 
 /// Returns the instant that `text` writes.

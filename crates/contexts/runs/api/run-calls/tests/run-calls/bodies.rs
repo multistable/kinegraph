@@ -4,8 +4,8 @@
 use kinegraph_runs::{Read, Start};
 use output::{read_schema, start_schema};
 use serde_json::{Value, json};
-use validator::Validator;
 
+use crate::replied::first_unmet;
 use crate::{Server, sent};
 
 /// One of the two calls.
@@ -31,11 +31,7 @@ fn expected_by_the_schema(call: Of, body: &Value) -> Option<String> {
         Of::Start => (start_schema(), "/$defs/Start"),
         Of::Read => (read_schema(), "/$defs/Read"),
     };
-    let validator = Validator::new(&schema)
-        .unwrap()
-        .at(&definition.parse().unwrap())
-        .unwrap();
-    (validator.unmet(body).first()).map(validator::Unmet::expectation)
+    first_unmet(&schema, definition, body).map(|(_, expected, _)| expected)
 }
 
 /// Returns the reply to `body` of `call` by a server whose space `shop` has `orders` live, the call answered at once.

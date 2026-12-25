@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A route's reply as a test reads it, and what a request is sent within and judged by: the listener's bounds, the space `shop`, a runtime of one thread, a listed credential of a role for `shop` and what knows those of the roles that a test names, a reply's status, headers and body, and a problem's reason and details. It is access's `requests`' tests' own, since every route reads its requests through `requests`; the tests of each crate of routes include this file by its path, as they include a port's adapter, and name the crates as this file does. A test that needs another bound states that member alone over [`BOUNDS`].
+//! A route's reply as a test reads it, and what a request is sent within and judged by: the listener's bounds, the space `shop`, a runtime of one thread, a listed credential of a role for `shop` and what knows those of the roles that a test names, a request posted with one, the judge's frame of a server's answer, a reply's status, headers and body, a problem's reason and details, and the first keyword of a call's definition in a published schema that a body does not meet. It is access's `requests`' tests' own, since every route reads its requests through `requests`; the tests of each crate of routes include this file by its path, as they include a port's adapter, and name the crates as this file does. A test that needs another bound states that member alone over [`BOUNDS`].
 
 use std::future::Future;
 use std::time::Duration;
@@ -7,13 +7,15 @@ use std::time::Duration;
 use access::{Role, Space};
 use at_once::at_once;
 use http_body_util::{BodyExt as _, Full};
-use hyper::Response;
 use hyper::body::Bytes;
 use hyper::header::HeaderMap;
+use hyper::{Request, Response};
 use listen::Bounds;
-use principals::{Gate, Listed, ListedCredential, Mode, Spaces};
-use serde_json::Value;
+use principals::{Gate, Listed, ListedCredential, Mode, Principal, Spaces};
+use requests::{Admitted, Judge, Judged, problem};
+use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
+use validator::Validator;
 
 /// The listener's bounds, within which the judge reads a body off.
 pub(crate) const BOUNDS: Bounds = Bounds {
@@ -103,4 +105,56 @@ pub(crate) fn gate(roles: &[Role]) -> Gate {
         listed: Listed::new(listed).unwrap(),
         mode: Mode::Production,
     }
+}
+
+/// Returns the request of `body` posted to `path` with the listed credential of `role` for `shop`, as JSON.
+pub(crate) fn posted(path: &str, role: Role, body: impl Into<Bytes>) -> Request<Full<Bytes>> {
+    Request::post(path)
+        .header("authorization", format!("Bearer {}", credential(role)))
+        .header("content-type", "application/json")
+        .body(Full::new(body.into()))
+        .unwrap()
+}
+
+/// Returns the reply to `request`, judged by `judge` and answered as a server answers what the judge admits: a refusal as its problem; a call in a space by `answer`, given what the judge admitted of it, what it answers by, the principal, the space and the body; and a call outside every space as `unknown_route`, since a crate of routes serves none.
+pub(crate) async fn judged<S>(
+    judge: &Judge<S, ()>,
+    request: Request<Full<Bytes>>,
+    answer: impl AsyncFnOnce(S, Principal, Space, Map<String, Value>) -> Response<Full<Bytes>>,
+) -> Replied {
+    let (head, body) = request.into_parts();
+    let reply = match judge.judge(&head, body).await.unwrap() {
+        Judged::Refused(refusal) => problem(refusal),
+        Judged::Admitted(Admitted::InSpace {
+            answered,
+            principal,
+            space,
+            body,
+        }) => answer(answered, principal, space, body).await,
+        Judged::Admitted(Admitted::Outside {
+            answered: (),
+            principal: _,
+            body: _,
+        }) => problem(output::Refusal::UnknownRoute),
+    };
+    replied(reply)
+}
+
+/// Returns what the validator says of `body` against the definition at `definition` of `schema`, a call's published schema, where it refuses it: the place, the words and the kind found of the first keyword that it does not meet, in the validator's order and words.
+pub(crate) fn first_unmet(
+    schema: &Value,
+    definition: &str,
+    body: &Value,
+) -> Option<(String, String, String)> {
+    let validator = Validator::new(schema)
+        .unwrap()
+        .at(&definition.parse().unwrap())
+        .unwrap();
+    let unmet = validator.unmet(body);
+    let first = unmet.first()?;
+    Some((
+        first.at.as_str().to_owned(),
+        first.expectation(),
+        first.found.to_string(),
+    ))
 }
