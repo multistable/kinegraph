@@ -18,12 +18,21 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> Instant {
-        Instant::of(SystemTime::now())
+        wall()
     }
 
     fn until(&self, at: Instant) -> impl Future<Output = ()> + Send {
-        until_read(|| Instant::of(SystemTime::now()), at)
+        until_read(wall, at)
     }
+}
+
+/// Returns the system's time, as an instant.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this is the server's clock, the one value that reads the system's time, which the host hands the use cases and the runner"
+)]
+fn wall() -> Instant {
+    Instant::of(SystemTime::now())
 }
 
 /// Waits until `wall` reads `at` or later, reading it once at the start and again after each sleep, each of the time left and at most [`READ_AGAIN`].

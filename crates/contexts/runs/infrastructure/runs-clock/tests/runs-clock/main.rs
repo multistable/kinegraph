@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The server's clock, held to the clock's suite over the system's time, as a driver that reads the system's time beside it judges it.
 
-use std::future::Future;
 use std::time::{Duration, SystemTime};
 
 use kinegraph_runs_clock::SystemClock;
@@ -19,15 +18,17 @@ impl Driver for Wall {
         &SystemClock
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test reads the system's time beside the clock that it judges, which reads it too"
+    )]
     fn wall(&self) -> Instant {
         Instant::of(SystemTime::now())
     }
 
-    fn come_to(&self, at: Instant) -> impl Future<Output = ()> {
-        async move {
-            while self.wall() < at {
-                sleep(Duration::from_millis(1)).await;
-            }
+    async fn come_to(&self, at: Instant) {
+        while self.wall() < at {
+            sleep(Duration::from_millis(1)).await;
         }
     }
 }
