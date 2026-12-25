@@ -207,7 +207,7 @@ fn beats_kept_in_either_order_keep_one_limit() {
     );
 }
 
-/// Each limit names the engine's error type of errors §3.1 with which an attempt past it is settled, and the failure that the engine makes of it is of that type, with no value in its message, no details, and another attempt allowed.
+/// Each limit names the engine's error type of errors §3.1 with which an attempt past it is settled, and gives the failure that the engine makes of it, of that type, with no value in its message, no details, and another attempt allowed.
 ///
 /// Scenario: the wait, the 90 seconds and the deadline, each as an error type and as the failure that the engine makes of an attempt past it.
 ///
@@ -215,7 +215,7 @@ fn beats_kept_in_either_order_keep_one_limit() {
 /// - they are `attempt.no_worker`, `attempt.lost` and `attempt.timed_out`;
 /// - each gives a failure: of its type, with its message, the 90 seconds' written from [`LOST_AFTER`], no details, `retryable` true and no wait.
 #[test]
-fn each_limit_names_the_engine_s_error_type() {
+fn each_limit_gives_the_engine_s_failure_of_its_error_type() {
     let limits = [Limit::Wait, Limit::Lost, Limit::Deadline];
     let types = limits.map(|limit| limit.error_type().error_type());
     let made = limits.map(|limit| limit.made().map(|made| made.failure().clone()));

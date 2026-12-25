@@ -35,7 +35,7 @@ impl Limit {
 
     /// Returns the failure that the engine makes of an attempt past this limit (errors §3.1): its [`Limit::error_type`], a message with no value in it, no details, and another attempt allowed, as the type's row says.
     ///
-    /// None where [`Made::new`], the one maker of a [`Made`], refuses that failure, which it does for none of the three limits: the port's tests hold each.
+    /// None where [`Made::new`], the one maker of a [`Made`], refuses that failure, which it does for none of the three limits: held by `each_limit_gives_the_engine_s_failure_of_its_error_type`.
     #[must_use]
     pub fn made(self) -> Option<Made> {
         let message = match self {
