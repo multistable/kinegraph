@@ -1,33 +1,40 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `describe` answers: the program's description, that of the leaf whose path it is given, or the refusal of a name that is neither (command line §5, §7).
+//! What `describe` answers: the program's description, or what a name means, or the refusal of a name of none of the six kinds that command line §7 lists (command line §5, §7).
 //!
-//! Its `args` holds the words of the name, one space apart, as `name`, and is `{}` where no word is given. Of the six kinds of names that command line §7 lists, it answers a leaf's path alone, and refuses any other name as `unknown_leaf`. After the program's description, the next actions describe each leaf, in the order of the tree; after a leaf's, the next action describes the program. `<path> --help` and `kinegraph --help` are answered as `describe` is.
+//! Its `args` holds the words of the name, one space apart, as `name`, and is `{}` where no word is given. A name of the six kinds is answered: a leaf's path with the leaf's description under `leaf`, and the senses of its words beside it where they are also a name of another kind; any other name with its senses alone. A name of none of the six is refused as `unknown_leaf`. After the program's description, the next actions describe each leaf, in the order of the tree; after a leaf's, or after a name's senses, the next action describes the program. `<path> --help` and `kinegraph --help` are answered as `describe` is.
 
 use output::{Described, Line, PROGRAM, Program, Ran, Unwritten};
 use serde_json::{Map, Value};
 
-use crate::Tree;
 use crate::actions::{describe_leaf, describe_program};
 use crate::cut::carried;
 use crate::misread::{Misread, unknown_name};
+use crate::{Names, Tree};
 
 /// The path of the leaf `describe`.
-pub(crate) const DESCRIBE: &str = "describe";
+pub const DESCRIBE: &str = "describe";
 
-/// Returns what `describe` answers for `name`, the words that it was given, one space apart: `program` where it was given none, and the leaf whose path it is.
+/// Returns what `describe` answers for `name`, the words that it was given, one space apart: `program` where it was given none; the leaf whose path it is, with the senses of its words beside it where `names` give them any; and the senses alone of a name of another kind.
 ///
 /// # Errors
 ///
-/// [`Misread`], with `unknown_leaf`, where `name` is no leaf's path.
-pub fn describe(tree: &Tree, program: Program, name: Option<&str>) -> Result<Described, Misread> {
-    match name {
-        None => Ok(Described::Program { program }),
-        Some(name) => (tree.leaf(name).cloned())
-            .map(|leaf| Described::Leaf {
-                leaf: Box::new(leaf),
-                senses: None,
-            })
-            .ok_or_else(|| unknown_name(tree, name)),
+/// [`Misread`], with `unknown_leaf`, where `name` is a name of none of the six kinds of `names`.
+pub fn describe(
+    names: &Names<'_>,
+    program: Program,
+    name: Option<&str>,
+) -> Result<Described, Misread> {
+    let Some(name) = name else {
+        return Ok(Described::Program { program });
+    };
+    let senses = names.senses(name);
+    match (names.tree().leaf(name), senses) {
+        (Some(leaf), senses) => Ok(Described::Leaf {
+            leaf: Box::new(leaf.clone()),
+            senses,
+        }),
+        (None, Some(senses)) => Ok(Described::Senses { senses }),
+        (None, None) => Err(unknown_name(names, name)),
     }
 }
 

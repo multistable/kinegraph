@@ -55,7 +55,7 @@ fn sense_later(schema: &mut Schema) {
 #[schemars(transform = super::one_of)]
 pub enum ReasonSense {
     /// A reason of the API's (API §4).
-    Api(ReasonItem),
+    Server(ReasonItem),
     /// A reason of the program's own (command line §5).
     Program(ProgramReasonItem),
 }
