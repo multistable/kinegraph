@@ -11,6 +11,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
+use runner::cases;
+use serde_json::{Value, json};
+
 use crate::shared::folder;
 
 /// How long a test waits for the server to say something, to answer or to end, before it fails: well past a whole drain.
@@ -18,6 +21,44 @@ pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
 
 /// How long a test waits before it looks again.
 const PAUSE: Duration = Duration::from_millis(10);
+
+/// The words of a start in development on a port of `127.0.0.1` that the system chooses.
+pub(crate) const DEVELOPMENT: [&str; 2] = ["--listen", "127.0.0.1:0"];
+
+/// The last event of a server that a signal stopped: it ended well, and nothing follows.
+pub(crate) const END: &str = r#"{"event":"end","ok":true,"next_actions":[]}"#;
+
+/// The `timeout_seconds` that the tests' thin workflow states on its `refund`: a day, so that no limit of an attempt that no worker is handed comes before a test ends.
+pub(crate) const A_DAY: u32 = 86_400;
+
+/// Returns the document of the runner port's thin workflow, its `refund` stating a `timeout_seconds` of [`A_DAY`], with each member of `with` given to the refund's own.
+pub(crate) fn thin(with: &Value) -> Value {
+    let case = (cases().into_iter())
+        .find(|case| case.name == "thin_big")
+        .unwrap();
+    let mut document: Value = serde_json::from_str(case.document).unwrap();
+    let nodes = document["nodes"].as_array_mut().unwrap();
+    let refund = (nodes.iter_mut())
+        .find(|node| node["id"] == "refund")
+        .unwrap();
+    refund["timeout_seconds"] = json!(A_DAY);
+    for (member, value) in with.as_object().unwrap() {
+        refund["with"][member] = value.clone();
+    }
+    document
+}
+
+/// Returns the body of a worker's `take` of `shop.refund@1`, of one job, which waits `wait_seconds`.
+pub(crate) fn take(wait_seconds: u64) -> Value {
+    json!({
+        "protocol": 1,
+        "name": "refunds-1",
+        "build": "4fc4313",
+        "kinds": ["shop.refund@1"],
+        "max_jobs": 1,
+        "wait_seconds": wait_seconds,
+    })
+}
 
 /// What a call was answered.
 #[derive(Debug, PartialEq, Eq)]
@@ -264,10 +305,29 @@ pub(crate) fn call(address: SocketAddr, method: &str, path: &str, body: &[u8]) -
 ///
 /// Where the connection is reset, or closes with no whole answer.
 pub(crate) fn sent(address: SocketAddr, asked: &str, headers: &str, body: &[u8]) -> Answer {
+    answered(opened(address, &request(address, asked, headers, body)))
+}
+
+/// Returns the bytes of a call to the server at `address` whose line opens with `asked`, its method and its path, with the header lines `headers`, each ending in a line break, and that carries `body`.
+pub(crate) fn request(address: SocketAddr, asked: &str, headers: &str, body: &[u8]) -> Vec<u8> {
     let length = body.len();
     let head =
         format!("{asked} HTTP/1.1\r\nhost: {address}\r\n{headers}content-length: {length}\r\n\r\n");
-    answered(opened(address, &[head.as_bytes(), body].concat()))
+    [head.as_bytes(), body].concat()
+}
+
+/// Returns the answer of the server at `address` to `call`, a context and its call's name, in `shop`, with the header lines `headers` and the body `body`.
+///
+/// # Panics
+///
+/// Where the connection is reset, or closes with no whole answer.
+pub(crate) fn posted(address: SocketAddr, call: &str, headers: &str, body: &[u8]) -> Answer {
+    sent(
+        address,
+        &format!("POST /v1/spaces/shop/{call}"),
+        headers,
+        body,
+    )
 }
 
 /// Returns the answer of the server at `address` to a call whose line opens with `asked`, its method and its path, whose head declares a body of `length` bytes, none of which is sent: for a body that the server refuses by its head alone.
@@ -280,17 +340,17 @@ pub(crate) fn declared(address: SocketAddr, asked: &str, length: usize) -> Answe
     answered(opened(address, head.as_bytes()))
 }
 
-/// Returns the answer of the server at `address` to `GET` of `path`, or none where the server gives none: where the address refuses a connection, or where the connection is reset or closes with nothing written, as it is where the server ends while it is taken.
+/// Returns the answer of the server at `address` to `GET` of `path`, or none where the server gives none: where the address refuses a connection, where the connection is reset or closes with nothing written, as it is where the server ends while it is taken, and where no answer comes within the tests' patience.
 ///
 /// # Panics
 ///
 /// Where the connection closes with part of an answer.
 pub(crate) fn got(address: SocketAddr, path: &str) -> Option<Answer> {
-    let head = format!("GET {path} HTTP/1.1\r\nhost: {address}\r\ncontent-length: 0\r\n\r\n");
+    let head = request(address, &format!("GET {path}"), "", b"");
     let mut stream = TcpStream::connect(address).ok()?;
     stream.set_read_timeout(Some(PATIENCE)).unwrap();
     let mut raw = Vec::new();
-    stream.write_all(head.as_bytes()).ok()?;
+    stream.write_all(&head).ok()?;
     stream.read_to_end(&mut raw).ok()?;
     (!raw.is_empty()).then(|| parsed(&raw))
 }
@@ -300,7 +360,7 @@ pub(crate) fn got(address: SocketAddr, path: &str) -> Option<Answer> {
 /// # Panics
 ///
 /// Where the connection is reset, or closes with no whole answer.
-fn answered(mut stream: TcpStream) -> Answer {
+pub(crate) fn answered(mut stream: TcpStream) -> Answer {
     let mut raw = Vec::new();
     stream.read_to_end(&mut raw).unwrap();
     parsed(&raw)

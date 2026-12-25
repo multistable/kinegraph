@@ -198,13 +198,14 @@ fn with(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::BTreeSet;
     use std::ffi::OsString;
     use std::net::SocketAddr;
+    use std::sync::atomic::Ordering;
 
     use access::{Permission, Space};
-    use deployed_spaces::{DeployedSpaces, NotRead};
+    use deployed_spaces::NotRead;
     use http_body_util::BodyExt as _;
     use listen::Phase;
     use output::{Context, Problem, Refusal};
@@ -214,50 +215,102 @@ mod tests {
     use settings::{Given, Settings, read};
 
     use super::{calls, gate, ready};
+    use crate::answering::Answering;
     use crate::names::PAGES;
+    use crate::serve::BOUNDS;
     use crate::tables::{quoted, table};
+    use crate::walked::IN_SPACE;
 
-    /// What says in which spaces something was deployed, standing in for a store: it gives the one answer that it holds, and keeps nothing.
-    struct Answering(Result<BTreeSet<Space>, NotRead>);
-
-    impl DeployedSpaces for Answering {
-        fn spaces(&self) -> impl Future<Output = Result<BTreeSet<Space>, NotRead>> + Send {
-            std::future::ready(self.0.clone())
-        }
-    }
-
-    /// `/readyz` of a server that serves is answered by one read of the spaces in which something was deployed: the store is reached where the read is answered, with the spaces or with what cannot be read back, and not where it was not served (API §2).
-    ///
-    /// Scenario: `/readyz` is answered in the phase `Serving` over a stand-in of the port that gives the spaces, one that gives `Unreadable`, and one that gives `Unavailable`.
-    ///
-    /// Expected behavior:
-    /// - the first two are 200 with an empty object;
-    /// - the third is 503, the problem `unavailable` whole, as the reasons give it.
-    #[test]
-    fn readyz_is_answered_by_the_phase_and_then_by_one_read_of_the_spaces() {
+    /// Returns the status and the body, read as JSON, of `/readyz` answered in `phase` over `deployed`, and how often `deployed` was asked.
+    fn readied(phase: Phase, deployed: &Answering) -> (u16, Value, usize) {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
             .unwrap();
+        runtime.block_on(async {
+            let answer = ready(phase, deployed).await;
+            let status = answer.status().as_u16();
+            let bytes = answer.into_body().collect().await.unwrap().to_bytes();
+            let body = serde_json::from_slice(&bytes).unwrap();
+            (status, body, deployed.asked.load(Ordering::Relaxed))
+        })
+    }
+
+    /// `/readyz` is answered by the phase first, and then by one read of the spaces in which something was deployed: while the server drains it is `unavailable` and nothing is read; while it serves, the store is reached where the one read is answered, with the spaces or with what cannot be read back, and not where it was not served (API §2).
+    ///
+    /// Scenario: `/readyz` is answered in the phase `Serving` over the port's own stand-in, `Answering`, given the spaces, then `Unreadable`, then `Unavailable`; and in the phase `Draining` over one given the spaces.
+    ///
+    /// Expected behavior:
+    /// - in `Serving`, the first two are 200 with an empty object, and the third is 503, the problem `unavailable` whole, as the reasons give it; each asked the port once;
+    /// - in `Draining`, it is 503 `unavailable`, and the port was asked no time.
+    #[test]
+    fn readyz_is_answered_by_the_phase_and_then_by_one_read_of_the_spaces() {
         let shop: Space = "shop".parse().unwrap();
+        let unavailable = serde_json::to_value(Problem::from(Refusal::Unavailable)).unwrap();
         let rows = [
-            (Ok(BTreeSet::from([shop])), 200, json!({})),
-            (Err(NotRead::Unreadable), 200, json!({})),
             (
+                Phase::Serving,
+                Ok(BTreeSet::from([shop.clone()])),
+                (200, json!({}), 1),
+            ),
+            (
+                Phase::Serving,
+                Err(NotRead::Unreadable),
+                (200, json!({}), 1),
+            ),
+            (
+                Phase::Serving,
                 Err(NotRead::Unavailable),
-                503,
-                serde_json::to_value(Problem::from(Refusal::Unavailable)).unwrap(),
+                (503, unavailable.clone(), 1),
+            ),
+            (
+                Phase::Draining,
+                Ok(BTreeSet::from([shop])),
+                (503, unavailable, 0),
             ),
         ];
-        for (read, status, body) in rows {
-            let answered = runtime.block_on(async {
-                let answer = ready(Phase::Serving, &Answering(read.clone())).await;
-                let status = answer.status().as_u16();
-                let bytes = answer.into_body().collect().await.unwrap().to_bytes();
-                (status, serde_json::from_slice::<Value>(&bytes).unwrap())
-            });
+        for (phase, read, expected) in rows {
+            let answered = readied(phase, &Answering::new(read.clone()));
 
-            assert_eq!(answered, (status, body), "{read:?}");
+            assert_eq!(answered, expected, "{phase:?} {read:?}");
         }
+    }
+
+    /// Every call that the program serves takes no more than the listener reads off a refused request, so that a refused call of any route is read whole and answered, not reset (API §1, §3).
+    ///
+    /// Scenario: the bound of each call of the program's table, in a space and outside every space, is compared with the listener's bound of a body.
+    ///
+    /// Expected behavior:
+    /// - no call's bound is past `BOUNDS.body`.
+    #[test]
+    fn no_call_takes_more_than_is_read_off_a_refused_request() {
+        let calls = calls();
+        let bounds = (calls.in_space().map(|call| (call.route.call, call.body)))
+            .chain(calls.outside().map(|call| (call.route.path, call.body)));
+
+        let past: Vec<_> = bounds.filter(|(_, body)| *body > BOUNDS.body).collect();
+
+        assert_eq!(past, Vec::new());
+    }
+
+    /// The calls in a space that the program's tests walk are exactly those of the program's table, so that a call added to the table is walked by every test that says "each call".
+    ///
+    /// Scenario: the routes of the program's calls in a space, each as its context and its call, are compared with the tests' list, `walked::IN_SPACE`.
+    ///
+    /// Expected behavior:
+    /// - the two are the same routes, in the same order.
+    #[test]
+    fn the_tests_walk_each_call_in_a_space_of_the_program() {
+        let routes: Vec<String> = (calls().in_space())
+            .map(|call| format!("{}/{}", call.route.context.name(), call.route.call))
+            .collect();
+
+        assert_eq!(
+            routes,
+            IN_SPACE
+                .iter()
+                .map(|&route| route.to_owned())
+                .collect::<Vec<_>>()
+        );
     }
 
     /// Returns the page that states the calls, as the program holds it among the pages.
@@ -379,7 +432,7 @@ mod tests {
     }
 
     /// Returns the settings of a start that is given the variables `variables` alone, beside a store in memory, whose settings ask for no folder.
-    fn settings(variables: &[(&str, &str)]) -> Settings {
+    pub(crate) fn settings(variables: &[(&str, &str)]) -> Settings {
         let memory = [("KINEGRAPH_STORE_KIND", "memory")];
         let variables = |name: &str| {
             (memory.iter().chain(variables))

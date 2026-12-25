@@ -103,20 +103,14 @@ mod tests {
     use principals::Principal;
     use runner::cases;
     use serde_json::{Value, json};
-    use settings::{Mode, Store};
 
     use super::{InSpace as Answered, Served};
-    use crate::migrate::MOVES;
-    use crate::serve::{Kept, served};
+    use crate::route::tests::settings;
+    use crate::serve::{served, store};
 
-    /// Returns what the calls in a space are answered over a store in memory, made and moved by the program's moves, which holds `held` requests open at once, with the runner's task spawned on the runtime that the caller runs on.
+    /// Returns what the calls in a space are answered over a store in memory, as the server takes it from settings that name one, which holds `held` requests open at once, with the runner's task spawned on the runtime that the caller runs on.
     fn in_memory(held: usize) -> Served {
-        let opened = store::served(&Store::Memory, MOVES, Mode::Development, store::BUSY).unwrap();
-        let kept = Kept {
-            runs: runs_sqlite::Tables::new(opened.further().unwrap()),
-            releases: releases_sqlite::Tables::new(opened.connection),
-        };
-        let (served, task) = served(kept, held);
+        let (served, task) = served(store(&settings(&[])).unwrap(), held);
         drop(tokio::spawn(task.go_on()));
         served
     }

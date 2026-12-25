@@ -49,6 +49,8 @@ mod shop;
 mod starting;
 #[cfg(test)]
 mod stops;
+#[cfg(test)]
+mod walked;
 
 use std::process::{Command, Output};
 

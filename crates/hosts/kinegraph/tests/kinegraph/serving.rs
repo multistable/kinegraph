@@ -7,18 +7,18 @@ use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
-use sdk::Worker;
+use sdk::{NotRun, Worker};
 use serde_json::{Value, json};
 
-use crate::in_space::{DEVELOPMENT, posted, thin};
-use crate::running::{PATIENCE, Running, call, got, opened, sent, within};
+use crate::running::{
+    DEVELOPMENT, END, PATIENCE, Running, answered, call, got, opened, posted, request, sent, take,
+    thin, within,
+};
 use crate::shared::folder;
 use crate::shop::refund;
-
-/// The last line of a server that ends.
-const END: &str = r#"{"event":"end","ok":true,"next_actions":[]}"#;
 
 /// How long a held call of the tests waits for a change: a minute, past the tests' patience, so that one answered within that patience was woken.
 const A_MINUTE: u64 = 60;
@@ -37,6 +37,34 @@ fn read(address: SocketAddr, body: &Value) -> (u16, Value) {
     (answer.status, answer.json())
 }
 
+/// Returns a thread on which a worker of the Rust library that carries `shop.refund@1` serves `shop` of the server at `address`, on a runtime of its own, until `halt` holds, and gives what its `serve` gave.
+fn working(address: SocketAddr, halt: Arc<AtomicBool>) -> JoinHandle<Result<(), NotRun>> {
+    let url = format!("http://{address}");
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let worker = Worker::default().carry(refund()).server(&url).space("shop");
+        runtime.block_on(worker.serve(&HashMap::new(), stop(halt)))
+    })
+}
+
+/// Returns whether `run` at `address` comes to be `completed` within the tests' patience, each read waiting 20 seconds for a change, and its record as last read.
+fn completed(address: SocketAddr, run: &Value) -> (bool, Value) {
+    let mut record = Value::Null;
+    let completed = within(PATIENCE, || {
+        let after = record["number"].as_u64().unwrap_or(1);
+        let _changed = read(
+            address,
+            &json!({"run": run, "after": after, "wait_seconds": 20}),
+        );
+        record = read(address, &json!({"run": run})).1;
+        record["run"]["status"] == "completed"
+    });
+    (completed, record)
+}
+
 /// Ends once `halt` holds, looked at every few milliseconds.
 async fn stop(halt: Arc<AtomicBool>) {
     while !halt.load(Ordering::Relaxed) {
@@ -44,14 +72,17 @@ async fn stop(halt: Arc<AtomicBool>) {
     }
 }
 
-/// A workflow is deployed, started, worked and read over HTTP alone, and a read that waits is held until the run changes: what the worker settles reaches the run, which completes; and the server, stopped by `SIGTERM`, says that it is not ready while it serves on, and ends.
+/// A workflow is deployed, started, worked and read over HTTP alone, and a read that waits is held until the run changes: the hand-out of the attempt to the worker's `take` wakes it, and what the worker settles reaches the run, which completes; and the server, stopped by `SIGTERM`, says that it is not ready while it serves on, and ends.
 ///
-/// Scenario: a server in development; over HTTP, the thin workflow, whose refund is given 500 cents and states a `timeout_seconds` of a day, is deployed in `shop` with the manifests of a worker that carries `shop.refund@1`, and started with an order of 500 cents; it is read until its record's number is past 1; a read past that number, which waits a minute, is sent from a thread of its own; then the worker serves the server's `shop` from a thread of its own; the run is read, each read waiting 20 seconds for a change, until it completes; the worker is stopped, then the server is sent `SIGTERM`.
+/// The held read is woken only where the server holds it before the worker takes the attempt, since the hand-out is what moves the record past the read's `after`. So the read is written on the test's own thread before the worker starts, and a later read on a connection of its own is answered before the worker starts: that rests on the server's one thread, which takes connections in the order in which they come and reads each request as it takes it, so the held read is read and held before the later read is answered.
+///
+/// Scenario: a server in development; over HTTP, the thin workflow, whose refund is given 500 cents and states a `timeout_seconds` of a day, is deployed in `shop` with the manifests of a worker that carries `shop.refund@1`, and started with an order of 500 cents; it is read until its record's number is past 1; a read past that number, which waits a minute, is written on the test's own thread, and a later read is answered; then its answer is awaited on a thread of its own, and the worker serves the server's `shop` from another; the run is read, each read waiting 20 seconds for a change, until it completes; the worker is stopped, then the server is sent `SIGTERM`.
 ///
 /// Expected behavior:
 /// - the deployment is numbered 1, and the run is `started`;
+/// - the later read gives the record at the held read's `after`: nothing moved it before the worker started;
 /// - the held read is answered within the tests' patience, shorter than its wait, so it was woken: 200, with a record numbered past its `after`;
-/// - within the tests' patience the run is `completed`, with the output that the document states;
+/// - within the tests' patience the run is `completed`, with the output that the document states, and its record holds the token that the `refund` emitted on `main`, with the receipt that the worker's handler gave: a `refund_id` that ends in the order, `/o1`;
 /// - the worker ends with no error once it is stopped;
 /// - after the signal, `/readyz` comes to be 503; the server ends with 0, its last line `end`.
 #[test]
@@ -81,30 +112,17 @@ fn a_workflow_is_deployed_started_worked_and_read_over_http() {
         number > 1
     });
     let waits = json!({"run": run, "after": number, "wait_seconds": A_MINUTE});
-    let held = std::thread::spawn(move || read(address, &waits));
+    let path = "POST /v1/spaces/shop/runs/read";
+    let waiting = opened(
+        address,
+        &request(address, path, "", waits.to_string().as_bytes()),
+    );
+    let later = read(address, &json!({"run": run})).1;
+    let held = std::thread::spawn(move || answered(waiting));
     let halt = Arc::new(AtomicBool::new(false));
-    let worked = {
-        let (halt, url) = (Arc::clone(&halt), format!("http://{address}"));
-        std::thread::spawn(move || {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap();
-            let worker = Worker::default().carry(refund()).server(&url).space("shop");
-            runtime.block_on(worker.serve(&HashMap::new(), stop(halt)))
-        })
-    };
-    let (held_status, held_record) = held.join().unwrap();
-    let mut record = Value::Null;
-    let completed = within(PATIENCE, || {
-        let after = record["number"].as_u64().unwrap_or(1);
-        let _changed = read(
-            address,
-            &json!({"run": run, "after": after, "wait_seconds": 20}),
-        );
-        record = read(address, &json!({"run": run})).1;
-        record["run"]["status"] == "completed"
-    });
+    let worked = working(address, Arc::clone(&halt));
+    let held = held.join().unwrap();
+    let (completed, record) = completed(address, &run);
     halt.store(true, Ordering::Relaxed);
     let worker_ended = worked.join().unwrap();
     running.signal("TERM");
@@ -119,13 +137,24 @@ fn a_workflow_is_deployed_started_worked_and_read_over_http() {
     );
     assert_eq!(started["verdict"], "started");
     assert!(stepped, "the run's first step was not kept");
-    assert_eq!(held_status, 200);
+    assert_eq!(later["number"], json!(number), "{later}");
+    assert_eq!(held.status, 200);
     assert!(
-        held_record["number"].as_u64().unwrap() > number,
-        "{held_record}"
+        held.json()["number"].as_u64().unwrap() > number,
+        "{}",
+        held.json()
     );
     assert!(completed, "{record}");
     assert_eq!(record["run"]["output"], json!({"done": true}));
+    let tokens = record["tokens"].as_array().unwrap();
+    let refunded = tokens
+        .iter()
+        .find(|token| token["node"] == "refund" && token["port"] == "main");
+    let refund_id = refunded.and_then(|token| token["payload"]["refund_id"].as_str());
+    assert!(
+        refund_id.is_some_and(|id| id.len() > 3 && id.ends_with("/o1")),
+        "{record}"
+    );
     assert!(worker_ended.is_ok(), "{worker_ended:?}");
     assert!(unready);
     assert_eq!(ended.and_then(|status| status.code()), Some(0));
@@ -181,19 +210,9 @@ fn readyz_is_unavailable_from_the_signal_to_stop_until_the_server_ends() {
 #[test]
 fn a_held_take_does_not_keep_a_stopped_server() {
     let (mut running, address) = Running::ready_in(&folder("serving-held-take"), &DEVELOPMENT);
-    let take = json!({
-        "protocol": 1,
-        "name": "refunds-1",
-        "build": "4fc4313",
-        "kinds": ["shop.refund@1"],
-        "max_jobs": 1,
-        "wait_seconds": A_MINUTE,
-    });
     let path = "POST /v1/spaces/shop/runs/take";
-    let length = take.to_string().len();
-    let head =
-        format!("{path} HTTP/1.1\r\nhost: {address}\r\ncontent-length: {length}\r\n\r\n{take}");
-    let _taking = opened(address, head.as_bytes());
+    let body = take(A_MINUTE).to_string();
+    let _taking = opened(address, &request(address, path, "", body.as_bytes()));
     let answered = call(address, "GET", "/livez", b"");
 
     running.signal("TERM");

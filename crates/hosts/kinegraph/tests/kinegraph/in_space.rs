@@ -1,28 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The calls in a space of a server that the built program runs: runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, each answered by its route once the judge admitted it, and judged before it is answered; and `deploy`'s body, read to its own bound through the program.
+//! The calls in a space of a server that the built program runs: runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, each answered by its route once the judge admitted it, and judged before it is answered; and `deploy`'s body, read to its own bound through the program, and read whole where it is refused.
 //!
 //! Each server is in a folder of the test's own, so its store is its own. A deployment is the thin workflow of the runner port's cases, with the manifest of its refund, which states a `timeout_seconds` of a day.
 
 use std::fs;
-use std::net::SocketAddr;
 use std::path::Path;
 
 use runner::cases;
 use serde_json::{Value, json};
 
-use crate::running::{Answer, Running, declared, sent};
+use crate::running::{Answer, DEVELOPMENT, Running, declared, posted, take, thin};
 use crate::settings::LISTED;
 use crate::shared::folder;
 use crate::starting::migrated_in;
-
-/// The words of a start in development on a port of `127.0.0.1` that the system chooses.
-pub(crate) const DEVELOPMENT: [&str; 2] = ["--listen", "127.0.0.1:0"];
-
-/// The `timeout_seconds` that the tests' thin workflow states on its `refund`: a day, so that no limit of an attempt that no worker is handed comes before a test ends.
-const A_DAY: u32 = 86_400;
+use crate::walked::IN_SPACE;
 
 /// The most bytes that `deploy`'s body may hold (API §1).
 const SIXTEEN_MIB: usize = 16_777_216;
+
+/// A body past 2 MiB, every call's bound but `deploy`'s, and within `deploy`'s.
+const THREE_MIB: usize = 3_145_728;
 
 /// The tests' credential of a viewer in `shop`.
 const VIEWER: &str = "the-hosts-tests-viewer-credential-in-shop_0123";
@@ -56,23 +53,6 @@ space = "north"
 sha256 = "02327a1cf70ce8cdad8bfe205e275d0e8970460b5f4ac8c50c1e2c77734755cc"
 "#;
 
-/// Returns the document of the runner port's thin workflow, its `refund` stating a `timeout_seconds` of [`A_DAY`], with each member of `with` given to the refund's own.
-pub(crate) fn thin(with: &Value) -> Value {
-    let case = (cases().into_iter())
-        .find(|case| case.name == "thin_big")
-        .unwrap();
-    let mut document: Value = serde_json::from_str(case.document).unwrap();
-    let nodes = document["nodes"].as_array_mut().unwrap();
-    let refund = (nodes.iter_mut())
-        .find(|node| node["id"] == "refund")
-        .unwrap();
-    refund["timeout_seconds"] = json!(A_DAY);
-    for (member, value) in with.as_object().unwrap() {
-        refund["with"][member] = value.clone();
-    }
-    document
-}
-
 /// Returns the body of a deployment of the thin workflow, with the manifest of its refund that the runner port's cases hold.
 fn thin_deployment() -> Value {
     let case = (cases().into_iter())
@@ -84,41 +64,31 @@ fn thin_deployment() -> Value {
     json!({"workflows": [{"document": thin(&json!({}))}], "manifests": manifests})
 }
 
-/// Returns the answer of the server at `address` to `call`, a context and its call's name, in `shop`, with the header lines `headers` and the body `body`.
-pub(crate) fn posted(address: SocketAddr, call: &str, headers: &str, body: &[u8]) -> Answer {
-    sent(
-        address,
-        &format!("POST /v1/spaces/shop/{call}"),
-        headers,
-        body,
-    )
+/// Returns each call in a space that the tests walk, [`IN_SPACE`], by its context and its name, with a body that the call takes.
+fn each_call() -> Vec<(&'static str, Value)> {
+    IN_SPACE.iter().map(|&call| (call, body_of(call))).collect()
 }
 
-/// Returns the body of a worker's `take` of `shop.refund@1`, of one job, which waits for nothing.
-fn take() -> Value {
-    json!({
-        "protocol": 1,
-        "name": "refunds-1",
-        "build": "4fc4313",
-        "kinds": ["shop.refund@1"],
-        "max_jobs": 1,
-        "wait_seconds": 0,
-    })
-}
-
-/// Returns each call in a space, by its context and its name, with a body that the call takes.
-fn each_call() -> [(&'static str, Value); 6] {
+/// Returns a body that `call`, a context and its call's name, takes: a `start` of a workflow that is not deployed, a `read` of a run that is not there, a `take` that waits for nothing, a `beat` and a `settle` of an attempt that was never handed out, and a `deploy` of the thin workflow.
+///
+/// # Panics
+///
+/// Where `call` is none of those: a call added to the program's table is given its body here.
+fn body_of(call: &str) -> Value {
     let never = json!({"protocol": 1, "key": "[\"elsewhere\"]", "attempt": 1});
-    let mut settled = never.clone();
-    settled["result"] = json!({"refund_id": "r1"});
-    [
-        ("runs/start", json!({"workflow": "orders"})),
-        ("runs/read", json!({"run": "never-started"})),
-        ("runs/take", take()),
-        ("runs/beat", never),
-        ("runs/settle", settled),
-        ("releases/deploy", thin_deployment()),
-    ]
+    match call {
+        "runs/start" => json!({"workflow": "orders"}),
+        "runs/read" => json!({"run": "never-started"}),
+        "runs/take" => take(0),
+        "runs/beat" => never,
+        "runs/settle" => {
+            let mut settled = never;
+            settled["result"] = json!({"refund_id": "r1"});
+            settled
+        }
+        "releases/deploy" => thin_deployment(),
+        _ => panic!("the tests give no body for `{call}`"),
+    }
 }
 
 /// Returns the status and the reason of `answer`, the reason empty where it is no problem.
@@ -138,9 +108,10 @@ fn judged(answer: &Answer) -> (u16, String) {
 #[test]
 fn each_call_in_a_space_is_answered_by_its_route() {
     let (_running, address) = Running::ready_in(&folder("in-space-routes"), &DEVELOPMENT);
-    let answers =
-        each_call().map(|(call, body)| posted(address, call, "", body.to_string().as_bytes()));
-    let [start, read, take, beat, settle, deploy] = answers;
+    let answers: Vec<_> = (each_call().into_iter())
+        .map(|(call, body)| posted(address, call, "", body.to_string().as_bytes()))
+        .collect();
+    let [start, read, take, beat, settle, deploy]: [Answer; 6] = answers.try_into().unwrap();
 
     assert_eq!((deploy.status, &deploy.json()["number"]), (200, &json!(1)));
     assert_eq!(judged(&start), (422, "start_refused".to_owned()));
@@ -172,9 +143,11 @@ fn each_call_in_a_space_is_judged_before_it_is_answered() {
         Running::ready_in(&at, &["--config", &settings, "--listen", "127.0.0.1:0"]);
     let bearer = |credential: &str| format!("authorization: Bearer {credential}\r\n");
     let asked = |headers: &str| {
-        each_call().map(|(call, body)| {
-            judged(&posted(address, call, headers, body.to_string().as_bytes()))
-        })
+        (each_call().into_iter())
+            .map(|(call, body)| {
+                judged(&posted(address, call, headers, body.to_string().as_bytes()))
+            })
+            .collect::<Vec<_>>()
     };
     let (unauthenticated, not_found, forbidden, ok) = (
         (401, "unauthenticated".to_owned()),
@@ -227,4 +200,26 @@ fn a_deployment_body_is_read_to_sixteen_mib_through_the_program() {
 
     assert_eq!(judged(&past), (413, "too_large".to_owned()));
     assert_eq!((most.status, &most.json()["number"]), (200, &json!(1)));
+}
+
+/// A refused `deploy` past every other call's bound is read whole and answered, not reset: what the listener reads off a refused request is the most that any call takes, `deploy`'s (API §1, §3).
+///
+/// Scenario: a server in development is sent, in `shop`, a `deploy` of 3,145,728 bytes that names the media type `text/plain`, its body sent whole.
+///
+/// Expected behavior:
+/// - it is answered 415 `unsupported_media_type`, and the answer is read whole.
+#[test]
+fn a_refused_deployment_past_two_mib_is_read_whole_and_answered() {
+    let (_running, address) = Running::ready_in(&folder("in-space-refused"), &DEVELOPMENT);
+    let mut padded = thin_deployment().to_string().into_bytes();
+    padded.resize(THREE_MIB, b' ');
+
+    let refused = posted(
+        address,
+        "releases/deploy",
+        "content-type: text/plain\r\n",
+        &padded,
+    );
+
+    assert_eq!(judged(&refused), (415, "unsupported_media_type".to_owned()));
 }

@@ -38,14 +38,14 @@ use crate::space::Served;
 ///
 /// - `head`, 16 KiB: twice the least that the listener takes. A browser sends 1 or 2 KiB, and the rest is room for what a proxy on the way adds.
 /// - `head_time`, 10 s: a head takes milliseconds. A browser also opens connections ahead of need and sends nothing on them, and this is what frees their slots.
-/// - `body`, 2 MiB: what is read off a refused request, or off one of a route that takes no body, so that its caller reads the answer, and not a reset. Each call's own bound is its `Call`'s (API §1): 2 MiB, and 16 MiB for `deploy`.
+/// - `body`, 16 MiB: the most that any call takes, `deploy`'s, and what is read off a refused request, or off one of a route that takes no body, so that its caller reads the answer, and not a reset, whatever route its request named. Each call's own bound stays its `Call`'s (API §1): 2 MiB, and 16 MiB for `deploy`.
 /// - `body_time`, 10 s: as for a head. It covers `deploy`'s 16 MiB too, so a caller that sends that much sends it within 10 s.
-/// - `connections`, 128 beside the [`HELD`] requests held open: each call takes one, and a page needs three or four, so the requests held open take none of the 128 on which a server answers at once (API §6). Where the system lets the server open fewer files than that, as macOS's default of 256 does, an `accept` past that limit is refused, and the listener rests for 100 ms and accepts again.
+/// - `connections`, 128 beside the [`HELD`] requests held open: each call takes one, and a page needs three or four, so the requests held open take none of the 128 on which a server answers at once (API §6). The listener counts them as one number, whatever each connection does, so where fewer than `HELD` are held open it answers on more than 128 at once, where API §6 has a connection past those 128 wait. Where the system lets the server open fewer files than that, as macOS's default of 256 does, an `accept` past that limit is refused, and the listener rests for 100 ms and accepts again.
 /// - `drain_time`, 10 s: as long as a head may take, so that a caller taken at the last moment has the time that any other has.
 pub(crate) const BOUNDS: Bounds = Bounds {
     head: 16_384,
     head_time: Duration::from_secs(10),
-    body: requests::BODY,
+    body: release_calls::DEPLOYMENT_BODY,
     body_time: Duration::from_secs(10),
     connections: 128 + HELD,
     drain_time: Duration::from_secs(10),
