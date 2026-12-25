@@ -1564,7 +1564,7 @@
             "at",
             "violation"
           ],
-          "description": "Item 4: an `output` or a `payload` does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2)."
+          "description": "Item 4: an `output` or a `payload` does not pass the schema of the port that it is for, as the check works that schema out for the node (types §2.2), or a value's bound (bounds §1)."
         },
         {
           "type": "object",
