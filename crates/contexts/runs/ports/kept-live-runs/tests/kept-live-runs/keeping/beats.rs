@@ -18,7 +18,7 @@ impl Keeping {
         FirstLimit { limit, ..first }
     }
 
-    /// Takes a beat at `at` of the attempt `key` of `run`, where `run` holds it.
+    /// Keeps a beat at `at` of the attempt `key` of `run`, where `run` holds it.
     pub(super) fn beaten(
         &self,
         run: Option<&mut Run>,

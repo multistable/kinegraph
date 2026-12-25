@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! How deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes, in one pass that holds no stack; and [`DEEPEST`], the bound on how deep what kinegraph reads may nest.
 //!
-//! An object or a list opens a level and its closing brace or bracket closes one. A bracket or a brace inside a text in double quotes opens and closes nothing, and inside a text a backslash escapes the byte after it, so an escaped quote ends no text. The bytes need not be JSON: whatever else they hold is left to a reader of JSON. The bound is the caller's to give, and [`DEEPEST`] is the one that kinegraph states once, which the check of a file and the reader of a request's body each give.
+//! An object or a list opens a level and its closing brace or bracket closes one. A bracket or a brace inside a text in double quotes opens and closes nothing, and inside a text a backslash escapes the byte after it, so an escaped quote ends no text. The bytes need not be JSON: whatever else they hold is left to a reader of JSON. The bound is the caller's to give, and [`DEEPEST`] is the one that kinegraph states once, which every reader and every writer that counts how deep its bytes nest by [`past`] gives, the check of a file and the reader of a request's body among them.
 
 /// The deepest that anything read nests: 256 levels, twice the 128 that a value may, since a value stands inside what carries it and one at its bound must be read there to be judged (bounds §1). A value that is no object and no list nests 0 deep, an object or a list one deeper than the deepest value that it holds, and 1 deep where it holds none.
 pub const DEEPEST: usize = 256;

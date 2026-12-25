@@ -94,7 +94,7 @@ fn stopped_at_each_instruction<T: PartialEq + Debug>(
 ///
 /// Expected behavior:
 /// - each call that SQLite stopped answers that it is unavailable, and every table holds what it held before it;
-/// - each is then made whole: the steps and the hand-out are kept, the settlement and the firing are each numbered 2, `b` holds its two timers until the first fires, and the beat is taken, so that `again` is lost 100 seconds in and is not among the limits that came 99 seconds in.
+/// - each is then made whole: the steps and the hand-out are kept, the settlement and the firing are each numbered 2, `b` holds its two timers until the first fires, and the beat is kept, so that `again` is lost 100 seconds in and is not among the limits that came 99 seconds in.
 #[test]
 fn each_write_stopped_at_any_of_its_instructions_keeps_nothing() {
     let path = database("stopped");

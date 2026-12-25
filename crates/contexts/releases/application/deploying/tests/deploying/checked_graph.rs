@@ -8,7 +8,7 @@ use kinegraph_deployments::Kept;
 use serde_json::json;
 
 use crate::keeping::{Fault, Keeping};
-use crate::{checked, deploy, document, effect, kept, pay, refunds, shop};
+use crate::{checked, document, effect, kept, pay, refunds, shop};
 
 /// Returns what `checked_graph` answers of `kept`, kept in `shop` of `adapter`, asked by its workflow and its digest.
 fn asked(adapter: &Keeping, kept: &Kept) -> Result<Graph, NotChecked> {
@@ -34,9 +34,9 @@ fn a_kept_revision_s_graph_is_the_one_that_the_check_makes() {
     let first = kept("refunds", &refunds().to_string(), &[&manifest]);
     let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
     let later = kept("refunds", &document("refunds", &json!(2)).to_string(), &[]);
-    deploy(&adapter, &shop(), std::slice::from_ref(&first));
-    deploy(&adapter, &shop(), std::slice::from_ref(&orders));
-    deploy(&adapter, &shop(), &[later]);
+    adapter.deploy(&shop(), std::slice::from_ref(&first));
+    adapter.deploy(&shop(), std::slice::from_ref(&orders));
+    adapter.deploy(&shop(), &[later]);
 
     assert_eq!(
         (asked(&adapter, &first), asked(&adapter, &orders)),
@@ -58,7 +58,7 @@ fn a_revision_not_kept_for_its_workflow_under_its_digest_has_no_graph() {
     let adapter = Keeping::default();
     let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
     let refunds = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
-    deploy(&adapter, &shop(), &[orders.clone(), refunds.clone()]);
+    adapter.deploy(&shop(), &[orders.clone(), refunds.clone()]);
     let north = "north".parse().unwrap();
     let nothing = kept("refunds", "{}", &[]);
 
@@ -117,7 +117,7 @@ fn a_revision_that_the_check_refuses_is_refused_with_its_findings() {
         "edges": [{"from": "start", "to": "pay"}, {"from": "pay", "to": "mail"}]
     });
     let revision = kept("refunds", &document.to_string(), &[&refused.to_string()]);
-    deploy(&adapter, &shop(), std::slice::from_ref(&revision));
+    adapter.deploy(&shop(), std::slice::from_ref(&revision));
     let findings = checked(&document, &[]).unwrap_err();
 
     assert_eq!(findings.len(), 2, "{findings:?}");
@@ -159,7 +159,7 @@ fn texts_that_are_not_the_revision_kept_give_no_graph() {
 
     for revision in &astray {
         let adapter = Keeping::default();
-        deploy(&adapter, &shop(), std::slice::from_ref(revision));
+        adapter.deploy(&shop(), std::slice::from_ref(revision));
 
         assert_eq!(
             asked(&adapter, revision),

@@ -83,9 +83,7 @@ pub(super) fn occurrences(
     for row in rows {
         let (number, at, occurrence) = row.map_err(|error| failed(&error))?;
         recorded.push(Recorded {
-            number: (u64::try_from(number).ok())
-                .and_then(NonZeroU64::new)
-                .ok_or(NotRead::Unreadable)?,
+            number: store::counted(number)?,
             at: at.parse().map_err(|_| NotRead::Unreadable)?,
             occurrence: store::read_text(&occurrence, Deserializer::into_iter::<Occurrence>)
                 .ok_or(NotRead::Unreadable)?,
