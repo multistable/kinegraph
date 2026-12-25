@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a worker asks a refused call again, and which refusals end it, against the test server; the rest of the twin of the Python package's `test_worker_served.py`, whose first part is `served.rs`.
+//! How a worker asks a refused call again, and which refusals end it, against the test server; the twin of the Python package's `test_worker_refused.py`.
 //!
 //! Each worker here ends where the test server refuses a `take` for good: what a `beat` or a `settle` meets ends its attempt alone.
 
