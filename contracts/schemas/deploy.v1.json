@@ -1,0 +1,240 @@
+{
+  "description": "The call `deploy` of releases (API §7.2; deployments §2, §5 to §7): its body, `Deploy`, and its reply, `DeployReply`, each under `$defs`. A body or a reply is judged by the definition of its own; either passes this one. A body holds no member that the call does not take (API §1); a reply's object takes a member that it does not state, which a client reads past (API §9). The refusal of a deployment, `deployment_refused`, is a problem's (`problem.v1.json`).",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/Deploy"
+    },
+    {
+      "$ref": "#/$defs/DeployReply"
+    }
+  ],
+  "title": "DeployCall",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Deploy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StatedWorkflow"
+          },
+          "description": "The workflows that the deployment states, each in one of two ways. Two of one name are the deployment's to refuse (deployments §8, `name_twice`), so the schema does not."
+        },
+        "manifests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "The manifests of the kinds that its documents name, one for each kind and version that is not kinegraph's own, each as a JSON object. The check reads each at the deployment's first stage, and refuses one that is not a manifest (deployments §8, `manifest_refused`), so a manifest that it would refuse reaches it. Left out, the deployment gives none."
+        }
+      },
+      "required": [
+        "workflows"
+      ],
+      "description": "The body of `deploy`: `workflows` and `manifests`, of the rows of API §7.2's table of what a deployment is given; the table's other three rows, `prune`, `labels` and `evidence`, are not taken by this build.\n\nIt is read as a server reads it, after its schema has passed it: the reader refuses nothing that the schema passes, and judges nothing that a stage of the deployment judges."
+    },
+    "StatedWorkflow": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "document": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "The document, as a JSON object. The check reads it at the deployment's second stage, and each of its findings is a reason of the refusal (deployments §3, §8 `document_refused`), so a document that the check would refuse reaches it."
+            }
+          },
+          "required": [
+            "document"
+          ],
+          "description": "By a document, whose `name` names its workflow (deployments §1)."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/WorkflowName",
+              "description": "The workflow's name."
+            },
+            "revision": {
+              "type": "string",
+              "description": "The revision's digest, as a text. The deployment's first stage reads it, and a digest that is not written as deployments §1 says is the reason `digest_unknown` there (deployments §8, item 2), so it is not refused before that stage."
+            }
+          },
+          "required": [
+            "name",
+            "revision"
+          ],
+          "description": "By a workflow's name with the digest of a revision that the workflow already has, whichever it is, the live one among them (deployments §2)."
+        }
+      ],
+      "description": "A workflow that a deployment states: by a document, or by a workflow's name with the digest of a revision that the workflow already has (deployments §2). An item that is neither is refused."
+    },
+    "WorkflowName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "A workflow's name in its space: groups of lower-case letters and digits, joined by single hyphens (document §1)."
+    },
+    "DeployReply": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "description": "The deployment's number in its space: the deployments of a space are numbered in the order in which they were made, from 1 and with no gap (deployments §7).",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Change"
+          },
+          "description": "The changes that it made, in the order of their workflows' names (deployments §7). A deployment that states what is live already makes none (deployments §5)."
+        }
+      },
+      "required": [
+        "number",
+        "changes"
+      ],
+      "description": "What a deployment that is made answers (API §7.2)."
+    },
+    "Change": {
+      "description": "One difference that a deployment makes: a workflow added or changed, with the revision that is live after it (deployments §6, API §7.2).",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "change": {
+              "type": "string",
+              "const": "added"
+            },
+            "workflow": {
+              "$ref": "#/$defs/WorkflowName",
+              "description": "The workflow's name."
+            },
+            "revision": {
+              "$ref": "#/$defs/Digest",
+              "description": "The digest of the revision that is live after the change."
+            }
+          },
+          "required": [
+            "change",
+            "workflow",
+            "revision"
+          ],
+          "description": "A workflow that had no live revision, and has one."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "change": {
+              "type": "string",
+              "const": "changed"
+            },
+            "workflow": {
+              "$ref": "#/$defs/WorkflowName",
+              "description": "The workflow's name."
+            },
+            "revision": {
+              "$ref": "#/$defs/Digest",
+              "description": "The digest of the revision that is live after the change."
+            },
+            "differs": {
+              "$ref": "#/$defs/Differs",
+              "description": "What differs between the revision that was live and the one that is."
+            }
+          },
+          "required": [
+            "change",
+            "workflow",
+            "revision",
+            "differs"
+          ],
+          "description": "A workflow whose live revision is another."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "change": {
+              "type": "string",
+              "not": {
+                "enum": [
+                  "added",
+                  "changed"
+                ]
+              },
+              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+            },
+            "workflow": {
+              "$ref": "#/$defs/WorkflowName"
+            },
+            "revision": {
+              "$ref": "#/$defs/Digest"
+            }
+          },
+          "required": [
+            "change",
+            "workflow",
+            "revision"
+          ],
+          "title": "ChangeLater",
+          "description": "Of a case that a later build adds: the members that every case holds."
+        }
+      ]
+    },
+    "Digest": {
+      "type": "string",
+      "minLength": 71,
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "A digest: the SHA-256 of a canonical form, written `sha256:` and then its 64 hexadecimal digits, in lower case (deployments §1). A revision is named by its digest, and a document and a manifest each have one."
+    },
+    "Differs": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Name"
+          },
+          "description": "Each node, by its id, that only one of the two documents has, and each that both have and whose objects differ."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Each other field of the document that differs, by its name: one of the fields of document §1 other than `nodes`, such as `edges` or `output` (deployments §6). It is a text until graphs' formats give a field's name a type, and then takes it."
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KindAndVersion"
+          },
+          "description": "Each kind, with its version, that only one of the two names, and each whose manifest differs."
+        }
+      },
+      "required": [
+        "nodes",
+        "fields",
+        "kinds"
+      ],
+      "description": "What differs between two revisions of a workflow, in three lists (deployments §6). Two values differ where their canonical forms do, so every difference between two revisions is in at least one of the lists."
+    },
+    "Name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."
+    },
+    "KindAndVersion": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]*\\.[A-Za-z0-9_.-]{1,128}|[A-Za-z0-9_-]{1,128})@[A-Za-z0-9_.-]{1,64}$",
+      "description": "A kind and its version, written `name@version` (document §2). A name with a namespace opens with it and a dot; a name with no namespace is one of kinegraph's own and has no dot."
+    }
+  }
+}
