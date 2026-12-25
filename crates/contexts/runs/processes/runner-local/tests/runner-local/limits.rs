@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use crate::driver::{handed, take};
 use crate::plants::{Method, Plant};
-use crate::{Server, case, deploy, on_one_thread, shop, workflow_of};
+use crate::{Server, case, on_one_thread, shop, workflow_of};
 
 /// Returns a server over empty tables, in whose space `shop` the thin workflow is live with `timeout` seconds for an attempt at its refund.
 pub(crate) fn timed(timeout: u32) -> Server {
@@ -30,7 +30,7 @@ pub(crate) fn timed(timeout: u32) -> Server {
     }
     let text = document.to_string();
     let kept = crate::kept_texts::kept(&workflow_of(&thin), &text, thin.manifests);
-    deploy(&server.deployments, &shop(), &[kept]);
+    server.deployments.deploy(&shop(), &[kept]);
     server
 }
 

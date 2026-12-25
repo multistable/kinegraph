@@ -17,7 +17,7 @@ use crate::limits::beat;
 use crate::moved::MovedClock;
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
-use crate::{Server, case, deploy, on_one_thread, revision, shop, workflow_of};
+use crate::{Server, case, on_one_thread, revision, shop, workflow_of};
 
 /// What makes a step of the run unmade on the second server.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,10 +94,10 @@ fn with(before: &Server, fault: Fault) -> Server {
                 document: other.document,
                 ..thin
             };
-            deploy(&deployments, &shop(), &[astray]);
+            deployments.deploy(&shop(), &[astray]);
         }
-        Fault::Refused => deploy(&deployments, &shop(), &[refused()]),
-        Fault::FireUnreadable => deploy(&deployments, &shop(), &[revision(&case("two_waits"))]),
+        Fault::Refused => deployments.deploy(&shop(), &[refused()]),
+        Fault::FireUnreadable => deployments.deploy(&shop(), &[revision(&case("two_waits"))]),
         Fault::Unreadable
         | Fault::NotARecord
         | Fault::NotItsAttempts
@@ -106,7 +106,7 @@ fn with(before: &Server, fault: Fault) -> Server {
         | Fault::StepUnreadable
         | Fault::HandOutUnreadable
         | Fault::SettleUnreadable => {
-            deploy(&deployments, &shop(), &[thin]);
+            deployments.deploy(&shop(), &[thin]);
         }
     }
     let server = Server {
