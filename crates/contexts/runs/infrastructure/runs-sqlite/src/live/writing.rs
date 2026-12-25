@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the module writes: a step, a settlement's recording, a timer's firing and a hand-out, each one transaction that takes the write lock at its start; and the clearing of a run as it ends, which the store's end of a run calls inside its own transaction.
+//! What the module writes: a step, a settlement's recording, a timer's firing, a hand-out and a beat, each one transaction that takes the write lock at its start; and the clearing of a run as it ends, which the store's end of a run calls inside its own transaction.
 
 use std::num::NonZeroU64;
 
 use access::Space;
-use kept_live_runs::{HandOut, NotFired, NotHandedOut, NotSettled, NotStepped, StepWrite, Write};
+use kept_live_runs::{
+    FirstLimit, HandOut, NotBeaten, NotFired, NotHandedOut, NotSettled, NotStepped, StepWrite,
+    Write,
+};
 use kept_runs::NotRead;
 use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, TimerKey};
 use sqlite::{Connection, OptionalExtension, Transaction, params, write};
 
 use super::instants::compared;
+use super::limits::word;
+use super::reading::{attempt_of, first_limit};
 use crate::store::{self, Written, failed};
 
 /// What the module keeps of an attempt beside its text: whether it was handed out, and whether it ended.
@@ -165,7 +170,7 @@ pub(super) fn fired(
 
 /// Hands out the attempt of `hand_out` of the run of `space` that its record's write names, and writes the record, or answers why it is not handed out; [`NotRead`] as [`stepped`] says.
 ///
-/// The run's digest and ended mark; the attempt's marks; the record's write, through the store; the attempt's mark of its hand-out; and the commit.
+/// The run's digest and ended mark; the attempt's marks; the record's write, through the store; the attempt's mark of its hand-out, with the first limit that the hand-out carries; and the commit.
 pub(super) fn handed(
     connection: &mut Connection,
     space: &Space,
@@ -199,10 +204,78 @@ pub(super) fn handed(
         Written::OtherRecord => return Ok(Err(NotHandedOut::OtherRecord)),
         Written::Ended => return Ok(Err(NotHandedOut::Ended)),
     }
+    let first = hand_out.first_limit();
     writing
         .execute(
-            "UPDATE runs_attempts SET handed_out_at = ?3 WHERE space = ?1 AND key = ?2",
-            params![space.as_str(), key.0, hand_out.at().to_string()],
+            "UPDATE runs_attempts SET handed_out_at = ?3, first_limit = ?4, first_limit_at = ?5 \
+             WHERE space = ?1 AND key = ?2",
+            params![
+                space.as_str(),
+                key.0,
+                hand_out.at().to_string(),
+                word(first.limit),
+                compared(first.at)
+            ],
+        )
+        .map_err(|error| failed(&error))?;
+    writing.commit().map_err(|error| failed(&error))?;
+    Ok(Ok(()))
+}
+
+/// What a beat reads of an attempt's row, each as the table writes it: its instant of its hand-out, its ended mark, its text, and its first limit with its instant.
+type Beaten = (Option<String>, i64, Option<String>, String, String);
+
+/// Takes a beat at `at` of the attempt `key` of `space`, or answers why it is not taken, in the port's order; [`NotRead`] as [`stepped`] says.
+///
+/// The attempt's row, with its marks, its text and its first limit; where the beat is taken, the first limit that [`FirstLimit::beaten`] gives for it; and the commit. An attempt with no text is one of a run that ended, so it reads no table of the store's.
+pub(super) fn beaten(
+    connection: &mut Connection,
+    space: &Space,
+    key: &AttemptKey,
+    at: Instant,
+) -> Result<Result<(), NotBeaten>, NotRead> {
+    let writing = write(connection).map_err(|error| failed(&error))?;
+    let row: Option<Beaten> = writing
+        .query_row(
+            "SELECT handed_out_at, ended, attempt, first_limit, first_limit_at \
+             FROM runs_attempts WHERE space = ?1 AND key = ?2",
+            params![space.as_str(), key.0],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|error| failed(&error))?;
+    let Some((Some(handed_out_at), ended, text, limit, limit_at)) = row else {
+        return Ok(Err(NotBeaten::Unknown));
+    };
+    let ended = store::ended_of(ended)?;
+    let Some(text) = text.filter(|_| !ended) else {
+        return Ok(Err(NotBeaten::Ended));
+    };
+    let first = first_limit(&limit, &limit_at)?;
+    if first.at <= at {
+        return Ok(Err(NotBeaten::Ended));
+    }
+    let handed_out_at: Instant = handed_out_at.parse().map_err(|_| NotRead::Unreadable)?;
+    let attempt = attempt_of(&text)?;
+    let beaten = first.beaten(handed_out_at, at, attempt.timeout_seconds);
+    writing
+        .execute(
+            "UPDATE runs_attempts SET first_limit = ?3, first_limit_at = ?4 \
+             WHERE space = ?1 AND key = ?2",
+            params![
+                space.as_str(),
+                key.0,
+                word(beaten.limit),
+                compared(beaten.at)
+            ],
         )
         .map_err(|error| failed(&error))?;
     writing.commit().map_err(|error| failed(&error))?;
@@ -233,7 +306,7 @@ pub(crate) fn cleared(
     Ok(())
 }
 
-/// Keeps `attempt`, which a step of `run` in `space` opens: neither handed out nor ended, ready from its `not_before`, with its text.
+/// Keeps `attempt`, which a step of `run` in `space` opens: neither handed out nor ended, ready from its `not_before`, with its wait as its first limit and its text.
 fn opened(
     writing: &Transaction<'_>,
     space: &Space,
@@ -241,11 +314,13 @@ fn opened(
     attempt: &Attempt,
 ) -> Result<(), NotRead> {
     let text = serde_json::to_string(attempt).map_err(|_| NotRead::Unavailable)?;
+    let waits = FirstLimit::waiting(attempt);
     writing
         .execute(
             "INSERT INTO runs_attempts \
-             (space, key, run, kind, version, ready_at, handed_out_at, ended, attempt) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, 0, ?7)",
+             (space, key, run, kind, version, ready_at, handed_out_at, ended, \
+             first_limit, first_limit_at, attempt) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, 0, ?7, ?8, ?9)",
             params![
                 space.as_str(),
                 attempt.key.0,
@@ -253,6 +328,8 @@ fn opened(
                 attempt.kind.0,
                 attempt.version.0,
                 compared(attempt.not_before),
+                word(waits.limit),
+                compared(waits.at),
                 text
             ],
         )

@@ -11,6 +11,8 @@ use machine::{attempt_key, finish_key, job_key, record_handed_out};
 use runs::record::{Firing, Open, Record, RecordWrite, Status, Worker};
 use runs::{Attempt, AttemptKey, Command, Ended, Instant, JobKey, RunId, TimerKey};
 
+use crate::FirstLimit;
+
 /// A write of a live run's record that is the next after the record that it was made from (record §1, §7): it names the run of both records; its number is the record's and it holds no part, or its number is the record's plus one and it holds a part, and every part that it holds was changed at that number; and a write that ends the run holds a part, since a run's end changes its own fields.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NextWrite {
@@ -270,33 +272,36 @@ fn timers(record: &Record) -> impl Iterator<Item = (&TimerKey, Instant)> {
     })
 }
 
-/// One attempt handed out (local §4), with the write of the record after it, which names the worker that it was handed out to, where it was handed out to one.
+/// One attempt handed out (local §4), with its first limit from then on and the write of the record after it, which names the worker that it was handed out to, where it was handed out to one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HandOut {
     /// The attempt's key.
     attempt: AttemptKey,
     /// The instant at which it is handed out.
     at: Instant,
+    /// The limit that it passes first from its hand-out on.
+    first_limit: FirstLimit,
     /// The record's write after it.
     record: NextWrite,
 }
 
 impl HandOut {
-    /// Returns the hand-out of the attempt `attempt` of the run whose record is `before`, at `at`, to `worker` where one is handed it, with the record after it, as the machine's `record_handed_out` makes it (record §2.3); none where that record does not change, or ends the run. The machine gives the record as it stood where the attempt cannot be handed out: it is not the newest attempt of a job that is open, it has ended, it is handed out already, or it is not yet ready (worker §4). So the attempt, the instant and the write are one hand-out, of one attempt.
+    /// Returns the hand-out of `attempt`, as the step that asked for it wrote it, of the run whose record is `before`, at `at`, to `worker` where one is handed it, with its first limit from then on, as [`FirstLimit::handed_out`] gives it, and the record after it, as the machine's `record_handed_out` makes it (record §2.3); none where that record does not change, or ends the run. The machine gives the record as it stood where the attempt cannot be handed out: it is not the newest attempt of a job that is open, it has ended, it is handed out already, or it is not yet ready (worker §4). So the attempt, the instant, the limit and the write are one hand-out, of one attempt; the worker is in the write alone.
     #[must_use]
     pub fn new(
         before: &Record,
-        attempt: AttemptKey,
+        attempt: &Attempt,
         worker: Option<&Worker>,
         at: Instant,
     ) -> Option<(Self, Record)> {
-        let after = record_handed_out(before, &attempt, worker, at);
+        let after = record_handed_out(before, &attempt.key, worker, at);
         let record = NextWrite::after(before, &after)?;
         let changes = record.record.number != record.from;
         (changes && !record.record.ends).then(|| {
             let hand_out = Self {
-                attempt,
+                attempt: attempt.key.clone(),
                 at,
+                first_limit: FirstLimit::handed_out(worker, at, attempt.timeout_seconds),
                 record,
             };
             (hand_out, after)
@@ -313,6 +318,12 @@ impl HandOut {
     #[must_use]
     pub const fn at(&self) -> Instant {
         self.at
+    }
+
+    /// Returns the limit that the attempt passes first from its hand-out on.
+    #[must_use]
+    pub const fn first_limit(&self) -> FirstLimit {
+        self.first_limit
     }
 
     /// Returns the record's write after it, which names the run.

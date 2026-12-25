@@ -4,7 +4,7 @@
 use kept_runs::NotKept;
 
 use super::{Broken, Clause};
-use crate::{NotFired, NotHandedOut, NotRead, NotSettled, NotStepped};
+use crate::{NotBeaten, NotFired, NotHandedOut, NotRead, NotSettled, NotStepped};
 
 /// A refusal of the port, or of `KeptRuns`, of which two cases say that the store did not serve the call or could not read what it holds.
 pub(super) trait Refusal: PartialEq {
@@ -57,6 +57,16 @@ impl Refusal for NotHandedOut {
             Self::Unavailable => Some(Broken::Unavailable(clause)),
             Self::Unreadable => Some(Broken::Unreadable(clause)),
             Self::Ended | Self::NotWaiting | Self::OtherRecord => None,
+        }
+    }
+}
+
+impl Refusal for NotBeaten {
+    fn broke(&self, clause: Clause) -> Option<Broken> {
+        match self {
+            Self::Unavailable => Some(Broken::Unavailable(clause)),
+            Self::Unreadable => Some(Broken::Unreadable(clause)),
+            Self::Unknown | Self::Ended => None,
         }
     }
 }
