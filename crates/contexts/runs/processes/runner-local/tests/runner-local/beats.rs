@@ -175,14 +175,15 @@ fn a_beat_with_an_earlier_instant_after_a_stop_is_still_stop() {
     });
 }
 
-/// While the store cannot read back what it holds of the limits, a `take`, a `beat` and a `settle` are answered that the runner is unavailable, however often the task reads the limits again; the server says so once, at `error`, with no value in the line, and not at `warn`; once a read of the limits answers, the calls are served.
+/// While the store cannot read back what it holds of the limits, a `take`, a `beat` and a `settle` are answered that the runner is unavailable, however often the task reads the limits again; the server says so once, at `error`, with no value in the line, and not at `warn`; once a read of the limits answers, the calls are served, and the next such fault is said again.
 ///
-/// Scenario: the store cannot read back what it holds of the limits at its first three reads; a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is stepped to its open attempt; a worker takes, beats the attempt and settles it with the refund's result as the run starts, a minute on and two minutes on; then, three minutes on, it does the same.
+/// Scenario: the store cannot read back what it holds of the limits at its first three reads; a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is stepped to its open attempt; a worker takes, beats the attempt and settles it with the refund's result as the run starts, a minute on and two minutes on; then, three minutes on, it does the same, at the fourth read, which answers; then the store cannot read back what it holds of the limits at its fifth read, and the worker takes at the instant at which the task next wakes.
 ///
 /// Expected behavior:
 /// - as the run starts, a minute on and two minutes on, the take, the beat and the settle are each answered unavailable;
 /// - three minutes on, the take is handed the attempt, the beat is answered `go_on` and the settle `accepted`;
-/// - one line is said, at `error`, that the store cannot read back what it holds of the limits, and none at `warn` that the limits are not read as unreadable.
+/// - one line is said, at `error`, that the store cannot read back what it holds of the limits, until the fifth read; then the last take is answered unavailable, and a second such line is said;
+/// - no line is said at `warn` that the limits are not read as unreadable.
 #[test]
 fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
     listen();
@@ -215,12 +216,24 @@ fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
         assert_eq!(beat(&runner, &job, attempt).await, Some(BeatVerdict::GoOn));
         let answer = runner.settle(&shop(), &body).await;
         assert_eq!(answer, Ok(SettleReply::Accepted));
+        assert_eq!(said_unreadable(), 1);
+        assert_eq!(server.store.calls(Method::Limits), 4);
+        let unreadable = Plant::Unread(NotRead::Unreadable);
+        server.store.plant(Method::Limits, 5, unreadable);
+        let wake = runner.idle().await.unwrap().unwrap();
+        server.move_to(wake);
+        let reply = runner.take(&shop(), &take(None)).await;
+        assert_eq!(reply, Err(Unavailable));
     });
-    let errors: Vec<_> = (said_with("what it holds of the limits").into_iter())
-        .filter(|(level, _)| *level == Level::Error)
-        .collect();
-    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(said_unreadable(), 2);
     let unread = "the limits of the attempts of the store are not read (Unreadable)";
     let warned = (said_with(unread).into_iter()).filter(|(level, _)| *level == Level::Warn);
     assert_eq!(warned.count(), 0);
+}
+
+/// Returns how many lines the server said at `error` that the store cannot read back what it holds of the limits.
+fn said_unreadable() -> usize {
+    (said_with("what it holds of the limits").into_iter())
+        .filter(|(level, _)| *level == Level::Error)
+        .count()
 }
