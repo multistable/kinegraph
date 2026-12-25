@@ -104,7 +104,11 @@ fn what_the_types_write_of_a_reply_is_its_own_case_closed() {
 
     for (name, reply) in written_replies {
         let closed = alone(name);
-        assert_eq!(crate::schemas::complaints(&closed, &reply), Ok(Vec::new()), "{reply}");
+        assert_eq!(
+            crate::schemas::complaints(&closed, &reply),
+            Ok(Vec::new()),
+            "{reply}"
+        );
     }
 }
 
