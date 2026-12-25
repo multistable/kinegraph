@@ -100,12 +100,9 @@ impl KeptLiveRuns for Tables {
         at_most: MaxJobs,
         leaving_out: &[RunId],
     ) -> impl Future<Output = Result<ReadyAttempts, NotRead>> + Send {
-        ready(
-            self.connection()
-                .and_then(|mut connection| {
-                    reading::ready(&mut connection, space, kinds, (now, at_most), leaving_out)
-                }),
-        )
+        ready(self.connection().and_then(|mut connection| {
+            reading::ready(&mut connection, space, kinds, (now, at_most), leaving_out)
+        }))
     }
 
     fn attempt(

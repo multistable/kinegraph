@@ -56,7 +56,10 @@ fn idle_gives_the_instant_at_which_the_task_next_wakes() {
         settle_each(&runner, &thin_retried, &handed(&runner).await).await;
         let mut asked = pin!(runner.take(&shop(), &take(Some(60))));
         let wake = runner.idle().await.unwrap();
-        assert_eq!(wake, Some(instant(AT).later_by(Duration::from_millis(1_500))));
+        assert_eq!(
+            wake,
+            Some(instant(AT).later_by(Duration::from_millis(1_500)))
+        );
         retried.move_to(wake.unwrap());
         let _ = runner.idle().await.unwrap();
         let jobs = at_once(asked.as_mut()).unwrap().unwrap().jobs;

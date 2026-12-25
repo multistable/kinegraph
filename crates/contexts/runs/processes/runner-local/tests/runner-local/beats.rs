@@ -211,7 +211,11 @@ fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
         let _ = runner.idle().await.unwrap();
         let opened = asked(&server, &run).remove(0);
         let (job, attempt) = (opened.job, opened.attempt);
-        let body = settle_of(&job, attempt, Settlement::Result(json!({"refund_id": "r-1"})));
+        let body = settle_of(
+            &job,
+            attempt,
+            Settlement::Result(json!({"refund_id": "r-1"})),
+        );
         for minutes in 0..3 {
             server.move_to(after(at, 60 * minutes));
             let reply = runner.take(&shop(), &take(None)).await;
