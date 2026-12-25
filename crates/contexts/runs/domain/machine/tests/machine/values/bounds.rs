@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A value's bound, against bounds §1 and law B1, at each point of entry that this build carries out (types §2.5): a value of 1,048,576 bytes in its canonical form, or one that nests 128 deep, passes, and one a byte larger or a level deeper does not, whatever its schema says, with the violation of the whole value.
 //!
-//! Each value here holds texts of `a` alone, keys of plain letters and no number, so its canonical form is as long as `serde_json` writes it with no space: what [`bytes`] counts.
+//! Each count here is of a value's canonical form, as [`bytes`] takes it. Most values hold texts of `a` alone and keys of plain letters, whose canonical form is as long as `serde_json` writes them; two do not, so that a count of another writing is seen: a list of `1.0`s, which `serde_json` writes longer, and a failure whose wait the engine writes otherwise than it was given.
 
 use graphs::{EngineErrorType, ErrorType};
 use kinegraph_machine::{entered, judge_start, past_the_bound};
@@ -31,9 +31,14 @@ fn nested(depth: usize) -> Value {
     (1..depth).fold(json!({}), |inner, _| json!({"a": inner}))
 }
 
-/// Returns how many bytes `value` takes in its canonical form, as the head of this file says.
+/// Returns a list that nests `depth` deep, at least 1: lists, each the one item of the one around it, the innermost empty, which nests 1 deep (bounds §7).
+fn list(depth: usize) -> Value {
+    (1..depth).fold(json!([]), |inner, _| json!([inner]))
+}
+
+/// Returns how many bytes `value` takes in its canonical form (RFC 8785).
 fn bytes(value: &Value) -> usize {
-    serde_json::to_vec(value).unwrap().len()
+    canonical::canonical(value).unwrap().len()
 }
 
 /// Returns the violation of a whole value of the kind `found` that expected `expected`.
@@ -94,15 +99,15 @@ fn settling(graph: &check::Graph, settlement: Settlement) -> State {
         .state
 }
 
-/// A value is within the bound at 1,048,576 bytes and 128 deep, at both at once, and past it a byte larger or a level deeper; one past both is described by its depth, and one past the bound is described by the bound though its schema would pass it (bounds §1, B1).
+/// A value is within the bound at 1,048,576 bytes in its canonical form and 128 deep, at both at once, and past it a byte larger or a level deeper; one past both is described by its depth, and one past the bound is described by the bound, whether its schema passes it or not (bounds §1, §7, B1).
 ///
-/// Scenario: a text whose canonical form is 1,048,576 bytes, and one of 1,048,577; an object that nests 128 deep, and one 129 deep; a list that nests 128 deep whose innermost list holds a text, 1,048,576 bytes in all, then the same with a byte more, then the same a level deeper; and the text of 1,048,577 bytes against the schema `{}`.
+/// Scenario: a text whose canonical form is 1,048,576 bytes, and one of 1,048,577; an object that nests 128 deep, and one 129 deep; lists 128 and 129 deep whose innermost is `[]`; a list that nests 128 deep whose innermost list holds a text, 1,048,576 bytes in all, then the same with a byte more, then the same a level deeper; a list of a text and ten `1.0`s, whose canonical form, which writes each `1.0` as `1`, is 1,048,576 bytes and which `serde_json` writes in 1,048,596, then the same with a letter more; and the larger text against the schema `{}`, which it passes, and against `{"type": "object"}`, which it does not, and the list 129 deep against the second.
 ///
 /// Expected behavior:
-/// - the text of 1,048,576 bytes, the object 128 deep and the list at both bounds are within the bound;
-/// - the larger text is past it, as a string larger than the bound, and the larger list as an array larger than it;
-/// - the object 129 deep is past it as an object that nests deeper, and the list at both bounds made a level deeper, which is larger too, as an array that nests deeper;
-/// - the larger text, entering under the schema `{}`, which it passes, is described by the bound.
+/// - the text of 1,048,576 bytes, the object and the list 128 deep, the list at both bounds and the list of `1.0`s at the bound are within the bound;
+/// - the larger text is past it, as a string larger than the bound, and the larger lists as arrays larger than it;
+/// - the object 129 deep is past it as an object that nests deeper, the list 129 deep as an array that nests deeper, and the list at both bounds made a level deeper, which is larger too, as an array that nests deeper;
+/// - under either schema, the larger text is described by the bound, and so is the list 129 deep under the second.
 #[test]
 fn a_value_at_the_bound_is_within_it_and_one_past_it_is_not() {
     let at_the_bound = text(1_048_574);
@@ -115,6 +120,8 @@ fn a_value_at_the_bound_is_within_it_and_one_past_it_is_not() {
     assert_eq!(past_the_bound(&larger), Some(past(LARGER, "string")));
     assert_eq!(past_the_bound(&nested(128)), None);
     assert_eq!(past_the_bound(&nested(129)), Some(past(DEEPER, "object")));
+    assert_eq!(past_the_bound(&list(128)), None);
+    assert_eq!(past_the_bound(&list(129)), Some(past(DEEPER, "array")));
     let both =
         |characters, depth| (1..depth).fold(json!([text(characters)]), |inner, _| json!([inner]));
     assert_eq!(bytes(&both(1_048_318, 128)), 1_048_576);
@@ -127,18 +134,39 @@ fn a_value_at_the_bound_is_within_it_and_one_past_it_is_not() {
         past_the_bound(&both(1_048_318, 129)),
         Some(past(DEEPER, "array"))
     );
+    let ones = |characters| {
+        let mut items = vec![text(characters)];
+        items.extend(vec![json!(1.0); 10]);
+        Value::Array(items)
+    };
+    let written = serde_json::to_vec(&ones(1_048_552)).unwrap().len();
+    assert_eq!((bytes(&ones(1_048_552)), written), (1_048_576, 1_048_596));
+    assert_eq!(past_the_bound(&ones(1_048_552)), None);
+    assert_eq!(
+        past_the_bound(&ones(1_048_553)),
+        Some(past(LARGER, "array"))
+    );
     let any = Validator::new(&json!({})).unwrap();
     assert_eq!(entered(Some(&any), &larger), Some(past(LARGER, "string")));
+    let object = Validator::new(&json!({"type": "object"})).unwrap();
+    assert_eq!(
+        entered(Some(&object), &larger),
+        Some(past(LARGER, "string"))
+    );
+    assert_eq!(
+        entered(Some(&object), &list(129)),
+        Some(past(DEEPER, "array"))
+    );
 }
 
 /// A start whose event or input is past the bound is refused at its step, with the bound's violation, though its schema would pass it (bounds §1, starts §2).
 ///
-/// Scenario: a trigger whose `event_schema` takes an object of a text `s` and an object `v`, beside an `input_schema` that takes an object, started with `{"s": …}` of 1,048,576 bytes, then of 1,048,577; with `{"v": …}` 128 deep, then 129 deep; and a trigger of the same `event_schema` whose `input_mapping` is `{"a": event.s, "b": event.s}`, started with an event of 600,008 bytes, and one whose mapping is `{"a": [event.v]}`, started with an event 128 deep.
+/// Scenario: a trigger whose `event_schema` takes an object of a text `s` and an object `v`, beside an `input_schema` that takes an object, started with `{"s": …}` of 1,048,576 bytes, then of 1,048,577; with `{"v": …}` 128 deep, then 129 deep; and triggers of the same `event_schema` whose `input_mapping` is `{"a": event.s, "bb": event.s}`, started with a text `s` of 524,280 letters, so that the input is 1,048,576 bytes; `{"a": event.s, "b": event.s}`, with 524,281 letters, so that it is 1,048,577; `{"a": event.v}`, started with an object `v` 127 deep, so that the input nests 128 deep; and `{"a": [event.v]}`, with the same, so that it nests 129.
 ///
 /// Expected behavior:
-/// - the event at the bound and the event 128 deep start;
+/// - the events at the bound start, and so do the inputs at it;
 /// - the larger event is refused at `event`, as an object larger than the bound, and the deeper one as an object that nests deeper;
-/// - each mapping's input is past the bound, its event being within it: the first is refused at `input` as an object larger than the bound, the second as one that nests deeper.
+/// - the larger input, its event within the bound, is refused at `input` as an object larger than the bound, and the deeper one as an object that nests deeper.
 #[test]
 fn a_start_whose_event_or_input_is_past_the_bound_is_refused() {
     let event_schema = json!({
@@ -182,19 +210,26 @@ fn a_start_whose_event_or_input_is_past_the_bound_is_refused() {
         judged(&direct, json!({"v": nested(128)})),
         refused(StartStep::Event, DEEPER)
     );
-    let doubled = starting(json!({
-        "event_schema": event_schema,
-        "input_mapping": {"a": {"$expr": "event.s"}, "b": {"$expr": "event.s"}}
-    }));
-    let event = json!({"s": text(600_000)});
-    assert_eq!(bytes(&event), 600_008);
-    assert_eq!(judged(&doubled, event), refused(StartStep::Input, LARGER));
-    let deepened = starting(json!({
-        "event_schema": event_schema,
-        "input_mapping": {"a": [{"$expr": "event.v"}]}
-    }));
+    let mapped =
+        |mapping: Value| starting(json!({"event_schema": event_schema, "input_mapping": mapping}));
+    let s = json!({"$expr": "event.s"});
+    let v = json!({"$expr": "event.v"});
     assert_eq!(
-        judged(&deepened, json!({"v": nested(127)})),
+        bytes(&json!({"a": text(524_280), "bb": text(524_280)})),
+        1_048_576
+    );
+    let within = mapped(json!({"a": s, "bb": s}));
+    assert!(judged(&within, json!({"s": text(524_280)})).is_ok());
+    assert_eq!(
+        judged(
+            &mapped(json!({"a": s, "b": s})),
+            json!({"s": text(524_281)})
+        ),
+        refused(StartStep::Input, LARGER)
+    );
+    assert!(judged(&mapped(json!({"a": v})), json!({"v": nested(127)})).is_ok());
+    assert_eq!(
+        judged(&mapped(json!({"a": [v]})), json!({"v": nested(127)})),
         refused(StartStep::Input, DEEPER)
     );
 }
@@ -273,13 +308,15 @@ fn a_result_past_the_bound_fails_the_attempt_with_result_violated() {
     );
 }
 
-/// A failure past the bound fails its attempt with `failure.violated`, though what its kind states of its error type would pass it (bounds §1, errors §4).
+/// A failure past the bound fails its attempt with `failure.violated`, though what its kind states of its error type would pass it, and the bound is asked before its error type; a failure is counted as the engine writes it (bounds §1, errors §1, §4).
 ///
-/// Scenario: a run of `noting` whose node writes nothing; its one attempt settles with a `shop.refused` that may not be tried again, whose `details` hold a text `t` that makes the failure 1,048,576 bytes, then 1,048,577; and with one whose `details` hold an object `v` 126 deep, then 127 deep, so that the failure nests 128 deep, then 129.
+/// Scenario: a run of `noting` whose node writes nothing; its one attempt settles with a `shop.refused` that may not be tried again, whose `details` hold a text `t` that makes the failure 1,048,576 bytes, then 1,048,577; and with one whose `details` hold an object `v` 126 deep, then 127 deep, so that the failure nests 128 deep, then 129. Then with failures read from what a worker gives, of the wait `1e300`, which the engine reads as the longest wait and writes as `18446744073709552000`, 14 bytes longer: a `shop.refused` whose text makes the failure as the engine writes it 1,048,576 bytes, which as it was given is 1,048,562, then one of a letter more; and a `shop.unknown`, which the kind does not state, of a letter more.
 ///
 /// Expected behavior:
 /// - the failure at the bound, and the one 128 deep, fail `note` with `shop.refused`, as they stand;
-/// - the larger fails it with `failure.violated`, whose `details` are the violation of an object larger than the bound, and the deeper with that of an object that nests deeper.
+/// - the larger fails it with `failure.violated`, whose `details` are the violation of an object larger than the bound, and the deeper with that of an object that nests deeper;
+/// - of the failures given with a wait, the one at the bound as the engine writes it fails `note` with `shop.refused`, and the one of a letter more with `failure.violated` and the violation of an object larger than the bound, though as it was given it is within it;
+/// - the `shop.unknown` of a letter more fails it with that violation too, not with that of its error type.
 #[test]
 fn a_failure_past_the_bound_fails_the_attempt_with_failure_violated() {
     let graph = noting(&json!({}));
@@ -295,12 +332,9 @@ fn a_failure_past_the_bound_fails_the_attempt_with_failure_violated() {
     let written = |details: Value| bytes(&serde_json::to_value(failure(details)).unwrap());
     let characters = 1_048_576 - written(json!({"t": ""}));
     assert_eq!(written(json!({"t": text(characters)})), 1_048_576);
-    let failing = |details| {
-        failed_with(
-            &settling(&graph, Settlement::Failure(failure(details))),
-            "note",
-        )
-    };
+    let failing_with =
+        |failure| failed_with(&settling(&graph, Settlement::Failure(failure)), "note");
+    let failing = |details| failing_with(failure(details));
     let refused = ErrorType("shop.refused".to_owned());
     assert_eq!(failing(json!({"t": text(characters)})).0, refused);
     assert_eq!(failing(json!({"v": nested(126)})).0, refused);
@@ -315,15 +349,37 @@ fn a_failure_past_the_bound_fails_the_attempt_with_failure_violated() {
         violated(LARGER)
     );
     assert_eq!(failing(json!({"v": nested(127)})), violated(DEEPER));
+    let given = |error_type: &str, letters: usize| {
+        json!({
+            "type": error_type,
+            "message": "It failed.",
+            "details": {"t": text(letters)},
+            "retryable": false,
+            "retry_after_seconds": 1e300
+        })
+    };
+    let read = |given: &Value| serde_json::from_value::<Failure>(given.clone()).unwrap();
+    let written = |given: &Value| bytes(&serde_json::to_value(read(given)).unwrap());
+    let letters = 1_048_576 - written(&given("shop.refused", 0));
+    let at_the_bound = given("shop.refused", letters);
+    assert_eq!(
+        (written(&at_the_bound), bytes(&at_the_bound)),
+        (1_048_576, 1_048_562)
+    );
+    assert_eq!(failing_with(read(&at_the_bound)).0, refused);
+    let larger = given("shop.refused", letters + 1);
+    assert_eq!(failing_with(read(&larger)), violated(LARGER));
+    let unstated = given("shop.unknown", letters + 1);
+    assert_eq!(failing_with(read(&unstated)), violated(LARGER));
 }
 
-/// What a transform would emit past the bound fails its firing with `emission.violated`, its value worked out of an input within the bound (bounds §1, types §2.5, errors §3.1).
+/// A transform's value past the bound fails its firing with `emission.violated`, its value worked out of an input within the bound; the object that holds the value on `main` is not counted (bounds §1, types §2.5, errors §3.1).
 ///
-/// Scenario: a start and a transform `t` after it, whose value is `{"a": input.s, "bb": input.s}`, started with a text `s` of 524,275 letters, so that what `t` emits, `{"value": …}`, is 1,048,576 bytes; whose value is `{"a": input.s, "b": input.s}`, with 524,276 letters, so that it is 1,048,577; and whose value is `[input.v]`, started with an object `v` 126 deep, then 127 deep, so that what it emits nests 128 deep, then 129.
+/// Scenario: a start and a transform `t` after it, whose value is `{"a": input.s, "bb": input.s}`, started with a text `s` of 524,280 letters, so that the value is 1,048,576 bytes; whose value is `{"a": input.s, "b": input.s}`, with 524,281 letters, so that it is 1,048,577; and whose value is `[input.v]`, then `[[input.v]]`, started with an object `v` 127 deep, so that the value nests 128 deep, then 129.
 ///
 /// Expected behavior:
-/// - `t` succeeds and emits at the bound, and 128 deep;
-/// - the larger fails `t` with `emission.violated`, whose `details` are the violation of an object larger than the bound, and the deeper with that of an object that nests deeper; it emits nothing.
+/// - `t` succeeds and emits the value at the bound, and the one 128 deep, each under `value`, which is larger and deeper than the bound;
+/// - the larger fails `t` with `emission.violated`, whose `details` are the violation of an object larger than the bound, and the deeper with that of an array that nests deeper; it emits nothing.
 #[test]
 fn a_transform_s_value_past_the_bound_fails_its_firing_with_emission_violated() {
     let read = json!({"$expr": "input.s"});
@@ -342,27 +398,69 @@ fn a_transform_s_value_past_the_bound_fails_its_firing_with_emission_violated() 
     };
     let emitted = |state: &State| state.tokens.iter().any(|token| token.node.0 == "t");
     assert_eq!(
-        bytes(&json!({"value": {"a": text(524_275), "bb": text(524_275)}})),
+        bytes(&json!({"a": text(524_280), "bb": text(524_280)})),
         1_048_576
     );
     assert!(emitted(&begun(
         json!({"a": read, "bb": read}),
-        json!({"s": text(524_275)})
+        json!({"s": text(524_280)})
     )));
-    let violated = |expected| {
+    let violated = |expected, found| {
         (
             EngineErrorType::EmissionViolated.error_type(),
-            Some(past(expected, "object").details()),
+            Some(past(expected, found).details()),
         )
     };
-    let larger = begun(json!({"a": read, "b": read}), json!({"s": text(524_276)}));
-    assert_eq!(failed_with(&larger, "t"), violated(LARGER));
+    let larger = begun(json!({"a": read, "b": read}), json!({"s": text(524_281)}));
+    assert_eq!(failed_with(&larger, "t"), violated(LARGER, "object"));
     assert!(!emitted(&larger));
-    let deep = json!([{"$expr": "input.v"}]);
-    assert!(emitted(&begun(deep.clone(), json!({"v": nested(126)}))));
-    let deeper = begun(deep, json!({"v": nested(127)}));
-    assert_eq!(failed_with(&deeper, "t"), violated(DEEPER));
+    let v = json!({"$expr": "input.v"});
+    assert!(emitted(&begun(json!([v]), json!({"v": nested(127)}))));
+    let deeper = begun(json!([[v]]), json!({"v": nested(127)}));
+    assert_eq!(failed_with(&deeper, "t"), violated(DEEPER, "array"));
     assert!(!emitted(&deeper));
+}
+
+/// What a switch emits past the bound fails its firing with `emission.violated`: that object, `{"active_ports": …}`, is whole what the engine works out, so it is held whole (bounds §1, types §2.5, errors §3.1).
+///
+/// Scenario: a start and a switch `c` after it, whose one case's guard holds and whose port's name is 1,048,555 letters, so that what `c` emits is 1,048,576 bytes, with a transform after that port; then the same with a name of 1,048,556 letters.
+///
+/// Expected behavior:
+/// - `c` succeeds and emits at the bound;
+/// - with the longer name it fails with `emission.violated`, whose `details` are the violation of an object larger than the bound, and it emits nothing.
+#[test]
+fn a_switch_s_emission_past_the_bound_fails_its_firing_with_emission_violated() {
+    let switching = |letters: usize| {
+        let port = "a".repeat(letters);
+        let case = json!({"port": port, "when": {"$expr": "true"}});
+        let written = document(
+            &json!([
+                {"id": "start", "kind": "on_start@1"},
+                {"id": "c", "kind": "switch@1", "with": {"cases": [case]}},
+                {"id": "t", "kind": "transform@1", "with": {"value": 1}}
+            ]),
+            &json!([{"from": "start", "to": "c"}, {"from": "c", "port": port, "to": "t"}]),
+            None,
+        );
+        step(&graph(&written), None, &started("start", json!({})))
+            .unwrap()
+            .state
+    };
+    let emitted = |state: &State| state.tokens.iter().any(|token| token.node.0 == "c");
+    assert_eq!(
+        bytes(&json!({"active_ports": [text(1_048_555)]})),
+        1_048_576
+    );
+    assert!(emitted(&switching(1_048_555)));
+    let larger = switching(1_048_556);
+    assert_eq!(
+        failed_with(&larger, "c"),
+        (
+            EngineErrorType::EmissionViolated.error_type(),
+            Some(past(LARGER, "object").details())
+        )
+    );
+    assert!(!emitted(&larger));
 }
 
 /// An output past the bound cannot be worked out, and the run fails with `run.no_output` at the output, its input within the bound (bounds §1, machine §5.10, errors §3.3).

@@ -137,6 +137,49 @@ fn an_effect_s_output_passes_the_schema_of_main() {
     );
 }
 
+/// An effect's `output` is held to a value's bound before the schema of `main`, as the run holds a result, and one past it is refused (scenario §6 item 4, bounds §1).
+///
+/// Scenario: under a `main` that takes any member beside a text `refund_id`, `refund`'s stand-in answers `{"refund_id": "r1", "t": …}`, whose text of 1,048,551 letters makes it 1,048,576 bytes, then one of a letter more; and `{"refund_id": "r1", "v": …}`, whose object `v` nests 127 deep, so that the output nests 128 deep, then 128 deep, so that it nests 129.
+///
+/// Expected behavior:
+/// - the output of 1,048,576 bytes, and the one 128 deep, fit;
+/// - the larger is refused with `payload_refused` at `/stand_ins/refund/output`, its violation at the whole output, expecting at most 1,048,576 bytes in its canonical form, found an object; and the deeper alike, expecting a value that nests no deeper than 128.
+#[test]
+fn an_effect_s_output_past_a_value_s_bound_is_refused() {
+    let answering = |output: Value| json!({"stand_ins": {"refund": {"output": output}}});
+    let text = |letters: usize| json!({"refund_id": "r1", "t": "a".repeat(letters)});
+    let nested = |depth: usize| {
+        let v = (1..depth).fold(json!({}), |inner, _| json!({"a": inner}));
+        json!({"refund_id": "r1", "v": v})
+    };
+    assert_eq!(
+        serde_json::to_vec(&text(1_048_551)).unwrap().len(),
+        1_048_576
+    );
+    let refused = |expected: &str| {
+        vec![Unfit::PayloadRefused {
+            at: pointer("/stand_ins/refund/output"),
+            violation: violation("", expected, Found::Object),
+        }]
+    };
+    assert_eq!(
+        unfit(&scenario(&answering(text(1_048_551)))),
+        Vec::<Unfit>::new()
+    );
+    assert_eq!(
+        unfit(&scenario(&answering(text(1_048_552)))),
+        refused("a value of at most 1048576 bytes, written in its canonical form")
+    );
+    assert_eq!(
+        unfit(&scenario(&answering(nested(127)))),
+        Vec::<Unfit>::new()
+    );
+    assert_eq!(
+        unfit(&scenario(&answering(nested(128)))),
+        refused("a value that nests no deeper than 128")
+    );
+}
+
 /// An effect's `error` names an error type that an attempt of its node can fail with, of the kinds that errors §5 says: a type of every kind's, or one that its kind states; never `connection.not_found`, since the check refuses a kind that states `connection` in this build, so no checked kind takes one; and never a type of no kind, such as one whose last column of errors §3.1 is empty (scenario §2, errors §5).
 ///
 /// Scenario: `refund`'s attempts answer, in this order: `shop.busy`, which its kind states; `shop.closed`, which it does not; `attempt.timed_out`, of every kind; `connection.not_found`, with the details that its type states; and `attempt.no_runner`, `run.stalled` and `config.violated`, with a violation, of no kind.

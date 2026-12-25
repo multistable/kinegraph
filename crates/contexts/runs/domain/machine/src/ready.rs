@@ -103,7 +103,7 @@ pub(crate) fn succeeded_on_main(firing: &Firing, payload: Value) -> (Reached, To
     (succeeded, token)
 }
 
-/// Settles the transform `transform`, of the node at `place`, whose firing is `firing`, over `sources`, what it reads, and returns its firing's end: it succeeds and emits on `main` an object whose one key, `value`, holds what its value gives, left out where it gives none; or fails, with `expression.failed`, where an expression of its value fails as it runs (kinds §2), and with `emission.violated` where what it would emit is past a value's bound (bounds §1, types §2.5). What it emits is held to the bound alone: the checked graph gives no validator of its port's schema.
+/// Settles the transform `transform`, of the node at `place`, whose firing is `firing`, over `sources`, what it reads, and returns its firing's end: it succeeds and emits on `main` an object whose one key, `value`, holds what its value gives, left out where it gives none; or fails, with `expression.failed`, where an expression of its value fails as it runs (kinds §2), and with `emission.violated` where its value is past a value's bound (bounds §1, types §2.5). Its value is held to the bound alone, since the checked graph gives a transform no validator of its port's schema, and the object that holds it on `main` is not counted.
 fn transformed(
     state: &mut State,
     place: usize,
@@ -117,12 +117,12 @@ fn transformed(
         &Value::Object(sources),
     ) {
         Ok(value) => {
-            let payload = value.map_or_else(|| json!({}), |value| json!({"value": value}));
-            if let Some(violation) = past_the_bound(&payload) {
+            if let Some(violation) = value.as_ref().and_then(past_the_bound) {
                 return Reached::Failed {
                     error: errors::emission_violated(&violation),
                 };
             }
+            let payload = value.map_or_else(|| json!({}), |value| json!({"value": value}));
             let (succeeded, token) = succeeded_on_main(firing, payload);
             state.tokens.push(token);
             succeeded
@@ -133,7 +133,7 @@ fn transformed(
     }
 }
 
-/// Settles the choice `choice`, of the node at `place`, whose firing is `firing`, over `sources`, what its guards read, and returns its firing's end (kinds §2). It succeeds with the ports that [`chosen`] gives active, and emits on each, in that order, an object whose one key, `active_ports`, lists them; where none is active it emits nothing, and every edge that leaves it is not taken. It fails, with `expression.failed` at the guard, where a guard that it reads cannot be evaluated (foundations §2.2).
+/// Settles the choice `choice`, of the node at `place`, whose firing is `firing`, over `sources`, what its guards read, and returns its firing's end (kinds §2). It succeeds with the ports that [`chosen`] gives active, and emits on each, in that order, an object whose one key, `active_ports`, lists them; where none is active it emits nothing, and every edge that leaves it is not taken. It fails, with `expression.failed` at the guard, where a guard that it reads cannot be evaluated (foundations §2.2), and with `emission.violated` where what it emits is past a value's bound: that object is whole what the engine works out, so it is held whole (bounds §1, types §2.5).
 fn chose(
     state: &mut State,
     place: usize,
@@ -144,6 +144,11 @@ fn chose(
     match chosen(choice, place, sources) {
         Ok(active) => {
             let payload = json!({"active_ports": active});
+            if let Some(violation) = past_the_bound(&payload) {
+                return Reached::Failed {
+                    error: errors::emission_violated(&violation),
+                };
+            }
             state.tokens.extend(active.iter().map(|port| Token {
                 id: TokenId::Firing,
                 node: firing.node.clone(),

@@ -88,7 +88,7 @@ pub(crate) fn result_violated(violation: &Violation) -> Error {
     }
 }
 
-/// Returns the error of a firing whose value, which the engine worked out for its port, does not pass what types §2.5 holds it to (errors §3.1): a value's bound (bounds §1), which is all that this build holds it to. Its `details` are the violation, with `at` counted from what the port would emit.
+/// Returns the error of a firing whose value, which the engine worked out for its port, does not pass what types §2.5 holds it to (errors §3.1): a value's bound (bounds §1), which is all that this build holds it to. Its `details` are the violation, with `at` counted from the value that is held: a transform's value, or a switch's whole emission.
 pub(crate) fn emission_violated(violation: &Violation) -> Error {
     Error {
         error_type: EngineErrorType::EmissionViolated.error_type(),
