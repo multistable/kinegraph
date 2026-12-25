@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The body of `deploy` as the call reads it (API §1, §3, §4; types §2.5): every body that the call's published schema refuses is `malformed` at its place, in the validator's words; a body is read within the call's own bound, past the bound of every other call; and the call needs the permission `deploy`, which access's judge holds a request to before the call reads its body.
+//! The body of `deploy` as the call reads it (API §1, §3, §4; types §2.5): every body that the call's published schema refuses is `malformed` at its place, in the validator's words, and every body that it passes reaches the deployment's stages; a body is read within the call's own bound, past the bound of every other call; and the call needs the permission `deploy`, which access's judge holds a request to before the call reads its body.
 
 use access::Role;
 use output::deploy_schema;
@@ -57,6 +57,42 @@ fn every_body_that_the_schema_refuses_is_malformed_at_its_place() {
             );
             assert_eq!(said.0, at, "{body}");
             assert_eq!(Some(said), by_the_schema(&body), "{body}");
+        }
+    });
+}
+
+/// Each body that the call's published schema passes is read, and reaches the deployment's stages, which make it or refuse it: nothing between the schema and the use case refuses it.
+///
+/// Scenario: `deploy` is sent, in `shop` where nothing was deployed, a body that states no workflow; one with an empty list of manifests; one whose document and manifest have no member; one that states `orders` by a revision's text written as no digest is; one that states it so twice; and one with every member given, a document, that revision's text and a manifest.
+///
+/// Expected behavior:
+/// - each is replied to with status 200, or with status 422, `deployment_refused`: none is `malformed` or `internal_error`.
+#[test]
+fn each_body_that_the_schema_passes_reaches_the_deployment() {
+    let stated = json!({"name": "orders", "revision": "sha256:NOT-A-DIGEST"});
+    let manifest = json!({"manifest": 1, "kind": "shop.refund", "version": "1", "shape": "effect"});
+    let passed = [
+        json!({"workflows": []}),
+        json!({"workflows": [{"document": document("orders", &json!(1))}], "manifests": []}),
+        json!({"workflows": [{"document": {}}], "manifests": [{}]}),
+        json!({"workflows": [stated]}),
+        json!({"workflows": [stated, stated]}),
+        json!({
+            "workflows": [{"document": document("refunds", &json!(1))}, stated],
+            "manifests": [manifest],
+        }),
+    ];
+
+    on_one_thread(async {
+        for body in passed {
+            assert_eq!(by_the_schema(&body), None, "{body}");
+            let reply = deployed(&tables(None), &body).await;
+
+            match reply.status {
+                200 => {}
+                422 => assert_eq!(reply.problem().0, "deployment_refused", "{body}"),
+                _ => panic!("{body}: {}", reply.json()),
+            }
         }
     });
 }
