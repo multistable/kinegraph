@@ -13,8 +13,7 @@ publish.workspace = true
 workspace = true
 
 # found says the kind of value that `malformed` found, as a violation says it;
-# nesting counts a line's nesting before it is read, so serde_json reads it with its
-# own bound on depth switched off (`unbounded_depth`); own-members makes each case of
+# nesting reads a line within its bound; own-members makes each case of
 # a check of `doctor` refuse the members of the others, in `doctor`'s schema;
 # releases gives the refusal of a deployment, which `deployment_refused` holds, and
 # rehearsals gives a scenario and what a rehearsal gives, whose schemas `generated` writes;
@@ -32,7 +31,7 @@ releases.workspace = true
 runs.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
-serde_json = { workspace = true, features = ["unbounded_depth"] }
+serde_json.workspace = true
 
 [dev-dependencies]
 # The tests validate the pages' examples, planted faults and the types' output against the generated schemas. It fetches nothing, since every feature is off.
