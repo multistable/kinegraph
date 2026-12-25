@@ -85,6 +85,7 @@ fn reads(tables: &Tables, asks: &Asks) -> Vec<Answer> {
                 &asks.kinds,
                 at(0),
                 MaxJobs::MOST,
+                &[],
             ))),
             answered(at_once(tables.attempt(&shop(), &asks.again))),
         ]);

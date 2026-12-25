@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use crate::schemas::{CALLS, is_later_case, schema_at, with};
+use crate::schemas::{CALLS, is_later_case, is_later_word, schema_at, with};
 
 /// The files of a reply, a line or an event but those of [`CALLS`], none of which holds what a client sends (API §1).
 const REPLIES: [(&str, &[&str]); 10] = [
@@ -30,14 +30,6 @@ fn later_text() -> Value {
     json!({
         "type": "string",
         "description": "A word that a later build adds to the set, which a reader takes as a name, and reads on (versions §2).",
-    })
-}
-
-/// Returns whether `schema` is the later word that a reader takes beside a set: a text's or a whole number's.
-fn is_later_word(schema: &Value) -> bool {
-    (schema.get("description").and_then(Value::as_str)).is_some_and(|said| {
-        said.starts_with("A word that a later build adds to the set")
-            || said.starts_with("A number that a later build adds to the set")
     })
 }
 

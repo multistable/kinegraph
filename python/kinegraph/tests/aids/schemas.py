@@ -75,3 +75,15 @@ def validate(value: object, schema: Mapping[str, object]) -> None:
     # The stubs ask for a class that exists in them alone; the library takes any class of its
     # interface of a validator, as its documentation says.
     jsonschema.validate(value, schema, cls=_JUDGE)  # pyright: ignore[reportArgumentType] -- the stubs' class
+
+
+def complaint(name: str, defined: str, value: JsonValue) -> str | None:
+    """Returns the judge's complaint of one definition of a schema about a value, or none.
+
+    The definition is read alone, as `definition` gives it, and judged as `validate` judges.
+    """
+    try:
+        validate(value, definition(name, defined))
+    except jsonschema.ValidationError as refused:
+        return refused.message
+    return None

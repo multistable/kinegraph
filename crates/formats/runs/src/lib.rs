@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The published language of runs: what a worker and the engine say to each other, what a client asks of runs to start a run and read its record, and what it is answered, a failure, a violation, an instant, as the engine writes one and as one is given to it ([`GivenInstant`]), a firing's phase, a run's status and its edition, and what happens to a run, what its steps ask for, its state, what a reader is shown of it in its record, and why a start is refused.
 //!
-//! The types of the worker's calls are the source of the schema by which a worker's library in another language reads and writes the three calls that `docs/spec/worker.md` states, and of the forms that errors §1 gives a failure and a violation. A violation's place is a pointer and its kind one of seven, and a secret's place is a pointer inside the configuration, never the whole of it. A schema says what each member holds and in what form; whether an attempt that a call names was handed out, and what a result must pass, is the engine's to judge. A call's body is written, and read as the call's schema takes it, as the head of `calls.rs` says; each answer is read as a worker reads it, past a member that it does not know (API §9), and a verdict that the protocol does not have is refused.
+//! The types of the worker's calls are the source of the schema by which a worker's library in another language reads and writes the three calls that `docs/spec/worker.md` states, and of the forms that errors §1 gives a failure and a violation. A violation's place is a pointer and its kind one of seven, and a secret's place is a pointer inside the configuration, never the whole of it. A schema says what each member holds and in what form; whether an attempt that a call names was handed out, and what a result must pass, is the engine's to judge. A call's body is written, and read as the call's schema takes it, as the head of `calls.rs` says; each answer is read as a worker reads it, past a member that it does not know (API §9), and with a word that it does not know as that word (versions §2); a reply whose verdict is known and that is not in that verdict's form, or whose `verdict` is no text, is refused.
 //!
 //! The bodies of `start` and `read`, [`Start`] and [`Read`], with their replies, are the source of the schemas by which a client in another language writes and reads those two calls (API §7.1). Each body is read as a server reads it, so that what the server refuses as `malformed` (API §4) is refused, and each reply is written and never read here: its type holds what this build writes, and its schema takes beside it a word that a later build adds (versions §2).
 //!
@@ -50,9 +50,9 @@ mod status;
 mod violation;
 
 pub use calls::{
-    Beat, BeatReply, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName, NotYetWritten,
-    Read, ReadReply, SecretRead, Settle, SettleReply, Settlement, Start, StartReply, StartVerdict,
-    Take, TakeReply, Unwritten, WaitSeconds, Work,
+    Beat, BeatReply, BeatReplyRead, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName,
+    NotYetWritten, Read, ReadReply, SecretRead, Settle, SettleReply, SettleReplyRead, Settlement,
+    Start, StartReply, StartVerdict, Take, TakeReply, Unwritten, WaitSeconds, Word, Work,
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
@@ -69,7 +69,7 @@ pub use pointer::Pointer;
 pub use refusal::{StartRefusal, StartStep};
 pub use state::{Firing, OpenJob, OpenTimer, Reached, State, Taken, TimerName, Token};
 pub use status::Status;
-pub use violation::Violation;
+pub use violation::{Violation, ViolationRead};
 
 /// Reads a member that is there as its value, so that null is refused where the member's type refuses it: of a client's body, as a member that is left out is never written as null (API §1), and of an error's details, which errors §1 leaves out where there are none.
 fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(

@@ -9,9 +9,9 @@ mod told;
 
 use crate::aids::given::{beat_body, ran};
 use kinegraph_sdk::{Answered, Context, Refused, Server};
-use runs::BeatReply;
+use runs::BeatReplyRead;
 
 /// Returns what the server answers to one `beat`, on a runtime of its own.
-pub(crate) fn beat(at: &Server, wait_seconds: u32) -> Result<Answered<BeatReply>, Refused> {
+pub(crate) fn beat(at: &Server, wait_seconds: u32) -> Result<Answered<BeatReplyRead>, Refused> {
     ran(at.call(Context::Runs, "beat", &beat_body(), wait_seconds))
 }
