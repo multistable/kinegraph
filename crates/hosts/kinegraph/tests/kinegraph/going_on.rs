@@ -66,8 +66,8 @@ fn tables(at: &Path) -> (runs_sqlite::Tables, releases_sqlite::Tables) {
     (runs, releases_sqlite::Tables::new(opened.connection))
 }
 
-/// Makes development's store in a folder of the test `name`'s own, with the thin workflow live in `shop` and `count` runs of it started there and not carried out, and returns the folder and the runs, in the reverse of the order in which the store lists its live runs, by their ids: the last that a server comes to first, where it goes on with them in that order.
-fn holding(name: &str, count: usize) -> (PathBuf, Vec<RunId>) {
+/// Makes development's store in a folder of the test `name`'s own, with the thin workflow live in `shop` and `count` runs of it started there and not carried out, and returns the folder, runs' tables there, through which the test reads the store with no write lock, and the runs, in the reverse of the order in which the store lists its live runs, by their ids: the last that a server comes to first, where it goes on with them in that order.
+fn holding(name: &str, count: usize) -> (PathBuf, runs_sqlite::Tables, Vec<RunId>) {
     let at = folder(&format!("going-on-{name}"));
     let (runs, releases) = tables(&at);
     let thin = (cases().into_iter())
@@ -103,7 +103,7 @@ fn holding(name: &str, count: usize) -> (PathBuf, Vec<RunId>) {
         })
         .collect();
     started.sort_unstable_by(|one, other| other.cmp(one));
-    (at, started)
+    (at, runs, started)
 }
 
 /// Weighs development's store in the folder `at`, as the module's head says: a table of [`WEIGHT`] rows, and a trigger on each write of runs' table of progress that counts over that table joined to itself. SQLite takes no `WITH` inside a trigger, so the rows are written here, once.
@@ -134,22 +134,19 @@ fn number(tables: &runs_sqlite::Tables, run: &RunId) -> u64 {
     parts.unwrap().unwrap().number.get()
 }
 
-/// Returns whether development's store in the folder `at` holds each of `runs` past its `started`.
-fn all_taken(at: &Path, runs: &[RunId]) -> bool {
-    let (tables, _releases) = tables(at);
-    runs.iter().all(|run| number(&tables, run) > 1)
+/// Returns whether `tables` hold each of `runs` past its `started`.
+fn all_taken(tables: &runs_sqlite::Tables, runs: &[RunId]) -> bool {
+    runs.iter().all(|run| number(tables, run) > 1)
 }
 
-/// Returns whether development's store in the folder `at` holds one of `runs` past its `started`.
-fn one_taken(at: &Path, runs: &[RunId]) -> bool {
-    let (tables, _releases) = tables(at);
-    runs.iter().any(|run| number(&tables, run) > 1)
+/// Returns whether `tables` hold one of `runs` past its `started`.
+fn one_taken(tables: &runs_sqlite::Tables, runs: &[RunId]) -> bool {
+    runs.iter().any(|run| number(tables, run) > 1)
 }
 
-/// Returns whether development's store in the folder `at` holds one of `runs` at its `started`, untaken, read in their order, up to the first that is.
-fn untaken(at: &Path, runs: &[RunId]) -> bool {
-    let (tables, _releases) = tables(at);
-    runs.iter().any(|run| number(&tables, run) == 1)
+/// Returns whether `tables` hold one of `runs` at its `started`, untaken, read in their order, up to the first that is.
+fn untaken(tables: &runs_sqlite::Tables, runs: &[RunId]) -> bool {
+    runs.iter().any(|run| number(tables, run) == 1)
 }
 
 /// A server that starts goes on with the runs that its store holds: it takes each one's `started`, and the step that it makes is kept.
@@ -161,10 +158,10 @@ fn untaken(at: &Path, runs: &[RunId]) -> bool {
 /// - the server ends within the tests' patience.
 #[test]
 fn a_server_that_starts_goes_on_with_the_runs_that_its_store_holds() {
-    let (at, runs) = holding("one", 1);
+    let (at, tables, runs) = holding("one", 1);
     let (mut running, _address) = Running::ready_in(&at, &DEVELOPMENT);
 
-    let stepped = within(PATIENCE, || all_taken(&at, &runs));
+    let stepped = within(PATIENCE, || all_taken(&tables, &runs));
     running.signal("INT");
 
     assert!(stepped);
@@ -182,13 +179,13 @@ fn a_server_that_starts_goes_on_with_the_runs_that_its_store_holds() {
 /// - the server ends when it is stopped.
 #[test]
 fn a_server_answers_livez_while_it_goes_on_with_many_runs() {
-    let (at, runs) = holding("livez", RUNS);
+    let (at, tables, runs) = holding("livez", RUNS);
     weigh(&at);
     let (mut running, address) = Running::ready_in(&at, &DEVELOPMENT);
-    let begun = within(PATIENCE, || one_taken(&at, &runs));
+    let begun = within(PATIENCE, || one_taken(&tables, &runs));
 
     let answer = call(address, "GET", "/livez", b"");
-    let untaken = untaken(&at, &runs);
+    let untaken = untaken(&tables, &runs);
     running.signal("INT");
 
     assert!(begun);
@@ -207,16 +204,16 @@ fn a_server_answers_livez_while_it_goes_on_with_many_runs() {
 /// - the second server ends within the tests' patience.
 #[test]
 fn a_stopped_server_loses_no_step_and_the_next_goes_on_from_the_store() {
-    let (at, runs) = holding("stopped", RUNS);
+    let (at, tables, runs) = holding("stopped", RUNS);
     weigh(&at);
     let (mut first, _address) = Running::ready_in(&at, &DEVELOPMENT);
     first.signal("INT");
     let first_ended = first.ended(PATIENCE).is_some();
-    let untaken = untaken(&at, &runs);
+    let untaken = untaken(&tables, &runs);
     unweigh(&at);
 
     let (mut second, _address) = Running::ready_in(&at, &DEVELOPMENT);
-    let stepped = within(PATIENCE, || all_taken(&at, &runs));
+    let stepped = within(PATIENCE, || all_taken(&tables, &runs));
     second.signal("INT");
 
     assert!(first_ended);
