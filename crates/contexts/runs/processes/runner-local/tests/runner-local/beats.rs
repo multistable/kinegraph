@@ -8,6 +8,7 @@ use kinegraph_runner::Unavailable;
 use log::Level;
 use runs::{BeatVerdict, Command, JobKey, Settle, SettleReply, Settlement};
 use serde_json::json;
+use sha2::{Digest as _, Sha256};
 
 use crate::driver::{handed, take};
 use crate::limits::{after, beat, made, settle_of, timed};
@@ -62,13 +63,14 @@ fn a_beat_is_answered_by_what_the_store_holds_of_its_attempt() {
     });
 }
 
-/// A `beat` that the store does not serve, or whose attempt it cannot read back, is answered that the runner is unavailable, and the worker may beat again; the second is said once at `error`, naming the space, the attempt's key and the case.
+/// A `beat` that the store does not serve, or whose attempt it cannot read back, is answered that the runner is unavailable, and the worker may beat again; the second is said at `error`, naming the space, the SHA-256 of the attempt's key in lower-case hexadecimal and the case, and no line writes the key as it is (security §4).
 ///
 /// Scenario: a run of the thin workflow with an order of more than 100 cents is stepped and its attempt handed out; the worker beats it while the store does not serve the beat, then while it cannot read back what it holds of the attempt, and then once more.
 ///
 /// Expected behavior:
 /// - the first two are answered unavailable, and the third `go_on`;
-/// - one line is said at `error`, which names the space `shop`, the attempt's key and that the store cannot read back what it holds of the attempt.
+/// - one line is said at `error` that holds the SHA-256 of the attempt's key, which names the space `shop` and that the store cannot read back what it holds of the attempt;
+/// - no line holds the attempt's key as it is.
 #[test]
 fn a_beat_that_the_store_does_not_serve_is_unavailable() {
     listen();
@@ -92,7 +94,10 @@ fn a_beat_that_the_store_does_not_serve_is_unavailable() {
         job
     });
     let key = machine::attempt_key(&job.key, job.attempt);
-    let said: Vec<String> = (said_with(&key.0).into_iter())
+    let hashed: String = (Sha256::digest(key.0.as_bytes()).iter())
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let said: Vec<String> = (said_with(&hashed).into_iter())
         .filter(|(level, _)| *level == Level::Error)
         .map(|(_, line)| line)
         .collect();
@@ -103,6 +108,7 @@ fn a_beat_that_the_store_does_not_serve_is_unavailable() {
         "{}",
         said[0]
     );
+    assert_eq!(said_with(&key.0), Vec::new());
 }
 
 /// While the limits that came are not read, a `beat`, a `settle` and a `take` are answered that the runner is unavailable, as the port's own answer would be `stop`; the task reads the limits again at most a minute later, and then the attempt has failed.

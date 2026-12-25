@@ -1031,6 +1031,7 @@ dependencies = [
  "log",
  "lru",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

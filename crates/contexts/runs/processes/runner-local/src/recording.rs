@@ -14,10 +14,12 @@ use runs::{
     Settlement, Violation,
 };
 use serde_json::Value;
+use sha2::{Digest as _, Sha256};
 use tokio::task::yield_now;
 
 use crate::TRIED_AGAIN;
 use crate::handle::{Beating, Settling};
+use crate::jobs::hex;
 use crate::refused::{Befell, Case, unchecked};
 use crate::stepping::Known;
 use crate::task::{RunOf, Task, earliest};
@@ -115,7 +117,7 @@ where
         }
     }
 
-    /// Answers a worker's `beat`, as [`LocalRunner::beat`](crate::LocalRunner::beat) says, at `now`: the store writes the beat, and the limits that came by `now` are settled already. A beat whose attempt the store cannot read back is said once at `error`, naming the space, the attempt's key and the case, and sets no run aside, since the store names none.
+    /// Answers a worker's `beat`, as [`LocalRunner::beat`](crate::LocalRunner::beat) says, at `now`: the store writes the beat, and the limits that came by `now` are settled already. A beat whose attempt the store cannot read back is said at `error` at each such beat, naming the space, the SHA-256 of the attempt's key and the case, and sets no run aside, since the store names none.
     pub(crate) async fn beat(&mut self, beating: Beating, now: Instant) {
         let Beating { space, body, reply } = beating;
         let answer = if self.limits_owed {
@@ -136,7 +138,7 @@ where
                 Err(NotBeaten::Unreadable) => {
                     log::error!(
                         "a beat of the attempt {} of the space {} is not written: the store cannot read back what it holds of the attempt",
-                        key.0,
+                        hashed(&key),
                         space.as_str()
                     );
                     Err(Unavailable)
@@ -212,4 +214,9 @@ pub(crate) fn number_at(number: NonZeroU64, at: Instant, occurrence: Occurrence)
 fn violation_of(made: &Made) -> Option<Violation> {
     let details = made.failure().error.details.clone()?;
     serde_json::from_value(Value::Object(details)).ok()
+}
+
+/// Returns how a line names the attempt `key`: by the SHA-256 of its text, in lower-case hexadecimal, and never as it is, since it holds its job's key, which may hold an id from outside the run (security §4).
+fn hashed(key: &AttemptKey) -> String {
+    hex(&Sha256::digest(key.0.as_bytes()))
 }

@@ -214,7 +214,7 @@ fn trace() -> Option<String> {
 }
 
 /// Returns `bytes` in lower-case hexadecimal, two digits for each.
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     (bytes.iter())
         .flat_map(|byte| [byte >> 4, byte & 0x0f])
         .filter_map(|digit| char::from_digit(u32::from(digit), 16))
