@@ -14,7 +14,7 @@
 
 ## Map
 
-- `runtime`: the tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines of what the tree answers itself (`describe`, the listing and the version) and of a leaf that ran (its result and a refusal of its own), and the `ready` event of a leaf that stays, the cut of a text that the caller gave, and the writer of a line with its exit class and of an event (command line §1, §2, §5, §7, §10). The host reads its words, and prints its lines and events, through it.
+- `runtime`: the tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines of what the tree answers itself (`describe`, the listing and the version) and of a leaf that ran (its result and a refusal of its own), the names of the six kinds that `describe` answers, the words read from the pages that the host hands it, and the `ready` event of a leaf that stays, the cut of a text that the caller gave, and the writer of a line with its exit class and of an event (command line §1, §2, §5, §7, §10). The host reads its words, and prints its lines and events, through it.
 - `settings`: a server's settings, read once as it starts (settings §1 to §4): the table of the settings read, the file walked strictly, the listed credentials, the store and its rules, and the rules that rest on more than one setting; and what a start does not take, handed to the program as its refusal (command line §5).
 - `store`: a server's store, as its settings name it: reached and its version read; for `migrate`, made where it is missing and moved forward by the moves that a host hands it; as a server starts, served by versions §3's table; or refused with the reason that the command line gives (command line §5).
 

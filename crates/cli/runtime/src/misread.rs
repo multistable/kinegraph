@@ -5,7 +5,7 @@
 //!
 //! A refusal's next actions are made from the tree alone: a leaf's path and first example, a first word, and the program's description, never a word as the caller wrote it (command line §10). A text that the caller gave is carried in the details no longer than its first 128 characters.
 //!
-//! `describe`'s refusal of a name that is no leaf's path holds the name in its `args`, since the leaf read its arguments. It opens with the listing of the name's words where they spell the first words of paths, and otherwise with the path nearest to the name, each word on either side with none in its place counting its length, of paths as near the first byte by byte; then come `kinegraph describe describe`, of the leaf that refused, and `kinegraph describe` (command line §5).
+//! `describe`'s refusal of a name that is a name of none of the six kinds of command line §7 holds the name in its `args`, since the leaf read its arguments. It opens with the listing of the name's words where they spell the first words of paths, and otherwise with the name nearest to it, of the six kinds, each word on either side with none in its place counting its length, of names as near the first by its kind, in the order of §7's table, and within a kind byte by byte; then come `kinegraph describe describe`, of the leaf that refused, and `kinegraph describe` (command line §5).
 //!
 //! A refusal's list holds each command once, where it first stands, since `refused` puts it together through `once`.
 
@@ -17,13 +17,13 @@ use output::{
 };
 use serde_json::{Map, Value};
 
-use crate::Tree;
 use crate::actions::{describe_leaf, describe_program, list, once};
 use crate::cut::{carried, cut};
 use crate::described::{DESCRIBE, named};
-use crate::nearest::{Candidate, closest, nearest, nearest_path};
+use crate::nearest::{Candidate, Nearest, closest, nearest, nearest_name};
 use crate::parameters::options;
 use crate::words::{HELP, HUMAN, VERBOSE, split};
+use crate::{Names, Tree};
 
 /// Why the words are refused, with what the line of the refusal says beside it.
 #[derive(Clone, Debug, PartialEq)]
@@ -90,16 +90,25 @@ fn refused(command: String, refusal: ProgramRefusal, first: Vec<NextAction>) -> 
     }
 }
 
-/// Returns `describe`'s `unknown_leaf` of `name`, which is no leaf's path, its `args` holding the name.
-pub(crate) fn unknown_name(tree: &Tree, name: &str) -> Misread {
+/// Returns the next action that describes `name`, the leaf or the name of another kind nearest to what was asked, as `kind` says.
+fn describe_nearest(name: &str, kind: Nearest) -> NextAction {
+    let what = match kind {
+        Nearest::Leaf => "leaf",
+        Nearest::Name => "name",
+    };
+    NextAction {
+        command: format!("{PROGRAM} {DESCRIBE} {name}"),
+        description: format!("Describe `{name}`, the {what} nearest to what was asked."),
+    }
+}
+
+/// Returns `describe`'s `unknown_leaf` of `name`, which is a name of none of the six kinds of `names`, its `args` holding the name.
+pub(crate) fn unknown_name(names: &Names<'_>, name: &str) -> Misread {
     let given: Vec<&str> = name.split(' ').collect();
-    let first = if let Some(words) = tree.opening(&given) {
+    let first = if let Some(words) = names.tree().opening(&given) {
         Some(list(words))
     } else {
-        nearest_path(tree, &given).map(|path| NextAction {
-            command: format!("{PROGRAM} {DESCRIBE} {path}"),
-            description: format!("Describe `{path}`, the leaf nearest to what was asked."),
-        })
+        nearest_name(names, &given).map(|(nearest, kind)| describe_nearest(nearest, kind))
     };
     let refusal = ProgramRefusal::UnknownLeaf(UnknownLeaf { words: cut(name) });
     let first = first.into_iter().chain([describe_leaf(DESCRIBE)]).collect();
@@ -113,10 +122,7 @@ pub(crate) fn unknown_name(tree: &Tree, name: &str) -> Misread {
 pub(crate) fn unknown_leaf(tree: &Tree, command: String, given: &[&str]) -> Misread {
     let words = cut(&given.join(" "));
     let nearest = nearest(tree, given).map(|candidate| match candidate {
-        Candidate::Path(path) => NextAction {
-            command: format!("{PROGRAM} describe {path}"),
-            description: format!("Describe `{path}`, the leaf nearest to what was asked."),
-        },
+        Candidate::Path(path) => describe_nearest(path, Nearest::Leaf),
         Candidate::FirstWord(word) => NextAction {
             command: format!("{PROGRAM} {word}"),
             description: format!(

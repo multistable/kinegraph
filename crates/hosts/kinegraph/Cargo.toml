@@ -18,9 +18,11 @@ workspace = true
 # by the one move that `releases-sqlite` gives. `http-body-util` gives the body
 # of an answer that is bytes and no text, as a file of the web page may be. Of
 # tokio, beside the workspace's `net`, `rt` and `time`, for what it runs on:
-# `signal`, for what stops the server.
+# `signal`, for what stops the server. `graphs` lists the rules that a finding
+# names, whose names `describe` answers.
 [dependencies]
 cli-runtime.workspace = true
+graphs.workspace = true
 http-body-util = { version = "0.1.5", default-features = false }
 hyper = { version = "1.12.0", default-features = false, features = ["http1", "server"] }
 listen.workspace = true

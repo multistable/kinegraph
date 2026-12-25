@@ -3,6 +3,8 @@
 
 use output::{NextAction, PROGRAM};
 
+use crate::described::DESCRIBE;
+
 /// Returns `actions`, a line's next actions in their order, with each command once, where it first stands.
 pub(crate) fn once(actions: impl IntoIterator<Item = NextAction>) -> Vec<NextAction> {
     let mut kept: Vec<NextAction> = Vec::new();
@@ -17,7 +19,7 @@ pub(crate) fn once(actions: impl IntoIterator<Item = NextAction>) -> Vec<NextAct
 /// Returns the next action that describes the program, which lists every leaf.
 pub(crate) fn describe_program() -> NextAction {
     NextAction {
-        command: format!("{PROGRAM} describe"),
+        command: format!("{PROGRAM} {DESCRIBE}"),
         description: "Describe the program: its version, and every leaf of its tree.".to_owned(),
     }
 }
@@ -25,7 +27,7 @@ pub(crate) fn describe_program() -> NextAction {
 /// Returns the next action that describes the leaf of `path`.
 pub(crate) fn describe_leaf(path: &str) -> NextAction {
     NextAction {
-        command: format!("{PROGRAM} describe {path}"),
+        command: format!("{PROGRAM} {DESCRIBE} {path}"),
         description: format!("Describe `{path}`: its arguments, its options and its examples."),
     }
 }

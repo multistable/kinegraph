@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program `kinegraph`.
 //!
-//! It reads its words against its tree ([`leaves`]), as command line §5 says, and answers each invocation with a line on standard output (command line §1, §2): a refusal of the words, the listing where it is given no word but `--human` or `--verbose`, its version for `--version`, and what `describe` answers, the program's description or the description of the leaf whose path it is given, which `<path> --help` and `--help` are answered with too. Each exits with the line's class (command line §4). Its leaves are three today. `kinegraph serve` reads the server's settings, takes the store that they name as a server serves it as it starts, making and moving it in development where it is older or not there (versions §3), and serves the same over HTTP, with the web page that shows it, the reasons for which a request is refused, and `whoami`, which reads the spaces in which something was deployed from the store, until a signal stops it. It writes its events: `ready`, with where it listens, a `heartbeat` after each 15 seconds in which nothing else was written, and `end`, once a signal stops it, and exits 0. What it serves never waits on its standard output: a `heartbeat` that cannot be written at once is not written, `end` is written where it can be at once, and once the system refuses a write, it says so once on standard error and writes no event more. A store that it does not serve, or an address on which another program listens, which the system does not permit, or which no interface of this machine has, is the line of its refusal, before it listens; any other failure to listen or to run is said on one line on standard error, and exits 1, since no reason names it. `kinegraph migrate` reads the same settings, and moves the store that they name forward by the program's moves, making it where it is missing; its result is the version that it left and the version that it found, none where it made the store, or the line of the store's refusal, which exits 4 where the store is refused and 7 where it does not answer (versions §3, command line §4 and §5). Settings that the two do not take are the line of their refusal too: `settings_refused`, with the count of the settings that do not pass and as many of them as fit, which exits 6, or the file's, which exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML. A refusal of a leaf's own is followed by the leaf's description, then by the program's. `kinegraph describe` is answered from the tree. A fault of the program's own, where a line is not made, is said on standard error, and exits 1.
+//! It reads its words against its tree ([`leaves`]), as command line §5 says, and answers each invocation with a line on standard output (command line §1, §2): a refusal of the words, the listing where it is given no word but `--human` or `--verbose`, its version for `--version`, and what `describe` answers, the program's description, or what a name of the six kinds of command line §7 means: a leaf's description with the senses of its words, or a name's senses, read from the pages of the specification that the program holds ([`names`]); `<path> --help` and `--help` are answered as `describe` is. Each exits with the line's class (command line §4). Its leaves are three today. `kinegraph serve` reads the server's settings, takes the store that they name as a server serves it as it starts, making and moving it in development where it is older or not there (versions §3), and serves the same over HTTP, with the web page that shows it, the reasons for which a request is refused, and `whoami`, which reads the spaces in which something was deployed from the store, until a signal stops it. It writes its events: `ready`, with where it listens, a `heartbeat` after each 15 seconds in which nothing else was written, and `end`, once a signal stops it, and exits 0. What it serves never waits on its standard output: a `heartbeat` that cannot be written at once is not written, `end` is written once the events before it are, and the program waits for it no longer than one second, and once the system refuses a write, it says so once on standard error and writes no event more. A store that it does not serve, or an address on which another program listens, which the system does not permit, or which no interface of this machine has, is the line of its refusal, before it listens; any other failure to listen or to run is said on one line on standard error, and exits 1, since no reason names it. `kinegraph migrate` reads the same settings, and moves the store that they name forward by the program's moves, making it where it is missing; its result is the version that it left and the version that it found, none where it made the store, or the line of the store's refusal, which exits 4 where the store is refused and 7 where it does not answer (versions §3, command line §4 and §5). Settings that the two do not take are the line of their refusal too: `settings_refused`, with the count of the settings that do not pass and as many of them as fit, which exits 6, or the file's, which exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML. A refusal of a leaf's own is followed by the leaf's description, then by the program's. `kinegraph describe` is answered from the tree and the names of the six kinds. A fault of the program's own, where a line is not made, is said on standard error, and exits 1.
 
 mod describe;
 mod events;
 mod leaves;
 mod migrate;
+mod names;
 mod route;
 mod serve;
 #[cfg(test)]
@@ -82,7 +83,9 @@ fn run(
     let options = || {
         (leaves::options())
             .filter_map(|option| {
-                let value = args.get(&leaves::member(option)).and_then(Value::as_str);
+                let value = args
+                    .get(&cli_runtime::member_of(option))
+                    .and_then(Value::as_str);
                 value.map(|value| (option, value.to_owned()))
             })
             .collect::<Vec<_>>()
@@ -108,7 +111,8 @@ fn described(
     stdout: &mut impl Write,
     stderr: &mut impl Write,
 ) -> std::io::Result<ExitCode> {
-    match cli_runtime::describe(tree, describe::program(), name) {
+    let names = names::names(tree, &names::PAGES);
+    match cli_runtime::describe(&names, describe::program(), name) {
         Ok(found) => printed(
             cli_runtime::description_line(tree, name, &found),
             stdout,

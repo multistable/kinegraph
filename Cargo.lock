@@ -609,6 +609,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
  "kinegraph-cli-runtime",
+ "kinegraph-graphs",
  "kinegraph-kept-deployments",
  "kinegraph-listen",
  "kinegraph-output",
@@ -669,6 +670,7 @@ dependencies = [
 name = "kinegraph-cli-runtime"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-graphs",
  "kinegraph-output",
  "serde_json",
 ]
