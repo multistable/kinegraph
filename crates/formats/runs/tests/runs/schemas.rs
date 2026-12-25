@@ -132,7 +132,7 @@ fn the_details_of_what_was_not_found_have_the_schema_that_their_type_states() {
 ///
 /// Expected behavior:
 /// - `secret.not_found` gives `SecretNotFound`'s schema, and `connection.not_found` `ConnectionNotFound`'s;
-/// - `config.violated`, `result.violated` and `failure.violated` give `Violation`'s;
+/// - `given.violated`, `result.violated` and `failure.violated` give `Violation`'s;
 /// - every other type gives none: the six other errors of an attempt, which state no details, and each type of §3.1 whose last column is empty, or of §3.2 to §3.4, though the page may state details for it.
 #[test]
 fn each_error_of_an_attempt_gives_the_details_stated_for_its_type() {
@@ -142,7 +142,7 @@ fn each_error_of_an_attempt_gives_the_details_stated_for_its_type() {
         let expected = match engine_type.to_string().as_str() {
             "secret.not_found" => Some(SecretNotFound::schema()),
             "connection.not_found" => Some(ConnectionNotFound::schema()),
-            "config.violated" | "result.violated" | "failure.violated" => Some(Violation::schema()),
+            "given.violated" | "result.violated" | "failure.violated" => Some(Violation::schema()),
             _ => None,
         };
         assert_eq!(

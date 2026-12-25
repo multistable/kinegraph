@@ -9,7 +9,7 @@
 //! - where serde reads a value out of what it first took whole, as for a flattened struct and an internally tagged, adjacently tagged or untagged enum, a violation stands at the place that the reader reached and says that what it names was expected inside it, where Python's names the place inside, since serde gives none there;
 //! - an attempt installs no panic hook, nor any other state of the whole process, so a panic's message is written where the program's own hook writes it, by default on standard error with whatever the kind's code put there, where Python writes nothing of a crashed attempt;
 //! - a number that is not finite, which a handler gives, is written as null, as `serde_json` writes one, where Python's attempt crashes;
-//! - the message of `config.violated`, a crash's message, and a violation's `expected` where it keeps serde's words, as the head of `read/said.rs` says, or pydantic's, as the head of `python/kinegraph/src/kinegraph/manifested.py` says, are each language's own words, since nothing decides by any of them; where a library keeps none, both write one text.
+//! - the message of `given.violated`, a crash's message, and a violation's `expected` where it keeps serde's words, as the head of `read/said.rs` says, or pydantic's, as the head of `python/kinegraph/src/kinegraph/manifested.py` says, are each language's own words, since nothing decides by any of them; where a library keeps none, both write one text.
 
 use std::collections::BTreeMap;
 use std::future::Future;

@@ -192,11 +192,11 @@ A value *passes* a schema when every keyword of the schema is true of it, the re
 | The value that a person gives a question ([machine](machine.md) §5.6) | the question's `answer_schema` | The answer is refused with the violation, and the question stays open |
 | The state that a process keeps between its turns | the schema that its kind declares for it | The turn fails as an attempt, with `result.violated` |
 
-A value that does not pass a schema, a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11), or a configuration that its kind's own type refuses in a worker ([worker](worker.md) §2), is described by one *violation*, the same at every point of entry: a pointer to the position in the value, what the schema, the bound, the rule or the type expected there, and the kind of value that was found ([errors](errors.md) §1). A violation never carries the value itself, and what carries the violation says the point of entry.
+A value that does not pass a schema, a bound ([bounds](bounds.md) §1) or a rule of what a process may ask for ([machine](machine.md) §5.11), or what a kind's own types refuse of what the work is given ([worker](worker.md) §2), is described by one *violation*, the same at every point of entry: a pointer to the position in the value, what the schema, the bound, the rule or the type expected there, and the kind of value that was found ([errors](errors.md) §1). A violation never carries the value itself, and what carries the violation says the point of entry.
 
 Every schema that a document or a manifest can state belongs to one row of this table, and so does the one schema that a turn gives, a question's `answer_schema`. There is no field for a schema that nothing enforces.
 
-A worker is not among these points. The engine validates a configuration, a node's or that of a job that a process asked for, before its secrets are in, with each position that reads one counted as text (document §4). Where the work runs, the library puts the values in and reads the configuration into the type that the kind's code takes, and refuses what the type refuses, by no schema and with no validator ([worker](worker.md) §2). So what a kind's schema states of a secret's text is enforced at none of these points: the kind's type holds it, where its author has the type do so ([manifest](manifest.md) §5). What the type refuses fails the attempt with `config.violated`, and is described by a violation ([errors](errors.md) §1).
+A worker is not among these points. The engine validates a configuration, a node's or that of a job that a process asked for, before its secrets are in, with each position that reads one counted as text (document §4). Where the work runs, the library puts the values in and reads the configuration into the type that the kind's code takes, and refuses what the type refuses, by no schema and with no validator ([worker](worker.md) §2). So what a kind's schema states of a secret's text is enforced at none of these points: the kind's type holds it, where its author has the type do so ([manifest](manifest.md) §5). What the type refuses fails the attempt with `given.violated`, and is described by a violation ([errors](errors.md) §1).
 
 ### 2.6 Values
 
@@ -274,7 +274,7 @@ These add to the words of the foundations. The page that owns a word says more a
 | **validate** | to try a value against a schema, in a run. Before a run, the check is of a document |
 | **pass** | a value passes a schema when every keyword of the schema is true of it |
 | **point of entry** | one of the points of §2.5, where a value is validated |
-| **violation** | the one description of a value that does not pass a schema, a bound or a rule of what a process may ask for, or of a configuration that its kind's type refuses in a worker (§2.5) |
+| **violation** | the one description of a value that does not pass a schema, a bound or a rule of what a process may ask for, or of what a kind's types refuse of what the work is given (§2.5) |
 | **interface** | what a workflow takes and gives, worked out from its checked graph |
 | **kind** | a named sort of node, with a version |
 | **manifest** | what a kind states of itself: its configuration and its ports, as schemas |

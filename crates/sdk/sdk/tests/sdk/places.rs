@@ -90,10 +90,11 @@ fn violated(config: &Value) -> (Value, Value) {
 /// Scenario: a parcel, whose size is flattened into it, whose packing is internally tagged and whose outline is externally tagged, is given a long text as its size's width; then as its packing's width; then the outline `Boxed`, a variant of fields, written as a text; then a packing whose lid lacks its one field.
 ///
 /// Expected behavior:
-/// - the width of the flattened size stands at the parcel's place, the whole configuration, which is an object, and was expected as `u32` at a place inside it;
+/// - each place is counted from `given`, under `config`;
+/// - the width of the flattened size stands at the parcel's place, the whole configuration, `/config`, which is an object, and was expected as `u32` at a place inside it;
 /// - the width of the packing stands at the packing's place, an object, and was expected as `u32` at a place inside it;
 /// - the outline stands at its own place, a text, where a struct variant was expected, and not at a place of the variant's, which the configuration does not have;
-/// - the field that the lid lacks is named as a field of the packing, `/packing/shut`, not `/packing/lid/shut`: the limit that the head of `read.rs` states, since the packing is read out of what serde first took whole;
+/// - the field that the lid lacks is named as a field of the packing, `/config/packing/shut`, not `/config/packing/lid/shut`: the limit that the head of `read.rs` states, since the packing is read out of what serde first took whole;
 /// - no text of a failure holds the text that was given.
 #[test]
 fn a_violation_says_what_is_true_of_the_place_that_the_reader_reached() {
@@ -110,15 +111,15 @@ fn a_violation_says_what_is_true_of_the_place_that_the_reader_reached() {
     assert_eq!(
         [&flattened.0, &tagged.0, &written.0],
         [
-            &json!({"at": "", "expected": "u32, at a place inside this one", "found": "object"}),
-            &json!({"at": "/packing", "expected": "u32, at a place inside this one", "found": "object"}),
-            &json!({"at": "/outline", "expected": "struct variant", "found": "string"}),
+            &json!({"at": "/config", "expected": "u32, at a place inside this one", "found": "object"}),
+            &json!({"at": "/config/packing", "expected": "u32, at a place inside this one", "found": "object"}),
+            &json!({"at": "/config/outline", "expected": "struct variant", "found": "string"}),
         ]
     );
     // The limit: the lid's field is named at the place that the reader reached.
     assert_eq!(
         limit.0,
-        json!({"at": "/packing/shut", "expected": "a value, which the field requires", "found": "missing"})
+        json!({"at": "/config/packing/shut", "expected": "a value, which the field requires", "found": "missing"})
     );
     for (_, failure) in [flattened, tagged, written] {
         assert!(!texts(&failure).iter().any(|said| said.contains(long)));
@@ -243,7 +244,7 @@ fn a_map_keyed_by_a_number_a_boolean_or_a_newtype_is_read() {
 /// Scenario: counts by a number are given under one key at a time, of `1`, `-1`, `-0`, `1e2`, `1.0`, `+1`, `01`, `1.`, `.5`, `inf`, `NaN`, ` 1` and `1 `, to a kind that gives back what it is given.
 ///
 /// Expected behavior:
-/// - `1` is read as the number 1, and every other key is refused with `config.violated`;
+/// - `1` is read as the number 1, and every other key is refused with `given.violated`;
 /// - `serde_json` reads each so too.
 #[test]
 fn a_key_read_as_a_number_is_held_to_the_grammar_of_a_number() {

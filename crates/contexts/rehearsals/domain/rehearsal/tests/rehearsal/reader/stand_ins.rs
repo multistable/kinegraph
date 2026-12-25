@@ -137,12 +137,12 @@ fn an_effect_s_output_passes_the_schema_of_main() {
     );
 }
 
-/// An effect's `error` names an error type that an attempt of its node can fail with, of the kinds that errors §5 says: a type of every kind's, or one that its kind states; never `connection.not_found`, since the check refuses a kind that states `connection` in this build, so no checked kind takes one; and never a type of no kind (scenario §2, errors §5).
+/// An effect's `error` names an error type that an attempt of its node can fail with, of the kinds that errors §5 says: a type of every kind's, or one that its kind states; never `connection.not_found`, since the check refuses a kind that states `connection` in this build, so no checked kind takes one; and never a type of no kind, such as one whose last column of errors §3.1 is empty (scenario §2, errors §5).
 ///
-/// Scenario: `refund`'s attempts answer, in this order: `shop.busy`, which its kind states; `shop.closed`, which it does not; `attempt.timed_out`, of every kind; `connection.not_found`, with the details that its type states; and `attempt.no_runner` and `run.stalled`, of no kind.
+/// Scenario: `refund`'s attempts answer, in this order: `shop.busy`, which its kind states; `shop.closed`, which it does not; `attempt.timed_out`, of every kind; `connection.not_found`, with the details that its type states; and `attempt.no_runner`, `run.stalled` and `config.violated`, with a violation, of no kind.
 ///
 /// Expected behavior:
-/// - it is refused, with no violation, at the `error` of `shop.closed`, `connection.not_found`, `attempt.no_runner` and `run.stalled`, under `/stand_ins/refund/attempts`, in the answers' order;
+/// - it is refused, with no violation, at the `error` of `shop.closed`, `connection.not_found`, `attempt.no_runner`, `run.stalled` and `config.violated`, under `/stand_ins/refund/attempts`, in the answers' order;
 /// - `shop.busy` and `attempt.timed_out` pass.
 #[test]
 fn an_effect_s_error_is_of_a_type_that_its_attempt_can_fail_with() {
@@ -153,11 +153,15 @@ fn an_effect_s_error_is_of_a_type_that_its_attempt_can_fail_with() {
         failure("connection.not_found", Some(json!({"name": "desk"}))),
         failure("attempt.no_runner", None),
         failure("run.stalled", None),
+        failure(
+            "config.violated",
+            Some(json!({"at": "/order_id", "expected": "text", "found": "number"})),
+        ),
     ];
     let attempts = json!({"stand_ins": {"refund": {"attempts": answers}}});
     assert_eq!(
         unfit(&scenario(&attempts)),
-        [1, 3, 4, 5].map(|index| Unfit::ErrorRefused {
+        [1, 3, 4, 5, 6].map(|index| Unfit::ErrorRefused {
             at: pointer(&format!("/stand_ins/refund/attempts/{index}/error")),
             violation: None,
         })
@@ -166,7 +170,7 @@ fn an_effect_s_error_is_of_a_type_that_its_attempt_can_fail_with() {
 
 /// An effect's `error`, of a type that its attempt can fail with, is refused with the violation of its details that the machine gives for a run's failure, `details_violated`, and with none where the machine finds none: the reader states no details of its own (errors §1, §4). An `error` of a type that a failure that the engine made may name is judged so too, and before what its row says of another attempt, so details that do not pass are refused and never reach what builds such a failure.
 ///
-/// Scenario: `refund`'s attempts answer, in this order: `shop.refused` with no details, though its kind states them; `shop.busy` with details, though it states none; `shop.refused` whose `reason` is 5; `shop.refused` with a text `reason`; `config.violated` with no details, though errors §3.1 states them for its type; `config.violated` with a violation; `result.violated` with no details, though errors §3.1 states a violation; `attempt.lost` and `attempt.no_worker` each with details, though their rows state none; `attempt.timed_out` with details, saying too that no other attempt could help, which its row does not let it say; and `failure.violated` with details that are no violation, whose `expected` is a number.
+/// Scenario: `refund`'s attempts answer, in this order: `shop.refused` with no details, though its kind states them; `shop.busy` with details, though it states none; `shop.refused` whose `reason` is 5; `shop.refused` with a text `reason`; `given.violated` with no details, though errors §3.1 states them for its type; `given.violated` with a violation; `result.violated` with no details, though errors §3.1 states a violation; `attempt.lost` and `attempt.no_worker` each with details, though their rows state none; `attempt.timed_out` with details, saying too that no other attempt could help, which its row does not let it say; and `failure.violated` with details that are no violation, whose `expected` is a number.
 ///
 /// Expected behavior:
 /// - the machine finds a violation of the details of each answer but the fourth and the sixth;
@@ -179,9 +183,9 @@ fn an_effect_s_error_is_refused_with_the_machine_s_violation_of_its_details() {
         failure("shop.busy", Some(json!({"why": "closed"}))),
         failure("shop.refused", reason(json!(5))),
         failure("shop.refused", reason(json!("late"))),
-        failure("config.violated", None),
+        failure("given.violated", None),
         failure(
-            "config.violated",
+            "given.violated",
             Some(json!({"at": "/order_id", "expected": "text", "found": "number"})),
         ),
         failure("result.violated", None),
