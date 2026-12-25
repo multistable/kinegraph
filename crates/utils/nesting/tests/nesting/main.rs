@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How deep bytes nest: the bracket or the brace that opens the first level past the bound, levels closed by either, what stands inside a text in double quotes, and bytes nested far past any bound.
+//! How deep bytes nest: the bracket or the brace that opens the first level past the bound, levels closed by either, what stands inside a text in double quotes, and bytes nested far past any bound; and how a JSON text is read within the bound (`read.rs`).
+
+mod read;
 
 use kinegraph_nesting::past;
 

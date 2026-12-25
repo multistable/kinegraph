@@ -263,11 +263,17 @@ class Serving:
                 rest_until = loop.time() + (refused.wait or 0)
                 continue
             refusals = 0
-            for job in taken.jobs:
-                self._start(job.root)
+            # Every deadline of the reply is read before any job of it starts (the laws of
+            # `kinegraph.worker`).
+            deadlines = [_deadline(job.root) for job in taken.jobs]
+            for job, deadline in zip(taken.jobs, deadlines, strict=True):
+                self._start(job.root, deadline)
 
-    def _start(self, job: EffectJob) -> None:
-        """Starts an attempt at a job, or says that its kind is not carried, and settles nothing."""
+    def _start(self, job: EffectJob, deadline: datetime) -> None:
+        """Starts an attempt at a job, or says that its kind is not carried, and settles nothing.
+
+        The attempt is given the job's deadline as it was read with the reply.
+        """
         handler = self._carried.get((job.kind, job.version))
         if handler is None:
             _LOG.warning(
@@ -278,7 +284,7 @@ class Serving:
             return
         # Set by the attempt's own `finally`, which says why its work is cancelled where it is.
         ended_itself = asyncio.Event()
-        task = asyncio.create_task(self._attempt(handler, job, ended_itself))
+        task = asyncio.create_task(self._attempt(handler, job, deadline, ended_itself))
         self._held.add(task)
         task.add_done_callback(partial(self._attempted, job, ended_itself))
 
@@ -297,10 +303,13 @@ class Serving:
             self._failure = self._failure or error
             self._ended.set()
 
-    async def _attempt(self, handler: Carried, job: EffectJob, ended_itself: asyncio.Event) -> None:
-        """Does one attempt at a job: its work, a beat while it runs, and its settlement."""
-        # The deadline is read before the work starts, so that one that cannot be read starts none.
-        deadline = datetime.fromisoformat(job.deadline).astimezone(UTC)
+    async def _attempt(
+        self, handler: Carried, job: EffectJob, deadline: datetime, ended_itself: asyncio.Event
+    ) -> None:
+        """Does one attempt at a job: its work, a beat while it runs, and its settlement.
+
+        Its deadline is the one that was read with the reply, before any job of it started.
+        """
         work = asyncio.create_task(handler.attempt(job, secrets=self._secrets))
         why = _STOPPED
         left = (deadline - datetime.now(UTC)).total_seconds()
@@ -434,6 +443,21 @@ def _mended(code: Class) -> bool:
             return False
         case _:
             assert_never(code)
+
+
+def _deadline(job: EffectJob) -> datetime:
+    """Returns the instant by which a job's attempt must be settled, read as its reply is read.
+
+    Raises:
+        NotServed: Where the deadline has an instant's form and names no instant, as a thirteenth
+            month does, so that the reply that holds it is a reply not read (the laws of
+            `kinegraph.worker`), as a job not in form is.
+
+    """
+    try:
+        return datetime.fromisoformat(job.deadline).astimezone(UTC)
+    except ValueError as unread_instant:
+        raise NotServed(unread(HTTPStatus.OK.value)) from unread_instant
 
 
 def _named(job: EffectJob) -> str:

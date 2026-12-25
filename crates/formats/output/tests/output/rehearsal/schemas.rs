@@ -165,7 +165,7 @@ fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
             "{definition}: {value}"
         );
     }
-    for (definition, unknown) in [
+    for (definition, past) in [
         (
             "Rehearsed",
             with(&refused, "", "record", Some(ended["record"].clone())),
@@ -181,9 +181,9 @@ fn a_rehearsal_holds_what_its_way_of_stopping_holds() {
         ),
     ] {
         assert_eq!(
-            complaints_of_at(REHEARSAL, definition, &unknown),
+            complaints_of_at(REHEARSAL, definition, &past),
             Ok(Vec::new()),
-            "{definition}: {unknown}"
+            "{definition}: {past}"
         );
     }
 }

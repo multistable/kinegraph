@@ -122,7 +122,7 @@ impl<S: Clone, O: Clone> Judge<S, O> {
             Came::Over => Err(Refusal::TooLarge(TooLargeDetails {
                 limit_bytes: u64::try_from(passed.body).unwrap_or(u64::MAX),
             })),
-            Came::Whole(bytes) => object(&bytes, nesting::DEEPEST).map_err(Refusal::Malformed),
+            Came::Whole(bytes) => object(&bytes).map_err(Refusal::Malformed),
         };
         Ok(match read {
             Ok(read) => {
