@@ -95,9 +95,7 @@ def test_a_job_whose_deadline_names_no_instant_ends_the_worker_as_a_reply_not_re
     - no attempt of either job starts, and nothing is beaten or settled.
     """
     named_none = job("k2", deadline="2026-13-01T00:00:00Z")
-    desk.replies += by_call(
-        take=[jobs(job("k1"), named_none), ENDING], settle=[ACCEPTED, ACCEPTED]
-    )
+    desk.replies += by_call(take=[jobs(job("k1"), named_none), ENDING], settle=[ACCEPTED, ACCEPTED])
 
     with pytest.raises(NotServed) as ended:
         Worker([ORDER], server=desk.address, space="shop").run()

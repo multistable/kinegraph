@@ -259,10 +259,7 @@ fn a_known_reason_with_another_code_or_answers_is_refused() {
             Err(NotALine::Malformed),
             "{member}"
         );
-        assert!(
-            Line::read(&planted(&later, member, to)).is_ok(),
-            "{member}"
-        );
+        assert!(Line::read(&planted(&later, member, to)).is_ok(), "{member}");
     }
 }
 
