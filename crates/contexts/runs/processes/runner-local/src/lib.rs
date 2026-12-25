@@ -39,5 +39,5 @@ pub use task::Task;
 /// How many runs the task holds in memory, each with its record and its state, the least recently gone on with dropped. A run that it does not hold is read again when it is next gone on with: for a hand-out, one read of the record's parts, each read and written again by the record's reader; for a step, that and one read of the run's occurrences, each taken one applied again by the machine for the state, and a read of the run's revision's graph, which the map of checked graphs most often holds.
 pub const RUNS_HELD: NonZeroUsize = NonZeroUsize::MIN.saturating_add(999);
 
-/// How long after a call that the store did not serve the task tries it again: a run's step, the read of the timers and a timer's firing, the read of the limits and the record of a limit's failure, and the list of live runs that a server starts with.
+/// How long after a call that is not answered the task asks it again: a run's step that the store or what keeps the deployments did not serve, a timer's firing and the record of a limit's failure that the store did not serve, and the reads that name no run, of the timers, of the limits and of the list of live runs that a server starts with, whatever the cause.
 pub const TRIED_AGAIN: Duration = Duration::from_mins(1);
