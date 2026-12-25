@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The suite that each adapter of the port passes: a start is read back as it was kept, in its space alone, until the write that ends its run; and a start waits for a program while its run's record is the one written with it, of every space in one list, in the order of the instants at which the starts were taken, then of their spaces, then of their runs.
+//! The suite that each adapter of the port passes: a start is read back as it was kept, in its space alone, until the write that ends its run; and a start waits for a program while its run's record is the one written with it, of every space in one list, in the order of the instants at which the starts were taken, compared as instants, then of their spaces, then of their runs' ids, the two compared byte by byte.
 //!
 //! It keeps its starts and writes their records through `KeptRuns`, as a runner does, and reads them back through [`KeptStarts`]. Its instants are its own, and it reads no clock. The store holds every start that an earlier clause kept, and the suite compares each list of the starts that wait whole.
 
@@ -10,7 +10,7 @@ use kept_runs::{Keep, KeptRuns, KeptStart, NotKept};
 use runs::RunId;
 use runs::record::RecordWrite;
 
-use self::made::{Starts, end, next, order, waiting_of, written_of};
+use self::made::{Starts, end, next, waiting_of, written_of};
 use crate::{KeptStarts, NotRead};
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.
@@ -20,11 +20,11 @@ pub enum Clause {
     Written,
     /// A run that the space does not keep is read as none, one that another space keeps among them.
     Absent,
-    /// The starts whose runs' records are the ones written with them wait, in the order of the instants at which they were taken; a start waits no longer once a write numbered past its record's is kept, and is read back still.
+    /// The starts whose runs' records are the ones written with them wait, of every space, in the order of the instants at which they were taken, compared as instants and not as their texts; a start waits no longer once a write numbered past its record's is kept, and is read back still; and a start of a run whose id another space keeps, written past its first record, waits by its own record.
     Waiting,
     /// After the write that ends its run, a start is read as none, and does not wait.
     Ended,
-    /// The starts of every space wait in one list, in the order of their instants, then of their spaces, then of their runs; and a run is read back in its space alone: one of the same id in another space is another run.
+    /// The starts that wait at one instant are in the order of their spaces, then of their runs' ids, each compared byte by byte, and a later start comes after them, whatever its space; and a run is read back in its space alone: one of the same id in another space is another run.
     Spaces,
 }
 
@@ -41,7 +41,7 @@ pub enum Broken {
 
 /// Holds an adapter of both ports to each clause, in order, and returns why it does not pass at the first clause where it does not.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it. The suite keeps three starts in `space` and two in `other`, one of them of a run whose id `space` keeps too, taken at four instants an hour apart; and writes four records' writes in `space`, two of which end their runs.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it, of which the suite takes as its first the one whose name comes first byte by byte, whichever order they are handed in. It keeps five starts in the first space and one in the other, of a run whose id the first keeps too, taken at noon, half a second after it, one o'clock and two o'clock of one day; and writes four records' writes in the first space, two of which end their runs.
 ///
 /// # Errors
 ///
@@ -51,12 +51,17 @@ pub async fn suite<A: KeptRuns + KeptStarts>(
     space: &Space,
     other: &Space,
 ) -> Result<(), Broken> {
+    let (space, other) = if space <= other {
+        (space, other)
+    } else {
+        (other, space)
+    };
     let Some(starts) = Starts::new(space, other) else {
         return Err(Broken::Unequal(Clause::Written));
     };
     read_back(adapter, space, &starts).await?;
     absent(adapter, space, other, &starts).await?;
-    waiting(adapter, space, &starts).await?;
+    waiting(adapter, space, other, &starts).await?;
     ended(adapter, space, &starts).await?;
     spaces(adapter, space, other, &starts).await
 }
@@ -76,7 +81,7 @@ async fn read_back<A: KeptRuns + KeptStarts>(
     Ok(())
 }
 
-/// Holds that `c`, which the suite keeps at its last clause, and `a` in `other`, which `space` keeps alone, are read as none, to [`Clause::Absent`].
+/// Holds that `ab`, which the suite keeps in `space` at [`Clause::Spaces`], and `a` in `other`, which the suite keeps there at [`Clause::Waiting`], are read as none, to [`Clause::Absent`].
 async fn absent(
     adapter: &impl KeptStarts,
     space: &Space,
@@ -84,29 +89,31 @@ async fn absent(
     starts: &Starts,
 ) -> Result<(), Broken> {
     let clause = Clause::Absent;
-    let never = read(adapter.written(space, &starts.c.started.run).await, clause)?;
+    let never = read(adapter.written(space, &starts.ab.started.run).await, clause)?;
     let elsewhere = read(adapter.written(other, &starts.a.started.run).await, clause)?;
     same(&(never, elsewhere), &(None, None), clause)
 }
 
-/// Holds that `b` and `a` wait, `b` first, and that `a` waits no longer after the writes numbered 2 and 3 of its record, and is read back still, to [`Clause::Waiting`].
+/// Holds that `b` and `a` wait, `b` first; that after the write numbered 2 of `a`'s record, `a` waits no longer, and `a` in `other`, kept then, waits after `b`; that the write numbered 3 leaves the two lists as they were; and that `a` is read back still, to [`Clause::Waiting`].
 async fn waiting<A: KeptRuns + KeptStarts>(
     adapter: &A,
     space: &Space,
+    other: &Space,
     starts: &Starts,
 ) -> Result<(), Broken> {
     let clause = Clause::Waiting;
     let a = &starts.a.started.run;
     waits(adapter, &[&starts.b, &starts.a], clause).await?;
     writes(adapter, (space, a), &next(a, 2), clause).await?;
-    waits(adapter, &[&starts.b], clause).await?;
+    started(adapter, other, &starts.other_a, clause).await?;
+    waits(adapter, &[&starts.b, &starts.other_a], clause).await?;
     writes(adapter, (space, a), &next(a, 3), clause).await?;
-    waits(adapter, &[&starts.b], clause).await?;
+    waits(adapter, &[&starts.b, &starts.other_a], clause).await?;
     let found = read(adapter.written(space, a).await, clause)?;
     same(&found, &Some(written_of(&starts.a)), clause)
 }
 
-/// Ends `b`, which waits, by its record's write numbered 2, and `a`, which does not, by its write numbered 4, and holds that neither is read back nor waits, to [`Clause::Ended`].
+/// Ends `b`, which waits, by its record's write numbered 2, and `a`, which does not, by its write numbered 4, and holds that neither is read back nor waits, and that `a` in `other` waits on, to [`Clause::Ended`].
 async fn ended<A: KeptRuns + KeptStarts>(
     adapter: &A,
     space: &Space,
@@ -120,10 +127,10 @@ async fn ended<A: KeptRuns + KeptStarts>(
         let found = read(adapter.written(space, run).await, clause)?;
         same(&found, &None, clause)?;
     }
-    waits(adapter, &[], clause).await
+    waits(adapter, &[&starts.other_a], clause).await
 }
 
-/// Keeps `c` in `space`, and `a` and `d` in `other`, and holds that the three wait in one list, and that `a` in `other` is read back as its own start while `a` in `space` is not, to [`Clause::Spaces`].
+/// Keeps `a-z`, `ab` and `d` in `space`, and holds that `a` in `other` is read back as its own start while `a` in `space` is not, and that the four wait in one list: `a-z`, `ab` and `a` in `other`, taken at one instant, by their spaces and then their runs' ids byte by byte, and `d`, taken later, after them, to [`Clause::Spaces`].
 async fn spaces<A: KeptRuns + KeptStarts>(
     adapter: &A,
     space: &Space,
@@ -131,9 +138,9 @@ async fn spaces<A: KeptRuns + KeptStarts>(
     starts: &Starts,
 ) -> Result<(), Broken> {
     let clause = Clause::Spaces;
-    started(adapter, space, &starts.c, clause).await?;
-    started(adapter, other, &starts.other_a, clause).await?;
-    started(adapter, other, &starts.d, clause).await?;
+    for start in [&starts.a_z, &starts.ab, &starts.d] {
+        started(adapter, space, start, clause).await?;
+    }
     let a = &starts.a.started.run;
     let theirs = read(adapter.written(other, a).await, clause)?;
     let ours = read(adapter.written(space, a).await, clause)?;
@@ -142,7 +149,8 @@ async fn spaces<A: KeptRuns + KeptStarts>(
         &(Some(written_of(&starts.other_a)), None),
         clause,
     )?;
-    waits(adapter, &[&starts.c, &starts.other_a, &starts.d], clause).await
+    let all = [&starts.a_z, &starts.ab, &starts.other_a, &starts.d];
+    waits(adapter, &all, clause).await
 }
 
 /// Keeps `start` in `space`, and holds that it was kept, at `clause`.
@@ -165,14 +173,13 @@ async fn writes(
     kept(adapter.write(space, run, write).await, &(), clause)
 }
 
-/// Holds that the starts that wait are those of `starts`, in the order of the instants at which they were taken, then of their spaces, then of their runs, at `clause`.
+/// Holds that the starts that wait are those of `starts`, in their order, which is that of the instants at which they were taken, then of their spaces, then of their runs' ids, at `clause`.
 async fn waits(
     adapter: &impl KeptStarts,
     starts: &[&KeptStart],
     clause: Clause,
 ) -> Result<(), Broken> {
-    let mut expected: Vec<_> = starts.iter().copied().map(waiting_of).collect();
-    expected.sort_by_key(order);
+    let expected: Vec<_> = starts.iter().copied().map(waiting_of).collect();
     let found = read(adapter.waiting().await, clause)?;
     same(&found, &expected, clause)
 }

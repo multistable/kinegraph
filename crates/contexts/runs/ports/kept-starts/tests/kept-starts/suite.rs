@@ -15,26 +15,25 @@ fn spaces() -> (Space, Space) {
 
 /// An adapter that keeps to the port passes, at once.
 ///
-/// Scenario: the suite is run over an empty adapter of both ports that keeps in memory, with no fault.
+/// Scenario: the suite is run over an empty adapter of both ports that keeps in memory, with no fault, handed its two spaces in each order.
 ///
 /// Expected behavior:
-/// - it passes when it is first asked.
+/// - it passes when it is first asked, in each.
 #[test]
 fn an_adapter_that_keeps_to_the_port_passes() {
     let (space, other) = spaces();
+    let passed = [(&space, &other), (&other, &space)]
+        .map(|(space, other)| at_once(suite(&Keeping::default(), space, other)));
 
-    assert_eq!(
-        at_once(suite(&Keeping::default(), &space, &other)),
-        Some(Ok(()))
-    );
+    assert_eq!(passed, [Some(Ok(())), Some(Ok(()))]);
 }
 
 /// An adapter with a fault breaks the clause that the fault is against, and none before it.
 ///
-/// Scenario: the suite is run over an empty adapter for each fault: it reads no start back; reads a start back by its run's id in whichever space keeps it; lists as waiting every start whose run has not ended; lists the starts that wait by their runs' ids; reads a start back after the write that ended its run; or lists, of the starts that wait, those of the first start's space alone.
+/// Scenario: the suite is run over an empty adapter for each fault, handed its two spaces in each order: it reads no start back; reads a start back by its run's id in whichever space keeps it; lists as waiting every start whose run has not ended; lists the starts that wait by their runs' ids; lists them by their instants' texts; judges whether a start waits by the least record's number of a start of its run's id, in whichever space; lists, of the starts that wait, those of the first start's space alone; reads a start back after the write that ended its run; lists the starts that wait at one instant by their runs' ids, then their spaces; lists them by their spaces, then their instants; or compares runs' ids with each `-` left out.
 ///
 /// Expected behavior:
-/// - each breaks, by its answer, the clause named beside it below.
+/// - each breaks, by its answer, the clause named beside it below, in each order of the spaces.
 #[test]
 fn an_adapter_with_a_fault_breaks_its_clause() {
     let (space, other) = spaces();
@@ -43,16 +42,23 @@ fn an_adapter_with_a_fault_breaks_its_clause() {
         (Fault::AnySpace, Clause::Absent),
         (Fault::WhileLive, Clause::Waiting),
         (Fault::ByRun, Clause::Waiting),
+        (Fault::ByText, Clause::Waiting),
+        (Fault::RecordById, Clause::Waiting),
+        (Fault::FirstSpaceAlone, Clause::Waiting),
         (Fault::AfterTheEnd, Clause::Ended),
-        (Fault::FirstSpaceAlone, Clause::Spaces),
+        (Fault::RunBeforeSpace, Clause::Spaces),
+        (Fault::SpaceFirst, Clause::Spaces),
+        (Fault::SkipsHyphens, Clause::Spaces),
     ];
 
     for (fault, clause) in faults {
-        assert_eq!(
-            at_once(suite(&Keeping::with(fault), &space, &other)),
-            Some(Err(Broken::Unequal(clause))),
-            "{fault:?}"
-        );
+        for (space, other) in [(&space, &other), (&other, &space)] {
+            assert_eq!(
+                at_once(suite(&Keeping::with(fault), space, other)),
+                Some(Err(Broken::Unequal(clause))),
+                "{fault:?} over {space:?} and {other:?}"
+            );
+        }
     }
 }
 

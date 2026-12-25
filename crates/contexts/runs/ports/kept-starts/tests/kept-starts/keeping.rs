@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An adapter of both ports that keeps in memory, under one lock, and can be told to keep with one fault of this port. It keeps a start and a record through the adapter that `KeptRuns`' tests give its callers, held under that lock, and so passes that port's suite too; beside them it keeps what each start was kept with, its record's number, and whether its run ended.
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::future::{Future, ready};
 use std::num::NonZeroU64;
@@ -12,7 +13,7 @@ use graphs::WorkflowName;
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
 use kinegraph_kept_starts::{KeptStarts, Waiting, Written};
 use runs::record::RecordWrite;
-use runs::{Instant, RunId, StartKey};
+use runs::{RunId, StartKey};
 
 use crate::records::Keeping as Records;
 
@@ -35,6 +36,16 @@ pub(crate) enum Fault {
     AfterTheEnd,
     /// It lists, of the starts that wait, those of the space of the first start that it kept alone.
     FirstSpaceAlone,
+    /// It lists the starts that wait in the order of their instants' texts, not of the instants.
+    ByText,
+    /// It judges whether a start waits by the least record's number of a start of its run's id, in whichever space keeps it.
+    RecordById,
+    /// It lists the starts that wait at one instant in the order of their runs' ids, then of their spaces.
+    RunBeforeSpace,
+    /// It lists the starts that wait in the order of their spaces, then of their instants.
+    SpaceFirst,
+    /// It compares runs' ids with each `-` left out.
+    SkipsHyphens,
 }
 
 /// What it keeps of a start beside the records' adapter.
@@ -191,7 +202,13 @@ impl KeptStarts for Keeping {
         ready(self.reading(|kept| {
             let mut waiting = Vec::new();
             for ((space, run), start) in &kept.starts {
-                let first = start.number == NonZeroU64::MIN || self.has(Fault::WhileLive);
+                let number = if self.has(Fault::RecordById) {
+                    let same_id = kept.starts.iter().filter(|((_, id), _)| id == run);
+                    same_id.map(|(_, start)| start.number).min().unwrap()
+                } else {
+                    start.number
+                };
+                let first = number == NonZeroU64::MIN || self.has(Fault::WhileLive);
                 let shown = kept.first.as_ref() == Some(space) || !self.has(Fault::FirstSpaceAlone);
                 if first && shown && !start.ended {
                     waiting.push(Waiting {
@@ -201,17 +218,31 @@ impl KeptStarts for Keeping {
                     });
                 }
             }
-            if self.has(Fault::ByRun) {
-                waiting.sort_by_key(|start| start.run.clone());
-            } else {
-                waiting.sort_by_key(order);
-            }
+            waiting.sort_by(|one, two| self.ordered(one, two));
             waiting
         }))
     }
 }
 
-/// Returns what the starts that wait are ordered by: their instants, then their spaces, then their runs.
-fn order(waiting: &Waiting) -> (Instant, Space, RunId) {
-    (waiting.at, waiting.space.clone(), waiting.run.clone())
+impl Keeping {
+    /// Returns how `one` and `two` of the starts that wait are ordered: by their instants, then their spaces, then their runs' ids, or as its fault orders them.
+    fn ordered(&self, one: &Waiting, two: &Waiting) -> Ordering {
+        let hyphenless = |run: &RunId| run.0.replace('-', "");
+        if self.has(Fault::ByRun) {
+            one.run.cmp(&two.run)
+        } else if self.has(Fault::ByText) {
+            let text =
+                |start: &Waiting| (start.at.to_string(), start.space.clone(), start.run.clone());
+            text(one).cmp(&text(two))
+        } else if self.has(Fault::RunBeforeSpace) {
+            (one.at, &one.run, &one.space).cmp(&(two.at, &two.run, &two.space))
+        } else if self.has(Fault::SpaceFirst) {
+            (&one.space, one.at, &one.run).cmp(&(&two.space, two.at, &two.run))
+        } else if self.has(Fault::SkipsHyphens) {
+            let skipped = |start: &Waiting| (start.at, start.space.clone(), hyphenless(&start.run));
+            skipped(one).cmp(&skipped(two))
+        } else {
+            (one.at, &one.space, &one.run).cmp(&(two.at, &two.space, &two.run))
+        }
+    }
 }

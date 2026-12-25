@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the suite keeps: five starts of one workflow, taken at four instants an hour apart, of two revisions, each with its record's first write; the writes after it; and what the port is to read back of each start.
+//! What the suite keeps: six starts of one workflow, five in one space and one in the other, taken at four instants of one day, of two revisions, each with its record's first write; the writes after it; and what the port is to read back of each start.
 
 use std::num::NonZeroU64;
 
@@ -12,17 +12,19 @@ use serde_json::json;
 
 use crate::{Waiting, Written};
 
-/// The starts that the suite keeps.
+/// The starts that the suite keeps: at noon, half a second after it, so that the order of their instants is not that of their texts, at one o'clock and at two o'clock of one day.
 pub(super) struct Starts {
-    /// The run `a` in `space`, taken at the third instant, of the one revision that no other start runs.
+    /// The run `a` in `space`, taken half a second after noon, of the one revision that no other start runs.
     pub(super) a: KeptStart,
-    /// The run `b` in `space`, taken at the second: before `a`, whose id comes first.
+    /// The run `b` in `space`, taken at noon: before `a`, whose id comes first, and whose instant's text comes first.
     pub(super) b: KeptStart,
-    /// The run `c` in `space`, taken at the first.
-    pub(super) c: KeptStart,
-    /// The run `a` in `other`, taken at the first, as `c` is: another run than `a` in `space`.
+    /// The run `a` in `other`, taken at one o'clock: another run than `a` in `space`.
     pub(super) other_a: KeptStart,
-    /// The run `d` in `other`, taken at the last.
+    /// The run `a-z` in `space`, taken at one o'clock, as `a` in `other` is: its id comes before `ab`'s byte by byte, and after it where `-` is skipped.
+    pub(super) a_z: KeptStart,
+    /// The run `ab` in `space`, taken at one o'clock.
+    pub(super) ab: KeptStart,
+    /// The run `d` in `space`, taken at two o'clock: after `a` in `other`, though its space comes first.
     pub(super) d: KeptStart,
 }
 
@@ -34,13 +36,15 @@ impl Starts {
             trigger: Name::written("by_hand")?,
         };
         let (one, another) = (digest("a")?, digest("b")?);
-        let [first, second, third, last] = [hour(11)?, hour(12)?, hour(13)?, hour(14)?];
+        let (noon, later) = (hour(12)?, written("2026-12-23T12:00:00.5Z")?);
+        let (one_o_clock, two_o_clock) = (hour(13)?, hour(14)?);
         Some(Self {
-            a: made.start((space, "a"), third, &one),
-            b: made.start((space, "b"), second, &another),
-            c: made.start((space, "c"), first, &another),
-            other_a: made.start((other, "a"), first, &another),
-            d: made.start((other, "d"), last, &another),
+            a: made.start((space, "a"), later, &one),
+            b: made.start((space, "b"), noon, &another),
+            other_a: made.start((other, "a"), one_o_clock, &another),
+            a_z: made.start((space, "a-z"), one_o_clock, &another),
+            ab: made.start((space, "ab"), one_o_clock, &another),
+            d: made.start((space, "d"), two_o_clock, &another),
         })
     }
 }
@@ -140,11 +144,10 @@ fn digest(digit: &str) -> Option<Digest> {
 
 /// Returns the instant at `clock` o'clock on the suite's day.
 fn hour(clock: u8) -> Option<Instant> {
-    let written = format!("2026-12-23T{clock}:00:00Z");
-    written.parse().ok()
+    written(&format!("2026-12-23T{clock}:00:00Z"))
 }
 
-/// Returns what the starts that wait are ordered by: their instants, then their spaces, then their runs.
-pub(super) fn order(waiting: &Waiting) -> (Instant, Space, RunId) {
-    (waiting.at, waiting.space.clone(), waiting.run.clone())
+/// Returns the instant that `text` writes.
+fn written(text: &str) -> Option<Instant> {
+    text.parse().ok()
 }

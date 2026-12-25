@@ -793,7 +793,10 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
+ "kinegraph-check",
  "kinegraph-graphs",
+ "kinegraph-machine",
+ "kinegraph-runner",
  "kinegraph-runs",
  "serde_json",
 ]
