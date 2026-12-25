@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# Weekly updates of every ecosystem the repository locks, each ecosystem's in
-# one grouped pull request, and none of a version younger than fourteen days:
-# most malicious releases are pulled within days. A change here, each update
-# of an action under `.github/`, and each update of perch, waits for its code
-# owner.
+# Monthly updates of every ecosystem the repository locks, and none of a
+# version younger than fourteen days: most malicious releases are pulled
+# within days. An ecosystem's patch updates come in one pull request and every
+# other update in one of its own, so that an update that breaks holds back no
+# other. A change here, and each update that touches a file with a code owner,
+# waits for that owner.
 # From https://github.com/multistable/munus at
 # 5ab447bd31afb14566779abdb615758c324d802e, by The munus Authors.
 version: 2
@@ -11,23 +12,25 @@ updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 14
     groups:
       cargo:
         patterns: ["*"]
+        update-types: ["patch"]
 
   - package-ecosystem: uv
     directories:
       - /python
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 14
     groups:
       uv:
         patterns: ["*"]
+        update-types: ["patch"]
 
   - package-ecosystem: npm
     directories:
@@ -35,21 +38,23 @@ updates:
       - /typescript/kinegraph
       - /.perch
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 14
     groups:
       npm:
         patterns: ["*"]
+        update-types: ["patch"]
 
   - package-ecosystem: github-actions
     directories:
       - /
       - /.github/actions/tools
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 14
     groups:
       github-actions:
         patterns: ["*"]
+        update-types: ["patch"]
