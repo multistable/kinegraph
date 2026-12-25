@@ -109,7 +109,11 @@ fn described(
     stderr: &mut impl Write,
 ) -> std::io::Result<ExitCode> {
     match cli_runtime::describe(tree, describe::program(), name) {
-        Ok(found) => printed(cli_runtime::description_line(tree, &found), stdout, stderr),
+        Ok(found) => printed(
+            cli_runtime::description_line(tree, name, &found),
+            stdout,
+            stderr,
+        ),
         Err(misread) => printed(misread.line(), stdout, stderr),
     }
 }

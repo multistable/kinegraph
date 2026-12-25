@@ -21,34 +21,35 @@ pub(crate) const DESCRIBE: &str = "describe";
 /// [`Misread`], with `unknown_leaf`, where `name` is no leaf's path.
 pub fn describe(tree: &Tree, program: Program, name: Option<&str>) -> Result<Described, Misread> {
     match name {
-        None => Ok(Described::Program(program)),
+        None => Ok(Described::Program { program }),
         Some(name) => (tree.leaf(name).cloned())
-            .map(Described::Leaf)
+            .map(|leaf| Described::Leaf {
+                leaf: Box::new(leaf),
+                senses: None,
+            })
             .ok_or_else(|| unknown_name(tree, name)),
     }
 }
 
-/// Returns the line of `described`, what `describe` answers, with its next actions: each leaf's description after the program's, and the program's after a leaf's.
+/// Returns the line of `described`, what `describe` answers for `name`, with `name` in its `args`, and its next actions: each leaf's description after the program's, and the program's after a leaf's or a name's senses.
 ///
 /// # Errors
 ///
 /// [`Unwritten::NotJson`] where the description cannot be written as JSON, which would be a fault of the program.
-pub fn description_line(tree: &Tree, described: &Described) -> Result<Line, Unwritten> {
-    let (args, next_actions) = match described {
-        Described::Program(_) => {
-            let leaves = tree.leaves().iter();
-            (
-                Map::new(),
-                leaves
-                    .map(|leaf| describe_leaf(&leaf.leaf().path))
-                    .collect(),
-            )
-        }
-        Described::Leaf(leaf) => {
-            let name = Value::String(leaf.leaf().path.clone());
-            (named(name), vec![describe_program()])
+pub fn description_line(
+    tree: &Tree,
+    name: Option<&str>,
+    described: &Described,
+) -> Result<Line, Unwritten> {
+    let next_actions = match described {
+        Described::Program { program: _ } => (tree.leaves().iter())
+            .map(|leaf| describe_leaf(&leaf.leaf().path))
+            .collect(),
+        Described::Leaf { leaf: _, senses: _ } | Described::Senses { senses: _ } => {
+            vec![describe_program()]
         }
     };
+    let args = name.map_or_else(Map::new, |name| named(Value::String(name.to_owned())));
     let ran = Ran::of(carried(&args), described)?;
     Ok(Line::of_result(
         format!("{PROGRAM} {DESCRIBE}"),
