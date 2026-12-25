@@ -78,19 +78,17 @@ pub enum Difference {
 }
 
 impl Difference {
-    /// Returns the difference of `status` of a run that stopped with `found` where the scenario expects `expected`, at `/expect/status`, made from the constant from which the published schema states the case's `at`.
-    ///
-    /// That constant is a pointer: the test that holds this `at` to the published file would fail where it were none, since the `at` would then be the empty pointer.
+    /// Returns the difference of `status` of a run that stopped with `found` where the scenario expects `expected`, at `/expect/status`, the pointer from whose text the published schema states the case's `at`.
     #[must_use]
     pub fn status(expected: Status, found: Status) -> Self {
         Self::Status {
-            at: STATUS_AT.parse().unwrap_or_default(),
+            at: status_at(),
             expected,
             found,
         }
     }
 
-    /// Returns the difference of the entry of `tokens` at `index`, from 0, which is `expected`, with `found`, the token found in its stead where there was one; its `at` is the entry under `/expect/tokens`, in the form that the published schema states of the case.
+    /// Returns the difference of the entry of `tokens` at `index`, from 0, which is `expected`, with `found`, the token found in its stead where there was one; its `at` is the entry under `/expect/tokens`, in the form that the published schema states of the case, as `a_difference_makes_its_own_at_in_the_form_that_the_published_schema_states` holds.
     #[must_use]
     pub fn token(index: usize, expected: ExpectedToken, found: Option<FoundToken>) -> Self {
         Self::Token {
@@ -101,8 +99,10 @@ impl Difference {
     }
 }
 
-/// The `at` of a difference of `status`.
-const STATUS_AT: &str = "/expect/status";
+/// Returns the `at` of a difference of `status`, `/expect/status`.
+fn status_at() -> Pointer {
+    Pointer::root().key("expect").key("status")
+}
 
 /// The form of the `at` of a difference of an entry of `tokens`: the entry's index under `/expect/tokens` (RFC 6901).
 const TOKEN_AT: &str = "^/expect/tokens/(0|[1-9][0-9]*)$";
@@ -110,7 +110,7 @@ const TOKEN_AT: &str = "^/expect/tokens/(0|[1-9][0-9]*)$";
 /// States the `at` of each case of a difference in its own form, which tells the cases apart, and adds the case of an expectation that a later build adds: an `at` that is a JSON Pointer, as every case's is, of neither form, with any `expected` and any `found`, so that a difference of this build's expectation that is not in form is still refused.
 fn told_apart_by_at(schema: &mut Schema) {
     let forms = [
-        json!({"type": "string", "const": STATUS_AT}),
+        json!({"type": "string", "const": status_at().as_str()}),
         json!({"type": "string", "pattern": TOKEN_AT}),
     ];
     let Some(Value::Array(cases)) = schema.get_mut("anyOf") else {
