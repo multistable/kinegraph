@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! One attempt at a job, on a task of its own: its work, polled beside its beats, and its settlement, within its deadline (worker §4).
 //!
-//! An attempt's work is dropped where its beat is answered `stop`, `unknown` or a verdict that this build does not know, where its deadline passes, where its beat is refused for good, and where the worker stops, and the worker says why, of every attempt that it was handed, whether or not its work was first polled. The deadline is read on the wall's clock, once, as the attempt starts.
+//! An attempt's work is dropped where its beat is answered `stop`, `unknown` or a verdict that this build does not know, where its beat is refused for good or its reply is not read, where its deadline passes, and where the worker stops, and the worker says why, of every attempt that it was handed, whether or not its work was first polled. A settlement refused for good, or whose reply is not read, does nothing more for the attempt, and the worker says so. What a beat or a settlement meets ends the attempt alone, never the worker (worker §3). The deadline is read on the wall's clock, once, as the attempt starts.
 
 use std::borrow::Cow;
 use std::fmt::Write as _;
@@ -33,7 +33,7 @@ pub(super) struct Attempt {
 }
 
 impl Attempt {
-    /// Returns one attempt at a job: its work, a beat while it runs, and its settlement, all within its deadline, which gives the refusal that ends the worker, if any.
+    /// Returns one attempt at a job: its work, a beat while it runs, and its settlement, all within its deadline, which gives the refusal that ends the worker where the job is not in form.
     ///
     /// What the worker says where the work is dropped is made here, before the attempt is first polled, and moved into it, so that an attempt that the worker stops before its work was first polled says so as one stopped later does.
     pub(super) fn done(self, job: runs::Job) -> impl Future<Output = Result<(), Refused>> {
@@ -55,7 +55,7 @@ impl Attempt {
         })
     }
 
-    /// Beats for an attempt while its work runs, and settles it once the work is done; returns the refusal that ends the worker, if any.
+    /// Beats for an attempt while its work runs, and settles it once the work is done; returns the refusal that ends the worker where the job is not in form.
     async fn beaten(&self, job: &runs::Job, said: &mut Dropped) -> Result<(), Refused> {
         let mut work = Kept::new(
             self.carried.attempt(job, self.secrets.as_deref()),
@@ -77,9 +77,14 @@ impl Attempt {
                 ))
                 .await;
             match answered.map_err(Unmended::refused) {
+                // The worker does not know the beat's verdict, so the work ends as for `stop`, and the worker goes on (worker §3).
                 Err(refused) => {
-                    said.why = Cow::Borrowed("its beat was refused for good");
-                    return Err(refused);
+                    let why = format!("its beat was {}", refused_as(&refused));
+                    if work.is_done() {
+                        log::warn!("the attempt at {} settles nothing: {why}", named(job));
+                    }
+                    said.why = Cow::Owned(why);
+                    return Ok(());
                 }
                 Ok(BeatReplyRead { verdict }) => match verdict {
                     Word::Known(BeatVerdict::GoOn) => {}
@@ -104,16 +109,30 @@ impl Attempt {
         match work.taken() {
             None => Ok(()),
             Some(Err(_)) => Err(Refused::unread(Some(200))),
-            Some(Ok(withheld)) => self.settled(job, &withheld).await,
+            Some(Ok(withheld)) => {
+                self.settled(job, &withheld).await;
+                Ok(())
+            }
         }
     }
 
-    /// Settles an attempt, and says so where what was settled did not pass. A verdict that this build does not know does nothing more, as `accepted` does (worker §3).
-    async fn settled(&self, job: &runs::Job, withheld: &Withheld) -> Result<(), Refused> {
-        let settled =
+    /// Settles an attempt, and says so where what was settled did not pass. A verdict that this build does not know does nothing more, as `accepted` does, and nor does a settlement refused for good or whose reply is not read, which the worker says (worker §3).
+    async fn settled(&self, job: &runs::Job, withheld: &Withheld) {
+        let asked =
             called::<SettleReplyRead>(&self.told, self.pace, "settle", &written(withheld), 0, 0)
                 .await
-                .map_err(Unmended::refused)?;
+                .map_err(Unmended::refused);
+        let settled = match asked {
+            Ok(settled) => settled,
+            Err(refused) => {
+                log::warn!(
+                    "the settlement of the attempt at {} was {}: nothing more is done for the attempt",
+                    named(job),
+                    refused_as(&refused)
+                );
+                return;
+            }
+        };
         match settled {
             // The violation's place is not said: its steps can be keys of the result, which are the run's content (security §4). The reply and the run's record keep it.
             SettleReplyRead::Violated(violation) => log::warn!(
@@ -127,8 +146,16 @@ impl Attempt {
             | SettleReplyRead::Unknown
             | SettleReplyRead::Later(_) => {}
         }
-        Ok(())
     }
+}
+
+/// Returns how a line says a call's refusal for good: by its reason and its class, and nothing of its details, which are of the reply's body (security §4).
+fn refused_as(refused: &Refused) -> String {
+    format!(
+        "refused for good, as `{}` of the class `{}`",
+        refused.reason(),
+        refused.class().name()
+    )
 }
 
 /// What the worker says of an attempt whose work is dropped before it is done: why, said as the attempt's task ends.
@@ -198,6 +225,11 @@ impl<'a, 'b> Kept<'a, 'b> {
             other.as_mut().poll(context)
         })
         .await
+    }
+
+    /// Returns whether the work is done.
+    fn is_done(&self) -> bool {
+        self.work.is_none()
     }
 
     /// Returns what the work gave, where it is done.

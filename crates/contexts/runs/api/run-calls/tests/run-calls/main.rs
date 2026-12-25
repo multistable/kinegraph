@@ -31,6 +31,8 @@ mod moved;
 #[cfg(test)]
 mod reads;
 #[cfg(test)]
+mod replied;
+#[cfg(test)]
 mod starts;
 
 #[cfg(test)]
@@ -39,19 +41,15 @@ use std::future::{Future, ready};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::pin::pin;
 use std::task::{Context as TaskContext, Poll, Waker};
-#[cfg(test)]
-use std::time::Duration;
 
 #[cfg(test)]
 use access::Space;
 #[cfg(test)]
 use at_once::at_once;
 #[cfg(test)]
-use http_body_util::{BodyExt as _, Full};
+use http_body_util::Full;
 #[cfg(test)]
 use hyper::body::Bytes;
-#[cfg(test)]
-use hyper::header::HeaderMap;
 #[cfg(test)]
 use hyper::{Request, Response};
 #[cfg(test)]
@@ -61,7 +59,7 @@ use kinegraph_runner::{Runner, Unavailable};
 #[cfg(test)]
 use kinegraph_runs::{Instant, RunId};
 #[cfg(test)]
-use listen::{Bounds, Holds};
+use listen::Holds;
 #[cfg(test)]
 use principals::{Authorization, Gate, Listed, Mode, OwnAddresses, Principal};
 #[cfg(test)]
@@ -75,6 +73,8 @@ use starting::{CheckedGraphs, Waiters};
 use crate::kept_texts::{document, kept};
 #[cfg(test)]
 use crate::moved::MovedClock;
+#[cfg(test)]
+use crate::replied::{BOUNDS, Replied, replied, shop};
 
 /// The instant at which a server's clock stands until a test moves it.
 #[cfg(test)]
@@ -83,17 +83,6 @@ const AT: &str = "2026-12-24T21:00:00Z";
 /// How many requests a server holds open at once, unless a test says otherwise.
 #[cfg(test)]
 const HELD: usize = 4;
-
-/// The listener's bounds, within which the judge reads a body off.
-#[cfg(test)]
-const BOUNDS: Bounds = Bounds {
-    head: 16_384,
-    head_time: Duration::from_secs(1),
-    body: 4_096,
-    body_time: Duration::from_secs(1),
-    connections: 1,
-    drain_time: Duration::from_secs(1),
-};
 
 /// A runner that carries out every run that it is asked to.
 #[cfg(test)]
@@ -300,62 +289,6 @@ fn sent(server: &Server, path: &str, body: &str) -> Replied {
         }
     });
     replied(reply)
-}
-
-/// A reply, as a test reads it.
-#[cfg(test)]
-#[derive(Clone, Debug)]
-struct Replied {
-    /// Its status.
-    status: u16,
-    /// Its headers.
-    headers: HeaderMap,
-    /// Its body.
-    body: Vec<u8>,
-}
-
-#[cfg(test)]
-impl Replied {
-    /// Returns its body, read as JSON.
-    fn json(&self) -> Value {
-        serde_json::from_slice(&self.body).unwrap()
-    }
-
-    /// Returns the reason of a problem, and its details.
-    fn problem(&self) -> (String, Value) {
-        let problem = self.json();
-        assert_eq!(
-            self.headers["content-type"], "application/problem+json",
-            "{problem}"
-        );
-        assert_eq!(problem["status"], self.status, "{problem}");
-        (
-            problem["reason"].as_str().unwrap().to_owned(),
-            problem["details"].clone(),
-        )
-    }
-}
-
-/// Returns `reply` as a test reads it.
-#[cfg(test)]
-fn replied(reply: Response<Full<Bytes>>) -> Replied {
-    let (parts, body) = reply.into_parts();
-    let body = at_once(body.collect())
-        .unwrap()
-        .unwrap()
-        .to_bytes()
-        .to_vec();
-    Replied {
-        status: parts.status.as_u16(),
-        headers: parts.headers,
-        body,
-    }
-}
-
-/// Returns the space `shop`.
-#[cfg(test)]
-fn shop() -> Space {
-    "shop".parse().unwrap()
 }
 
 /// Returns the instant that `text` writes.

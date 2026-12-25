@@ -7,7 +7,8 @@ use std::num::NonZeroU32;
 
 use graphs::bounds::{
     ATTEMPTS_LEFT_OUT, FACTOR_LEFT_OUT, FIRST_SECONDS_LEFT_OUT, HOLD_SECONDS_LEFT_OUT,
-    LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, TIMEOUT_SECONDS_LEFT_OUT,
+    LEAST_FACTOR, LEAST_FIRST_SECONDS, LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS,
+    TIMEOUT_SECONDS_LEFT_OUT,
 };
 use graphs::{Exhausted, Rule};
 use number::{MOST_AGREED, MOST_AGREED_DOUBLE, WholeNumber, whole_number};
@@ -49,8 +50,11 @@ pub(crate) fn retry<'v>(
         grouped(LEAST_HOLD_SECONDS),
         grouped(MOST_HOLD_SECONDS)
     );
-    let first_seconds = format!("a number from 0 to {}", grouped(MOST_AGREED));
-    let factor = format!("a number from 1 to {}", grouped(MOST_AGREED));
+    let first_seconds = format!(
+        "a number from {LEAST_FIRST_SECONDS} to {}",
+        grouped(MOST_AGREED)
+    );
+    let factor = format!("a number from {LEAST_FACTOR} to {}", grouped(MOST_AGREED));
     let forms: [(&str, Fits, &str, Refusing); 4] = [
         (
             "attempts",
@@ -60,13 +64,13 @@ pub(crate) fn retry<'v>(
         ),
         (
             "first_seconds",
-            |value| within(value, 0.0),
+            |value| within(value, LEAST_FIRST_SECONDS),
             first_seconds.as_str(),
             number_refused,
         ),
         (
             "factor",
-            |value| within(value, 1.0),
+            |value| within(value, LEAST_FACTOR),
             factor.as_str(),
             number_refused,
         ),

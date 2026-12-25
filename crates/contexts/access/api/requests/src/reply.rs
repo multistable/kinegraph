@@ -28,6 +28,9 @@ pub fn problem(refusal: Refusal) -> Response<Full<Bytes>> {
     reply
 }
 
+/// How long a request that would be held open past as many as there may be is told to wait before it asks again, in seconds: the `Retry-After` of API §6, which each call that holds a request open gives [`unavailable_retry_after`].
+pub const RETRY_AFTER_SECONDS: u32 = 15;
+
 /// Returns the reply that refuses as `unavailable` and says when to ask again: its problem, with the header `Retry-After` of `seconds` (API §4, §6).
 ///
 /// # Examples

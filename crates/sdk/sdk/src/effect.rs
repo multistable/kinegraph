@@ -152,7 +152,7 @@ where
         }
     }
 
-    /// Returns the kind with what a node of it takes where it leaves `timeout_seconds` out: a whole number of seconds, 1 at least.
+    /// Returns the kind with what a node of it takes where it leaves `timeout_seconds` out: a whole number of seconds, from 1 to 4,294,967,295.
     #[must_use]
     pub fn timeout_seconds(self, seconds: u32) -> Self {
         Self {
@@ -215,7 +215,8 @@ where
         }
         if self.timeout_seconds == Some(0) {
             return Err(NotAnEffect::because(
-                "`timeout_seconds` is a whole number of seconds, 1 at least".to_owned(),
+                "`timeout_seconds` is a whole number of seconds, from 1 to 4,294,967,295"
+                    .to_owned(),
             ));
         }
         if self.examples.is_empty() {

@@ -223,7 +223,7 @@ fn a_worker_that_a_leaf_would_refuse_does_not_start() {
 
 /// A credential is not empty, 8 KiB at most, and holds no white space inside and no control.
 ///
-/// Scenario: each credential that is none is given by its variable, and then in a file: an empty one, one longer than 8 KiB, one with white space inside, and one with a control character.
+/// Scenario: each credential that is none is given by its variable, and then in a file: an empty one, one of 8,193 bytes, which is one byte past 8 KiB, one with white space inside, and one with a control character.
 ///
 /// Expected behavior:
 /// - each start is refused as `credential_unusable`, whose details say where it was read, and why it is none;
@@ -233,7 +233,7 @@ fn a_worker_that_a_leaf_would_refuse_does_not_start() {
 fn what_is_no_credential_does_not_start_a_worker() {
     let folder = Folder::new();
     let held = folder.path().join("credential");
-    let long = "s3cr3t".repeat(1366);
+    let long = format!("{}s3c", "s3cr3t".repeat(1365));
     for (credential, said) in [
         (" \n", "it is empty"),
         (long.as_str(), "it is longer than 8 KiB"),
