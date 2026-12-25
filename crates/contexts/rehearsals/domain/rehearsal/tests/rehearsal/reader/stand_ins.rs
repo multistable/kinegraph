@@ -143,7 +143,7 @@ fn an_effect_s_output_passes_the_schema_of_main() {
 ///
 /// Expected behavior:
 /// - the output of 1,048,576 bytes, and the one 128 deep, fit;
-/// - the larger is refused with `payload_refused` at `/stand_ins/refund/output`, its violation at the whole output, found an object, and expecting what the machine says that the output passes, its size in its canonical form; and the deeper alike, expecting how deep it nests.
+/// - the larger is refused with `payload_refused` at `/stand_ins/refund/output`, its violation at the whole output, found an object, and expecting the bound that the output does not pass, in the words that `machine::past_the_bound` gives of the same output: the bound of a value's size in its canonical form; and the deeper alike, expecting the bound of how deep a value nests.
 #[test]
 fn an_effect_s_output_past_a_value_s_bound_is_refused() {
     let answering = |output: Value| json!({"stand_ins": {"refund": {"output": output}}});
