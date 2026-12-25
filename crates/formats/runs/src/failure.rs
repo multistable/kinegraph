@@ -3,7 +3,7 @@
 //!
 //! A failure is an [`Error`], its type, its message and its details, with two keys more, which say whether another attempt could help and how long to wait for one. It is written flat, the error's keys beside the two. Which error types an attempt may fail with, and what details each states, is the kind's manifest's to say, and the engine's to judge (errors §4).
 //!
-//! The wait is a number of seconds of 0 or more, and every such number that a double holds is a wait: the engine holds it as [`duration_of`] gives it, so that a wait of more seconds than a duration holds is the longest one, and the instant before which the next attempt must not start is the last (types §2.6).
+//! The wait is a number of seconds from 0 to 2^53 − 1, the most of a published number not held in 32 bits (types §2.6), and every such number that a double holds is a wait: the engine holds it as [`duration_of`] gives it, and where the instant before which the next attempt must not start would be past the last instant, it is the last.
 
 mod made;
 
@@ -14,6 +14,10 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{Error, duration_of};
+
+/// The most seconds of a wait, [`number::MOST_AGREED`], as a double, which holds it exactly.
+#[expect(clippy::cast_precision_loss, reason = "2^53 − 1 is a double exactly")]
+const MOST_SECONDS: f64 = number::MOST_AGREED as f64;
 
 pub use made::{Made, NotMade};
 
@@ -46,12 +50,12 @@ fn in_seconds<S: Serializer>(wait: &Option<Duration>, serializer: S) -> Result<S
     wait.map(|wait| wait.as_secs_f64()).serialize(serializer)
 }
 
-/// Reads a wait from its number of seconds, as [`in_seconds`] writes it, by [`duration_of`], so that the longest wait, which is written as 2^64 seconds, is read back as itself. It refuses null, which errors §1 does not write, and a wait below 0. What it is handed is the double that JSON's reader took the numeral to, the nearest one: a numeral that rounds past the largest double, such as `1e309`, is refused by that reader before it reaches this; one past the largest double but nearer to it is the largest, and so the longest wait; and one below 0 that rounds to 0, such as `-1e-400`, is a wait of no time. A wait that is left out is none.
+/// Reads a wait from its number of seconds, as [`in_seconds`] writes it, by [`duration_of`], so that the longest wait, of 2^53 − 1 seconds, is read back as itself. It refuses null, which errors §1 does not write, a wait below 0, and one past the most, [`MOST_SECONDS`] (types §2.6). What it is handed is the double that JSON's reader took the numeral to, the nearest one: a numeral that rounds past the largest double, such as `1e309`, is refused by that reader before it reaches this, and one that rounds past the most, such as `9007199254740991.6`, which rounds to 2^53, here; and one below 0 that rounds to 0, such as `-1e-400`, is a wait of no time. A wait that is left out is none.
 pub(crate) fn from_seconds<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Duration>, D::Error> {
     let seconds = f64::deserialize(deserializer)?;
-    duration_of(seconds)
+    (duration_of(seconds).filter(|_| seconds <= MOST_SECONDS))
         .map(Some)
         .ok_or_else(|| D::Error::custom("not a wait in seconds"))
 }
