@@ -27,8 +27,7 @@ impl KeptLiveRuns for Tables {
     fn live(&self) -> impl Future<Output = Result<Vec<LiveRun>, NotRead>> + Send {
         ready(
             self.connection()
-                .and_then(|mut connection| reading::live(&mut connection))
-                .map_err(not_read),
+                .and_then(|mut connection| reading::live(&mut connection)),
         )
     }
 
@@ -39,8 +38,7 @@ impl KeptLiveRuns for Tables {
     ) -> impl Future<Output = Result<Occurrences, NotRead>> + Send {
         ready(
             self.connection()
-                .and_then(|mut connection| reading::occurrences(&mut connection, space, run))
-                .map_err(not_read),
+                .and_then(|mut connection| reading::occurrences(&mut connection, space, run)),
         )
     }
 
@@ -90,8 +88,7 @@ impl KeptLiveRuns for Tables {
     fn timers(&self, until: Instant) -> impl Future<Output = Result<Timers, NotRead>> + Send {
         ready(
             self.connection()
-                .and_then(|mut connection| reading::timers(&mut connection, until))
-                .map_err(not_read),
+                .and_then(|mut connection| reading::timers(&mut connection, until)),
         )
     }
 
@@ -103,13 +100,9 @@ impl KeptLiveRuns for Tables {
         at_most: MaxJobs,
         leaving_out: &[RunId],
     ) -> impl Future<Output = Result<ReadyAttempts, NotRead>> + Send {
-        ready(
-            self.connection()
-                .and_then(|mut connection| {
-                    reading::ready(&mut connection, space, kinds, (now, at_most), leaving_out)
-                })
-                .map_err(not_read),
-        )
+        ready(self.connection().and_then(|mut connection| {
+            reading::ready(&mut connection, space, kinds, (now, at_most), leaving_out)
+        }))
     }
 
     fn attempt(
@@ -119,8 +112,7 @@ impl KeptLiveRuns for Tables {
     ) -> impl Future<Output = Result<Option<KeptAttempt>, NotRead>> + Send {
         ready(
             self.connection()
-                .and_then(|connection| reading::attempt(&connection, space, key))
-                .map_err(not_read),
+                .and_then(|connection| reading::attempt(&connection, space, key)),
         )
     }
 
@@ -152,56 +144,47 @@ impl KeptLiveRuns for Tables {
     fn limits(&self, until: Instant) -> impl Future<Output = Result<Limits, NotRead>> + Send {
         ready(
             self.connection()
-                .and_then(|mut connection| reading::limits(&mut connection, until))
-                .map_err(not_read),
+                .and_then(|mut connection| reading::limits(&mut connection, until)),
         )
     }
 }
 
-/// Returns the port's reading of `not_read`, which the store's functions answer as the port that keeps the runs says it.
-const fn not_read(not_read: kept_runs::NotRead) -> NotRead {
-    match not_read {
-        kept_runs::NotRead::Unavailable => NotRead::Unavailable,
-        kept_runs::NotRead::Unreadable => NotRead::Unreadable,
-    }
-}
-
 /// Returns why a step is not kept, where what it reads was not read as `not_read` says.
-const fn not_stepped(not_read: kept_runs::NotRead) -> NotStepped {
+const fn not_stepped(not_read: NotRead) -> NotStepped {
     match not_read {
-        kept_runs::NotRead::Unavailable => NotStepped::Unavailable,
-        kept_runs::NotRead::Unreadable => NotStepped::Unreadable,
+        NotRead::Unavailable => NotStepped::Unavailable,
+        NotRead::Unreadable => NotStepped::Unreadable,
     }
 }
 
 /// Returns why a settlement is not recorded, where what it reads was not read as `not_read` says.
-const fn not_settled(not_read: kept_runs::NotRead) -> NotSettled {
+const fn not_settled(not_read: NotRead) -> NotSettled {
     match not_read {
-        kept_runs::NotRead::Unavailable => NotSettled::Unavailable,
-        kept_runs::NotRead::Unreadable => NotSettled::Unreadable,
+        NotRead::Unavailable => NotSettled::Unavailable,
+        NotRead::Unreadable => NotSettled::Unreadable,
     }
 }
 
 /// Returns why a timer's firing is not recorded, where what it reads was not read as `not_read` says.
-const fn not_fired(not_read: kept_runs::NotRead) -> NotFired {
+const fn not_fired(not_read: NotRead) -> NotFired {
     match not_read {
-        kept_runs::NotRead::Unavailable => NotFired::Unavailable,
-        kept_runs::NotRead::Unreadable => NotFired::Unreadable,
+        NotRead::Unavailable => NotFired::Unavailable,
+        NotRead::Unreadable => NotFired::Unreadable,
     }
 }
 
 /// Returns why an attempt is not handed out, where what it reads was not read as `not_read` says.
-const fn not_handed_out(not_read: kept_runs::NotRead) -> NotHandedOut {
+const fn not_handed_out(not_read: NotRead) -> NotHandedOut {
     match not_read {
-        kept_runs::NotRead::Unavailable => NotHandedOut::Unavailable,
-        kept_runs::NotRead::Unreadable => NotHandedOut::Unreadable,
+        NotRead::Unavailable => NotHandedOut::Unavailable,
+        NotRead::Unreadable => NotHandedOut::Unreadable,
     }
 }
 
 /// Returns why a beat is not kept, where what it reads was not read as `not_read` says.
-const fn not_beaten(not_read: kept_runs::NotRead) -> NotBeaten {
+const fn not_beaten(not_read: NotRead) -> NotBeaten {
     match not_read {
-        kept_runs::NotRead::Unavailable => NotBeaten::Unavailable,
-        kept_runs::NotRead::Unreadable => NotBeaten::Unreadable,
+        NotRead::Unavailable => NotBeaten::Unavailable,
+        NotRead::Unreadable => NotBeaten::Unreadable,
     }
 }

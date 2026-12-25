@@ -5,7 +5,6 @@ use std::future::{Future, ready};
 use std::sync::Arc;
 
 use access::Space;
-use kept_live_runs::NotRead;
 use runner::{Runner, Unavailable};
 use runs::{Beat, BeatReply, Instant, RunId, Settle, SettleReply, Take, TakeReply};
 use starting::{CheckedGraphs, Waiters};
@@ -20,16 +19,6 @@ pub enum NotAnswered {
     Unavailable,
     /// What the call needs of the attempt or of the run that it names cannot be read back as it was kept, as the ports' `Unreadable` says; a `settle`'s run is set aside, whatever set it aside (local §7), where the limits owed do not stop it first, since a `settle` needs a step of the run and a `beat` needs none; or the machine judges a violation that holds none, which it never does. It is answered the same until a server starts or what the store holds is mended (`internal_error`, API §4). A start of a revision that this build's check refuses is unavailable ([`NotStarted::Unavailable`](starting::NotStarted::Unavailable)), where a worker's call of a run of it is unreadable, since the run stays set aside until a server starts.
     Unreadable,
-}
-
-impl NotAnswered {
-    /// Returns how a call is answered that stops on a read that the store answers `not_read`.
-    pub(crate) const fn unread(not_read: NotRead) -> Self {
-        match not_read {
-            NotRead::Unavailable => Self::Unavailable,
-            NotRead::Unreadable => Self::Unreadable,
-        }
-    }
 }
 
 /// The local runner, through which a start is carried out and a worker's `take`, `beat` and `settle` are answered: each call puts what it asks on its [`Task`]'s queue as it is made, before its future is first polled, and the task does what each asks in the order asked. It is cloned for each caller, and each clone asks the one task.
@@ -58,7 +47,7 @@ impl LocalRunner {
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where no attempt is handed out because the store did not serve a hand-out, or the read of the attempts that may be handed out is not answered, whatever the cause; where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded; or where the task has ended. A run's record that cannot be read, or that does not agree with what the store keeps of the run's attempts, and a hand-out that the store cannot read back, set the run aside and do not stop the call (local §7); a part of a record that this build cannot read is a record that cannot be read.
+    /// [`Unavailable`] where no attempt is handed out because the store did not serve a hand-out, or the read of the attempts that may be handed out is not answered, whatever the cause; where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded; or where the task has ended. The worker asks again. A run's record that cannot be read, or that does not agree with what the store keeps of the run's attempts, and a hand-out that the store cannot read back, set the run aside and do not stop the call (local §7); a part of a record that this build cannot read is a record that cannot be read.
     pub fn take(
         &self,
         space: &Space,
@@ -147,7 +136,7 @@ impl LocalRunner {
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the task has ended.
+    /// [`Unavailable`] where the task has ended, and there is nothing more to wait for.
     pub fn idle(
         &self,
     ) -> impl Future<Output = Result<Option<Instant>, Unavailable>> + Send + use<> {

@@ -5,15 +5,13 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use kept_deployments::KeptDeployments;
-use kept_live_runs::{KeptLiveRuns, NotBeaten, NotFired, NotSettled, Recorded};
+use kept_live_runs::{KeptLiveRuns, NotBeaten, NotFired, NotRead, NotSettled, Recorded};
 use kept_runs::KeptRuns;
 use machine::attempt_key;
 use runner::Clock;
 use runs::{
-    AttemptKey, BeatReply, BeatVerdict, Instant, Made, Occurrence, SettleReply, Settled,
-    Settlement, Violation,
+    AttemptKey, BeatReply, BeatVerdict, Instant, Occurrence, SettleReply, Settled, Settlement,
 };
-use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use tokio::task::yield_now;
 
@@ -30,7 +28,7 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Answers a worker's `settle`, as [`LocalRunner::settle`](crate::LocalRunner::settle) says, at `now`.
+    /// Answers a worker's `settle`, as [`LocalRunner::settle`](crate::LocalRunner::settle) says, at `now`. A settlement whose attempt the store cannot read back is said at `error`, as a beat's is, at each such settle, naming the space, the SHA-256 of the attempt's key and the case, and sets no run aside, since the store names none.
     pub(crate) async fn settle(&mut self, settling: Settling, now: Instant) {
         let Settling { space, body, reply } = settling;
         let key = attempt_key(&body.key, body.attempt);
@@ -52,12 +50,20 @@ where
         let kept = match self.store.attempt(space, &key).await {
             Ok(Some(kept)) => kept,
             Ok(None) => return Ok(SettleReply::Unknown),
-            Err(not_read) => {
+            Err(NotRead::Unavailable) => {
                 log::warn!(
-                    "the store does not read back an attempt of the space {} ({not_read:?}): its settlement is not recorded",
+                    "the store did not serve the read of an attempt of the space {}: its settlement is not recorded",
                     space.as_str()
                 );
-                return Err(NotAnswered::unread(not_read));
+                return Err(NotAnswered::Unavailable);
+            }
+            Err(NotRead::Unreadable) => {
+                log::error!(
+                    "a settlement of the attempt {} of the space {} is not recorded: the store cannot read back what it holds of the attempt",
+                    hashed(&key),
+                    space.as_str()
+                );
+                return Err(NotAnswered::Unreadable);
             }
         };
         let run = (space.clone(), kept.run);
@@ -92,8 +98,9 @@ where
         let settled = machine::settled(&graph, &attempt, settlement);
         let reply = match &settled {
             Settled::Given(_) => SettleReply::Accepted,
+            // The machine makes a failure only of a settlement that did not pass, as `result.violated` or `failure.violated`, whose violation `Made::new` holds: so each made failure here gives one, and the settle that the types still allow, of one that gives none, is answered as unreadable.
             Settled::Made(made) => {
-                SettleReply::Violated(violation_of(made).ok_or(NotAnswered::Unreadable)?)
+                SettleReply::Violated(made.violation().ok_or(NotAnswered::Unreadable)?)
             }
         };
         match (self.store)
@@ -218,12 +225,6 @@ pub(crate) fn number_at(number: NonZeroU64, at: Instant, occurrence: Occurrence)
         at,
         occurrence,
     }
-}
-
-/// Returns the violation that `made`, a failure that the machine made of a settlement that did not pass, holds as its details: `result.violated` and `failure.violated` hold one and nothing beside it (errors §3.1); none where it holds none.
-fn violation_of(made: &Made) -> Option<Violation> {
-    let details = made.failure().error.details.clone()?;
-    serde_json::from_value(Value::Object(details)).ok()
 }
 
 /// Returns how a line names the attempt `key`: by the SHA-256 of its text, in lower-case hexadecimal, and never as it is, since it holds its job's key, which may hold an id from outside the run (security §4).
