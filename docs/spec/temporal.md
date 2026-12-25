@@ -10,7 +10,7 @@ A server whose runner is Temporal works in one *Temporal namespace*. Its [settin
 
 | Kept by | What |
 |---|---|
-| Temporal | each live run's occurrences since its last snapshot, in the order in which they arrived; and each job, timer and mounted process that is open |
+| Temporal | each live run's occurrences since its last snapshot, with the order in which the run's program takes them (§3); and each job, timer and mounted process that is open |
 | the store | every revision; each start, with its key; each live run's last snapshot, with the pieces of one that is being written; each run's record; and what releases, intake and access keep |
 
 **How far a run has got is Temporal's to say.** A run goes on from what Temporal kept and from its last snapshot (foundations, statement 3). Its record is written from its state after each step and decides nothing (record §1). **Which run a key names is the store's to say,** for as long as that run's record is kept (starts §3), which may be longer than Temporal keeps a run that has ended.
@@ -31,7 +31,7 @@ A start that was written is carried out: at once, by the server that wrote it, a
 
 ## 3. How an occurrence arrives
 
-The program takes one occurrence at a time, in the order in which Temporal's library hands them to it. Temporal's history fixes that order: within one task of Temporal's, signals and updates come before the ends of timers and of activities, and each of the two groups comes in the order in which Temporal recorded it. That is the order in which this runner records occurrences (foundations §2.4), and a program that is carried on from its history is handed them in the same order again. So where a person's answer and the timer that ends its window come in one task, the answer is taken first, whichever of the two Temporal recorded first. `now` is the program's time as Temporal gives it when the program takes the occurrence. Temporal keeps that time with what it recorded, so a program that is carried on from its history reads the same instant again.
+The program takes one occurrence at a time, in the order in which Temporal's library hands them to it. Temporal's history fixes that order, and it is not always the order in which they stand in the history: within one task of Temporal's, signals and updates come before the ends of timers and of activities and before Temporal's own request that the program be cancelled. An occurrence arrives (foundations, statement 3) when the library hands it to the program: the handed order is the order in which this runner records occurrences (foundations §2.4), and a program that is carried on from its history is handed them in the same order again. So where a person's answer and the timer that ends its window come in one task, the answer is taken first, whichever of the two stands first in the history. `now` is the program's time as Temporal gives it when the program takes the occurrence. Temporal keeps that time with what it recorded, so a program that is carried on from its history reads the same instant again.
 
 | Occurrence | How it reaches the run's program |
 |---|---|
@@ -187,7 +187,7 @@ These add to the words of the pages that this one builds on. Temporal's own word
 | **execution**, of a program of Temporal's | one stretch of a program, from its start, or from where it continued as new, to where it ends or continues as new. Temporal calls it a run |
 | **Temporal namespace** | the part of a Temporal server that a kinegraph server works in. It is always said whole: a *namespace* is the part of a kind's name that says whose it is |
 | **the server's queue** | the queue on which the server's own workers of Temporal's take a run's program, what the program asks of the store, which is the record's writes, a call's starts and the writes and readings of a snapshot's pieces, and the work of kinegraph's own kinds |
-| **task**, of Temporal's | what Temporal hands a worker of a program at one time: the events that it has recorded for the program since the task before. Temporal calls it a workflow task |
+| **task**, of Temporal's | what Temporal's library takes of a program's history at one time, whether Temporal hands it the history or it reads a kept one again: what Temporal recorded for the program since the last task that was completed, or since the program's start. A task that failed or ran out of time is not counted, and what it held is taken with the next. Temporal calls it a workflow task |
 | **continue as new** | to end one execution and start the next from a snapshot |
 | **piece**, of a snapshot | at most 1,048,576 bytes of what is written of a snapshot, in their order |
 | **worker deployment** | Temporal's name for the builds of one server's workers of Temporal's, taken together. It is always said whole: a *deployment* is what puts a space's revisions live |
