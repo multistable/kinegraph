@@ -12,8 +12,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::desk::{Desk, answered};
+use super::desk::Desk;
 use super::given::{Folder, ran, told};
+use super::replies::accepted;
 use super::{Slip, by_call, calls, ending, job, jobs, order, plain, served, take};
 use crate::worker::{NotRun, Pace, manifests_asked, secrets_folder};
 use crate::{Failed, Job, NotStarted, Unstarted, Worker, effect};
@@ -242,7 +243,6 @@ fn a_worker_finds_its_secrets_under_the_folder_that_its_variable_names() {
                 &[("desk_key", "/key")],
             )
         });
-        let accepted = || answered(200, &json!({"verdict": "accepted"}), &[]);
         by_call(
             &desk,
             vec![
@@ -354,10 +354,7 @@ fn a_job_whose_connection_is_null_is_done_as_one_that_names_none() {
         vec![
             ("take", jobs(&[handed]).unjudged()),
             ("take", ending()),
-            (
-                "settle",
-                answered(200, &json!({"verdict": "accepted"}), &[]),
-            ),
+            ("settle", accepted()),
         ],
     );
 
