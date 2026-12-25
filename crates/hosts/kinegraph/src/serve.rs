@@ -31,7 +31,8 @@ use tokio::time::{Instant, MissedTickBehavior, interval_at};
 
 use crate::describe;
 use crate::migrate::MOVES;
-use crate::route::{Routes, Served, gate};
+use crate::route::{Routes, gate};
+use crate::space::Served;
 
 /// The bounds that the server holds its callers to, each chosen so:
 ///

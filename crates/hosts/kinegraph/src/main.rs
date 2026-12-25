@@ -10,6 +10,7 @@ mod migrate;
 mod names;
 mod route;
 mod serve;
+mod space;
 #[cfg(test)]
 #[path = "../../../formats/access/tests/access/tables.rs"]
 mod tables;
