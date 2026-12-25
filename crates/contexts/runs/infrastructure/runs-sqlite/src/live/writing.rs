@@ -225,9 +225,9 @@ pub(super) fn handed(
 /// What a beat reads of an attempt's row, each as the table writes it: its instant of its hand-out, its ended mark, its text, and its first limit with its instant.
 type Beaten = (Option<String>, i64, Option<String>, String, String);
 
-/// Takes a beat at `at` of the attempt `key` of `space`, or answers why it is not taken, in the port's order; [`NotRead`] as [`stepped`] says.
+/// Keeps a beat at `at` of the attempt `key` of `space`, or answers why it is not kept, in the port's order; [`NotRead`] as [`stepped`] says.
 ///
-/// The attempt's row, with its marks, its text and its first limit; where the beat is taken, the first limit that [`FirstLimit::beaten`] gives for it; and the commit. An attempt with no text is one of a run that ended, so it reads no table of the store's.
+/// The attempt's row, with its marks, its text and its first limit; where the beat is kept, the first limit that [`FirstLimit::beaten`] gives for it; and the commit. An attempt with no text is one of a run that ended, so it reads no table of the store's.
 pub(super) fn beaten(
     connection: &mut Connection,
     space: &Space,

@@ -12,10 +12,12 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `kept-runs` is the port that it adapts; `access` gives a space's name, `graphs` a workflow's
-# name and a digest, and `runs` a run's id, a start's key, its `started`, an instant, and a
-# record's parts and its write. `serde_json` writes the `started` in the format's own form and
-# reads it back, with no depth limit of its own, since `nesting` counts the text's nesting
+# `kept-runs` and `kept-live-runs` are the ports that it adapts; `access` gives a space's
+# name, `graphs` a workflow's name and a digest, and `runs` a run's id, a start's key, its
+# `started`, an instant, and a record's parts and its write, and, for the live runs, an
+# occurrence, an attempt and its key, a settlement, a timer's key and a take's `MaxJobs`.
+# `serde_json` writes the `started`, an occurrence and an attempt in the format's own form and
+# reads each back, with no depth limit of its own, since `nesting` counts the text's nesting
 # first. `sqlite` is the one crate that names SQLite's library, through which it reads SQLite.
 [dependencies]
 access.workspace = true
