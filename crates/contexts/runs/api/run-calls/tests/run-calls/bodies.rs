@@ -191,6 +191,12 @@ const REFUSED: &[(Of, &str, &str, &str)] = &[
     ),
     (
         Of::Read,
+        r#"{"run": "r", "after": 9007199254740992}"#,
+        "/after",
+        "number",
+    ),
+    (
+        Of::Read,
         r#"{"run": "r", "after": 1, "wait_seconds": null}"#,
         "/wait_seconds",
         "null",
@@ -246,12 +252,12 @@ fn malformed_at(call: Of, body: &Value, at: &str, found: &str) {
     );
 }
 
-/// Every body that the formats' reader of `start` or of `read` refuses is refused first, and so is an `after` past 2^53 (types §2.6), `malformed` at its place with what was found there: by its call's published schema, in the validator's words, and, of a label's text past a value's bound, by the run's labels' own judgment, in the words of a text's length.
+/// Every body that the formats' reader of `start` or of `read` refuses is refused first, `malformed` at its place with what was found there: by its call's published schema, in the validator's words, and, of a label's text past a value's bound, by the run's labels' own judgment, in the words of a text's length.
 ///
-/// Scenario: for each refusal of the two readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, and its text that is no text; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, or past 64 bits, written whole and as `1e20`; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Beside them, an `after` of 2^53 + 1, which the schema refuses and the reader takes, and a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes. Each is replied to by a server.
+/// Scenario: for each refusal of the two readers, a body that holds it, as `REFUSED` lists them: no `workflow`, or one that is null, a number or no workflow's name; a member that the call does not take; an `event`, a `key`, `labels` or a `trigger` that is null or of another form; a key that is empty; a label's name that is not a label's, and its text that is no text; no `run`, or one that is null or a number; an `after` that is null, 0, below 0, with a fraction, a text, past 64 bits, written whole and as `1e20`, or past 2^53 − 1, the most (types §2.6), as 2^53; a `wait_seconds` that is null, past 60, below 0, with a fraction, or a text; and a `wait_seconds` with no `after`. Beside them, a label's text one byte past 1,048,576 written as JSON, of letters and of escaped quotes. Each is replied to by a server.
 ///
 /// Expected behavior:
-/// - the reader refuses each of `REFUSED` and each label's text past the bound, and takes the `after` of 2^53 + 1, which the schema refuses;
+/// - the reader refuses each of `REFUSED` and each label's text past the bound;
 /// - each is `malformed`, with status 400, at the place and with the kind found that the list says;
 /// - its `expected` is the validator's of the call's schema, and, of a label's text past the bound, which the schema passes, the words of the bound.
 #[test]
@@ -262,10 +268,6 @@ fn every_body_that_a_reader_refuses_is_malformed_at_its_place() {
         assert!(expected_by_the_schema(call, &body).is_some(), "{body}");
         malformed_at(call, &body, at, found);
     }
-    let past_the_most = json!({"run": "r", "after": 9_007_199_254_740_993_u64});
-    assert!(is_read(Of::Read, &past_the_most));
-    assert!(expected_by_the_schema(Of::Read, &past_the_most).is_some());
-    malformed_at(Of::Read, &past_the_most, "/after", "number");
     for written in [Written::Letters, Written::Quotes] {
         let body = json!({"workflow": "orders", "labels": {"team": text_of(1_048_577, written)}});
         assert!(!is_read(Of::Start, &body), "{written:?}");
@@ -278,9 +280,9 @@ fn every_body_that_a_reader_refuses_is_malformed_at_its_place() {
     }
 }
 
-/// Every body at a bound is read, and the call goes on to its use case: an `after` of 2^53, which the schema passes (types §2.6), and a label's text of 1,048,576 bytes written as JSON, of letters and of escaped quotes, which the run's labels take.
+/// Every body at a bound is read, and the call goes on to its use case: an `after` of 2^53 − 1, the most, which the schema passes (types §2.6), and a label's text of 1,048,576 bytes written as JSON, of letters and of escaped quotes, which the run's labels take.
 ///
-/// Scenario: a server whose space `shop` has `orders` live is asked `read` of a run that was never started after 9007199254740992, and `start` of `orders` with a label whose text JSON writes in 1,048,576 bytes, of letters and of escaped quotes.
+/// Scenario: a server whose space `shop` has `orders` live is asked `read` of a run that was never started after 9007199254740991, and `start` of `orders` with a label whose text JSON writes in 1,048,576 bytes, of letters and of escaped quotes.
 ///
 /// Expected behavior:
 /// - the reader reads each, and the schema passes each;
@@ -288,7 +290,7 @@ fn every_body_that_a_reader_refuses_is_malformed_at_its_place() {
 #[test]
 fn a_body_at_each_bound_is_read() {
     let after: Value =
-        serde_json::from_str(r#"{"run": "never-started", "after": 9007199254740992}"#).unwrap();
+        serde_json::from_str(r#"{"run": "never-started", "after": 9007199254740991}"#).unwrap();
     assert!(is_read(Of::Read, &after));
     assert_eq!(expected_by_the_schema(Of::Read, &after), None);
     assert_eq!(replied(Of::Read, &after).problem().0, "not_found");

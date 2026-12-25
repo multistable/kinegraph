@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A number is taken as the double nearest to it (types §2.6), and one that no finite double holds is refused where it is written (document §7).
+//! A number is taken as the double nearest to it (types §2.6), and one that no finite double holds is refused where it is written (document §7); a retry's `first_seconds` and `factor` are at most 2^53 − 1, the most of a published number not held in 32 bits (types §2.6).
 
 use graphs::Rule;
 use kinegraph_check::parse;
 use serde_json::{Value, json};
 
+use crate::document::found;
+use crate::lock::{refused_with, taken_with};
 use crate::parsing::{finding, refused};
 
 /// Returns the value that `text` holds.
@@ -102,4 +104,41 @@ fn a_member_whose_number_no_double_holds_is_refused_at_its_key() {
         refused(r#"{"a": 1e999}"#),
         [finding("/a", 1, 2, Rule::OutOfBounds, message)]
     );
+}
+
+/// A retry's `first_seconds` and `factor` are refused past the most, 2^53 − 1, and taken at it (types §2.6).
+///
+/// Scenario: in a lock file, `retry`'s `first_seconds` and `factor` are each 9,007,199,254,740,992, 2^64 or `1e30`; then both are 9,007,199,254,740,991, written whole and with a zero fraction.
+///
+/// Expected behavior:
+/// - each past the most is refused with one finding, at the field, of the rule `OutOfBounds`, which says the field's least and most;
+/// - both at the most are taken.
+#[test]
+fn a_retry_s_first_seconds_and_factor_are_refused_past_the_most() {
+    let at = "/kinds/0/retry";
+    let fields = [("first_seconds", 0), ("factor", 1)];
+    for value in [
+        json!(9_007_199_254_740_992_u64),
+        json!(18_446_744_073_709_551_616.0),
+        json!(1e30),
+    ] {
+        for (field, least) in fields {
+            let at = format!("{at}/{field}");
+            let message = format!(
+                "\"{field}\" is a number from {least} to 9,007,199,254,740,991, and this value is not one."
+            );
+            assert_eq!(
+                refused_with(&at, Some(value.clone())),
+                [found(&at, Rule::OutOfBounds, &message)],
+                "{field} {value}"
+            );
+        }
+    }
+    for most in [
+        json!(9_007_199_254_740_991_u64),
+        json!(9_007_199_254_740_991.0),
+    ] {
+        let mosts = json!({"first_seconds": most, "factor": most});
+        assert!(taken_with(at, Some(mosts)), "{most}");
+    }
 }

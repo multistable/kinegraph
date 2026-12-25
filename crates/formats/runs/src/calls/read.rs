@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `read`: a caller asks for a run's record, or for what changed in it after a number, and may ask the server to hold the request until there is something (API §6, §7.1).
 //!
-//! The body is read as a server reads it, as `start`'s is, from an object alone: a member that the call does not take is refused, and so is one in another form, null among them; `after` and `wait_seconds` are each read as the whole number where they are written with a zero fraction (types §2.6), and the schema states the most of each: of `after`, a record's number, 2^53, the most to which every reader holds a whole number exactly (types §2.6), and its type reads every body that the schema passes. A wait with no `after` is refused too, since the page makes it `malformed` (API §7.1), and the schema states the same by `dependentRequired`.
+//! The body is read as a server reads it, as `start`'s is, from an object alone: a member that the call does not take is refused, and so is one in another form, null among them; `after` and `wait_seconds` are each read as the whole number where they are written with a zero fraction (types §2.6), and the schema states the most of each: of `after`, a record's number, 2^53 − 1, the most of a published number not held in 32 bits (types §2.6), and its type reads every body that the schema passes. A wait with no `after` is refused too, since the page makes it `malformed` (API §7.1), and the schema states the same by `dependentRequired`.
 //!
 //! The reply holds the record's number, the run's own fields where they are in it, and the seven lists of the record's other parts, each written where it is empty (API §7.1). Of the parts in those lists, this build writes firings and tokens (record §2.2, §2.4); messages, receipts, what a process asked for and the summaries of turns are each read past by a client as a part of a form that a later edition states (API §9), and no runner of this build writes one; where a store keeps one, the reply holds it as it was kept. In [`ReadReply`], each of their five lists, `messages`, `receipts`, `asked_jobs`, `asked_approvals` and `turn_summaries`, is a [`NotYetWritten`], which its type writes `[]`; its schema states a list and no more, so that a client takes the parts that a later build writes there.
 //!
@@ -19,14 +19,6 @@ use serde_json::value::RawValue;
 use crate::record::{Firing, PartKind, PartText, Run, Token};
 use crate::{RunId, WaitSeconds};
 
-/// The most of `after` that the schema states: 2^53, [`number::MOST_WHOLE`], the most to which a reader that holds a number as a double holds every whole number exactly (types §2.6).
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "2^53 is a whole number past 0 that a u64 holds exactly"
-)]
-const MOST_AFTER: u64 = number::MOST_WHOLE as u64;
-
 /// The body of `read`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
@@ -36,7 +28,6 @@ pub struct Read {
     pub run: RunId,
     /// A record's number. Given, the reply is the update after it: what changed after that number alone (record §7). Left out, the reply is the whole record.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(range(max = MOST_AFTER))]
     pub after: Option<NonZeroU64>,
     /// How long the server holds the request until the record's number is greater than `after`, in seconds (API §6). It is given only with `after`. Left out, the server holds it for none.
     #[serde(skip_serializing_if = "Option::is_none")]
