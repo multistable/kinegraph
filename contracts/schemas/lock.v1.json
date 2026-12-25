@@ -76,7 +76,8 @@
             "timeout_seconds": {
               "type": "integer",
               "description": "What a node of the kind takes where it leaves `timeout_seconds` out.",
-              "minimum": 1
+              "minimum": 1,
+              "maximum": 4294967295
             },
             "connection": {
               "description": "Whether a node of the kind names a connection. Left out, it names none.",
@@ -183,7 +184,8 @@
             "timeout_seconds": {
               "type": "integer",
               "description": "What a node of the kind takes where it leaves `timeout_seconds` out.",
-              "minimum": 1
+              "minimum": 1,
+              "maximum": 4294967295
             },
             "connection": {
               "description": "Whether a node of the kind names a connection. Left out, it names none.",
@@ -327,17 +329,20 @@
         "attempts": {
           "type": "integer",
           "description": "How many attempts the work gets. `1` means that it is never tried again.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4294967295
         },
         "first_seconds": {
           "type": "number",
           "minimum": 0,
-          "description": "The wait before the second attempt, in seconds."
+          "description": "The wait before the second attempt, in seconds.",
+          "maximum": 9007199254740991
         },
         "factor": {
           "type": "number",
           "minimum": 1,
-          "description": "What each later wait is multiplied by."
+          "description": "What each later wait is multiplied by.",
+          "maximum": 9007199254740991
         },
         "non_retryable_error_types": {
           "type": "array",
@@ -481,7 +486,8 @@
         "cap": {
           "type": "integer",
           "description": "The most emissions that one firing makes on a port that does not close. Left out, the port emits once.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4294967295
         }
       },
       "required": [

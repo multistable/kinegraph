@@ -306,6 +306,10 @@ fn retry_and_timeout_seconds_hold_their_forms() {
         "a whole number from 1 to 4,294,967,295",
         "a whole number of seconds from 60 to 2,592,000",
     );
+    let (first, factor) = (
+        "a number from 0 to 9,007,199,254,740,991",
+        "a number from 1 to 9,007,199,254,740,991",
+    );
     let wrong = [
         ("attempts", json!(0), out, count),
         ("attempts", json!(1.5), form, count),
@@ -314,8 +318,8 @@ fn retry_and_timeout_seconds_hold_their_forms() {
         ("attempts", json!(4_294_967_297_u64), out, count),
         ("attempts", json!(18_446_744_073_709_551_616.0), out, count),
         ("attempts", json!(1e30), out, count),
-        ("first_seconds", json!(-1), out, "a number of 0 or more"),
-        ("factor", json!(0.5), out, "a number of 1 or more"),
+        ("first_seconds", json!(-1), out, first),
+        ("factor", json!(0.5), out, factor),
         ("hold_seconds", json!(59), out, hold),
         ("hold_seconds", json!(2_592_001), out, hold),
         ("hold_seconds", json!(60.5), form, hold),

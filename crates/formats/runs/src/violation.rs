@@ -42,7 +42,7 @@ impl Violation {
         schemars::schema_for!(Self).to_value()
     }
 
-    /// Returns the violation as an error's `details`, as `config.violated` carries one (errors §3.1): the object that the type writes.
+    /// Returns the violation as an error's `details`, as `config.violated` and `given.violated` each carry one (errors §3.1): the object that the type writes.
     ///
     /// # Examples
     ///

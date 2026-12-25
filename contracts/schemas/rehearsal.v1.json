@@ -149,7 +149,8 @@
         "number": {
           "type": "integer",
           "description": "The record's number: that of the last write that changed it (record §1).",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "run": {
           "$ref": "#/$defs/Run",
@@ -201,7 +202,8 @@
             {
               "type": "integer",
               "minimum": 0,
-              "description": "A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."
+              "description": "A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2).",
+              "maximum": 9007199254740991
             }
           ],
           "description": "The edition that the run keeps, from its first step on (versions §2): left out while the run is `pending`."
@@ -251,7 +253,8 @@
         "changed": {
           "type": "integer",
           "description": "The record's number at the write that last changed these fields.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -655,7 +658,8 @@
         "changed": {
           "type": "integer",
           "description": "The record's number at the write that last changed the firing.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -877,7 +881,8 @@
         "attempt": {
           "type": "integer",
           "description": "The attempt's number, from 1.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4294967295
         },
         "worker": {
           "description": "The worker that it was handed out to, left out where it was not handed out to one.",
@@ -953,7 +958,8 @@
         "retry_after_seconds": {
           "type": "number",
           "minimum": 0,
-          "description": "How long to wait before another attempt, in seconds, where what failed said so."
+          "description": "How long to wait before another attempt, in seconds, where what failed said so.",
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -991,7 +997,8 @@
         "changed": {
           "type": "integer",
           "description": "The record's number at the write that added it.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -1630,12 +1637,14 @@
         "line": {
           "type": "integer",
           "description": "The line, from 1.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "column": {
           "type": "integer",
           "description": "The column, from 1, in code points.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "rule": {
           "type": "string",

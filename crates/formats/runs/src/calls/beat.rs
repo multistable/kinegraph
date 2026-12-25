@@ -22,7 +22,6 @@ pub struct Beat {
     /// The job's key, as the worker was handed it.
     pub key: JobKey,
     /// The attempt's number, as the worker was handed it.
-    #[schemars(range(max = u32::MAX))]
     pub attempt: NonZeroU32,
 }
 

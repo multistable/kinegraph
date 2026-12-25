@@ -3,10 +3,11 @@
 //!
 //! A reader refuses a version that it does not know, so the version of a file's format or of a protocol is one fixed value and not any number: version 1, whose number is stated here once. [`One`] reads the number `1`, and `1.0` as the same value (types §2.6), and refuses every other value: another number, a text, a boolean, null, a list and an object. The line's `format_version` is stated and read apart, in its plain spelling alone (command line §3).
 //!
-//! A protocol is spoken: this build speaks the version 1 of each of its protocols, and what [`Unspoken`] says that it speaks is written from that number (versions §2). [`StatedProtocol::of`] reads the member `protocol` of an object alone, and tells three cases apart: it states the version 1, it states another whole number, or it states none.
+//! A protocol is spoken: this build speaks the version 1 of each of its protocols, and what [`Unspoken`] says that it speaks is written from that number (versions §2). [`StatedProtocol::of`] reads the member `protocol` of an object alone, and tells three cases apart: it states the version 1, it states a version from 2 to 4,294,967,295, which it does not speak, or it states none.
 
 use std::borrow::Cow;
 
+use number::{WholeNumber, whole_number};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::{Error as _, Unexpected};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -29,7 +30,7 @@ impl<'de> Deserialize<'de> for One {
     /// Reads the number `1`, written whole or with a zero fraction, and refuses every other value.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let number = Number::deserialize(deserializer)?;
-        if is_one(&number) {
+        if whole_number(&number) == Some(WholeNumber::Unsigned(u64::from(ONE))) {
             Ok(Self)
         } else {
             Err(D::Error::invalid_value(
@@ -54,7 +55,7 @@ impl JsonSchema for One {
     }
 }
 
-/// A protocol's version that a body states and that this build does not speak: a whole number other than 1.
+/// A protocol's version that a body states and that this build does not speak: a whole number from 2 to 4,294,967,295, the most that a version's 32 bits hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unspoken;
 
@@ -79,9 +80,9 @@ impl Unspoken {
 pub enum StatedProtocol {
     /// It states the version 1: the number `1`, written whole or with a zero fraction (types §2.6).
     One,
-    /// It states a whole number other than 1.
+    /// It states a whole number from 2 to 4,294,967,295, a version that this build does not speak.
     Unspoken(Unspoken),
-    /// It states none: the member is left out, or holds what is no whole number. The body's own reader refuses it.
+    /// It states none: the member is left out, or holds what is no version, a whole number from 1 to 4,294,967,295: 0, a number below 0 or past 32 bits, and one with a fraction, among them. The body's own reader refuses it.
     Unstated,
 }
 
@@ -101,22 +102,17 @@ impl StatedProtocol {
     /// ```
     #[must_use]
     pub fn of(object: &Map<String, Value>) -> Self {
-        match object.get("protocol").and_then(Value::as_number) {
-            Some(number) if is_one(number) => Self::One,
-            Some(number) if is_whole(number) => Self::Unspoken(Unspoken),
-            Some(_) | None => Self::Unstated,
+        let stated = (object.get("protocol"))
+            .and_then(Value::as_number)
+            .and_then(whole_number);
+        match stated {
+            Some(WholeNumber::Unsigned(version)) if version == u64::from(ONE) => Self::One,
+            Some(WholeNumber::Unsigned(version))
+                if (2..=u64::from(u32::MAX)).contains(&version) =>
+            {
+                Self::Unspoken(Unspoken)
+            }
+            Some(WholeNumber::Unsigned(_) | WholeNumber::Signed(_)) | None => Self::Unstated,
         }
     }
-}
-
-/// Returns whether `number` is 1, `1.0` among its forms (types §2.6). Each JSON number is read as a double, a whole one among them, so the double alone is judged.
-fn is_one(number: &Number) -> bool {
-    number
-        .as_f64()
-        .is_some_and(|double| double.to_bits() == f64::from(ONE).to_bits())
-}
-
-/// Returns whether `number` is a whole number: a double of no fraction, as each JSON number is read as one (types §2.6).
-fn is_whole(number: &Number) -> bool {
-    number.as_f64().is_some_and(|double| double.fract() == 0.0)
 }
