@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a refusal of a `beat` or a `settle` ends, against the test server: its attempt alone.
 
-A reply to either that is not read ends its attempt too, and never the worker (worker §3). How a
-worker asks a refused call again, and which refusals of a `take` end it, is in
-`test_worker_refused.py`. Each worker here ends where the test server refuses a `take` for good.
+A reply to either that is not read ends its attempt too, and never the worker (worker §3): its
+tests are in `test_worker_answered.py`. How a worker asks a refused call again, and which refusals
+of a `take` end it, is in `test_worker_refused.py`. Each worker here ends where the test server
+refuses a `take` for good.
 """
 
 import asyncio
