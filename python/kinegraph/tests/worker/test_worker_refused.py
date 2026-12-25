@@ -22,14 +22,14 @@ from desk import (
     problem,
     raw,
 )
-from jobs import ENDING, NAMED, by_call, calls, job, jobs, take
+from jobs import ENDING, FIRST_WAIT, NAMED, by_call, calls, job, jobs, served, take
 from pydantic import JsonValue
 from shop import EXAMPLES, ORDER, Order, Slip
 
-from kinegraph import Effect, Job, NotServed, Worker, effect, serving
+from kinegraph import Effect, Job, effect
 
-# The first wait before a refused call is asked again, as the tests make it.
-FIRST_WAIT = 0.01
+# Each worker here beats and asks a refused call again at the tests' quick pace.
+pytestmark = pytest.mark.usefixtures("quick")
 
 # The keys of the jobs whose work was cancelled.
 CANCELLED: list[str] = []
@@ -56,20 +56,9 @@ async def waits(job: Job, config: Order) -> Slip:
 
 
 @pytest.fixture(autouse=True)
-def quick(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Makes a worker's beats and waits short, and starts its program with no argument."""
-    monkeypatch.setattr(serving, "_BEAT_SECONDS", 0.05)
-    monkeypatch.setattr(serving, "_FIRST_WAIT", FIRST_WAIT)
-    monkeypatch.setattr(serving, "_LAST_WAIT", 0.02)
-    monkeypatch.setattr("sys.argv", ["worker"])
+def cleared() -> None:
+    """Forgets the work that an earlier test cancelled."""
     CANCELLED.clear()
-
-
-def served(desk: Desk, *carried: Effect[Order, Slip], max_jobs: int = 1) -> NotServed:
-    """Runs a worker against the test server until it is refused for good, and returns why."""
-    with pytest.raises(NotServed) as ended:
-        Worker(carried or [ORDER], server=desk.address, space="shop", max_jobs=max_jobs).run()
-    return ended.value
 
 
 def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
@@ -87,7 +76,7 @@ def test_a_take_that_the_server_has_no_room_for_is_asked_at_once_without_a_hold(
     unavailable = answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", "1"))
     desk.replies += by_call(take=[unavailable, jobs(), ENDING])
 
-    served(desk)
+    served(desk, ORDER)
 
     assert calls(desk) == [take(), take(1, 0), take()]
     at = [asked.at for asked in desk.asked]
@@ -111,7 +100,7 @@ def test_a_take_that_holds_nothing_and_is_refused_as_unavailable_waits_as_any_re
     unavailable = answered(503, UNAVAILABLE, PROBLEM)
     desk.replies += by_call(take=[unavailable, unavailable, jobs(), ENDING])
 
-    served(desk)
+    served(desk, ORDER)
 
     assert calls(desk) == [take(), take(1, 0), take(1, 0), take()]
     at = [asked.at for asked in desk.asked]
@@ -142,7 +131,7 @@ def test_a_take_said_to_wait_is_said_answered_once_across_the_take_asked_at_once
     unavailable = answered(503, UNAVAILABLE, PROBLEM)
     desk.replies += by_call(take=[raw(b""), unavailable, jobs(), raw(b""), jobs(), ENDING])
 
-    served(desk)
+    served(desk, ORDER)
 
     assert calls(desk) == [take(), take(), take(1, 0), take(), take(), take()]
     waits = (
@@ -187,7 +176,7 @@ def test_a_refusal_that_asking_again_may_mend_is_asked_again_after_a_wait(
     """
     desk.replies += by_call(take=[refusal] * 3 + [jobs(), ENDING])
 
-    served(desk)
+    served(desk, ORDER)
 
     assert calls(desk) == [take()] * 5
     gaps = [later.at - earlier.at for earlier, later in itertools.pairwise(desk.asked[:4])]
@@ -222,7 +211,7 @@ def test_a_refusal_that_asking_again_does_not_mend_ends_the_worker(
     """
     desk.replies.append(answered(status, problem(status, code, reason, **details), PROBLEM))
 
-    ended = served(desk)
+    ended = served(desk, ORDER)
 
     assert (ended.code, ended.reason, len(desk.asked)) == (code, reason, 1)
 
@@ -253,7 +242,7 @@ def test_a_settlement_refused_for_good_ends_nothing_but_its_attempt(
         take=[jobs(job("k1")), jobs(job("k2")), ENDING], settle=[FORBIDDEN, ACCEPTED]
     )
 
-    ended = served(desk)
+    ended = served(desk, ORDER)
 
     assert ended.reason == "malformed"
     asked = calls(desk)

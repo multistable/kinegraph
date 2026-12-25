@@ -20,14 +20,14 @@ from desk import (
     answered,
     late,
 )
-from jobs import ENDING, NAMED, beat, by_call, calls, instant, job, jobs, take
+from jobs import ENDING, NAMED, beat, by_call, calls, instant, job, jobs, served, take
 from pydantic import JsonValue
 from shop import EXAMPLES, ORDER, Order, Slip
 
-from kinegraph import Effect, Job, NotServed, Worker, effect, serving
+from kinegraph import Job, effect
 
-# The first wait before a refused call is asked again, as the tests make it.
-FIRST_WAIT = 0.01
+# Each worker here beats and asks a refused call again at the tests' quick pace.
+pytestmark = pytest.mark.usefixtures("quick")
 
 # What each test's work did.
 STARTED: list[str] = []
@@ -75,21 +75,10 @@ DATA_KEY = "a-key-of-the-data"
 
 
 @pytest.fixture(autouse=True)
-def quick(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Makes a worker's beats and waits short, and starts its program with no argument."""
-    monkeypatch.setattr(serving, "_BEAT_SECONDS", 0.05)
-    monkeypatch.setattr(serving, "_FIRST_WAIT", FIRST_WAIT)
-    monkeypatch.setattr(serving, "_LAST_WAIT", 0.02)
-    monkeypatch.setattr("sys.argv", ["worker"])
+def cleared() -> None:
+    """Forgets what the work of an earlier test did."""
     for listed in (STARTED, CANCELLED, ENDED, TOGETHER):
         listed.clear()
-
-
-def served(desk: Desk, *carried: Effect[Order, Slip], max_jobs: int = 1) -> NotServed:
-    """Runs a worker against the test server until it is refused for good, and returns why."""
-    with pytest.raises(NotServed) as ended:
-        Worker(carried or [ORDER], server=desk.address, space="shop", max_jobs=max_jobs).run()
-    return ended.value
 
 
 @pytest.mark.parametrize(
@@ -136,7 +125,7 @@ def test_a_job_is_taken_done_and_settled(
     settled = answered(200, reply)
     desk.replies += by_call(take=[jobs(job("k1")), ENDING], settle=[settled])
 
-    ended = served(desk)
+    ended = served(desk, ORDER)
 
     result = {"protocol": 1, "key": "k1", "attempt": 1, "result": {"slip_id": "k1o1"}}
     assert calls(desk) == [take(), ("settle", result), take()]
@@ -250,7 +239,7 @@ def test_a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled(
     handed = jobs(job("k1", "shop.other@1"), job("k2", "shop.order@2"))
     desk.replies += by_call(take=[handed, ENDING])
 
-    served(desk)
+    served(desk, ORDER)
 
     assert calls(desk) == [take(), take()]
     assert [record.getMessage() for record in caplog.records] == [

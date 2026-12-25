@@ -17,7 +17,7 @@ from jobs import ENDING, NAMED, by_call, calls, job, jobs, take
 from pydantic import JsonValue
 from shop import EXAMPLES, ORDER, Order, Slip
 
-from kinegraph import Job, NotServed, Worker, effect, serving
+from kinegraph import Job, NotServed, Worker, effect
 
 # The most of an attempt's number.
 MOST = 4294967295
@@ -30,11 +30,8 @@ async def waits(_job: Job, config: Order) -> Slip:
     return Slip(slip_id=config.order_id)
 
 
-@pytest.fixture(autouse=True)
-def started(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Makes a worker's beats short, and starts each worker's program with no argument."""
-    monkeypatch.setattr(serving, "_BEAT_SECONDS", 0.05)
-    monkeypatch.setattr("sys.argv", ["worker"])
+# Each worker here beats and asks a refused call again at the tests' quick pace.
+pytestmark = pytest.mark.usefixtures("quick")
 
 
 def settled_with(desk: Desk, reply: Reply) -> NotServed:
