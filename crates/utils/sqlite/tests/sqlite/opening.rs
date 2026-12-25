@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A database is opened on a file that is there, on a file made where it is missing, or in memory, with its settings; a file's version is read with no setting given it; and what is no database, is missing or is refused is said by its fault.
+//! A database is opened on a file that is there, on a file made where it is missing, in memory, or in memory shared by its name, with its settings; a file's version is read with no setting given it; and what is no database, is missing or is refused is said by its fault.
 
 use std::fs;
 use std::path::Path;
@@ -7,10 +7,10 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::Duration;
 
-use kinegraph_sqlite::{Connection, Fault, make, memory, open, version, version_in};
+use kinegraph_sqlite::{Connection, Fault, SharedMemory, make, memory, open, version, version_in};
 
 use crate::files::{PATIENT, folder};
-use crate::journals::{hot, journaled, listing};
+use crate::journals::{hot, journaled, listing, tables};
 
 /// Returns the journal of the database that `connection` reaches, as SQLite names it.
 #[cfg(test)]
@@ -290,6 +290,54 @@ fn a_database_in_memory_is_at_version_0_with_foreign_keys() {
 
     assert_eq!(number(&kept, "foreign_keys"), 1);
     assert_eq!(version(&kept), Ok(0));
+}
+
+/// Two connections to one shared database in memory reach one database: each reads what the other wrote, and each takes its busy time and `foreign_keys = ON`.
+///
+/// Scenario: a shared database in memory is made with a busy time of 1,234 ms, and a further connection is opened to it; the first makes a table `kept` and writes 1 in it; the second writes 2.
+///
+/// Expected behavior:
+/// - the second lists the table `kept`, and the first reads 1 and 2 in it;
+/// - `busy_timeout` is `1234` and `foreign_keys` is `1` on both.
+#[test]
+fn two_connections_to_one_shared_database_in_memory_read_each_other_s_writes() {
+    let busy = Duration::from_millis(1_234);
+    let (shared, first) = SharedMemory::made(busy).unwrap();
+    let second = shared.open(busy).unwrap();
+    first
+        .execute_batch("CREATE TABLE kept (n INTEGER) STRICT; INSERT INTO kept VALUES (1);")
+        .unwrap();
+    second.execute("INSERT INTO kept VALUES (2)", []).unwrap();
+
+    let mut read = first.prepare("SELECT n FROM kept ORDER BY n").unwrap();
+    let kept: Vec<i64> = (read.query_map([], |row| row.get(0)).unwrap())
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(tables(&second), ["kept"]);
+    assert_eq!(kept, [1, 2]);
+    for connection in [&first, &second] {
+        assert_eq!(number(connection, "busy_timeout"), 1_234);
+        assert_eq!(number(connection, "foreign_keys"), 1);
+    }
+}
+
+/// Two shared databases in memory of one process are two databases, as two stores in memory, or two tests', are.
+///
+/// Scenario: two shared databases in memory are made; the first is given a table `kept`.
+///
+/// Expected behavior:
+/// - the second lists no table;
+/// - the two compare as two.
+#[test]
+fn two_shared_databases_in_memory_are_two_databases() {
+    let (one, first) = SharedMemory::made(PATIENT).unwrap();
+    let (other, second) = SharedMemory::made(PATIENT).unwrap();
+    first
+        .execute_batch("CREATE TABLE kept (n INTEGER) STRICT;")
+        .unwrap();
+
+    assert_eq!(tables(&second), Vec::<String>::new());
+    assert_ne!(one, other);
 }
 
 /// A file that another makes while it is opened is opened whole, and not refused: SQLite, which did not find it as it opened it for writing, may find it as it looks again, and open it read-only.

@@ -608,15 +608,24 @@ dependencies = [
  "jsonschema",
  "kinegraph-access",
  "kinegraph-at-once",
+ "kinegraph-check",
  "kinegraph-cli-runtime",
+ "kinegraph-deployments",
  "kinegraph-graphs",
  "kinegraph-kept-deployments",
+ "kinegraph-kept-runs",
  "kinegraph-listen",
  "kinegraph-output",
  "kinegraph-principals",
  "kinegraph-releases-sqlite",
  "kinegraph-requests",
+ "kinegraph-runner",
+ "kinegraph-runner-local",
+ "kinegraph-runs",
+ "kinegraph-runs-clock",
+ "kinegraph-runs-sqlite",
  "kinegraph-settings",
+ "kinegraph-starting",
  "kinegraph-store",
  "kinegraph-ui-files",
  "serde_json",
@@ -1095,6 +1104,15 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "kinegraph-runs-clock"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-runner",
+ "kinegraph-runs",
+ "tokio",
 ]
 
 [[package]]

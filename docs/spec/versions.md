@@ -21,7 +21,7 @@ Every promise on this page holds from the first release on. Before that release 
 | the line that the command line prints | `format_version` | [command line](cli.md) §3 |
 | the program | its own, which `kinegraph describe` says | §4 |
 
-Each is `1` today, apart from a kind's version, which is its author's, and the program's.
+Each is `1` today, apart from a kind's version, which is its author's; the program's; and the store's, which is its build's (§3).
 
 Two things carry none. A revision is named by the digest of what was deployed ([deployments](deployments.md) §1). The file of [settings](settings.md) is read strictly, so a key that a build does not know is refused (§1 there).
 

@@ -3,7 +3,7 @@
 //!
 //! A crate that reaches SQLite reads it through this one, and names no other crate of it; which crates may read this one, the architecture skill says (`references/layers.md`, question 3). [`Connection`], [`Transaction`], [`Error`] and the rest are the library's own types, given again under this crate's name, and none is made again here.
 //!
-//! **Opening.** [`make`] opens the file at a path, and makes it where it is missing, with the folders above it; [`open`] opens a file that is there and makes none; [`memory`] opens a database in memory, which is lost with its connection. A connection to a file takes its busy time first, so that whatever it waits for, it waits that long; then the write-ahead log, in which a writer does not stop a reader; then `synchronous = FULL`, so that a commit is answered once it is written to the log and flushed; then `foreign_keys = ON`. Each setting is read back, and a connection that holds another value is refused: a commit on it might be answered before it is kept. A connection in memory takes `foreign_keys = ON` alone. [`version_in`] reads the version of a file that is there through a connection that is opened as [`open`] opens one and given the busy time alone, so that a file read so stays in the journal that it was in.
+//! **Opening.** [`make`] opens the file at a path, and makes it where it is missing, with the folders above it; [`open`] opens a file that is there and makes none; [`memory`] opens a database in memory, which is lost with its connection; [`SharedMemory`] names one that the connections of the process that open it by its name share, as a store's adapters do, each with a connection of its own. A connection to a file takes its busy time first, so that whatever it waits for, it waits that long; then the write-ahead log, in which a writer does not stop a reader; then `synchronous = FULL`, so that a commit is answered once it is written to the log and flushed; then `foreign_keys = ON`. Each setting is read back, and a connection that holds another value is refused: a commit on it might be answered before it is kept. A connection in memory takes `foreign_keys = ON` alone, and one to a shared database in memory its busy time first and then `foreign_keys = ON`. [`version_in`] reads the version of a file that is there through a connection that is opened as [`open`] opens one and given the busy time alone, so that a file read so stays in the journal that it was in.
 //!
 //! **The version.** A database's version is SQLite's `user_version`: the whole number that SQLite keeps in the database file's header, which no table holds. It is the count of moves applied to the database, so a database that no move has touched, a new one among them, is at 0. [`forward`] is given every move in their one order, each the text of its statements, and the version says how many of them the database holds: it applies each move past the version, in order, each with the version's step to the next in one transaction, and then the version is the count of moves given, which [`version_of`] gives, the one place that counts them. Nothing else writes the version. A move carries no number of its own: its place in the list is its number. So:
 //!
@@ -18,6 +18,7 @@
 mod fault;
 mod moving;
 mod opening;
+mod shared;
 mod unreadable;
 
 pub use rusqlite::{Connection, Error, ErrorCode, OptionalExtension, Transaction, params};
@@ -25,6 +26,7 @@ pub use rusqlite::{Connection, Error, ErrorCode, OptionalExtension, Transaction,
 pub use crate::fault::Fault;
 pub use crate::moving::{Moved, forward, version, version_of};
 pub use crate::opening::{make, memory, open, version_in};
+pub use crate::shared::SharedMemory;
 pub use crate::unreadable::unreadable;
 
 use rusqlite::TransactionBehavior;
