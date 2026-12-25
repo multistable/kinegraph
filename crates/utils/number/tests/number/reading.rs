@@ -4,14 +4,14 @@
 use std::num::NonZeroU32;
 
 use json_strategies::twins;
-use kinegraph_number::{Whole, read_whole, whole_number, whole_number_of};
+use kinegraph_number::{WholeNumber, read_whole, whole_number, whole_number_of};
 use proptest::prop_assert_eq;
 use proptest::test_runner::TestRunner;
 use serde::Deserialize;
 use serde_json::{Number, Value, json};
 
 /// Returns the whole numbers that the numbers of two values equal by construction are, side by side, each pair at one place.
-fn paired(one: &Value, other: &Value) -> Vec<(Option<Whole>, Option<Whole>)> {
+fn paired(one: &Value, other: &Value) -> Vec<(Option<WholeNumber>, Option<WholeNumber>)> {
     match (one, other) {
         (Value::Number(one), Value::Number(other)) => {
             vec![(whole_number(one), whole_number(other))]
@@ -76,11 +76,11 @@ fn a_double_with_a_fraction_is_no_whole_number() {
 #[test]
 fn a_whole_number_is_read_within_64_bits_past_2_53_too() {
     for (double, expected) in [
-        (9_007_199_254_740_992.0, Some(Whole::Unsigned(1 << 53))),
-        (9_223_372_036_854_775_808.0, Some(Whole::Unsigned(1 << 63))),
-        (-9_223_372_036_854_775_808.0, Some(Whole::Signed(i64::MIN))),
-        (1e19, Some(Whole::Unsigned(10_000_000_000_000_000_000))),
-        (-0.0, Some(Whole::Unsigned(0))),
+        (9_007_199_254_740_992.0, Some(WholeNumber::Unsigned(1 << 53))),
+        (9_223_372_036_854_775_808.0, Some(WholeNumber::Unsigned(1 << 63))),
+        (-9_223_372_036_854_775_808.0, Some(WholeNumber::Signed(i64::MIN))),
+        (1e19, Some(WholeNumber::Unsigned(10_000_000_000_000_000_000))),
+        (-0.0, Some(WholeNumber::Unsigned(0))),
         (18_446_744_073_709_551_616.0, None),
         (-9_223_372_036_854_777_856.0, None),
         (f64::NAN, None),
@@ -91,15 +91,15 @@ fn a_whole_number_is_read_within_64_bits_past_2_53_too() {
     }
     assert_eq!(
         whole_number(&Number::from(u64::MAX)),
-        Some(Whole::Unsigned(u64::MAX))
+        Some(WholeNumber::Unsigned(u64::MAX))
     );
     assert_eq!(
         whole_number(&Number::from(i64::MIN)),
-        Some(Whole::Signed(i64::MIN))
+        Some(WholeNumber::Signed(i64::MIN))
     );
     assert_eq!(
         whole_number(&Number::from(i64::MIN + 1)),
-        Some(Whole::Signed(i64::MIN + 1))
+        Some(WholeNumber::Signed(i64::MIN + 1))
     );
 }
 

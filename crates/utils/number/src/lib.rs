@@ -49,7 +49,7 @@ pub fn json(double: f64) -> Option<Number> {
 
 /// A whole number of 64 bits that a JSON number is: one of no sign, or one below zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Whole {
+pub enum WholeNumber {
     /// One of no sign.
     Unsigned(u64),
     /// One below zero.
@@ -77,14 +77,14 @@ const LEAST_SIGNED: f64 = -9_223_372_036_854_775_808.0;
     reason = "the double has no fraction and stands within the type's range, so the cast is exact"
 )]
 #[must_use]
-pub fn whole_number_of(double: f64) -> Option<Whole> {
+pub fn whole_number_of(double: f64) -> Option<WholeNumber> {
     // The fraction of a double that is not finite is NaN, which is not 0, so it is none here too.
     if double.fract() != 0.0 {
         None
     } else if (0.0..PAST_UNSIGNED).contains(&double) {
-        Some(Whole::Unsigned(double as u64))
+        Some(WholeNumber::Unsigned(double as u64))
     } else if (LEAST_SIGNED..0.0).contains(&double) {
-        Some(Whole::Signed(double as i64))
+        Some(WholeNumber::Signed(double as i64))
     } else {
         None
     }
@@ -93,11 +93,11 @@ pub fn whole_number_of(double: f64) -> Option<Whole> {
 /// Returns the whole number that a JSON number is: one written whole, or a double that
 /// [`whole_number_of`] reads as one; none otherwise.
 #[must_use]
-pub fn whole_number(number: &Number) -> Option<Whole> {
+pub fn whole_number(number: &Number) -> Option<WholeNumber> {
     if let Some(unsigned) = number.as_u64() {
-        Some(Whole::Unsigned(unsigned))
+        Some(WholeNumber::Unsigned(unsigned))
     } else if let Some(signed) = number.as_i64() {
-        Some(Whole::Signed(signed))
+        Some(WholeNumber::Signed(signed))
     } else {
         number.as_f64().and_then(whole_number_of)
     }
@@ -127,8 +127,8 @@ pub fn read_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(
 ) -> Result<T, D::Error> {
     let value = Value::deserialize(deserializer)?;
     let value = match value.as_number().and_then(whole_number) {
-        Some(Whole::Unsigned(unsigned)) => Value::from(unsigned),
-        Some(Whole::Signed(signed)) => Value::from(signed),
+        Some(WholeNumber::Unsigned(unsigned)) => Value::from(unsigned),
+        Some(WholeNumber::Signed(signed)) => Value::from(signed),
         None => value,
     };
     T::deserialize(value).map_err(D::Error::custom)

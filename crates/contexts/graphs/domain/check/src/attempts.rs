@@ -10,7 +10,7 @@ use graphs::bounds::{
     LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, TIMEOUT_SECONDS_LEFT_OUT,
 };
 use graphs::{Exhausted, Rule};
-use number::{Whole, whole_number};
+use number::{WholeNumber, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -104,10 +104,10 @@ pub(crate) fn timeout(findings: &mut Findings, at: &Pointer, timeout: &Value) {
 /// (types §2.6); none where it is not one.
 pub(crate) fn whole(value: &Value, least: u32, most: u32) -> Option<u32> {
     match value.as_number().and_then(whole_number)? {
-        Whole::Unsigned(whole) => u32::try_from(whole)
+        WholeNumber::Unsigned(whole) => u32::try_from(whole)
             .ok()
             .filter(|whole| (least..=most).contains(whole)),
-        Whole::Signed(_) => None,
+        WholeNumber::Signed(_) => None,
     }
 }
 
