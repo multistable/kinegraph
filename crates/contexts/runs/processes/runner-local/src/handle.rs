@@ -13,12 +13,12 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::Task;
 
-/// Why a worker's call is answered no reply: `take`, `beat` and `settle` of a [`LocalRunner`] (local §4, §7).
+/// Why a worker's `beat` or `settle` of a [`LocalRunner`] is answered no reply (local §4, §7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotAnswered {
-    /// What keeps the runs or the deployments did not serve the call, as its ports' `Unavailable` says, a failure that the engine makes of a limit is not recorded, or the task has ended: asking again may be answered (`unavailable`, API §4).
+    /// What keeps the runs or the deployments did not serve the call, as its ports' `Unavailable` says; the limits, a read that names no run, are not read, whatever the cause; a failure that the engine makes of a limit is not recorded; or the task has ended: asking again may be answered (`unavailable`, API §4).
     Unavailable,
-    /// What keeps the runs holds what cannot be read back as it was kept, as its ports' `Unreadable` says, or answers what it never answers; or the call needs a run that is set aside, whatever set it aside (local §7), and is answered the same until a server starts or what the store holds is mended (`internal_error`, API §4). A start of a revision that this build's check refuses is unavailable ([`NotStarted::Unavailable`](starting::NotStarted::Unavailable)), where a worker's call of a run of it is unreadable, since the run stays set aside until a server starts.
+    /// What the call needs of the attempt or of the run that it names cannot be read back as it was kept, as the ports' `Unreadable` says; that run is set aside, whatever set it aside (local §7); or the machine judges a violation that holds none, which it never does. It is answered the same until a server starts or what the store holds is mended (`internal_error`, API §4). A start of a revision that this build's check refuses is unavailable ([`NotStarted::Unavailable`](starting::NotStarted::Unavailable)), where a worker's call of a run of it is unreadable, since the run stays set aside until a server starts.
     Unreadable,
 }
 
@@ -58,12 +58,12 @@ impl LocalRunner {
     ///
     /// # Errors
     ///
-    /// [`NotAnswered::Unavailable`] where no attempt is handed out because the store did not serve the read of the attempts that may be handed out or a hand-out of one; where the limits that came at or before the call's instant are not read, or a failure that the engine makes of one is not recorded; or where the task has ended. [`NotAnswered::Unreadable`] where no attempt is handed out because the store cannot read back what it holds of the attempts that may be handed out, or where it cannot read back what it holds of the limits.
+    /// [`Unavailable`] where no attempt is handed out because the store did not serve a hand-out, or the read of the attempts that may be handed out is not answered, whatever the cause; where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded; or where the task has ended. A record, a part, an attempt or a hand-out that the store cannot read back sets its run aside and does not stop the call.
     pub fn take(
         &self,
         space: &Space,
         take: &Take,
-    ) -> impl Future<Output = Result<TakeReply, NotAnswered>> + Send + use<> {
+    ) -> impl Future<Output = Result<TakeReply, Unavailable>> + Send + use<> {
         let (reply, answer) = oneshot::channel();
         let sent = (self.asked)
             .send(Asked::Take(Taking {
@@ -74,9 +74,9 @@ impl LocalRunner {
             .is_ok();
         async move {
             if !sent {
-                return Err(NotAnswered::Unavailable);
+                return Err(Unavailable);
             }
-            answer.await.unwrap_or(Err(NotAnswered::Unavailable))
+            answer.await.unwrap_or(Err(Unavailable))
         }
     }
 
@@ -121,7 +121,7 @@ impl LocalRunner {
     ///
     /// # Errors
     ///
-    /// [`NotAnswered::Unavailable`] where the store did not serve the call; where the limits that came at or before the call's instant are not read, or a failure that the engine makes of one is not recorded; or where the task has ended. [`NotAnswered::Unreadable`] where the store cannot read back what it holds of the attempt, or of the limits.
+    /// [`NotAnswered::Unavailable`] where the store did not serve the call; where the limits that came at or before the call's instant are not read, whatever the cause, or a failure that the engine makes of one is not recorded; or where the task has ended. [`NotAnswered::Unreadable`] where the store cannot read back what it holds of the attempt.
     pub fn beat(
         &self,
         space: &Space,
@@ -209,7 +209,7 @@ pub(crate) struct Taking {
     /// The body.
     pub(crate) body: Take,
     /// Where the answer goes.
-    pub(crate) reply: oneshot::Sender<Result<TakeReply, NotAnswered>>,
+    pub(crate) reply: oneshot::Sender<Result<TakeReply, Unavailable>>,
 }
 
 /// A worker's `settle`, with where its answer goes.

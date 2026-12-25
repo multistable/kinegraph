@@ -17,7 +17,7 @@ use starting::{CheckedGraphs, Waiters};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::yield_now;
 
-use crate::handle::{Asked, Beating, NotAnswered, Settling, Taking};
+use crate::handle::{Asked, Beating, Settling, Taking};
 use crate::held::HeldTake;
 use crate::stepping::Known;
 use crate::{RUNS_HELD, TRIED_AGAIN};
@@ -57,8 +57,8 @@ pub struct Task<S, D, C> {
     pub(crate) next_timer: Option<Instant>,
     /// The instant at which the next attempt's limit comes, as far as the task knows: a hand-out and a step's opened attempt lower it, and nothing raises it but a read of the limits; none where none is kept.
     pub(crate) next_limit: Option<Instant>,
-    /// How a `take`, a `settle` and a `beat` are answered while a limit that came is not read, or a failure that the engine makes of one is not recorded: as the read or the record that failed was; none where no limit is owed.
-    pub(crate) limits_owed: Option<NotAnswered>,
+    /// Whether a limit that came is not read, or a failure that the engine makes of one is not recorded: a `take`, a `settle` and a `beat` are then unavailable.
+    pub(crate) limits_owed: bool,
     /// Whether the store could not read back what it holds of the limits since a read of them last answered, which is said once.
     pub(crate) limits_unreadable: bool,
     /// The `take`s that wait for an attempt.
@@ -113,7 +113,7 @@ impl<S, D, C> Task<S, D, C> {
             listed: false,
             next_timer: None,
             next_limit: None,
-            limits_owed: None,
+            limits_owed: false,
             limits_unreadable: false,
             held: Vec::new(),
             idle: Vec::new(),

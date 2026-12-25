@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use at_once::at_once;
 use kept_live_runs::{KeptLiveRuns, NotSettled};
+use kinegraph_runner::Unavailable;
 use kinegraph_runner_local::{LocalRunner, NotAnswered};
 use runs::{
     Beat, BeatReply, BeatVerdict, Command, Instant, Job, JobKey, Occurrence, RunId, Settle,
@@ -157,7 +158,7 @@ fn a_worker_s_calls_are_unavailable_while_the_failure_of_a_limit_is_not_recorded
         let answer = runner.settle(&shop(), &settle_of(&job, result)).await;
         assert_eq!(answer, Err(NotAnswered::Unavailable));
         let reply = runner.take(&shop(), &take(None)).await;
-        assert_eq!(reply, Err(NotAnswered::Unavailable));
+        assert_eq!(reply, Err(Unavailable));
         let settled = (server.store.written().into_iter())
             .filter(|written| written.method == Method::RecordSettled && written.run == run);
         assert_eq!(settled.count(), 0);

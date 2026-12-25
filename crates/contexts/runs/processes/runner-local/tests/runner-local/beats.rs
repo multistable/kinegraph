@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; unavailable where the store did not serve the call and while the limits that came are not read; and unreadable where the store cannot read back what it holds of the attempt, and while it cannot read back what it holds of the limits.
+//! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; unavailable where the store did not serve the call and while the limits that came are not read, whatever the cause; and unreadable where the store cannot read back what it holds of the attempt.
 
 use std::fmt::Write as _;
 use std::num::NonZeroU32;
 
+use access::Space;
 use kept_live_runs::{NotBeaten, NotRead};
+use kinegraph_runner::Unavailable;
 use kinegraph_runner_local::NotAnswered;
 use log::Level;
 use runs::{BeatVerdict, Command, JobKey, Settle, SettleReply, Settlement};
@@ -145,7 +147,7 @@ fn a_beat_while_the_limits_are_unread_is_unavailable() {
         let answer = runner.settle(&shop(), &settle_of(&job, result)).await;
         assert_eq!(answer, Err(NotAnswered::Unavailable));
         let reply = runner.take(&shop(), &take(None)).await;
-        assert_eq!(reply, Err(NotAnswered::Unavailable));
+        assert_eq!(reply, Err(Unavailable));
         assert_eq!(made(&server, &run), Vec::new());
         server.move_to(after(at, 150));
         assert_eq!(
@@ -184,18 +186,19 @@ fn a_beat_with_an_earlier_instant_after_a_stop_is_still_stop() {
     });
 }
 
-/// While the store cannot read back what it holds of the limits, a `take`, a `beat` and a `settle` are answered unreadable, however often the task reads the limits again; the server says so once, at `error`, with no value in the line, and not at `warn`; once a read of the limits answers, the calls are served, and the next such fault is said again.
+/// While the store cannot read back what it holds of the limits, a `take`, a `beat` and a `settle` are answered unavailable, in every space, since the read is of every space, however often the task reads the limits again; the server says so once, at `error`, with no value in the line, and not at `warn`; once a read of the limits answers, the calls are served, and the next such fault is said again.
 ///
-/// Scenario: the store cannot read back what it holds of the limits at its first three reads; a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is stepped to its open attempt; a worker takes, beats the attempt and settles it with the refund's result as the run starts, a minute on and two minutes on; then, three minutes on, it does the same, at the fourth read, which answers; then the store cannot read back what it holds of the limits at its fifth read, and the worker takes at the instant at which the task next wakes.
+/// Scenario: the store cannot read back what it holds of the limits at its first three reads; a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is stepped to its open attempt; a worker takes, beats the attempt and settles it with the refund's result as the run starts, a minute on and two minutes on, and a worker of the space `depot` takes too; then, three minutes on, it does the same, at the fourth read, which answers; then the store cannot read back what it holds of the limits at its fifth read, and the worker takes at the instant at which the task next wakes.
 ///
 /// Expected behavior:
-/// - as the run starts, a minute on and two minutes on, the take, the beat and the settle are each answered unreadable;
+/// - as the run starts, a minute on and two minutes on, the take, the beat and the settle are each answered unavailable, and so is the take in `depot`;
 /// - three minutes on, the take is handed the attempt, the beat is answered `go_on` and the settle `accepted`;
-/// - one line is said, at `error`, that the store cannot read back what it holds of the limits, until the fifth read; then the last take is answered unreadable, and a second such line is said;
+/// - one line is said, at `error`, that the store cannot read back what it holds of the limits, until the fifth read; then the last take is answered unavailable, and a second such line is said;
 /// - no line is said at `warn` that the limits are not read as unreadable.
 #[test]
-fn a_worker_s_calls_are_unreadable_while_the_limits_cannot_be_read_back() {
+fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
     listen();
+    let depot: Space = "depot".parse().unwrap();
     let server = timed(300);
     let at = server.now();
     for number in 1..=3 {
@@ -215,11 +218,13 @@ fn a_worker_s_calls_are_unreadable_while_the_limits_cannot_be_read_back() {
         for minutes in 0..3 {
             server.move_to(after(at, 60 * minutes));
             let reply = runner.take(&shop(), &take(None)).await;
-            assert_eq!(reply, Err(NotAnswered::Unreadable), "{minutes}");
+            assert_eq!(reply, Err(Unavailable), "{minutes}");
+            let elsewhere = runner.take(&depot, &take(None)).await;
+            assert_eq!(elsewhere, Err(Unavailable), "{minutes}");
             let beaten = beat(&runner, &job, attempt).await;
-            assert_eq!(beaten, Err(NotAnswered::Unreadable), "{minutes}");
+            assert_eq!(beaten, Err(NotAnswered::Unavailable), "{minutes}");
             let answer = runner.settle(&shop(), &body).await;
-            assert_eq!(answer, Err(NotAnswered::Unreadable), "{minutes}");
+            assert_eq!(answer, Err(NotAnswered::Unavailable), "{minutes}");
         }
         server.move_to(after(at, 180));
         assert_eq!(handed(&runner).await.len(), 1);
@@ -233,7 +238,7 @@ fn a_worker_s_calls_are_unreadable_while_the_limits_cannot_be_read_back() {
         let wake = runner.idle().await.unwrap().unwrap();
         server.move_to(wake);
         let reply = runner.take(&shop(), &take(None)).await;
-        assert_eq!(reply, Err(NotAnswered::Unreadable));
+        assert_eq!(reply, Err(Unavailable));
     });
     assert_eq!(said_unreadable(), 2);
     let unread = "the limits of the attempts of the store are not read (Unreadable)";

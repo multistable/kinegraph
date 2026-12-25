@@ -9,7 +9,6 @@ use runs::{Error, Failure, Instant, Made, Occurrence, Settled};
 use tokio::task::yield_now;
 
 use crate::TRIED_AGAIN;
-use crate::handle::NotAnswered;
 use crate::recording::number_at;
 use crate::refused::{Befell, Case};
 use crate::task::{Task, earliest};
@@ -20,33 +19,30 @@ where
     D: KeptDeployments,
     C: Clock,
 {
-    /// Settles as failed, at `now`, each attempt whose first limit came at or before it, in the order in which the store gives them, each recorded as its run's next occurrence at `now` (local §2, §4, §6), and learns the instant of the next limit. An attempt of a run that is set aside is left as it is. Where the store does not serve the read, or a failure's record, or cannot read back what it holds of the limits, the limits are read again at most [`TRIED_AGAIN`] later, and until then the limits are owed, answered as the read or the record that failed was. The last is a fault of what the store holds (local §7): it is said once at `error`, with no value in the line, and not again until a read of the limits answers.
+    /// Settles as failed, at `now`, each attempt whose first limit came at or before it, in the order in which the store gives them, each recorded as its run's next occurrence at `now` (local §2, §4, §6), and learns the instant of the next limit. An attempt of a run that is set aside is left as it is. Where the store does not serve the read, or a failure's record, or cannot read back what it holds of the limits, the limits are read again at most [`TRIED_AGAIN`] later, and until then the limits are owed. The last is a fault of what the store holds (local §7): it is said once at `error`, with no value in the line, and not again until a read of the limits answers.
     pub(crate) async fn settle_limits(&mut self, now: Instant) {
         let limits = match self.store.limits(now).await {
             Ok(limits) => limits,
             Err(not_read) => {
                 match not_read {
-                    NotRead::Unavailable => {
-                        log::warn!(
-                            "the limits of the attempts of the store are not read ({not_read:?}): they are read again"
-                        );
-                        self.limits_owed = Some(NotAnswered::Unavailable);
-                    }
+                    NotRead::Unavailable => log::warn!(
+                        "the limits of the attempts of the store are not read ({not_read:?}): they are read again"
+                    ),
                     NotRead::Unreadable => {
                         if !self.limits_unreadable {
                             log::error!(
-                                "the store cannot read back what it holds of the limits of the attempts: a `take`, a `settle` and a `beat` are unreadable until what it holds is mended"
+                                "the store cannot read back what it holds of the limits of the attempts: a `take`, a `settle` and a `beat` are unavailable until what it holds is mended"
                             );
                         }
                         self.limits_unreadable = true;
-                        self.limits_owed = Some(NotAnswered::Unreadable);
                     }
                 }
+                self.limits_owed = true;
                 self.next_limit = Some(now.later_by(TRIED_AGAIN));
                 return;
             }
         };
-        self.limits_owed = None;
+        self.limits_owed = false;
         self.limits_unreadable = false;
         self.next_limit = limits.next;
         for kept in limits.passed {
@@ -76,7 +72,7 @@ where
                         run.1.0,
                         run.0.as_str()
                     );
-                    self.limits_owed = Some(NotAnswered::Unavailable);
+                    self.limits_owed = true;
                     let again = Some(now.later_by(TRIED_AGAIN));
                     self.next_limit = earliest(self.next_limit, again);
                 }

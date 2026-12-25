@@ -46,8 +46,8 @@ where
         settlement: Settlement,
         now: Instant,
     ) -> Result<SettleReply, NotAnswered> {
-        if let Some(owed) = self.limits_owed {
-            return Err(owed);
+        if self.limits_owed {
+            return Err(NotAnswered::Unavailable);
         }
         let kept = match self.store.attempt(space, &key).await {
             Ok(Some(kept)) => kept,
@@ -130,8 +130,8 @@ where
     /// Answers a worker's `beat`, as [`LocalRunner::beat`](crate::LocalRunner::beat) says, at `now`: the store writes the beat, and the limits that came by `now` are settled already. A beat whose attempt the store cannot read back is said at `error` at each such beat, naming the space, the SHA-256 of the attempt's key and the case, and sets no run aside, since the store names none.
     pub(crate) async fn beat(&mut self, beating: Beating, now: Instant) {
         let Beating { space, body, reply } = beating;
-        let answer = if let Some(owed) = self.limits_owed {
-            Err(owed)
+        let answer = if self.limits_owed {
+            Err(NotAnswered::Unavailable)
         } else {
             let key = attempt_key(&body.key, body.attempt);
             match self.store.beat(&space, &key, now).await {
