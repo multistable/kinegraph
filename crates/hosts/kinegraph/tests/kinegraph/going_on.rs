@@ -29,6 +29,9 @@ const DEVELOPMENT: [&str; 2] = ["--listen", "127.0.0.1:0"];
 /// How many runs a weighed store holds.
 const RUNS: usize = 40;
 
+/// The number of the record of a run of the thin workflow once its first step is kept: 1 at its start, and 2 once its first step makes it `running` and opens its attempt, which no worker is handed here (record §1).
+const STEPPED: u64 = 2;
+
 /// How many rows the table holds whose join to itself each step of a weighed store counts over: 2,000, so 4,000,000 pairs, which `sqlite3` counts in about 60 ms on a laptop.
 const WEIGHT: u32 = 2_000;
 
@@ -194,21 +197,26 @@ fn a_server_answers_livez_while_it_goes_on_with_many_runs() {
     assert!(running.ended(PATIENCE).is_some());
 }
 
-/// A server stopped while it goes on with the runs of its store loses no step that it made, and the server that starts next goes on from the store with each run that it left.
+/// A server stopped while it goes on with the runs of its store loses no step that it made, and the server that starts next goes on from the store with each run that it left, and makes no step that the first made.
 ///
-/// Scenario: development's store holds [`RUNS`] runs of the thin workflow, started and untaken, and is weighed; a server in development starts over it and is stopped by `SIGINT` as soon as it says that it listens; once it has ended, the store is read, and its weight taken off; a second server starts over the store, and is stopped once every run is past its `started`.
+/// Scenario: development's store holds [`RUNS`] runs of the thin workflow, started and untaken, and is weighed; a server in development starts over it and is stopped by `SIGINT` once the store holds one of them past its `started`; once it has ended, the runs that the store holds past their `started` are kept, and the store's weight is taken off; a second server starts over the store, and is stopped once every run is past its `started`.
 ///
 /// Expected behavior:
-/// - the first server ends within the tests' patience, and the store then still holds a run at its `started`, untaken;
-/// - within the tests' patience, every run's record is past its `started`;
+/// - within the tests' patience, the store holds a run past its `started`, and the first server ends;
+/// - once it has ended, the store holds at least one run past its `started`, and at least one at it, untaken;
+/// - within the tests' patience, every run's record is past its `started`, and each is at [`STEPPED`], the number of a run of the thin workflow once its first step is kept: none of the first server's steps lost, and none made twice;
 /// - the second server ends within the tests' patience.
 #[test]
 fn a_stopped_server_loses_no_step_and_the_next_goes_on_from_the_store() {
     let (at, tables, runs) = holding("stopped", RUNS);
     weigh(&at);
     let (mut first, _address) = Running::ready_in(&at, &DEVELOPMENT);
+    let begun = within(PATIENCE, || one_taken(&tables, &runs));
     first.signal("INT");
     let first_ended = first.ended(PATIENCE).is_some();
+    let taken: Vec<&RunId> = (runs.iter())
+        .filter(|run| number(&tables, run) > 1)
+        .collect();
     let untaken = untaken(&tables, &runs);
     unweigh(&at);
 
@@ -216,8 +224,10 @@ fn a_stopped_server_loses_no_step_and_the_next_goes_on_from_the_store() {
     let stepped = within(PATIENCE, || all_taken(&tables, &runs));
     second.signal("INT");
 
-    assert!(first_ended);
-    assert!(untaken);
+    assert!(begun && first_ended);
+    assert!(!taken.is_empty() && untaken, "{} taken", taken.len());
     assert!(stepped);
+    let numbers: Vec<u64> = runs.iter().map(|run| number(&tables, run)).collect();
+    assert_eq!(numbers, [STEPPED; RUNS]);
     assert!(second.ended(PATIENCE).is_some());
 }
