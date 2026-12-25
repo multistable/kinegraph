@@ -25,7 +25,7 @@ use serde_json::{Map, Value, json};
 use crate::open::opened;
 use crate::{
     Described, LeafDescription, Line, Listing, Migrated, NoneFailed, Problem, Program, Reasons,
-    Version,
+    RuleItem, Version,
 };
 
 /// A file that is written from a type.
@@ -175,19 +175,9 @@ const WORKER_SENT: &[&str] = &[
     "Violation",
 ];
 
-/// Returns the rules of the check's findings (types §3), under `items`, each in the order of [`Rule::ALL`] with its name, `rule`, its `title`, its `fix` and its `example`, as the format holds them. An example that is not JSON is null, which the format's tests refuse.
+/// Returns the rules of the check's findings (types §3), under `items`, each a [`RuleItem`] in the order of [`Rule::ALL`]: its name, `rule`, its `title`, its `fix` and its `example`, as the format holds them. An example that is not JSON is null, which the format's tests refuse.
 fn rules() -> Value {
-    let items: Vec<Value> = Rule::ALL
-        .iter()
-        .map(|rule| {
-            json!({
-                "rule": rule,
-                "title": rule.title(),
-                "fix": rule.fix(),
-                "example": serde_json::from_str::<Value>(rule.example()).ok(),
-            })
-        })
-        .collect();
+    let items: Vec<RuleItem> = Rule::ALL.iter().copied().map(RuleItem::from).collect();
     json!({ "items": items })
 }
 
@@ -218,7 +208,7 @@ impl JsonSchema for WorkerCalls {
     }
 }
 
-/// A leaf's description, which one file states, with what `describe` gives under `$defs`: the program or one leaf (command line §7).
+/// A leaf's description, which one file states, with what `describe` gives under `$defs`: the program, one leaf, or a name's senses (command line §7).
 struct LeafParts;
 
 impl JsonSchema for LeafParts {
@@ -228,7 +218,7 @@ impl JsonSchema for LeafParts {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         let leaf = json_schema!({
-            "description": "A leaf's description, as `kinegraph describe <path>` gives it under `leaf` (command line §7). Under `$defs`, `Described` is what `describe` gives: the program under `program`, or one leaf under `leaf`.",
+            "description": "A leaf's description, as `kinegraph describe <path>` gives it under `leaf` (command line §7). Under `$defs`, `Described` is what `describe` gives: the program under `program`; one leaf under `leaf`, with `senses` beside it where its words have any; or a name's senses alone under `senses`.",
             "allOf": [generator.subschema_for::<LeafDescription>()],
         });
         // Stated under `$defs` alone: what `describe` gives is no leaf's description, so the root does not take it.

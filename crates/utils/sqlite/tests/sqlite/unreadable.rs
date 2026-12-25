@@ -5,7 +5,7 @@ use std::fs;
 
 use kinegraph_sqlite::{Connection, Error, make, memory, unreadable};
 
-use crate::damaging::damaged_past_its_first_page;
+use crate::damaging::damaged_past_its_schema;
 use crate::files::{PATIENT, folder};
 
 /// Returns a database in memory with a table `kept` of one column of no type, holding the text that is not UTF-8 and the number 1.
@@ -31,7 +31,7 @@ fn read_as_text(connection: &Connection, statement: &str) -> Error {
 
 /// SQLite's errors that say that what a database holds cannot be read back as it was kept are judged unreadable, and one that SQLite answers otherwise is not.
 ///
-/// Scenario: on a table of one column of no type, which holds a text that is not UTF-8 and a number, the text and the number are each read as a text; a table that is not there, and a column that is not there, are read; a second row of one key is written; a file whose pages past the first are damaged, and a file whose header is emptied, are each read.
+/// Scenario: on a table of one column of no type, which holds a text that is not UTF-8 and a number, the text and the number are each read as a text; a table that is not there, and a column that is not there, are read; a second row of one key is written; a file whose pages past its schema's are damaged, and a file whose header is emptied, are each read.
 ///
 /// Expected behavior:
 /// - the text that is not UTF-8, the number read as a text, the table and the column that are not there, the damaged page and the file that is no database are judged unreadable;
@@ -66,7 +66,7 @@ fn what_cannot_be_read_back_as_it_was_kept_is_unreadable_and_a_broken_key_is_not
     assert!(!unreadable(&twice), "{twice:?}");
 }
 
-/// Returns the error of reading a database whose pages past its first are overwritten with `0xff`, with no write-ahead log left.
+/// Returns the error of reading a database whose pages past its schema's are overwritten with `0xff`, with no write-ahead log left.
 #[cfg(test)]
 fn damaged() -> Error {
     let path = folder("unreadable-damaged").join("kept.db");
@@ -80,7 +80,7 @@ fn damaged() -> Error {
             )
             .unwrap();
     }
-    damaged_past_its_first_page(&path);
+    damaged_past_its_schema(&path);
     read_as_text(&Connection::open(&path).unwrap(), "SELECT value FROM kept")
 }
 
