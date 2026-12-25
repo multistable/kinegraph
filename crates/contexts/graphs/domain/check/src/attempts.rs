@@ -10,7 +10,7 @@ use graphs::bounds::{
     LEAST_HOLD_SECONDS, MOST_HOLD_SECONDS, TIMEOUT_SECONDS_LEFT_OUT,
 };
 use graphs::{Exhausted, Rule};
-use number::{MOST_AGREED, WholeNumber, whole_number};
+use number::{MOST_AGREED, MOST_AGREED_DOUBLE, WholeNumber, whole_number};
 use pointer::Pointer;
 use serde_json::{Map, Value};
 
@@ -27,11 +27,6 @@ const RETRY: [&str; 6] = [
     "exhausted",
     "hold_seconds",
 ];
-
-/// The most of `first_seconds` and of `factor`, [`MOST_AGREED`], as a double: the most of a
-/// published number not held in 32 bits (types §2.6).
-#[expect(clippy::cast_precision_loss, reason = "2^53 − 1 is a double exactly")]
-const MOST_NUMBER: f64 = MOST_AGREED as f64;
 
 /// Returns whether a value is of a field's form.
 type Fits = fn(&Value) -> bool;
@@ -141,11 +136,12 @@ fn number_refused(value: &Value) -> Rule {
     }
 }
 
-/// Returns whether `value` is a number from `least` to [`MOST_NUMBER`], compared as a double.
+/// Returns whether `value` is a number from `least` to the most of a published number not held in
+/// 32 bits, [`MOST_AGREED_DOUBLE`] (types §2.6), compared as a double.
 fn within(value: &Value, least: f64) -> bool {
     value
         .as_f64()
-        .is_some_and(|number| (least..=MOST_NUMBER).contains(&number))
+        .is_some_and(|number| (least..=MOST_AGREED_DOUBLE).contains(&number))
 }
 
 /// Returns `retry`, resolved once: each of its fields but `non_retryable_error_types`, which the

@@ -3,24 +3,19 @@
 //!
 //! It states no least: the type of a number of no sign states 0 itself, a whole number of no zero 1, and a range a least of its own.
 
-use number::MOST_AGREED;
+use number::{MOST_AGREED, MOST_AGREED_DOUBLE};
 use serde_json::{Map, Value};
 
-/// Takes out of `object`, one schema, the format that its type wrote, and states in its place the most that the format says: 4,294,967,295 of `uint32`, and [`MOST_AGREED`] of `uint64`, `uint` and `double`. A most that the type states already is kept where it is the less, the two compared as doubles, as a reader of JSON compares them. Of any other format it states none, and `every_published_number_but_a_value_states_its_least_and_its_most` refuses the file that holds it.
+/// Takes out of `object`, one schema, the format that its type wrote, and states in its place the most that the format says: 4,294,967,295 of `uint32`, and [`MOST_AGREED`] of `uint64`, `uint` and `double`. A most that the type states already is kept where it is the less, the two compared as doubles, as a reader of JSON compares them. Of any other format of a number it states none, and `every_published_number_but_a_value_states_its_least_and_its_most` refuses the file that holds it.
 pub(crate) fn state_most(object: &mut Map<String, Value>) {
     let Some(Value::String(format)) = object.remove("format") else {
         return;
     };
-    let most = match format.as_str() {
-        "uint32" => u64::from(u32::MAX),
-        "uint64" | "uint" | "double" => MOST_AGREED,
+    let (most, most_double) = match format.as_str() {
+        "uint32" => (u64::from(u32::MAX), f64::from(u32::MAX)),
+        "uint64" | "uint" | "double" => (MOST_AGREED, MOST_AGREED_DOUBLE),
         _ => return,
     };
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "each most is at most 2^53 − 1, which a double holds exactly"
-    )]
-    let most_double = most as f64;
     let stated = object.get("maximum").and_then(Value::as_f64);
     if stated.is_none_or(|stated| stated > most_double) {
         object.insert("maximum".to_owned(), Value::from(most));

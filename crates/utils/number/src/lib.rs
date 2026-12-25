@@ -26,6 +26,11 @@ pub const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
 /// (types §2.6).
 pub const MOST_AGREED: u64 = 9_007_199_254_740_991;
 
+/// [`MOST_AGREED`] as a double, which holds 2^53 − 1 exactly: the most of a number that a reader
+/// compares as a double.
+#[expect(clippy::cast_precision_loss, reason = "2^53 − 1 is a double exactly")]
+pub const MOST_AGREED_DOUBLE: f64 = MOST_AGREED as f64;
+
 /// Returns the whole number that `double` holds exactly, where it has no fraction and its
 /// magnitude is at most [`MOST_WHOLE`], `-0` as `0`: a whole number is exact up to 2^53
 /// (types §2.6). None where it has a fraction, its magnitude is past 2^53, or it is not finite.
