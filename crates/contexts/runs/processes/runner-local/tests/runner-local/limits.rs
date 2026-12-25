@@ -77,19 +77,23 @@ pub(crate) fn settle_of(job: &Job, settlement: Settlement) -> Settle {
     }
 }
 
+/// Returns the body of a worker's `beat` of the attempt `attempt` of the job `key`.
+pub(crate) fn beat_of(key: &JobKey, attempt: NonZeroU32) -> Beat {
+    serde_json::from_value(json!({
+        "protocol": 1,
+        "key": key,
+        "attempt": attempt,
+    }))
+    .unwrap()
+}
+
 /// Returns what `runner` answers a `beat` in `shop` of the attempt `attempt` of the job `key`: its verdict, or why it gives none.
 pub(crate) async fn beat(
     runner: &LocalRunner,
     key: &JobKey,
     attempt: NonZeroU32,
 ) -> Result<BeatVerdict, NotAnswered> {
-    let body: Beat = serde_json::from_value(json!({
-        "protocol": 1,
-        "key": key,
-        "attempt": attempt,
-    }))
-    .unwrap();
-    let reply = runner.beat(&shop(), &body).await;
+    let reply = runner.beat(&shop(), &beat_of(key, attempt)).await;
     reply.map(|BeatReply { verdict }| verdict)
 }
 
