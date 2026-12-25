@@ -9,12 +9,10 @@ use kinegraph_deployments::Kept;
 use kinegraph_runner_local::NotAnswered;
 use log::Level;
 use runs::{BeatVerdict, Job, RunId};
-use starting::{CheckedGraphs, Waiters};
 
 use crate::driver::{handed, settle_each, settled, take_of};
 use crate::keeping_deployments::Keeping;
 use crate::limits::beat;
-use crate::moved::MovedClock;
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
 use crate::{Server, case, on_one_thread, revision, shop, workflow_of};
@@ -110,11 +108,8 @@ fn with(before: &Server, fault: Fault) -> Server {
         }
     }
     let server = Server {
-        store: Arc::new(before.store.again()),
         deployments,
-        graphs: Arc::new(CheckedGraphs::default()),
-        waiters: Arc::new(Waiters::default()),
-        clock: Arc::new(MovedClock::new(before.now())),
+        ..before.again()
     };
     let unreadable = kept_live_runs::NotRead::Unreadable;
     match fault {

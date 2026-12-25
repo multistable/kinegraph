@@ -3,6 +3,7 @@
 //!
 //! While a `take` is held, the clock is moved to the runner's next wake where that comes before the `take`'s wait is up. Where it does not, the worker leaves the `take`, and the clock is moved to the wake that the runner gives with no `take` held, which is the next timer's. So an attempt that may start more than a minute after the last that was handed, and before the next timer, is never handed: none of the runners' cases holds one, since the refund tries again after 1.5 seconds and then 3.
 
+use std::num::NonZeroU32;
 use std::time::Duration;
 
 use at_once::at_once;
@@ -10,7 +11,10 @@ use kinegraph_runner::{Case, Driver, Ran, Unfinished};
 use kinegraph_runner_local::LocalRunner;
 use machine::finish_key;
 use runs::record::{Record, Status};
-use runs::{Command, Ended, Job, RunId, Settle, SettleReply, Settled, Take, Work};
+use runs::{
+    Attempt, Command, Ended, Job, JobKey, RunId, Settle, SettleReply, Settled, Settlement, Take,
+    Work,
+};
 use serde_json::json;
 
 use crate::plants::Method;
@@ -148,11 +152,28 @@ pub(crate) fn settled(case: &Case, job: &Job) -> Option<Settle> {
     let Some(Settled::Given(settlement)) = case.settlement(node, job.attempt) else {
         return None;
     };
-    Some(Settle {
-        key: job.key.clone(),
-        attempt: job.attempt,
-        settlement: settlement.clone(),
-    })
+    Some(settle_of(&job.key, job.attempt, settlement.clone()))
+}
+
+/// Returns a worker's `settle` of the attempt `attempt` of the job `key`, with `settlement`.
+pub(crate) fn settle_of(key: &JobKey, attempt: NonZeroU32, settlement: Settlement) -> Settle {
+    Settle {
+        key: key.clone(),
+        attempt,
+        settlement,
+    }
+}
+
+/// Returns each attempt that a step of `run` kept on `server` asked for, in the order asked.
+pub(crate) fn asked(server: &Server, run: &RunId) -> Vec<Attempt> {
+    (server.store.written().into_iter())
+        .filter(|written| written.method == Method::Step && written.run == *run)
+        .flat_map(|written| written.commands)
+        .filter_map(|command| match command {
+            Command::Run(attempt) => Some(attempt),
+            Command::SetTimer { key: _, at: _ } | Command::Finish { key: _, ended: _ } => None,
+        })
+        .collect()
 }
 
 /// Returns what was seen of `run`, which has ended on `server` or on the servers before it over its store: its record, and the commands of each step that the store kept, in the order kept, with the finish of the step that ended it.
