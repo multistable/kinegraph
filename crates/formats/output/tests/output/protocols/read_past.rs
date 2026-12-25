@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Every file of a protocol reads past what a later build adds: no object in it refuses a member, whether another case holds it or none does, but in the definitions that it leaves: a call's body, which the server reads and refuses a member more of, and a sum whose cases are told apart by what each refuses (API §1, §9; scenario §6; command line §3; versions §2).
+//! Every file of a protocol reads past what a later build adds: no object in it refuses a member, whether another case holds it or none does, but in the definitions that it leaves: a call's body, which the server reads and refuses a member more of, a sum whose cases are told apart by what each refuses, and a case of another sum that refuses what tells it apart (API §1, §9; scenario §6; command line §3; versions §2).
 
 use kinegraph_output::{ProgramRefusal, Reason, ScenarioRefused};
 use serde_json::{Value, json};
