@@ -118,7 +118,9 @@ class StatedFailure(Exception):  # noqa: N818 -- the word of errors §4 for what
                 the code's to keep, and withholding is the net under it (worker §2).
             retryable: False where another attempt could not help.
             details: The error's details, a `Details`, where it holds any.
-            retry_after_seconds: How long to wait before another attempt, where the code knows.
+            retry_after_seconds: How long to wait before another attempt, where the code knows,
+                from 0 to 9,007,199,254,740,991 (types §2.6); a wait outside that crashes the
+                attempt.
 
         """
         super().__init__(message)
