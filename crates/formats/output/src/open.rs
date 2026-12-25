@@ -6,7 +6,7 @@
 //! A later word never raises the version (API §9, command line §3 item 3). So every set of words that a reader reads is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are. A set keeps this build's words where it is stated, so that a writer in any language writes with them alone, and a reader takes a later one beside them:
 //!
 //! - where a reader reads a set of words, a definition or one stated in place, it takes this build's words or a later one: a text, or a whole number never below 0 and at most 9,007,199,254,740,991 where the set's words are numbers, as an edition is;
-//! - a sum under a tag keeps its cases and takes a later one, which holds what [`common`] says every case holds, whose tag is a text that none of its cases holds, and which still requires its tag, so that a case of this build that is not in form is still refused.
+//! - a sum under a tag keeps its cases and takes a later one, which holds what [`common`] says every case holds, whose tag is a text that none of its cases holds, and which still requires its tag, so that a case of this build that is not in form is still refused; of a sum of [`LATER_HOLDS`], it requires only what its page says that a later case holds.
 //!
 //! A set is what a type states as a set, a `oneOf`, an `anyOf` or an `enum` of words, even of one word, as an edition's is; a constant is what a type states as one `const`, as a line's `format_version`, a sum's tag in each case and the development identity's name are, and is no set. So whether a word may grow is decided where its type is written, and the transform guesses nothing.
 //!
@@ -37,6 +37,13 @@ pub(crate) const CLOSED: [(&str, &str); 4] = [
         "what the leaf does to what it works on: `read`, `write` or `destructive`. The set is closed (command line §7).",
     ),
 ];
+
+/// The sums under a tag whose page gives a case that holds less than every case of this build does, each with the members that a case of a later build holds and the page's sentence: a later case of each requires those alone, and states the form of every member that every case of this build holds, where it is there. This build makes no such case, so the format states none.
+pub(crate) const LATER_HOLDS: [(&str, &[&str], &str); 1] = [(
+    "Change",
+    &["change", "workflow"],
+    "A reader that does not know the word by which a change says which of the three it is (§6), its `change` (API §7.2), takes what is live from the change alone: the revision that it names, and none where it names none (deployments §7).",
+)];
 
 /// The description of the case that a sum takes of a later build.
 const LATER_CASE: &str = "Of a case that a later build adds: the members that every case holds.";
@@ -188,7 +195,7 @@ fn later_word(words: &[(Value, Option<String>)]) -> Value {
     }
 }
 
-/// Adds to a sum under `tag` the case of one that a later build adds, an object that holds what [`common`] says every case holds, whose tag is a text that none of the cases holds, and which requires the tag. The cases become an `anyOf`, as a later case is told from the others by its tag alone. A sum that is a definition `named` gives its later case the title of the name and `Later`, by which a model in another language names the case, as it names the others by theirs; a sum stated in place gives none.
+/// Adds to a sum under `tag` the case of one that a later build adds, an object that holds what [`common`] says every case holds, whose tag is a text that none of the cases holds, and which requires the tag; a sum of [`LATER_HOLDS`] requires only the members that its row names. The cases become an `anyOf`, as a later case is told from the others by its tag alone. A sum that is a definition `named` gives its later case the title of the name and `Later`, by which a model in another language names the case, as it names the others by theirs; a sum stated in place gives none.
 fn add_later_case(schema: &mut Value, tag: &str, named: Option<&str>) {
     let Value::Object(object) = schema else {
         return;
@@ -198,6 +205,9 @@ fn add_later_case(schema: &mut Value, tag: &str, named: Option<&str>) {
         return;
     };
     let (mut properties, mut needed) = common(&cases);
+    if let Some((_, held, _)) = LATER_HOLDS.iter().find(|(sum, _, _)| Some(*sum) == named) {
+        needed = held.iter().map(|member| json!(member)).collect();
+    }
     let known: Vec<Value> = (cases.iter())
         .filter_map(|case| case.pointer(&format!("/properties/{tag}/const")).cloned())
         .collect();
