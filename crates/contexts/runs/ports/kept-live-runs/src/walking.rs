@@ -6,14 +6,14 @@ use std::time::Duration;
 
 use access::Space;
 use check::Graph;
-use graphs::{EngineErrorType, Name};
+use graphs::Name;
 use kept_runs::KeptStart;
 use machine::{Seen, apply, judge_start, record_after, record_at_start, root_tag, timer_key};
 use runner::graph_of;
 use runs::record::{PartText, Record, RecordWrite, Worker};
 use runs::{
-    Attempt, AttemptKey, Command, Error, Failure, Instant, Labels, Occurrence, RunId, Settled,
-    State, TimerKey, TimerName,
+    Attempt, AttemptKey, Command, Instant, Labels, Occurrence, RunId, Settled, State, TimerKey,
+    TimerName,
 };
 use serde_json::{Value, json};
 
@@ -82,16 +82,7 @@ impl Kit {
         let refunded = thin_big
             .settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?
             .clone();
-        let no_worker = runs::Made::new(Failure {
-            error: Error {
-                error_type: EngineErrorType::AttemptNoWorker.error_type(),
-                message: "No worker was handed the attempt in its `timeout_seconds`.".to_owned(),
-                details: None,
-            },
-            retryable: true,
-            retry_after_seconds: None,
-        })
-        .ok()?;
+        let no_worker = Limit::Wait.made()?;
         Some(Self {
             thin: Walked {
                 graph: thin_big.graph()?,

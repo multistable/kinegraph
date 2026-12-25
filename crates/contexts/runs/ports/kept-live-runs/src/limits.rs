@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An attempt's limits (worker §4): past its wait, its 90 seconds with no beat or its deadline, the engine settles it as failed. Which of them an attempt passes first, and at which instant, is worked out here alone: as a step opens it, as it is handed out and at each beat. An adapter keeps what these functions give, and works out no limit of its own.
+//! An attempt's limits (worker §4): past its wait, its 90 seconds with no beat or its deadline, the engine settles it as failed, with the failure that [`Limit::made`] gives. Which of them an attempt passes first, and at which instant, is worked out here alone: as a step opens it, as it is handed out and at each beat. An adapter keeps what these functions give, and works out no limit of its own.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
 
 use graphs::EngineErrorType;
 use runs::record::Worker;
-use runs::{Attempt, Instant};
+use runs::{Attempt, Error, Failure, Instant, Made};
 
 /// How long an attempt that a worker was handed may go with no beat: "An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from its latest beat, is *lost*" (worker §4).
 pub const LOST_AFTER: Duration = Duration::from_secs(90);
@@ -31,6 +31,28 @@ impl Limit {
             Self::Lost => EngineErrorType::AttemptLost,
             Self::Deadline => EngineErrorType::AttemptTimedOut,
         }
+    }
+
+    /// Returns the failure that the engine makes of an attempt past this limit (errors §3.1): its [`Limit::error_type`], a message with no value in it, no details, and another attempt allowed, as the type's row says.
+    ///
+    /// None where [`Made::new`], the one maker of a [`Made`], refuses that failure, which it does for none of the three limits: the port's tests hold each.
+    #[must_use]
+    pub fn made(self) -> Option<Made> {
+        let message = match self {
+            Self::Wait => "No worker was handed the attempt in its `timeout_seconds`.".to_owned(),
+            Self::Lost => format!("No beat came for {} seconds.", LOST_AFTER.as_secs()),
+            Self::Deadline => "The attempt had not ended by its deadline.".to_owned(),
+        };
+        Made::new(Failure {
+            error: Error {
+                error_type: self.error_type().error_type(),
+                message,
+                details: None,
+            },
+            retryable: true,
+            retry_after_seconds: None,
+        })
+        .ok()
     }
 }
 

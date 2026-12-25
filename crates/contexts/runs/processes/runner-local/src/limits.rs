@@ -2,10 +2,10 @@
 //! The limits of the attempts that workers are handed (worker §4, local §4): the engine settles as failed each attempt that no worker ended by its first limit, as the store reads it, and the task waits for the next one.
 
 use kept_deployments::KeptDeployments;
-use kept_live_runs::{KeptLiveRuns, Limit, NotRead, NotSettled};
+use kept_live_runs::{KeptLiveRuns, NotRead, NotSettled};
 use kept_runs::KeptRuns;
 use runner::Clock;
-use runs::{Error, Failure, Instant, Made, Occurrence, Settled};
+use runs::{Instant, Occurrence, Settled};
 use tokio::task::yield_now;
 
 use crate::TRIED_AGAIN;
@@ -50,7 +50,7 @@ where
             if self.aside.contains(&run) {
                 continue;
             }
-            let Some(made) = made(kept.first.limit) else {
+            let Some(made) = kept.first.limit.made() else {
                 continue;
             };
             let settled = Settled::Made(made);
@@ -81,23 +81,4 @@ where
             yield_now().await;
         }
     }
-}
-
-/// Returns the failure that the engine makes of an attempt past `limit` (errors §3.1): its error type, a message with no value in it, no details, and another attempt allowed, as the type's row says; none where the row would refuse it, which none of the three does.
-fn made(limit: Limit) -> Option<Made> {
-    let message = match limit {
-        Limit::Wait => "No worker was handed the attempt in its `timeout_seconds`.",
-        Limit::Lost => "No beat came for 90 seconds.",
-        Limit::Deadline => "The attempt had not ended by its deadline.",
-    };
-    Made::new(Failure {
-        error: Error {
-            error_type: limit.error_type().error_type(),
-            message: message.to_owned(),
-            details: None,
-        },
-        retryable: true,
-        retry_after_seconds: None,
-    })
-    .ok()
 }
