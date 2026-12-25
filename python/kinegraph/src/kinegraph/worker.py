@@ -18,12 +18,17 @@ Laws:
 - work that ends cancelled where the worker did not cancel it, as a handler that raises
   `CancelledError` does, fails its attempt as `attempt.crashed` (errors §3.1);
 - a call that is refused as `transient` or `unauthenticated`, or that no reply came to, is asked
-  again, after the refusal's wait or else a wait that doubles from 1 second to 30; any other
-  refusal ends `run()` with `NotServed`, and so does a job not in form, or a reply to `settle`
-  whose verdict is known and that is not in that verdict's form, or a reply to either whose
-  `verdict` is no text, each as a reply not read, and a `take` reply that holds a job that this
-  build cannot read, which is that refusal already: the worker stops taking, cancels the work of
-  every attempt that it holds, and settles nothing;
+  again, after the refusal's wait or else a wait that doubles from 1 second to 30;
+- a `beat` or a `settle` that is refused otherwise, or whose reply is not read, as one to `settle`
+  whose verdict is known and that is not in that verdict's form, or one to either whose `verdict`
+  is no text, ends its attempt alone, as a verdict that this build does not know does (worker
+  §3): the work of an attempt whose beat meets it is cancelled and the attempt settles nothing,
+  nothing more is done for one whose settlement meets it, and the worker says so once and goes
+  on;
+- a `take` that is refused otherwise ends `run()` with `NotServed`, and so does a job not in form,
+  as a reply not read, and a `take` reply that holds a job that this build cannot read, which is
+  that refusal already: the worker stops taking, cancels the work of every attempt that it
+  holds, and settles nothing;
 - each attempt finds its secrets under the folder that `KINEGRAPH_SECRETS` named at the start,
   and each of their values, where it stands as it was given, is withheld from what it settles
   (worker §2);
@@ -114,9 +119,10 @@ class Worker:
             NotStarted: Where it carries no kind, or `max_jobs` is not within the bounds that
                 `Take` states for it, each as `invalid_argument`, or where what the worker is
                 told would refuse a leaf of the command line.
-            NotServed: Where the server refused a call in a way that asking again does not mend;
-                a job not in form, or a `take` reply that holds a job that this build cannot
-                read, is a reply that is not read.
+            NotServed: Where the server refused a `take` in a way that asking again does not
+                mend; a job not in form, or a `take` reply that holds a job that this build cannot
+                read, is a reply that is not read. What a `beat` or a `settle` meets ends its
+                attempt alone.
 
         """
         carried = _carried(self._handlers)

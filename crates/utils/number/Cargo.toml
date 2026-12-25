@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-number"
-description = "What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: a whole number where it has no fraction and its magnitude is at most 2^53, else the double, and none where it is not finite; and a whole number of 64 bits where a number is written whole or is a double of no fraction."
+description = "What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: a whole number where it has no fraction and its magnitude is at most 2^53, else the double, and none where it is not finite; and a whole number of 64 bits where a number is written whole or is a double of no fraction; and `MOST_AGREED`, the most of a published number not held in 32 bits, stated once."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

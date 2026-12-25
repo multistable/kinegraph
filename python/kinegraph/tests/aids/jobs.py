@@ -2,7 +2,8 @@
 """What the worker's tests serve it, and read of what it asked: its jobs, replies and calls.
 
 The jobs are first attempts at jobs of the shop's kinds; the replies are those of the test server
-in `desk.py`.
+in `desk.py`. A worker runs against that server until it is refused for good, at the tests' quick
+pace, which the fixture `quick` of `kinegraph/conftest.py` sets.
 """
 
 import hashlib
@@ -11,13 +12,24 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 
+import pytest
 from desk import BEAT, PROBLEM, Desk, Reply, answered, called, problem, unanswered
 from pydantic import JsonValue
+
+from kinegraph import NotServed, Worker
+from kinegraph.serving import Carried
 
 # How the worker names the attempt at each job here in what it says: its run, its node and the
 # SHA-256 of its tag.
 NAMED = f"run `r1`, node `n1`, tag {hashlib.sha256(b't1').hexdigest()}"
 
+
+# The first wait before a refused call is asked again, at the tests' quick pace.
+FIRST_WAIT = 0.01
+
+# Every wait before a refused call is asked again, at the pace of the tests of a beat that waits
+# to be asked again.
+PACED_WAIT = 0.5
 
 # The refusal of a `take` that ends each test's worker: the server reads its body as a whole as
 # no take, an object of another form.
@@ -118,3 +130,13 @@ def take(max_jobs: int = 1, wait_seconds: int = 60, *kinds: str) -> tuple[str, J
 def beat() -> tuple[str, JsonValue]:
     """Returns a `beat` as a worker asks it for the attempt at the job `k1`, which `BEAT` holds."""
     return ("beat", BEAT.model_dump(mode="json"))
+
+
+def served(desk: Desk, *carried: Carried, max_jobs: int = 1) -> NotServed:
+    """Runs a worker of the kinds given against the test server until it is refused for good.
+
+    It returns why the worker ended.
+    """
+    with pytest.raises(NotServed) as ended:
+        Worker(carried, server=desk.address, space="shop", max_jobs=max_jobs).run()
+    return ended.value
