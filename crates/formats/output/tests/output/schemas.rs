@@ -146,6 +146,14 @@ pub(crate) fn is_later_case(schema: &Value) -> bool {
         .is_some_and(|said| said.starts_with(LATER_CASE))
 }
 
+/// Returns whether `schema` is the later word that a reader takes beside a set: a text's or a whole number's.
+pub(crate) fn is_later_word(schema: &Value) -> bool {
+    (schema.get("description").and_then(Value::as_str)).is_some_and(|said| {
+        said.starts_with("A word that a later build adds to the set")
+            || said.starts_with("A number that a later build adds to the set")
+    })
+}
+
 /// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.
 pub(crate) fn complaints(schema: &Value, value: &Value) -> Result<Vec<String>, String> {
     let validator = jsonschema::validator_for(schema).map_err(|error| error.to_string())?;

@@ -3,11 +3,13 @@
 
 use access::{ConnectionName, SecretName, Space};
 use kinegraph_runs::{Instant, SecretNotFound, SecretWhat};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::connection_texts::{admitted, refused};
 use crate::instant_texts::{ADMITTED as INSTANTS, REFUSED_FOR_CALENDAR, REFUSED_FOR_FORM};
-use crate::schemas::{complaints_at, complaints_of_at, with};
+use crate::schemas::{
+    complaints_at, complaints_of_at, is_later_case, is_later_word, schema_at, with,
+};
 use crate::space_texts::{ADMITTED, REFUSED};
 use crate::values::written;
 use crate::worker_values as calls;
@@ -49,6 +51,60 @@ fn what_the_types_write_passes_its_definition() {
     for (definition, value) in every_value(&space) {
         assert_eq!(complaints(definition, &value), Ok(Vec::new()), "{value}");
         assert_eq!(complaints_at(SCHEMA, &value), Ok(Vec::new()), "{value}");
+    }
+}
+
+/// Returns `schema` with each object that it states closed to a member more, and with no later build's word or case: what this build writes is held to the case of its own, as the readers' definitions take more.
+fn known_and_closed(schema: &Value) -> Value {
+    let Value::Object(object) = schema else {
+        return schema.clone();
+    };
+    let mut known = Map::new();
+    for (keyword, value) in object {
+        let value = match (keyword.as_str(), value) {
+            ("properties" | "$defs", Value::Object(named)) => (named.iter())
+                .map(|(name, member)| (name.clone(), known_and_closed(member)))
+                .collect(),
+            ("anyOf" | "oneOf", Value::Array(cases)) => (cases.iter())
+                .filter(|case| !is_later_word(case) && !is_later_case(case))
+                .map(known_and_closed)
+                .collect(),
+            ("items", item) => known_and_closed(item),
+            _ => value.clone(),
+        };
+        known.insert(keyword.clone(), value);
+    }
+    if known.contains_key("properties") {
+        known
+            .entry("additionalProperties")
+            .or_insert(Value::Bool(false));
+    }
+    Value::Object(known)
+}
+
+/// What the types write of `beat`'s and `settle`'s replies is in the form of its own case, with no member more and no later word: their definitions come from the readers, which take more.
+///
+/// Scenario: what `beat` answers with each of its three verdicts, and what `settle` answers with each of its four, are written as JSON and validated against their definitions in `contracts/schemas/worker.v1.json`, each read alone, with each object that the schema states closed to a member more and no later build's word or case left in it.
+///
+/// Expected behavior:
+/// - each passes.
+#[test]
+fn what_the_types_write_of_a_reply_is_its_own_case_closed() {
+    let schema = schema_at(SCHEMA).unwrap();
+    let alone = |name: &str| {
+        known_and_closed(&json!({
+            "$schema": schema["$schema"],
+            "$defs": schema["$defs"],
+            "$ref": format!("#/$defs/{name}"),
+        }))
+    };
+    let mut written_replies = Vec::new();
+    written_replies.extend(calls::beat_replies().map(|reply| ("BeatReply", written(&reply))));
+    written_replies.extend(calls::settle_replies().map(|reply| ("SettleReply", written(&reply))));
+
+    for (name, reply) in written_replies {
+        let closed = alone(name);
+        assert_eq!(crate::schemas::complaints(&closed, &reply), Ok(Vec::new()), "{reply}");
     }
 }
 
@@ -105,7 +161,7 @@ fn a_body_takes_no_member_more_and_a_reply_is_read_past_one() {
 
 /// The schema refuses what the pages do not admit in a body or a reply.
 ///
-/// Scenario: what the types write is planted with one fault at a time: a `take` with no kind, a kind with no version, 0 and 101 jobs, a wait of 61 seconds and the protocol 2; an attempt numbered 0, in a space in upper case, with a connection of no character and of 129, a secret named in upper case and by 64 characters, a position that is no pointer, a deadline with an offset and a trace of version `01`; a `beat` with no key; a `beat`, a `settle` with a result and one with a failure, and an attempt that `take` hands out, each numbered 4294967296; a `settle` with both a result and a failure, and with neither; a failure whose error type has one part, that waits -1 seconds, or has no `retryable`; a `beat` and a `settle` answered with the verdict 1, which is no text; and `settle` answered `violated` with no violation, with a violation that has no `found`, and with one whose place is no pointer.
+/// Scenario: what the types write is planted with one fault at a time: a `take` with no kind, a kind with no version, 0 and 101 jobs, a wait of 61 seconds and the protocol 2; an attempt numbered 0, in a space in upper case, with a connection of no character and of 129, a secret named in upper case and by 64 characters, a position that is no pointer, a deadline with an offset and a trace of version `01`; a `beat` with no key; a `beat`, a `settle` with a result and one with a failure, and an attempt that `take` hands out, each numbered 4294967296; a `settle` with both a result and a failure, and with neither; a failure whose error type has one part, that waits -1 seconds, or has no `retryable`; a `beat` and a `settle` answered with a reply whose `verdict` is 1, which is no text; and `settle` answered `violated` with no violation, with a violation that has no `found`, and with one whose place is no pointer.
 ///
 /// Expected behavior:
 /// - each has a complaint.
