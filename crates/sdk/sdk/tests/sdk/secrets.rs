@@ -243,7 +243,7 @@ async fn opens(_job: Job, config: Coded) -> Result<u32, Failed> {
 /// Scenario: the door's code is read as a number, and its secret's file holds `XYZW-secret-text`.
 ///
 /// Expected behavior:
-/// - the attempt fails with `config.violated` at the code, expecting `u32` and finding a string;
+/// - the attempt fails with `given.violated` at the code, under `/config`, expecting `u32` and finding a string;
 /// - no text of the failure holds the secret's value.
 #[test]
 fn a_configuration_refused_with_its_secret_in_fails_as_violated() {
@@ -264,8 +264,8 @@ fn a_configuration_refused_with_its_secret_in_fails_as_violated() {
     assert_eq!(
         (&failure["type"], &failure["details"]),
         (
-            &json!("config.violated"),
-            &json!({"at": "/code", "expected": "u32", "found": "string"})
+            &json!("given.violated"),
+            &json!({"at": "/config/code", "expected": "u32", "found": "string"})
         )
     );
     assert!(!texts(failure).iter().any(|said| said.contains("XYZW")));

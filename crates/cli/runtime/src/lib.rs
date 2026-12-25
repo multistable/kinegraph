@@ -3,9 +3,11 @@
 //!
 //! [`read`] reads the words after the program's name against the tree, as command line §5 says, and gives what they ask for, an [`Invocation`], or why they are refused, a [`Misread`]. It refuses in the page's order: `invalid_word`, then `unknown_leaf`, then `unknown_option`. It reads no variable, so `invalid_variable`, which the page judges next, is the caller's to judge before it answers `--help`; and `invalid_argument`, which the page judges after `--help`, is held until the caller asks for it: in [`Asked::Run`], for a leaf's arguments, or as [`Asked::Refused`], for a switch given a value where no leaf is named. The arguments of [`Asked::Run`] hold each value whole, as the leaf runs with it. A refusal's next actions are made from the tree alone, never from a word as the caller wrote it (command line §10), and a text that the caller gave is carried no longer than its first 128 characters.
 //!
-//! The tree answers three things of its own. [`describe`] gives what `describe` answers for a name: the program's description, which the caller hands it, or the description of the leaf whose path it is, and [`description_line`] its line; [`listing_line`] gives the listing of the tree's first words, in its groups, or of the leaves under the first words of paths; and [`version_line`] the program's version. A leaf's arguments in a line are cut by [`carried`].
+//! The tree answers three things of its own. [`describe`] gives what `describe` answers for a name: the program's description, which the caller hands it, or the description of the leaf whose path it is, and [`description_line`] its line; [`listing_line`] gives the listing of the tree's first words, in its groups, or of the leaves under the first words of paths; and [`version_line`] the program's version. A leaf's arguments in a line are cut by [`carried`], and any other text that the caller gave by [`cut()`], wherever a line's details are made.
 //!
-//! [`print()`] writes a line on the stream that it is handed, with its one line feed, and gives the exit class that the program ends with: the line's, even where the system refuses the write (command line §4). It writes to no stream of its own: the stream is the caller's.
+//! A leaf that ran says its result by [`result_line`], with no next action, and a refusal of its own, of its settings, its store or where it listens, by [`refusal_line`], followed by its description and the program's; a leaf that stays opens its events with [`ready_event`].
+//!
+//! [`print()`] writes a line on the stream that it is handed, with its one line feed, and gives the exit class that the program ends with: the line's, even where the system refuses the write (command line §4); [`print_event`] writes an event so, and gives what the system said of the write. Neither writes to a stream of its own: the stream is the caller's.
 //!
 //! # Examples
 //!
@@ -45,18 +47,21 @@
 mod actions;
 mod cut;
 mod described;
+mod fit;
 mod listing;
 mod misread;
 mod nearest;
 mod parameters;
+mod ran;
 mod tree;
 mod words;
 mod write;
 
-pub use cut::carried;
+pub use cut::{carried, cut};
 pub use described::{describe, description_line};
 pub use listing::{listing_line, version_line};
 pub use misread::Misread;
+pub use ran::{ready_event, refusal_line, result_line};
 pub use tree::{NotATree, Tree};
-pub use words::{Asked, Invocation, PROGRAM, read};
-pub use write::{Printed, print};
+pub use words::{Asked, Invocation, read};
+pub use write::{Printed, print, print_event};

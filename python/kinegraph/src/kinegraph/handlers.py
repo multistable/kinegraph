@@ -193,13 +193,14 @@ class Effect(Generic[ConfigT, OutputT]):
         that is not found fails the attempt with `secret.not_found`, and the kind's code is not
         run (worker §2). The configuration with its secrets in is read as JSON, as it arrives, by
         the model that the handler takes, and none of its texts is kept in the JSON reader's cache
-        of strings. One that the model refuses fails the attempt with
-        `config.violated`, whose details are the first violation that the model found. What the
-        handler gives is the result, as the port's schema writes it. A `StatedFailure` that the
-        handler raises fails the attempt with its own error type. Any other error fails it with
-        `attempt.crashed`, which another attempt may mend (errors §3.1): an error of the kind's
-        code, and one of a body that the library's models refuse or cannot write, such as a raised
-        failure whose wait is negative or a result that holds `inf`. So every error gives a body.
+        of strings. One that the model refuses fails the attempt with `given.violated`, whose
+        details are the first violation that the model found, its place counted from `given`,
+        which another attempt may mend. What the handler gives is the result, as the port's
+        schema writes it. A `StatedFailure` that the handler raises fails the attempt with its own
+        error type. Any other error fails it with `attempt.crashed`, which another attempt may
+        mend (errors §3.1): an error of the kind's code, and one of a body that the library's
+        models refuse or cannot write, such as a raised failure whose wait is negative or a result
+        that holds `inf`. So every error gives a body.
         A cancel is not caught: where the worker asked for it, the attempt settles nothing, and
         where it did not, as a handler that raises `CancelledError` itself does, the worker fails
         the attempt as `attempt.crashed`.
@@ -246,16 +247,17 @@ class Effect(Generic[ConfigT, OutputT]):
         try:
             config: BaseModel = self._reader.validate_json(json.dumps(given))
         except ValidationError as error:
-            violation = violation_of(error, given, self.config.__pydantic_core_schema__)
+            read = violation_of(error, given, self.config.__pydantic_core_schema__)
+            violation = read.model_copy(update={"at": "/config" + read.at})
             message = (
                 f"The configuration is refused by the model of `{self.kind}@{self.version}`: "
                 f"{violation.expected}, at `{violation.at}`."
             )
             failure = Failure(
-                type="config.violated",
+                type="given.violated",
                 message=message,
                 details=violation.model_dump(mode="json", by_alias=True),
-                retryable=False,
+                retryable=True,
             )
             return SettleFailure(
                 protocol=1, key=handed.key, attempt=handed.attempt, failure=failure

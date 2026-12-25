@@ -59,6 +59,25 @@ impl Line {
     }
 }
 
+/// Returns how many bytes `value` takes where a line holds it: its JSON, with each character that a line escapes written as its escape. A program that fits a list of a line to its bound adds what each item takes (command line §10).
+///
+/// # Errors
+///
+/// [`Unwritten::NotJson`] where `value` cannot be written as JSON.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_output::written_bytes;
+///
+/// assert_eq!(written_bytes(&"a"), Ok(3));
+/// assert_eq!(written_bytes(&"\u{2028}"), Ok(8));
+/// ```
+pub fn written_bytes(value: &impl Serialize) -> Result<usize, Unwritten> {
+    let json = serde_json::to_string(value).map_err(|_| Unwritten::NotJson)?;
+    Ok(escaped(&json).len())
+}
+
 /// Returns `value` as the program prints a line or an event: JSON with each character that [`is_escaped`] names written as its escape, ended by one line feed, no deeper than anything that is read and no longer than `bound`.
 pub(crate) fn printed(value: &impl Serialize, bound: usize) -> Result<String, Unwritten> {
     let json = serde_json::to_string(value).map_err(|_| Unwritten::NotJson)?;

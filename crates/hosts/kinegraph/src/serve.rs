@@ -1,31 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The server: it takes its store, listens, says where, and serves until a signal stops it.
+//! The server: it takes its store, listens, says where, and serves until a signal stops it, saying that it is there after each 15 seconds in which nothing else was written (command line §1).
 //!
 //! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken: in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; a store that it refuses is left as it was.
 //!
-//! It starts in two steps, so that the line that says where it listens is written only once it does, and once it has taken the signals that stop it: a stop that is sent on that line is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once, unless it drains already. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
+//! It starts in two steps, so that `ready`, which says where it listens, is written only once it does, and once it has taken the signals that stop it: a stop that is sent on `ready` is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once, unless it drains already. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
 //!
 //! The two steps and the race of the signals are those of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
 use std::fmt;
-use std::future::poll_fn;
+use std::future::{Future, poll_fn};
 use std::io::{self, ErrorKind};
 use std::net::SocketAddr;
+use std::pin::pin;
 use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 
 use listen::{Bounds, Phases, Stop};
-use output::{ListenRefused, ListenWhy, ProgramRefusal};
+use output::{ListenRefused, ListenWhy, ProgramRefusal, Readied, ServeReady};
 use releases_sqlite::Tables;
 use settings::Settings;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{Signal, SignalKind, signal};
+use tokio::time::{Instant, MissedTickBehavior, interval_at};
 
 use crate::describe;
 use crate::migrate::MOVES;
-use crate::refused;
 use crate::route::{Routes, gate};
 
 /// The bounds that the server holds its callers to, each chosen so:
@@ -48,6 +49,9 @@ pub(crate) const BOUNDS: Bounds = Bounds {
 /// How long a server stopped by `SIGTERM` serves on while `/readyz` fails, so that whoever sends it calls learns to stop. With the bound on a drain's time, a stop ends within 15 s, half of what Kubernetes gives by default.
 const SERVING_ON: Duration = Duration::from_secs(5);
 
+/// How long a server writes nothing before it writes `heartbeat` (command line §1).
+const HEARTBEAT: Duration = Duration::from_secs(15);
+
 /// A server that listens, and serves once it is asked to.
 pub(crate) struct Listening {
     /// The runtime that it runs on, of one thread: an answer that reads the store is read on it, and waits there no longer than the store's busy time, `store::BUSY`; every other answer is in memory already.
@@ -69,16 +73,27 @@ pub(crate) struct Listening {
 pub(crate) enum Unserved {
     /// `listen_refused`: another program listens on the address, the system does not permit it, or no interface of this machine has it (command line §5).
     Listen(ProgramRefusal),
+    /// A failure that no reason of the command line names.
+    Failed(Failed),
+}
+
+/// A failure of a server to listen or to run that no reason of the command line names: it is said on standard error alone.
+#[derive(Debug)]
+pub(crate) enum Failed {
     /// The system refuses the address for a cause that `listen_refused` does not name.
     Refused(SocketAddr, io::Error),
     /// The system does not give what a server runs on.
     Unrun(io::Error),
 }
 
-impl fmt::Display for Unserved {
+/// Returns why a server does not run, where the system did not give it what it runs on and answered `error`.
+const fn unrun(error: io::Error) -> Unserved {
+    Unserved::Failed(Failed::Unrun(error))
+}
+
+impl fmt::Display for Failed {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Listen(refusal) => write!(formatter, "{}", refused::said(refusal)),
             Self::Refused(address, error) => write!(
                 formatter,
                 "cannot listen on {address}: {error}: give another address with `--listen <address>:<port>`"
@@ -96,7 +111,7 @@ fn unlistened(address: SocketAddr, error: io::Error) -> Unserved {
         (ErrorKind::AddrNotAvailable, ListenWhy::NotAssigned),
     ];
     let Some((_, why)) = (causes.into_iter()).find(|(kind, _)| *kind == error.kind()) else {
-        return Unserved::Refused(address, error);
+        return Unserved::Failed(Failed::Refused(address, error));
     };
     Unserved::Listen(ProgramRefusal::ListenRefused(ListenRefused {
         listen: address.to_string(),
@@ -124,20 +139,20 @@ impl Listening {
     pub(crate) fn start(settings: &Settings, store: Tables) -> Result<Self, Unserved> {
         let address = settings.listen();
         let phases = Phases::new();
-        let described = describe::body().map_err(|error| Unserved::Unrun(error.into()))?;
+        let described = describe::body().map_err(|error| unrun(error.into()))?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
-            .map_err(Unserved::Unrun)?;
+            .map_err(unrun)?;
         let listener = runtime
             .block_on(TcpListener::bind(address))
             .map_err(|error| unlistened(address, error))?;
-        let address = listener.local_addr().map_err(Unserved::Unrun)?;
+        let address = listener.local_addr().map_err(unrun)?;
         let routes = Routes::new(described, phases.clone(), gate(settings, address), store);
         let signals = {
             let _entered = runtime.enter();
-            let interrupt = signal(SignalKind::interrupt()).map_err(Unserved::Unrun)?;
-            let terminate = signal(SignalKind::terminate()).map_err(Unserved::Unrun)?;
+            let interrupt = signal(SignalKind::interrupt()).map_err(unrun)?;
+            let terminate = signal(SignalKind::terminate()).map_err(unrun)?;
             (interrupt, terminate)
         };
         Ok(Self {
@@ -150,13 +165,15 @@ impl Listening {
         })
     }
 
-    /// Returns the line that says that the server listens, and where, with no line feed.
-    pub(crate) fn ready(&self) -> serde_json::Value {
-        serde_json::json!({ "event": "server.ready", "url": format!("http://{}", self.address) })
+    /// Returns what `ready` says of the server: where it listens.
+    pub(crate) fn readied(&self) -> Readied {
+        Readied::Serve(ServeReady {
+            url: format!("http://{}", self.address),
+        })
     }
 
-    /// Serves until `SIGINT` or `SIGTERM`, and returns once it holds no connection.
-    pub(crate) fn serve(self) {
+    /// Serves until `SIGINT` or `SIGTERM`, calling `beat` after each [`HEARTBEAT`] in which it did not, and returns once it holds no connection.
+    pub(crate) fn serve(self, beat: impl FnMut()) {
         let (mut interrupt, mut terminate) = self.signals;
         let stop = poll_fn(|context| {
             if interrupt.poll_recv(context).is_ready() {
@@ -167,24 +184,67 @@ impl Listening {
                 Poll::Pending
             }
         });
-        self.runtime.block_on(listen::run(
-            self.listener,
-            Arc::new(self.routes),
-            BOUNDS,
-            self.phases,
-            stop,
-        ));
+        let routes = Arc::new(self.routes);
+        let served = listen::run(self.listener, routes, BOUNDS, self.phases, stop);
+        self.runtime.block_on(beating(served, HEARTBEAT, beat));
     }
+}
+
+/// Awaits `served`, calling `beat` after each `period` in which it did not, and none once `served` has ended.
+async fn beating(served: impl Future<Output = ()>, period: Duration, mut beat: impl FnMut()) {
+    let mut served = pin!(served);
+    let mut beats = interval_at(Instant::now() + period, period);
+    beats.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    poll_fn(|context| {
+        if served.as_mut().poll(context).is_ready() {
+            return Poll::Ready(());
+        }
+        while beats.poll_tick(context).is_ready() {
+            beat();
+        }
+        Poll::Pending
+    })
+    .await;
 }
 
 #[cfg(test)]
 mod tests {
     use std::io::{self, ErrorKind};
     use std::net::{Ipv4Addr, SocketAddr};
+    use std::time::Duration;
 
     use output::{ListenRefused, ListenWhy, ProgramRefusal};
+    use tokio::time::{Instant, sleep};
 
-    use super::{Unserved, unlistened};
+    use super::{Failed, HEARTBEAT, Unserved, beating, unlistened};
+
+    /// A server beats after each 15 seconds in which it did not, and not once what it serves has ended (command line §1).
+    ///
+    /// Scenario: on a stopped clock, what is served ends after 40 seconds, and the server beats with its period.
+    ///
+    /// Expected behavior:
+    /// - it beats twice, after 15 seconds and after 30, and not before 15;
+    /// - it returns after 40 seconds, and beats no more.
+    #[test]
+    fn a_server_beats_after_each_15_seconds_until_what_it_serves_ends() {
+        let stopped = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()
+            .unwrap();
+
+        let (beats, ended) = stopped.block_on(async {
+            let started = Instant::now();
+            let mut beats = Vec::new();
+            let served = sleep(Duration::from_secs(40));
+            beating(served, HEARTBEAT, || beats.push(started.elapsed())).await;
+            (beats, started.elapsed())
+        });
+
+        let seconds = Duration::from_secs;
+        assert_eq!(beats, [seconds(15), seconds(30)]);
+        assert_eq!(ended, seconds(40));
+    }
 
     /// Each cause that the command line names of an address that a server cannot listen on is `listen_refused` with its word, and any other is the system's refusal (command line §5).
     ///
@@ -200,8 +260,10 @@ mod tests {
             Unserved::Listen(ProgramRefusal::ListenRefused(ListenRefused { listen, why })) => {
                 Ok((listen, why))
             }
-            Unserved::Refused(refused, error) => Err((refused, error.kind())),
-            Unserved::Listen(_) | Unserved::Unrun(_) => Err((address, ErrorKind::Unsupported)),
+            Unserved::Failed(Failed::Refused(refused, error)) => Err((refused, error.kind())),
+            Unserved::Listen(_) | Unserved::Failed(Failed::Unrun(_)) => {
+                Err((address, ErrorKind::Unsupported))
+            }
         };
 
         let causes = [

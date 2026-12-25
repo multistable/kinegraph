@@ -109,6 +109,30 @@ fn each_fault_of_a_credential_is_refused() {
     );
 }
 
+/// A key of a credential that no credential has is cut where its refusal names it, as a text that the caller gave (command line §10).
+///
+/// Scenario: a file lists one credential, whole, with a key of 200 letters beside its four.
+///
+/// Expected behavior:
+/// - one refusal of `access.credentials`, which names the key's first 128 letters and `…`.
+#[test]
+fn a_long_key_of_a_credential_is_cut_where_its_refusal_names_it() {
+    let key = "k".repeat(200);
+    let file = format!(
+        r#"access.credentials = [
+  {{ name = "ci", role = "operator", space = "north", sha256 = "{CI}", {key} = 1 }},
+]"#
+    );
+
+    let refusals = refused(settings(Some(&file), &[], &[]));
+
+    let change = format!(
+        "Remove `{}…` from credential 1: a credential has the keys `name`, `role`, `space` and `sha256` alone.",
+        "k".repeat(128)
+    );
+    assert_eq!(refusals, [credentials(&change)]);
+}
+
 /// Two credentials under one name are refused (principals §6.4), and so are two of one SHA-256, which would find one credential alone, each pair by its places in the file; a credential refused for another key keeps its place, and is compared with none. Credentials written as no list are refused too.
 ///
 /// Scenario: a file lists four credentials: the first with the role `boss` and the third's SHA-256, the third with the second's name, and the fourth with the second's SHA-256; then a file writes `access.credentials` as a text.
