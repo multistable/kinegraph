@@ -1000,6 +1000,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "kinegraph-access",
+ "kinegraph-at-once",
  "kinegraph-deployed-spaces",
  "kinegraph-found",
  "kinegraph-listen",
@@ -1042,6 +1043,7 @@ dependencies = [
  "kinegraph-validator",
  "log",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 
