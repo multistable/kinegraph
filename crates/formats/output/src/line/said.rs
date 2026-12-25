@@ -178,7 +178,7 @@ pub enum LineReason {
     Program(ProgramReason),
     /// One of the API's, which a server's problem named (API §4).
     Server(Reason),
-    /// A name that is no reason of this build's, as it was written: a server's, of a later release.
+    /// A name that is no reason of this build's, as it was written: a server's, which a later build wrote.
     Later(String),
 }
 
