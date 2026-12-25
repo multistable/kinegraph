@@ -139,7 +139,11 @@ fn a_take_that_waits_for_nothing_is_answered_past_the_requests_held_open() {
 
         for body in [taken(None), taken(Some(0))] {
             let reply = server.take(&body).await;
-            assert_eq!((reply.status, reply.json()), (200, json!({"jobs": []})), "{body}");
+            assert_eq!(
+                (reply.status, reply.json()),
+                (200, json!({"jobs": []})),
+                "{body}"
+            );
         }
         refused_for_their_number(&server.take(&taken(Some(1))).await);
     });

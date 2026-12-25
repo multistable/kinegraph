@@ -20,16 +20,16 @@ fn a_settle_is_replied_to_with_each_verdict() {
         let _ = server.started().await;
         let jobs = server.handed().await;
         assert_eq!(jobs.len(), 2, "{jobs:?}");
-        let (passes, violates) = (
+        let (passing, breaking) = (
             json!({"result": {"refund_id": "r1"}}),
             json!({"result": {"refund_id": 7}}),
         );
 
-        let accepted = server.settle(&settling(&jobs[0], &passes)).await;
-        let violated = server.settle(&settling(&jobs[1], &violates)).await;
-        let ended = server.settle(&settling(&jobs[0], &passes)).await;
+        let accepted = server.settle(&settling(&jobs[0], &passing)).await;
+        let violated = server.settle(&settling(&jobs[1], &breaking)).await;
+        let ended = server.settle(&settling(&jobs[0], &passing)).await;
         let never = json!({"key": "[\"elsewhere\"]", "attempt": 1});
-        let unknown = server.settle(&settling(&never, &passes)).await;
+        let unknown = server.settle(&settling(&never, &passing)).await;
 
         for reply in [&accepted, &violated, &ended, &unknown] {
             assert_eq!(reply.status, 200, "{}", reply.json());
@@ -43,7 +43,10 @@ fn a_settle_is_replied_to_with_each_verdict() {
         assert_eq!(members, ["verdict", "violation"]);
         assert_eq!(violated["verdict"], "violated");
         assert_eq!(
-            (&violated["violation"]["at"], &violated["violation"]["found"]),
+            (
+                &violated["violation"]["at"],
+                &violated["violation"]["found"]
+            ),
             (&json!("/refund_id"), &json!("number"))
         );
     });

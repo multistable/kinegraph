@@ -439,7 +439,11 @@ fn what_the_answers_give_can_be_sent_between_threads() {
             settling(&job, &json!({"result": {"refund_id": "r1"}})),
         );
         sent(server.answer_take(&space, take.as_object().unwrap()));
-        sent(answer_beat(&space, beat.as_object().unwrap(), &server.runner));
+        sent(answer_beat(
+            &space,
+            beat.as_object().unwrap(),
+            &server.runner,
+        ));
         sent(answer_settle(
             &space,
             settle.as_object().unwrap(),

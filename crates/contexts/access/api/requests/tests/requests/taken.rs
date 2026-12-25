@@ -16,19 +16,18 @@ fn published() -> Value {
     }}})
 }
 
-/// Returns what the validator says of `body` held to `Ask`: the place, the words and the kind found of the first keyword that it does not meet, in the validator's order.
-fn first_unmet(body: &Value) -> (String, String, String) {
+/// Returns what the validator says of `body` held to `Ask`: the place, the words and the kind found of the first keyword that it does not meet, in the validator's order; none where it meets every one.
+fn first_unmet(body: &Value) -> Option<(String, String, String)> {
     let ask = Validator::new(&published())
-        .unwrap()
-        .at(&"/$defs/Ask".parse().unwrap())
-        .unwrap();
+        .ok()?
+        .at(&"/$defs/Ask".parse().ok()?)?;
     let unmet = ask.unmet(body);
-    let first = unmet.first().unwrap();
-    (
+    let first = unmet.first()?;
+    Some((
         first.at.as_str().to_owned(),
         first.expectation(),
         first.found.to_string(),
-    )
+    ))
 }
 
 /// A body that its call's definition refuses is `malformed` at the first keyword that it does not meet, in the validator's order and words: where, what was expected, and the kind found.
@@ -47,8 +46,7 @@ fn a_body_that_its_definition_refuses_is_malformed_at_the_first_keyword_that_it_
         (json!({"run": "r", "x": 1}), "/x", "number"),
         (json!({"run": 7, "after": 0}), "/after", "number"),
     ] {
-        let Err(Refusal::Malformed(details)) =
-            held(ask.as_ref(), "ask", body.as_object().unwrap())
+        let Err(Refusal::Malformed(details)) = held(ask.as_ref(), "ask", body.as_object().unwrap())
         else {
             panic!("{body} is malformed");
         };
@@ -60,7 +58,7 @@ fn a_body_that_its_definition_refuses_is_malformed_at_the_first_keyword_that_it_
                 .unwrap()
                 .to_owned(),
         );
-        assert_eq!(said, first_unmet(&body), "{body}");
+        assert_eq!(Some(said.clone()), first_unmet(&body), "{body}");
         assert_eq!((said.0.as_str(), said.2.as_str()), (at, found), "{body}");
     }
 }
@@ -95,7 +93,10 @@ fn a_body_that_its_definition_passes_and_its_type_does_not_read_is_internal_erro
 /// - the body is `internal_error` held to each.
 #[test]
 fn a_schema_that_the_validator_does_not_read_is_internal_error() {
-    let unread = definition(&json!({"$defs": {"Ask": {"$ref": "#/$defs/Nowhere"}}}), "Ask");
+    let unread = definition(
+        &json!({"$defs": {"Ask": {"$ref": "#/$defs/Nowhere"}}}),
+        "Ask",
+    );
     let unnamed = definition(&published(), "Tell");
     let body = json!({"run": "r"});
 

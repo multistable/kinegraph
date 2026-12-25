@@ -129,7 +129,13 @@ fn a_body_that_states_another_protocol_is_version_unspoken_whatever_else_it_hold
 fn refused() -> Vec<(Of, &'static str, Option<Value>, &'static str, &'static str)> {
     vec![
         (Of::Take, "protocol", None, "/protocol", "missing"),
-        (Of::Take, "protocol", Some(json!("1")), "/protocol", "string"),
+        (
+            Of::Take,
+            "protocol",
+            Some(json!("1")),
+            "/protocol",
+            "string",
+        ),
         (
             Of::Take,
             "protocol",
@@ -141,7 +147,13 @@ fn refused() -> Vec<(Of, &'static str, Option<Value>, &'static str, &'static str
         (Of::Take, "x", Some(json!(1)), "/x", "number"),
         (Of::Take, "kinds", Some(json!([])), "/kinds", "array"),
         (Of::Take, "max_jobs", Some(json!(0)), "/max_jobs", "number"),
-        (Of::Take, "max_jobs", Some(json!(101)), "/max_jobs", "number"),
+        (
+            Of::Take,
+            "max_jobs",
+            Some(json!(101)),
+            "/max_jobs",
+            "number",
+        ),
         (
             Of::Take,
             "wait_seconds",
