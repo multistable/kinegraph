@@ -59,6 +59,8 @@ pub struct Task<S, D, C> {
     pub(crate) next_limit: Option<Instant>,
     /// Whether a limit that came is not read, or a failure that the engine makes of one is not recorded: a `take`, a `settle` and a `beat` are then unavailable.
     pub(crate) limits_owed: bool,
+    /// Whether the store could not read back what it holds of the limits since a read of them last answered, which is said once.
+    pub(crate) limits_unreadable: bool,
     /// The `take`s that wait for an attempt.
     pub(crate) held: Vec<HeldTake>,
     /// Where to say, once the task is idle, when it next wakes of itself.
@@ -112,6 +114,7 @@ impl<S, D, C> Task<S, D, C> {
             next_timer: None,
             next_limit: None,
             limits_owed: false,
+            limits_unreadable: false,
             held: Vec::new(),
             idle: Vec::new(),
         }

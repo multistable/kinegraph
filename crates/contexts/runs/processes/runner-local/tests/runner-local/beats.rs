@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; and unavailable where the store did not serve the call, or while the limits that came are not read.
+//! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; and unavailable where the store did not serve the call or cannot read back what it holds of the attempt, while the limits that came are not read, and while what the store holds of the limits cannot be read back.
 
 use std::num::NonZeroU32;
 
@@ -165,4 +165,54 @@ fn a_beat_with_an_earlier_instant_after_a_stop_is_still_stop() {
             Some(BeatVerdict::Stop)
         );
     });
+}
+
+/// While the store cannot read back what it holds of the limits, a `take`, a `beat` and a `settle` are answered that the runner is unavailable, however often the task reads the limits again; the server says so once, at `error`, with no value in the line, and not at `warn`; once a read of the limits answers, the calls are served.
+///
+/// Scenario: the store cannot read back what it holds of the limits at its first three reads; a run of the thin workflow with an order of more than 100 cents, its refund taking 300 seconds, is stepped to its open attempt; a worker takes, beats the attempt and settles it with the refund's result as the run starts, a minute on and two minutes on; then, three minutes on, it does the same.
+///
+/// Expected behavior:
+/// - as the run starts, a minute on and two minutes on, the take, the beat and the settle are each answered unavailable;
+/// - three minutes on, the take is handed the attempt, the beat is answered `go_on` and the settle `accepted`;
+/// - one line is said, at `error`, that the store cannot read back what it holds of the limits, and none at `warn` that the limits are not read as unreadable.
+#[test]
+fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
+    listen();
+    let server = timed(300);
+    let at = server.now();
+    for number in 1..=3 {
+        let unreadable = Plant::Unread(NotRead::Unreadable);
+        server.store.plant(Method::Limits, number, unreadable);
+    }
+    on_one_thread(async {
+        let (runner, _task) = server.going();
+        let _ = server.start(&runner, &case("thin_big")).await;
+        let _ = runner.idle().await.unwrap();
+        let (job, attempt) = opened(&server);
+        let body = Settle {
+            key: job.clone(),
+            attempt,
+            settlement: Settlement::Result(json!({"refund_id": "r-1"})),
+        };
+        for minutes in 0..3 {
+            server.move_to(after(at, 60 * minutes));
+            let reply = runner.take(&shop(), &take(None)).await;
+            assert_eq!(reply, Err(Unavailable), "{minutes}");
+            assert_eq!(beat(&runner, &job, attempt).await, None, "{minutes}");
+            let answer = runner.settle(&shop(), &body).await;
+            assert_eq!(answer, Err(Unavailable), "{minutes}");
+        }
+        server.move_to(after(at, 180));
+        assert_eq!(handed(&runner).await.len(), 1);
+        assert_eq!(beat(&runner, &job, attempt).await, Some(BeatVerdict::GoOn));
+        let answer = runner.settle(&shop(), &body).await;
+        assert_eq!(answer, Ok(SettleReply::Accepted));
+    });
+    let errors: Vec<_> = (said_with("what it holds of the limits").into_iter())
+        .filter(|(level, _)| *level == Level::Error)
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    let unread = "the limits of the attempts of the store are not read (Unreadable)";
+    let warned = (said_with(unread).into_iter()).filter(|(level, _)| *level == Level::Warn);
+    assert_eq!(warned.count(), 0);
 }
