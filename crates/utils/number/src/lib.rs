@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: written as a whole number where it has no fraction and its magnitude is at most 2^53, [`MOST_WHOLE`], so that `100` is written `100` and never `100.0`, and `-0` is `0`; else the double itself, where it is finite. Either is one value with the double, as the canonical form writes it.
 //!
-//! A double that is not finite is no JSON number, and [`json`] gives none: what that means is its reader's to say, as an expression's failure or a number that no double holds. The crate knows no failure of any reader: `read_whole` refuses only what the type that it reads refuses once a number of no fraction is written whole, though not always in that type's words.
+//! A double that is not finite is no JSON number, and [`json`] gives none: what that means is its reader's to say, as an expression's failure or a number that no double holds. The crate knows one failure of a reader alone: `read_whole` refuses a number past [`MOST_AGREED`], and else only what the type that it reads refuses once a number of no fraction is written whole, though not always in that type's words.
 //!
-//! A JSON number is read as the whole number that it is, by types §2.6, where "`1` and `1.0` are the same value": [`whole_number`] gives the whole number of 64 bits, with a sign or with none, that a number written whole or a double of no fraction is, past 2^53 too, where [`exact_whole`] stops, since a double of no fraction is a whole value however large it is; and [`read_whole`] reads a field so, leaving its range and its zero to its type's own reader.
+//! A JSON number is read as the whole number that it is, by types §2.6, where "`1` and `1.0` are the same value": [`whole_number`] gives the whole number of 64 bits, with a sign or with none, that a number written whole or a double of no fraction is, past 2^53 too, where [`exact_whole`] stops, since a double of no fraction is a whole value however large it is; and [`read_whole`] reads a field so, refusing one past [`MOST_AGREED`], past which no published number is, and leaving the field's range and its zero to its type's own reader.
 //!
 //! ```
 //! use kinegraph_number::{exact_whole, json};
@@ -13,12 +13,23 @@
 //! assert_eq!(json(f64::NAN), None);
 //! ```
 
-use serde::de::{DeserializeOwned, Error as _};
+use serde::de::{DeserializeOwned, Error as _, Unexpected};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Number, Value};
 
 /// The largest magnitude to which every whole number is a double: 2^53 (types §2.6).
 pub const MOST_WHOLE: f64 = 9_007_199_254_740_992.0;
+
+/// The most of every published number but a value and one held in 32 bits: 2^53 − 1, one less
+/// than [`MOST_WHOLE`], since 2^53 is the last whole number that a double holds exactly, and
+/// 2^53 − 1 the last on which every reader agrees, as a reader of doubles reads 2^53 + 1 as 2^53
+/// (types §2.6).
+pub const MOST_AGREED: u64 = 9_007_199_254_740_991;
+
+/// [`MOST_AGREED`] as a double, which holds 2^53 − 1 exactly: the most of a number that a reader
+/// compares as a double.
+#[expect(clippy::cast_precision_loss, reason = "2^53 − 1 is a double exactly")]
+pub const MOST_AGREED_DOUBLE: f64 = MOST_AGREED as f64;
 
 /// Returns the whole number that `double` holds exactly, where it has no fraction and its
 /// magnitude is at most [`MOST_WHOLE`], `-0` as `0`: a whole number is exact up to 2^53
@@ -49,7 +60,7 @@ pub fn json(double: f64) -> Option<Number> {
 
 /// A whole number of 64 bits that a JSON number is: one of no sign, or one below zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Whole {
+pub enum WholeNumber {
     /// One of no sign.
     Unsigned(u64),
     /// One below zero.
@@ -77,14 +88,14 @@ const LEAST_SIGNED: f64 = -9_223_372_036_854_775_808.0;
     reason = "the double has no fraction and stands within the type's range, so the cast is exact"
 )]
 #[must_use]
-pub fn whole_number_of(double: f64) -> Option<Whole> {
+pub fn whole_number_of(double: f64) -> Option<WholeNumber> {
     // The fraction of a double that is not finite is NaN, which is not 0, so it is none here too.
     if double.fract() != 0.0 {
         None
     } else if (0.0..PAST_UNSIGNED).contains(&double) {
-        Some(Whole::Unsigned(double as u64))
+        Some(WholeNumber::Unsigned(double as u64))
     } else if (LEAST_SIGNED..0.0).contains(&double) {
-        Some(Whole::Signed(double as i64))
+        Some(WholeNumber::Signed(double as i64))
     } else {
         None
     }
@@ -93,11 +104,11 @@ pub fn whole_number_of(double: f64) -> Option<Whole> {
 /// Returns the whole number that a JSON number is: one written whole, or a double that
 /// [`whole_number_of`] reads as one; none otherwise.
 #[must_use]
-pub fn whole_number(number: &Number) -> Option<Whole> {
+pub fn whole_number(number: &Number) -> Option<WholeNumber> {
     if let Some(unsigned) = number.as_u64() {
-        Some(Whole::Unsigned(unsigned))
+        Some(WholeNumber::Unsigned(unsigned))
     } else if let Some(signed) = number.as_i64() {
-        Some(Whole::Signed(signed))
+        Some(WholeNumber::Signed(signed))
     } else {
         number.as_f64().and_then(whole_number_of)
     }
@@ -106,15 +117,19 @@ pub fn whole_number(number: &Number) -> Option<Whole> {
 /// Reads a `T` from a value that is first written whole where it is a number that
 /// [`whole_number`] reads as a whole number (types §2.6), so that a field of a whole type, an
 /// option of one among them, takes `2.0` as `2`, and refuses `2.5`, a number past its range, or
-/// `0` for a type of no zero, as `T`'s own reader does. For `#[serde(deserialize_with = "…")]`.
+/// `0` for a type of no zero, as `T`'s own reader does, and a number whose magnitude is past
+/// [`MOST_AGREED`], as every reader of a published number does (types §2.6), whatever `T` holds.
+/// For `#[serde(deserialize_with = "…")]`.
 ///
 /// It reads no deeper than the value itself: any other value, a list or an object among them,
 /// goes to `T`'s reader as it stands, so a number inside it is read as `T` reads it.
 ///
 /// # Errors
 ///
-/// Fails where `T`'s reader refuses the value, or where the value is not read as a JSON value at
-/// all. The error is not always the one that `T`'s reader would give alone:
+/// Fails where the value is a number whose magnitude is past [`MOST_AGREED`], as an "invalid
+/// value" that says the most; where `T`'s reader refuses the value; or where the value is not
+/// read as a JSON value at all. The error is not always the one that `T`'s reader would give
+/// alone:
 /// - a number of no fraction is refused as the whole number that it is, so `0.0` for a type of
 ///   no zero is refused as an "invalid value: integer `0`";
 /// - where the deserializer places an error, as `serde_json::from_str` does, it is placed where
@@ -126,10 +141,35 @@ pub fn read_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(
     deserializer: D,
 ) -> Result<T, D::Error> {
     let value = Value::deserialize(deserializer)?;
-    let value = match value.as_number().and_then(whole_number) {
-        Some(Whole::Unsigned(unsigned)) => Value::from(unsigned),
-        Some(Whole::Signed(signed)) => Value::from(signed),
-        None => value,
+    let Some(number) = value.as_number() else {
+        return T::deserialize(value).map_err(D::Error::custom);
+    };
+    let value = match (whole_number(number), number.as_f64()) {
+        (Some(WholeNumber::Unsigned(unsigned)), _) if unsigned <= MOST_AGREED => {
+            Value::from(unsigned)
+        }
+        (Some(WholeNumber::Signed(signed)), _) if signed.unsigned_abs() <= MOST_AGREED => {
+            Value::from(signed)
+        }
+        (Some(WholeNumber::Unsigned(unsigned)), _) => {
+            return Err(past(Unexpected::Unsigned(unsigned)));
+        }
+        (Some(WholeNumber::Signed(signed)), _) => {
+            return Err(past(Unexpected::Signed(signed)));
+        }
+        // Every double past 2^53 has no fraction, so one that is no whole number of 64 bits is
+        // past the most where it is past 2^53.
+        (None, Some(double)) if double.abs() > MOST_WHOLE => {
+            return Err(past(Unexpected::Float(double)));
+        }
+        (None, _) => value,
     };
     T::deserialize(value).map_err(D::Error::custom)
+}
+
+/// The error of a number past [`MOST_AGREED`], as `unexpected`, an "invalid value" that says the
+/// most.
+fn past<E: serde::de::Error>(unexpected: Unexpected<'_>) -> E {
+    let expected = format!("a number of at most {MOST_AGREED} in magnitude");
+    E::invalid_value(unexpected, &expected.as_str())
 }

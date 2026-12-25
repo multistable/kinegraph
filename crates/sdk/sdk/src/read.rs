@@ -9,7 +9,7 @@
 
 use std::fmt;
 
-use runs::{Found, Pointer, Violation, Whole, whole_number};
+use runs::{Found, Pointer, Violation, WholeNumber, whole_number};
 use serde::de::value::{
     BorrowedStrDeserializer, MapAccessDeserializer, MapDeserializer, SeqDeserializer,
 };
@@ -311,8 +311,8 @@ impl<'de> de::Deserializer<'de> for Reader<'de> {
             Value::Bool(boolean) => visitor.visit_bool(*boolean),
             // A number is read as the whole number of 64 bits that it is, else as the double that serde_json holds.
             Value::Number(number) => match whole_number(number) {
-                Some(Whole::Unsigned(whole)) => visitor.visit_u64(whole),
-                Some(Whole::Signed(whole)) => visitor.visit_i64(whole),
+                Some(WholeNumber::Unsigned(whole)) => visitor.visit_u64(whole),
+                Some(WholeNumber::Signed(whole)) => visitor.visit_i64(whole),
                 None => visitor.visit_f64(number.as_f64().unwrap_or(f64::NAN)),
             },
             Value::String(text) => visitor.visit_borrowed_str(text),

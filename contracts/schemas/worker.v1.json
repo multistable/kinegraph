@@ -109,9 +109,9 @@
         },
         "attempt": {
           "type": "integer",
-          "maximum": 4294967295,
+          "description": "The attempt's number, from 1. With `key` it names the attempt in the calls that follow.",
           "minimum": 1,
-          "description": "The attempt's number, from 1. With `key` it names the attempt in the calls that follow."
+          "maximum": 4294967295
         },
         "kind": {
           "$ref": "#/$defs/KindName",
@@ -277,9 +277,9 @@
         },
         "attempt": {
           "type": "integer",
-          "maximum": 4294967295,
+          "description": "The attempt's number, as the worker was handed it.",
           "minimum": 1,
-          "description": "The attempt's number, as the worker was handed it."
+          "maximum": 4294967295
         }
       },
       "required": [
@@ -358,9 +358,9 @@
         },
         "attempt": {
           "type": "integer",
-          "maximum": 4294967295,
+          "description": "The attempt's number, as the worker was handed it.",
           "minimum": 1,
-          "description": "The attempt's number, as the worker was handed it."
+          "maximum": 4294967295
         },
         "result": {
           "description": "What the work gave. Of an effect, the payload that its node emits on `main`."
@@ -389,9 +389,9 @@
         },
         "attempt": {
           "type": "integer",
-          "maximum": 4294967295,
+          "description": "The attempt's number, as the worker was handed it.",
           "minimum": 1,
-          "description": "The attempt's number, as the worker was handed it."
+          "maximum": 4294967295
         },
         "failure": {
           "$ref": "#/$defs/Failure",
@@ -430,7 +430,8 @@
         "retry_after_seconds": {
           "type": "number",
           "minimum": 0,
-          "description": "How long to wait before another attempt, in seconds, where what failed said so."
+          "description": "How long to wait before another attempt, in seconds, where what failed said so.",
+          "maximum": 9007199254740991
         }
       },
       "required": [
