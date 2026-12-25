@@ -1071,6 +1071,7 @@ name = "kinegraph-settings"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
+ "kinegraph-cli-runtime",
  "kinegraph-output",
  "kinegraph-principals",
  "sha2",
@@ -1110,6 +1111,7 @@ dependencies = [
 name = "kinegraph-store"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-cli-runtime",
  "kinegraph-output",
  "kinegraph-settings",
  "kinegraph-sqlite",

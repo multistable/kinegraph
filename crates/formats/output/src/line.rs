@@ -32,4 +32,4 @@ pub use refusal::ProgramRefusal;
 pub use result::{FirstWord, Group, LeafItem, LeafResult, Listing, Migrated, Version};
 pub use said::{LineError, LineReason, Out, Ran, Refused, Said};
 pub use setting::{Layer, SettingRefusal};
-pub use text::Unwritten;
+pub use text::{Unwritten, written_bytes};

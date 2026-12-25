@@ -22,7 +22,7 @@ pub use answers::Answers;
 pub use class::Class;
 pub use context::Context;
 pub use described::{
-    Asks, Described, Effect, Lasting, Leaf, LeafDescription, LeafError, NotALeaf, Program,
+    Asks, Described, Effect, Lasting, Leaf, LeafDescription, LeafError, NotALeaf, PROGRAM, Program,
     ResultSchema,
 };
 pub use doctor::{
@@ -38,6 +38,7 @@ pub use line::{
     ReplyUnread, Said, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
     ServerUnverified, SettingRefusal, SettingsRefused, Source, SpaceAsked, UnchangedRetry,
     Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy, Unwritten, Version,
+    written_bytes,
 };
 pub use problem::Problem;
 pub use problem_read::ProblemRead;
