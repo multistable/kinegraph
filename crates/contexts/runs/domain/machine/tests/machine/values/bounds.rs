@@ -54,21 +54,13 @@ fn note() -> Value {
         "version": "1",
         "shape": "effect",
         "description": "Keep a note.",
-        "config": {
-            "type": "object",
-            "properties": {
-                "a": {"x-takes": "expression"},
-                "b": {"x-takes": "expression"},
-                "bb": {"x-takes": "expression"}
-            },
-            "additionalProperties": false
-        },
+        "config": {"type": "object", "additionalProperties": false, "properties": {
+            "a": {"x-takes": "expression"}, "b": {"x-takes": "expression"},
+            "bb": {"x-takes": "expression"}
+        }},
         "ports": {"main": {"schema": {}}},
         "failures": {
-            "shop.refused": {
-                "description": "The desk refused the note.",
-                "details": {"type": "object"}
-            }
+            "shop.refused": {"description": "The desk refused the note.", "details": {"type": "object"}}
         },
         "retry": {"attempts": 1, "first_seconds": 1, "factor": 2}
     })
@@ -350,13 +342,8 @@ fn a_failure_past_the_bound_fails_the_attempt_with_failure_violated() {
     );
     assert_eq!(failing(json!({"v": nested(127)})), violated(DEEPER));
     let given = |error_type: &str, letters: usize| {
-        json!({
-            "type": error_type,
-            "message": "It failed.",
-            "details": {"t": text(letters)},
-            "retryable": false,
-            "retry_after_seconds": 1e300
-        })
+        json!({"type": error_type, "message": "It failed.", "details": {"t": text(letters)},
+            "retryable": false, "retry_after_seconds": 1e300})
     };
     let read = |given: &Value| serde_json::from_value::<Failure>(given.clone()).unwrap();
     let written = |given: &Value| bytes(&serde_json::to_value(read(given)).unwrap());
