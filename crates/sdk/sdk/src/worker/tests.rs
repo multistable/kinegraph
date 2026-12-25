@@ -21,6 +21,10 @@ mod desk;
 )]
 #[path = "../../tests/sdk/aids/given.rs"]
 mod given;
+#[expect(
+    dead_code,
+    reason = "the replies of the test server serve the crate's other tests too, which hold a reply until the server stops where these do not"
+)]
 #[path = "../../tests/sdk/aids/replies.rs"]
 mod replies;
 
