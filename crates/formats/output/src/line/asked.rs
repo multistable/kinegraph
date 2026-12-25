@@ -28,7 +28,7 @@ pub enum Source {
     /// Neither: the address where a server in development listens.
     Default,
     /// A place that this build does not know, which a later build wrote.
-    Unknown(LaterPlace),
+    Later(LaterPlace),
 }
 
 impl Source {
@@ -42,7 +42,7 @@ impl Source {
             Self::Option => "option",
             Self::Variable => "variable",
             Self::Default => "default",
-            Self::Unknown(later) => &later.0,
+            Self::Later(later) => &later.0,
         }
     }
 
@@ -51,7 +51,7 @@ impl Source {
         Self::ALL
             .into_iter()
             .find(|known| known.name() == name)
-            .unwrap_or_else(|| Self::Unknown(LaterPlace(name.to_owned())))
+            .unwrap_or_else(|| Self::Later(LaterPlace(name.to_owned())))
     }
 }
 
@@ -72,7 +72,7 @@ pub enum Named {
     /// `KINEGRAPH_SPACE`.
     Variable,
     /// A place that this build does not know, which a later build wrote.
-    Unknown(LaterPlace),
+    Later(LaterPlace),
 }
 
 impl Named {
@@ -85,7 +85,7 @@ impl Named {
         match self {
             Self::Option => "option",
             Self::Variable => "variable",
-            Self::Unknown(later) => &later.0,
+            Self::Later(later) => &later.0,
         }
     }
 
@@ -94,7 +94,7 @@ impl Named {
         Self::ALL
             .into_iter()
             .find(|known| known.name() == name)
-            .unwrap_or_else(|| Self::Unknown(LaterPlace(name.to_owned())))
+            .unwrap_or_else(|| Self::Later(LaterPlace(name.to_owned())))
     }
 }
 
