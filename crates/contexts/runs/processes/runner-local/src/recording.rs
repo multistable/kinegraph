@@ -112,7 +112,7 @@ where
         }
     }
 
-    /// Answers a worker's `beat`, as [`LocalRunner::beat`](crate::LocalRunner::beat) says, at `now`: the store takes the beat, and the limits that came by `now` are settled already. A beat whose attempt the store cannot read back is said once at `error`, naming the space, the attempt's key and the case, and sets no run aside, since the store names none.
+    /// Answers a worker's `beat`, as [`LocalRunner::beat`](crate::LocalRunner::beat) says, at `now`: the store writes the beat, and the limits that came by `now` are settled already. A beat whose attempt the store cannot read back is said once at `error`, naming the space, the attempt's key and the case, and sets no run aside, since the store names none.
     pub(crate) async fn beat(&mut self, beating: Beating, now: Instant) {
         let Beating { space, body, reply } = beating;
         let answer = if self.limits_owed {
@@ -125,14 +125,14 @@ where
                 Err(NotBeaten::Ended) => Ok(BeatVerdict::Stop),
                 Err(NotBeaten::Unavailable) => {
                     log::warn!(
-                        "the store did not serve a beat of an attempt of the space {}: it is not taken",
+                        "the store did not serve a beat of an attempt of the space {}: nothing of it is written",
                         space.as_str()
                     );
                     Err(Unavailable)
                 }
                 Err(NotBeaten::Unreadable) => {
                     log::error!(
-                        "a beat of the attempt {} of the space {} is not taken: the store cannot read back what it holds of the attempt",
+                        "a beat of the attempt {} of the space {} is not written: the store cannot read back what it holds of the attempt",
                         key.0,
                         space.as_str()
                     );

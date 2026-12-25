@@ -156,11 +156,11 @@ fn a_take_at_the_instant_of_an_attempt_s_wait_is_handed_nothing_of_it() {
 
 /// The task wakes of itself at each limit of an attempt, and not before: it says so when idle, records the engine's failure at that instant with nothing asked of it, and the machine then asks for the next attempt.
 ///
-/// Scenario: a run of the thin workflow with an order of more than 100 cents is started. Apart: its refund taking 300 seconds, its attempt handed out at once; the same, beaten 80 seconds on; its refund taking 60 seconds, its attempt handed out at once; and its refund taking 60 seconds, its attempt never taken. In each, the clock is moved to a second before the limit, and then to the limit.
+/// Scenario: a run of the thin workflow with an order of more than 100 cents is started. Apart: its refund taking 300 seconds, its attempt handed out at once; the same, beaten 80 seconds on; its refund taking 60 seconds, its attempt handed out at once; and its refund taking 60 seconds, its attempt never handed out. In each, the clock is moved to a second before the limit, and then to the limit.
 ///
 /// Expected behavior:
 /// - handed out and not beaten, the task says that it wakes 90 seconds on, and `attempt.lost` is recorded then; beaten, it says 90 seconds on, then 170, and `attempt.lost` is recorded 170 seconds on;
-/// - with a refund of 60 seconds, `attempt.timed_out` 60 seconds on; never taken, `attempt.no_worker` 60 seconds on;
+/// - with a refund of 60 seconds, `attempt.timed_out` 60 seconds on; never handed out, `attempt.no_worker` 60 seconds on;
 /// - a second before, nothing is recorded; once each is recorded, the run asks for its second attempt.
 #[test]
 fn the_task_wakes_of_itself_at_each_limit_and_not_before() {
@@ -170,13 +170,13 @@ fn the_task_wakes_of_itself_at_each_limit_and_not_before() {
         (60, true, None, 60, "attempt.timed_out"),
         (60, false, None, 60, "attempt.no_worker"),
     ];
-    for (timeout, taken, beaten, seconds, error_type) in cases {
+    for (timeout, handed_out, beaten, seconds, error_type) in cases {
         let server = timed(timeout);
         let at = server.now();
         on_one_thread(async {
             let (runner, _task) = server.going();
             let run = server.start(&runner, &case("thin_big")).await;
-            let jobs = if taken {
+            let jobs = if handed_out {
                 handed(&runner).await
             } else {
                 Vec::new()

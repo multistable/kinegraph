@@ -123,7 +123,7 @@ fn a_server_ended_at_the_write_of_a_failure_that_the_engine_makes_records_it_onc
 
 /// A server that starts settles as failed each attempt whose limit came while no server ran, each with the failure of the limit that it passed first, recorded with the clock of the server that starts (local §6).
 ///
-/// Scenario: on a first server, the thin workflow's refund taking 120 seconds, three runs with an order of more than 100 cents are started: the first's attempt handed out at once, the second's handed out at once and beaten 60 seconds on, and the third started then and never taken. The first server is gone, and a second starts over the store an hour on.
+/// Scenario: on a first server, the thin workflow's refund taking 120 seconds, three runs with an order of more than 100 cents are started: the first's attempt handed out at once, the second's handed out at once and beaten 60 seconds on, and the third started then and never handed out. The first server is gone, and a second starts over the store an hour on.
 ///
 /// Expected behavior:
 /// - the first run's occurrences hold `attempt.lost`, the second's `attempt.timed_out`, and the third's `attempt.no_worker`, each recorded an hour on.

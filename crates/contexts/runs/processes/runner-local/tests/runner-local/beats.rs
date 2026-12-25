@@ -127,8 +127,8 @@ fn a_beat_while_the_limits_are_unread_is_unavailable() {
         let result = Settlement::Result(json!({"refund_id": "r-1"}));
         let answer = runner.settle(&shop(), &settle_of(&job, result)).await;
         assert_eq!(answer, Err(Unavailable));
-        let taken = runner.take(&shop(), &take(None)).await;
-        assert_eq!(taken, Err(Unavailable));
+        let reply = runner.take(&shop(), &take(None)).await;
+        assert_eq!(reply, Err(Unavailable));
         assert_eq!(made(&server, &run), Vec::new());
         server.move_to(after(at, 150));
         assert_eq!(
