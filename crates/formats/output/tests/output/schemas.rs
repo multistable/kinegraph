@@ -99,7 +99,7 @@ pub(crate) fn validator_of_at(
 }
 
 /// Returns one definition under `$defs` of the schema that the crate generates at `path`, as a schema of its own beside the definitions that it may name; or why it cannot be read.
-fn definition_at(path: &str, definition: &str) -> Result<Value, String> {
+pub(crate) fn definition_at(path: &str, definition: &str) -> Result<Value, String> {
     let schema = schema_at(path)?;
     let defs = schema
         .get("$defs")

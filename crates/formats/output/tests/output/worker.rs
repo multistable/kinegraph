@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::connection_texts::{admitted, refused};
 use crate::instant_texts::{ADMITTED as INSTANTS, REFUSED_FOR_CALENDAR, REFUSED_FOR_FORM};
 use crate::schemas::{
-    complaints_at, complaints_of_at, is_later_case, is_later_word, schema_at, with,
+    complaints_at, complaints_of_at, definition_at, is_later_case, is_later_word, with,
 };
 use crate::space_texts::{ADMITTED, REFUSED};
 use crate::values::written;
@@ -90,20 +90,12 @@ fn known_and_closed(schema: &Value) -> Value {
 /// - each passes.
 #[test]
 fn what_the_types_write_of_a_reply_is_its_own_case_closed() {
-    let schema = schema_at(SCHEMA).unwrap();
-    let alone = |name: &str| {
-        known_and_closed(&json!({
-            "$schema": schema["$schema"],
-            "$defs": schema["$defs"],
-            "$ref": format!("#/$defs/{name}"),
-        }))
-    };
     let mut written_replies = Vec::new();
     written_replies.extend(calls::beat_replies().map(|reply| ("BeatReply", written(&reply))));
     written_replies.extend(calls::settle_replies().map(|reply| ("SettleReply", written(&reply))));
 
     for (name, reply) in written_replies {
-        let closed = alone(name);
+        let closed = known_and_closed(&definition_at(SCHEMA, name).unwrap());
         assert_eq!(
             crate::schemas::complaints(&closed, &reply),
             Ok(Vec::new()),
