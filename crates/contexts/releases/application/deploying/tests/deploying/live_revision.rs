@@ -7,7 +7,7 @@ use kinegraph_graphs::WorkflowName;
 use serde_json::json;
 
 use crate::keeping::{Fault, Keeping};
-use crate::{deploy, document, kept, shop};
+use crate::{document, kept, shop};
 
 /// Returns the workflow's name `name`.
 fn name(name: &str) -> WorkflowName {
@@ -27,8 +27,8 @@ fn a_workflow_s_live_revision_is_the_one_that_its_last_deployment_made_live() {
     let first = kept("refunds", &document("refunds", &json!(1)).to_string(), &[]);
     let orders = kept("orders", &document("orders", &json!(1)).to_string(), &[]);
     let later = kept("refunds", &document("refunds", &json!(2)).to_string(), &[]);
-    deploy(&adapter, &shop(), &[first, orders.clone()]);
-    deploy(&adapter, &shop(), std::slice::from_ref(&later));
+    adapter.deploy(&shop(), &[first, orders.clone()]);
+    adapter.deploy(&shop(), std::slice::from_ref(&later));
     let north = "north".parse().unwrap();
     let ask = |space, workflow: &str| at_once(live_revision(&adapter, space, &name(workflow)));
 

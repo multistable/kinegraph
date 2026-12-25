@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a scenario, what a rehearsal gives and a scenario's refusal write, against scenario §1 to §3, §5 and §6.
 
+use graphs::Name;
+use kinegraph_rehearsals::{Difference, ExpectedToken};
+use kinegraph_runs::Status;
 use serde_json::{Value, json};
 
 use crate::record_values;
@@ -10,6 +13,9 @@ use crate::rehearsal_values as values;
 fn written<T: serde::Serialize>(value: &T) -> Value {
     serde_json::to_value(value).unwrap_or(Value::Null)
 }
+
+/// The published schema of what a rehearsal gives.
+const REHEARSAL: &str = include_str!("../../../../../contracts/schemas/rehearsal.v1.json");
 
 /// Returns the names of an object's members in the order in which it writes them, which two values that are equal as JSON need not share.
 fn members(value: &Value) -> Option<Vec<&str>> {
@@ -205,4 +211,40 @@ fn a_refusal_writes_what_the_first_item_that_is_not_met_finds_in_the_page_s_orde
             ]}),
         ]
     );
+}
+
+/// A difference makes its own `at`, in the form that the published schema states of its case: `/expect/status` of `status`, and an entry under `/expect/tokens` by its index (scenario §6).
+///
+/// Scenario: the published schema of what a rehearsal gives is read for the `at` of the first two cases of `Difference`: the constant of `status`'s, and the pattern of an entry's, which is `^`, a prefix, and `(0|[1-9][0-9]*)$`; a difference of `status` is made, and a difference of the entries at 0, 3 and 12.
+///
+/// Expected behavior:
+/// - the difference of `status` writes the constant as its `at`;
+/// - each difference of an entry writes the prefix and its index, which the pattern takes.
+#[test]
+fn a_difference_makes_its_own_at_in_the_form_that_the_published_schema_states() {
+    let schema: Value = serde_json::from_str(REHEARSAL).unwrap();
+    let at = |case: usize| schema.pointer(&format!("/$defs/Difference/anyOf/{case}/properties/at"));
+    let status = Difference::status(Status::Completed, Status::Failed);
+    assert_eq!(
+        at(0).and_then(|at| at.get("const")),
+        Some(&written(&status)["at"])
+    );
+    let prefix = (at(1)
+        .and_then(|at| at.get("pattern"))
+        .and_then(Value::as_str))
+    .and_then(|pattern| pattern.strip_prefix('^'))
+    .and_then(|pattern| pattern.strip_suffix("(0|[1-9][0-9]*)$"));
+    let entry = ExpectedToken {
+        node: Name("notify".to_owned()),
+        port: None,
+        holds: None,
+    };
+    for index in [0, 3, 12] {
+        let token = written(&Difference::token(index, entry.clone(), None));
+        assert_eq!(
+            token["at"].as_str().map(str::to_owned),
+            prefix.map(|prefix| format!("{prefix}{index}")),
+            "{index}"
+        );
+    }
 }

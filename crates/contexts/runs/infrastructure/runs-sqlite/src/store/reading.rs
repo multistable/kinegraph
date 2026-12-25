@@ -117,7 +117,7 @@ pub(super) fn held(
         .transpose()
 }
 
-/// Returns whether a run ended, by the mark that `ended` writes: 1 where it ended, 0 where it did not, and [`NotRead::Unreadable`] for any other.
+/// Returns whether a run or an attempt ended, by the mark that `ended` writes: 1 where it ended, 0 where it did not, and [`NotRead::Unreadable`] for any other.
 pub(crate) const fn ended_of(ended: i64) -> Result<bool, NotRead> {
     match ended {
         0 => Ok(false),
@@ -126,8 +126,8 @@ pub(crate) const fn ended_of(ended: i64) -> Result<bool, NotRead> {
     }
 }
 
-/// Returns the number that `number` writes, a record's or a part's `changed`, or [`NotRead::Unreadable`] where it is below 1, as none is written.
-fn counted(number: i64) -> Result<NonZeroU64, NotRead> {
+/// Returns the number that `number` writes, a record's, a part's `changed`, an occurrence's or the last given, or [`NotRead::Unreadable`] where it is below 1, as none is written.
+pub(crate) fn counted(number: i64) -> Result<NonZeroU64, NotRead> {
     (u64::try_from(number).ok())
         .and_then(NonZeroU64::new)
         .ok_or(NotRead::Unreadable)

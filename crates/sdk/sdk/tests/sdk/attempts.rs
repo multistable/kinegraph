@@ -143,11 +143,11 @@ async fn counts(_job: Job, _config: Refund) -> Result<Counted, Failed> {
 
 /// A failure that the handler gives back settles with its own error type, and what keeps the library from writing a body settles as a crash.
 ///
-/// Scenario: a kind's handler fails as `shop.closed` with its details and a wait of 1.5 seconds; then with a wait of `Duration::MAX`, the longest that a duration holds; then with details that serde cannot write; then with details that are no object; then panics with a text that it formats; and another kind's handler gives an output that serde cannot write.
+/// Scenario: a kind's handler fails as `shop.closed` with its details and a wait of 1.5 seconds; then with a wait of `Duration::MAX`, the longest that a duration holds, past the longest that a failure states; then with details that serde cannot write; then with details that are no object; then panics with a text that it formats; and another kind's handler gives an output that serde cannot write.
 ///
 /// Expected behavior:
 /// - the first settles as `shop.closed`, with its message, its details as written, `retryable` true and the wait in seconds;
-/// - the second settles as `shop.closed` too, its wait written as 2^64 seconds, which the format reads as the longest wait;
+/// - the second settles as `shop.closed` too, its wait held to the longest that a failure states and written as 2^53 − 1 seconds (types §2.6), which the format reads back as that wait;
 /// - each of the others settles as `attempt.crashed`, which another attempt may mend, with a message that says why.
 #[test]
 fn a_failure_of_a_stated_type_settles_with_its_own_error_type_and_the_rest_as_a_crash() {
@@ -178,10 +178,13 @@ fn a_failure_of_a_stated_type_settles_with_its_own_error_type_and_the_rest_as_a_
     let forever = failure("forever");
     assert_eq!(
         forever,
-        json!({"type": "shop.closed", "message": "closed for ever", "details": {"opensAt": "never"}, "retryable": true, "retry_after_seconds": 18_446_744_073_709_551_616.0})
+        json!({"type": "shop.closed", "message": "closed for ever", "details": {"opensAt": "never"}, "retryable": true, "retry_after_seconds": 9_007_199_254_740_991.0})
     );
     let read: Failure = serde_json::from_value(forever).unwrap();
-    assert_eq!(read.retry_after_seconds, Some(Duration::MAX));
+    assert_eq!(
+        read.retry_after_seconds,
+        Some(Duration::from_secs(9_007_199_254_740_991))
+    );
     assert_eq!(
         [
             failure("lost"),

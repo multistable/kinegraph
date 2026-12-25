@@ -7,6 +7,10 @@ extern crate graphs as kinegraph_graphs;
 extern crate releases as kinegraph_releases;
 
 #[cfg(test)]
+#[expect(
+    dead_code,
+    reason = "the port's own tests keep through the suite, and `deploy` is for its callers' tests"
+)]
 mod keeping;
 mod made;
 mod suite;

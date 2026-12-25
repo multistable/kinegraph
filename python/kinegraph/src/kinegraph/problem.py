@@ -112,7 +112,7 @@ class Role(StrEnum):
 class TooLargeDetails(Model):
     """The details of `too_large`."""
 
-    limit_bytes: Annotated[int, Field(ge=0)]
+    limit_bytes: Annotated[int, Field(ge=0, le=9007199254740991)]
     """The most bytes that the route takes in a body."""
 
 
@@ -136,7 +136,7 @@ class Found(StrEnum):
 
 
 class Speak(RootModel[int]):
-    root: Annotated[int, Field(ge=0)]
+    root: Annotated[int, Field(ge=0, le=4294967295)]
 
 
 class VersionUnspokenDetails(Model):
@@ -186,9 +186,9 @@ class Finding(Model):
     """A JSON Pointer (RFC 6901) into the document, the manifest, the lock file or the scenario that the finding is of."""
     file: str | None = None
     """The file's name, as the check was given it."""
-    line: Annotated[int | None, Field(ge=1)] = None
+    line: Annotated[int | None, Field(ge=1, le=9007199254740991)] = None
     """The line, from 1."""
-    column: Annotated[int | None, Field(ge=1)] = None
+    column: Annotated[int | None, Field(ge=1, le=9007199254740991)] = None
     """The column, from 1, in code points."""
     rule: Annotated[str, Field(pattern="^[a-z]+(_[a-z]+)*$")]
     """The name of what the check found, one of a list that is generated for every client, `contracts/rules.json`, each rule with what it means, how it is mended and an example. A later release may add rules, and a reader takes a finding whose rule it does not know by its `at` and its `message`."""

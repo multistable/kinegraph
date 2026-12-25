@@ -831,7 +831,8 @@
         "limit_bytes": {
           "type": "integer",
           "description": "The most bytes that the route takes in a body.",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -932,7 +933,8 @@
           "type": "array",
           "items": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 4294967295
           },
           "description": "The versions of the protocol that the server speaks."
         }
@@ -1288,12 +1290,14 @@
         "line": {
           "type": "integer",
           "description": "The line, from 1.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "column": {
           "type": "integer",
           "description": "The column, from 1, in code points.",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "rule": {
           "type": "string",

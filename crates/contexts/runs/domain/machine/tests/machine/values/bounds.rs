@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A value's bound, against bounds §1 and law B1, at each point of entry that this build carries out (types §2.5): a value of 1,048,576 bytes in its canonical form, or one that nests 128 deep, passes, and one a byte larger or a level deeper does not, whatever its schema says, with the violation of the whole value.
+//! A value's bound, against bounds §1 and law B1, at each point of entry that this build carries out (types §2.5): a value of 1,048,576 bytes in its canonical form, or one that nests 128 deep, passes, and one a byte larger or a level deeper does not, whatever its schema says, with the violation of the whole value. The output enters at no point and is a value too: one past the bound fails the run with no output.
 //!
 //! Each count here is of a value's canonical form, as [`bytes`] takes it. Most values hold texts of `a` alone and keys of plain letters, whose canonical form is as long as `serde_json` writes them; two do not, so that a count of another writing is seen: a list of `1.0`s, which `serde_json` writes longer, and a failure whose wait the engine writes otherwise than it was given.
 
@@ -302,12 +302,12 @@ fn a_result_past_the_bound_fails_the_attempt_with_result_violated() {
 
 /// A failure past the bound fails its attempt with `failure.violated`, though what its kind states of its error type would pass it, and the bound is asked before its error type; a failure is counted as the engine writes it (bounds §1, errors §1, §4).
 ///
-/// Scenario: a run of `noting` whose node writes nothing; its one attempt settles with a `shop.refused` that may not be tried again, whose `details` hold a text `t` that makes the failure 1,048,576 bytes, then 1,048,577; and with one whose `details` hold an object `v` 126 deep, then 127 deep, so that the failure nests 128 deep, then 129. Then with failures read from what a worker gives, of the wait `1e300`, which the engine reads as the longest wait and writes as `18446744073709552000`, 14 bytes longer: a `shop.refused` whose text makes the failure as the engine writes it 1,048,576 bytes, which as it was given is 1,048,562, then one of a letter more; and a `shop.unknown`, which the kind does not state, of a letter more.
+/// Scenario: a run of `noting` whose node writes nothing; its one attempt settles with a `shop.refused` that may not be tried again, whose `details` hold a text `t` that makes the failure 1,048,576 bytes, then 1,048,577; and with one whose `details` hold an object `v` 126 deep, then 127 deep, so that the failure nests 128 deep, then 129. Then with failures read from what a worker gives, of the wait `1.0000000004`, which the engine reads to the nearest nanosecond and writes as `1`, 11 bytes shorter: a `shop.refused` whose text makes the failure as the engine writes it 1,048,576 bytes, which as it was given is 1,048,587, then one of a letter more; and a `shop.unknown`, which the kind does not state, of a letter more.
 ///
 /// Expected behavior:
 /// - the failure at the bound, and the one 128 deep, fail `note` with `shop.refused`, as they stand;
 /// - the larger fails it with `failure.violated`, whose `details` are the violation of an object larger than the bound, and the deeper with that of an object that nests deeper;
-/// - of the failures given with a wait, the one at the bound as the engine writes it fails `note` with `shop.refused`, and the one of a letter more with `failure.violated` and the violation of an object larger than the bound, though as it was given it is within it;
+/// - of the failures given with a wait, the one at the bound as the engine writes it fails `note` with `shop.refused`, though as it was given it is past it, and the one of a letter more with `failure.violated` and the violation of an object larger than the bound;
 /// - the `shop.unknown` of a letter more fails it with that violation too, not with that of its error type.
 #[test]
 fn a_failure_past_the_bound_fails_the_attempt_with_failure_violated() {
@@ -343,7 +343,7 @@ fn a_failure_past_the_bound_fails_the_attempt_with_failure_violated() {
     assert_eq!(failing(json!({"v": nested(127)})), violated(DEEPER));
     let given = |error_type: &str, letters: usize| {
         json!({"type": error_type, "message": "It failed.", "details": {"t": text(letters)},
-            "retryable": false, "retry_after_seconds": 1e300})
+            "retryable": false, "retry_after_seconds": 1.000_000_000_4})
     };
     let read = |given: &Value| serde_json::from_value::<Failure>(given.clone()).unwrap();
     let written = |given: &Value| bytes(&serde_json::to_value(read(given)).unwrap());
@@ -351,7 +351,7 @@ fn a_failure_past_the_bound_fails_the_attempt_with_failure_violated() {
     let at_the_bound = given("shop.refused", letters);
     assert_eq!(
         (written(&at_the_bound), bytes(&at_the_bound)),
-        (1_048_576, 1_048_562)
+        (1_048_576, 1_048_587)
     );
     assert_eq!(failing_with(read(&at_the_bound)).0, refused);
     let larger = given("shop.refused", letters + 1);

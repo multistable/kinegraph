@@ -6,6 +6,7 @@
 //! [`scenario_schema`] gives the schema from which `contracts/schemas/scenario.v1.json` is written, so that whatever holds a scenario to its schema (scenario §6) holds it to exactly what the file states. The schemas of runs' calls `start` and `read` are given so in `calls`, from `replies`.
 
 mod calls;
+pub(crate) mod most;
 
 pub use calls::{read_schema, start_schema};
 
@@ -411,12 +412,12 @@ fn take_members(object: &mut Map<String, Value>) {
 
 /// Removes from one schema what no published format means.
 ///
-/// The `null` that schemars adds to a field that may be left out goes (schemars adds it to such a field alone, so every property is tightened): the pages give such a field no `null`, and the check refuses a value of a form that its page does not give (document §7 and manifest §7, item 1). A field that holds a value (document §4), such as a message edge's `payload` or a document's `output`, keeps `null` as one of its literals, since the definition of a value states it, and no property does. And `format` goes, since the engine never asserts it (types §2.1), and a reader in another language would take it for a promise.
+/// The `null` that schemars adds to a field that may be left out goes (schemars adds it to such a field alone, so every property is tightened): the pages give such a field no `null`, and the check refuses a value of a form that its page does not give (document §7 and manifest §7, item 1). A field that holds a value (document §4), such as a message edge's `payload` or a document's `output`, keeps `null` as one of its literals, since the definition of a value states it, and no property does. And `format` goes, since the engine never asserts it (types §2.1), and a reader in another language would take it for a promise; the most that it says of a number is stated in its place, as [`most::state_most`] does, since every published number but a value has one (types §2.6).
 fn tighten(schema: &mut Schema) {
     let Some(object) = schema.as_object_mut() else {
         return;
     };
-    object.remove("format");
+    most::state_most(object);
     if let Some(Value::Object(properties)) = object.get_mut("properties") {
         for property in properties.values_mut() {
             if let Value::Object(property) = property {
