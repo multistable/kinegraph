@@ -74,7 +74,7 @@ _BEAT_SECONDS = 10.0
 
 # How long a `take` asks the server to hold it, in seconds: the most that its model takes
 # (worker §5).
-HOLD_SECONDS = _bounds("wait_seconds")[1]
+_HOLD_SECONDS = _bounds("wait_seconds")[1]
 
 # The first wait before a refused call is asked again, in seconds, and the longest.
 _FIRST_WAIT = 1.0
@@ -255,7 +255,7 @@ class Serving:
                 continue
             # After `unavailable`, one `take` holds nothing open, and the next holds again once
             # the refusal's wait has passed (worker §5).
-            hold = 0 if quick else HOLD_SECONDS
+            hold = 0 if quick else _HOLD_SECONDS
             quick = False
             body = self._take.model_copy(update={"max_jobs": free, "wait_seconds": hold})
             try:
