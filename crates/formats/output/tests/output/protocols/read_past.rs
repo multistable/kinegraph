@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Every file of a protocol reads past what a later build adds: no object in it refuses a member, whether another case holds it or none does, but a call's body, which the server reads and refuses a member more of (API §1, §9; scenario §6; command line §3; versions §2).
+//! Every file of a protocol reads past what a later build adds: no object in it refuses a member, whether another case holds it or none does, but in the definitions that it leaves: a call's body, which the server reads and refuses a member more of, and a sum whose cases are told apart by what each refuses (API §1, §9; scenario §6; command line §3; versions §2).
 
 use kinegraph_output::{ProgramRefusal, Reason, ScenarioRefused};
 use serde_json::{Value, json};
@@ -50,12 +50,12 @@ fn refused(schema: &Value, at: &str) -> Vec<String> {
     }
 }
 
-/// No file of a protocol states a member as refused: a reader of each reads past a member that it does not know, of another case or of none.
+/// No file of a protocol states a member as refused outside the definitions that it leaves: a reader of each reads past a member that it does not know, of another case or of none.
 ///
-/// Scenario: each committed file of a protocol is walked, but for the bodies of calls that it leaves; then a schema whose case states `kind` as `false`, and one that states `additionalProperties: false`, are walked.
+/// Scenario: each committed file of a protocol is walked, outside the definitions that it leaves; then a schema whose case states `kind` as `false`, and one that states `additionalProperties: false`, are walked.
 ///
 /// Expected behavior:
-/// - no file states a member as refused;
+/// - no file states a member as refused outside the definitions that it leaves;
 /// - each planted schema is found where it refuses.
 #[test]
 fn no_file_of_a_protocol_states_a_member_as_refused() {
@@ -72,7 +72,7 @@ fn no_file_of_a_protocol_states_a_member_as_refused() {
     assert_eq!(refused(&closed, ""), ["/additionalProperties"]);
 }
 
-/// A case of every file of a protocol takes a key that another case states: a later build may add that key to the case (API §9, scenario §6, command line §3).
+/// A case of the line, of a problem, of a record's parts and of what a rehearsal gives takes a key that another case states: a later build may add that key to the case (API §9, scenario §6, command line §3). The members of a later build in `doctor`'s result and in a leaf's description are held by `the_checks_pass_their_schema` and by `each_leaf_description_passes_the_leaf_schema`.
 ///
 /// Scenario: a line of `scenario_refused` with a scenario refused as `document_unreadable`, with its `at` and with `findings`, which only `document_refused` states, is judged by the line's schema; the same refusal by the definition `ScenarioRefusal` of the rehearsal's schema; a `deployment_refused` problem whose `name_twice` reason holds `kind`, which only `manifest_unasked` and `manifest_refused` state, by the problem's schema; and a running run with an `ended_at`, which only a run that ended states, by the definition `Run` of the record's schema.
 ///
