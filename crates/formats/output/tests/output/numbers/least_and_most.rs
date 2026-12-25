@@ -25,7 +25,8 @@ fn states_least_and_most(schema: &Value) -> bool {
 
 /// Returns the pointer of each number in `schema`, at `at`, that states no least and most, but those within a value's definition.
 fn unstated(schema: &Value, at: &str) -> Vec<String> {
-    if VALUES.iter().any(|value| at.starts_with(value)) {
+    let within = |value: &&str| at == *value || at.starts_with(&format!("{value}/"));
+    if VALUES.iter().any(within) {
         return Vec::new();
     }
     let mut found = Vec::new();
