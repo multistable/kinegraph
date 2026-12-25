@@ -47,7 +47,10 @@ impl<'t> Names<'t> {
         let events: BTreeSet<EventName> = (tree.leaves().iter())
             .flat_map(|leaf| match &leaf.leaf().lasting {
                 Lasting::Stays { events } => events.iter().copied().collect(),
-                Lasting::Finishes { .. } => Vec::new(),
+                Lasting::Finishes {
+                    result: _,
+                    timeout_seconds: _,
+                } => Vec::new(),
             })
             .collect();
         for event in events {
