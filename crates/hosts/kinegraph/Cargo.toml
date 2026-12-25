@@ -49,8 +49,9 @@ access.workspace = true
 # `at-once` and `kept-deployments` keep a deployment in a store, with no runtime,
 # before a server starts over it: its revision through `check` and `deployments`,
 # by the texts that the deployments' tests keep, included by their path. Runs of it
-# are started there through `kept-runs`, `runner` and `runs`, with no runtime, for
-# a server to go on with.
+# are started there by `starting`, with a runner of `runner` that carries out
+# nothing, for a server to go on with, and their records read through `kept-runs`,
+# with no runtime; `runs` names a run and a start.
 at-once.workspace = true
 check.workspace = true
 deployments.workspace = true
