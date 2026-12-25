@@ -17,7 +17,7 @@
 //!
 //! Of the four error types that a library or a provider makes (errors §4), each of the three for which errors §3.1 states details has them as a type: a [`Violation`] for `given.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema, and [`attempt_error_details`] gives, for each error of an attempt, the schema of the details that errors §3.1 states for its type. The worker's contract states the details of `given.violated` and of `secret.not_found`, whose failures a worker's library writes, so that a library in another language can write their details from the contract; no library writes the failure of `connection.not_found` yet, and its details come into the contract with the first that does.
 //!
-//! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, and the reading of a whole number, [`WholeNumber`] and [`whole_number`], with the most of a published number, [`MOST_AGREED`], and that most as a double, [`MOST_AGREED_DOUBLE`], and the reading of a JSON text within its bound, [`read_json`] and [`Unread`], so that a crate which imports the published language alone can name what it must write, read a whole number as types §2.6 does, and read a text as deep as anything that is read may nest (bounds §1).
+//! A [`Violation`] and a [`SecretRead`] hold a [`Pointer`], and a violation a [`Found`]: two types of the workspace's plumbing. This crate exports them again, and the reading of a whole number, [`WholeNumber`] and [`whole_number`], with the most of a published number, [`MOST_AGREED`], and the reading of a JSON text within its bound, [`read_json`] and [`Unread`], so that a crate which imports the published language alone can name what it must write, read a whole number as types §2.6 does, and read a text as deep as anything that is read may nest (bounds §1).
 //!
 //! # Examples
 //!
@@ -64,7 +64,7 @@ pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey};
 /// Exported again for a library that imports the formats alone.
 pub use nesting::{Unread, read_json};
 /// Exported again for a library that imports the formats alone.
-pub use number::{MOST_AGREED, MOST_AGREED_DOUBLE, WholeNumber, whole_number};
+pub use number::{MOST_AGREED, WholeNumber, whole_number};
 pub use occurrence::{Occurrence, Settled, Started};
 pub use phase::Phase;
 pub use pointer::Pointer;

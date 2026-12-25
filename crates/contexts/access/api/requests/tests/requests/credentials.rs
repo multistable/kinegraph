@@ -63,14 +63,14 @@ fn production_refuses_a_request_without_a_good_credential_everywhere() {
             let replied = in_production(&request).unwrap();
 
             assert_eq!(problem_of(&replied), Some(*reason), "{method} {path}");
-            assert_eq!(&replied.json().unwrap()["details"], details);
+            assert_eq!(&replied.json()["details"], details);
         }
 
         let twice = asked(method, &path)
             .with("authorization", &bearer(Role::Admin, For::Every))
             .with("authorization", &bearer(Role::Admin, For::Every));
         let replied = in_production(&twice).unwrap();
-        assert_eq!(replied.json().unwrap()["details"], json!({"check": "form"}));
+        assert_eq!(replied.json()["details"], json!({"check": "form"}));
     }
 }
 
@@ -90,7 +90,7 @@ fn development_gives_dev_from_the_servers_own_origin_alone() {
             as_dev(&request).unwrap(),
             as_dev(&request.clone().with("origin", &own)).unwrap(),
         ] {
-            assert_eq!(replied.json().unwrap()["principal"], json!("dev"));
+            assert_eq!(replied.json()["principal"], json!("dev"));
         }
         let foreign = as_dev(&request.with("origin", "http://localhost:8080")).unwrap();
         assert_eq!(problem_of(&foreign), Some(Reason::ForeignOrigin));
@@ -126,7 +126,7 @@ fn development_judges_a_credential_and_never_turns_it_into_dev() {
     )
     .unwrap();
     assert_eq!(
-        viewer.json().unwrap()["details"],
+        viewer.json()["details"],
         json!({"permission": "deploy", "role": "viewer"})
     );
 

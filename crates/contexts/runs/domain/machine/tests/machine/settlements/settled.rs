@@ -23,9 +23,7 @@ fn made_of(settled: &Settled) -> Option<(Failure, Violation)> {
     let Settled::Made(made) = settled else {
         return None;
     };
-    let failure = made.failure().clone();
-    let details = Value::Object(failure.error.details.clone()?);
-    Some((failure, serde_json::from_value(details).unwrap()))
+    Some((made.failure().clone(), made.violation()?))
 }
 
 /// A settlement that passes is recorded as the worker gave it: a result that passes the schema of `main`, a failure of a type that the kind states with the details stated for it, and a failure of a type that a library makes.

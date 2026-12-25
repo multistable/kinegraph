@@ -14,7 +14,7 @@ use runner::{Clock, Unavailable};
 use runs::State;
 use runs::record::Record;
 
-use crate::refused::{Befell, Case, kept_unread, live_unread, stepped, unchecked};
+use crate::refused::{Befell, Case, stepped, unchecked, unread};
 use crate::task::{RunOf, Task, earliest};
 
 /// What the task holds of a live run.
@@ -145,7 +145,7 @@ where
                 return Ok(None);
             }
             Err(not_read) => {
-                self.befall(run, kept_unread(not_read));
+                self.befall(run, unread(not_read));
                 return match not_read {
                     kept_runs::NotRead::Unavailable => Err(Unavailable),
                     kept_runs::NotRead::Unreadable => Ok(None),
@@ -184,7 +184,7 @@ where
         let occurrences = match self.store.occurrences(&run.0, &run.1).await {
             Ok(occurrences) => occurrences,
             Err(not_read) => {
-                self.befall(run, live_unread(not_read));
+                self.befall(run, unread(not_read));
                 return None;
             }
         };

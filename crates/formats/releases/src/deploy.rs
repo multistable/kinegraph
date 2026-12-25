@@ -7,11 +7,13 @@ use std::num::NonZeroU32;
 
 use graphs::{Digest, KindAndVersion, Name, WorkflowName};
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 /// The body of `deploy`: `workflows` and `manifests`, of the rows of API §7.2's table of what a deployment is given; the table's other three rows, `prune`, `labels` and `evidence`, are not taken by this build.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+///
+/// It is read as a server reads it, after its schema has passed it: the reader refuses nothing that the schema passes, and judges nothing that a stage of the deployment judges.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(deny_unknown_fields)]
 pub struct Deploy {
     /// The workflows that the deployment states, each in one of two ways. Two of one name are the deployment's to refuse (deployments §8, `name_twice`), so the schema does not.
@@ -22,7 +24,7 @@ pub struct Deploy {
 }
 
 /// A workflow that a deployment states: by a document, or by a workflow's name with the digest of a revision that the workflow already has (deployments §2). An item that is neither is refused.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 #[schemars(deny_unknown_fields)]
 pub enum StatedWorkflow {

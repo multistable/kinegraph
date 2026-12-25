@@ -27,7 +27,7 @@ pub trait Runner {
     ///
     /// # Errors
     ///
-    /// [`Unavailable`] where the runner did not reach what it carries runs on. The start stays written, and it is carried out with no call asking again: under the local runner what is recorded is taken, by this server or by the one that starts next (local §2, §6); under the Temporal runner, by the runner's look at its runs (Temporal runner §8).
+    /// [`Unavailable`]. The start stays written, and it is carried out with no call asking again: under the local runner what is recorded is taken, by this server or by the one that starts next (local §2, §6); under the Temporal runner, by the runner's look at its runs (Temporal runner §8).
     fn carry_out(
         &self,
         space: &Space,
@@ -35,6 +35,6 @@ pub trait Runner {
     ) -> impl Future<Output = Result<(), Unavailable>> + Send;
 }
 
-/// Why a run was not carried out at once: the runner did not reach what it carries runs on, such as its store or Temporal. The run's start stays written, and nothing of it was lost.
+/// The runner did not serve what was asked of it, whatever the cause: what it carries runs on, such as its store or Temporal, did not serve it, or the runner has ended. Nothing is lost by it, and what follows is said where it is answered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unavailable;

@@ -19,6 +19,7 @@ use starting::read;
 
 use kinegraph_run_calls::answer_read;
 
+use crate::held::refused_for_their_number;
 use crate::{Replied, Server, keeping_deployments, keeping_runs, replied, sent, shop};
 
 /// A read is replied to with the bytes that the use case writes of the record, as JSON with status 200.
@@ -111,14 +112,12 @@ fn waits(run: &str) -> Value {
     json!({"run": run, "after": 1, "wait_seconds": 30})
 }
 
-/// Holds that `reply` is `unavailable` with `Retry-After: 15`, given at once.
-fn refused_for_their_number(reply: Poll<Replied>) {
+/// Returns `reply`, which a request refused for the number of the requests held open is given at once.
+fn answered_at_once(reply: Poll<Replied>) -> Replied {
     let Poll::Ready(reply) = reply else {
         panic!("a read refused for the requests held open is answered at once");
     };
-    assert_eq!(reply.status, 503);
-    assert_eq!(reply.problem(), ("unavailable".to_owned(), json!({})));
-    assert_eq!(reply.headers["retry-after"], "15");
+    reply
 }
 
 /// A `read` that waits is counted among the requests held open from when it is asked until it is answered or dropped, and one that would be held open past as many as there may be is refused at once as `unavailable`, with `Retry-After: 15`, nothing of it waited for.
@@ -139,7 +138,7 @@ fn a_read_that_waits_is_held_open_until_it_is_answered_or_dropped() {
     let mut first = pin!(server.answer_read(&space, held.as_object().unwrap()));
 
     assert!(first.as_mut().poll(&mut context).is_pending());
-    refused_for_their_number(server.read_once(&held));
+    refused_for_their_number(&answered_at_once(server.read_once(&held)));
 
     server
         .clock
@@ -153,7 +152,7 @@ fn a_read_that_waits_is_held_open_until_it_is_answered_or_dropped() {
     {
         let mut third = pin!(server.answer_read(&space, held.as_object().unwrap()));
         assert!(third.as_mut().poll(&mut context).is_pending());
-        refused_for_their_number(server.read_once(&held));
+        refused_for_their_number(&answered_at_once(server.read_once(&held)));
     }
     assert!(server.read_once(&held).is_pending());
 }
@@ -182,7 +181,9 @@ fn a_read_is_held_open_where_it_waits_for_a_second_or_more() {
         assert_eq!(reply.status, 200, "{body}");
         assert_eq!(reply.json()["number"], 1, "{body}");
     }
-    refused_for_their_number(server.read_once(&json!({"run": run, "after": 1, "wait_seconds": 1})));
+    refused_for_their_number(&answered_at_once(
+        server.read_once(&json!({"run": run, "after": 1, "wait_seconds": 1})),
+    ));
 }
 
 /// A `read` that waits is judged as every request is before the number of the requests held open refuses it (API §3, §6): of a run that is not in the space it is `not_found` however many are held open, and where what keeps the runs meets a fault, the fault's reply.
@@ -227,7 +228,7 @@ fn a_read_that_waits_is_judged_before_the_requests_held_open_refuse_it() {
 
     let full = Server::shop(0);
     let run = full.started();
-    refused_for_their_number(full.read_once(&waits(&run)));
+    refused_for_their_number(&answered_at_once(full.read_once(&waits(&run))));
 }
 
 /// What keeps the runs and answers no call: each stays pending, as a store does that has not answered yet.

@@ -11,8 +11,8 @@ use runs::Settlement;
 use serde_json::json;
 
 use crate::driver::ran;
-use crate::driver::{go_on, handed, take_of};
-use crate::limits::{after, beat, beat_of, made, settle_of, timed};
+use crate::driver::{go_on, handed, settle_of, take_of};
+use crate::limits::{after, beat, beat_of, made, timed};
 use crate::plants::{Ending, Method};
 use crate::{Server, case, on_one_thread, shop};
 
@@ -181,7 +181,8 @@ fn a_worker_s_calls_of_a_task_that_has_ended_are_unavailable() {
         let job = handed(&runner).await.remove(0);
         let result = Settlement::Result(json!({"refund_id": "r-1"}));
         let beat_asked = runner.beat(&shop(), &beat_of(&job.key, job.attempt));
-        let settle_asked = runner.settle(&shop(), &settle_of(&job, result.clone()));
+        let body = settle_of(&job.key, job.attempt, result);
+        let settle_asked = runner.settle(&shop(), &body);
         task.abort();
         let _ = task.await;
         assert_eq!(beat_asked.await, Err(NotAnswered::Unavailable));
@@ -190,7 +191,7 @@ fn a_worker_s_calls_of_a_task_that_has_ended_are_unavailable() {
         assert_eq!(reply, Err(Unavailable));
         let beaten = beat(&runner, &job.key, job.attempt).await;
         assert_eq!(beaten, Err(NotAnswered::Unavailable));
-        let answer = runner.settle(&shop(), &settle_of(&job, result)).await;
+        let answer = runner.settle(&shop(), &body).await;
         assert_eq!(answer, Err(NotAnswered::Unavailable));
     });
 }

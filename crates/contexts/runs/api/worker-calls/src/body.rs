@@ -14,15 +14,15 @@ use serde_json::{Map, Value};
 use validator::Validator;
 
 /// The validator of the body of `take`, read once from the worker's published schema; none where the validator does not read it.
-static TAKE: LazyLock<Option<Validator>> =
+static TAKE_DEFINITION: LazyLock<Option<Validator>> =
     LazyLock::new(|| definition(&output::worker_schema(), "Take"));
 
 /// The validator of the body of `beat`, read once from the worker's published schema; none where the validator does not read it.
-static BEAT: LazyLock<Option<Validator>> =
+static BEAT_DEFINITION: LazyLock<Option<Validator>> =
     LazyLock::new(|| definition(&output::worker_schema(), "Beat"));
 
 /// The validator of the body of `settle`, read once from the worker's published schema; none where the validator does not read it.
-static SETTLE: LazyLock<Option<Validator>> =
+static SETTLE_DEFINITION: LazyLock<Option<Validator>> =
     LazyLock::new(|| definition(&output::worker_schema(), "Settle"));
 
 /// Returns the body of `take` that `body` holds.
@@ -31,7 +31,7 @@ static SETTLE: LazyLock<Option<Validator>> =
 ///
 /// [`Refusal::VersionUnspoken`] where it states a protocol's version that this build does not speak; [`Refusal::Malformed`] where the schema of its body refuses it, with its first violation; [`Refusal::InternalError`] where the schema cannot be read, or the body passes it and its type does not read it.
 pub(crate) fn take(body: &Map<String, Value>) -> Result<Take, Refusal> {
-    judged(&TAKE, "take", body)
+    judged(&TAKE_DEFINITION, "take", body)
 }
 
 /// Returns the body of `beat` that `body` holds.
@@ -40,7 +40,7 @@ pub(crate) fn take(body: &Map<String, Value>) -> Result<Take, Refusal> {
 ///
 /// As [`take`] says.
 pub(crate) fn beat(body: &Map<String, Value>) -> Result<Beat, Refusal> {
-    judged(&BEAT, "beat", body)
+    judged(&BEAT_DEFINITION, "beat", body)
 }
 
 /// Returns the body of `settle` that `body` holds.
@@ -49,7 +49,7 @@ pub(crate) fn beat(body: &Map<String, Value>) -> Result<Beat, Refusal> {
 ///
 /// As [`take`] says.
 pub(crate) fn settle(body: &Map<String, Value>) -> Result<Settle, Refusal> {
-    judged(&SETTLE, "settle", body)
+    judged(&SETTLE_DEFINITION, "settle", body)
 }
 
 /// Returns what `body` of the call `call` holds: its protocol judged, then the body held to `definition` and read by its type.

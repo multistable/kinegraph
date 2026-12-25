@@ -5,19 +5,15 @@ use std::pin::pin;
 use std::time::Duration;
 
 use at_once::at_once;
-use runs::{Instant, Read};
+use runs::Read;
 use serde_json::{Value, json};
 use starting::read;
 use tokio::task::yield_now;
 
 use crate::driver::{handed, settle_each, take};
+use crate::limits::after;
 use crate::plants::Method;
 use crate::{AT, Server, case, instant, on_one_thread, shop};
-
-/// Returns the instant `seconds` after [`AT`].
-fn after(seconds: f64) -> Instant {
-    instant(AT).later_by(Duration::from_secs_f64(seconds))
-}
 
 /// `idle` gives the instant at which the task next wakes of itself, the earliest of the instants that its doc names, three of them here: the next timer's, the end of each held `take`'s wait and the instant at which an attempt that a held `take` asks for may start; none where it waits for its queue alone.
 ///
@@ -36,14 +32,14 @@ fn idle_gives_the_instant_at_which_the_task_next_wakes() {
         let _ = empty.start(&runner, &case("two_waits")).await;
         (none, runner.idle().await.unwrap())
     });
-    assert_eq!((none, timers), (None, Some(after(30.0))));
+    assert_eq!((none, timers), (None, Some(after(instant(AT), 30))));
     let waiting = Server::new();
     on_one_thread(async {
         let (runner, _task) = waiting.going();
         let _ = waiting.start(&runner, &case("thin_small")).await;
         let mut asked = pin!(runner.take(&shop(), &take(Some(60))));
         let wake = runner.idle().await.unwrap();
-        assert_eq!(wake, Some(after(60.0)));
+        assert_eq!(wake, Some(after(instant(AT), 60)));
         assert!(at_once(asked.as_mut()).is_none());
         waiting.move_to(wake.unwrap());
         let _ = runner.idle().await.unwrap();
@@ -60,7 +56,10 @@ fn idle_gives_the_instant_at_which_the_task_next_wakes() {
         settle_each(&runner, &thin_retried, &handed(&runner).await).await;
         let mut asked = pin!(runner.take(&shop(), &take(Some(60))));
         let wake = runner.idle().await.unwrap();
-        assert_eq!(wake, Some(after(1.5)));
+        assert_eq!(
+            wake,
+            Some(instant(AT).later_by(Duration::from_millis(1_500)))
+        );
         retried.move_to(wake.unwrap());
         let _ = runner.idle().await.unwrap();
         let jobs = at_once(asked.as_mut()).unwrap().unwrap().jobs;
@@ -159,7 +158,7 @@ fn the_task_ends_once_every_runner_is_dropped_and_it_is_idle() {
         let (runner, task) = server.going();
         let _ = server.start(&runner, &case("two_waits")).await;
         let other = runner.clone();
-        assert_eq!(other.idle().await.unwrap(), Some(after(30.0)));
+        assert_eq!(other.idle().await.unwrap(), Some(after(instant(AT), 30)));
         drop((runner, other));
         for _ in 0..10 {
             if task.is_finished() {

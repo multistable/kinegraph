@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A failure that the engine made of an attempt (machine §2, errors §3.1): which error types it may hold, with which details, and what it says of another attempt; and that it is read through the one function that builds it.
+//! A failure that the engine made of an attempt (machine §2, errors §3.1): which error types it may hold, with which details, the violation that it gives, and what it says of another attempt; and that it is read through the one function that builds it.
 
 use std::time::Duration;
 
@@ -136,6 +136,33 @@ fn a_made_failure_holds_the_details_that_its_row_states() {
             "{error_type} {details:?}"
         );
     }
+}
+
+/// A failure that the engine made gives the violation that it holds where its type's row states one, and none where it states none.
+///
+/// Scenario: each of the six, built with the details that its row states and its row's word on another attempt, its violation asked for.
+///
+/// Expected behavior:
+/// - `result.violated` and `failure.violated` give the violation that they hold, as it was written;
+/// - the four `attempt.` types give none.
+#[test]
+fn a_made_failure_gives_the_violation_that_its_row_states() {
+    let six = [
+        ("attempt.lost", None, Again::May),
+        ("attempt.timed_out", None, Again::May),
+        ("attempt.no_worker", None, Again::May),
+        ("attempt.no_runner", None, Again::MayNot),
+        ("result.violated", Some(violation()), Again::May),
+        ("failure.violated", Some(violation()), Again::MayNot),
+    ];
+    let given = six.map(|(error_type, details, again)| {
+        let made = Made::new(failure(error_type, details, again)).unwrap();
+        made.violation().map(|violation| violation.details())
+    });
+    assert_eq!(
+        given,
+        [None, None, None, None, Some(violation()), Some(violation())]
+    );
 }
 
 /// A failure that the engine made says of another attempt what its type's row says: that one may follow, with no wait, where the row allows one; that none may, with no wait, where the row allows none; and what the failure said where the row leaves it to the failure.

@@ -384,7 +384,7 @@ impl KeptRuns for Keeping {
         space: &Space,
         workflow: &WorkflowName,
         key: &StartKey,
-    ) -> impl Future<Output = Result<Option<RunId>, kept_runs::NotRead>> + Send {
+    ) -> impl Future<Output = Result<Option<RunId>, NotRead>> + Send {
         let kept = self.kept.lock().unwrap();
         ready(at_once(kept.records.named(space, workflow, key)).unwrap())
     }
@@ -418,7 +418,7 @@ impl KeptRuns for Keeping {
         space: &Space,
         run: &RunId,
         after: Option<NonZeroU64>,
-    ) -> impl Future<Output = Result<Option<KeptParts>, kept_runs::NotRead>> + Send {
+    ) -> impl Future<Output = Result<Option<KeptParts>, NotRead>> + Send {
         let kept = self.kept.lock().unwrap();
         ready(at_once(kept.records.parts(space, run, after)).unwrap())
     }
