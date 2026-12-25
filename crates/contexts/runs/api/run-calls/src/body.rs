@@ -15,11 +15,11 @@ use serde_json::{Map, Value};
 use validator::Validator;
 
 /// The validator of the body of `start`, read once from its call's published schema; none where the validator does not read it.
-static START: LazyLock<Option<Validator>> =
+static START_DEFINITION: LazyLock<Option<Validator>> =
     LazyLock::new(|| definition(&output::start_schema(), "Start"));
 
 /// The validator of the body of `read`, read once from its call's published schema; none where the validator does not read it.
-static READ: LazyLock<Option<Validator>> =
+static READ_DEFINITION: LazyLock<Option<Validator>> =
     LazyLock::new(|| definition(&output::read_schema(), "Read"));
 
 /// Returns the body of `start` that `body` holds: held to its schema, then to a label's bound, and then read by its type.
@@ -28,7 +28,7 @@ static READ: LazyLock<Option<Validator>> =
 ///
 /// [`Refusal::Malformed`] where the schema of its body refuses it, with its first violation, or where a label's text is past a value's bound, at that label; [`Refusal::InternalError`] where the schema cannot be read, or the body passes both and its type does not read it.
 pub(crate) fn start(body: &Map<String, Value>) -> Result<Start, Refusal> {
-    let passed = validated(START.as_ref(), "start", body)?;
+    let passed = validated(START_DEFINITION.as_ref(), "start", body)?;
     if let Some(details) = label_past_its_bound(body) {
         return Err(Refusal::Malformed(details));
     }
@@ -41,7 +41,7 @@ pub(crate) fn start(body: &Map<String, Value>) -> Result<Start, Refusal> {
 ///
 /// [`Refusal::Malformed`] where the schema of its body refuses it, with its first violation; [`Refusal::InternalError`] where the schema cannot be read, or the body passes it and its type does not read it.
 pub(crate) fn read(body: &Map<String, Value>) -> Result<Read, Refusal> {
-    read_as("read", validated(READ.as_ref(), "read", body)?)
+    read_as("read", validated(READ_DEFINITION.as_ref(), "read", body)?)
 }
 
 /// Returns what a label's text past a value's bound is said to have expected, in the manner of the validator's words for a text's length (types §2.5).

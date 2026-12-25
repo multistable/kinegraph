@@ -14,6 +14,7 @@ members = [
     "crates/contexts/access/ports/deployed-spaces",
     "crates/contexts/graphs/domain/check",
     "crates/contexts/rehearsals/domain/rehearsal",
+    "crates/contexts/releases/api/release-calls",
     "crates/contexts/releases/application/deploying",
     "crates/contexts/releases/domain/deployments",
     "crates/contexts/releases/infrastructure/releases-sqlite",

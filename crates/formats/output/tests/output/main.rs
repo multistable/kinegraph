@@ -63,11 +63,12 @@ mod pages;
 #[path = "../../../runs/tests/runs/worker/planting.rs"]
 mod planting;
 mod problem_reads;
-/// Every file of a protocol, against what a reader of a later build reads past, every file of a reply, against the words and the cases of a later build, and the worker's bodies and the replies of `beat` and `settle`, against what their readers take.
+/// Every file of a protocol, against what a reader of a later build reads past, every file of a reply, against the words and the cases of a later build, a later change of `deploy`'s reply, against what its page says it holds, and the worker's bodies and the replies of `beat` and `settle`, against what their readers take.
 #[cfg(test)]
 mod protocols {
     mod bodies;
     mod later;
+    mod later_change;
     mod read_past;
     mod replies;
     mod worker_schema;

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-requests"
-description = "How every request is judged, in one order, over the calls that the program serves; the problem that a refusal is answered with; and access's own call, whoami."
+description = "How every request is judged, in one order, over the calls that the program serves; beside it, the reading of an admitted call's body that a published schema states, validated against its call's definition and read by its type; the problem that a refusal is answered with; and access's own call, whoami."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -34,8 +34,10 @@ serde_json.workspace = true
 validator.workspace = true
 whoami.workspace = true
 
-# The tests run the judge on a runtime of their own, and find a listed credential
-# by its SHA-256 as the settings will write it.
+# The tests run the judge on a runtime of their own, find a listed credential by its
+# SHA-256 as the settings will write it, and read a reply's body with no runtime (`at-once`),
+# in the file of replies that the routes' tests include too.
 [dev-dependencies]
+at-once.workspace = true
 sha2.workspace = true
 tokio.workspace = true

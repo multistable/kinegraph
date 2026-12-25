@@ -942,6 +942,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-release-calls"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "http-body-util",
+ "hyper",
+ "kinegraph-access",
+ "kinegraph-at-once",
+ "kinegraph-deploying",
+ "kinegraph-deployments",
+ "kinegraph-graphs",
+ "kinegraph-kept-deployments",
+ "kinegraph-listen",
+ "kinegraph-output",
+ "kinegraph-principals",
+ "kinegraph-releases",
+ "kinegraph-releases-sqlite",
+ "kinegraph-requests",
+ "kinegraph-sqlite",
+ "kinegraph-validator",
+ "log",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
 name = "kinegraph-releases"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -974,6 +1000,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "kinegraph-access",
+ "kinegraph-at-once",
  "kinegraph-deployed-spaces",
  "kinegraph-found",
  "kinegraph-listen",
@@ -1016,6 +1043,7 @@ dependencies = [
  "kinegraph-validator",
  "log",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

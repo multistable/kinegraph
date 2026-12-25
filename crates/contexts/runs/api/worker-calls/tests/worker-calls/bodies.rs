@@ -5,8 +5,8 @@ use access::Role;
 use output::worker_schema;
 use runs::{Beat, Settle, Take};
 use serde_json::{Value, json};
-use validator::Validator;
 
+use crate::replied::first_unmet;
 use crate::{Server, beating, on_one_thread, sent, settling, taken};
 
 /// One of the three calls.
@@ -60,11 +60,7 @@ fn expected_by_the_schema(call: Of, body: &Value) -> Option<String> {
         Of::Beat => "/$defs/Beat",
         Of::Settle => "/$defs/Settle",
     };
-    let validator = Validator::new(&worker_schema())
-        .unwrap()
-        .at(&definition.parse().unwrap())
-        .unwrap();
-    (validator.unmet(body).first()).map(validator::Unmet::expectation)
+    first_unmet(&worker_schema(), definition, body).map(|(_, expected, _)| expected)
 }
 
 /// Returns the reply to `body` of `call` by a server with no run, the call answered at once.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What runs' calls `start` and `read` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a store that answers nothing where a test asks for one, a runner that carries out every run, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits.
+//! What runs' calls `start` and `read` reply (API §4, §6, §7.1), over the adapters in memory of `ports/kept-runs` and `ports/kept-deployments`, each made with a fault where a test asks for one, a store that answers nothing where a test asks for one, a runner that carries out every run, and the runner port's clock that the test moves, each included by its path: a body held to its call's published schema before its type reads it, and a label's text to a value's bound; a start's reply and its refusals; a record's bytes and its refusals; and a `read` that waits, held open and counted among the requests held open. A request that a client sends is judged by access's judge in development mode, and answered as a server answers what the judge admits; each reply is read by `requests`' file of replies, included by its path.
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
@@ -12,6 +12,8 @@ extern crate runs as kinegraph_runs;
 
 #[cfg(test)]
 mod bodies;
+#[cfg(test)]
+mod held;
 #[cfg(test)]
 #[path = "../../../../../releases/ports/kept-deployments/tests/kept-deployments/keeping.rs"]
 mod keeping_deployments;
@@ -31,6 +33,11 @@ mod moved;
 #[cfg(test)]
 mod reads;
 #[cfg(test)]
+#[path = "../../../../../access/api/requests/tests/requests/replied.rs"]
+#[expect(
+    dead_code,
+    reason = "these tests judge a request in development mode, sent with no listed credential"
+)]
 mod replied;
 #[cfg(test)]
 mod starts;
@@ -63,26 +70,20 @@ use listen::Holds;
 #[cfg(test)]
 use principals::{Authorization, Gate, Listed, Mode, OwnAddresses, Principal};
 #[cfg(test)]
-use requests::{Admitted, Calls, Judge, Judged, problem};
+use requests::{Calls, Judge};
 #[cfg(test)]
 use serde_json::{Map, Value, json};
 #[cfg(test)]
 use starting::{CheckedGraphs, Waiters};
 
 #[cfg(test)]
+use crate::held::{AT, HELD};
+#[cfg(test)]
 use crate::kept_texts::{document, kept};
 #[cfg(test)]
 use crate::moved::MovedClock;
 #[cfg(test)]
-use crate::replied::{BOUNDS, Replied, replied, shop};
-
-/// The instant at which a server's clock stands until a test moves it.
-#[cfg(test)]
-const AT: &str = "2026-12-24T21:00:00Z";
-
-/// How many requests a server holds open at once, unless a test says otherwise.
-#[cfg(test)]
-const HELD: usize = 4;
+use crate::replied::{BOUNDS, Replied, judged, on_one_thread, replied, shop};
 
 /// A runner that carries out every run that it is asked to.
 #[cfg(test)]
@@ -249,46 +250,29 @@ enum Asked {
 fn sent(server: &Server, path: &str, body: &str) -> Replied {
     let calls: Calls<Asked, ()> = Calls::new([(START, Asked::Start), (READ, Asked::Read)], []);
     let judge = Judge::new(calls, gate(), BOUNDS);
-    let (head, body) = Request::post(path)
+    let request = Request::post(path)
         .body(Full::<Bytes>::from(body.to_owned()))
-        .unwrap()
-        .into_parts();
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .build()
         .unwrap();
-    let reply = runtime.block_on(async {
-        match judge.judge(&head, body).await.unwrap() {
-            Judged::Refused(refusal) => problem(refusal),
-            Judged::Admitted(Admitted::InSpace {
-                answered,
-                principal,
-                space,
-                body,
-            }) => match answered {
-                Asked::Start => {
-                    answer_start(
-                        &principal,
-                        &space,
-                        &body,
-                        &server.runs,
-                        &server.deployments,
-                        &server.graphs,
-                        &server.runner,
-                        &server.clock,
-                    )
-                    .await
-                }
-                Asked::Read => server.answer_read(&space, &body).await,
-            },
-            Judged::Admitted(Admitted::Outside {
-                answered: (),
-                principal: _,
-                body: _,
-            }) => problem(output::Refusal::UnknownRoute),
-        }
-    });
-    replied(reply)
+    on_one_thread(judged(
+        &judge,
+        request,
+        async |answered, principal, space, body| match answered {
+            Asked::Start => {
+                answer_start(
+                    &principal,
+                    &space,
+                    &body,
+                    &server.runs,
+                    &server.deployments,
+                    &server.graphs,
+                    &server.runner,
+                    &server.clock,
+                )
+                .await
+            }
+            Asked::Read => server.answer_read(&space, &body).await,
+        },
+    ))
 }
 
 /// Returns the instant that `text` writes.

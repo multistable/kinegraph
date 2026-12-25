@@ -7,14 +7,8 @@ use std::task::{Context, Poll, Waker};
 use access::Role;
 use serde_json::json;
 
-use crate::{Replied, Server, on_one_thread, replied, sent, shop, taken};
-
-/// Holds that `reply` is `unavailable` with `Retry-After: 15`, given at once.
-fn refused_for_their_number(reply: &Replied) {
-    assert_eq!(reply.status, 503);
-    assert_eq!(reply.problem(), ("unavailable".to_owned(), json!({})));
-    assert_eq!(reply.headers["retry-after"], "15");
-}
+use crate::held::refused_for_their_number;
+use crate::{Server, on_one_thread, replied, sent, shop, taken};
 
 /// A `take` is replied to with the jobs that the runner hands the worker, as JSON.
 ///
