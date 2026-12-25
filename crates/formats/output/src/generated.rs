@@ -46,6 +46,8 @@ impl Generated {
 }
 
 /// Returns every file that is written from the types of the published language: this crate's, and those of each context's crate in `crates/formats`. Each is a schema, in the order of their paths, but the last two: the reasons themselves, as the server answers them, and the rules of the check's findings, each with its title, its fix and its example. Each file of `replies`, which holds what a server or the program writes, a reply, a line or an event, is written opened. The others are written as their types give them: the files that an author keeps.
+///
+/// One file, the worker's, states one type in two forms. A violation as a worker's library writes it is `Violation`, kept as its type gives it with the rest of what a worker sends; as a worker reads it in what `settle` answers, it is `ViolationRead`, in which a reader reads past a member that it does not know.
 #[must_use]
 pub fn generated() -> Vec<Generated> {
     let opened = replies().into_iter().map(|reply| Generated {

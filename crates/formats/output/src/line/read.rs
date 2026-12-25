@@ -7,7 +7,7 @@
 
 use std::num::NonZeroU32;
 
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::line::asked::{NextAction, ServerAsked, SpaceAsked};
@@ -71,7 +71,7 @@ struct Wire {
     ok: bool,
     command: String,
     args: Option<Map<String, Value>>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, deserialize_with = "runs::present")]
     result: Option<Value>,
     result_cut: Option<bool>,
     untrusted: Option<bool>,
@@ -93,11 +93,6 @@ struct WireError {
     details_cut: Option<bool>,
     #[serde(default, deserialize_with = "number::read_whole")]
     attempts: Option<NonZeroU32>,
-}
-
-/// Reads a field that is there as some value, `null` among them, so that a result of `null` is told from none.
-fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
-    Value::deserialize(deserializer).map(Some)
 }
 
 impl Wire {

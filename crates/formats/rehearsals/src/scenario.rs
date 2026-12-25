@@ -12,7 +12,7 @@ use graphs::{Name, One};
 use pointer::Pointer;
 use runs::{Failure, GivenInstant, Status};
 use schemars::JsonSchema;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Arrival;
@@ -43,7 +43,7 @@ pub struct Scenario {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "given"
+        deserialize_with = "runs::present"
     )]
     pub event: Option<Value>,
     /// What is answered for a node's work, by the node's id (§2).
@@ -109,7 +109,7 @@ pub struct Emission {
     pub port: Name,
     /// What the firing emits there. It is an empty object where left out.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[serde(default, deserialize_with = "given")]
+    #[serde(default, deserialize_with = "runs::present")]
     pub payload: Option<Value>,
     /// How long after the firing started, in seconds. It is 0 where left out.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -154,9 +154,4 @@ pub struct ExpectedReceipt {
     pub edge: Name,
     /// The receipt, by the name that the foundations give it (foundations §2.5). It is a text until runs' formats give a receipt's name a type, and then takes it.
     pub receipt: String,
-}
-
-/// Reads a value that is written, a `null` among them, as some value, so that `null` is held as itself; a field that is left out is none, by its `default` (types §2.6).
-fn given<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
-    Value::deserialize(deserializer).map(Some)
 }
