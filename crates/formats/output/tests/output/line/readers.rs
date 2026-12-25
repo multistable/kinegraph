@@ -222,9 +222,9 @@ fn a_place_that_this_build_does_not_know_is_read_and_kept() {
     let known = Line::read(&result().to_string()).unwrap();
 
     let source = server.server().map(|asked| &asked.source);
-    assert!(matches!(source, Some(Source::Unknown(later)) if later.word() == "config"));
+    assert!(matches!(source, Some(Source::Later(later)) if later.word() == "config"));
     let named = space.space().map(|asked| &asked.source);
-    assert!(matches!(named, Some(Named::Unknown(later)) if later.word() == "file"));
+    assert!(matches!(named, Some(Named::Later(later)) if later.word() == "file"));
     assert_eq!(
         serde_json::to_value(&server).unwrap()["server"]["source"],
         "config"

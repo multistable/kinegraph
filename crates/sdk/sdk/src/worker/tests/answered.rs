@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a worker reads what the server answers its calls at the edge of their form: an attempt numbered at the most of its number, and one past it; a verdict of `settle`, and a kind of value found, that a later build adds; and a reply whose verdict is known and that is not in that verdict's form, and one whose `verdict` is no text; the twin of the Python package's `test_worker_answered.py`.
+//! How a worker reads what the server answers its calls at the edge of their form: an attempt numbered at the most of its number, and one past it; a job whose deadline names no instant; a verdict of `settle`, and a kind of value found, that a later build adds; and a reply whose verdict is known and that is not in that verdict's form, and one whose `verdict` is no text; the twin of the Python package's `test_worker_answered.py`.
 //!
 //! How a worker takes jobs, beats for them and settles them is in `served.rs`; how it reads a job of another form in `started.rs`.
 
@@ -7,9 +7,11 @@ use serde_json::{Value, json};
 
 use super::desk::{Desk, Reply, answered, go_on};
 use super::{
-    NAMED, by_call, calls, ending, job, jobs, lines, order, plain, refusal, served, take, wait,
+    NAMED, by_call, calls, done, ending, job, jobs, kind, lines, order, plain, refusal, served,
+    started, take, wait,
 };
-use crate::{Refused, Worker};
+use super::{Order, Slip};
+use crate::{Failed, Job, Refused, Worker};
 
 /// Returns the names of the calls that a worker of `shop.order@1` asks, the lines that it says and the refusal that it ends with, where its one job's settlement is answered with the reply given.
 fn settled_with(reply: Reply) -> (Vec<String>, Vec<String>, Refused) {
@@ -80,6 +82,52 @@ fn a_job_numbered_at_the_most_is_done_and_one_past_it_ends_the_worker() {
     );
     let asked: Vec<String> = calls(&desk).into_iter().map(|(name, _)| name).collect();
     assert_eq!(asked, ["take"]);
+}
+
+/// A `take` reply that holds a job whose deadline names no instant is a reply that is not read: every deadline of a reply is read as the reply is read, before any job of it starts (the laws of `crate::worker`), as the Python package reads it.
+///
+/// Scenario: a worker that carries `shop.order@1` is handed two jobs in one reply, the second's deadline `2026-13-01T00:00:00Z`, which has an instant's form and names a thirteenth month; a settlement would be accepted, and a `take` after it refused for good.
+///
+/// Expected behavior:
+/// - the worker ends with the refusal of a reply that is not read, whose status is 200;
+/// - no job's work starts, and nothing is beaten or settled.
+#[test]
+fn a_job_whose_deadline_names_no_instant_ends_the_worker_as_a_reply_not_read() {
+    let mut named_none = plain("k2");
+    named_none["deadline"] = json!("2026-13-01T00:00:00Z");
+    let accepted = || answered(200, &json!({"verdict": "accepted"}), &[]);
+    let desk = Desk::serving(None);
+    by_call(
+        &desk,
+        vec![
+            ("take", jobs(&[plain("k1"), named_none])),
+            ("take", ending()),
+            ("settle", accepted()),
+            ("settle", accepted()),
+        ],
+    );
+
+    let ended = refusal(served(
+        &desk,
+        Worker::default().carry(kind("shop.order@1", records)),
+        &[],
+    ));
+
+    assert_eq!(
+        (ended.reason(), Value::Object(ended.details().clone())),
+        ("reply_unread", json!({"status": 200}))
+    );
+    assert_eq!(done().0, Vec::<String>::new());
+    let asked: Vec<String> = calls(&desk).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(asked, ["take"]);
+}
+
+/// Records that the job's work started, and gives a slip of the job's key and the order.
+async fn records(job: Job, config: Order) -> Result<Slip, Failed> {
+    started(job.key());
+    Ok(Slip {
+        slip_id: format!("{}{}", job.key(), config.order_id),
+    })
 }
 
 /// A settlement answered with a verdict that this build does not know does nothing more for the attempt, as `accepted` does, and the worker goes on (worker §3).
