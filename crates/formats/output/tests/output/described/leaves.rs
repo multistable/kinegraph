@@ -444,7 +444,7 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing and `migrate`'s result name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, and `migrate`'s result with the version that it found and without.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, and the replies of `start` and `read` that `runs start` and `runs read` give name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `start`'s reply with each verdict, and `read`'s of a whole record and of an update in which nothing changed.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
@@ -478,7 +478,11 @@ fn each_leaf_result_names_a_published_schema() {
             left: 1,
             found: None,
         }),
-    ];
+    ]
+    .into_iter()
+    .chain(crate::client_values::start_replies().iter().map(named))
+    .chain(crate::client_values::read_replies().iter().map(named))
+    .collect::<Vec<_>>();
 
     for (name, value) in &results {
         assert_eq!(complaints_of_named(name, value), Ok(Vec::new()), "{name}");

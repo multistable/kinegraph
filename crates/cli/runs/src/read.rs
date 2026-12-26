@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: Apache-2.0
+//! `runs read <run>`: the call `read` (API §7.1, record §4), of a run's whole record, or of its update after a number, held for a change where `--wait-seconds` asks it (API §6), and the reply, the record or the update, as its result.
+//!
+//! The record holds what the run carried, so the result is untrusted (command line §11). A record whose line would be past its bound is given in part: its `number`, of `run` the fields that hold no content, its id, its workflow, its revision, its status, when it started and when it ended, and, in place of each list of the record, a count of its items under `counts`, with `result_cut`; `--out` writes the whole record to a file in its place (command line §10). Its line's `args` hold `after` and `wait_seconds` as the numbers that they write, as its parameters state them.
+
+use std::num::NonZeroU32;
+use std::ops::RangeInclusive;
+use std::path::PathBuf;
+
+use access::Permission;
+use cli_client::{Met, Options, timed_out, unread, within, written_out};
+use cli_runtime::{Place, shell_word};
+use output::{
+    Asks, Context, Effect, InvalidArgument, Lasting, Leaf as Fields, LeafDescription, Line,
+    NextAction, PROGRAM, ProgramReason, ProgramRefusal, ResultSchema,
+};
+use runs::{MOST_AGREED, ReadReply, WaitSeconds};
+use serde_json::{Map, Value, json};
+
+use crate::{parameters, refused, template, text};
+
+/// The leaf's path.
+pub(crate) const PATH: &str = "runs read";
+
+/// How long the leaf may take, in whole seconds: one call, held for 60 seconds at most, and its reply waited for 60 seconds beyond.
+const TIMEOUT: NonZeroU32 = match NonZeroU32::new(150) {
+    Some(seconds) => seconds,
+    None => NonZeroU32::MIN,
+};
+
+/// The fields of a record's `run` that hold no content of the run's, which a part of the record keeps.
+const KEPT: [&str; 6] = [
+    "run",
+    "workflow",
+    "revision",
+    "status",
+    "started_at",
+    "ended_at",
+];
+
+/// What `--after` is to be.
+const AFTER: &str = "a whole number of the record, from 1";
+
+/// What `--wait-seconds` is to be.
+const WAIT: &str = "a whole number of seconds, from 0 to 60";
+
+/// Returns what the leaf's description is made from.
+pub(crate) fn described() -> Fields {
+    let most = WaitSeconds::MOST.seconds();
+    let properties = json!({
+        "run": {"type": "string", "description": "The run's id."},
+        "after": {"type": "integer", "minimum": 1, "maximum": MOST_AGREED, "description": "A number of the record: what changed after it is read in place of the whole record."},
+        "wait_seconds": {"type": "integer", "minimum": 0, "maximum": most, "description": "How long the server holds the read for a change after `after`, in whole seconds."},
+        "out": {"type": "string", "description": "A file to write the whole record to, as one JSON value, in place of the result."},
+    });
+    Fields {
+        path: PATH.to_owned(),
+        description: "Read a run's record in the space, whole or what changed after a number, held for a change where asked.".to_owned(),
+        template: template(
+            PATH,
+            "<run> [--after <after>] [--wait-seconds <wait_seconds>] [--out <out>]",
+        ),
+        parameters: parameters(properties, &["run"]),
+        examples: vec![
+            format!("{PROGRAM} {PATH} 0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d --space shop"),
+            format!(
+                "{PROGRAM} {PATH} 0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d --after 3 --wait-seconds 60 --space shop"
+            ),
+            format!(
+                "{PROGRAM} {PATH} 0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d --out record.json --space shop"
+            ),
+        ],
+        effect: Effect::Read,
+        untrusted: true,
+        asks: Asks::Server {
+            permissions: vec![Permission::Read],
+        },
+        lasting: Lasting::Finishes {
+            result: ResultSchema::of::<ReadReply>(),
+            timeout_seconds: TIMEOUT,
+        },
+        errors: cli_client::reasons(&[ProgramReason::WriteRefused], &[]),
+    }
+}
+
+/// Runs the leaf with `args`, as `asking` gives it to ask, and returns its line.
+pub(crate) fn ran(
+    leaf: &LeafDescription,
+    args: &Map<String, Value>,
+    asking: cli_client::Asking<'_>,
+) -> Result<Line, cli_client::Fault> {
+    let (mut options, mut body, mut out, mut wait) = (Options::default(), Map::new(), None, 0);
+    for (member, value) in args {
+        let judged = options.take(member, text(value)).unwrap_or_else(|| {
+            match member.as_str() {
+                "after" => whole(text(value), 1..=MOST_AGREED, "--after", AFTER)
+                    .map(|after| body.insert(member.clone(), after.into())),
+                "wait_seconds" => {
+                    let most = u64::from(WaitSeconds::MOST.seconds());
+                    whole(text(value), 0..=most, "--wait-seconds", WAIT).map(|seconds| {
+                        wait = u32::try_from(seconds).unwrap_or(u32::MAX);
+                        body.insert(member.clone(), seconds.into())
+                    })
+                }
+                "out" => {
+                    out = Some(PathBuf::from(text(value)));
+                    Ok(None)
+                }
+                _ => Ok(body.insert(member.clone(), value.clone())),
+            }
+            .map(|_| ())
+        });
+        if let Err(refusal) = judged {
+            return refused(leaf, args, &Place::default(), &Met::Program(refusal));
+        }
+    }
+    let mut numbered = args.clone();
+    for member in ["after", "wait_seconds"] {
+        if let Some(number) = body.get(member) {
+            numbered.insert(member.to_owned(), number.clone());
+        }
+    }
+    let args = &numbered;
+    let client = match cli_client::Client::told(asking.judged, options, asking.variables) {
+        Ok(client) => client,
+        Err(untold) => return refused(leaf, args, &untold.place, &Met::Program(untold.refusal)),
+    };
+    let place = client.place();
+    let work = client.call(Context::Runs, "read", &body, wait);
+    let reply = match within(TIMEOUT, work)? {
+        None => return refused(leaf, args, place, &Met::Program(timed_out(TIMEOUT))),
+        Some(Err(met)) => return refused(leaf, args, place, &met),
+        Some(Ok(reply)) => reply,
+    };
+    let Some(number) = reply.get("number").and_then(Value::as_u64) else {
+        return refused(leaf, args, place, &unread(Some(200)));
+    };
+    let held = reply
+        .get("run")
+        .filter(|run| run.get("ended_at").is_none())
+        .and_then(|run| run.get("run"))
+        .and_then(Value::as_str)
+        .map(|run| NextAction {
+            command: format!(
+                "{PROGRAM} {PATH} {} --after {number} --wait-seconds {}{}",
+                shell_word(run),
+                WaitSeconds::MOST.seconds(),
+                client.asking()
+            ),
+            description: "Read what changes in the record next, the read held for a minute at most.".to_owned(),
+        });
+    let next_actions = held
+        .into_iter()
+        .chain([cli_runtime::describe_leaf(PATH)])
+        .collect();
+    let result = Value::Object(reply);
+    match out {
+        Some(named) => match written_out(&named, &result, asking.files.folder) {
+            Ok(out) => Ok(cli_runtime::out_line(leaf, args, place, &out, next_actions)?),
+            Err(refusal) => refused(leaf, args, place, &Met::Program(refusal)),
+        },
+        None => Ok(cli_runtime::passed_line(
+            leaf,
+            args,
+            place,
+            &result,
+            part,
+            next_actions,
+        )),
+    }
+}
+
+/// Returns the whole number that `value` writes in its digits, within `bound`.
+///
+/// # Errors
+///
+/// `invalid_argument` of `option`, which is to be `expected`, where `value` writes none within the bound.
+fn whole(
+    value: &str,
+    bound: RangeInclusive<u64>,
+    option: &str,
+    expected: &str,
+) -> Result<u64, ProgramRefusal> {
+    let digits = !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit());
+    let read = (value.parse::<u64>().ok())
+        .filter(|number| digits && bound.contains(number));
+    read.ok_or_else(|| {
+        ProgramRefusal::InvalidArgument(InvalidArgument {
+            argument: option.to_owned(),
+            expected: expected.to_owned(),
+            valid: None,
+        })
+    })
+}
+
+/// Returns the part of a record that fits a line: its number, of its run the fields that hold no content, and a count of each of its lists.
+fn part(record: &Value) -> Value {
+    let mut part = Map::new();
+    if let Some(number) = record.get("number") {
+        part.insert("number".to_owned(), number.clone());
+    }
+    if let Some(run) = record.get("run") {
+        let kept: Map<String, Value> = (KEPT.iter())
+            .filter_map(|field| run.get(*field).map(|value| ((*field).to_owned(), value.clone())))
+            .collect();
+        part.insert("run".to_owned(), Value::Object(kept));
+    }
+    let counts: Map<String, Value> = (record.as_object().into_iter().flatten())
+        .filter_map(|(member, value)| value.as_array().map(|items| (member.clone(), items.len().into())))
+        .collect();
+    part.insert("counts".to_owned(), Value::Object(counts));
+    Value::Object(part)
+}

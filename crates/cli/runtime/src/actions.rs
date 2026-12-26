@@ -18,17 +18,21 @@ pub(crate) fn once(actions: impl IntoIterator<Item = NextAction>) -> Vec<NextAct
     kept
 }
 
+/// Returns `value`, a value that the program or a server found, as one shell word: bare where it holds only the letters and digits of ASCII and `_ . @ : / % + , -`, and otherwise in single quotes, with each `'` in it written as `'\''` (command line §2).
+#[must_use]
+pub fn shell_word(value: &str) -> String {
+    let bare = |letter: char| letter.is_ascii_alphanumeric() || "_.@:/%+,-".contains(letter);
+    if !value.is_empty() && value.chars().all(bare) {
+        value.to_owned()
+    } else {
+        format!("'{}'", value.replace('\'', "'\\''"))
+    }
+}
+
 /// Returns the words of `name`, one space apart, each written as one shell word: bare where it holds only the letters and digits of ASCII and `_ . @ : / % + , -`, and otherwise in single quotes, with each `'` in it written as `'\''`. A word with `=` is quoted, since `zsh` reads a word that opens with it as a command's path.
 pub(crate) fn shell_words(name: &str) -> String {
-    let bare = |letter: char| letter.is_ascii_alphanumeric() || "_.@:/%+,-".contains(letter);
     (name.split(' '))
-        .map(|word| {
-            if !word.is_empty() && word.chars().all(bare) {
-                word.to_owned()
-            } else {
-                format!("'{}'", word.replace('\'', "'\\''"))
-            }
-        })
+        .map(shell_word)
         .collect::<Vec<String>>()
         .join(" ")
 }
@@ -41,8 +45,9 @@ pub(crate) fn describe_program() -> NextAction {
     }
 }
 
-/// Returns the next action that describes the leaf of `path`.
-pub(crate) fn describe_leaf(path: &str) -> NextAction {
+/// Returns the next action that describes the leaf of `path`, a path of the tree.
+#[must_use]
+pub fn describe_leaf(path: &str) -> NextAction {
     NextAction {
         command: format!("{PROGRAM} {DESCRIBE} {path}"),
         description: format!("Describe `{path}`: its arguments, its options and its examples."),

@@ -13,7 +13,9 @@ publish.workspace = true
 workspace = true
 
 # `cli-runtime` reads the words against the program's tree, and makes and writes the
-# lines of what the tree answers itself. `store` reaches the store that the settings
+# lines of what the tree answers itself. `cli-runs` describes and runs the leaves of
+# runs, each told its server by `cli-client`, which judges the variables that a leaf
+# that asks a server reads before `--help` is answered. `store` reaches the store that the settings
 # name and moves it, as `migrate` does and as `serve` does as it starts, by the moves
 # that `releases-sqlite` and `runs-sqlite` give, and gives a further connection to it,
 # so that each context's adapter keeps its own. `runner-local` goes on with the runs of
@@ -29,6 +31,8 @@ workspace = true
 # `access` names the space that each is handed, and the tests' permissions and roles.
 [dependencies]
 access.workspace = true
+cli-client.workspace = true
+cli-runs.workspace = true
 cli-runtime.workspace = true
 deployed-spaces.workspace = true
 graphs.workspace = true

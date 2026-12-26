@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The program `kinegraph`.
 //!
-//! It reads its words against its tree ([`leaves`]), as command line §5 says, and answers each invocation with a line on standard output (command line §1, §2): a refusal of the words, the listing where it is given no word but `--human` or `--verbose`, its version for `--version`, and what `describe` answers, the program's description, or what a name of the six kinds of command line §7 means: a leaf's description with the senses of its words, or a name's senses, read from the pages of the specification that the program holds ([`names`]); `<path> --help` and `--help` are answered as `describe` is. Each exits with the line's class (command line §4). Its leaves are three today. `kinegraph serve` reads the server's settings, takes the store that they name as a server serves it as it starts, making and moving it in development where it is older or not there (versions §3), goes on with the runs that the store holds, through the local runner (local §6), and serves over HTTP, with the web page that shows it, the reasons for which a request is refused, `whoami`, which reads the spaces in which something was deployed from the store, and the calls in a space, runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, until a signal stops it. It writes its events: `ready`, with where it listens, a `heartbeat` after each 15 seconds in which nothing else was written, and `end`, once a signal stops it, and exits 0. What it serves never waits on its standard output: a `heartbeat` that cannot be written at once is not written, `end` is written once the events before it are, and the program waits for it no longer than one second, and once the system refuses a write, it says so once on standard error and writes no event more. A store that it does not serve, or an address on which another program listens, which the system does not permit, or which no interface of this machine has, is the line of its refusal, before it listens; any other failure to listen or to run is said on one line on standard error, and exits 1, since no reason names it. `kinegraph migrate` reads the same settings, and moves the store that they name forward by the program's moves, making it where it is missing; its result is the version that it left and the version that it found, none where it made the store, or the line of the store's refusal, which exits 4 where the store is refused and 7 where it does not answer (versions §3, command line §4 and §5). Settings that the two do not take are the line of their refusal too: `settings_refused`, with the count of the settings that do not pass and as many of them as fit, which exits 6, or the file's, which exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML. A refusal of a leaf's own is followed by the leaf's description, then by the program's. `kinegraph describe` is answered from the tree and the names of the six kinds. A fault of the program's own, where a line is not made, is said on standard error, and exits 1.
+//! It reads its words against its tree ([`leaves`]), as command line §5 says, and answers each invocation with a line on standard output (command line §1, §2): a refusal of the words, the listing where it is given no word but `--human` or `--verbose`, its version for `--version`, and what `describe` answers, the program's description, or what a name of the six kinds of command line §7 means: a leaf's description with the senses of its words, or a name's senses, read from the pages of the specification that the program holds ([`names`]); `<path> --help` and `--help` are answered as `describe` is. Each exits with the line's class (command line §4). Its leaves are five today. `kinegraph runs start` and `kinegraph runs read` ask a server, each with one call that `cli_runs` makes: the variables of command line §6 are judged first, before `--help` is answered, as `invalid_variable`, reading none whose option the words give; the leaf then judges its words, what it is told and its files, makes its call within its time, and writes its line. `kinegraph serve` reads the server's settings, takes the store that they name as a server serves it as it starts, making and moving it in development where it is older or not there (versions §3), goes on with the runs that the store holds, through the local runner (local §6), and serves over HTTP, with the web page that shows it, the reasons for which a request is refused, `whoami`, which reads the spaces in which something was deployed from the store, and the calls in a space, runs' `start` and `read`, the worker's `take`, `beat` and `settle`, and releases' `deploy`, until a signal stops it. It writes its events: `ready`, with where it listens, a `heartbeat` after each 15 seconds in which nothing else was written, and `end`, once a signal stops it, and exits 0. What it serves never waits on its standard output: a `heartbeat` that cannot be written at once is not written, `end` is written once the events before it are, and the program waits for it no longer than one second, and once the system refuses a write, it says so once on standard error and writes no event more. A store that it does not serve, or an address on which another program listens, which the system does not permit, or which no interface of this machine has, is the line of its refusal, before it listens; any other failure to listen or to run is said on one line on standard error, and exits 1, since no reason names it. `kinegraph migrate` reads the same settings, and moves the store that they name forward by the program's moves, making it where it is missing; its result is the version that it left and the version that it found, none where it made the store, or the line of the store's refusal, which exits 4 where the store is refused and 7 where it does not answer (versions §3, command line §4 and §5). Settings that the two do not take are the line of their refusal too: `settings_refused`, with the count of the settings that do not pass and as many of them as fit, which exits 6, or the file's, which exits 3 where it is not there, 4 where the system refuses to read it, and 6 where it is not text or not TOML. A refusal of a leaf's own is followed by the leaf's description, then by the program's. `kinegraph describe` is answered from the tree and the names of the six kinds. A fault of the program's own, where a line is not made, is said on standard error, and exits 1.
 
 #[cfg(test)]
 extern crate access as kinegraph_access;
@@ -26,14 +26,18 @@ mod tables;
 #[path = "../tests/kinegraph/walked.rs"]
 mod walked;
 
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fmt::Display;
 use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-use cli_runtime::{Asked, Printed, Tree};
-use output::{End, Ended, Event, Heartbeat, LeafDescription, Line, PROGRAM, ProgramRefusal};
+use cli_client::{Asking, Files, Variables};
+use cli_runtime::{Asked, Invocation, Place, Printed, Tree};
+use output::{
+    Asks, End, Ended, Event, Heartbeat, LeafDescription, Line, PROGRAM, ProgramRefusal, Refused,
+};
 use serde_json::{Map, Value};
 use settings::{Given, NotRead, Settings};
 
@@ -57,11 +61,29 @@ fn main() -> std::io::Result<ExitCode> {
         Ok(invocation) => invocation,
         Err(misread) => return printed(misread.line(), &mut stdout, &mut stderr),
     };
+    let variables: HashMap<OsString, OsString> = std::env::vars_os().collect();
+    let judged = match judged(&tree, &invocation, &variables) {
+        Ok(judged) => judged,
+        Err(line) => return printed(*line, &mut stdout, &mut stderr),
+    };
     match invocation.asked() {
         Asked::Run {
             leaf,
             args: Ok(args),
-        } => run(&tree, leaf, args, stdout, &mut stderr),
+        } => match (Leaf::of(&leaf.leaf().path), judged) {
+            (Some(Leaf::Runs(runs)), Some(judged)) => {
+                let asking = Asking {
+                    judged,
+                    variables: &variables,
+                    files: Files {
+                        folder: &|| std::env::current_dir().ok(),
+                        input: &mut std::io::stdin(),
+                    },
+                };
+                printed(runs.ran(leaf, args, asking), &mut stdout, &mut stderr)
+            }
+            _ => run(&tree, leaf, args, stdout, &mut stderr),
+        },
         Asked::Run {
             leaf: _,
             args: Err(misread),
@@ -84,6 +106,35 @@ fn main() -> std::io::Result<ExitCode> {
     }
 }
 
+/// Returns the variables of command line §6, judged, where `invocation` runs a leaf of `tree` that asks a server or asks for its help, and none otherwise.
+///
+/// # Errors
+///
+/// The line of `invalid_variable`, boxed, of the first variable that is not understood, where the line is made.
+fn judged(
+    tree: &Tree,
+    invocation: &Invocation<'_>,
+    variables: &HashMap<OsString, OsString>,
+) -> Result<Option<Variables>, Box<Result<Line, output::Unmade>>> {
+    let (leaf, args) = match invocation.asked() {
+        Asked::Run { leaf, args } => (*leaf, args.as_ref().ok()),
+        Asked::Help(path) => match tree.leaf(&path.join(" ")) {
+            Some(leaf) => (leaf, None),
+            None => return Ok(None),
+        },
+        Asked::Listing(_) | Asked::Version | Asked::Refused(_) => return Ok(None),
+    };
+    if matches!(leaf.leaf().asks, Asks::NoServer) {
+        return Ok(None);
+    }
+    Variables::judged(variables, |member| invocation.gives(member))
+        .map(Some)
+        .map_err(|refusal| {
+            let refused = Refused::from(&refusal);
+            Box::new(cli_runtime::refused_line(leaf, args, &Place::default(), refused))
+        })
+}
+
 /// Runs `leaf` of `tree` with `args`, and returns the exit that the program ends with.
 fn run(
     tree: &Tree,
@@ -103,6 +154,10 @@ fn run(
             .collect::<Vec<_>>()
     };
     match Leaf::of(&leaf.leaf().path) {
+        Some(Leaf::Runs(_)) => faulted(
+            stderr,
+            "a leaf that asks a server is run with no variable judged",
+        ),
         Some(Leaf::Describe) => {
             let name = args.get("name").and_then(Value::as_str);
             described(tree, name, &mut stdout, stderr)

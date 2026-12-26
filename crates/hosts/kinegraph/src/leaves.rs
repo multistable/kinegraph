@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's tree: `serve` and `migrate`, of whoever runs a server, then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
+//! The program's tree: `runs start` and `runs read`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
 //!
 //! `serve` and `migrate` take [`CONFIG`] and each option of the settings' table ([`settings::options`]), each with one value, which their templates write in that order: the settings judge a value, so each is passed on as it is written. `describe` takes the words of a name, of the six kinds of command line §7.
 
@@ -31,6 +31,8 @@ const MIGRATING: NonZeroU32 = match NonZeroU32::new(300) {
 /// A leaf of the program's tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Leaf {
+    /// A leaf of runs, which asks a server.
+    Runs(cli_runs::Leaf),
     /// `serve`, which starts a server.
     Serve,
     /// `migrate`, which moves the store forward.
@@ -41,11 +43,18 @@ pub(crate) enum Leaf {
 
 impl Leaf {
     /// Every leaf, in the order of the tree.
-    const ALL: [Self; 3] = [Self::Serve, Self::Migrate, Self::Describe];
+    const ALL: [Self; 5] = [
+        Self::Runs(cli_runs::Leaf::Start),
+        Self::Runs(cli_runs::Leaf::Read),
+        Self::Serve,
+        Self::Migrate,
+        Self::Describe,
+    ];
 
     /// Returns the leaf's path.
     pub(crate) const fn path(self) -> &'static str {
         match self {
+            Self::Runs(leaf) => leaf.path(),
             Self::Serve => "serve",
             Self::Migrate => "migrate",
             Self::Describe => DESCRIBE,
@@ -117,7 +126,11 @@ pub(crate) fn tree() -> Result<Tree, Untreed> {
         None,
     ))?;
     let describe = LeafDescription::new(describing())?;
-    Ok(Tree::new(vec![vec![serve, migrate], vec![describe]], &[])?)
+    let runs = (cli_runs::Leaf::ALL.into_iter())
+        .map(cli_runs::Leaf::description)
+        .collect::<Result<Vec<_>, _>>()?;
+    let groups = vec![runs, vec![serve, migrate], vec![describe]];
+    Ok(Tree::new(groups, &[cli_runs::FIRST_WORD])?)
 }
 
 /// Returns what the description of `leaf`, `serve` or `migrate`, is made from: what it does, how it lasts, and the reason that it meets beside those of the settings and the store, where it meets one.
@@ -141,7 +154,7 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: Option<Program
         json!({"type": "object", "properties": properties, "additionalProperties": false});
     let example = match leaf {
         Leaf::Migrate => format!("{PROGRAM} {path} {CONFIG} settings.toml"),
-        Leaf::Serve | Leaf::Describe => format!("{PROGRAM} {path}"),
+        Leaf::Runs(_) | Leaf::Serve | Leaf::Describe => format!("{PROGRAM} {path}"),
     };
     let errors = [
         ProgramReason::UnknownOption,
@@ -279,7 +292,7 @@ mod tests {
     /// Scenario: the program's tree is made, and each of its leaves is looked up by its path.
     ///
     /// Expected behavior:
-    /// - it is made, and holds `serve`, `migrate` and `describe`, in that order;
+    /// - it is made, and holds `runs start`, `runs read`, `serve`, `migrate` and `describe`, in that order;
     /// - each path is that of a leaf that the program runs.
     #[test]
     fn each_leaf_of_the_tree_is_one_that_the_program_runs() {
@@ -289,7 +302,10 @@ mod tests {
             .map(|leaf| leaf.leaf().path.as_str())
             .collect();
 
-        assert_eq!(paths, ["serve", "migrate", "describe"]);
+        assert_eq!(
+            paths,
+            ["runs start", "runs read", "serve", "migrate", "describe"]
+        );
         for path in paths {
             assert_eq!(Leaf::of(path).map(Leaf::path), Some(path));
         }

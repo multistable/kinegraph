@@ -27,13 +27,15 @@ pub(crate) const VERBOSE: &str = "--verbose";
 /// The switch that asks for the program's version (command line §5).
 const VERSION: &str = "--version";
 
-/// An invocation as it was read: what its words ask for, and its switches.
+/// An invocation as it was read: what its words ask for, its switches, and the options of its leaf that it gives.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Invocation<'t> {
     /// What the words ask for.
     asked: Asked<'t>,
     /// The switches given.
     switches: Switches,
+    /// The members of the options of the leaf that its words give, each once, in the order that they are first given, whether or not each value fits.
+    given: Vec<String>,
 }
 
 /// What the words ask for.
@@ -87,6 +89,12 @@ impl<'t> Invocation<'t> {
     #[must_use]
     pub const fn verbose(&self) -> bool {
         self.switches.verbose
+    }
+
+    /// Returns whether the words give the option of the leaf whose member is `member`, whether or not its value fits, and with `--help` too: an option wins over its variable, so a caller that judges a variable before `--help` reads none whose option is given (command line §5, §6).
+    #[must_use]
+    pub fn gives(&self, member: &str) -> bool {
+        self.given.iter().any(|given| given == member)
     }
 }
 
@@ -193,7 +201,11 @@ fn of_none<'t>(tree: &'t Tree, words: &[&str]) -> Result<Invocation<'t>, Misread
         None if version => Asked::Version,
         None => Asked::Listing(given),
     };
-    Ok(Invocation { asked, switches })
+    Ok(Invocation {
+        asked,
+        switches,
+        given: Vec::new(),
+    })
 }
 
 /// Returns the line's `command` of the leaf of `path`: the program's name and the path.
@@ -224,21 +236,23 @@ fn of_leaf<'t>(
         }
     }
     let after = words.get(end + 1..).unwrap_or_default();
-    let (args, switches) = leaf_words(leaf, &command, after, switches, misfit)?;
+    let (args, switches, given) = leaf_words(leaf, &command, after, switches, misfit)?;
     if switches.help {
         let path = path.split(' ').map(str::to_owned).collect();
         return Ok(Invocation {
             asked: Asked::Help(path),
             switches,
+            given,
         });
     }
     Ok(Invocation {
         asked: Asked::Run { leaf, args },
         switches,
+        given,
     })
 }
 
-/// Reads `words`, those after `leaf`'s path: its options and its positional arguments, with the switches added to `switches`, after `misfit`, the refusal of a word before the path, where one does not fit.
+/// Reads `words`, those after `leaf`'s path: its options and its positional arguments, with the switches added to `switches`, after `misfit`, the refusal of a word before the path, where one does not fit; and the members of the options that they give.
 ///
 /// # Errors
 ///
@@ -249,8 +263,9 @@ fn leaf_words(
     words: &[&str],
     mut switches: Switches,
     misfit: Option<Misread>,
-) -> Result<(Args, Switches), Misread> {
+) -> Result<(Args, Switches, Vec<String>), Misread> {
     let options = options(leaf);
+    let mut given: Vec<String> = Vec::new();
     let arguments = positionals(leaf);
     let mut gathered = Gathered {
         leaf,
@@ -273,7 +288,10 @@ fn leaf_words(
                 switches = with;
             }
             inline.map(|_| SWITCH)
-        } else if let Some((_, option)) = options.iter().find(|(given, _)| given == name) {
+        } else if let Some((_, option)) = options.iter().find(|(word, _)| word == name) {
+            if !given.contains(&option.member) {
+                given.push(option.member.clone());
+            }
             let value = match option.takes {
                 Takes::Nothing => inline.map_or(Ok(Value::Bool(true)), |_| Err(SWITCH)),
                 Takes::Value | Takes::List => {
@@ -294,7 +312,7 @@ fn leaf_words(
             gathered.unfit(name, expected);
         }
     }
-    Ok((gathered.bound(), switches))
+    Ok((gathered.bound(), switches, given))
 }
 
 /// What a leaf's words give as they are read, in their order.

@@ -4,6 +4,7 @@
 //! A leaf that makes one call gives the call's reply as its result, member for member, so a reply's type is a leaf's result. [`LeafResult`] is implemented here alone, for the program's own results and for each reply type that a leaf gives: this crate already imports each context's crate of the published language, so an implementation in that crate would close a cycle. A reply type stays where it is, and this crate names it as a leaf's result. Each name is a reference as a schema's `$ref` writes one: the file among the published schemas, and after it `#/$defs/<Name>` where the result is a definition in that file. That each names a published schema that the type's value passes is held by `each_leaf_result_names_a_published_schema`.
 
 use access::Whoami;
+use runs::{ReadReply, StartReply};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -19,6 +20,16 @@ pub trait LeafResult: Serialize + JsonSchema {
 /// What `access whoami` gives: the reply of the call `whoami` (API §7.4).
 impl LeafResult for Whoami {
     const SCHEMA: &'static str = "whoami.v1.json";
+}
+
+/// What `runs start` gives: the reply of the call `start` (API §7.1).
+impl LeafResult for StartReply {
+    const SCHEMA: &'static str = "start.v1.json#/$defs/StartReply";
+}
+
+/// What `runs read` gives: the reply of the call `read` (API §7.1).
+impl LeafResult for ReadReply {
+    const SCHEMA: &'static str = "read.v1.json#/$defs/ReadReply";
 }
 
 /// What `describe` gives: the program, or one leaf (command line §7).

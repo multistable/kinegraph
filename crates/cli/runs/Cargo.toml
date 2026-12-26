@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-cli-runs"
+description = "The leaves of runs that ask a server: `runs start`, which starts a run of a workflow by its name, and `runs read`, which reads a run's record, whole, in part or into a file, each with its description, its words judged and its one call."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `cli-client` tells each leaf its server, its space and its credential, makes its one
+# call, reads and writes the caller's files and bounds the leaf's time; `cli-runtime`
+# makes its lines. `output` states a leaf's description and the program's reasons and
+# the API's; `runs` the two replies whose schemas the leaves' results name, and the
+# bounds of a held read; `access` the permissions that the calls need. `serde_json`
+# holds the arguments and the body of each call.
+[dependencies]
+access.workspace = true
+cli-client.workspace = true
+cli-runtime.workspace = true
+output.workspace = true
+runs.workspace = true
+serde_json.workspace = true
