@@ -236,7 +236,7 @@ fn too_deep() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
         (
             Outcome::Failed(failed),
             "failure.violated",
-            "/error/details",
+            "/details",
             "object",
         ),
     ]
@@ -259,7 +259,7 @@ fn named_twice() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
         (
             Outcome::Failed(failed),
             "failure.violated",
-            "/error/details/o/k",
+            "/details/o/k",
             "null",
         ),
     ]
@@ -306,25 +306,25 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
         (
             failed(detailed(vec![binary])),
             "failure.violated",
-            "/error/details",
+            "/details",
             "missing",
         ),
         (
             failed(detailed(vec![plain("{")])),
             "failure.violated",
-            "/error/details",
+            "/details",
             "missing",
         ),
         (
             failed(detailed(vec![plain("[1]")])),
             "failure.violated",
-            "/error/details",
+            "/details",
             "array",
         ),
         (
             failed(detailed(two)),
             "failure.violated",
-            "/error/details",
+            "/details",
             "array",
         ),
         (not_a_type(), "failure.violated", "/type", "string"),
@@ -342,7 +342,7 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
     rows
 }
 
-/// An outcome that cannot be read fails its attempt as the engine fails it: a result as `result.violated`, at a key that it names twice, found as the value at its second naming, and else of the whole result, found as an object or an array where it nests too deep and else missing; a failure as `failure.violated`, at its type, at its details, at a key that its detail names twice, or at its wait, which says of another attempt what the failure said.
+/// An outcome that cannot be read fails its attempt as the engine fails it: a result as `result.violated`, at a key that it names twice, found as the value at its second naming, and else of the whole result, found as an object or an array where it nests too deep and else missing; a failure as `failure.violated`, counted from the failure as it is written, at `/type`, at `/details`, at a key that its detail names twice under `/details`, or at `/retry_after_seconds`, which says of another attempt what the failure said.
 ///
 /// Scenario: how an attempt settled is taken, through `taken`, of each outcome of `an_outcome_that_cannot_be_read_is_unread_with_its_case`, the failures among them marked as not to be tried again.
 ///

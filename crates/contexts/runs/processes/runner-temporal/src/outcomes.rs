@@ -160,7 +160,7 @@ fn result_violated(values: &[Encoded], unread: Unread) -> Failure {
     }
 }
 
-/// Returns the engine's failure of an attempt whose failure, `failure`, is unread, `unread`: `failure.violated`, at the failure's type, at its details, at a key that its detail names twice in one object, or at its delay, which says of another attempt what the failure said, and keeps the delay where it is within the most.
+/// Returns the engine's failure of an attempt whose failure, `failure`, is unread, `unread`: `failure.violated`, with `at` counted from the failure as it is written (errors §3.1): at its type, at its details, at a key that its detail names twice in one object, or at its delay, which says of another attempt what the failure said, and keeps the delay where it is within the most.
 fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
     let details = Pointer::of(&steps_to_details());
     let (at, found) = match unread {
@@ -206,12 +206,9 @@ fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
     }
 }
 
-/// Returns the steps from an application failure, as the runner reads one, to its one detail.
-fn steps_to_details() -> [Step; 2] {
-    [
-        Step::Key("error".to_owned()),
-        Step::Key("details".to_owned()),
-    ]
+/// Returns the steps from a failure, as it is written (errors §1), to its details: the one detail of an application failure.
+fn steps_to_details() -> [Step; 1] {
+    [Step::Key("details".to_owned())]
 }
 
 /// Returns where the first key that an object of `data`, one JSON text, names twice stands, past the steps `before` to the value that `data` holds, and the kind of the value at its second naming, as `nesting::twice` finds them. Where it finds none, which it never does of data that [`value_of`] refused as naming a key twice, it is the place that `before` leads to, found as missing.
