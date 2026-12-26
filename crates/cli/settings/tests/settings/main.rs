@@ -14,6 +14,8 @@ mod rules;
 #[cfg(test)]
 mod runner;
 #[cfg(test)]
+mod runner_rules;
+#[cfg(test)]
 mod store;
 #[cfg(test)]
 #[path = "../../../../formats/access/tests/access/tables.rs"]
