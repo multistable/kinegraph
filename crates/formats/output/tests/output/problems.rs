@@ -16,7 +16,7 @@ use runs::{StartRefusal, StartStep, Violation};
 use serde_json::{Value, json};
 
 use crate::refusals::refusals;
-use crate::schemas::{complaints_at, schema_at, with};
+use crate::schemas::{complaints_at, planted_findings, schema_at, with};
 
 /// Where the crate writes the schema of a problem.
 pub(crate) const SCHEMA: &str = "contracts/schemas/problem.v1.json";
@@ -263,24 +263,10 @@ fn a_finding_that_a_problem_holds_keeps_its_form() {
         })
         .unwrap();
     let problem = serde_json::to_value(Problem::from(Refusal::DeploymentRefused(refused))).unwrap();
-    let at = "/details/reasons/0/finding";
-    let placed = with(&problem, at, "file", Some(json!("refund.json")));
-    let line = |line: u64, column: u64| {
-        let lined = with(&placed, at, "line", Some(json!(line)));
-        with(&lined, at, "column", Some(json!(column)))
-    };
-    let most = u64::from(u32::MAX);
-    let planted = [
-        placed.clone(),
-        with(&placed, at, "line", Some(json!(3))),
-        line(most + 1, 1),
-        line(1, 0),
-        with(&problem, at, "rule", None),
-        with(&problem, at, "rule", Some(json!("Not-A-Name"))),
-    ];
+    let (most, planted) = planted_findings(&problem, "/details/reasons/0/finding");
 
     assert_eq!(complaints_at(SCHEMA, &problem), Ok(Vec::new()));
-    assert_eq!(complaints_at(SCHEMA, &line(most, most)), Ok(Vec::new()));
+    assert_eq!(complaints_at(SCHEMA, &most), Ok(Vec::new()));
     for problem in planted {
         assert_ne!(complaints_at(SCHEMA, &problem), Ok(Vec::new()), "{problem}");
     }

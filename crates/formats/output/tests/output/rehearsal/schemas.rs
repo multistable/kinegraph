@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::instant_texts::{GIVEN, GIVEN_REFUSED_FOR_CALENDAR, GIVEN_REFUSED_FOR_FORM};
 use crate::rehearsal_values as values;
-use crate::schemas::{File, complaints_at, complaints_of_at, with};
+use crate::schemas::{File, complaints_at, complaints_of_at, planted_findings, with};
 use crate::values::written;
 
 /// Where the crate writes the schema of what a rehearsal gives and of a scenario's refusal.
@@ -224,25 +224,11 @@ fn the_reader_and_the_scenario_s_schema_admit_the_same_given_instants() {
 #[test]
 fn a_finding_that_a_refusal_holds_keeps_its_form() {
     let [_, _, _, document_refused, _, _] = values::refusals().map(|refusal| written(&refusal));
-    let at = "/reasons/0/findings/0";
-    let placed = with(&document_refused, at, "file", Some(json!("refund.json")));
-    let line = |line: u64, column: u64| {
-        let lined = with(&placed, at, "line", Some(json!(line)));
-        with(&lined, at, "column", Some(json!(column)))
-    };
-    let most = u64::from(u32::MAX);
-    let planted = [
-        placed.clone(),
-        with(&placed, at, "line", Some(json!(3))),
-        line(most + 1, 1),
-        line(1, 0),
-        with(&document_refused, at, "rule", None),
-        with(&document_refused, at, "rule", Some(json!("Not-A-Name"))),
-    ];
+    let (most, planted) = planted_findings(&document_refused, "/reasons/0/findings/0");
 
     let complaints = |value: &Value| complaints_of_at(REHEARSAL, "ScenarioRefusal", value);
     assert_eq!(complaints(&document_refused), Ok(Vec::new()));
-    assert_eq!(complaints(&line(most, most)), Ok(Vec::new()));
+    assert_eq!(complaints(&most), Ok(Vec::new()));
     for value in planted {
         assert_ne!(complaints(&value), Ok(Vec::new()), "{value}");
     }

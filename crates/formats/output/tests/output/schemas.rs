@@ -158,6 +158,25 @@ pub(crate) fn is_later_word(schema: &Value) -> bool {
     })
 }
 
+/// Returns `value` with the finding at `at` placed at line and column 4,294,967,295 in a file, which the schemas take; and the six values of `value` planted with one fault each in that finding: `file` alone; `file` and `line` with no `column`; the place at line 4,294,967,296, and at column 0; no `rule`; and `rule` as `"Not-A-Name"`.
+pub(crate) fn planted_findings(value: &Value, at: &str) -> (Value, [Value; 6]) {
+    let placed = with(value, at, "file", Some(json!("refund.json")));
+    let line = |line: u64, column: u64| {
+        let lined = with(&placed, at, "line", Some(json!(line)));
+        with(&lined, at, "column", Some(json!(column)))
+    };
+    let most = u64::from(u32::MAX);
+    let planted = [
+        placed.clone(),
+        with(&placed, at, "line", Some(json!(3))),
+        line(most + 1, 1),
+        line(1, 0),
+        with(value, at, "rule", None),
+        with(value, at, "rule", Some(json!("Not-A-Name"))),
+    ];
+    (line(most, most), planted)
+}
+
 /// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.
 pub(crate) fn complaints(schema: &Value, value: &Value) -> Result<Vec<String>, String> {
     let validator = jsonschema::validator_for(schema).map_err(|error| error.to_string())?;
