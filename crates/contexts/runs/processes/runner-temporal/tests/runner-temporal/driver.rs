@@ -105,7 +105,7 @@ pub(crate) fn issued(told: BTreeMap<NonZeroU64, Vec<Command>>) -> Vec<Command> {
     told.into_values().flatten().collect()
 }
 
-/// Returns the commands that each step of `run` that `steps` told was issued for, by the step's number: a step told again, as where Temporal carried the program on from its history, is taken once, as it was first told.
+/// Returns the commands that each step of `run` that `steps` told was issued for, by the step's number: a step told again, as where Temporal carried the program on from its history, is taken once, as it was last told, since a task that told a step and then failed is made again and tells the step anew, and Temporal holds the commands of the task that completed, which told it last.
 pub(crate) fn by_step(
     mut steps: UnboundedReceiver<StepTold>,
     run: &RunId,
@@ -113,7 +113,7 @@ pub(crate) fn by_step(
     let mut by_step: BTreeMap<NonZeroU64, Vec<Command>> = BTreeMap::new();
     while let Ok(told) = steps.try_recv() {
         if told.run == *run {
-            by_step.entry(told.step).or_insert(told.commands);
+            by_step.insert(told.step, told.commands);
         }
     }
     by_step
