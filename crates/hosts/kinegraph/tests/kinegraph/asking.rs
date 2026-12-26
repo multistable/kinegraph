@@ -172,9 +172,10 @@ fn runs_start_reads_its_event_from_standard_input() {
 
 /// `runs read` gives the next action that reads what changes next for as long as the run has not ended, an update that leaves out the run's own fields among its replies, and none once it has.
 ///
-/// Scenario: a run of the thin workflow is started and read whole; it is read again with `--after` its number, which nothing changed after, so the update holds no `run`; that update's first next action is run as it is written, while a worker takes the run's job and settles it; the run is then read, whole, once it has completed.
+/// Scenario: a run of the thin workflow is started and read whole until its status says running; it is read again with `--after` its number, which nothing changed after, so the update holds no `run`; that update's first next action is run as it is written, while a worker takes the run's job and settles it; the run is then read, whole, once it has completed.
 ///
 /// Expected behavior:
+/// - the run is read running within the test's bound;
 /// - the update holds no `run`, and its first next action reads the run that the leaf asked about after the same number, held for 60 seconds, of the same server and space;
 /// - that next action, run as it is written, exits 0 with what changed after the number, once the worker took the job;
 /// - the record of the completed run has no such next action: its one next action describes `runs read`.
@@ -193,7 +194,11 @@ fn runs_read_reads_on_until_the_run_has_ended() {
         &[],
     );
     let run = started["result"]["run"].as_str().unwrap().to_owned();
-    let (whole, _) = ran(&at, &[&["runs", "read", &run][..], &asked].concat(), &[]);
+    let mut whole = Value::Null;
+    let running = within(PATIENCE, || {
+        (whole, _) = ran(&at, &[&["runs", "read", &run][..], &asked].concat(), &[]);
+        whole["result"]["run"]["status"] == "running"
+    });
     let number = whole["result"]["number"].to_string();
 
     let (update, _) = ran(
@@ -220,6 +225,7 @@ fn runs_read_reads_on_until_the_run_has_ended() {
         ended["result"]["run"]["status"] == "completed"
     });
 
+    assert!(running, "{whole}");
     assert_eq!(update["result"].get("run"), None, "{update}");
     assert_eq!(
         commands(&update)[0],
