@@ -16,7 +16,7 @@ use output::{
 };
 use serde_json::{Map, Value};
 
-use crate::actions::{describe_leaf, describe_program, list, once, shell_words};
+use crate::actions::{describe_leaf, describe_program, first_example, list, once, shell_words};
 use crate::cut::{carried, cut};
 use crate::described::{DESCRIBE, named};
 use crate::nearest::{Candidate, Nearest, closest, nearest, nearest_name};
@@ -168,9 +168,7 @@ pub(crate) fn invalid_argument(
 /// Returns the next actions that open the refusal of a leaf's words: its first example, then its description.
 fn of_the_leaf(leaf: &LeafDescription) -> Vec<NextAction> {
     let path = &leaf.leaf().path;
-    let example = leaf.leaf().examples.first().map(|example| NextAction {
-        command: example.clone(),
-        description: format!("Run the first example of `{path}`."),
-    });
-    example.into_iter().chain([describe_leaf(path)]).collect()
+    (first_example(leaf).into_iter())
+        .chain([describe_leaf(path)])
+        .collect()
 }

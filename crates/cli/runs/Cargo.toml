@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-cli-runs"
+description = "The leaves of runs that ask a server: `runs start`, which starts a run of a workflow by its name, and `runs read`, which reads a run's record, whole, in part or into a file, each with its description, its words judged and its one call."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `cli-client` gives each leaf the client that the program makes, through which it makes
+# its one call, and reads the caller's files; `cli-runtime` gives the words of a next
+# action, and what a value that does not fit its form is to be. `output` states a leaf's
+# description and the program's reasons and the API's; `runs` the two replies whose
+# schemas the leaves' results name, and the bounds of a held read; `access` the
+# permissions that the calls need and the form of a space's name, which `schemars` states
+# in the leaves' parameters as `access::Space`'s schema states it. `serde_json` holds the
+# arguments and the body of each call.
+[dependencies]
+access.workspace = true
+cli-client.workspace = true
+cli-runtime.workspace = true
+output.workspace = true
+runs.workspace = true
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
+serde_json.workspace = true
+
+# tokio's `test-util` stops the clock of a held read in the tests, and tokio's timer bounds
+# how long their server waits for its call.
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

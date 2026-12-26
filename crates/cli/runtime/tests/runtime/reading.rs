@@ -84,6 +84,28 @@ fn the_switches_of_every_leaf_stand_before_its_path_or_after_it() {
     );
 }
 
+/// An invocation says which of its leaf's options its words give, with `--help` too and where a value does not fit, so that a variable whose option is given is not read (command line §6).
+///
+/// Scenario: `serve` is given `--listen` and `--config`; `runs start` is given `--label` with `--help`, and `--started-from` with no value; `describe` is given its name; and the listing is asked for.
+///
+/// Expected behavior:
+/// - `serve` gives `listen` and `config`, and not `mode`;
+/// - `runs start` gives `label` with `--help`, and `started_from` though it is refused as `invalid_argument`, and neither gives `wait`;
+/// - `describe`, whose name is positional, and the listing, give no option.
+#[test]
+fn an_invocation_says_which_options_of_its_leaf_it_gives() {
+    let serve = words("serve --listen [::1]:5463 --config=a.toml").unwrap();
+    assert!(serve.gives("listen") && serve.gives("config") && !serve.gives("mode"));
+    let help = words("runs start refunds --label a --help").unwrap();
+    assert!(matches!(help.asked(), Asked::Help(_)));
+    assert!(help.gives("label") && !help.gives("wait"));
+    let misfit = words("runs start refunds --started-from").unwrap();
+    assert!(matches!(misfit.asked(), Asked::Run { args: Err(_), .. }));
+    assert!(misfit.gives("started_from") && !misfit.gives("wait"));
+    assert!(!words("describe serve").unwrap().gives("name"));
+    assert!(!words("").unwrap().gives("listen"));
+}
+
 /// Words that name no leaf ask for the listing, the version or the program's description, and are no refusal.
 ///
 /// Scenario: the program is given no word; `--verbose` alone; the first word `runs`; `runs` with `--human`; `--version`; `--help`; and `runs --help`.

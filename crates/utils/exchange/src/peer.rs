@@ -247,3 +247,25 @@ fn chained(error: &dyn Error) -> String {
     }
     said
 }
+
+/// Returns a space's name as one segment of a call's path (API §1): each byte but a letter, a digit and `-._~` written as `%` and its two hexadecimal digits.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(kinegraph_exchange::quoted("team-a_2"), "team-a_2");
+/// assert_eq!(kinegraph_exchange::quoted("a/b c"), "a%2Fb%20c");
+/// ```
+#[must_use]
+pub fn quoted(space: &str) -> String {
+    space
+        .bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
+}

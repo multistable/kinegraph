@@ -5,6 +5,8 @@ extern crate deployments as kinegraph_deployments;
 extern crate sdk as kinegraph_sdk;
 
 #[cfg(test)]
+mod asking;
+#[cfg(test)]
 mod bounds;
 #[cfg(test)]
 mod describing;
