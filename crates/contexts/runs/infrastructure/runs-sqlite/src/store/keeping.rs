@@ -9,7 +9,7 @@ use runs::record::{PartText, RecordWrite};
 use runs::{Occurrence, RunId};
 use sqlite::{Connection, Transaction, params};
 
-use super::reading::held;
+use super::reading::{held, named};
 use super::{failed, not_kept, run_ended};
 
 /// Keeps `start` in `space`, all of it or none of it, or answers the run that its key names.
@@ -35,11 +35,10 @@ pub(crate) fn write(
 
 /// Keeps `start` in `space`, or answers the run that its key names, or [`NotRead`] where what the start reads cannot be read back as it was kept, or SQLite fails the start otherwise; a transaction that is not committed rolls back as it is dropped.
 ///
-/// The transaction takes the write lock at its start. The key is kept first, by one `INSERT … ON CONFLICT DO NOTHING`, which finds the run that the key names and keeps the start in one statement: of two starts with one key, the second finds the first's run. Its reference to the run is checked as the transaction commits: so a start whose key names a run is answered with it, though its own run's id be kept already, and one whose run's id alone is kept already is refused by `runs_records`' key, as SQLite's broken constraint, which is unavailable.
+/// The transaction takes the write lock at its start. The key is kept first, by one `INSERT … ON CONFLICT DO NOTHING`, which finds the run that the key names and keeps the start in one statement: of two starts with one key, the second finds the first's run. Where it was not kept, the run that the key names is read by [`named`], on this transaction, and a key that names none there, which the write lock leaves no other connection to remove, is unavailable. Its reference to the run is checked as the transaction commits: so a start whose key names a run is answered with it, though its own run's id be kept already, and one whose run's id alone is kept already is refused by `runs_records`' key, as SQLite's broken constraint, which is unavailable.
 fn kept(connection: &mut Connection, space: &Space, start: &KeptStart) -> Result<Keep, NotRead> {
     let writing = sqlite::write(connection).map_err(|error| failed(&error))?;
     if let Some(key) = &start.key {
-        let at = params![space.as_str(), start.workflow.as_str(), key.as_str()];
         let added = writing
             .execute(
                 "INSERT INTO runs_keys (space, workflow, key, run) VALUES (?1, ?2, ?3, ?4) \
@@ -53,14 +52,8 @@ fn kept(connection: &mut Connection, space: &Space, start: &KeptStart) -> Result
             )
             .map_err(|error| failed(&error))?;
         if added == 0 {
-            let named: String = writing
-                .query_row(
-                    "SELECT run FROM runs_keys WHERE space = ?1 AND workflow = ?2 AND key = ?3",
-                    at,
-                    |row| row.get(0),
-                )
-                .map_err(|error| failed(&error))?;
-            return Ok(Keep::Named(RunId(named)));
+            let run = named(&writing, space, &start.workflow, key)?;
+            return run.map(Keep::Named).ok_or(NotRead::Unavailable);
         }
     }
     writing
