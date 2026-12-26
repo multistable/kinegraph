@@ -9,7 +9,7 @@
 //!
 //! **What is issued** ([`issued()`]). A `run` is an [`Activity`]: its id from the attempt's key; its type the kind as a node writes it, such as `shop.refund@1`; its queue that of the kind's namespace ([`Queues::of`]); both of its limits, before a worker starts it and once one has, the attempt's `timeout_seconds`; a heartbeat at most [`runs::LOST_AFTER`] apart ([`Activity::HEARTBEAT`]); one attempt of Temporal's ([`Activity::MAXIMUM_ATTEMPTS`]); and its one argument the job that a worker is handed, as [`runs::Job::handed_out`] makes it, without `deadline` ([`Activity::argument`]). A `set_timer` is a timer until its instant, and a `finish` the program's end.
 //!
-//! **What is taken of an activity's outcome** ([`settled()`]). A completed activity's result, and an application failure's type, message, one detail, whether it is not to be tried again and its delay before a next try, are what the worker gave, which the machine judges. A limit that ran out is the failure that the engine makes of an attempt past it, as the published language of runs writes it once ([`Timeout::failure`], [`runs::LimitFailure`]): `SCHEDULE_TO_START` as `attempt.no_worker`, `START_TO_CLOSE` as `attempt.timed_out`, and `HEARTBEAT` as `attempt.lost`. What cannot be read as a value or as a failure is [`Unread`], with its case.
+//! **What is taken of an activity's outcome** ([`settled()`]). A completed activity's result, and an application failure's type, message, one detail, whether it is not to be tried again and its delay before a next try, are what the worker gave, which the machine judges. A limit that ran out is the failure that the engine makes of an attempt past it, as the published language of runs writes it once ([`Timeout::failure`], [`runs::LimitFailure`]): `SCHEDULE_TO_START` as `attempt.no_worker`, `START_TO_CLOSE` as `attempt.timed_out`, and `HEARTBEAT` as `attempt.lost`. What cannot be read as a value or as a failure is [`Unread`], with its case, and the attempt is then failed as the engine fails it ([`taken`]): a result as `result.violated` and a failure as `failure.violated`, with the violation that says what was not read.
 //!
 //! **A value** crosses Temporal as one JSON text encoded as [`JSON_PLAIN`] ([`Encoded`]): written in its canonical form ([`encoded()`]), and read from any JSON ([`value_of`]).
 
@@ -25,6 +25,7 @@ mod runner;
 mod server;
 mod untaken;
 mod values;
+mod violated;
 mod worker;
 
 use std::time::Duration;
@@ -36,6 +37,7 @@ pub use program::PROGRAM;
 pub use runner::TemporalRunner;
 pub use server::{RECORD_WRITE, START_READ};
 pub use values::{Encoded, JSON_PLAIN, Unread, encoded, one_value, value_of};
+pub use violated::taken;
 pub use worker::{ServerWorker, Stopped, WorkerRefused};
 
 /// The longest wait before Temporal tries an activity of the server's own again, the wait doubling from a second at each try: a reading of a start, with its revision's graph, or a write of the record that the store, or what keeps the deployments, did not serve.

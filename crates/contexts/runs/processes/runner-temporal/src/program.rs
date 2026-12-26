@@ -26,7 +26,7 @@ use crate::ended::outcome_of;
 use crate::open::Open;
 use crate::server::{RECORD_WRITE, START_READ, written};
 use crate::untaken::Untaken;
-use crate::{Activity, ActivityId, Issued, Queues, issued, settled};
+use crate::{Activity, ActivityId, Issued, Queues, issued, taken};
 
 /// The type of the program that carries a run: `kinegraph.run`.
 pub const PROGRAM: &str = "kinegraph.run";
@@ -333,10 +333,7 @@ impl Carried {
             let Some(outcome) = outcome_of(ended.await) else {
                 return Arrived::Untaken(Untaken::EndUnread);
             };
-            let Ok(settlement) = settled(&outcome) else {
-                return Arrived::Untaken(Untaken::OutcomeUnread);
-            };
-            let settlement = match settlement {
+            let settlement = match taken(&outcome) {
                 runs::Settled::Given(given) => machine::settled(&graph, &attempt, given),
                 made @ runs::Settled::Made(_) => made,
             };
