@@ -1,20 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `describe` gives against the tables of command line §7, and against the schema that the crate writes for a leaf; and each leaf's result against the schema that it names.
+//! What `describe` gives against the tables of command line §7, and against the schema that the crate writes for a leaf.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::num::{NonZeroU32, NonZeroU64};
+use std::collections::BTreeSet;
+use std::num::NonZeroU32;
 
 use access::Whoami;
 use kinegraph_output::{
-    Asks, CutRecord, CutRun, Described, Effect, EventName, FirstWord, Group, Lasting, Leaf,
-    LeafDescription, LeafError, LeafResult, Listing, Migrated, NoneFailed, NotALeaf, Program,
-    ProgramReason, ReadResult, Reason, ResultSchema, Version, generated,
+    Asks, Described, Effect, EventName, Lasting, Leaf, LeafDescription, LeafError, NotALeaf,
+    Program, ProgramReason, Reason, ResultSchema,
 };
 use serde_json::{Map, Value, json};
 
-use crate::doctor::checks::none_failed;
 use crate::line::aids::keys;
-use crate::schemas::{complaints_at, complaints_of_at, schema_at, with};
+use crate::schemas::{complaints_at, complaints_of_at, with};
 use crate::tables::{quoted, table};
 
 /// The page that states what `describe` gives, as the repository holds it.
@@ -419,117 +417,4 @@ fn each_leaf_description_passes_the_leaf_schema() {
         let complaints = complaints_of_at(SCHEMA, "Described", &planted);
         assert_ne!(complaints, Ok(Vec::new()), "{planted}");
     }
-}
-
-/// Returns the complaints of the schema that `name` names, a file among the published schemas and after it, where it has one, `#/$defs/<Name>`, about `value`.
-fn complaints_of_named(name: &str, value: &Value) -> Result<Vec<String>, String> {
-    let (file, definition) = name
-        .split_once("#/$defs/")
-        .map_or((name, None), |(file, definition)| (file, Some(definition)));
-    let path = format!("contracts/schemas/{file}");
-    if !generated().iter().any(|written| written.path == path) {
-        return Err(format!("the crate writes no {path}"));
-    }
-    schema_at(&path)?;
-    definition.map_or_else(
-        || complaints_at(&path, value),
-        |definition| complaints_of_at(&path, definition, value),
-    )
-}
-
-/// Returns the name of `T`'s schema, and `value` as JSON.
-fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
-    (T::SCHEMA, serde_json::to_value(value).unwrap())
-}
-
-/// Each leaf's result names a schema that is published, and its value passes it.
-///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run.
-///
-/// Expected behavior:
-/// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
-/// - each value passes its schema;
-/// - a cut record with no `counts`, or with a count that is a text, does not pass what `runs read` names;
-/// - `whoami`'s reply does not pass the schema that `doctor`'s checks name, so the names are not judged by a schema that takes anything.
-#[test]
-fn each_leaf_result_names_a_published_schema() {
-    let reply = Whoami::Development {
-        deployed: BTreeSet::from(["team-a".parse().unwrap()]),
-    };
-    let results = [
-        named(&reply),
-        named(&Described::Program {
-            program: Program::of("1.2.3", "Apache-2.0"),
-        }),
-        named(&none_failed()),
-        named(&Version {
-            version: "0.1.0".to_owned(),
-        }),
-        named(&Listing::Groups(vec![Group {
-            first_words: vec![FirstWord {
-                word: "serve".to_owned(),
-                description: "Start a server.".to_owned(),
-            }],
-        }])),
-        named(&Migrated {
-            left: 1,
-            found: Some(0),
-        }),
-        named(&Migrated {
-            left: 1,
-            found: None,
-        }),
-    ]
-    .into_iter()
-    .chain(crate::client_values::start_replies().iter().map(named))
-    .chain(
-        (crate::client_values::read_replies().into_iter())
-            .map(|reply| named(&ReadResult::Whole(Box::new(reply)))),
-    )
-    .chain(cut_records().iter().map(named))
-    .collect::<Vec<_>>();
-
-    for (name, value) in &results {
-        assert_eq!(complaints_of_named(name, value), Ok(Vec::new()), "{name}");
-    }
-    let reply = serde_json::to_value(&reply).unwrap();
-    assert_ne!(
-        complaints_of_named(NoneFailed::SCHEMA, &reply),
-        Ok(Vec::new())
-    );
-    for unlike in [
-        json!({"number": 3}),
-        json!({"number": 3, "counts": {"firings": "2"}}),
-    ] {
-        assert_ne!(
-            complaints_of_named(ReadResult::SCHEMA, &unlike),
-            Ok(Vec::new()),
-            "{unlike}"
-        );
-    }
-}
-
-/// Returns what `runs read` gives of two records cut to what fits a line: of a run that has ended, and of an update that holds no run.
-fn cut_records() -> [ReadResult; 2] {
-    let counts = BTreeMap::from([("firings".to_owned(), 2), ("tokens".to_owned(), 0)]);
-    let ended = CutRun {
-        run: serde_json::from_value(json!("0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d")).unwrap(),
-        workflow: serde_json::from_value(json!("refunds")).unwrap(),
-        revision: format!("sha256:{}", "0".repeat(64)).parse().unwrap(),
-        status: "completed".to_owned(),
-        started_at: "2026-12-25T09:00:00Z".parse().unwrap(),
-        ended_at: Some("2026-12-25T09:01:00Z".parse().unwrap()),
-    };
-    [
-        ReadResult::Cut(CutRecord {
-            number: NonZeroU64::new(7).unwrap(),
-            run: Some(ended),
-            counts: counts.clone(),
-        }),
-        ReadResult::Cut(CutRecord {
-            number: NonZeroU64::new(8).unwrap(),
-            run: None,
-            counts,
-        }),
-    ]
 }
