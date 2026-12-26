@@ -2,12 +2,15 @@
 //! What the runner issues for each command of a step (Temporal runner §4, §5): an activity for a `run`, with its id, type, queue, limits and argument; a timer for a `set_timer`; and the program's end for a `finish`.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 use std::time::Duration;
 
 use access::Space;
 use graphs::KindName;
 use kinegraph_runner_temporal::{Activity, ActivityId, Issued, Queues, issued};
-use runs::{AttemptKey, Command, Ended, FinishKey, Job, JobKey, LOST_AFTER, TimerKey, Work};
+use runs::{
+    Attempt, AttemptKey, Command, Ended, FinishKey, Job, JobKey, LOST_AFTER, TimerKey, Work,
+};
 use serde_json::Value;
 
 use crate::{attempt_of, instant, run, shop};
@@ -136,20 +139,24 @@ fn a_job_goes_to_the_queue_of_its_kind_s_namespace() {
 
 /// An activity's one argument is the job that a worker is handed, in its members' order, without `deadline`.
 ///
-/// Scenario: the argument is made of the activity of an attempt at the refund, which reads the secret `shop_key`, under a trace.
+/// Scenario: the argument is made of the activity of the second attempt at the refund, `refund/main/2`, which reads the secret `shop_key`, under a trace.
 ///
 /// Expected behavior:
-/// - it is the job that a worker would be handed for the attempt, with its `deadline` taken out;
+/// - it is the job that a worker would be handed for the attempt, numbered 2, with its `deadline` taken out;
 /// - its members are `key`, `attempt`, `kind`, `version`, `run`, `node`, `tag`, `space`, `given`, `secrets` and `trace`, in that order, with no `connection`.
 #[test]
 fn the_argument_is_the_job_without_its_deadline() {
-    let attempt = attempt_of("shop.refund");
+    let attempt = Attempt {
+        key: AttemptKey("refund/main/2".to_owned()),
+        attempt: NonZeroU32::new(2).unwrap(),
+        ..attempt_of("shop.refund")
+    };
     let Issued::Activity(activity) = issued_of(&Command::Run(attempt.clone())) else {
         panic!("a `run` is issued as an activity");
     };
     let job = Job {
         key: JobKey("refund/main".to_owned()),
-        attempt: attempt.attempt,
+        attempt: NonZeroU32::new(2).unwrap(),
         space: shop(),
         work: Work::Effect {
             kind: attempt.kind,
