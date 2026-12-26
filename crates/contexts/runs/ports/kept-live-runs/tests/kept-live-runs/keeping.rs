@@ -13,9 +13,9 @@ use std::sync::Mutex;
 use access::Space;
 use at_once::at_once;
 use graphs::{Digest, WorkflowName};
-use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept};
+use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NextWrite, NotKept};
 use kinegraph_kept_live_runs::{
-    FirstLimit, HandOut, NextWrite, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
+    FirstLimit, HandOut, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
 };
 use runs::record::RecordWrite;
 use runs::{Attempt, AttemptKey, Instant, Occurrence, RunId, Settled, StartKey, Started, TimerKey};

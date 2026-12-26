@@ -12,9 +12,11 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `output` states the line, a leaf's description and the program's own reasons,
-# and `serde_json` the arguments that the reader gives a leaf.
+# `output` states the line, a leaf's description and the program's own reasons;
+# `serde_json` the arguments that the reader gives a leaf, and `number` writes a
+# word's index as a published count is written.
 [dependencies]
+number.workspace = true
 output.workspace = true
 serde_json.workspace = true
 

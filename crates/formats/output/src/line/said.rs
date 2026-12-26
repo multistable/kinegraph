@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::line::result::LeafResult;
 use crate::line::text::Unwritten;
-use crate::{Answers, Code, ProblemRead, ProgramReason, ProgramRefusal, Reason};
+use crate::{Answers, Code, LeafError, ProblemRead, ProgramRefusal};
 
 /// What a line says happened.
 #[derive(Clone, Debug, PartialEq)]
@@ -95,7 +95,7 @@ impl From<&ProgramRefusal> for Refused {
             args: None,
             error: LineError {
                 code: reason.code(),
-                reason: LineReason::Program(reason),
+                reason: LineReason::Known(LeafError::Program(reason)),
                 answers: Some(reason.answers()),
                 message: reason.message().to_owned(),
                 details: refusal.details(),
@@ -112,7 +112,7 @@ impl From<&ProblemRead> for Refused {
     fn from(problem: &ProblemRead) -> Self {
         let reason = problem.reason().map_or_else(
             || LineReason::Later(problem.reason_name().to_owned()),
-            LineReason::Server,
+            |reason| LineReason::Known(LeafError::Server(reason)),
         );
         Self {
             args: None,
@@ -171,33 +171,27 @@ impl LineError {
     }
 }
 
-/// A refusal's reason: the program's own, a server's that this build knows, or a server's that it does not.
+/// A refusal's reason: one that this build knows, the program's own or the API's, or a server's that it does not.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LineReason {
-    /// One of the program's own (command line §5).
-    Program(ProgramReason),
-    /// One of the API's, which a server's problem named (API §4).
-    Server(Reason),
+    /// One that this build knows: the program's own (command line §5), or one of the API's, which a server's problem named (API §4).
+    Known(LeafError),
     /// A name that is no reason of this build's, as it was written: a server's, which a later build wrote.
     Later(String),
 }
 
 impl LineReason {
-    /// Returns the reason that has the name: the program's, the API's, or one that this build does not know.
+    /// Returns the reason that has the name: one that this build knows, as [`LeafError::named`] finds it, or one that it does not.
     #[must_use]
     pub fn named(name: &str) -> Self {
-        ProgramReason::named(name).map_or_else(
-            || Reason::named(name).map_or_else(|| Self::Later(name.to_owned()), Self::Server),
-            Self::Program,
-        )
+        LeafError::named(name).map_or_else(|| Self::Later(name.to_owned()), Self::Known)
     }
 
     /// Returns the reason's name, as the line's `error` writes it.
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
-            Self::Program(reason) => reason.name(),
-            Self::Server(reason) => reason.name(),
+            Self::Known(reason) => reason.name(),
             Self::Later(name) => name,
         }
     }
@@ -206,8 +200,7 @@ impl LineReason {
     #[must_use]
     pub fn fixed(&self) -> Option<(Code, Answers)> {
         match self {
-            Self::Program(reason) => Some((reason.code(), reason.answers())),
-            Self::Server(reason) => Some((Code::from(reason.class()), reason.answers())),
+            Self::Known(reason) => Some((reason.code(), reason.answers())),
             Self::Later(_) => None,
         }
     }
@@ -216,8 +209,7 @@ impl LineReason {
     #[must_use]
     pub const fn answers(&self) -> Option<Answers> {
         match self {
-            Self::Program(reason) => Some(reason.answers()),
-            Self::Server(reason) => Some(reason.answers()),
+            Self::Known(reason) => Some(reason.answers()),
             Self::Later(_) => None,
         }
     }

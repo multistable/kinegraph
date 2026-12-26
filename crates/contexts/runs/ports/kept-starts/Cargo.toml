@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-kept-starts"
+description = "The port by which the Temporal runner reads back the starts that were written: a start's `started`, its instant and its revision's digest, and the starts that wait for a program; and the suite that each adapter of it and of `kept-runs` passes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `access` gives a space; `graphs` a revision's digest, and the names of the workflow and
+# the trigger of the suite's starts; `kept-runs` why nothing is read, and the port through
+# which the suite keeps its starts and writes their records; `runs` a run's id, its
+# `started`, an instant, and a record's write and part; and `serde_json` the event and the
+# input of the suite's starts.
+[dependencies]
+access.workspace = true
+graphs.workspace = true
+kept-runs.workspace = true
+runs.workspace = true
+serde_json.workspace = true
+
+# `at-once` runs the suite in the port's tests, with no runtime.
+[dev-dependencies]
+at-once.workspace = true

@@ -16,16 +16,16 @@ workspace = true
 # name and the engine's error types; `runs` a run's id, an occurrence, an attempt, a
 # settlement with its failure and its error, a timer's key, an instant, the count of
 # jobs that a take asks for, a record's write and a worker. The suite is handed an
-# adapter of `kept-runs` too, since it starts its runs through it; it runs the
-# documents, the settlements and the graphs of the runners' fixture, which `runner`
-# holds, as a normal dependency because the suite is the port's public code; and it
-# makes every write as a runner does, with `check`'s graph and `machine`'s steps and
-# records. It
-# writes the event that starts its own document from `serde_json`'s values. The port's
-# own types use `machine` and `runs` too: a step's write reads `runs`' commands and
-# records, and makes each attempt's keys again by `machine`'s `job_key` and
-# `attempt_key`, and a finish's key by its `finish_key`; a hand-out is made by
-# `machine`'s `record_handed_out`, of a `runs` record, to a `runs` worker.
+# adapter of `kept-runs` too, since it starts its runs through it, and the port's own
+# writes are made from `kept-runs`' `NextWrite`; it runs the documents, the settlements
+# and the graphs of the runners' fixture, which `runner` holds, as a normal dependency
+# because the suite is the port's public code; and it makes every write as a runner
+# does, with `check`'s graph and `machine`'s steps and records. It writes the event that
+# starts its own document from `serde_json`'s values. The port's own types use `machine`
+# and `runs` too: a step's write reads `runs`' commands and records, and makes each
+# attempt's keys again by `machine`'s `job_key` and `attempt_key`, and a finish's key by
+# its `finish_key`; a hand-out is made by `machine`'s `record_handed_out`, of a `runs`
+# record, to a `runs` worker.
 [dependencies]
 access.workspace = true
 check.workspace = true

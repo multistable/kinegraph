@@ -14,6 +14,8 @@ use kinegraph_output::{
 use serde_json::{Value, json};
 
 use crate::doctor::checks::not_ready;
+use crate::line::readers::refusal;
+use crate::schemas::{complaints_at, with};
 use crate::tables::quoted;
 
 /// The page that states the program's reasons, as the repository holds it.
@@ -150,7 +152,7 @@ fn after_a_store(refusal: &ProgramRefusal) -> Option<ProgramRefusal> {
             UnchangedRetry::of(ProgramReason::InvalidArgument).unwrap(),
         ),
         ProgramRefusal::UnchangedRetry(_) => {
-            ProgramRefusal::ReplyUnread(ReplyUnread { status: 200 })
+            ProgramRefusal::ReplyUnread(ReplyUnread { status: Some(200) })
         }
         ProgramRefusal::ReplyUnread(_) => ProgramRefusal::DocumentRefused(DocumentRefused {
             count: 0,
@@ -347,4 +349,30 @@ fn the_words_of_why_that_this_build_writes_are_section_5s() {
     ];
     let whys = unreadable.map(|why| serde_json::to_value(why).unwrap()["why"].clone());
     assert_eq!(whys, FileUnreadable::WHYS.map(Value::from));
+}
+
+/// A `reply_unread` holds its `status` where the reply's status was read, and leaves it out where none was: the line's schema takes both, and refuses a `status` that is no number, `null` among them (command line §5).
+///
+/// Scenario: a `reply_unread` with no status and one with the status 502 are written as the program's line, and validated against `contracts/schemas/line.v1.json`; then the one with no status is given a `status` of `"x"`, and one of `null`.
+///
+/// Expected behavior:
+/// - with no status its details are `{}`, with 502 they are `{"status": 502}`, and both lines pass;
+/// - each planted `status` is refused.
+#[test]
+fn a_reply_unread_holds_its_status_where_one_was_read() {
+    let schema = "contracts/schemas/line.v1.json";
+    let [none, read] = [None, Some(502)]
+        .map(|status| refusal(&ProgramRefusal::ReplyUnread(ReplyUnread { status })));
+
+    assert_eq!(
+        (&none["error"]["details"], &read["error"]["details"]),
+        (&json!({}), &json!({"status": 502}))
+    );
+    for line in [&none, &read] {
+        assert_eq!(complaints_at(schema, line), Ok(Vec::new()), "{line}");
+    }
+    for status in [json!("x"), Value::Null] {
+        let planted = with(&none, "/error/details", "status", Some(status));
+        assert_ne!(complaints_at(schema, &planted), Ok(Vec::new()), "{planted}");
+    }
 }

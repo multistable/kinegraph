@@ -5,9 +5,9 @@
 
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
-use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
+use number::counted;
 use output::{FileRefused, FileUnreadable, NoFile};
 use toml::Value;
 
@@ -105,13 +105,6 @@ fn not_toml(path: String, text: &str, error: &toml::de::Error) -> Unread {
         line: counted(line),
         column: counted(column),
     })
-}
-
-/// Returns a count from 1 as the line writes it, the greatest that it writes where the count is past it.
-fn counted(count: usize) -> NonZeroU32 {
-    (u32::try_from(count).ok())
-        .and_then(NonZeroU32::new)
-        .unwrap_or(NonZeroU32::MAX)
 }
 
 /// Puts the value of each key of `table` that names a setting, its tables' keys before it in `within`, into `written`, walks each table that holds settings, and refuses each other key, named as the file writes it.

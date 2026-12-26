@@ -186,9 +186,9 @@ class Finding(Model):
     """A JSON Pointer (RFC 6901) into the document, the manifest, the lock file or the scenario that the finding is of."""
     file: str | None = None
     """The file's name, as the check was given it."""
-    line: Annotated[int | None, Field(ge=1, le=9007199254740991)] = None
+    line: Annotated[int | None, Field(ge=1, le=4294967295)] = None
     """The line, from 1."""
-    column: Annotated[int | None, Field(ge=1, le=9007199254740991)] = None
+    column: Annotated[int | None, Field(ge=1, le=4294967295)] = None
     """The column, from 1, in code points."""
     rule: Annotated[str, Field(pattern="^[a-z]+(_[a-z]+)*$")]
     """The name of what the check found, one of a list that is generated for every client, `contracts/rules.json`, each rule with what it means, how it is mended and an example. A later release may add rules, and a reader takes a finding whose rule it does not know by its `at` and its `message`."""

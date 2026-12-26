@@ -15,7 +15,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{Error, duration_of};
 
-pub use made::{Made, NotMade};
+pub use made::{LOST_AFTER, LimitFailure, Made, NotMade};
 
 /// An error, with whether another attempt could help.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]

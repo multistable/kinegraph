@@ -21,8 +21,9 @@ workspace = true
 # hashes it into its digest. `jsonata` parses an expression and a predicate's path, and
 # `predicate` builds a predicate and a pattern, each within its bounds, which a graph gives.
 # `number` makes a number that the text writes a JSON number, reads each whole number of a
-# file as the whole number that it is, and gives the most of a published number not held in
-# 32 bits, past which a retry's `first_seconds` and `factor` are refused.
+# file as the whole number that it is, writes a finding's line and column as counts from 1
+# in 32 bits, and gives the most of a published number not held in 32 bits, past which a
+# retry's `first_seconds` and `factor` are refused.
 # `validator` reads each schema of an effect's manifest and of a document once, holds each
 # literal of a node's configuration and each example to them, and its validators are handed
 # out with a graph. `access` reads a secret's name, as its published language writes one,

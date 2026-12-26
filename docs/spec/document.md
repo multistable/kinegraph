@@ -180,7 +180,7 @@ Inside a map's region, the item is what the map emitted on its port. What a coll
 
 ## 5. Triggers and the input
 
-A run starts when an *event* is delivered to one of its workflow's triggers, and it starts from that trigger alone. The workflow's other triggers settle as skipped as the run starts, so the edges that leave them are not taken (foundations §2.2). A document has at least one trigger. What delivers an event is the trigger's kind to say: a start by the workflow's name, a call from another workflow, a request at a door. Where more than one trigger of a workflow takes a start by name, the start says which it means, by the trigger's id.
+A run starts when an *event* is delivered to one of its workflow's triggers, and it starts from that trigger alone. The workflow's other triggers settle as skipped as the run starts, so the edges that leave them are not taken (foundations §2.2). A document has at least one trigger. What delivers an event is the trigger's kind to say: a start by the workflow's name, a call from another workflow, a request at the door. Where more than one trigger of a workflow takes a start by name, the start says which it means, by the trigger's id.
 
 Every trigger's kind takes two fields under `with`, but for the trigger that takes a call, whose event is the run's input as it stands ([kinds](kinds.md) §7):
 

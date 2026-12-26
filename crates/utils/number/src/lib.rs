@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and no other arithmetic: written as a whole number where it has no fraction and its magnitude is at most 2^53, [`EXACT_UP_TO`], so that `100` is written `100` and never `100.0`, and `-0` is `0`; else the double itself, where it is finite. Either is one value with the double, as the canonical form writes it.
+//! What a double is as a JSON number, and what whole number a JSON number is, by types §2.6, and what a count from 1 is as a published number held in 32 bits, and no other arithmetic: written as a whole number where it has no fraction and its magnitude is at most 2^53, [`EXACT_UP_TO`], so that `100` is written `100` and never `100.0`, and `-0` is `0`; else the double itself, where it is finite. Either is one value with the double, as the canonical form writes it.
 //!
 //! A double that is not finite is no JSON number, and [`json`] gives none: what that means is its reader's to say, as an expression's failure or a number that no double holds. The crate knows one failure of a reader alone: `read_whole` refuses a number past [`MOST_AGREED`], and else only what the type that it reads refuses once a number of no fraction is written whole, though not always in that type's words.
 //!
@@ -12,6 +12,8 @@
 //! assert_eq!(exact_whole(-0.0), Some(0));
 //! assert_eq!(json(f64::NAN), None);
 //! ```
+
+use std::num::NonZeroU32;
 
 use serde::de::{DeserializeOwned, Error as _, Unexpected};
 use serde::{Deserialize, Deserializer};
@@ -165,6 +167,23 @@ pub fn read_whole<'de, D: Deserializer<'de>, T: DeserializeOwned>(
         (None, _) => value,
     };
     T::deserialize(value).map_err(D::Error::custom)
+}
+
+/// Returns `count`, a count from 1, as a published number held in 32 bits writes it (types
+/// §2.6): the count itself, or the most that is written, 4,294,967,295, where the count is past
+/// it or is 0, which no count from 1 is.
+///
+/// ```
+/// use kinegraph_number::counted;
+///
+/// assert_eq!(counted(3).get(), 3);
+/// assert_eq!(counted(usize::MAX).get(), u32::MAX);
+/// assert_eq!(counted(0).get(), u32::MAX);
+/// ```
+#[must_use]
+pub fn counted(count: usize) -> NonZeroU32 {
+    let count = u32::try_from(count).ok().and_then(NonZeroU32::new);
+    count.unwrap_or(NonZeroU32::MAX)
 }
 
 /// The error of a number past [`MOST_AGREED`], as `unexpected`, an "invalid value" that says the

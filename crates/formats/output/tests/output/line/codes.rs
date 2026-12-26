@@ -3,6 +3,7 @@
 
 use kinegraph_output::{Class, Code};
 
+use crate::schemas::schema_at;
 use crate::tables::{quoted, table};
 
 /// The page that states the exit classes, as the repository holds it.
@@ -100,4 +101,31 @@ fn a_class_is_the_code_of_its_own_name() {
         .filter(|code| !from_classes.contains(code))
         .collect();
     assert_eq!(unmade, [Code::Usage]);
+}
+
+/// A leaf's error states its `exit` from the least to the most exit class of the command line's table, so that it takes each code's class and no other.
+///
+/// Scenario: the definition `LeafError` of `contracts/schemas/leaf.v1.json` is read, and its `exit` compared with the exit classes of the table of `docs/spec/cli.md` §4.
+///
+/// Expected behavior:
+/// - its `minimum` is the least class of the table's codes, `1`;
+/// - its `maximum` is the most, `7`.
+#[test]
+fn a_leaf_errors_exit_is_from_the_least_to_the_most_class_of_section_4() {
+    let classes: Vec<u8> = (tabled(CLI).unwrap().into_iter())
+        .map(|(class, _)| class)
+        .collect();
+    let schema = schema_at("contracts/schemas/leaf.v1.json").unwrap();
+    let exit = &schema["$defs"]["LeafError"]["properties"]["exit"];
+    let stated = (exit["minimum"].as_u64(), exit["maximum"].as_u64());
+
+    let bounds = (classes.iter().min(), classes.iter().max());
+    assert_eq!(
+        stated,
+        (
+            bounds.0.copied().map(u64::from),
+            bounds.1.copied().map(u64::from)
+        )
+    );
+    assert_eq!(stated, (Some(1), Some(7)));
 }

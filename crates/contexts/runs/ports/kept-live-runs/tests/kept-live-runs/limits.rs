@@ -7,9 +7,9 @@ use std::time::Duration;
 use access::Space;
 use graphs::ErrorType;
 use kinegraph_kept_live_runs::walking::{Kit, Walk};
-use kinegraph_kept_live_runs::{FirstLimit, LOST_AFTER, Limit, deadline};
+use kinegraph_kept_live_runs::{FirstLimit, Limit, deadline};
 use runs::record::Worker;
-use runs::{Attempt, Error, Failure, Instant};
+use runs::{Attempt, Instant, LimitFailure};
 
 /// Returns the instant at which the tests hand an attempt out.
 fn handed_out_at() -> Instant {
@@ -172,7 +172,6 @@ fn a_beat_before_the_latest_leaves_the_90_seconds_and_a_wait_as_they_are() {
         ],
         [first(Limit::Lost, later(150)), waits]
     );
-    assert_eq!(LOST_AFTER, Duration::from_secs(90));
 }
 
 /// Beats at one set of instants keep one first limit, whatever the order in which they are kept.
@@ -207,40 +206,26 @@ fn beats_kept_in_either_order_keep_one_limit() {
     );
 }
 
-/// Each limit names the engine's error type of errors §3.1 with which an attempt past it is settled, and gives the failure that the engine makes of it, of that type, with no value in its message, no details, and another attempt allowed.
+/// Each limit gives the failure that the engine makes of an attempt past it, of the error type of errors §3.1 that it names, as the published language of runs writes that failure.
 ///
 /// Scenario: the wait, the 90 seconds and the deadline, each as an error type and as the failure that the engine makes of an attempt past it.
 ///
 /// Expected behavior:
 /// - they are `attempt.no_worker`, `attempt.lost` and `attempt.timed_out`;
-/// - each gives a failure: of its type, with its message, the 90 seconds' written from [`LOST_AFTER`], no details, `retryable` true and no wait.
+/// - each gives the failure past a limit of its type, as `LimitFailure` makes it.
 #[test]
 fn each_limit_gives_the_engine_s_failure_of_its_error_type() {
-    let limits = [Limit::Wait, Limit::Lost, Limit::Deadline];
-    let types = limits.map(|limit| limit.error_type().error_type());
-    let made = limits.map(|limit| limit.made().map(|made| made.failure().clone()));
-    let messages = [
-        "No worker was handed the attempt in its `timeout_seconds`.",
-        "No beat came for 90 seconds.",
-        "The attempt had not ended by its deadline.",
+    let rows = [
+        (Limit::Wait, LimitFailure::NoWorker, "attempt.no_worker"),
+        (Limit::Lost, LimitFailure::Lost, "attempt.lost"),
+        (Limit::Deadline, LimitFailure::TimedOut, "attempt.timed_out"),
     ];
-    let expected = (types.clone().into_iter().zip(messages)).map(|(error_type, message)| {
-        Some(Failure {
-            error: Error {
-                error_type,
-                message: message.to_owned(),
-                details: None,
-            },
-            retryable: true,
-            retry_after_seconds: None,
-        })
-    });
-    assert_eq!(
-        types,
-        ["attempt.no_worker", "attempt.lost", "attempt.timed_out"]
-            .map(|written| ErrorType(written.to_owned()))
-    );
-    assert_eq!(made.to_vec(), expected.collect::<Vec<_>>());
+    for (limit, failure, error_type) in rows {
+        assert_eq!(limit.failure(), failure, "{error_type}");
+        let named = ErrorType(error_type.to_owned());
+        assert_eq!(limit.error_type().error_type(), named);
+        assert_eq!(limit.made(), failure.made(), "{error_type}");
+    }
 }
 
 /// A limit past the last instant that an instant holds is that last instant.

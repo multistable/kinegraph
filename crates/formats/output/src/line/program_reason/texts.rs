@@ -119,7 +119,7 @@ impl ProgramReason {
                 "Change the invocation as the repeated refusal's `fix` says before giving it again."
             }
             Self::ReplyUnread => {
-                "Have whoever runs the server check that it is a kinegraph server whose replies this build reads: `status` is the reply's."
+                "Have whoever runs the server check that it is a kinegraph server whose replies this build reads: `status`, where it is given, is the reply's."
             }
             Self::DocumentRefused => {
                 "Mend each finding where its `at` points, as the fix of its rule says, and check the document again."

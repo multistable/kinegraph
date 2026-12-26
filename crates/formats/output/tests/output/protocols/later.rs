@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::schemas::{CALLS, is_later_case, is_later_word, schema_at, with};
+use crate::schemas::{CALLS, complaints, is_later_case, is_later_word, schema_at, with};
 
 /// The files of a reply, a line or an event but those of [`CALLS`], none of which holds what a client sends (API §1).
 const REPLIES: [(&str, &[&str]); 10] = [
@@ -299,5 +299,56 @@ fn each_reply_reads_a_later_word_and_a_later_case_and_nothing_else() {
     }
     for x in taken {
         assert_eq!(planted(x.clone()), Vec::<String>::new(), "{x}");
+    }
+}
+
+/// Returns each schema in `schema` that reads an edition: an `anyOf` whose first case refers to `Edition`, beside the later word.
+fn editions(schema: &Value) -> Vec<Value> {
+    match schema {
+        Value::Object(object) => {
+            let first =
+                (object.get("anyOf").and_then(Value::as_array)).and_then(|cases| cases.first());
+            let reads =
+                first.and_then(|first| first.get("$ref")) == Some(&json!("#/$defs/Edition"));
+            let within = object.values().flat_map(editions);
+            if reads {
+                return std::iter::once(schema.clone()).chain(within).collect();
+            }
+            within.collect()
+        }
+        Value::Array(items) => items.iter().flat_map(editions).collect(),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => Vec::new(),
+    }
+}
+
+/// An edition that a later build adds is a whole number from 1, as versions §2 counts editions: each file that reads an edition takes 2, which this build does not carry, and refuses 0.
+///
+/// Scenario: the line, a read, a record's parts and what a rehearsal gives are each walked for where they read an edition, and each such schema, with its file's definitions, is given 0, 1 and 2.
+///
+/// Expected behavior:
+/// - each file reads an edition;
+/// - 1 and 2 pass, and 0 is refused.
+#[test]
+fn a_later_edition_is_a_number_from_1() {
+    for path in [
+        "contracts/schemas/line.v1.json",
+        "contracts/schemas/read.v1.json",
+        "contracts/schemas/record.v1.json",
+        "contracts/schemas/rehearsal.v1.json",
+    ] {
+        let schema = schema_at(path).unwrap();
+        let read = editions(&schema);
+        assert!(!read.is_empty(), "{path}");
+        for mut edition in read {
+            edition["$defs"] = schema["$defs"].clone();
+            for number in [1, 2] {
+                assert_eq!(
+                    complaints(&edition, &json!(number)),
+                    Ok(Vec::new()),
+                    "{path}"
+                );
+            }
+            assert_ne!(complaints(&edition, &json!(0)), Ok(Vec::new()), "{path}");
+        }
     }
 }

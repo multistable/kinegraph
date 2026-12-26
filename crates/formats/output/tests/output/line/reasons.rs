@@ -93,7 +93,10 @@ fn a_planted_table_of_the_programs_reasons_differs() {
             "| `no_file` | `not_found` |",
             "| `no_file` | `invalid_input` |",
         ),
-        ("| `status` |", "| `status` and `body` |"),
+        (
+            "| `status`, where the reply's status was read |",
+            "| `status` and `body`, where the reply's status was read |",
+        ),
         (
             "| `store_refused` | `refused` | `caller` |",
             "| `store_refused` | `refused` | `server` |",
