@@ -98,13 +98,16 @@ _ADDRESS = (
 _SPACE = "a space's name, of text that UTF-8 writes"
 
 SERVER_UNREACHABLE = "No reply came from the server."
-"""The title of `server_unreachable`, the program's own reason (command line §5)."""
+"""The title that this library gives `server_unreachable`, one of the program's own reasons
+(command line §5), in its own words."""
 
 SERVER_UNVERIFIED = "The server's certificate is not verified by this machine's certificates."
-"""The title of `server_unverified`, the program's own reason (command line §5)."""
+"""The title that this library gives `server_unverified`, one of the program's own reasons
+(command line §5), in its own words."""
 
 REPLY_UNREAD = "The server's reply is neither what the call answers nor a problem."
-"""The title of `reply_unread`, the program's own reason (command line §5)."""
+"""The title that this library gives `reply_unread`, one of the program's own reasons
+(command line §5), in its own words."""
 
 Made = Literal["worker", "client"]
 """What is told its server: a worker, or a client of the runs."""
