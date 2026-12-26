@@ -3,7 +3,6 @@
 //!
 //! An option's JSON text is judged with the leaf's words, as `invalid_argument` where it writes no object. A file is read as the leaf runs, once what it is told is judged: `no_file` where it is not there, `read_refused` where the system refuses it, `file_unreadable` where it is a folder or not UTF-8, and `invalid_argument` of the option where it holds no JSON object, or more than 2,097,152 bytes, the bound of a call's body (API §1), of which no more than one past the bound is read. A file and standard input are each read on a thread of their own, so that the leaf's time ends a read that does not end (command line §7). A path is resolved from the folder that the program was started in, which is asked for only for a relative one, and a refusal holds it as the system resolves it, cut as a text that the caller gave is (command line §10 item 3).
 
-use std::ffi::OsString;
 use std::io::{ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 
@@ -103,7 +102,7 @@ impl Object {
     }
 }
 
-/// Writes `result`, a leaf's whole result, as one JSON value to the file that `named` names, written first beside it, in its folder, and then renamed over it, so that a write that stops leaves an earlier file as it was; and returns what the line's `result` holds in its place: the file as the system resolves it, whole, how many bytes it holds, and their digest (command line §10 item 5).
+/// Writes `result`, a leaf's whole result, as one JSON value to the file that `named` names, and returns what the line's `result` holds in its place: the file as the system resolves it, whole, how many bytes it holds, and their digest (command line §10 item 5). A write that stops leaves the file cut short, and the line says so where the system does.
 ///
 /// # Errors
 ///
@@ -129,18 +128,7 @@ pub fn written_out(
         folder.join(named)
     };
     let bytes = result.to_string().into_bytes();
-    let Some(name) = path.file_name() else {
-        return Err(refused(&path, "the path names no file".to_owned()));
-    };
-    let mut beside = OsString::from(".");
-    beside.push(name);
-    beside.push(format!(".{}.part", std::process::id()));
-    let beside = path.with_file_name(beside);
-    let written = std::fs::write(&beside, &bytes).and_then(|()| std::fs::rename(&beside, &path));
-    if let Err(error) = written {
-        let _left = std::fs::remove_file(&beside);
-        return Err(refused(&path, error.to_string()));
-    }
+    std::fs::write(&path, &bytes).map_err(|error| refused(&path, error.to_string()))?;
     let digest = graphs::digits_of(Sha256::digest(&bytes).into());
     Ok(Out {
         out: path.to_string_lossy().into_owned(),

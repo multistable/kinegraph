@@ -250,19 +250,17 @@ fn out_writes_the_whole_result_and_names_its_file() {
     );
 }
 
-/// `--out` writes its file beside the one that it names and renames it over it, so that an earlier file is replaced whole, and nothing is left beside it.
+/// `--out` replaces an earlier file whole, and a path that names a folder is refused.
 ///
-/// Scenario: a folder holds `record.json`, longer than the result, and `kept.json`, another name of the same file; a result is written to `record.json`; then a result is written to `inside`, a folder.
+/// Scenario: a folder holds `record.json`, longer than the result; a result is written to it; then a result is written to `inside`, a folder.
 ///
 /// Expected behavior:
-/// - `record.json` holds the result alone, and `kept.json` the earlier text still, since the file was renamed over the name and not written in place;
-/// - the folder holds nothing else but `inside`;
+/// - `record.json` holds the result alone, and the folder holds nothing else but `inside`;
 /// - the second is `write_refused`, and leaves the folder as it was.
 #[test]
-fn out_replaces_an_earlier_file_whole_and_leaves_nothing_beside_it() {
-    let folder = folder("out_replaces_an_earlier_file_whole_and_leaves_nothing_beside_it");
+fn out_replaces_an_earlier_file_whole() {
+    let folder = folder("out_replaces_an_earlier_file_whole");
     std::fs::write(folder.join("record.json"), "x".repeat(100)).unwrap();
-    std::fs::hard_link(folder.join("record.json"), folder.join("kept.json")).unwrap();
     std::fs::create_dir(folder.join("inside")).unwrap();
     let started = || Some(folder.clone());
     let listed = || {
@@ -281,14 +279,10 @@ fn out_replaces_an_earlier_file_whole_and_leaves_nothing_beside_it() {
         std::fs::read(folder.join("record.json")).unwrap(),
         br#"{"number":1}"#
     );
-    assert_eq!(
-        std::fs::read(folder.join("kept.json")).unwrap(),
-        "x".repeat(100).into_bytes()
-    );
-    assert_eq!(after_written, ["inside", "kept.json", "record.json"]);
+    assert_eq!(after_written, ["inside", "record.json"]);
     assert!(
         matches!(refused, Err(ProgramRefusal::WriteRefused(_))),
         "{refused:?}"
     );
-    assert_eq!(listed(), ["inside", "kept.json", "record.json"]);
+    assert_eq!(listed(), ["inside", "record.json"]);
 }
