@@ -15,7 +15,7 @@
 //! - a reply is waited for 60 seconds beyond the time for which the call asks the server to hold it (command line §6);
 //! - the client installs nothing for the whole process: no crypto provider, no runtime and no hook.
 //!
-//! The client and the Python package's are twins, whose tests bear the same names, and they differ in thirteen ways, each for its reason:
+//! The client and the Python package's are twins, whose tests bear the same names, and they differ in twelve ways, each for its reason:
 //! - hyper refuses a reply's head whole, so a reply whose length is no number, or which has more than 100 headers, is `reply_unread` with no status, where Python's gives the status that it read;
 //! - hyper refuses a head once it has read 64 KiB of it without its end, so a head of a little more that comes in one piece may be read, where Python's reader refuses a line past 64 KiB exactly;
 //! - why a connection failed is said in io's, rustls's and hyper's words;
@@ -27,7 +27,6 @@
 //! - Python's `call` takes the bytes that `written` wrote, once for every try of a call, so that a call asked again sends the bytes of its first (API §8), where [`Server::call`] takes the value and writes it at each try, as `serde_json` writes one value alike each time;
 //! - the waits before a refused call is asked again stand in Python's `kinegraph.server`, which its worker and its client share, beside `ASKING_SECONDS`, the asking seconds that its client alone counts; here they stand in the worker's loop, as the library has no client: so Python's `test_a_refused_call_waits_its_retry_after_or_from_a_second_doubling_to_thirty` has no twin, and `a_worker_beats_within_its_page_and_waits_as_its_module_says` reads the waits here, where its Python twin reads the beat's bound alone;
 //! - a host's name that the IDNA codec cannot write, as one with an empty label or a label past 63 characters, is refused by Python's as it connects, as `server_unreachable`, before any lookup, where here the name goes as it is to the system's resolver, whose answer is the system's and may ask the network: so `test_a_host_that_its_codec_cannot_write_is_no_reply` has no twin;
-//! - a call is given up by its caller dropping it, as a Rust future is, which runs no line of the call: so the exchange ends its connection in what it drops, which `a_call_that_its_caller_gives_up_closes_its_connection` holds, where Python's is given up by a cancellation raised inside the call, which ends its connection in the `finally` that every end of the call runs: so that test has no twin;
 //! - `serde_json` reads a reply and a problem that nest as deep as what is read may (`output::ReplyRead`, bounds §1), where Python's reader, pydantic's, refuses one that nests past 200, as `reply_unread`, or as `server_unreachable` beside a status that something in front of a server answers: that bound is pydantic's own, and no call that the package makes can move it. No reply of a server of this build nests past 132, a `take` whose job's configuration stands four levels down.
 
 mod refusal;
