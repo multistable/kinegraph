@@ -172,7 +172,7 @@ fn a_file_s_version_is_read_with_its_busy_time_alone() {
     assert_eq!(refused, Err(Fault::Refused));
 }
 
-/// `version_in` gives its connection the busy time as `open` gives it: one past 2^31 − 1 ms is taken as 2^31 − 1 of them, and the version is read.
+/// `version_in` takes a busy time past 2^31 − 1 ms with no panic, and the version is read.
 ///
 /// Scenario: a file in the rollback journal at version 5 has its version read with the longest busy time that a `Duration` holds.
 ///
