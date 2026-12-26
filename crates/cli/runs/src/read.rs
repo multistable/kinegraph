@@ -13,9 +13,8 @@ use access::Permission;
 use cli_client::{Met, Options, reply_unread, timed_out, within, written_out};
 use cli_runtime::{Place, shell_word};
 use output::{
-    Asks, Context, CutRecord, CutRun, Effect, InvalidArgument, Lasting, Leaf as Fields,
-    LeafDescription, Line, NextAction, PROGRAM, ProgramReason, ProgramRefusal, ReadResult,
-    ResultSchema,
+    Asks, Context, CutRecord, CutRun, Effect, Lasting, Leaf as Fields, LeafDescription, Line,
+    NextAction, PROGRAM, ProgramReason, ProgramRefusal, ReadResult, ResultSchema,
 };
 use runs::{MOST_AGREED, WaitSeconds};
 use serde_json::{Map, Value, json};
@@ -76,6 +75,21 @@ pub(crate) fn described() -> Fields {
     }
 }
 
+/// Returns the value of the leaf's argument of `member` that `value` gives, as the reader judges it: `--after` a whole number of the record and `--wait-seconds` one of seconds within the bound of a held read, each as the number, and any other as it is written.
+///
+/// # Errors
+///
+/// What `--after` or `--wait-seconds` is to be, where `value` writes no such number.
+pub(crate) fn judged(member: &str, value: &str) -> Result<Value, String> {
+    let most = u64::from(WaitSeconds::MOST.seconds());
+    let number = match member {
+        "after" => whole(value, 1..=MOST_AGREED).ok_or(AFTER),
+        "wait_seconds" => whole(value, 0..=most).ok_or(WAIT),
+        _ => return Ok(Value::String(value.to_owned())),
+    };
+    number.map(Value::from).map_err(str::to_owned)
+}
+
 /// What the leaf's words ask: where it asks, the call's body, the file to write the record to, and how long the read is held.
 struct Asked {
     /// The server and the space that the words give.
@@ -88,11 +102,11 @@ struct Asked {
     wait: u32,
 }
 
-/// Returns what the leaf's words ask, judged in their order.
+/// Returns what the leaf's words ask, their values judged as the reader read them.
 ///
 /// # Errors
 ///
-/// `invalid_argument` of the first option whose value is not understood.
+/// `invalid_argument` of `--server` where it writes no address, which the reader judged before.
 fn asked(args: &Map<String, Value>) -> Result<Asked, ProgramRefusal> {
     let mut asked = Asked {
         options: Options::default(),
@@ -105,24 +119,19 @@ fn asked(args: &Map<String, Value>) -> Result<Asked, ProgramRefusal> {
             judged?;
             continue;
         }
-        let number = match member.as_str() {
-            "after" => whole(text(value), 1..=MOST_AGREED, "--after", AFTER)?,
+        match member.as_str() {
+            "out" => asked.out = Some(PathBuf::from(text(value))),
             "wait_seconds" => {
-                let most = u64::from(WaitSeconds::MOST.seconds());
-                let seconds = whole(text(value), 0..=most, "--wait-seconds", WAIT)?;
-                asked.wait = u32::try_from(seconds).unwrap_or(u32::MAX);
-                seconds
-            }
-            "out" => {
-                asked.out = Some(PathBuf::from(text(value)));
-                continue;
+                asked.wait = (value
+                    .as_u64()
+                    .and_then(|seconds| u32::try_from(seconds).ok()))
+                .unwrap_or_default();
+                asked.body.insert(member.clone(), value.clone());
             }
             _ => {
                 asked.body.insert(member.clone(), value.clone());
-                continue;
             }
-        };
-        asked.body.insert(member.clone(), number.into());
+        }
     }
     Ok(asked)
 }
@@ -142,13 +151,6 @@ pub(crate) fn ran(
         Ok(asked) => asked,
         Err(refusal) => return refused(leaf, args, &Place::default(), &Met::Program(refusal)),
     };
-    let mut numbered = args.clone();
-    for member in ["after", "wait_seconds"] {
-        if let Some(number) = body.get(member) {
-            numbered.insert(member.to_owned(), number.clone());
-        }
-    }
-    let args = &numbered;
     let client = match cli_client::Client::told(asking.judged, options, asking.variables) {
         Ok(client) => client,
         Err(untold) => return refused(leaf, args, &untold.place, &Met::Program(untold.refusal)),
@@ -216,26 +218,10 @@ fn held(
     })
 }
 
-/// Returns the whole number that `value` writes in its digits, within `bound`.
-///
-/// # Errors
-///
-/// `invalid_argument` of `option`, which is to be `expected`, where `value` writes none within the bound.
-fn whole(
-    value: &str,
-    bound: RangeInclusive<u64>,
-    option: &str,
-    expected: &str,
-) -> Result<u64, ProgramRefusal> {
+/// Returns the whole number that `value` writes in its digits, within `bound`, or none where it writes none within it.
+fn whole(value: &str, bound: RangeInclusive<u64>) -> Option<u64> {
     let digits = !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit());
-    let read = (value.parse::<u64>().ok()).filter(|number| digits && bound.contains(number));
-    read.ok_or_else(|| {
-        ProgramRefusal::InvalidArgument(InvalidArgument {
-            argument: option.to_owned(),
-            expected: expected.to_owned(),
-            valid: None,
-        })
-    })
+    (value.parse::<u64>().ok()).filter(|number| digits && bound.contains(number))
 }
 
 /// Returns the record numbered `number` cut to what fits a line: its number, of its run the fields that hold no content of the run's, and a count of each of its lists.

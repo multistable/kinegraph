@@ -15,6 +15,7 @@ use output::{
     CredentialSource, CredentialUnusable, CredentialWhy, InvalidArgument, InvalidVariable, Named,
     ProgramRefusal, ServerAsked, Source as Given, SpaceAsked,
 };
+use serde_json::Value;
 
 /// How an address is written, said in each refusal of one.
 const ADDRESS: &str = concat!(
@@ -119,6 +120,25 @@ impl Options {
             }
             _ => None,
         }
+    }
+}
+
+/// Returns the value of the leaf's argument of `member` that `value` gives, where `member` is `server` or `space`, as the reader judges it as it reads its word: `None` where it is neither.
+///
+/// # Errors
+///
+/// What `--server` is to be, where `value` writes no address.
+#[must_use]
+pub fn form(member: &str, value: &str) -> Option<Result<Value, String>> {
+    let text = || Value::String(value.to_owned());
+    match member {
+        "server" => Some(
+            Address::parse(value)
+                .map(|_| text())
+                .ok_or_else(|| ADDRESS.to_owned()),
+        ),
+        "space" => Some(Ok(text())),
+        _ => None,
     }
 }
 

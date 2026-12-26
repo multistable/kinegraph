@@ -28,6 +28,20 @@ const MIGRATING: NonZeroU32 = match NonZeroU32::new(300) {
     None => NonZeroU32::MIN,
 };
 
+/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by the leaf's own forms for a leaf of runs, and as it is written for any other, whose leaf judges it.
+///
+/// # Errors
+///
+/// What the value is to be, where it is not of its form.
+pub(crate) fn form(leaf: &LeafDescription, member: &str, value: &str) -> Result<Value, String> {
+    match Leaf::of(&leaf.leaf().path) {
+        Some(Leaf::Runs(runs)) => runs.judged(member, value),
+        Some(Leaf::Serve | Leaf::Migrate | Leaf::Describe) | None => {
+            Ok(Value::String(value.to_owned()))
+        }
+    }
+}
+
 /// A leaf of the program's tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Leaf {

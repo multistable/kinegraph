@@ -312,6 +312,54 @@ fn what_a_leaf_is_told_is_judged_in_its_order() {
     );
 }
 
+/// A leaf's words are judged in their order, each value by its form as its word is read, and the refusal names the first that does not fit; where every word fits, the first argument that the leaf needs.
+///
+/// Scenario: with no variable, the leaves are run with words of which more than one does not fit, or one does not fit and an argument that the leaf needs is not given.
+///
+/// Expected behavior:
+/// - `runs read r1 --after 0 --wait-seconds` is refused as `invalid_argument` of `--after`, and `runs read r1 --wait-seconds --after 0` of `--wait-seconds`;
+/// - `runs start wf --event [1] --key` of `--event`, and `runs start wf --key --event [1]` of `--key`;
+/// - `runs read --after x --space s` of `--after`, not of `run`; `runs read r1 --after x extra --space s` of `--after`, not of `extra`; and `runs start --server nope --space s` of `--server`, not of `workflow`.
+#[test]
+fn a_leafs_words_are_judged_in_their_order() {
+    let at = folder("asking-words");
+    let refused = [
+        "runs read r1 --after 0 --wait-seconds",
+        "runs read r1 --wait-seconds --after 0",
+        "runs start wf --event [1] --key",
+        "runs start wf --key --event [1]",
+        "runs read --after x --space s",
+        "runs read r1 --after x extra --space s",
+        "runs start --server nope --space s",
+    ]
+    .map(|words| {
+        let words: Vec<&str> = words.split(' ').collect();
+        let (line, exit) = ran(&at, &words, &[]);
+        assert_eq!(
+            (&line["error"]["reason"], exit),
+            (&json!("invalid_argument"), Some(2)),
+            "{line}"
+        );
+        line["error"]["details"]["argument"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    });
+
+    assert_eq!(
+        refused,
+        [
+            "--after",
+            "--wait-seconds",
+            "--event",
+            "--key",
+            "--after",
+            "--after",
+            "--server"
+        ]
+    );
+}
+
 /// A record past the bound of a line is given in part, and `--out` writes it whole.
 ///
 /// Scenario: a run of the thin workflow is started with an event that holds a text of 10,000 characters, so that its record is past the 8 KiB of a result; it is read, then read with `--out record.json`.

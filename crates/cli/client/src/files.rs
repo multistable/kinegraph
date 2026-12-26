@@ -54,6 +54,20 @@ impl Object {
             .ok_or_else(|| invalid(member))
     }
 
+    /// Returns the value of an option that takes an object, as the reader judges it as it reads its word: `value` as it is written, where it is an `@` form or a JSON object's text.
+    ///
+    /// # Errors
+    ///
+    /// What such an option is to be, where `value` is neither.
+    pub fn form(value: &str) -> Result<Value, String> {
+        let written = value.starts_with('@') || object(value).is_some();
+        if written {
+            Ok(Value::String(value.to_owned()))
+        } else {
+            Err(OBJECT.to_owned())
+        }
+    }
+
     /// Returns the object, read from its file or from standard input where it is there, for the option of `member`.
     ///
     /// # Errors

@@ -73,6 +73,18 @@ pub(crate) fn described() -> Fields {
     }
 }
 
+/// Returns the value of the leaf's argument of `member` that `value` gives, as the reader judges it: `--event` and `--labels` each an object's JSON text or an `@` form, and any other as it is written.
+///
+/// # Errors
+///
+/// What an option that takes an object is to be, where `value` is neither.
+pub(crate) fn judged(member: &str, value: &str) -> Result<Value, String> {
+    match member {
+        "event" | "labels" => Object::form(value),
+        _ => Ok(Value::String(value.to_owned())),
+    }
+}
+
 /// Runs the leaf with `args`, as `asking` gives it to ask, and returns its line.
 pub(crate) fn ran(
     leaf: &LeafDescription,
