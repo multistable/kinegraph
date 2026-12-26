@@ -176,7 +176,7 @@ impl LineError {
 pub enum LineReason {
     /// One that this build knows: the program's own (command line §5), or one of the API's, which a server's problem named (API §4).
     Known(LeafError),
-    /// A name that is no reason of this build's, as it was written: a server's, which a later build wrote.
+    /// A reason's name that is no reason of this build's, as it was written: a server's, which a later build wrote.
     Later(String),
 }
 
