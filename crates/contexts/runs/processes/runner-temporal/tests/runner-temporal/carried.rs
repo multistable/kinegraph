@@ -6,7 +6,11 @@ use std::time::Duration;
 use kinegraph_runs::record::Status;
 
 use kinegraph_runner::Runner;
+use log::Level;
+use serde_json::json;
 
+use crate::kept_texts::kept;
+use crate::said::{listen, said_with};
 use crate::shop;
 use crate::stored::Stored;
 use crate::temporal::{carried, carried_over, case, expected, graphs};
@@ -124,10 +128,10 @@ fn a_run_is_carried_on_by_a_worker_whose_map_holds_no_graph() {
 /// Scenario: the store loses the first write of the record that reaches it, as the adapter in memory of `ports/kept-runs` answers with `Fault::Unavailable`; the case `thin_small` is carried with time skipped, and then a second run of it, whose every write is served.
 ///
 /// Expected behavior:
-/// - the write numbered 2 reached the store twice: lost, and made;
-/// - each run's record gives what the runners' suite expects of the case, and the two are numbered alike.
+/// - each run's record gives what the runners' suite expects of the case, and the two are numbered alike;
+/// - the write numbered 2 reached the store three times: the first run's, lost and made again, and the second run's.
 ///
-/// It breaks where the record's write answers as made a write that it did not make: the next write carries only what changed after it, and the record lacks the first step's firings.
+/// It breaks where the record's write answers as made a write that it did not make: the next write carries only what changed after it, and what the store keeps of the run cannot be read back as a record, its first step's parts missing.
 #[test]
 fn a_write_that_the_store_does_not_serve_is_made_again() {
     carried_over(Stored::losing(1), LIMIT, |rig| async move {
@@ -140,8 +144,6 @@ fn a_write_that_the_store_does_not_serve_is_made_again() {
                 let lost = rig.start(&case, &graphs).await;
                 rig.skip_time(&lost).await;
                 rig.ended(&lost).await;
-                let lost_tries = rig.store.tried();
-                assert_eq!(lost_tries.iter().filter(|&&number| number == 2).count(), 2);
                 let served = rig.start(&case, &graphs).await;
                 rig.skip_time(&served).await;
                 rig.ended(&served).await;
@@ -151,6 +153,8 @@ fn a_write_that_the_store_does_not_serve_is_made_again() {
                     rig.record(&lost).await.number,
                     rig.record(&served).await.number
                 );
+                let tried = rig.store.tried();
+                assert_eq!(tried.iter().filter(|&&number| number == 2).count(), 3);
             }),
         )
         .await;
@@ -188,5 +192,95 @@ fn a_start_carried_out_twice_counts_once() {
             }),
         )
         .await;
+    });
+}
+
+/// A workflow of two waits that start at once, of 2 seconds and of 1 second, each followed by a transform, whose start asks for the longer wait's timer first.
+const SHORT_WAITS: &str = r#"{
+  "kinegraph": 1,
+  "name": "short-waits",
+  "nodes": [
+    {"id": "start", "kind": "on_start@1"},
+    {"id": "late", "kind": "wait@1", "with": {"duration_seconds": 2}},
+    {"id": "early", "kind": "wait@1", "with": {"duration_seconds": 1}},
+    {"id": "after_late", "kind": "transform@1", "with": {"value": 1}},
+    {"id": "after_early", "kind": "transform@1", "with": {"value": 1}}
+  ],
+  "edges": [
+    {"from": "start", "to": "late"},
+    {"from": "start", "to": "early"},
+    {"from": "late", "to": "after_late"},
+    {"from": "early", "to": "after_early"}
+  ],
+  "output": {"done": true}
+}"#;
+
+/// Two timers that fire in one task of Temporal's are taken in the order in which Temporal's library hands them, which is not the order in which they were asked for (Temporal runner §3).
+///
+/// Scenario: a run of two waits, of 2 seconds and of 1 second, asked for in that order, is carried until its first step's write is made; its worker stops for 3 seconds, so that both timers fire while no worker takes the task; a second worker then carries it to its end.
+///
+/// Expected behavior:
+/// - the run's record holds the token of the shorter wait before that of the longer one.
+///
+/// It breaks where what is open is polled in the order in which it was asked for.
+#[test]
+fn two_timers_that_end_in_one_task_are_taken_in_the_order_handed() {
+    carried(LIMIT, |rig| async move {
+        rig.deployments
+            .deploy(&shop(), &[kept("short-waits", SHORT_WAITS, &[])]);
+        let graphs = graphs();
+        let run = rig
+            .serving(
+                &graphs,
+                Box::pin(async {
+                    let run = rig.start_of(SHORT_WAITS, &json!({}), &graphs).await;
+                    rig.store.made(2).await;
+                    run
+                }),
+            )
+            .await;
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        rig.serving(&graphs, Box::pin(rig.ended(&run))).await;
+        let record = rig.record(&run).await;
+        let place = |node: &str| {
+            let mut tokens = record.tokens.iter();
+            tokens.position(|token| token.node.0 == node).unwrap()
+        };
+        assert!(place("early") < place("late"), "{:?}", record.tokens);
+    });
+}
+
+/// A revision's graph that is not given for a cause other than a call not served is said once, at the reading's first try, and the run goes on once the graph is given.
+///
+/// Scenario: the case `thin_small` is started, and the next two readings of revisions answer that what is kept cannot be read back; a worker whose map holds no graph then carries the run, with time skipped.
+///
+/// Expected behavior:
+/// - one line says that the run's graph is not given, at `error`;
+/// - the run ends, and its record gives what the runners' suite expects of the case.
+///
+/// It breaks where the line is said at each try of the reading.
+#[test]
+fn a_graph_that_is_not_given_is_said_once() {
+    listen();
+    carried(LIMIT, |rig| async move {
+        let case = case("thin_small");
+        rig.deploy(&case);
+        let run = rig.start(&case, &graphs()).await;
+        rig.deployments.fail(2);
+        rig.serving(
+            &graphs(),
+            Box::pin(async {
+                rig.skip_time(&run).await;
+                rig.ended(&run).await;
+            }),
+        )
+        .await;
+        let said = said_with(&run.0);
+        let not_given = said
+            .iter()
+            .filter(|(_, line)| line.contains("is not given"));
+        let levels: Vec<Level> = not_given.map(|(level, _)| *level).collect();
+        assert_eq!(levels, [Level::Error], "{said:?}");
+        assert_eq!(rig.observed(&run).await, expected(&case));
     });
 }

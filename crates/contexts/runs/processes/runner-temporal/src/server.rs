@@ -80,12 +80,17 @@ where
 
     fn execute(
         receiver: Option<Arc<Served<S, D>>>,
-        _: ActivityContext,
+        context: ActivityContext,
         input: RawValue,
     ) -> BoxFuture<'static, Result<RawValue, ActivityError>> {
+        let tried = if context.info().attempt <= 1 {
+            Try::First
+        } else {
+            Try::Again
+        };
         Box::pin(async move {
             let served = receiver.ok_or_else(|| failed("no server", "the server is not handed"))?;
-            served.start_read(&input).await
+            served.start_read(&input, tried).await
         })
     }
 }
@@ -130,8 +135,8 @@ where
     S: KeptRuns + KeptStarts + Send + Sync + 'static,
     D: KeptDeployments + Send + Sync + 'static,
 {
-    /// Reads the written start of the run that `input` names, `{"space", "run"}`, and answers with what the run's program goes on from ([`Begun`]): `{"written": null}` where the start is read as none, its run having ended or never been written; and else the start with what the runner saw of it, once the revision's graph is in the map of checked graphs. A store or a map that does not give what the reading needs fails the activity, which Temporal tries again.
-    async fn start_read(&self, input: &RawValue) -> Result<RawValue, ActivityError> {
+    /// Reads the written start of the run that `input` names, `{"space", "run"}`, and answers with what the run's program goes on from ([`Begun`]): `{"written": null}` where the start is read as none, its run having ended or never been written; and else the start with what the runner saw of it, once the revision's graph is in the map of checked graphs. A store or a map that does not give what the reading needs fails the activity, which Temporal tries again; `tried` says whether this is the reading's first try, at which alone a graph that is not given for a cause other than a call not served is said.
+    async fn start_read(&self, input: &RawValue, tried: Try) -> Result<RawValue, ActivityError> {
         let (space, run) = named(input)?;
         let written = (self.store.written(&space, &run).await)
             .map_err(|not_read| unread("the start", &space, &run, not_read))?;
@@ -148,19 +153,20 @@ where
             .ok_or_else(|| failed("unreadable", "the start's record is kept nowhere"))?;
         let record = Record::from_parts(parts.number, &parts.parts)
             .map_err(|_| failed("unreadable", "the start's record cannot be read"))?;
-        self.load(&space, &record.run.workflow, &revision, &run)
+        self.load(&space, &record.run.workflow, &revision, &run, tried)
             .await?;
         let begun = Begun::new(started, at, revision, &record);
         answer(&json!({"written": begun.written()}))
     }
 
-    /// Puts the graph of the revision `revision` of `workflow` in `space` in the map of checked graphs, as [`CheckedGraphs::graph`] reads it, for the run `run`.
+    /// Puts the graph of the revision `revision` of `workflow` in `space` in the map of checked graphs, as [`CheckedGraphs::graph`] reads it, for the run `run`. A graph that is not given is said as the local runner says it: at `warn` at each try where what keeps the deployments did not serve the call, and else at `error` once, at the reading's first try (`tried`), and not at a later try of it.
     async fn load(
         &self,
         space: &Space,
         workflow: &WorkflowName,
         revision: &Digest,
         run: &RunId,
+        tried: Try,
     ) -> Result<(), ActivityError> {
         let graph = self
             .graphs
@@ -168,11 +174,22 @@ where
             .await;
         graph.map(|_| ()).map_err(|not_checked| {
             let why = not_given(revision, &not_checked);
-            log::error!(
-                "the graph of the run {} of the space {} is not given: {why}; Temporal tries again",
-                run.0,
-                space.as_str()
-            );
+            match not_checked {
+                NotChecked::Unavailable => log::warn!(
+                    "the graph of the run {} of the space {} is not given: {why}; Temporal tries again",
+                    run.0,
+                    space.as_str()
+                ),
+                NotChecked::NotFound | NotChecked::Unreadable | NotChecked::Refused(_) => {
+                    if tried == Try::First {
+                        log::error!(
+                            "the graph of the run {} of the space {} is not given: {why}; Temporal tries again, and says nothing more of it",
+                            run.0,
+                            space.as_str()
+                        );
+                    }
+                }
+            }
             failed("graph_not_given", &why)
         })
     }
@@ -259,6 +276,15 @@ pub(crate) fn written(space: &Space, run: &RunId, write: &Write) -> Value {
         object.insert("parts".to_owned(), Value::Array(parts));
     }
     value
+}
+
+/// Which try of an activity Temporal hands the worker, as the library numbers it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Try {
+    /// The first.
+    First,
+    /// One after it.
+    Again,
 }
 
 /// Returns what the server says of why a revision's graph is not given, `not_checked`, of `revision`, naming nothing that the run holds (security §4), as the local runner says it.

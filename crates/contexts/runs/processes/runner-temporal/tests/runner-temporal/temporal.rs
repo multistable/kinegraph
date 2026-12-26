@@ -28,7 +28,7 @@ use temporalio_common::protos::temporal::api::workflowservice::v1::UpdateWorkflo
 use temporalio_sdk::Runtime;
 use temporalio_sdk::runtime::RuntimeOptions;
 
-use crate::keeping_deployments::Keeping as Deployments;
+use crate::deployed::Deployed;
 use crate::kept_texts::kept;
 use crate::shop;
 use crate::stored::Stored;
@@ -123,7 +123,7 @@ pub(crate) struct Rig {
     /// What keeps the runs and their starts.
     pub(crate) store: Arc<Stored>,
     /// What keeps the deployments.
-    pub(crate) deployments: Arc<Deployments>,
+    pub(crate) deployments: Arc<Deployed>,
     /// The queues: the server's, `kinegraph`, and none of a namespace's own.
     pub(crate) queues: Queues,
 }
@@ -149,7 +149,7 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
             let rig = Rig {
                 client: server.client().await,
                 store: Arc::new(store),
-                deployments: Arc::new(Deployments::default()),
+                deployments: Arc::new(Deployed::default()),
                 queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),
             };
             test(rig).await;
@@ -201,10 +201,20 @@ impl Rig {
 
     /// Starts the case's run in `shop` through `runs`' start, carried out by the Temporal runner, at the server's clock, over `graphs`, and returns its id.
     pub(crate) async fn start(&self, case: &Case, graphs: &CheckedGraphs) -> RunId {
-        let document: serde_json::Value = serde_json::from_str(case.document).unwrap();
+        self.start_of(case.document, &case.event, graphs).await
+    }
+
+    /// Starts a run of the workflow that `document` names in `shop`, with the event `event`, as [`Rig::start`] does, and returns its id.
+    pub(crate) async fn start_of(
+        &self,
+        document: &str,
+        event: &serde_json::Value,
+        graphs: &CheckedGraphs,
+    ) -> RunId {
+        let document: serde_json::Value = serde_json::from_str(document).unwrap();
         let body = Start {
             workflow: serde_json::from_value(document["name"].clone()).unwrap(),
-            event: case.event.as_object().cloned(),
+            event: event.as_object().cloned(),
             key: None,
             labels: None,
             trigger: None,
