@@ -23,7 +23,7 @@ from programs import environment, program
 from shop import EXAMPLES, Order, Slip
 
 from kinegraph import Job, effect
-from kinegraph.runs.calls import EffectJob
+from kinegraph.formats.runs.calls import EffectJob
 from kinegraph.server import Server
 from kinegraph.serving import Serving
 

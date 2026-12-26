@@ -22,7 +22,7 @@ from schemas import complaint, schema
 from typing_extensions import TypedDict
 
 from kinegraph import serving
-from kinegraph.runs.calls import (
+from kinegraph.formats.runs.calls import (
     BeatReply,
     BeatVerdict,
     SettleReplyAccepted,

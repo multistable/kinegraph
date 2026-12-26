@@ -33,8 +33,8 @@ from typing import assert_never
 
 from pydantic import ConfigDict, JsonValue, TypeAdapter
 
-from kinegraph.model import Model
-from kinegraph.runs.calls import EffectJob, Failure, SecretNotFound, SecretWhat
+from kinegraph.formats.model import Model
+from kinegraph.formats.runs.calls import EffectJob, Failure, SecretNotFound, SecretWhat
 
 # The text that stands in for a value in what leaves a worker.
 _WITHHELD = "[withheld]"

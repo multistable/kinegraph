@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue
 from shop import handed
 
 from kinegraph import Example, Job, NotServed, StatedFailure, Takes, Worker, effect
-from kinegraph.runs.calls import Failure, SettleFailure, SettleResult
+from kinegraph.formats.runs.calls import Failure, SettleFailure, SettleResult
 from kinegraph.runs.secret import withheld
 
 # A value that no test gives, which stands in for one to find what leaves without any.

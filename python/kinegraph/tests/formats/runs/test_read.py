@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from generated import Checked, checked
 
-from kinegraph.runs import read
-from kinegraph.runs.read import Read, Record
+from kinegraph.formats.runs import read
+from kinegraph.formats.runs.read import Read, Record
 
 # The model that the generator writes.
 MODEL = Path(read.__file__)

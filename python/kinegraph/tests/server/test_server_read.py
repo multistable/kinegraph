@@ -14,9 +14,9 @@ from desk import BEAT, PROBLEM, Desk, answered, beat, problem, unjudged
 from jobs import job, take
 
 from kinegraph import serving
-from kinegraph.describe import Context
-from kinegraph.problem import Class
-from kinegraph.runs.calls import (
+from kinegraph.formats.describe import Context
+from kinegraph.formats.problem import Class
+from kinegraph.formats.runs.calls import (
     BeatReply,
     BeatVerdict,
     SettleReplyAccepted,

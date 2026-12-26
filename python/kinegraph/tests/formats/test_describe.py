@@ -7,8 +7,8 @@ import pytest
 from generated import Checked, checked
 from pydantic import ValidationError
 
-from kinegraph import describe
-from kinegraph.describe import Context, Program
+from kinegraph.formats import describe
+from kinegraph.formats.describe import Context, Program
 
 # The model that the generator writes.
 MODEL = Path(describe.__file__)

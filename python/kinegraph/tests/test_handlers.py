@@ -17,7 +17,7 @@ from schemas import schema, validate
 from shop import Busy, Receipt, same
 
 from kinegraph import Example, Job, StatedFailure, Takes, Worker, effect
-from kinegraph.graphs.manifest import Retry
+from kinegraph.formats.graphs.manifest import Retry
 
 # The schema that every manifest passes.
 SCHEMA = schema("manifest.v1.json")

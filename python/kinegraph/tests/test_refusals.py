@@ -8,7 +8,7 @@ import pytest
 from pydantic import JsonValue
 
 from kinegraph import refusals, runs
-from kinegraph.problem import Class
+from kinegraph.formats.problem import Class
 from kinegraph.refusals import (
     CLASSES,
     Forbidden,

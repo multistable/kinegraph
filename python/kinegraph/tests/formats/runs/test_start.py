@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from generated import Checked, checked
 
-from kinegraph.runs import start
-from kinegraph.runs.start import Start, Started, StartVerdict
+from kinegraph.formats.runs import start
+from kinegraph.formats.runs.start import Start, Started, StartVerdict
 
 # The model that the generator writes.
 MODEL = Path(start.__file__)

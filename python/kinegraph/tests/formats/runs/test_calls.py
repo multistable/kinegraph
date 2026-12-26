@@ -12,9 +12,9 @@ from jobs import engine_instant
 from pydantic import JsonValue, ValidationError
 from schemas import complaint, definition
 
-from kinegraph.model import Model
-from kinegraph.runs import calls
-from kinegraph.runs.calls import (
+from kinegraph.formats.model import Model
+from kinegraph.formats.runs import calls
+from kinegraph.formats.runs.calls import (
     Beat,
     Failure,
     SecretRead,

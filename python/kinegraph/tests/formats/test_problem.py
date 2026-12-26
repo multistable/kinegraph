@@ -10,7 +10,7 @@ from generated import Checked, checked
 from pydantic import ValidationError
 from schemas import definition, validate
 
-from kinegraph import problem
+from kinegraph.formats import problem
 
 # The models that the generator writes.
 MODEL = Path(problem.__file__)

@@ -10,9 +10,9 @@ from typing import Annotated
 import pytest
 from pydantic import Field, JsonValue, ValidationError
 
-from kinegraph.model import Model, bounds
-from kinegraph.runs.calls import Take
-from kinegraph.runs.read import Read
+from kinegraph.formats.model import Model, bounds
+from kinegraph.formats.runs.calls import Take
+from kinegraph.formats.runs.read import Read
 
 
 class Sample(Model):

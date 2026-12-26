@@ -20,8 +20,8 @@ from pydantic import (
 from shop import GIVEN, Reimbursed, Reimbursement, handed, same, settled
 
 from kinegraph import Effect, Example, Job, Takes, effect
+from kinegraph.formats.runs.calls import Found
 from kinegraph.manifested import violation_of
-from kinegraph.runs.calls import Found
 
 
 class Email(BaseModel):

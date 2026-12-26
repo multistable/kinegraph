@@ -12,7 +12,7 @@ import pytest
 from pydantic import JsonValue
 from shop import INVENTED
 
-from kinegraph.runs.calls import Failure, SettleFailure, SettleResult
+from kinegraph.formats.runs.calls import Failure, SettleFailure, SettleResult
 from kinegraph.runs.secret import withheld
 
 

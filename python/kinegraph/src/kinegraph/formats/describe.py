@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from kinegraph.model import Model
+from kinegraph.formats.model import Model
 
 
 class Context(StrEnum):

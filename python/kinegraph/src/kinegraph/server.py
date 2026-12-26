@@ -53,9 +53,9 @@ from urllib.parse import SplitResult, quote, urlsplit
 
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
-from kinegraph.describe import Context
-from kinegraph.model import Model
-from kinegraph.problem import Class, Problem
+from kinegraph.formats.describe import Context
+from kinegraph.formats.model import Model
+from kinegraph.formats.problem import Class, Problem
 from kinegraph.received import NoReplyError, UnreadError, received, retry_after
 
 # Where a server in development listens, and so where a worker or a client that is told none asks.

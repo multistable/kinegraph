@@ -35,12 +35,12 @@ import os
 from pydantic import JsonValue
 
 from kinegraph import server
-from kinegraph.describe import Context
-from kinegraph.model import bounds
-from kinegraph.problem import Class
+from kinegraph.formats.describe import Context
+from kinegraph.formats.model import bounds
+from kinegraph.formats.problem import Class
+from kinegraph.formats.runs.read import Read, Record
+from kinegraph.formats.runs.start import Start, Started
 from kinegraph.refusals import raised
-from kinegraph.runs.read import Read, Record
-from kinegraph.runs.start import Start, Started
 from kinegraph.server import Answered, ReplyT, Server, waited, written
 
 # How long each read of a `wait` asks the server to hold it, in seconds: the most that `Read` takes

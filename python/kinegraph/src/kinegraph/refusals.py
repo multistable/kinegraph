@@ -24,7 +24,7 @@ Written by hand, and held to `contracts/reasons.json` and to those titles both w
 import re
 from typing import ClassVar, assert_never
 
-from kinegraph.problem import Class
+from kinegraph.formats.problem import Class
 from kinegraph.server import Met
 
 

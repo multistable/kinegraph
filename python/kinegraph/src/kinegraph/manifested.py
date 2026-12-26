@@ -25,9 +25,9 @@ from pydantic.errors import PydanticInvalidForJsonSchema
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode
 from pydantic_core import CoreSchema, ErrorDetails
 
-from kinegraph.graphs import manifest
+from kinegraph.formats.graphs import manifest
+from kinegraph.formats.runs.calls import Found, Violation
 from kinegraph.placed import place_of, reached
-from kinegraph.runs.calls import Found, Violation
 
 
 class NotAnEffect(TypeError):  # noqa: N818 -- named as the package names a text of no form, `NotASpace`

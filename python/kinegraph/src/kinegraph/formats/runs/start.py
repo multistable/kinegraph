@@ -17,7 +17,7 @@ from typing import Annotated
 
 from pydantic import ConfigDict, Field, JsonValue, RootModel, StringConstraints
 
-from kinegraph.model import Model
+from kinegraph.formats.model import Model
 
 
 class StartVerdict(StrEnum):

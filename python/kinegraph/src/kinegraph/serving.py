@@ -20,11 +20,10 @@ from typing import Annotated, Protocol, TypeAlias, assert_never, get_args
 
 from pydantic import Discriminator, JsonValue, Tag, TypeAdapter, ValidationError
 
-from kinegraph.describe import Context
-from kinegraph.handlers import crashed
-from kinegraph.model import Model, bounds
-from kinegraph.problem import Class
-from kinegraph.runs.calls import (
+from kinegraph.formats.describe import Context
+from kinegraph.formats.model import Model, bounds
+from kinegraph.formats.problem import Class
+from kinegraph.formats.runs.calls import (
     Beat,
     BeatReply,
     BeatVerdict,
@@ -37,6 +36,7 @@ from kinegraph.runs.calls import (
     Take,
     TakeReply,
 )
+from kinegraph.handlers import crashed
 from kinegraph.runs.secret import NotInForm
 from kinegraph.server import Answered, Met, ReplyT, Server, unread, waited, written
 

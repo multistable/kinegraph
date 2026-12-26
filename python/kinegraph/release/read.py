@@ -10,7 +10,7 @@ renames or removes what it names is refused where it is made.
 import sys
 from pathlib import Path
 
-from kinegraph.describe import Program
+from kinegraph.formats.describe import Program
 
 
 def main() -> None:

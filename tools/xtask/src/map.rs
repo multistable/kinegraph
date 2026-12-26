@@ -26,8 +26,8 @@ const FILE: &str = "crates/map.toml";
 /// The TypeScript packages, each by its folder, whose folder `src` holds a folder for each context.
 const PACKAGES: [&str; 2] = ["typescript/kinegraph", "ui/app"];
 
-/// The Python package's folder, which holds a module for each context.
-const PYTHON: &str = "python/kinegraph/src/kinegraph";
+/// The folder of the Python package's models, which holds a folder for each context.
+const PYTHON: &str = "python/kinegraph/src/kinegraph/formats";
 
 /// What the map says.
 #[derive(Deserialize)]
@@ -259,7 +259,7 @@ impl Map {
         )]
     }
 
-    /// Returns the faults of the Python package: a module's folder that names no context, and an order of import-linter's layers that is not the map's, two strangers on one line.
+    /// Returns the faults of the Python package: a folder of its models that names no context, and an order of import-linter's layers in the contract whose `containers` names `kinegraph.formats` that is not the map's, two strangers on one line.
     fn python(&self, pyproject: &str, files: &[&str]) -> Vec<String> {
         let mut faults = self.unnamed(files, PYTHON, &[]);
         let pyproject: toml::Table = pyproject.parse().unwrap_or_default();
@@ -268,8 +268,15 @@ impl Map {
             .and_then(|tool| tool.get("importlinter"))
             .and_then(|linter| linter.get("contracts"));
         let layers = contracts.and_then(toml::Value::as_array).and_then(|all| {
-            all.iter()
-                .find(|one| one.get("type").and_then(toml::Value::as_str) == Some("layers"))
+            all.iter().find(|one| {
+                one.get("containers")
+                    .and_then(toml::Value::as_array)
+                    .is_some_and(|containers| {
+                        containers
+                            .iter()
+                            .any(|container| container.as_str() == Some("kinegraph.formats"))
+                    })
+            })
         });
         let layers = layers
             .and_then(|layers| layers.get("layers"))

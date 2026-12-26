@@ -61,7 +61,7 @@ import os
 import sys
 from collections.abc import Sequence
 
-from kinegraph.graphs import manifest
+from kinegraph.formats.graphs import manifest
 from kinegraph.server import NotStarted, Server
 from kinegraph.serving import FEWEST_JOBS, MOST_JOBS, Carried, NotServed, Serving
 

@@ -2,6 +2,6 @@
 """A planted fault."""
 
 # The fault: the two are strangers.
-from kinegraph import rehearsals
+from kinegraph.formats import rehearsals
 
 __all__ = ["rehearsals"]

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from generated import Checked, checked
 
-from kinegraph.graphs import manifest
+from kinegraph.formats.graphs import manifest
 
 # The models that the generator writes.
 MODEL = Path(manifest.__file__)

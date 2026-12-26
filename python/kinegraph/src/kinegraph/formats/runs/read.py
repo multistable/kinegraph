@@ -18,7 +18,7 @@ from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, JsonValue, RootModel, StringConstraints
 
-from kinegraph.model import Model
+from kinegraph.formats.model import Model
 
 
 class Edition1(RootModel[int]):
