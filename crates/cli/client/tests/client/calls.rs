@@ -134,7 +134,7 @@ async fn a_server_that_no_one_listens_for_is_connection_failed() {
 /// Expected behavior:
 /// - the program's own come first, `unknown_option` first and `reply_unread` ninth, then `file_unreadable`;
 /// - then the server's, `unauthenticated` first, and `internal_error` then `start_refused` last;
-/// - `foreign_origin` and `version_unspoken` are not among them.
+/// - `foreign_origin`, `unsupported_media_type` and `version_unspoken` are not among them.
 #[test]
 fn a_leafs_reasons_are_its_programs_then_its_calls() {
     let reasons = reasons(&[ProgramReason::FileUnreadable], &[Reason::StartRefused]);
@@ -158,5 +158,6 @@ fn a_leafs_reasons_are_its_programs_then_its_calls() {
         [server(Reason::InternalError), server(Reason::StartRefused)]
     );
     assert!(!reasons.contains(&server(Reason::ForeignOrigin)));
+    assert!(!reasons.contains(&server(Reason::UnsupportedMediaType)));
     assert!(!reasons.contains(&server(Reason::VersionUnspoken)));
 }

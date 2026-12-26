@@ -30,15 +30,14 @@ const ASKING: [ProgramReason; 9] = [
     ProgramReason::ReplyUnread,
 ];
 
-/// The reasons that any call in a space may answer, in the order of API §3's checks: of the credential, the route, the space, the permission and the body, and those that any call meets beside them. `foreign_origin` is not among them, since a leaf sends no `Origin` header, nor `version_unspoken`, since no call of a leaf carries a `protocol`.
-const ANY_CALL: [Reason; 11] = [
+/// The reasons that any call in a space may answer, in the order of API §3's checks: of the credential, the route, the space, the permission and the body, and those that any call meets beside them. `foreign_origin` is not among them, since a leaf sends no `Origin` header, nor `unsupported_media_type`, since every call names `application/json`, nor `version_unspoken`, since no call of a leaf carries a `protocol`.
+const ANY_CALL: [Reason; 10] = [
     Reason::Unauthenticated,
     Reason::CredentialRefused,
     Reason::KeysUnavailable,
     Reason::UnknownRoute,
     Reason::NotFound,
     Reason::Forbidden,
-    Reason::UnsupportedMediaType,
     Reason::TooLarge,
     Reason::Malformed,
     Reason::Unavailable,
