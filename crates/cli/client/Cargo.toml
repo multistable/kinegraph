@@ -16,7 +16,8 @@ workspace = true
 # what a credential is; `access` gives the longest credential that a server reads and
 # the form of a space's name, which a next action names. `output` states the program's
 # reasons and the API's, the contexts, a server's problem and the reading of a reply;
-# `cli-runtime` the place of a line and the cut of a text that the caller gave.
+# `cli-runtime` the place of a line, the cut of a text that the caller gave and the
+# reader of a file that it names.
 # `nesting` reads an option's object as deep as anything read nests, and `serde_json`
 # reads a reply and holds what is read as JSON; `sha2` gives the hash of
 # the file that `--out` writes and `graphs` its digits, and `tokio` runs a leaf's work and

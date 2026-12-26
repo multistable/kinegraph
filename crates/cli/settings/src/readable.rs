@@ -21,11 +21,7 @@ pub(crate) fn probed(path: &Path, folder: &dyn Fn() -> Option<PathBuf>) -> Probe
     if !names_a_file(path) {
         return Probed::Unreadable("it names a folder, not a file".to_owned());
     }
-    let file = if path.is_absolute() {
-        path.to_owned()
-    } else if let Some(folder) = folder() {
-        folder.join(path)
-    } else {
+    let Some(file) = cli_runtime::resolved(path, folder) else {
         return Probed::NoFolder;
     };
     let why = match std::fs::metadata(&file) {

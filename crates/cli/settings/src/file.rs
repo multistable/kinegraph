@@ -4,9 +4,9 @@
 //! A key and a path are texts that the caller gave, so each is cut where a refusal holds it, as a line carries such a text (command line §10).
 
 use std::collections::BTreeMap;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use cli_runtime::NotText;
 use number::counted;
 use output::{FileRefused, FileUnreadable, NoFile};
 use toml::Value;
@@ -23,6 +23,17 @@ pub enum Unread {
     ReadRefused(FileRefused),
     /// It is not text, since it is a folder or is not UTF-8, or it is no TOML: `file_unreadable`, with the place where it stops being TOML. What the reader of TOML says there is not kept: the place is the caller's to read.
     Unreadable(FileUnreadable),
+}
+
+impl From<NotText> for Unread {
+    /// Returns why the file is not read, where it gives no text.
+    fn from(not_text: NotText) -> Self {
+        match not_text {
+            NotText::NoFile(no_file) => Self::NoFile(no_file),
+            NotText::ReadRefused(refused) => Self::ReadRefused(refused),
+            NotText::Unreadable(details) => Self::Unreadable(details),
+        }
+    }
 }
 
 /// Returns a path as the line writes it: cut as a text that the caller gave (command line §10).
@@ -51,34 +62,11 @@ pub(crate) fn written(
     folder: &dyn Fn() -> Option<PathBuf>,
     refusals: &mut Vec<SettingRefusal>,
 ) -> Result<Written, Unread> {
-    let path = if named.is_absolute() {
-        named.to_owned()
-    } else {
-        let Some(folder) = folder() else {
-            let path = written_as(named);
-            return Err(Unread::NoFile(NoFile { path }));
-        };
-        folder.join(named)
+    let Some(path) = cli_runtime::resolved(named, folder) else {
+        let path = written_as(named);
+        return Err(Unread::NoFile(NoFile { path }));
     };
-    if path.is_dir() {
-        let path = written_as(&path);
-        return Err(Unread::Unreadable(FileUnreadable::Folder { path }));
-    }
-    let bytes = match std::fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            let path = written_as(&path);
-            return Err(Unread::NoFile(NoFile { path }));
-        }
-        Err(error) => {
-            let (path, why) = (written_as(&path), error.to_string());
-            return Err(Unread::ReadRefused(FileRefused { path, why }));
-        }
-    };
-    let Ok(text) = String::from_utf8(bytes) else {
-        let path = written_as(&path);
-        return Err(Unread::Unreadable(FileUnreadable::NotUtf8 { path }));
-    };
+    let text = cli_runtime::file_text(&path)?;
     let table = match toml::from_str::<toml::Table>(&text) {
         Ok(table) => table,
         Err(error) => return Err(not_toml(written_as(&path), &text, &error)),

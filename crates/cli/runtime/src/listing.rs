@@ -10,7 +10,7 @@ use serde_json::Map;
 
 use crate::Tree;
 use crate::actions::{describe_leaf, describe_program, list};
-use crate::cut::cut;
+use crate::given::cut;
 use crate::tree::{first_word, opens_path};
 
 /// Returns the line of the listing of `words`: of the tree's first words where it holds none, and otherwise of the leaves whose paths open with them.
