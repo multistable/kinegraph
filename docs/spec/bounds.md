@@ -32,7 +32,7 @@ A run's output is a value too. One that does not pass the bound cannot be worked
 | a space's name | [principals](principals.md) §1 |
 | the name of a run's label | [starts](starts.md) §1 |
 | an identity provider's prefix, how far two clocks may differ, and how many identity providers a server trusts | principals §2.1 |
-| a door's slug, how old a signed request may be, and a request's body at the door | starts §4.1, §4.2, §4.3 |
+| a trigger's slug, how old a signed request may be, and a request's body at the door | starts §4.1, §4.2, §4.3 |
 | a connection's name | [providers](providers.md) §3 |
 | the cap of a port and of a receive, and how deep calls nest | [foundations](foundations.md) §2.6, [manifest](manifest.md) §3 |
 | the items that a map takes, and how many are at work at one time | [kinds](kinds.md) §3 |
