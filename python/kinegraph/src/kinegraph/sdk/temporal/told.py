@@ -331,7 +331,7 @@ def _key(given: _Source | None) -> str | None:
         return credential_of(given.path)
     except UnusableError as error:
         why = f"the file of the API key {error}: name a file that holds the API key alone"
-        details = {"source": "file", "why": str(error)}
+        details = {"source": "file", "why": error.why}
         raise NotStarted(why, reason="credential_unusable", details=details) from error
 
 

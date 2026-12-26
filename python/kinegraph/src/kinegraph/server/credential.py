@@ -8,13 +8,28 @@ control character (command line §5, principals §2). It imports nothing of kine
 
 import unicodedata
 from pathlib import Path
+from typing import Literal
 
 # The longest credential that a server reads, in bytes (principals §2).
 _CREDENTIAL_BYTES = 8 * 1024
 
 
+Unusable = Literal["unreadable", "empty", "too_long", "white_space", "control_character"]
+"""Why what was read is no credential, as the word of `credential_unusable`'s `why` (command line
+§5): the file cannot be read or what is read is not UTF-8, or by what the credential holds."""
+
+
 class UnusableError(Exception):
-    """What was read is no credential, for the reason that the message says (command line §5)."""
+    """What was read is no credential (command line §5).
+
+    `why` says why by the word that `credential_unusable`'s `why` says, and the message says it by
+    a sentence that follows the name of what was read.
+    """
+
+    def __init__(self, said: str, *, why: Unusable) -> None:
+        """Makes the refusal of what was read, with its sentence and its word."""
+        super().__init__(said)
+        self.why: Unusable = why
 
 
 def credential_of(source: str | Path) -> str:
@@ -29,27 +44,27 @@ def credential_of(source: str | Path) -> str:
         try:
             text = source.read_bytes().decode(errors="surrogateescape")
         except OSError as error:
-            why = f"cannot be read: {error.strerror or error}"
-            raise UnusableError(why) from error
+            said = f"cannot be read: {error.strerror or error}"
+            raise UnusableError(said, why="unreadable") from error
     else:
         text = source
     credential = text.strip()
     if not credential:
-        why = "holds no credential: it is empty"
-        raise UnusableError(why)
+        said = "holds no credential: it is empty"
+        raise UnusableError(said, why="empty")
     written = utf8(credential)
     if written is None:
-        why = "holds text that is not UTF-8"
-        raise UnusableError(why)
+        said = "holds text that is not UTF-8"
+        raise UnusableError(said, why="unreadable")
     if len(written) > _CREDENTIAL_BYTES:
-        why = "holds no credential: it is longer than 8 KiB"
-        raise UnusableError(why)
+        said = "holds no credential: it is longer than 8 KiB"
+        raise UnusableError(said, why="too_long")
     if any(character.isspace() for character in credential):
-        why = "holds no credential: it holds white space inside"
-        raise UnusableError(why)
+        said = "holds no credential: it holds white space inside"
+        raise UnusableError(said, why="white_space")
     if any(unicodedata.category(character) == "Cc" for character in credential):
-        why = "holds no credential: it holds a control character"
-        raise UnusableError(why)
+        said = "holds no credential: it holds a control character"
+        raise UnusableError(said, why="control_character")
     return credential
 
 

@@ -253,9 +253,11 @@ def test_a_file_of_certificates_that_cannot_be_read_refuses_the_start(tmp_path: 
     )
 
 
-@pytest.mark.parametrize("content", [None, b"", b"two words"])
+@pytest.mark.parametrize(
+    ("content", "why"), [(None, "unreadable"), (b"", "empty"), (b"two words", "white_space")]
+)
 def test_a_file_of_the_api_key_that_holds_no_credential_refuses_the_start(
-    tmp_path: Path, content: bytes | None
+    tmp_path: Path, content: bytes | None, why: str
 ) -> None:
     """A file of the API key that cannot be read, or holds no credential, refuses the start.
 
@@ -263,7 +265,8 @@ def test_a_file_of_the_api_key_that_holds_no_credential_refuses_the_start(
     space inside.
 
     Expected behavior:
-    - the start is refused as `credential_unusable`, of a file, saying why, and never the key.
+    - the start is refused as `credential_unusable`, of a file, saying why, and never the key;
+    - its details say why by the reason's word: `unreadable`, `empty` and `white_space`.
     """
     key = tmp_path / "key"
     if content is not None:
@@ -273,7 +276,7 @@ def test_a_file_of_the_api_key_that_holds_no_credential_refuses_the_start(
         told(environ={ADDRESS: "127.0.0.1:7233", TLS: "true", KEY: str(key)})
 
     assert refused.value.reason == "credential_unusable"
-    assert refused.value.details["source"] == "file"
+    assert refused.value.details == {"source": "file", "why": why}
     assert "two" not in str(refused.value)
 
 

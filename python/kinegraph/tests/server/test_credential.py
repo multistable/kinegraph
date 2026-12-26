@@ -12,23 +12,32 @@ from kinegraph.server.credential import UnusableError, credential_of
 
 
 @pytest.mark.parametrize(
-    ("held", "said"),
+    ("held", "said", "why"),
     [
-        pytest.param(b" \n", "holds no credential: it is empty", id="empty"),
-        pytest.param(b"s3cr3t\xff", "holds text that is not UTF-8", id="not-utf-8"),
+        pytest.param(b" \n", "holds no credential: it is empty", "empty", id="empty"),
+        pytest.param(b"s3cr3t\xff", "holds text that is not UTF-8", "unreadable", id="not-utf-8"),
         pytest.param(
-            b"s3cr3t" * 1365 + b"s3c", "holds no credential: it is longer than 8 KiB", id="long"
+            b"s3cr3t" * 1365 + b"s3c",
+            "holds no credential: it is longer than 8 KiB",
+            "too_long",
+            id="long",
         ),
         pytest.param(
-            b"s3cr3t s3cr3t", "holds no credential: it holds white space inside", id="white-space"
+            b"s3cr3t s3cr3t",
+            "holds no credential: it holds white space inside",
+            "white_space",
+            id="white-space",
         ),
         pytest.param(
-            b"s3cr3t\x7f", "holds no credential: it holds a control character", id="control"
+            b"s3cr3t\x7f",
+            "holds no credential: it holds a control character",
+            "control_character",
+            id="control",
         ),
     ],
 )
 def test_what_is_no_credential_is_refused_with_why_and_nothing_of_it(
-    tmp_path: Path, held: bytes, said: str
+    tmp_path: Path, held: bytes, said: str, why: str
 ) -> None:
     """What is no credential is refused, saying why, as its variable or its file holds it.
 
@@ -38,7 +47,8 @@ def test_what_is_no_credential_is_refused_with_why_and_nothing_of_it(
 
     Expected behavior:
     - each is refused as `UnusableError`, whose message says why, and holds nothing of what was
-      read.
+      read, and whose `why` says it by `credential_unusable`'s word: `unreadable` for what is
+      not UTF-8.
     """
     file = tmp_path / "credential"
     file.write_bytes(held)
@@ -49,6 +59,7 @@ def test_what_is_no_credential_is_refused_with_why_and_nothing_of_it(
         credential_of(file)
 
     assert (str(given.value), str(named.value)) == (said, said)
+    assert (given.value.why, named.value.why) == (why, why)
 
 
 def test_the_white_space_around_a_credential_is_left_out() -> None:
@@ -69,9 +80,11 @@ def test_a_file_that_cannot_be_read_holds_no_credential(tmp_path: Path) -> None:
     Scenario: the file that is to hold the credential is not there.
 
     Expected behavior:
-    - it is refused as `UnusableError`, whose message says that it cannot be read, and why.
+    - it is refused as `UnusableError`, whose message says that it cannot be read, and why, and
+      whose `why` is `unreadable`.
     """
     with pytest.raises(UnusableError) as named:
         credential_of(tmp_path / "credential")
 
     assert str(named.value).startswith("cannot be read: ")
+    assert named.value.why == "unreadable"
