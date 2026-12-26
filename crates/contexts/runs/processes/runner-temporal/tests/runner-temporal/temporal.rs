@@ -11,7 +11,7 @@ use std::time::Duration;
 use futures_util::future::join;
 use kinegraph_graphs::Digest;
 use kinegraph_runner::{Case, Observed, Ran, cases, observed};
-use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, TemporalRunner};
+use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, Stepped, TemporalRunner};
 use kinegraph_runs::record::Record;
 use kinegraph_runs::{RunId, Start, StartReply};
 use kinegraph_starting::{CheckedGraphs, start};
@@ -27,6 +27,7 @@ use temporalio_common::protos::temporal::api::workflow::v1::WorkflowExecutionOpt
 use temporalio_common::protos::temporal::api::workflowservice::v1::UpdateWorkflowExecutionOptionsRequest;
 use temporalio_sdk::Runtime;
 use temporalio_sdk::runtime::RuntimeOptions;
+use tokio::sync::mpsc::UnboundedSender;
 
 use crate::deployed::Deployed;
 use crate::kept_texts::kept;
@@ -126,6 +127,8 @@ pub(crate) struct Rig {
     pub(crate) deployments: Arc<Deployed>,
     /// The queues: the server's, `kinegraph`, and none of a namespace's own.
     pub(crate) queues: Queues,
+    /// Where each run's program tells each step that it makes, where the test watches.
+    pub(crate) watcher: Option<UnboundedSender<Stepped>>,
 }
 
 /// Runs `test` over a store that loses no write: [`carried_over`] of [`Stored::default`].
@@ -151,6 +154,7 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
                 store: Arc::new(store),
                 deployments: Arc::new(Deployed::default()),
                 queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),
+                watcher: None,
             };
             test(rig).await;
         };
@@ -186,6 +190,7 @@ impl Rig {
             Arc::clone(&self.store),
             Arc::clone(&self.deployments),
             Arc::clone(graphs),
+            self.watcher.clone(),
         )
         .unwrap();
         let stop = worker.stopper();
@@ -272,6 +277,14 @@ impl Rig {
             .get_result(WorkflowGetResultOptions::default())
             .await
             .unwrap();
+    }
+
+    /// Waits until the program of `run` has ended, and returns whether it ended by its end.
+    pub(crate) async fn ended_by_its_end(&self, run: &RunId) -> bool {
+        let id = ProgramId::of(&shop(), run).as_str().to_owned();
+        let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
+        let result = handle.get_result(WorkflowGetResultOptions::default());
+        result.await.is_ok()
     }
 
     /// Returns the record of `run` of `shop` as the store keeps it.

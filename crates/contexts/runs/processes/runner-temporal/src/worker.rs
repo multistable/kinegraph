@@ -11,11 +11,12 @@ use kept_starts::KeptStarts;
 use starting::CheckedGraphs;
 use temporalio_client::Client;
 use temporalio_sdk::{Runtime, Worker, WorkerOptions};
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::Queues;
 use crate::program::{Load, Program};
 use crate::server::Served;
+use crate::stepped::Stepped;
 
 /// The server's own worker of Temporal's, with what keeps the deployments and the map of checked graphs, from which it loads each graph that a program asks for.
 pub struct ServerWorker<D> {
@@ -41,7 +42,7 @@ impl<D> ServerWorker<D>
 where
     D: KeptDeployments + Send + Sync + 'static,
 {
-    /// Returns the worker of `runtime` that takes, through `client`, the server's queue of `queues`, where each run's program and the server's activities are, over `store`, `deployments` and `graphs`, the jobs going to the queues of `queues`.
+    /// Returns the worker of `runtime` that takes, through `client`, the server's queue of `queues`, where each run's program and the server's activities are, over `store`, `deployments` and `graphs`, the jobs going to the queues of `queues`; each program tells `watcher` each step that it makes, where one is given, as a test's driver gives one and the host none.
     ///
     /// # Errors
     ///
@@ -53,6 +54,7 @@ where
         store: Arc<S>,
         deployments: Arc<D>,
         graphs: Arc<CheckedGraphs>,
+        watcher: Option<UnboundedSender<Stepped>>,
     ) -> Result<Self, NotMade>
     where
         S: KeptRuns + KeptStarts + Send + Sync + 'static,
@@ -68,7 +70,12 @@ where
         let options = WorkerOptions::new(queues.server().to_owned())
             .register_activities(served)
             .register_workflow_with_factory(move || {
-                Program::new(Arc::clone(&held), asks.clone(), jobs.clone())
+                Program::new(
+                    Arc::clone(&held),
+                    asks.clone(),
+                    jobs.clone(),
+                    watcher.clone(),
+                )
             })
             .map_err(|_| NotMade)?
             .build();

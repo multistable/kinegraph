@@ -23,6 +23,7 @@ mod outcomes;
 mod program;
 mod runner;
 mod server;
+mod stepped;
 mod untaken;
 mod values;
 mod worker;
@@ -35,6 +36,7 @@ pub use outcomes::{ApplicationFailure, Outcome, Timeout, settled};
 pub use program::PROGRAM;
 pub use runner::TemporalRunner;
 pub use server::{RECORD_WRITE, START_READ};
+pub use stepped::Stepped;
 pub use values::{Encoded, JSON_PLAIN, Unread, encoded, value_of};
 pub use worker::{NotMade, ServerWorker, Stopped};
 

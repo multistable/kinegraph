@@ -2,6 +2,8 @@
 //! The Temporal runner's own values, with no Temporal server and no runtime: the ids that it gives Temporal (`ids.rs`), what it issues for each command of a step (`issued.rs`), what it takes of Temporal's outcome of an activity (`outcomes.rs`), and a value as it crosses Temporal (`values.rs`). Each mapping is held by a table, a row for each of its cases.
 //!
 //! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, its client, the ports' adapters in memory, each included by its path, behind `stored.rs`, which can lose a write of the record, and `deployed.rs`, which can fail a reading of revisions; the lines said, which starting's tests keep (`said.rs`); and the server's own worker.
+//!
+//! The runners' suite on the development server (`suite.rs`), through `driver.rs`, which runs each case on a server of its own and settles each attempt as the case says.
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
@@ -18,6 +20,8 @@ extern crate starting as kinegraph_starting;
 mod carried;
 #[cfg(test)]
 mod deployed;
+#[cfg(test)]
+mod driver;
 #[cfg(test)]
 mod ids;
 #[cfg(test)]
@@ -50,6 +54,8 @@ mod records;
 mod said;
 #[cfg(test)]
 mod stored;
+#[cfg(test)]
+mod suite;
 #[cfg(test)]
 mod temporal;
 #[cfg(test)]

@@ -25,6 +25,7 @@ use crate::crossing::{raw, read};
 use crate::ended::outcome_of;
 use crate::open::Open;
 use crate::server::{RECORD_WRITE, START_READ, written};
+use crate::stepped::Stepped;
 use crate::untaken::Untaken;
 use crate::{Activity, ActivityId, Issued, Queues, issued, settled};
 
@@ -48,7 +49,7 @@ pub(crate) struct Load {
     pub(crate) revision: Digest,
 }
 
-/// The program `kinegraph.run`, made by the server's worker of Temporal's for each execution that it carries: the map of checked graphs, the queue of the loads that it asks for, and the queues of the jobs.
+/// The program `kinegraph.run`, made by the server's worker of Temporal's for each execution that it carries: the map of checked graphs, the queue of the loads that it asks for, the queues of the jobs, and the watcher of its steps, where it has one.
 #[workflow]
 pub(crate) struct Program {
     /// The server's map of checked graphs.
@@ -57,6 +58,8 @@ pub(crate) struct Program {
     loads: UnboundedSender<Load>,
     /// The queues on which the jobs go.
     queues: Queues,
+    /// Where it tells each step that it makes, where it is watched.
+    watcher: Option<UnboundedSender<Stepped>>,
 }
 
 #[workflow_methods(factory_only)]
@@ -72,16 +75,18 @@ impl Program {
 }
 
 impl Program {
-    /// Returns the program over the map `graphs`, asking for its loads on `loads`, with its jobs on `queues`.
+    /// Returns the program over the map `graphs`, asking for its loads on `loads`, with its jobs on `queues`, telling each step to `watcher` where it is given.
     pub(crate) const fn new(
         graphs: Arc<CheckedGraphs>,
         loads: UnboundedSender<Load>,
         queues: Queues,
+        watcher: Option<UnboundedSender<Stepped>>,
     ) -> Self {
         Self {
             graphs,
             loads,
             queues,
+            watcher,
         }
     }
 }
@@ -126,6 +131,8 @@ struct Carried {
     seen: Seen,
     /// The queues on which the jobs go.
     queues: Queues,
+    /// Where it tells each step that it makes, where it is watched.
+    watcher: Option<UnboundedSender<Stepped>>,
     /// The run's state, none before its first step.
     state: Option<State>,
     /// The run's record after its last step.
@@ -164,9 +171,15 @@ async fn carry(ctx: WorkflowContext<Program>, given: &RawValue) -> WorkflowResul
     let Some(begun) = Begun::read(written) else {
         return untaken(&ctx, Untaken::StartUnread).await;
     };
-    let (graphs, loads, queues) = ctx.state(|program| {
+    let (graphs, loads, queues, watcher) = ctx.state(|program| {
         let graphs = Arc::clone(&program.graphs);
-        (graphs, program.loads.clone(), program.queues.clone())
+        let watcher = program.watcher.clone();
+        (
+            graphs,
+            program.loads.clone(),
+            program.queues.clone(),
+            watcher,
+        )
     });
     let Some(graph) = graphs.held_graph(&space, &begun.revision) else {
         return loading(&ctx, &loads, &space, &run, &begun).await;
@@ -180,6 +193,7 @@ async fn carry(ctx: WorkflowContext<Program>, given: &RawValue) -> WorkflowResul
         revision: begun.revision,
         seen: begun.seen,
         queues,
+        watcher,
         state: None,
         made: record.number,
         record,
@@ -254,7 +268,9 @@ impl Carried {
             &self.seen,
         );
         let mut ends = false;
+        let mut told = Vec::with_capacity(step.commands.len());
         for command in &step.commands {
+            told.push(command.clone());
             match issued(command, &self.space, &self.run, &self.queues) {
                 Issued::Activity(activity) => self.job(&activity, command, now),
                 Issued::Timer { key, at } => {
@@ -271,6 +287,7 @@ impl Carried {
                 Issued::End => ends = true,
             }
         }
+        self.tell(told);
         if after.number != self.record.number {
             let step_number = NonZeroU64::new(self.steps).unwrap_or(NonZeroU64::MIN);
             let id = ActivityId::record_write(step_number, &step.commands);
@@ -279,6 +296,21 @@ impl Carried {
         self.record = after;
         self.state = Some(step.state);
         Ok(ends)
+    }
+
+    /// Tells the watcher, where the program has one, the step just made, whose commands were issued as `commands` are.
+    fn tell(&self, commands: Vec<Command>) {
+        let (Some(watcher), Some(step)) = (&self.watcher, NonZeroU64::new(self.steps)) else {
+            return;
+        };
+        let stepped = Stepped {
+            space: self.space.clone(),
+            run: self.run.clone(),
+            step,
+            commands,
+        };
+        // A watcher that has gone changes nothing of the run.
+        let _ = watcher.send(stepped);
     }
 
     /// Asks for `write`, a write of the record, by the record's write activity under `id`, which Temporal tries again until it is answered.
