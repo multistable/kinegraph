@@ -34,7 +34,7 @@ pub(crate) fn encoded_of(payload: &Payload) -> Encoded {
 /// # Errors
 ///
 /// [`canonical::Unwritten`] where `value` holds a number that no finite double holds.
-pub(crate) fn raw(value: &Value) -> Result<RawValue, canonical::Unwritten> {
+pub fn raw(value: &Value) -> Result<RawValue, canonical::Unwritten> {
     Ok(RawValue::new(vec![payload(encoded(value)?)]))
 }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The runners' suite's driver for the Temporal runner: each case on a development server of its own, its run's program carried by the server's own worker, which tells the driver each step's commands as the program issued them, and each attempt settled as the case says by a worker of Temporal's of the test's own, on the queue of the namespace `shop`, with time skipped for the program.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
 use std::num::{NonZeroU32, NonZeroU64};
 use std::sync::Arc;
@@ -11,14 +11,13 @@ use std::time::Duration;
 use futures_util::future::{BoxFuture, join};
 use kinegraph_graphs::Name;
 use kinegraph_runner::{Case, Driver, Ran, Unfinished};
-use kinegraph_runner_temporal::{Queues, StepTold, encoded};
+use kinegraph_runner_temporal::{Queues, StepTold, raw};
 use kinegraph_runs::{Command, RunId, Settled, Settlement};
 use serde_json::Value;
 use temporalio_client::Client;
 use temporalio_common::ActivityDefinition;
 use temporalio_common::data_converters::RawValue;
 use temporalio_common::error::ApplicationFailure;
-use temporalio_common::protos::temporal::api::common::v1::Payload;
 use temporalio_sdk::activities::{
     ActivityContext, ActivityDefinitions, ActivityError, ActivityImplementer, ExecutableActivity,
 };
@@ -142,13 +141,7 @@ impl Desk {
         let settled = self.settled(input);
         match settled {
             Some(Settled::Given(Settlement::Result(result))) => {
-                let encoded = encoded(&result).map_err(|_| self.unsettled())?;
-                let metadata = HashMap::from([("encoding".to_owned(), encoded.encoding)]);
-                Ok(RawValue::new(vec![Payload {
-                    metadata,
-                    data: encoded.data,
-                    ..Payload::default()
-                }]))
+                raw(&result).map_err(|_| self.unsettled())
             }
             Some(Settled::Given(Settlement::Failure(failure))) => {
                 let given = ApplicationFailure::builder(failure.error.message.clone())

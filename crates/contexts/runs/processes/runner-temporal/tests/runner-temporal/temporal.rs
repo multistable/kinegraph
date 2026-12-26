@@ -331,12 +331,10 @@ impl Rig {
 
     /// Waits until the program of `run` has ended, and fails where it did not end by its end.
     pub(crate) async fn ended(&self, run: &RunId) {
-        let id = ProgramId::of(&shop(), run).as_str().to_owned();
-        let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
-        handle
-            .get_result(WorkflowGetResultOptions::default())
-            .await
-            .unwrap();
+        assert!(
+            self.ended_by_its_end(run).await,
+            "the program did not end by its end"
+        );
     }
 
     /// Waits until the program of `run` has ended, and returns whether it ended by its end.
