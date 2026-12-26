@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What is judged of the whole repository: what its workspace depends on, its workflows, the licence of each file, and the secrets in a change. Each is run as the repository runs it, over faults that are planted.
+//! What is judged of the whole repository: what its workspace depends on, its workflows, the licence of each file, the secrets in a change, and the advisories where a change moves what they read. Each is run as the repository runs it, over faults that are planted.
 
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 
 use serde_json::Value;
 
@@ -131,6 +132,138 @@ fn each_scan_refuses_its_fault() {
     assert_ne!(workflows.exit, Some(0));
     let file = ".github/workflows/planted.yml: no license identifier\n";
     assert_eq!((licences.exit, licences.out.as_str()), (Some(1), file));
+}
+
+/// The lock file that each tool of the advisories reads, in the folder that `--dir` or `--directory` gives it, or else in the root.
+const LOCKS: [(&str, &str); 3] = [
+    ("cargo-deny", "Cargo.lock"),
+    ("pnpm", "pnpm-lock.yaml"),
+    ("uv", "uv.lock"),
+];
+
+/// Returns each file that `command` reads, by its path: its tool's lock file, and the policy that `--config` names.
+fn reads(command: &str) -> Vec<String> {
+    let words: Vec<&str> = command.split_whitespace().collect();
+    let after = |flag: &str| {
+        let at = words.iter().position(|word| *word == flag)?;
+        Some(words[at + 1].to_owned())
+    };
+    let (_, lock) = LOCKS.iter().find(|(tool, _)| *tool == words[0]).unwrap();
+    let folder = after("--dir").or_else(|| after("--directory"));
+    let lock = folder.map_or_else(|| (*lock).to_owned(), |folder| format!("{folder}/{lock}"));
+    [Some(lock), after("--config")]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// Writes each of `files` in `tree` and commits them, tagged `base`; then commits a change to each alone over `base`, tagged `moved-<its place in files>`.
+fn moved(tree: &Tree, files: &[&str]) {
+    let mut script = String::from(
+        "git init --quiet\ngit add .\ngit commit --quiet --message=base\ngit tag base\n",
+    );
+    for (at, file) in files.iter().enumerate() {
+        tree.write(file, "one\n");
+        write!(
+            script,
+            "git checkout --quiet --detach base\necho two >> {file}\n\
+             git commit --quiet --all --message=moved\ngit tag moved-{at}\n"
+        )
+        .unwrap();
+    }
+    let committed = ran(tree, "A=1", &script);
+    assert_eq!(committed.exit, Some(0), "{}", committed.err);
+}
+
+/// The advisories are read on a pull request that moves a file that their commands read, each command whatever another found, and on no other.
+///
+/// Scenario: in a repository of the test's own, with a stand-in for each command of the job's own step that says it ran, the step reads a change to each file that a command reads, its lock file or the policy given to cargo-deny; a change to another file, against its base and then against a base that is no commit; and a change to a lock file where each command fails in turn.
+///
+/// Expected behavior:
+/// - a change to each of those files, which the step compares with its base, runs every command, and the step ends well;
+/// - a change to another file prints the step's one line, runs none, and the step ends well;
+/// - a base that is no commit runs every command;
+/// - where one command fails, each other runs too, and the step ends badly.
+#[test]
+fn the_advisories_are_read_where_a_change_moves_what_they_read() {
+    let workflow = held("workflows/ci.yml");
+    let steps = steps(&workflow, "scans");
+    let step = steps
+        .iter()
+        .find(|step| step.contains("\n        id: advisories\n"))
+        .unwrap();
+    let (_, script) = step.split_once("run: |\n").unwrap();
+    let (_, line) = script.split_once("echo \"").unwrap();
+    let (line, _) = line.split_once("\"\n").unwrap();
+    let (_, commands) = script.split_once("status=0\n").unwrap();
+    let commands: Vec<&str> = commands
+        .lines()
+        .map(str::trim)
+        .take_while(|command| !command.starts_with("exit "))
+        .map(|command| {
+            command
+                .split_once(" || ")
+                .map_or(command, |(alone, _)| alone)
+        })
+        .collect();
+    let paths: BTreeSet<String> = commands.iter().flat_map(|command| reads(command)).collect();
+
+    let tree = Tree::new("advisories", "");
+    let stand_in =
+        "#!/bin/sh\nsaid=\"${0##*/} $*\"\necho \"ran: $said\"\n[ \"$said\" != \"$FAIL\" ]\n";
+    for command in &commands {
+        tree.write(command.split_whitespace().next().unwrap(), stand_in);
+    }
+    tree.write(".gitignore", "/case.sh\n");
+    // The last is the other file, which no command reads.
+    let files: Vec<&str> = paths
+        .iter()
+        .map(String::as_str)
+        .chain(["README.md"])
+        .collect();
+    moved(&tree, &files);
+    let base = "$(git rev-parse base)";
+    let run = |at: usize, base: &str, fail: &str| {
+        let given = format!("BASE={base} FAIL='{fail}'");
+        ran(
+            &tree,
+            &given,
+            &format!("git checkout --quiet --detach moved-{at}\n{script}"),
+        )
+    };
+    let every: String = commands
+        .iter()
+        .map(|command| ["ran: ", command, "\n"].concat())
+        .collect();
+
+    for (at, path) in paths.iter().enumerate() {
+        let read = run(at, base, "");
+        assert_eq!(
+            (read.exit, read.out.as_str()),
+            (Some(0), every.as_str()),
+            "{path}: {}",
+            read.err
+        );
+    }
+    let other = run(paths.len(), base, "");
+    assert_eq!(
+        (other.exit, other.out),
+        (Some(0), format!("{line}\n")),
+        "{}",
+        other.err
+    );
+    let unknown = run(paths.len(), &"0".repeat(40), "");
+    assert_eq!(
+        (unknown.exit, unknown.out.as_str()),
+        (Some(0), every.as_str()),
+        "{}",
+        unknown.err
+    );
+    for command in &commands {
+        let failed = run(0, base, command);
+        assert_eq!(failed.out, every, "{command}: {}", failed.err);
+        assert_ne!(failed.exit, Some(0), "{command}");
+    }
 }
 
 /// The secret scan is trusted only once it found a secret made for the run.
