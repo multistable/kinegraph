@@ -59,9 +59,5 @@ Owns, in the sense of the checks of properties over JSON:
 ## Commands
 
 ```sh
-cargo test --package kinegraph-at-once  # what runs a future at once
-cargo test --package kinegraph-found    # the checks of a kind found
-cargo test --package kinegraph-pointer  # the checks of a pointer
-cargo test --package kinegraph-nesting  # the checks of nesting
-cargo test --package kinegraph-own-members  # the checks of what each case of a oneOf refuses
+cargo test --package kinegraph-<folder>  # the tests of the row's crate in crates/utils/<folder>
 ```
