@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the runner asks of Temporal for each command of a step (Temporal runner §4, §5): an activity for a `run`, with its id, type, queue, limits and argument; a timer for a `set_timer`; and the program's end for a `finish`.
+//! What the runner issues for each command of a step (Temporal runner §4, §5): an activity for a `run`, with its id, type, queue, limits and argument; a timer for a `set_timer`; and the program's end for a `finish`.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use access::Space;
 use graphs::KindName;
-use kinegraph_runner_temporal::{ActivityId, Asked, MAXIMUM_ATTEMPTS, Queues, asked};
+use kinegraph_runner_temporal::{Activity, ActivityId, Issued, Queues, issued};
 use runs::{AttemptKey, Command, Ended, FinishKey, Job, JobKey, LOST_AFTER, TimerKey, Work};
 use serde_json::Value;
 
@@ -28,30 +28,30 @@ fn queues() -> Queues {
     Queues::new("kinegraph".to_owned(), of_namespace)
 }
 
-/// Returns what is asked of Temporal for `command`, a command of the run of the space `shop`.
-fn asked_of(command: &Command) -> Asked {
-    asked(command, &shop(), &run(), &queues())
+/// Returns what is issued for `command`, a command of the run of the space `shop`.
+fn issued_of(command: &Command) -> Issued {
+    issued(command, &shop(), &run(), &queues())
 }
 
-/// Returns the name of the row of temporal §4 that `asked` is of.
-fn row_of(asked: &Asked) -> &'static str {
-    match asked {
-        Asked::Activity(_) => "an activity",
-        Asked::Timer { key: _, at: _ } => "a timer",
-        Asked::End => "the end of the program",
+/// Returns the name of the row of temporal §4 that `issued` is of.
+fn row_of(issued: &Issued) -> &'static str {
+    match issued {
+        Issued::Activity(_) => "an activity",
+        Issued::Timer { key: _, at: _ } => "a timer",
+        Issued::End => "the end of the program",
     }
 }
 
-/// Each command is asked of Temporal as its row of temporal §4 says: a `run` as an activity, a `set_timer` as a timer until its instant, and a `finish` as the program's end.
+/// Each command is issued as its row of temporal §4 says: a `run` as an activity, a `set_timer` as a timer until its instant, and a `finish` as the program's end.
 ///
-/// Scenario: what is asked of Temporal is made of an attempt at the refund, of a timer of the wait `pause`, and of the run's end.
+/// Scenario: what is issued is made of an attempt at the refund, of a timer of the wait `pause`, and of the run's end.
 ///
 /// Expected behavior:
-/// - the attempt is asked as an activity, which names its attempt's key;
-/// - the timer is asked as a timer with its key and its instant;
-/// - the end is asked as the program's end.
+/// - the attempt is issued as an activity, which names its attempt's key;
+/// - the timer is issued as a timer with its key and its instant;
+/// - the end is issued as the program's end.
 #[test]
-fn each_command_is_asked_of_temporal_as_its_row_says() {
+fn each_command_is_issued_as_its_row_says() {
     let timer = Command::SetTimer {
         key: TimerKey("pause/main".to_owned()),
         at: instant("2027-01-24T09:30:00Z"),
@@ -66,24 +66,24 @@ fn each_command_is_asked_of_temporal_as_its_row_says() {
         (finish, "the end of the program"),
     ];
     for (command, row) in &rows {
-        assert_eq!(row_of(&asked_of(command)), *row, "{command:?}");
+        assert_eq!(row_of(&issued_of(command)), *row, "{command:?}");
     }
 
-    let Asked::Activity(activity) = asked_of(&rows[0].0) else {
-        panic!("a `run` is asked as an activity");
+    let Issued::Activity(activity) = issued_of(&rows[0].0) else {
+        panic!("a `run` is issued as an activity");
     };
-    assert_eq!(activity.key, AttemptKey("refund/main/1".to_owned()));
-    let set = Asked::Timer {
+    assert_eq!(*activity.key(), AttemptKey("refund/main/1".to_owned()));
+    let set = Issued::Timer {
         key: TimerKey("pause/main".to_owned()),
         at: instant("2027-01-24T09:30:00Z"),
     };
-    assert_eq!(asked_of(&rows[1].0), set);
-    assert_eq!(asked_of(&rows[2].0), Asked::End);
+    assert_eq!(issued_of(&rows[1].0), set);
+    assert_eq!(issued_of(&rows[2].0), Issued::End);
 }
 
 /// An activity has its attempt's options: its id from the attempt's key, its type the kind as a node writes it, its queue that of its kind's namespace, both of its limits the attempt's `timeout_seconds`, the instant before which it must not start, a heartbeat at most 90 seconds apart, and one attempt of Temporal's.
 ///
-/// Scenario: what is asked of Temporal is made of an attempt at the refund of the kind `shop.refund`, version 1, of 30 seconds, not to start before 09:30.
+/// Scenario: what is issued is made of an attempt at the refund of the kind `shop.refund`, version 1, of 30 seconds, not to start before 09:30.
 ///
 /// Expected behavior:
 /// - its id is the SHA-256 of `refund/main/1`, its type `shop.refund@1`, and its queue `shop-shop`;
@@ -93,17 +93,17 @@ fn each_command_is_asked_of_temporal_as_its_row_says() {
 #[test]
 fn an_activity_has_its_attempt_s_options() {
     let refund = Command::Run(attempt_of("shop.refund"));
-    let Asked::Activity(activity) = asked_of(&refund) else {
-        panic!("a `run` is asked as an activity");
+    let Issued::Activity(activity) = issued_of(&refund) else {
+        panic!("a `run` is issued as an activity");
     };
-    assert_eq!(activity.id, ActivityId::of_key("refund/main/1"));
-    assert_eq!(activity.type_name, "shop.refund@1");
-    assert_eq!(activity.queue, "shop-shop");
-    assert_eq!(activity.schedule_to_start, Duration::from_secs(30));
-    assert_eq!(activity.start_to_close, Duration::from_secs(30));
-    assert_eq!(activity.not_before, instant("2026-12-25T09:30:00Z"));
-    assert_eq!(activity.heartbeat, LOST_AFTER);
-    assert_eq!(MAXIMUM_ATTEMPTS, 1);
+    assert_eq!(activity.id(), ActivityId::of_key("refund/main/1"));
+    assert_eq!(activity.type_name(), "shop.refund@1");
+    assert_eq!(activity.queue(), "shop-shop");
+    assert_eq!(activity.schedule_to_start(), Duration::from_secs(30));
+    assert_eq!(activity.start_to_close(), Duration::from_secs(30));
+    assert_eq!(activity.not_before(), instant("2026-12-25T09:30:00Z"));
+    assert_eq!(Activity::HEARTBEAT, LOST_AFTER);
+    assert_eq!(Activity::MAXIMUM_ATTEMPTS, 1);
 }
 
 /// A job goes to the queue that the settings name for its kind's namespace, with each `{space}` written as its space; to the namespace's own name where they name none; and to the server's queue for one of kinegraph's own kinds.
@@ -144,8 +144,8 @@ fn a_job_goes_to_the_queue_of_its_kind_s_namespace() {
 #[test]
 fn the_argument_is_the_job_without_its_deadline() {
     let attempt = attempt_of("shop.refund");
-    let Asked::Activity(activity) = asked_of(&Command::Run(attempt.clone())) else {
-        panic!("a `run` is asked as an activity");
+    let Issued::Activity(activity) = issued_of(&Command::Run(attempt.clone())) else {
+        panic!("a `run` is issued as an activity");
     };
     let job = Job {
         key: JobKey("refund/main".to_owned()),

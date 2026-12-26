@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The Temporal runner's own values, with no Temporal server and no runtime: the ids that it gives Temporal (`ids.rs`), what it asks of Temporal for each command of a step (`asked.rs`), what it takes of Temporal's outcome of an activity (`outcomes.rs`), and a value as it crosses Temporal (`values.rs`). Each mapping is held by a table, a row for each of its cases.
+//! The Temporal runner's own values, with no Temporal server and no runtime: the ids that it gives Temporal (`ids.rs`), what it issues for each command of a step (`issued.rs`), what it takes of Temporal's outcome of an activity (`outcomes.rs`), and a value as it crosses Temporal (`values.rs`). Each mapping is held by a table, a row for each of its cases.
 
 #[cfg(test)]
-mod asked;
-#[cfg(test)]
 mod ids;
+#[cfg(test)]
+mod issued;
 #[cfg(test)]
 mod outcomes;
 #[cfg(test)]
@@ -18,7 +18,7 @@ use access::Space;
 #[cfg(test)]
 use graphs::{KindName, KindVersion, Name};
 #[cfg(test)]
-use kinegraph_runner_temporal::{JSON_PLAIN, Payload};
+use kinegraph_runner_temporal::{Encoded, JSON_PLAIN};
 #[cfg(test)]
 use runs::{Attempt, AttemptKey, Instant, JobKey, Pointer, RunId, SecretRead, Tag};
 #[cfg(test)]
@@ -62,11 +62,21 @@ pub(crate) fn attempt_of(kind: &str) -> Attempt {
     }
 }
 
-/// Returns a payload of the JSON text `text`, encoded as plain JSON.
+/// The encoding by which Temporal's libraries name bytes that are not JSON: `binary/plain`.
 #[cfg(test)]
-pub(crate) fn plain(text: &str) -> Payload {
-    Payload {
-        encoding: JSON_PLAIN.to_vec(),
+pub(crate) const BINARY: &[u8] = b"binary/plain";
+
+/// Returns the text `text` as it crosses Temporal, encoded as plain JSON.
+#[cfg(test)]
+pub(crate) fn plain(text: &str) -> Encoded {
+    encoded_as(JSON_PLAIN, text)
+}
+
+/// Returns the text `text` as it crosses Temporal, encoded as `encoding`.
+#[cfg(test)]
+pub(crate) fn encoded_as(encoding: &[u8], text: &str) -> Encoded {
+    Encoded {
+        encoding: encoding.to_vec(),
         data: text.as_bytes().to_vec(),
     }
 }

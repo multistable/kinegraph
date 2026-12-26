@@ -4,19 +4,16 @@
 use std::time::Duration;
 
 use graphs::ErrorType;
-use runs::{Error, Failure, LimitFailure, MOST_AGREED, Made, Settled, Settlement};
+use runs::{Error, Failure, LimitFailure, MOST_RETRY_AFTER, Made, Settled, Settlement};
 use serde_json::Value;
 
-use crate::{Payload, Unread, value_of};
-
-/// The most that a delay before a next try may be: 2^53 − 1 seconds, as a failure's `retry_after_seconds` is read (types §2.6).
-const MOST_WAIT: Duration = Duration::from_secs(MOST_AGREED);
+use crate::{Encoded, Unread, value_of};
 
 /// How Temporal says that an activity ended (Temporal runner §5).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     /// The activity completed, with its result.
-    Completed(Payload),
+    Completed(Encoded),
     /// The activity failed, with an application failure of Temporal's.
     Failed(ApplicationFailure),
     /// A limit of Temporal's on the activity ran out.
@@ -31,7 +28,7 @@ pub struct ApplicationFailure {
     /// Its message: the error's `message`.
     pub message: String,
     /// Its details: none, or one, the error's `details`.
-    pub details: Vec<Payload>,
+    pub details: Vec<Encoded>,
     /// Whether it is marked as not to be tried again: where `retryable` is false.
     pub non_retryable: bool,
     /// Its delay before a next try: the failure's `retry_after_seconds`, where it names one.
@@ -43,7 +40,7 @@ impl ApplicationFailure {
     ///
     /// # Errors
     ///
-    /// [`Unread::DetailsPastOne`] where it has more than one detail; of its one detail, what [`value_of`] refuses, and [`Unread::DetailNotAnObject`] where the detail is no object; and [`Unread::WaitPastTheMost`] where its delay is past 2^53 − 1 seconds.
+    /// [`Unread::DetailsPastOne`] where it has more than one detail; of its one detail, what [`value_of`] refuses, and [`Unread::DetailNotAnObject`] where the detail is no object; and [`Unread::WaitPastTheMost`] where its delay is past [`MOST_RETRY_AFTER`].
     pub fn failure(&self) -> Result<Failure, Unread> {
         let details = match self.details.as_slice() {
             [] => None,
@@ -57,7 +54,10 @@ impl ApplicationFailure {
             },
             [_, _, ..] => return Err(Unread::DetailsPastOne),
         };
-        if self.next_retry_delay.is_some_and(|delay| delay > MOST_WAIT) {
+        if self
+            .next_retry_delay
+            .is_some_and(|delay| delay > MOST_RETRY_AFTER)
+        {
             return Err(Unread::WaitPastTheMost);
         }
         Ok(Failure {

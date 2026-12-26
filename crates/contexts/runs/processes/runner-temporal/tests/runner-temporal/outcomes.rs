@@ -4,11 +4,11 @@
 use std::time::Duration;
 
 use graphs::ErrorType;
-use kinegraph_runner_temporal::{ApplicationFailure, Outcome, Payload, Timeout, Unread, settled};
+use kinegraph_runner_temporal::{ApplicationFailure, Encoded, Outcome, Timeout, Unread, settled};
 use runs::{Error, Failure, LimitFailure, MOST_AGREED, Settled, Settlement};
 use serde_json::json;
 
-use crate::plain;
+use crate::{BINARY, encoded_as, plain};
 
 /// Returns an application failure of the type `shop.busy`, with no detail, which may be tried again, and names no delay.
 fn busy() -> ApplicationFailure {
@@ -22,7 +22,7 @@ fn busy() -> ApplicationFailure {
 }
 
 /// Returns an application failure of the type `shop.busy` whose details are `details`.
-fn with_details(details: Vec<Payload>) -> Outcome {
+fn with_details(details: Vec<Encoded>) -> Outcome {
     Outcome::Failed(ApplicationFailure { details, ..busy() })
 }
 
@@ -89,7 +89,7 @@ fn each_timeout_gives_the_engine_s_failure_of_its_error_type() {
 /// Scenario: how an attempt settled is taken of activities completed with an object, with null, and with a list written with spaces around it.
 ///
 /// Expected behavior:
-/// - each is the result that the payload holds, given and not made.
+/// - each is the result that the data holds, given and not made.
 #[test]
 fn a_completed_activity_gives_the_worker_s_result() {
     let rows = [
@@ -163,10 +163,7 @@ fn an_application_failure_gives_the_worker_s_failure() {
 #[test]
 fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
     let past = Duration::from_secs(MOST_AGREED) + Duration::from_nanos(1);
-    let binary = Payload {
-        encoding: b"binary/plain".to_vec(),
-        data: b"1".to_vec(),
-    };
+    let binary = encoded_as(BINARY, "1");
     let two = vec![plain("{}"), plain("{}")];
     let rows = [
         (Outcome::Completed(plain("{")), Unread::NotJson),
