@@ -167,3 +167,40 @@ fn out_writes_the_whole_result_and_names_its_file() {
         cli_runtime::cut(&folder.join("none/record.json").to_string_lossy())
     );
 }
+
+/// `--out` writes its file beside the one that it names and renames it over it, so that an earlier file is replaced whole, and nothing is left beside it.
+///
+/// Scenario: a folder holds `record.json`, longer than the result; a result is written to it; then a result is written to `inside`, a folder.
+///
+/// Expected behavior:
+/// - `record.json` holds the result alone, and the folder holds nothing else but `inside`;
+/// - the second is `write_refused`, and leaves the folder as it was.
+#[test]
+fn out_replaces_an_earlier_file_whole_and_leaves_nothing_beside_it() {
+    let folder = folder("out_replaces_an_earlier_file_whole_and_leaves_nothing_beside_it");
+    std::fs::write(folder.join("record.json"), "x".repeat(100)).unwrap();
+    std::fs::create_dir(folder.join("inside")).unwrap();
+    let started = || Some(folder.clone());
+    let listed = || {
+        let mut names: Vec<String> = (std::fs::read_dir(&folder).unwrap())
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    };
+
+    written_out(Path::new("record.json"), &json!({"number": 1}), &started).unwrap();
+    let after_written = listed();
+    let refused = written_out(Path::new("inside"), &json!({"number": 1}), &started);
+
+    assert_eq!(
+        std::fs::read(folder.join("record.json")).unwrap(),
+        br#"{"number":1}"#
+    );
+    assert_eq!(after_written, ["inside", "record.json"]);
+    assert!(
+        matches!(refused, Err(ProgramRefusal::WriteRefused(_))),
+        "{refused:?}"
+    );
+    assert_eq!(listed(), ["inside", "record.json"]);
+}
