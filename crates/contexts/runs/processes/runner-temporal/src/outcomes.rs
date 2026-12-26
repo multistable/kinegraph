@@ -4,6 +4,8 @@
 use std::time::Duration;
 
 use graphs::{EngineErrorType, ErrorType};
+use nesting::Twice;
+use pointer::Step;
 use runs::{
     Error, Failure, Found, LimitFailure, MOST_RETRY_AFTER, Made, Pointer, Settled, Settlement,
     Violation,
@@ -135,14 +137,15 @@ pub fn taken(outcome: &Outcome) -> Settled {
     Settled::Made(Made::new(failure).expect("the engine makes this failure of an attempt"))
 }
 
-/// Returns the engine's failure of an attempt whose result, as Temporal handed it in `values`, is unread, `unread`: `result.violated`, of the whole result, found as an object or an array where it nests too deep, and else not found as a value.
+/// Returns the engine's failure of an attempt whose result, as Temporal handed it in `values`, is unread, `unread`: `result.violated`, at a key that an object of the result names twice, found as the kind of the value at its second naming; and else of the whole result, found as an object or an array where it nests too deep, and else not found as a value.
 fn result_violated(values: &[Encoded], unread: Unread) -> Failure {
-    let found = match (unread, values) {
-        (Unread::TooDeep, [value]) => nested(&value.data),
-        _ => Found::Missing,
+    let (at, found) = match (unread, values) {
+        (Unread::KeyNamedTwice, [value]) => named_twice(&[], &value.data),
+        (Unread::TooDeep, [value]) => (Pointer::root(), nested(&value.data)),
+        _ => (Pointer::root(), Found::Missing),
     };
     let violation = Violation {
-        at: Pointer::root(),
+        at,
         expected: expected(unread),
         found,
     };
@@ -157,9 +160,9 @@ fn result_violated(values: &[Encoded], unread: Unread) -> Failure {
     }
 }
 
-/// Returns the engine's failure of an attempt whose failure, `failure`, is unread, `unread`: `failure.violated`, at the failure's type, at its details or at its delay, which says of another attempt what the failure said, and keeps the delay where it is within the most.
+/// Returns the engine's failure of an attempt whose failure, `failure`, is unread, `unread`: `failure.violated`, at the failure's type, at its details, at a key that its detail names twice in one object, or at its delay, which says of another attempt what the failure said, and keeps the delay where it is within the most.
 fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
-    let details = Pointer::root().key("error").key("details");
+    let details = Pointer::of(&steps_to_details());
     let (at, found) = match unread {
         Unread::WaitPastTheMost => (Pointer::root().key("retry_after_seconds"), Found::Number),
         Unread::NotAnErrorType => (Pointer::root().key("type"), Found::String),
@@ -178,6 +181,10 @@ fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
                 detail.map_or(Found::Missing, |detail| nested(&detail.data)),
             )
         }
+        Unread::KeyNamedTwice => match failure.details.first() {
+            Some(detail) => named_twice(&steps_to_details(), &detail.data),
+            None => (details, Found::Missing),
+        },
         Unread::NotPlainJson | Unread::NotJson | Unread::NotOneValue => (details, Found::Missing),
     };
     let violation = Violation {
@@ -196,6 +203,22 @@ fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
         },
         retryable: !failure.non_retryable,
         retry_after_seconds: delay,
+    }
+}
+
+/// Returns the steps from an application failure, as the runner reads one, to its one detail.
+fn steps_to_details() -> [Step; 2] {
+    [
+        Step::Key("error".to_owned()),
+        Step::Key("details".to_owned()),
+    ]
+}
+
+/// Returns where the first key that an object of `data`, one JSON text, names twice stands, past the steps `before` to the value that `data` holds, and the kind of the value at its second naming, as `nesting::twice` finds them. Where it finds none, which it never does of data that [`value_of`] refused as naming a key twice, it is the place that `before` leads to, found as missing.
+fn named_twice(before: &[Step], data: &[u8]) -> (Pointer, Found) {
+    match nesting::twice(data) {
+        Some(Twice { at, found }) => (Pointer::of(&[before, &at].concat()), found),
+        None => (Pointer::of(before), Found::Missing),
     }
 }
 
@@ -218,6 +241,7 @@ fn expected(unread: Unread) -> String {
         Unread::NotPlainJson => "a value encoded as json/plain".to_owned(),
         Unread::NotJson => "one JSON text".to_owned(),
         Unread::TooDeep => "a value that nests no deeper than a value read may".to_owned(),
+        Unread::KeyNamedTwice => "a key that its object names once".to_owned(),
         Unread::NotAnErrorType => "an error type".to_owned(),
         Unread::DetailNotAnObject => "an object".to_owned(),
         Unread::DetailsPastOne => "one detail, or none".to_owned(),
@@ -234,6 +258,7 @@ const fn says(unread: Unread) -> &'static str {
         Unread::NotPlainJson => "a value is not encoded as json/plain",
         Unread::NotJson => "a value is not one JSON text",
         Unread::TooDeep => "a value nests deeper than a value read may",
+        Unread::KeyNamedTwice => "an object in a value names a key twice",
         Unread::NotAnErrorType => "its type is not written as an error type",
         Unread::DetailNotAnObject => "its one detail is not an object",
         Unread::DetailsPastOne => "it has more than one detail",

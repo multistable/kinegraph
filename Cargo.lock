@@ -1793,6 +1793,8 @@ dependencies = [
  "kinegraph-kept-runs",
  "kinegraph-kept-starts",
  "kinegraph-machine",
+ "kinegraph-nesting",
+ "kinegraph-pointer",
  "kinegraph-releases",
  "kinegraph-runner",
  "kinegraph-runs",

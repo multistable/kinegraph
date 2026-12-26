@@ -147,7 +147,7 @@ fn an_application_failure_gives_the_worker_s_failure() {
 
 /// An outcome that cannot be read as a value or as a failure is unread, with its case.
 ///
-/// Scenario: how an attempt settled is taken of a result that nests 300 lists deep, of a failure whose one detail nests 300 objects deep, of a result that is not plain JSON, of one that is not JSON, of one of no value and of one of two, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, of one whose type is not written as an error type, and of one whose delay is a nanosecond past 2^53 − 1 seconds.
+/// Scenario: how an attempt settled is taken of a result that nests 300 lists deep, of a failure whose one detail nests 300 objects deep, of a result that is not plain JSON, of one that is not JSON, of one of no value and of one of two, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, of one whose type is not written as an error type, of one whose delay is a nanosecond past 2^53 − 1 seconds, and of a result and a failure's one detail that each name a key twice in an object.
 ///
 /// Expected behavior:
 /// - each is unread, with its row's case.
@@ -179,6 +179,11 @@ fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
             }),
             Unread::WaitPastTheMost,
         ),
+        (
+            Outcome::Completed(vec![twice_list()]),
+            Unread::KeyNamedTwice,
+        ),
+        (with_details(vec![twice_object()]), Unread::KeyNamedTwice),
     ];
     for (outcome, unread) in rows {
         assert_eq!(read(&outcome), Err(unread), "{outcome:?}");
@@ -192,6 +197,16 @@ fn not_a_type() -> Outcome {
         non_retryable: true,
         ..busy()
     })
+}
+
+/// Returns a value whose member `a` is a list whose one object names `k` twice, the second a text.
+fn twice_list() -> Encoded {
+    plain(r#"{"a": [{"k": 1, "k": "x"}]}"#)
+}
+
+/// Returns a value whose member `o` is an object that names `k` twice, the second null.
+fn twice_object() -> Encoded {
+    plain(r#"{"o": {"k": 1, "k": null}}"#)
 }
 
 /// Returns a value that nests 300 lists deep, deeper than a value read may.
@@ -223,6 +238,29 @@ fn too_deep() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
             "failure.violated",
             "/error/details",
             "object",
+        ),
+    ]
+}
+
+/// Returns a result and a failure's one detail that name a key twice, as rows of [`unreadable`]: each at the key, found as the value at its second naming.
+fn named_twice() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
+    let failed = ApplicationFailure {
+        details: vec![twice_object()],
+        non_retryable: true,
+        ..busy()
+    };
+    vec![
+        (
+            Outcome::Completed(vec![twice_list()]),
+            "result.violated",
+            "/a/0/k",
+            "string",
+        ),
+        (
+            Outcome::Failed(failed),
+            "failure.violated",
+            "/error/details/o/k",
+            "null",
         ),
     ]
 }
@@ -300,10 +338,11 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
             "number",
         ),
     ]);
+    rows.extend(named_twice());
     rows
 }
 
-/// An outcome that cannot be read fails its attempt as the engine fails it: a result as `result.violated`, of the whole result, found as an object or an array where it nests too deep and else missing; a failure as `failure.violated`, at its type, at its details or at its wait, which says of another attempt what the failure said.
+/// An outcome that cannot be read fails its attempt as the engine fails it: a result as `result.violated`, at a key that it names twice, found as the value at its second naming, and else of the whole result, found as an object or an array where it nests too deep and else missing; a failure as `failure.violated`, at its type, at its details, at a key that its detail names twice, or at its wait, which says of another attempt what the failure said.
 ///
 /// Scenario: how an attempt settled is taken, through `taken`, of each outcome of `an_outcome_that_cannot_be_read_is_unread_with_its_case`, the failures among them marked as not to be tried again.
 ///

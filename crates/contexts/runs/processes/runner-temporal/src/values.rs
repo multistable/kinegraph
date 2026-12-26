@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A value as it crosses Temporal (Temporal runner §10): one JSON text, in the form that Temporal's libraries call plain JSON, which they name by an encoding in what they hand beside the data. The runner writes each value in its canonical form (document §1), and reads any JSON, so that no library of Temporal's turns a value into a type of its own on the way.
+//! A value as it crosses Temporal (Temporal runner §10): one JSON text, in the form that Temporal's libraries call plain JSON, which they name by an encoding in what they hand beside the data. The runner writes each value in its canonical form (document §1), and reads one JSON text in which no object names a key twice and nothing nests deeper than 256 (temporal §10), so that no library of Temporal's turns a value into a type of its own on the way.
 
 use serde_json::Value;
 
@@ -24,6 +24,8 @@ pub enum Unread {
     NotJson,
     /// The data nests deeper than anything read may (bounds §1): [`runs::Unread::TooDeep`].
     TooDeep,
+    /// An object in the data names a key twice (Temporal runner §10), as `nesting::twice` finds one.
+    KeyNamedTwice,
     /// An application failure's type is not written as an error type is (errors §2), as `graphs::ErrorType::written` reads one.
     NotAnErrorType,
     /// An application failure's one detail is not a JSON object.
@@ -48,19 +50,23 @@ pub fn encoded(value: &Value) -> Result<Encoded, canonical::Unwritten> {
     })
 }
 
-/// Returns the value that `encoded` holds: any JSON text, encoded as [`JSON_PLAIN`], read as [`runs::read_json`] reads one.
+/// Returns the value that `encoded` holds: one JSON text in which no object names a key twice and nothing nests deeper than 256 (temporal §10), encoded as [`JSON_PLAIN`], read as [`runs::read_json`] reads one.
 ///
 /// # Errors
 ///
-/// [`Unread::NotPlainJson`] where the encoding is another, [`Unread::TooDeep`] where the data nests deeper than anything read may, and [`Unread::NotJson`] where the data is not one JSON text.
+/// [`Unread::NotPlainJson`] where the encoding is another, [`Unread::TooDeep`] where the data nests deeper than anything read may, [`Unread::NotJson`] where the data is not one JSON text, and then [`Unread::KeyNamedTwice`] where an object in it names a key twice.
 pub fn value_of(encoded: &Encoded) -> Result<Value, Unread> {
     if encoded.encoding != JSON_PLAIN {
         return Err(Unread::NotPlainJson);
     }
-    runs::read_json(&encoded.data).map_err(|unread| match unread {
+    let value = runs::read_json(&encoded.data).map_err(|unread| match unread {
         runs::Unread::TooDeep => Unread::TooDeep,
         runs::Unread::NotRead => Unread::NotJson,
-    })
+    })?;
+    match nesting::twice(&encoded.data) {
+        Some(_) => Err(Unread::KeyNamedTwice),
+        None => Ok(value),
+    }
 }
 
 /// Returns the one value that `values` hold, as Temporal handed them where one value is read, as [`value_of`] reads it.

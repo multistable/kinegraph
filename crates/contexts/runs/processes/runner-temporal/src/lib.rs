@@ -11,7 +11,7 @@
 //!
 //! **What is read of an activity's outcome** ([`read()`]). A completed activity's result, and an application failure's type, message, one detail, whether it is not to be tried again and its delay before a next try, are what the worker gave, which the machine judges. A limit that ran out is the failure that the engine makes of an attempt past it, as the published language of runs writes it once ([`Timeout::failure`], [`runs::LimitFailure`]): `SCHEDULE_TO_START` as `attempt.no_worker`, `START_TO_CLOSE` as `attempt.timed_out`, and `HEARTBEAT` as `attempt.lost`. What cannot be read as a value or as a failure is [`Unread`], with its case, and the attempt is then failed as the engine fails it ([`taken`]): a result as `result.violated` and a failure as `failure.violated`, with the violation that says what was not read.
 //!
-//! **A value** crosses Temporal as one JSON text encoded as [`JSON_PLAIN`] ([`Encoded`]): written in its canonical form ([`encoded()`]), handed to Temporal as one payload of a raw value ([`raw()`]), and read from any JSON ([`value_of`]).
+//! **A value** crosses Temporal as one JSON text encoded as [`JSON_PLAIN`] ([`Encoded`]): written in its canonical form ([`encoded()`]), handed to Temporal as one payload of a raw value ([`raw()`]), and read as one JSON text in which no object names a key twice and nothing nests deeper than 256 (temporal §10) ([`value_of`]).
 
 mod begun;
 mod crossing;

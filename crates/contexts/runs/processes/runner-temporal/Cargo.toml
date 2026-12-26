@@ -17,7 +17,8 @@ workspace = true
 # engine's failures of an attempt past a limit with the 90 seconds with no beat, the most that a
 # failure's wait may be, a run's start and record, and a key as it is written where it is not to
 # be read; `check` the digest of a step's commands, and a run's checked graph; `canonical` the
-# canonical form of a value; and `serde_json` a value, and a command, a job, a start and a
+# canonical form of a value; `nesting` the first key that an object of a value names twice,
+# and `pointer` the steps to it; and `serde_json` a value, and a command, a job, a start and a
 # record's write as JSON. `machine` makes a run's steps and its record; `runner` is the port that
 # the runner implements; `kept-runs` and `kept-starts` the ports through which the server's
 # activities write a run's record and read its start back; `kept-deployments` the port that
@@ -38,6 +39,8 @@ kept-runs.workspace = true
 kept-starts.workspace = true
 log.workspace = true
 machine.workspace = true
+nesting.workspace = true
+pointer.workspace = true
 runner.workspace = true
 runs.workspace = true
 serde_json.workspace = true
