@@ -6,6 +6,7 @@ use std::fs::Permissions;
 use std::io::{self, Read};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use kinegraph_cli_runtime::{NotText, file_text, file_text_within, read_within, resolved};
 use output::{FileUnreadable, NoFile};
@@ -17,9 +18,16 @@ fn folder() -> PathBuf {
     folder
 }
 
-/// Returns the path of a file of the tests' folder named `name`, which holds `bytes`.
+/// The count of the files that these tests wrote in this process, which makes each one's name its own.
+static WRITTEN: AtomicU32 = AtomicU32::new(0);
+
+/// Returns the path of a file of its own in the tests' folder, whose name is the process's id, a count and `name`, and which holds `bytes`: one that an earlier run left there, at whatever mode, is removed first.
 fn written(name: &str, bytes: &[u8]) -> PathBuf {
-    let path = folder().join(name);
+    let count = WRITTEN.fetch_add(1, Ordering::Relaxed);
+    let path = folder().join(format!("{}-{count}-{name}", std::process::id()));
+    if path.exists() {
+        std::fs::remove_file(&path).unwrap();
+    }
     std::fs::write(&path, bytes).unwrap();
     path
 }
