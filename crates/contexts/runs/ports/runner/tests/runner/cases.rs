@@ -33,11 +33,12 @@ fn each_case_gives_its_graph_and_a_refused_one_gives_none() {
 
 /// Each case is found by its own name, and a name that no case has finds none.
 ///
-/// Scenario: each case of the suite is asked for by its name; then a name that no case has, `no_such_case`.
+/// Scenario: each case of the suite is asked for by its name; then a name that no case has, `no_such_case`; then `thin`, which begins a case's name, and `thin_big_more`, a case's name with more after it.
 ///
 /// Expected behavior:
 /// - each name gives the case of that name, with its document;
-/// - `no_such_case` gives none.
+/// - `no_such_case` gives none;
+/// - `thin` and `thin_big_more` give none, for a case is found by its whole name alone.
 #[test]
 fn each_case_is_found_by_its_name_and_a_name_that_no_case_has_finds_none() {
     for listed in cases() {
@@ -45,4 +46,6 @@ fn each_case_is_found_by_its_name_and_a_name_that_no_case_has_finds_none() {
         assert_eq!(found, Some((listed.name, listed.document)));
     }
     assert!(case("no_such_case").is_none());
+    assert!(case("thin").is_none());
+    assert!(case("thin_big_more").is_none());
 }
