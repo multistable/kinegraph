@@ -297,3 +297,50 @@ fn an_outcome_that_cannot_be_read_fails_its_attempt_as_violated() {
         );
     }
 }
+
+/// A failure whose detail cannot be read fails its attempt as `failure.violated`, which says of another attempt what the failure said: that another attempt could help where the failure is not marked as not to be tried again, and its delay before a next attempt where the delay is within the most.
+///
+/// Scenario: how an attempt settled is taken, through `taken`, of failures of the type `shop.busy` whose one detail is not one JSON text: one that may be tried again and names no delay; and one marked as not to be tried again, with a delay of 1.5 seconds.
+///
+/// Expected behavior:
+/// - each is a `failure.violated` that the engine made;
+/// - the first allows another attempt and names no delay; the second allows none, and names the delay of 1.5 seconds.
+///
+/// It breaks where a `failure.violated` allows no other attempt and names no delay, whatever the failure said.
+#[test]
+fn a_violated_failure_says_of_another_attempt_what_the_failure_said() {
+    let delay = Duration::from_millis(1_500);
+    let unread = vec![plain("{")];
+    let rows = [
+        (
+            ApplicationFailure {
+                details: unread.clone(),
+                ..busy()
+            },
+            true,
+            None,
+        ),
+        (
+            ApplicationFailure {
+                details: unread,
+                non_retryable: true,
+                next_retry_delay: Some(delay),
+                ..busy()
+            },
+            false,
+            Some(delay),
+        ),
+    ];
+    for (failure, retryable, retry_after_seconds) in rows {
+        let Settled::Made(made) = taken(&Outcome::Failed(failure.clone())) else {
+            panic!("not made: {failure:?}");
+        };
+        let made = made.failure();
+        assert_eq!(made.error.error_type.0, "failure.violated", "{failure:?}");
+        assert_eq!(
+            (made.retryable, made.retry_after_seconds),
+            (retryable, retry_after_seconds),
+            "{failure:?}"
+        );
+    }
+}
