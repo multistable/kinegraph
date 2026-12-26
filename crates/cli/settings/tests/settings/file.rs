@@ -150,6 +150,39 @@ fn a_file_that_is_not_read_is_said_with_its_path() {
     ));
 }
 
+/// A carriage return alone ends a line of a file that is no TOML, as the check's parser ends one; `toml` chooses the place that it says, just after the carriage return or at it.
+///
+/// Scenario: four files, each no TOML for a carriage return alone: in a bare line, `mode = "development"\rlisten = 1`, after a comment, `# a\rmode = "development"`, and in a multi-line string, `mode = """a\rb"""`, of each of which `toml` says the place just after it; and in a one-line string, `mode = "a\rb"`, of which it says the carriage return itself.
+///
+/// Expected behavior:
+/// - the first three are no TOML at line 2, column 1;
+/// - the fourth is no TOML at line 1, column 10, the carriage return's.
+#[test]
+fn a_carriage_return_alone_ends_a_line_of_a_file_that_is_no_toml() {
+    let placed = |text: &str| {
+        let name = written(text.as_bytes());
+        match read_named(Some(Path::new(&name)), &[], &[]) {
+            Err(NotRead::File(Unread::Unreadable(FileUnreadable::NotToml {
+                path: _,
+                line,
+                column,
+            }))) => (line.get(), column.get()),
+            read => panic!("{text:?} is not refused as no TOML: {read:?}"),
+        }
+    };
+
+    assert_eq!(
+        [
+            "mode = \"development\"\rlisten = 1\n",
+            "# a\rmode = \"development\"\n",
+            "mode = \"\"\"a\rb\"\"\"\n",
+            "mode = \"a\rb\"\n",
+        ]
+        .map(placed),
+        [(2, 1), (2, 1), (2, 1), (1, 10)]
+    );
+}
+
 /// The folder that the program was started in is asked for only where the file's path is relative, and where it is gone, the file is not there, said with its path as it was written.
 ///
 /// Scenario: `--config` names a file that keeps the store in memory, which names no file, by its absolute path, with a folder that cannot be asked for; then a relative path, with a folder that is gone.
