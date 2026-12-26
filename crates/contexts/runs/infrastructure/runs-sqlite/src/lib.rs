@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! runs' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the move that makes them, and [`Tables`], the adapter of the port that keeps the runs of each space and of the local runner's own port, which keeps what a live run goes on from.
+//! runs' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the move that makes them, and [`Tables`], the adapter of the port that keeps the runs of each space, of the local runner's own port, which keeps what a live run goes on from, and of the port by which the Temporal runner reads back the starts that were written and lists the starts that wait.
 //!
 //! **The move.** [`MAKE_TABLES`] makes runs' tables, each `STRICT`, so that a column holds values of its own type alone, and each named `runs_` and then what it holds. It is a move as `kinegraph-sqlite`'s `forward` takes one, and [`Tables::new`] is handed a connection to a database that it has moved; the adapter makes no table itself. Like every move, it begins and ends no transaction, since `forward` refuses a move that does.
 //!
@@ -22,6 +22,8 @@
 //! - [`KeptRuns::start`]: one transaction that takes the write lock at its start. Where the start has a key, it is kept first, by one `INSERT … ON CONFLICT DO NOTHING`, which finds the run that the key names and keeps the start in one statement; where it was not kept, the run that the key names is read and the transaction rolled back, four statements in all. Otherwise the run, its `started` and its `n` parts are kept: `n + 5` statements with a key, `n + 4` with none, each counting its begin and its commit.
 //! - [`KeptRuns::write`]: one transaction that takes the write lock at its start: the run's number and ended mark; then, where the write's number is greater than the record's and the run has not ended, each part where its `changed` is greater than the one held, the number, and, where the write ends the run, its end: its ended mark, the removal of its `started`, and the four statements that clear what it went on from, its occurrences, its timers, its progress and its attempts' texts. `n + 4` statements, `n + 10` for the one that ends the run, and three where the run is not kept, where the write's number is not greater than the record's, which changes nothing, or where the run has ended.
 //! - [`KeptRuns::parts`]: one transaction that reads one state of the database: the record's number, and, where `after` is below it, its parts. Four statements, three where `after` is not below the number or no run is kept.
+//! - [`KeptStarts::written`]: one transaction that reads one state of the database: the run's digest and ended mark, and, of a live run, its `started` with the instant of its start; four statements, three where no live run of that id is kept.
+//! - [`KeptStarts::waiting`]: one statement, the `started` rows of the runs that have not ended, each read with its record by its key, of those with no record or with one numbered 1 or below, of which all but those numbered 1 are answered as unreadable; sorted by their instants as the module of the store says, since an instant kept as the format writes it does not compare as its text does.
 //! - [`KeptLiveRuns::step`]: one transaction that takes the write lock at its start: the run's digest and ended mark; its progress; the record's write as `KeptRuns::write` makes it, its number and ended mark, each part and the number; an `INSERT` for each of the `a` attempts, each with its wait as its first limit, and `t` timers that the step writes; the progress; where the write ends the run, its end, six statements as above; and the commit. `n + a + t + 7` statements, `n + a + t + 13` for the step that ends the run, and fewer for one that is refused.
 //! - [`KeptLiveRuns::hand_out`]: one transaction that takes the write lock at its start: the run's digest and ended mark, the attempt's marks, the record's write, the attempt's mark of its hand-out with the first limit that the hand-out carries, and the commit; `n + 7` statements.
 //! - [`KeptLiveRuns::record_settled`]: one transaction that takes the write lock at its start: the attempt's marks, the run's digest and ended mark, its progress, the occurrence, the progress, the attempt's end, and the commit; eight statements.
@@ -36,9 +38,9 @@
 //!
 //! Parts are given in the order of their kinds, then of their places, then of their names, each compared as SQLite's `BINARY` collation compares texts, byte by byte; the database's texts are UTF-8, SQLite's own encoding for a new database, which `kinegraph-sqlite` does not change. A start whose key names a run keeps nothing; one whose run's id is kept already in the space is refused by `runs_records`' key, and answered [`NotKept::Unavailable`], with nothing kept. A start, or a write numbered greater than the record's of a run that has not ended, whose number or a part's `changed` is past 2⁶³ − 1, which SQLite's whole numbers do not reach, is unavailable too, with nothing kept; an `after` past it holds no part.
 //!
-//! A call answers [`NotRead::Unreadable`], or the `Unreadable` of its own refusal where a write reads it, where what the database holds cannot be read back as it was kept, and nothing that the call read is given: a row, such as a text that is not UTF-8, a value of another type than its column's, a number or a `changed` below 1, an ended mark other than 0 or 1, a first limit that is none of the three, a text that is not an occurrence or an attempt as the format writes one, or an instant that is not one; a table or a column that is gone, from the first call that meets it and each after; or a damaged page or a file that is no database. Where SQLite fails it otherwise, as where another connection holds the database past the connection's busy time, it answers [`NotRead::Unavailable`], or the `Unavailable` of its own refusal, and nothing of it is kept. The adapter never panics on a row, and writes none that it cannot read. What another tool writes is outside what the port promises.
+//! A call answers [`NotRead::Unreadable`], or the `Unreadable` of its own refusal where a write reads it, where what the database holds cannot be read back as it was kept, and nothing that the call read is given: a row, such as a text that is not UTF-8, a value of another type than its column's, a number or a `changed` below 1, an ended mark other than 0 or 1, a first limit that is none of the three, a text that is not an occurrence or an attempt as the format writes one, a start's first occurrence that is no `started`, or none of a live run, a start with no record of its run, or with one numbered below 1, which the starts that wait read too, a space that is not written as a space is, or an instant that is not one; a table or a column that is gone, from the first call that meets it and each after; or a damaged page or a file that is no database. The starts that wait are read from the table of the starts alone, so a live run numbered 1 whose `started` is gone is not among them, and what its start was kept with is unreadable. Where SQLite fails it otherwise, as where another connection holds the database past the connection's busy time, it answers [`NotRead::Unavailable`], or the `Unavailable` of its own refusal, and nothing of it is kept. The adapter never panics on a row, and writes none that it cannot read. What another tool writes is outside what the port promises.
 //!
-//! **The two modules.** `store` holds every statement of the tables of the records, the keys, the starts' `started` and the parts, and `live` every statement of the tables of the occurrences, the progress, the attempts and the timers. `live` reads and writes the store's tables only through the functions over a transaction that the store's head lists, in its own transaction of a call; and the store makes one call into `live`, its clearing of a run, from its one end of a run. A run's end touches the tables of both, which is why one crate gives both ports over one connection.
+//! **The two modules.** `store` holds every statement of the tables of the records, the keys, the starts' `started` and the parts, those of [`KeptStarts`] among them, and `live` every statement of the tables of the occurrences, the progress, the attempts and the timers. `live` reads and writes the store's tables only through the functions over a transaction that the store's head lists, in its own transaction of a call; and the store makes one call into `live`, its clearing of a run, from its one end of a run. A run's end touches the tables of both, which is why one crate gives the port that keeps the runs and the local runner's own port over one connection.
 
 mod live;
 mod store;
@@ -52,6 +54,7 @@ use graphs::WorkflowName;
 #[cfg(doc)]
 use kept_live_runs::KeptLiveRuns;
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
+use kept_starts::{KeptStarts, Waiting, Written};
 use runs::record::RecordWrite;
 use runs::{RunId, StartKey};
 use sqlite::Connection;
@@ -159,7 +162,7 @@ CREATE TABLE runs_timers (
 CREATE INDEX runs_timers_in_order ON runs_timers (at, key, space, run);
 ";
 
-/// runs' tables in one SQLite database, through one connection that the calls take in turn: the adapter of [`KeptRuns`] and of [`KeptLiveRuns`].
+/// runs' tables in one SQLite database, through one connection that the calls take in turn: the adapter of [`KeptRuns`], of [`KeptLiveRuns`] and of [`KeptStarts`].
 #[derive(Debug)]
 pub struct Tables {
     /// The connection to the database, which one call holds at a time.
@@ -241,5 +244,25 @@ impl KeptRuns for Tables {
             Ok(mut connection) => store::write(&mut connection, space, run, write),
             Err(not_read) => Err(store::not_kept(not_read)),
         })
+    }
+}
+
+impl KeptStarts for Tables {
+    fn written(
+        &self,
+        space: &Space,
+        run: &RunId,
+    ) -> impl Future<Output = Result<Option<Written>, NotRead>> + Send {
+        ready(
+            self.connection()
+                .and_then(|mut connection| store::start_written(&mut connection, space, run)),
+        )
+    }
+
+    fn waiting(&self) -> impl Future<Output = Result<Vec<Waiting>, NotRead>> + Send {
+        ready(
+            self.connection()
+                .and_then(|connection| store::starts_waiting(&connection)),
+        )
     }
 }

@@ -63,6 +63,12 @@ impl ActivityId {
         ))
     }
 
+    /// Returns the id of the reading of a run's written start, which its program asks for first, once in each run: `start-read`.
+    #[must_use]
+    pub fn start_read() -> Self {
+        Self("start-read".to_owned())
+    }
+
     /// Returns the id of the write of the piece numbered `piece` of the snapshot numbered `snapshot` (Temporal runner §4, §7): `snapshot/`, the snapshot's number, `/` and the piece's number.
     #[must_use]
     pub fn piece_write(snapshot: NonZeroU64, piece: NonZeroU64) -> Self {

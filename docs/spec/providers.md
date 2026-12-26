@@ -198,6 +198,8 @@ A deployment refuses nothing more for a provider's kinds than for any other (dep
 
 ## 9. Laws
 
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
+
 | | Law | Held by |
 |---|---|---|
 | V1 | **A key, one subscription.** However often upkeep asks for a key of a subscription, its provider keeps one subscription for it at the outside system and answers one id | the cases that kinegraph's own libraries hold for a provider, run with a stand-in for the outside system against each provider that this repository holds. A provider that is written elsewhere is given the same cases, and its author runs them |

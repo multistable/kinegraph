@@ -222,7 +222,7 @@ The kind's manifest refuses most of what can be written wrongly, as any manifest
 
 ## 9. Laws
 
-No law has its holder yet, and the change that builds a holder names it in this table.
+No law has its holder yet: each cell says what kind of thing will hold its law, as [foundations](foundations.md) §4 says a cell does.
 
 | | Law | Its holder, to come |
 |---|---|---|

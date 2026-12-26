@@ -109,7 +109,7 @@ An upkeep's job is of no kind (providers §5), so no manifest states what its wo
 
 A *stated failure* is what a kind's manifest states in `failures` of one error type: the error type, its description and, where it states one, the schema of its details.
 
-**The engine validates the failure that arrives for a firing's attempt or an asked job's (machine §5.11), from a worker or from a mounted program,** as it validates a result (types §2.5). A failure passes where its error type is one that the kind's manifest states, with the details that the manifest states for it. It passes also where its error type is one of the four of §3.1 that a worker's library, the library of a mounted process or a provider makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `given.violated`, with the details that its row states. A failure that passes settles the attempt as it said. Any other does not pass: a worker's is answered `violated` (worker §3), and the attempt fails with `failure.violated`, keeping what the failure said of another attempt.
+**The engine validates the failure that arrives for a firing's attempt or an asked job's (machine §5.11), from a worker or from a mounted program,** as it validates a result (types §2.5). A failure passes where its error type is one that the kind's manifest states, with the details that the manifest states for it. It passes also where its error type is one of the four of §3.1 that a worker's library, the library of a mounted process or a provider makes, `attempt.crashed`, `secret.not_found`, `connection.not_found` and `given.violated`, with the details that its row states. A failure that passes settles the attempt as it said. Any other does not pass: a worker's is answered `violated` where it settled over HTTP (worker §3), and the attempt fails with `failure.violated`, keeping what the failure said of another attempt.
 
 **The error that a process closes on `failed` with is one of its kind's too.** Where the kind's code gives the payload of `failed`, the payload is held to the errors that the kind states, and not to all that the port may emit (§5). In a turn's result it is validated with the result, and one that does not pass fails the attempt with `result.violated`. As an emission of a mounted program it arrives as an occurrence of its own, and one that does not pass becomes a closing on `failed` with `emission.violated` (types §2.5).
 
@@ -123,7 +123,7 @@ A *stated failure* is what a kind's manifest states in `failures` of one error t
 
 ## 6. Laws
 
-Where a law has a holder in this build, its cell names it after "so far", and the change that builds another names it in this table.
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
 
 | | Law | Its holder |
 |---|---|---|
