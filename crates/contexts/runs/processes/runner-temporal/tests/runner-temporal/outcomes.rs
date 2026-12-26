@@ -54,35 +54,24 @@ enum Retryable {
     No,
 }
 
-/// Each limit of Temporal's that ran out gives the failure that the engine makes, of its error type: `SCHEDULE_TO_START` gives `attempt.no_worker`, `START_TO_CLOSE` gives `attempt.timed_out`, and `HEARTBEAT` gives `attempt.lost`.
+/// Each limit of Temporal's that ran out is the failure past a limit that the engine makes: `SCHEDULE_TO_START` is `NoWorker`, `START_TO_CLOSE` is `TimedOut`, and `HEARTBEAT` is `Lost`.
 ///
 /// Scenario: how an attempt settled is taken of an activity ended by each of the three limits.
 ///
 /// Expected behavior:
-/// - each names the failure past a limit of its row's error type;
-/// - each settles as that failure, made by the engine as `LimitFailure` makes it.
+/// - each names its row's failure past a limit;
+/// - each settles as that failure, as `LimitFailure` makes it.
 #[test]
-fn each_timeout_gives_the_engine_s_failure_of_its_error_type() {
+fn each_timeout_is_the_failure_past_its_limit() {
     let rows = [
-        (
-            Timeout::ScheduleToStart,
-            LimitFailure::NoWorker,
-            "attempt.no_worker",
-        ),
-        (
-            Timeout::StartToClose,
-            LimitFailure::TimedOut,
-            "attempt.timed_out",
-        ),
-        (Timeout::Heartbeat, LimitFailure::Lost, "attempt.lost"),
+        (Timeout::ScheduleToStart, LimitFailure::NoWorker),
+        (Timeout::StartToClose, LimitFailure::TimedOut),
+        (Timeout::Heartbeat, LimitFailure::Lost),
     ];
-    for (timeout, failure, error_type) in rows {
-        assert_eq!(timeout.failure(), failure, "{error_type}");
-        let Ok(Settled::Made(made)) = settled(&Outcome::TimedOut(timeout)) else {
-            panic!("{error_type} is a failure that the engine made");
-        };
-        assert_eq!(made.failure().error.error_type.0, error_type);
-        assert_eq!(Some(made), failure.made(), "{error_type}");
+    for (timeout, failure) in rows {
+        assert_eq!(timeout.failure(), failure, "{timeout:?}");
+        let taken = settled(&Outcome::TimedOut(timeout));
+        assert_eq!(taken, Ok(Settled::Made(failure.made())), "{timeout:?}");
     }
 }
 

@@ -96,21 +96,6 @@ impl Timeout {
             Self::Heartbeat => LimitFailure::Lost,
         }
     }
-
-    /// Returns the failure that the engine makes of an attempt past this limit, as [`LimitFailure::made`] gives it.
-    ///
-    /// # Panics
-    ///
-    /// Never: [`Made::new`], the one maker of a [`Made`], takes each of the three failures past a limit, as the tests of the published language of runs hold.
-    #[must_use]
-    #[expect(
-        clippy::expect_used,
-        reason = "the one maker of a made failure takes each failure past a limit, as a test holds"
-    )]
-    pub fn made(self) -> Made {
-        let made = self.failure().made();
-        made.expect("the engine makes this failure of an attempt past a limit")
-    }
 }
 
 /// Returns how the attempt whose activity ended with `outcome` settled, as `attempt_settled` carries it (machine §2, Temporal runner §5): a completed activity's result, and an application failure's failure, each as the worker gave it, which the machine judges; and of a limit that ran out, the failure that the engine makes.
@@ -122,7 +107,7 @@ pub fn settled(outcome: &Outcome) -> Result<Settled, Unread> {
     Ok(match outcome {
         Outcome::Completed(result) => Settled::Given(Settlement::Result(one_value(result)?)),
         Outcome::Failed(failure) => Settled::Given(Settlement::Failure(failure.failure()?)),
-        Outcome::TimedOut(timeout) => Settled::Made(timeout.made()),
+        Outcome::TimedOut(timeout) => Settled::Made(timeout.failure().made()),
     })
 }
 
@@ -130,11 +115,11 @@ pub fn settled(outcome: &Outcome) -> Result<Settled, Unread> {
 ///
 /// # Panics
 ///
-/// Never: [`Made::new`], the one maker of a [`Made`], takes each failure that this makes, a violation as the details of either type, with what each type's row says of another attempt, as `an_outcome_that_cannot_be_read_fails_its_attempt_as_violated` holds of every case.
+/// Never: [`Made::new`] takes each failure that this makes, a violation as the details of either type, with what each type's row says of another attempt, as `an_outcome_that_cannot_be_read_fails_its_attempt_as_violated` holds of every case.
 #[must_use]
 #[expect(
     clippy::expect_used,
-    reason = "the one maker of a made failure takes each that this makes, as a test holds of every case"
+    reason = "`Made::new` takes each failure that this makes, as a test holds of every case"
 )]
 pub fn taken(outcome: &Outcome) -> Settled {
     let unread = match settled(outcome) {
@@ -144,7 +129,7 @@ pub fn taken(outcome: &Outcome) -> Settled {
     let failure = match outcome {
         Outcome::Completed(values) => result_violated(values, unread),
         Outcome::Failed(failure) => failure_violated(failure, unread),
-        Outcome::TimedOut(timeout) => return Settled::Made(timeout.made()),
+        Outcome::TimedOut(timeout) => return Settled::Made(timeout.failure().made()),
     };
     Settled::Made(Made::new(failure).expect("the engine makes this failure of an attempt"))
 }
