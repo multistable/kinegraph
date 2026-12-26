@@ -14,6 +14,7 @@
 
 use std::collections::BTreeSet;
 
+use schemars::Schema;
 use serde_json::{Map, Value, json};
 
 use crate::generated::most::state_most;
@@ -256,6 +257,25 @@ fn add_later_case(schema: &mut Value, tag: &str, named: Option<&str>) {
     let mut all = cases;
     all.push(Value::Object(later));
     object.insert("anyOf".to_owned(), Value::Array(all));
+}
+
+/// Adds to a sum told apart by its one member, whose every case is an object of one member named for the case, as its `oneOf` states them, the later case: an object of one member, named for none of the cases. The later case refuses each case's own member, since the sum's cases are told apart by it, and they stay a `oneOf`; a file that is read past leaves the sum's definition, as `read_past` does a sum whose cases are told apart by what each refuses. The later case takes the title of the name `named` and `Later`, as [`add_later_case`] titles one, and `description`, which says what the sum's page leaves to a later build.
+pub(crate) fn add_later_member_case(schema: &mut Schema, named: &str, description: &str) {
+    let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
+        return;
+    };
+    let members: Map<String, Value> = (cases.iter())
+        .filter_map(|case| case.pointer("/required/0").and_then(Value::as_str))
+        .map(|member| (member.to_owned(), Value::Bool(false)))
+        .collect();
+    cases.push(json!({
+        "type": "object",
+        "title": format!("{named}Later"),
+        "description": description,
+        "properties": members,
+        "minProperties": 1,
+        "maxProperties": 1,
+    }));
 }
 
 /// Returns the cases of `schema`: its `oneOf`, or its `anyOf`, where it has one.
