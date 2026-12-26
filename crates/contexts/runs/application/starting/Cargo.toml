@@ -18,12 +18,14 @@ workspace = true
 # port that those use cases ask; `kept-runs` the port that keeps the runs; `machine` judges
 # a start and gives the record that it writes; `runner` the runner that carries a run out,
 # and the clock; `runs` the calls' bodies and replies, a record's parts and an instant;
-# `serde_json` a start's event; `lru` the map's order of use; `uuid` a run's id; and `log`
-# the server's lines.
+# `serde_json` a start's event; `lru` the map's order of use; `uuid` a run's id;
+# `futures-util` the first of a held `read`'s waiter and the clock; and `log` the server's
+# lines.
 [dependencies]
 access.workspace = true
 check.workspace = true
 deploying.workspace = true
+futures-util.workspace = true
 graphs.workspace = true
 kept-deployments.workspace = true
 kept-runs.workspace = true
