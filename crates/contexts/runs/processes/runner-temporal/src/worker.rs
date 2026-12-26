@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The server's own worker of Temporal's (Temporal runner §2, §8): on the server's queue, it carries each run's program and the server's two activities, and puts in the map of checked graphs each graph that a program asks for.
+
+use std::pin::pin;
+use std::sync::Arc;
+
+use futures_util::future::{Either, select};
+use kept_deployments::KeptDeployments;
+use kept_runs::KeptRuns;
+use kept_starts::KeptStarts;
+use starting::CheckedGraphs;
+use temporalio_client::Client;
+use temporalio_sdk::{Runtime, Worker, WorkerOptions};
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+
+use crate::Queues;
+use crate::program::{Load, Program};
+use crate::server::Served;
+
+/// The server's own worker of Temporal's, with what keeps the deployments and the map of checked graphs, from which it loads each graph that a program asks for.
+pub struct ServerWorker<D> {
+    /// Temporal's worker.
+    worker: Worker,
+    /// The loads that the programs ask for.
+    loads: UnboundedReceiver<Load>,
+    /// What keeps the deployments.
+    deployments: Arc<D>,
+    /// The map of checked graphs.
+    graphs: Arc<CheckedGraphs>,
+}
+
+/// Temporal's library did not make the worker: its options, as this build gives them, or its connection, are refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotMade;
+
+/// The worker stopped otherwise than by its stop: Temporal's library ended it with an error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stopped;
+
+impl<D> ServerWorker<D>
+where
+    D: KeptDeployments + Send + Sync + 'static,
+{
+    /// Returns the worker of `runtime` that takes, through `client`, the server's queue of `queues`, where each run's program and the server's activities are, over `store`, `deployments` and `graphs`, the jobs going to the queues of `queues`.
+    ///
+    /// # Errors
+    ///
+    /// [`NotMade`] where Temporal's library refuses the worker.
+    pub fn new<S>(
+        runtime: &Runtime,
+        client: Client,
+        queues: &Queues,
+        store: Arc<S>,
+        deployments: Arc<D>,
+        graphs: Arc<CheckedGraphs>,
+    ) -> Result<Self, NotMade>
+    where
+        S: KeptRuns + KeptStarts + Send + Sync + 'static,
+    {
+        let (asks, loads) = unbounded_channel();
+        let served = Served {
+            store,
+            deployments: Arc::clone(&deployments),
+            graphs: Arc::clone(&graphs),
+        };
+        let held = Arc::clone(&graphs);
+        let jobs = queues.clone();
+        let options = WorkerOptions::new(queues.server().to_owned())
+            .register_activities(served)
+            .register_workflow_with_factory(move || {
+                Program::new(Arc::clone(&held), asks.clone(), jobs.clone())
+            })
+            .map_err(|_| NotMade)?
+            .build();
+        let worker = Worker::new(runtime, client, options).map_err(|_| NotMade)?;
+        Ok(Self {
+            worker,
+            loads,
+            deployments,
+            graphs,
+        })
+    }
+
+    /// Returns what stops the worker once it is called: it takes nothing more, ends what it has taken, and [`ServerWorker::serve`] then ends.
+    pub fn stopper(&self) -> impl Fn() + Send + Sync + 'static {
+        self.worker.shutdown_handle()
+    }
+
+    /// Serves the server's queue until the worker is stopped, and loads each graph that a program asks for meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// [`Stopped`] where Temporal's library ended the worker with an error.
+    pub async fn serve(self) -> Result<(), Stopped> {
+        let Self {
+            mut worker,
+            loads,
+            deployments,
+            graphs,
+        } = self;
+        let serving = pin!(worker.run());
+        let loading = pin!(load(loads, deployments, graphs));
+        match select(serving, loading).await {
+            Either::Left((ran, _)) => ran.map_err(|_| Stopped),
+            Either::Right(((), serving)) => serving.await.map_err(|_| Stopped),
+        }
+    }
+}
+
+/// Puts in `graphs` each graph that a program asks for on `loads`, as [`CheckedGraphs::graph`] reads it from `deployments`, one after another, until no program can ask again.
+async fn load<D: KeptDeployments>(
+    mut loads: UnboundedReceiver<Load>,
+    deployments: Arc<D>,
+    graphs: Arc<CheckedGraphs>,
+) {
+    while let Some(load) = loads.recv().await {
+        let Load {
+            space,
+            workflow,
+            revision,
+        } = load;
+        if graphs
+            .graph(&*deployments, &space, &workflow, &revision)
+            .await
+            .is_err()
+        {
+            log::warn!(
+                "the graph of the revision {} of the space {} is not loaded: the program's task fails again, and asks again",
+                revision.as_str(),
+                space.as_str()
+            );
+        }
+    }
+}

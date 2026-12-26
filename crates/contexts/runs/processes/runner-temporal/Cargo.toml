@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runner-temporal"
-description = "The Temporal runner's own values: the ids that it gives Temporal, what it issues for each command of a step, what it takes of Temporal's outcome of an activity, and a value as it crosses Temporal."
+description = "The Temporal runner: the program that carries a run, the server's two activities and its own worker of Temporal's, the runner that starts a run's program, and the runner's own values."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,16 +12,54 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `access` gives a space; `graphs` a kind with its version, and an error type; `runs` a
-# step's commands, the job that a worker is handed, how an attempt settled, the engine's
-# failures of an attempt past a limit with the 90 seconds with no beat, the most that a
-# failure's wait may be, and a key as it is written where it is not to be read; `check` the
-# digest of a step's commands; `canonical` the canonical form of a value; and `serde_json` a
-# value, and a command and a job as JSON.
+# `access` gives a space; `graphs` a kind with its version, a revision's digest and an error
+# type; `runs` a step's commands, the job that a worker is handed, how an attempt settled, the
+# engine's failures of an attempt past a limit with the 90 seconds with no beat, the most that a
+# failure's wait may be, a run's start and record, and a key as it is written where it is not to
+# be read; `check` the digest of a step's commands, and a run's checked graph; `canonical` the
+# canonical form of a value; and `serde_json` a value, and a command, a job, a start and a
+# record's write as JSON. `machine` makes a run's steps and its record; `runner` is the port that
+# the runner implements; `kept-runs` and `kept-starts` the ports through which the server's
+# activities write a run's record and read its start back; `kept-deployments` the port that
+# keeps the revisions, and `deploying` why a revision's graph is not given; `starting` the map of
+# checked graphs; `tokio` the queue of the graphs that a program asks to be loaded, and
+# `futures-util` the program's open activities and timers, taken in the order in which
+# Temporal's library ends them; `log` the server's lines; and Temporal's five crates the program,
+# its activities, the server's worker of Temporal's and the client that starts a program.
 [dependencies]
 access.workspace = true
 canonical.workspace = true
 check.workspace = true
+deploying.workspace = true
+futures-util = { workspace = true, features = ["alloc"] }
 graphs.workspace = true
+kept-deployments.workspace = true
+kept-runs.workspace = true
+kept-starts.workspace = true
+log.workspace = true
+machine.workspace = true
+runner.workspace = true
 runs.workspace = true
 serde_json.workspace = true
+starting.workspace = true
+temporalio-client.workspace = true
+temporalio-common.workspace = true
+temporalio-macros.workspace = true
+temporalio-sdk.workspace = true
+temporalio-workflow.workspace = true
+# `sync`: the queue of the graphs that a program asks to be loaded.
+tokio = { workspace = true, features = ["sync"] }
+
+# The tests run the server's worker of Temporal's on tokio's runtime of many threads, which
+# Temporal's worker asks for (`rt-multi-thread`), against Temporal's development server, which
+# `temporal` starts for each test, over the ports' adapters in memory, each included by its
+# path: those of `kept-runs` and `kept-starts`, which `at-once` answers, and releases' adapter
+# of the deployments, with the texts that its tests keep, which keep a revision through
+# `deployments` and list what `releases` names. A run's start is taken at the server's clock,
+# `runs-clock`.
+[dev-dependencies]
+at-once.workspace = true
+deployments.workspace = true
+releases.workspace = true
+runs-clock.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }

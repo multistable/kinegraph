@@ -30,6 +30,8 @@ pub enum Unread {
     DetailsPastOne,
     /// An application failure's delay before a next try is past the most that a failure's wait may be, [`runs::MOST_RETRY_AFTER`].
     WaitPastTheMost,
+    /// Temporal handed no value, or more than one, where one value is read: an activity's result, or the argument of a program or of an activity.
+    NotOneValue,
 }
 
 /// Returns `value` as it crosses Temporal: its canonical form (document §1), encoded as [`JSON_PLAIN`].

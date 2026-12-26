@@ -1,0 +1,291 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What a test of the program is handed: Temporal's development server, which the pinned `temporal` starts for the test alone, in memory, on a free port of `127.0.0.1`, with time skipped where an execution asks for it, and stops with the test; a client of it; the ports' adapters in memory, with the revision of a case deployed; the server's own worker of Temporal's over them, which a test runs while it waits; and the run's record as the store keeps it.
+
+use std::collections::BTreeMap;
+use std::future::Future;
+use std::net::TcpListener;
+use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::future::join;
+use kinegraph_runner::{Case, Observed, Ran, cases, observed};
+use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, TemporalRunner};
+use kinegraph_runs::record::Record;
+use kinegraph_runs::{RunId, Start, StartReply};
+use kinegraph_starting::{CheckedGraphs, start};
+use runs_clock::SystemClock;
+use temporalio_client::tonic::Request;
+use temporalio_client::{
+    Client, ClientOptions, Connection, ConnectionOptions, Url, WorkflowGetResultOptions,
+};
+use temporalio_common::UntypedWorkflow;
+use temporalio_common::protos::temporal::api::common::v1::{TimeSkippingConfig, WorkflowExecution};
+use temporalio_common::protos::temporal::api::workflow::v1::WorkflowExecutionOptions;
+use temporalio_common::protos::temporal::api::workflowservice::v1::UpdateWorkflowExecutionOptionsRequest;
+use temporalio_sdk::Runtime;
+use temporalio_sdk::runtime::RuntimeOptions;
+
+use crate::keeping_deployments::Keeping as Deployments;
+use crate::keeping_starts::Keeping as Store;
+use crate::kept_texts::kept;
+use crate::shop;
+
+/// The pinned `temporal`, as `cargo xtask doctor --install` puts it in the checkout's `target/tools`.
+const TEMPORAL: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../../../target/tools/bin/temporal"
+);
+
+/// The longest that a development server takes before it answers a client.
+const READY: Duration = Duration::from_secs(30);
+
+/// How long a test waits between two tries at a server that does not answer yet.
+const TRIED_AGAIN: Duration = Duration::from_millis(100);
+
+/// The namespace that the development server makes: the one where the tests' programs run.
+const NAMESPACE: &str = "default";
+
+/// The name of the principal that starts each run.
+const PRINCIPAL: &str = "ci-bot";
+
+/// A development server of Temporal's, started for one test and stopped once it is dropped.
+pub(crate) struct DevServer {
+    /// Its process.
+    child: Child,
+    /// The port of its front end.
+    port: u16,
+}
+
+impl DevServer {
+    /// Starts a server in memory, on a free port of `127.0.0.1`, with no web interface, with time skipped where an execution asks for it, and with no setting of `TEMPORAL_*` read from the environment. It writes its process's id to the tests' own folder of `target`, as `temporal-<id>`, so that a person can see that none outlives its test.
+    pub(crate) fn start() -> Self {
+        let port = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let mut command = Command::new(TEMPORAL);
+        command.args(["server", "start-dev", "--ip", "127.0.0.1", "--port"]);
+        command.arg(port.to_string());
+        command.args(["--headless", "--log-level", "never"]);
+        command.args([
+            "--dynamic-config-value",
+            "frontend.WorkflowTimeSkippingEnabled=true",
+        ]);
+        for (name, _) in std::env::vars_os() {
+            if name.to_string_lossy().starts_with("TEMPORAL_") {
+                command.env_remove(name);
+            }
+        }
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let child = command.spawn().unwrap();
+        let noted = format!("{}/temporal-{}", env!("CARGO_TARGET_TMPDIR"), child.id());
+        std::fs::write(noted, port.to_string()).unwrap();
+        Self { child, port }
+    }
+
+    /// Returns a client of the server's namespace `default`, once the server answers one, which it does within [`READY`].
+    pub(crate) async fn client(&self) -> Client {
+        let target = Url::parse(&format!("http://127.0.0.1:{}", self.port)).unwrap();
+        let connecting = async {
+            loop {
+                let options = ConnectionOptions::new(target.clone())
+                    .identity("kinegraph-runner-temporal-tests".to_owned())
+                    .build();
+                if let Ok(connection) = Connection::connect(options).await {
+                    return connection;
+                }
+                tokio::time::sleep(TRIED_AGAIN).await;
+            }
+        };
+        let connection = tokio::time::timeout(READY, connecting).await.unwrap();
+        Client::new(connection, ClientOptions::new(NAMESPACE).build()).unwrap()
+    }
+}
+
+impl Drop for DevServer {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// What a test of the program is handed, over one development server.
+pub(crate) struct Rig {
+    /// A client of the server.
+    pub(crate) client: Client,
+    /// What keeps the runs and their starts.
+    pub(crate) store: Arc<Store>,
+    /// What keeps the deployments.
+    pub(crate) deployments: Arc<Deployments>,
+    /// The queues: the server's, `kinegraph`, and none of a namespace's own.
+    pub(crate) queues: Queues,
+}
+
+/// Runs `test` on tokio's runtime of many threads, with a development server of its own, which is stopped once the test ends, and fails where the test has not ended within `limit`, its server's start counted.
+pub(crate) fn carried<F: Future<Output = ()>>(limit: Duration, test: impl FnOnce(Rig) -> F) {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let server = DevServer::start();
+        let tested = async {
+            let rig = Rig {
+                client: server.client().await,
+                store: Arc::new(Store::default()),
+                deployments: Arc::new(Deployments::default()),
+                queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),
+            };
+            test(rig).await;
+        };
+        tokio::time::timeout(limit, tested).await.unwrap();
+    });
+}
+
+/// Returns the case of the runners' suite named `name`.
+pub(crate) fn case(name: &str) -> Case {
+    cases().into_iter().find(|case| case.name == name).unwrap()
+}
+
+impl Rig {
+    /// Deploys the case's workflow, `thin` or `two-waits`, to the space `shop`.
+    pub(crate) fn deploy(&self, case: &Case) {
+        let document: serde_json::Value = serde_json::from_str(case.document).unwrap();
+        let name = document["name"].as_str().unwrap();
+        self.deployments
+            .deploy(&shop(), &[kept(name, case.document, case.manifests)]);
+    }
+
+    /// Runs the server's own worker over `graphs` while `body` runs, stops it once `body` ends, and returns what `body` returns.
+    pub(crate) async fn serving<T>(
+        &self,
+        graphs: &Arc<CheckedGraphs>,
+        body: impl Future<Output = T>,
+    ) -> T {
+        let runtime = Runtime::from_current_tokio(RuntimeOptions::default()).unwrap();
+        let worker = ServerWorker::new(
+            &runtime,
+            self.client.clone(),
+            &self.queues,
+            Arc::clone(&self.store),
+            Arc::clone(&self.deployments),
+            Arc::clone(graphs),
+        )
+        .unwrap();
+        let stop = worker.stopper();
+        let watched = async {
+            let answer = body.await;
+            stop();
+            answer
+        };
+        let (served, answer) = join(worker.serve(), watched).await;
+        served.unwrap();
+        answer
+    }
+
+    /// Starts the case's run in `shop` through `runs`' start, carried out by the Temporal runner, at the server's clock, over `graphs`, and returns its id.
+    pub(crate) async fn start(&self, case: &Case, graphs: &CheckedGraphs) -> RunId {
+        let document: serde_json::Value = serde_json::from_str(case.document).unwrap();
+        let body = Start {
+            workflow: serde_json::from_value(document["name"].clone()).unwrap(),
+            event: case.event.as_object().cloned(),
+            key: None,
+            labels: None,
+            trigger: None,
+        };
+        let runner = TemporalRunner::new(self.client.clone(), self.queues.server().to_owned());
+        let (deployments, space) = (&*self.deployments, shop());
+        let started = start(
+            &*self.store,
+            deployments,
+            graphs,
+            &runner,
+            &SystemClock,
+            &space,
+            PRINCIPAL,
+            &body,
+        );
+        let StartReply { run, .. } = started.await.unwrap();
+        run
+    }
+
+    /// Asks the server to skip time for the program of `run`, where nothing of the program's is in flight.
+    pub(crate) async fn skip_time(&self, run: &RunId) {
+        let options = WorkflowExecutionOptions {
+            time_skipping_config: Some(TimeSkippingConfig {
+                enabled: true,
+                ..TimeSkippingConfig::default()
+            }),
+            ..WorkflowExecutionOptions::default()
+        };
+        let mut request = UpdateWorkflowExecutionOptionsRequest {
+            namespace: NAMESPACE.to_owned(),
+            workflow_execution: Some(WorkflowExecution {
+                workflow_id: ProgramId::of(&shop(), run).as_str().to_owned(),
+                run_id: String::new(),
+            }),
+            workflow_execution_options: Some(options),
+            ..UpdateWorkflowExecutionOptionsRequest::default()
+        };
+        request.update_mask = Some(mask());
+        if let Some(mask) = request.update_mask.as_mut() {
+            mask.paths.push("time_skipping_config".to_owned());
+        }
+        let mut service = self.client.connection().workflow_service();
+        service
+            .update_workflow_execution_options(Request::new(request))
+            .await
+            .unwrap();
+    }
+
+    /// Waits until the program of `run` has ended, and fails where it did not end by its end.
+    pub(crate) async fn ended(&self, run: &RunId) {
+        let id = ProgramId::of(&shop(), run).as_str().to_owned();
+        let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
+        handle
+            .get_result(WorkflowGetResultOptions::default())
+            .await
+            .unwrap();
+    }
+
+    /// Returns the record of `run` of `shop` as the store keeps it.
+    pub(crate) async fn record(&self, run: &RunId) -> Record {
+        let space = shop();
+        let parts = kinegraph_kept_runs::KeptRuns::parts(&*self.store, &space, run, None);
+        let parts = parts.await.unwrap().unwrap();
+        Record::from_parts(parts.number, &parts.parts).unwrap()
+    }
+
+    /// Returns what the runners' suite compares of the record of `run`, and of no command.
+    pub(crate) async fn observed(&self, run: &RunId) -> Observed {
+        let record = self.record(run).await;
+        observed(&Ran {
+            run: run.clone(),
+            record,
+            commands: None,
+        })
+    }
+}
+
+/// Returns an empty mask of a request's fields, or any value of its type's default: Temporal's crates give no path to the type of a mask of fields, which `prost-wkt-types` makes.
+fn mask<T: Default>() -> T {
+    T::default()
+}
+
+/// Returns what the suite expects of `case`, its commands left out, which a driver that shows none is not held to.
+pub(crate) fn expected(case: &Case) -> Observed {
+    Observed {
+        commands: None,
+        ..case.expected.clone()
+    }
+}
+
+/// Returns an empty map of checked graphs, which holds up to 16.
+pub(crate) fn graphs() -> Arc<CheckedGraphs> {
+    Arc::new(CheckedGraphs::new(std::num::NonZeroUsize::new(16).unwrap()))
+}

@@ -1,4 +1,4 @@
-`crates/contexts/runs/processes/runner-temporal/` is the Temporal runner's own values, as Temporal runner §2, §4, §5 and §10 say: the ids that it gives Temporal, what it issues for each command of a step, what it takes of Temporal's outcome of an activity, and a value as it crosses Temporal. Each is a plain value of the crate's own: no library of Temporal's is named here. [The runs hub](../../AGENTS.md) and the hubs above it hold for it too.
+`crates/contexts/runs/processes/runner-temporal/` is the Temporal runner, as the Temporal runner's page (`docs/spec/temporal.md`) says: the program that carries a run, `kinegraph.run`; the server's two activities, `kinegraph.start_read` and `kinegraph.record_write`, and the server's own worker of Temporal's, which carries both and the program; the runner, which starts a written run's program; and its own values, plain values of the crate's own: the ids that it gives Temporal, what it issues for each command of a step, what it takes of Temporal's outcome of an activity, and a value as it crosses Temporal. This crate alone names Temporal's library (`deny.toml`). [The runs hub](../../AGENTS.md) and the hubs above it hold for it too.
 
 ## Rules
 
@@ -6,6 +6,10 @@
 - **Each command is issued as its row of temporal §4 says, and an activity has its attempt's options:** its type the kind as a node writes it, its queue that of the kind's namespace, both of its limits the attempt's `timeout_seconds`, a heartbeat at most 90 seconds apart, one attempt of Temporal's, and its one argument the job that a worker is handed, as `runs::Job::handed_out` makes it, without `deadline`. Held by `each_command_is_issued_as_its_row_says`, `an_activity_has_its_attempt_s_options`, `a_job_goes_to_the_queue_of_its_kind_s_namespace` and `the_argument_is_the_job_without_its_deadline`.
 - **What a worker gave is taken as it gave it, for the machine to judge; a limit of Temporal's that ran out is the engine's failure of its error type; and what cannot be read is `Unread`, with its case.** Held by `a_completed_activity_gives_the_worker_s_result`, `an_application_failure_gives_the_worker_s_failure`, `each_timeout_gives_the_engine_s_failure_of_its_error_type` and `an_outcome_that_cannot_be_read_is_unread_with_its_case`.
 - **A value crosses Temporal as its canonical form, encoded as `json/plain`, and any JSON is read.** Held by `a_value_is_written_in_its_canonical_form_as_plain_json`, `any_json_is_read` and `data_that_is_not_one_json_text_in_plain_json_is_unread_with_its_case`.
+- **The program reads a graph by its digest alone, from the map, and a graph is never a value that crosses Temporal:** the start's reading loads the revision's graph into the server's map of checked graphs before it answers, and a program carried on by a worker whose map does not hold it asks for the load and fails its task, with no command in it. Held by a reader.
+- **The program takes each occurrence in the order in which Temporal's library ends what it waits on, and nothing but the library wakes it:** `Open` polls what was woken first, and never wakes the program itself, as `FuturesUnordered` does, which the library takes for a nondeterministic future and fails the task. Held by `a_run_that_waits_thirty_days_ends_once_its_timer_fires_with_time_skipped`.
+- **The types `kinegraph.run`, `kinegraph.start_read` and `kinegraph.record_write` are never renamed once a server runs:** a history names them, and a program carried on from its history is matched to them. Held by a reader.
+- **A test starts Temporal's development server alone, the pinned `temporal` of `target/tools`, in memory on a free port of `127.0.0.1`, with time skipped where an execution asks for it, and stops it with the test;** each test has a time limit of its own. Held by a reader.
 - **Change this file in the change that adds a rule of the runner's own.**
 
 ## Language
@@ -16,5 +20,6 @@
 ## Commands
 
 ```sh
-cargo test --package kinegraph-runner-temporal  # the runner's own values, with no Temporal server and no runtime
+cargo xtask doctor --install  # puts the pinned `temporal`, whose development server the tests start, in `target/tools`
+cargo test --package kinegraph-runner-temporal  # the runner's own values, and the program on Temporal's development server
 ```

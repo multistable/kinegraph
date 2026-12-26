@@ -98,3 +98,29 @@ fn a_graph_that_is_not_checked_is_not_kept() {
     );
     assert_eq!(texts_read(&server), 2);
 }
+
+/// The map gives a graph that it holds by its space and its digest, and reads nothing to give it; a space or a digest that it holds no graph under gives none.
+///
+/// Scenario: `orders` is live in `shop` and in `depot`, and is started in `shop`; the map is asked for the graph of `orders`' digest in `shop` and in `depot`, and of another digest in `shop`.
+///
+/// Expected behavior:
+/// - a graph is given in `shop`, which the start checked;
+/// - none in `depot`, and none of the other digest;
+/// - the texts are read once, at the start.
+#[test]
+fn the_map_gives_a_graph_that_it_holds_by_its_space_and_digest_and_reads_nothing() {
+    let (server, orders) = Server::shop();
+    let depot: Space = "depot".parse().unwrap();
+    server
+        .deployments
+        .deploy(&depot, std::slice::from_ref(&orders));
+    server.started();
+    let other: kinegraph_graphs::Digest =
+        serde_json::from_value(json!(format!("sha256:{}", "0".repeat(64)))).unwrap();
+
+    let held = server.graphs.held_graph(&shop(), &orders.digest);
+    assert!(held.is_some());
+    assert!(server.graphs.held_graph(&depot, &orders.digest).is_none());
+    assert!(server.graphs.held_graph(&shop(), &other).is_none());
+    assert_eq!(texts_read(&server), 1);
+}
