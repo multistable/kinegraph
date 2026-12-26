@@ -86,7 +86,7 @@ impl Object {
 ///
 /// # Errors
 ///
-/// `write_refused` where the system refuses to write the file, or the folder that the program was started in, which a relative path is resolved from, cannot be read; `no_file` names no file to write.
+/// `write_refused`, and no other reason, where the system refuses to write the file, or the folder that the program was started in, which a relative path is resolved from, cannot be read.
 pub fn written_out(
     named: &Path,
     result: &Value,
