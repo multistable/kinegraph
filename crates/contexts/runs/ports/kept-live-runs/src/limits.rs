@@ -40,12 +40,12 @@ pub struct FirstLimit {
 }
 
 impl FirstLimit {
-    /// Returns the first limit of `attempt` while it waits: its wait, its `timeout_seconds` after its `not_before`, which its record writes as `ready_at` (worker §4, record §2.3).
+    /// Returns the first limit of `attempt` while it waits: its wait, its timeout ([`Attempt::timeout`]) after its `not_before`, which its record writes as `ready_at` (worker §4, record §2.3).
     #[must_use]
     pub fn waiting(attempt: &Attempt) -> Self {
         Self {
             limit: Limit::Wait,
-            at: after(attempt.not_before, attempt.timeout_seconds),
+            at: attempt.not_before.later_by(attempt.timeout()),
         }
     }
 
