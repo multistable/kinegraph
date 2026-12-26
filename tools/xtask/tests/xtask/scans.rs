@@ -203,9 +203,10 @@ fn moved(tree: &Tree, files: &[&str]) {
 
 /// The advisories are read on a pull request that moves a file that their commands read, each command whatever another found, and on no other.
 ///
-/// Scenario: the step's commands are laid beside those of the job `advisories` of `daily.yml`; then, in a repository of the test's own, with a stand-in for each command of the job's own step that says it ran, the step reads a change to each file that a command reads, its lock file or the policy given to cargo-deny; a change to another file, against its base and then against a base that is no commit; and a change to a lock file where each command fails in turn.
+/// Scenario: the step's condition and base are read, and its commands are laid beside those of the job `advisories` of `daily.yml`; then, in a repository of the test's own, with a stand-in for each command of the job's own step that says it ran, the step reads a change to each file that a command reads, its lock file or the policy given to cargo-deny; a change to another file, against its base and then against a base that is no commit; and a change to a lock file where each command fails in turn.
 ///
 /// Expected behavior:
+/// - the step runs on a pull request alone, and takes its base from the pull request;
 /// - the step's commands are that job's, word for word and in its order;
 /// - a change to each of those files, which the step compares with its base, runs every command, and the step ends well;
 /// - a change to another file prints the step's one line, runs none, and the step ends well;
@@ -219,6 +220,8 @@ fn the_advisories_are_read_where_a_change_moves_what_they_read() {
         .iter()
         .find(|step| step.contains("\n        id: advisories\n"))
         .unwrap();
+    assert!(step.contains("\n        if: github.event_name == 'pull_request'\n"));
+    assert!(step.contains("\n          BASE: ${{ github.event.pull_request.base.sha }}\n"));
     let (_, script) = step.split_once("run: |\n").unwrap();
     let (_, line) = script.split_once("echo \"").unwrap();
     let (line, _) = line.split_once("\"\n").unwrap();
