@@ -9,7 +9,7 @@ import time
 
 import pytest
 from clauses import RUN, made, ran, record, refused
-from desk import PROBLEM, UNAVAILABLE, Desk, answered, late, raw
+from desk import PROBLEM, UNAVAILABLE, Desk, answered, late, problem, raw
 
 from kinegraph import server
 from kinegraph.runs import Record, ServerUnreachable, Unavailable
@@ -92,6 +92,37 @@ def test_a_held_read_whose_hold_outlasts_its_asking_seconds_is_asked_again(
 
     assert given == Record.model_validate(record(2))
     assert [asked.content for asked in desk.asked] == [desk.asked[0].content] * 2
+
+
+@pytest.mark.usefixtures("quick")
+def test_the_asking_seconds_count_from_a_first_refusal_of_the_class_unauthenticated(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A first refusal as `unauthenticated` starts the asking seconds, so the next hold is counted.
+
+    Scenario: the asking seconds are made three tenths of a second; a record is read after 1,
+    held for 60 seconds; the server refuses the first try at once as `credential_refused`, holds
+    the try with the credential read again 35 hundredths of a second and drops it, and would
+    answer a third.
+
+    Expected behavior:
+    - the client raises `ServerUnreachable`;
+    - the read was asked twice.
+    """
+    monkeypatch.setattr(server, "ASKING_SECONDS", 0.3)
+    unauthenticated = problem(401, "unauthenticated", "credential_refused", check="signature")
+    desk.replies += [
+        answered(401, unauthenticated, PROBLEM),
+        late(0.35, raw(b"")),
+        answered(200, record(2)),
+    ]
+    runs = made(desk)
+
+    refusal = refused(lambda: runs.read(RUN, after=1, wait_seconds=60))
+
+    assert type(refusal) is ServerUnreachable
+    assert [asked.content for asked in desk.asked] == [desk.asked[0].content] * 2
+    desk.replies.clear()
 
 
 @pytest.mark.usefixtures("quick")
