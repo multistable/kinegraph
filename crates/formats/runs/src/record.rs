@@ -20,7 +20,7 @@ use own_members::own_members_only;
 use crate::{Edition, Error, Instant, JobKey, Labels, RunId, StartKey, Tag, TimerKey, TimerName};
 
 pub use firing::{Attempt, Firing, OutsideWork, Phase, Worker};
-pub use parts::{NotARecord, PartKind, PartText, RecordWrite};
+pub use parts::{NotARecord, Part, PartKind, PartText, RecordWrite};
 
 /// A run's whole record, as the machine works it out (record §1, §2): its number, and each of its parts as it stands. What `read` answers is a `ReadReply`.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
