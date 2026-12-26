@@ -16,13 +16,13 @@ from datetime import UTC, datetime
 from functools import partial
 from http import HTTPStatus
 from pathlib import Path
-from typing import Annotated, Protocol, TypeAlias, TypeVar, assert_never, get_args
+from typing import Annotated, Protocol, TypeAlias, assert_never, get_args
 
 from pydantic import Discriminator, JsonValue, Tag, TypeAdapter, ValidationError
 
 from kinegraph.describe import Context
 from kinegraph.handlers import crashed
-from kinegraph.model import Model
+from kinegraph.model import Model, bounds
 from kinegraph.problem import Class
 from kinegraph.runs.calls import (
     Beat,
@@ -38,35 +38,10 @@ from kinegraph.runs.calls import (
     TakeReply,
 )
 from kinegraph.runs.secret import NotInForm
-from kinegraph.server import Answered, Refused, Server, unread
+from kinegraph.server import Answered, Met, ReplyT, Server, unread, waited, written
 
 # What the worker says of a wait and of an attempt that it ends.
 _LOG = logging.getLogger(__name__)
-
-
-class _UnboundedError(TypeError):
-    """A field of `take`'s body whose model states no whole bounds: a fault of the package's own."""
-
-
-def _bounds(field: str) -> tuple[int, int]:
-    """Returns the least and the most that a field of `take`'s body takes, as its model states.
-
-    Raises:
-        _UnboundedError: Where the model states no whole number for either, which is a fault of
-            the package's own, found as the module is imported.
-
-    """
-    stated: dict[str, object] = {}
-    for held in Take.model_fields[field].metadata:
-        for bound in ("ge", "le"):
-            value: object = getattr(held, bound, None)
-            if value is not None:
-                stated[bound] = value
-    least, most = stated.get("ge"), stated.get("le")
-    if not (isinstance(least, int) and isinstance(most, int)):
-        why = f"`Take.{field}` states no whole least and most, as `ge` and `le`, for the worker"
-        raise _UnboundedError(why)
-    return least, most
 
 
 # How often a worker beats for an attempt, in seconds; worker §4 asks for every 30 at least.
@@ -74,11 +49,7 @@ _BEAT_SECONDS = 10.0
 
 # How long a `take` asks the server to hold it, in seconds: the most that its model takes
 # (worker §5).
-_HOLD_SECONDS = _bounds("wait_seconds")[1]
-
-# The first wait before a refused call is asked again, in seconds, and the longest.
-_FIRST_WAIT = 1.0
-_LAST_WAIT = 30.0
+_HOLD_SECONDS = bounds(Take, "wait_seconds")[1]
 
 # What `settle` answers: the schema's `SettleReply`, one of this build's four cases or a later one.
 _SettleReply: TypeAlias = (
@@ -137,9 +108,7 @@ _STOPPED = "the worker stopped"
 _UNASKED = "The kind's code ended cancelled, which the worker did not ask for."
 
 # The fewest and the most attempts that a worker holds at once: what `take` may ask for.
-FEWEST_JOBS, MOST_JOBS = _bounds("max_jobs")
-
-ReplyT = TypeVar("ReplyT", bound=Model)
+FEWEST_JOBS, MOST_JOBS = bounds(Take, "max_jobs")
 
 
 class Carried(Protocol):
@@ -177,7 +146,7 @@ class NotServed(Exception):  # noqa: N818 -- named as the package names a refusa
     message is the refusal's sentence and what to do next.
     """
 
-    def __init__(self, refused: Refused) -> None:
+    def __init__(self, refused: Met) -> None:
         """Holds the refusal that the worker ends with."""
         super().__init__(f"{refused.message} {refused.fix}")
         self.code = refused.code
@@ -411,6 +380,8 @@ class Serving:
     ) -> ReplyT:
         """Returns the reply to a call, asked again while asking again may mend its refusal.
 
+        The body is written once, and each try sends its bytes; each waits as `waited` says.
+
         The refusals are counted from the one that the worker said it waits after: a `take` asked
         at once after `unavailable` starts from the count of the one before it, so that across it
         the worker says once that it waits, and once that the call is answered again; where it is
@@ -421,8 +392,9 @@ class Serving:
             _Unavailable: Where it is a `take` that the server holds no room for.
 
         """
+        sent = written(body)
         while True:
-            outcome = await self._told.call(Context.runs, name, body, reply, wait_seconds=hold)
+            outcome = await self._told.call(Context.runs, name, sent, reply, wait_seconds=hold)
             if isinstance(outcome, Answered):
                 if refusals:
                     counted = "1 refusal" if refusals == 1 else f"{refusals} refusals"
@@ -433,9 +405,7 @@ class Serving:
             # A `take` that held nothing open, and is refused as `unavailable` too, waits as any.
             if name == "take" and outcome.reason == "unavailable" and hold:
                 raise _Unavailable(outcome.retry_after_seconds, refusals + 1 if refusals else 0)
-            wait = outcome.retry_after_seconds
-            if wait is None:
-                wait = min(_FIRST_WAIT * 2**refusals, _LAST_WAIT)
+            wait = waited(outcome, refusals)
             if not refusals:
                 _LOG.warning(
                     "`%s` is refused as `%s`: asking again after %s seconds, and again until it "

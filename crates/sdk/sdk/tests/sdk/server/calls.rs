@@ -240,7 +240,7 @@ fn a_reply_that_is_neither_the_calls_nor_a_problem_is_unread() {
 
 /// Where the server's reply does not come, the call is refused as `server_unreachable`.
 ///
-/// Scenario: a beat is answered by something in front of the server with a page and a wait, with each status that one answers so, and then by a connection that closes before a reply, within its headers, within its body as its length counts it, and between its chunks.
+/// Scenario: a beat is answered by something in front of the server with a page and a wait, with each status that one answers so, and then by a connection that closes before a reply, within its headers, within its body as its length counts it, between its chunks, and within a chunk.
 ///
 /// Expected behavior:
 /// - the call is refused as `transient`'s `server_unreachable`, naming the server and why;
@@ -262,6 +262,7 @@ fn a_reply_that_does_not_come_from_the_server_is_no_reply() {
         b"HTTP/1.1 200 OK\r\n",
         b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n{}",
         b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n9\r\n{\"verdict\r\n",
+        b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n9\r\n{\"ve",
     ] {
         cases.push((raw(cut), "the connection failed: ".to_owned(), None));
     }

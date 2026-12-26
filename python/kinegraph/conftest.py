@@ -11,6 +11,7 @@ import pytest
 from desk import Desk, serving
 from jobs import FIRST_WAIT
 
+from kinegraph import server
 from kinegraph import serving as loop
 
 
@@ -22,12 +23,13 @@ def desk() -> Iterator[Desk]:
 
 @pytest.fixture
 def quick(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Makes a worker's beats and its waits after a refusal short, and starts it with no argument.
+    """Makes a worker's beats short, and the waits after a refusal of a worker and of a client.
 
-    A worker beats every twentieth of a second, and waits from `FIRST_WAIT` to a fiftieth of a
-    second before it asks a refused call again.
+    A worker beats every twentieth of a second, a worker and a client wait from `FIRST_WAIT` to a
+    fiftieth of a second before they ask a refused call again, and a worker starts with no
+    argument.
     """
     monkeypatch.setattr(loop, "_BEAT_SECONDS", 0.05)
-    monkeypatch.setattr(loop, "_FIRST_WAIT", FIRST_WAIT)
-    monkeypatch.setattr(loop, "_LAST_WAIT", 0.02)
+    monkeypatch.setattr(server, "_FIRST_WAIT", FIRST_WAIT)
+    monkeypatch.setattr(server, "_LAST_WAIT", 0.02)
     monkeypatch.setattr("sys.argv", ["worker"])

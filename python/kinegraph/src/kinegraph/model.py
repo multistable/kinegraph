@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The base of the models that are written from a schema, with their one writer."""
+"""The base of the models that are written from a schema, with their one writer, and their bounds.
+
+`bounds` reads the least and the most that a model states of a field, so that a module that asks
+for a number within them, as a worker's `take` and a client's `read` do, reads them from the model
+that the schema gives, and writes neither again.
+"""
 
 from pydantic import BaseModel, ConfigDict
 
@@ -36,3 +41,28 @@ class Model(BaseModel):
         # The copy holds what was set, unjudged, and the judging that follows says what is wrong.
         judged = type(self).model_validate(self.model_dump(by_alias=True, warnings=False))
         return judged.model_dump_json(exclude_defaults=True, by_alias=True)
+
+
+class _UnboundedError(TypeError):
+    """A field whose model states no whole bounds: a fault of the package's own."""
+
+
+def bounds(model: type[BaseModel], field: str) -> tuple[int, int]:
+    """Returns the least and the most that a field of a model takes, as the model states them.
+
+    Raises:
+        _UnboundedError: Where the model states no whole number for either, which is a fault of
+            the package's own, found as the module that reads them is imported.
+
+    """
+    stated: dict[str, object] = {}
+    for held in model.model_fields[field].metadata:
+        for bound in ("ge", "le"):
+            value: object = getattr(held, bound, None)
+            if value is not None:
+                stated[bound] = value
+    least, most = stated.get("ge"), stated.get("le")
+    if not (isinstance(least, int) and isinstance(most, int)):
+        why = f"`{model.__name__}.{field}` states no whole least and most, as `ge` and `le`"
+        raise _UnboundedError(why)
+    return least, most
