@@ -173,7 +173,7 @@ fn a_server_does_not_start_on_a_store_that_the_other_runner_served_and_leaves_wh
                 .execute_batch("PRAGMA journal_mode = DELETE")
                 .unwrap();
         }
-        let before = fs::read(data).unwrap();
+        let before = (*at != &in_the_journal).then(|| fs::read(data).unwrap());
         let journal_before = journal(data);
 
         let refused = refused_in(at, words);
@@ -186,7 +186,7 @@ fn a_server_does_not_start_on_a_store_that_the_other_runner_served_and_leaves_wh
         if *at == &in_the_journal {
             journals.push((journal_before, journal(data)));
         } else {
-            assert!(fs::read(data).unwrap() == before, "{words:?}");
+            assert!(before == Some(fs::read(data).unwrap()), "{words:?}");
         }
         assert_eq!(version(data), 3, "{words:?}");
         assert_eq!(runner(data), Some("temporal".to_owned()), "{words:?}");
