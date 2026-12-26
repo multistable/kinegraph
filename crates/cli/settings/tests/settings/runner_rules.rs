@@ -6,7 +6,8 @@ use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 
-use kinegraph_settings::{Layer, Tls};
+use kinegraph_settings::Layer;
+use runs::TemporalTls;
 
 use crate::given::{CREDENTIAL, SQLITE, folder, named, read_in, refused, settings, written};
 use crate::runner::{TEMPORAL, temporal};
@@ -138,7 +139,7 @@ fn a_ca_or_an_api_key_file_where_tls_is_off_is_refused() {
     );
     assert_eq!(
         produced.tls,
-        Some(Tls {
+        Some(TemporalTls {
             ca: Some(ca),
             api_key_file: None
         })
@@ -379,7 +380,7 @@ fn a_ca_or_an_api_key_file_that_cannot_be_read_is_refused() {
     );
     assert_eq!(
         read.tls,
-        Some(Tls {
+        Some(TemporalTls {
             ca: Some(folder().join(&there)),
             api_key_file: None
         })
