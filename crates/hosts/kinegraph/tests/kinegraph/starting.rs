@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `serve` takes its store before it listens, as a server serves it as it starts (versions §3, its table): in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; in either it serves a store at the server's version or the next, and refuses one newer than the next. A store that it does not serve is the line of its refusal, as `migrate`'s is, followed by the descriptions of `serve` and of the program, and the start exits with its class before it listens (command line §5, §8).
 //!
-//! The program has three moves, the one that makes releases' tables, the one that makes runs' and the one that makes the table of the store's runner, so its version is 3, and a store that is older is one at version 2, as a build of the two first moves made it, at version 1, as a build of releases' move alone made it, or at version 0. Each start is in a folder of its own, from which the settings' relative paths are read: development's default `.kinegraph/dev.db`, and production's `production.db` in [`PRODUCTION`] and [`EVERY`].
+//! The program has three moves, the one that makes releases' tables, the one that makes runs' and the one that makes the table of the store's runner, so its version is 3, and a store that is older is one at version 2, as a build of the two first moves made it, at version 1, as a build of releases' move alone made it, or at version 0. A start's runner, as it is written into its store, is held in `runners`. Each start is in a folder of its own, from which the settings' relative paths are read: development's default `.kinegraph/dev.db`, and production's `production.db` in [`PRODUCTION`] and [`EVERY`].
 
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt as _;
@@ -21,6 +21,8 @@ use crate::migrating::{version, written};
 use crate::running::{DEVELOPMENT, PATIENCE, Running, sent};
 use crate::settings::{LISTED, PRODUCTION};
 use crate::shared::folder;
+
+mod runners;
 
 /// A server in production that keeps a SQLite store in `production.db` and lists the tests' credential, [`LISTED`], as an admin in every space.
 const EVERY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/every.toml");

@@ -20,8 +20,6 @@ mod order;
 #[path = "../../../../../../utils/sqlite/tests/sqlite/racing.rs"]
 mod racing;
 #[cfg(test)]
-mod runner;
-#[cfg(test)]
 #[path = "../../../../../../utils/sqlite/tests/sqlite/files.rs"]
 mod shared;
 #[cfg(test)]

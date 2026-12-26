@@ -56,7 +56,7 @@ pub enum Fault {
     },
 }
 
-/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory, outside a move, or in a move for a cause that [`unmoved`] does not take.
+/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory, outside a move, or in a move for a cause that `unmoved`, this crate's own judge of a refused move, does not take.
 ///
 /// SQLite's failure to remove a file is [`Fault::Refused`], though it says it as a failed reading or writing: the file that it removes is a journal beside the database, as one that a stopped writer left, which the system lets no one remove where the database's folder may not be written.
 ///
