@@ -290,7 +290,7 @@ const fn found(reached: &Reached, at: u32) -> Option<u32> {
 /// - Any other failure of SQLite, in a move or outside one, is `store_unreachable`, with what SQLite said.
 #[must_use]
 pub fn refusal(fault: Fault, path: &Path, server_version: u32) -> StoreRefusal {
-    let path = || cli_runtime::cut(&path.display().to_string());
+    let path = || cli_runtime::cut_path(path);
     let refused = match fault {
         Fault::Missing => StoreRefused::Version {
             server_version,
