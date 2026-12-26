@@ -33,49 +33,6 @@ unused-allowed-license = "deny"
 # ar_archive_writer, a build dependency of psm, under stacker.
 exceptions = [{ allow = ["Apache-2.0 WITH LLVM-exception"], crate = "ar_archive_writer" }]
 
-# Temporal's crates state their licence by a file alone, the MIT licence: what cargo-deny
-# reads of each is the file, by its hash, so that a later release whose file says otherwise
-# is read again.
-[[licenses.clarify]]
-crate = "temporalio-sdk"
-expression = "MIT"
-license-files = [{ path = "LICENSE.txt", hash = 0x16208a82 }]
-
-[[licenses.clarify]]
-crate = "temporalio-client"
-expression = "MIT"
-license-files = [{ path = "LICENSE.txt", hash = 0x16208a82 }]
-
-[[licenses.clarify]]
-crate = "temporalio-workflow"
-expression = "MIT"
-license-files = [{ path = "LICENSE.txt", hash = 0x16208a82 }]
-
-[[licenses.clarify]]
-crate = "temporalio-macros"
-expression = "MIT"
-license-files = [{ path = "LICENSE.txt", hash = 0x16208a82 }]
-
-[[licenses.clarify]]
-crate = "temporalio-common"
-expression = "MIT"
-license-files = [{ path = "LICENSE.txt", hash = 0x16208a82 }]
-
-[[licenses.clarify]]
-crate = "temporalio-common-wasm"
-expression = "MIT"
-license-files = [{ path = "LICENSE.txt", hash = 0x16208a82 }]
-
-[[licenses.clarify]]
-crate = "temporalio-sdk-core"
-expression = "MIT"
-license-files = [{ path = "LICENSE.txt", hash = 0x16208a82 }]
-
-[[licenses.clarify]]
-crate = "temporalio-protos"
-expression = "MIT"
-license-files = [{ path = "LICENSE.txt", hash = 0x16208a82 }]
-
 [bans]
 multiple-versions = "allow"
 # A line names the crates that may name its supplier's library, one or more, as its
