@@ -15,7 +15,7 @@
 //!
 //! A run's [`record`] is what a reader is shown of the run (record §2), one type for each part that this build writes, each with its schema; a [`StartRefusal`] says which step of a start's judging refused it (starts §2), and a [`StartKey`] is a start's key, a text of at least one character, which a record names. A record is read back from the texts of its parts by [`Record::from_parts`](record::Record::from_parts), and a refusal is written and never read. A start's key, and a run's [`Labels`], each by its [`LabelName`] (starts §1), are read as well as written, as a server reads a start's body. Of record §2, these are not written yet, and each comes with what first writes it: a run's `caller`, `stop` and `expires_at`, the statuses that a runner writes, with `written_by` of `runner`, a firing's `asked`, `turns`, `turn_totals` and `called_run`, messages and receipts (§2.5), what a process asked for (§2.7), the summaries of turns (§2.8), and what is open of a called run, an approval, a held firing and a process.
 //!
-//! A [`ServerRunner`] is a server's runner, the local runner or the Temporal runner, by its word.
+//! The root holds [`ServerRunner`], a server's runner, the local runner or the Temporal runner, by its word.
 //!
 //! Of the four error types that a library or a provider makes (errors §4), each of the three for which errors §3.1 states details has them as a type: a [`Violation`] for `given.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema, and [`attempt_error_details`] gives, for each error of an attempt, the schema of the details that errors §3.1 states for its type. The worker's contract states the details of `given.violated` and of `secret.not_found`, whose failures a worker's library writes, so that a library in another language can write their details from the contract; no library writes the failure of `connection.not_found` yet, and its details come into the contract with the first that does. The three failures that the engine makes of an attempt past one of its limits are [`LimitFailure`]'s, with [`LOST_AFTER`], the 90 seconds with no beat after which an attempt is lost (worker §4).
 //!
@@ -81,9 +81,9 @@ pub const VALUE_MOST_BYTES: usize = 1_048_576;
 /// The deepest that a value nests, an object or a list being one deeper than the deepest value that it holds (bounds §1).
 pub const VALUE_DEEPEST: usize = 128;
 
-/// A server's runner, as `runner.kind` says (settings §2) and as a store keeps it (local runner §1): the local runner or the Temporal runner. The rehearsal is a runner too (foundations §5), and no server's.
+/// A server's runner: the local runner or the Temporal runner. The rehearsal is a runner too (foundations §5), and no server's.
 ///
-/// Each is written by its word, `local` or `temporal`, which [`ServerRunner::name`] gives and [`ServerRunner::named`] reads back, so that the two words are matched in one place.
+/// Each is written by its word, `local` or `temporal`, as settings §2 and the local runner's page (local §1) say them. [`ServerRunner::name`] gives the word, and [`ServerRunner::named`] reads a word back through it, so that the two agree.
 ///
 /// # Examples
 ///
