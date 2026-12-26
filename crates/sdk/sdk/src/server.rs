@@ -48,7 +48,7 @@ use output::{Context, ReplyRead};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use told::{ADDRESS, SPACE, unusable_said};
+use told::{SPACE, unusable_said};
 
 /// The server that a worker asks, in its one space, with the credential that it presents.
 pub struct Server {
@@ -93,10 +93,11 @@ impl Server {
         {
             return Err(NotStarted::new(
                 format!(
-                    "{SERVER_VARIABLE} holds no server's address: set it to {ADDRESS}, or unset it"
+                    "{SERVER_VARIABLE} holds no server's address: set it to {}, or unset it",
+                    Address::FORM
                 ),
                 Unstarted::InvalidVariable,
-                &[("variable", SERVER_VARIABLE), ("expected", ADDRESS)],
+                &[("variable", SERVER_VARIABLE), ("expected", Address::FORM)],
             ));
         }
         let source = Source::of(read(CREDENTIAL_VARIABLE), read(CREDENTIAL_FILE_VARIABLE))
@@ -129,9 +130,12 @@ impl Server {
             .unwrap_or(DEVELOPMENT);
         let Some(judged) = Address::parse(asked) else {
             return Err(NotStarted::new(
-                format!("the server that the code names is no server's address: name {ADDRESS}"),
+                format!(
+                    "the server that the code names is no server's address: name {}",
+                    Address::FORM
+                ),
                 Unstarted::InvalidArgument,
-                &[("argument", "server"), ("expected", ADDRESS)],
+                &[("argument", "server"), ("expected", Address::FORM)],
             ));
         };
         let space = space.or(spaced).unwrap_or_default();

@@ -20,13 +20,6 @@ use output::{
 };
 use serde_json::{Map, Value};
 
-/// How an address is written, said in each refusal of one. Its twin is the library's, in `crates/sdk/sdk/src/server/told.rs`; no row holds the sentence once, since it names the development address, which `output` cannot read, and the exchange holds no refusal's words.
-const ADDRESS: &str = concat!(
-    "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as `",
-    exchange::development!(),
-    "`"
-);
-
 /// Returns how a space's name is written, said in each refusal of one (principals §1).
 fn space_form() -> String {
     format!("a space's name: {}", Space::FORM)
@@ -63,7 +56,7 @@ impl Variables {
         let server = match read(SERVER_VARIABLE).filter(|_| !gives("server")) {
             Some(text) => {
                 let address = text.to_str().and_then(Address::parse);
-                Some(address.ok_or_else(|| invalid(SERVER_VARIABLE, ADDRESS))?)
+                Some(address.ok_or_else(|| invalid(SERVER_VARIABLE, Address::FORM))?)
             }
             None => None,
         };
@@ -143,7 +136,7 @@ pub fn form(member: &str, value: &str) -> Option<Result<Value, Expected>> {
         "server" => Some(
             Address::parse(value)
                 .map(|_| text())
-                .ok_or_else(|| Expected(ADDRESS.to_owned())),
+                .ok_or_else(|| Expected(Address::FORM.to_owned())),
         ),
         "space" => Some(
             value
@@ -179,7 +172,7 @@ fn server_option(value: &str) -> Result<Address, ProgramRefusal> {
     Address::parse(value).ok_or_else(|| {
         ProgramRefusal::InvalidArgument(InvalidArgument {
             argument: "--server".to_owned(),
-            expected: ADDRESS.to_owned(),
+            expected: Address::FORM.to_owned(),
             valid: None,
         })
     })

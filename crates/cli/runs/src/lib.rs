@@ -105,7 +105,7 @@ fn text(value: &Value) -> &str {
 }
 
 /// The words with which each example of a leaf of runs ends: the development server, which `--server` names, so that an example taken as it is written asks that server and no other, and the space `shop` (command line §6).
-const ASKED: &str = " --server http://127.0.0.1:5463 --space shop";
+const ASKED: &str = concat!(" --server ", exchange::development!(), " --space shop");
 
 /// Returns a leaf's template: the program's name, `path` and `words`, then `--server` and `--space`, which every leaf that asks a server about a space takes.
 fn template(path: &str, words: &str) -> String {
@@ -122,7 +122,7 @@ fn parameters(properties: Value, required: &[&str]) -> Map<String, Value> {
     };
     properties.insert(
         "server".to_owned(),
-        json!({"type": "string", "description": "The server's address: `http://` or `https://`, a host, and a port where it is not the scheme's own."}),
+        json!({"type": "string", "description": format!("The server's address: {}.", exchange::Address::FORM)}),
     );
     let space = schemars::schema_for!(access::Space);
     let form = |keyword: &str| space.get(keyword).cloned().unwrap_or_default();

@@ -1324,6 +1324,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-cli-client",
  "kinegraph-cli-runtime",
+ "kinegraph-exchange",
  "kinegraph-output",
  "kinegraph-runs",
  "schemars",
