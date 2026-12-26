@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The Temporal runner's own values, with no Temporal server and no runtime: the ids that it gives Temporal (`ids.rs`), what it issues for each command of a step (`issued.rs`), what it takes of Temporal's outcome of an activity (`outcomes.rs`), and a value as it crosses Temporal (`values.rs`). Each mapping is held by a table, a row for each of its cases.
 //!
-//! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, its client, the ports' adapters in memory, each included by its path, behind `stored.rs`, which can lose a write of the record, and `deployed.rs`, which can fail a reading of revisions; the lines said, which starting's tests keep (`said.rs`); and the server's own worker.
+//! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, which `dev_server.rs` starts, its client, the ports' adapters in memory, each included by its path, behind `stored.rs`, which can lose a write of the record, and `deployed.rs`, which can fail a reading of revisions; the lines said, which starting's tests keep (`said.rs`); and the server's own worker.
 //!
 //! The runner made from plain values, and its serving, on one thread (`serving.rs`), on a clock that the test moves, which the runner port's tests keep (`moved.rs`).
 //!
@@ -22,6 +22,8 @@ extern crate starting as kinegraph_starting;
 mod carried;
 #[cfg(test)]
 mod deployed;
+#[cfg(test)]
+mod dev_server;
 #[cfg(test)]
 mod driver;
 #[cfg(test)]

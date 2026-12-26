@@ -20,10 +20,11 @@ use serde_json::{Value, json};
 use temporalio_client::Client;
 
 use crate::deployed::Deployed;
+use crate::dev_server::DevServer;
 use crate::moved::MovedClock;
 use crate::said::{listen, said_with};
 use crate::stored::Stored;
-use crate::temporal::{DevServer, Rig, graphs};
+use crate::temporal::{Rig, graphs};
 use crate::{instant, shop};
 
 /// The longest that a test of the serving runs, its server's start counted.

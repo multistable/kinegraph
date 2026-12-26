@@ -26,8 +26,9 @@ use temporalio_sdk::{Runtime, Worker, WorkerOptions};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use crate::deployed::Deployed;
+use crate::dev_server::DevServer;
 use crate::stored::Stored;
-use crate::temporal::{DevServer, Rig, graphs};
+use crate::temporal::{Rig, graphs};
 
 /// The type of the activity of an attempt at `refund`'s work, the kind as its node writes it.
 const REFUND: &str = "shop.refund@1";
