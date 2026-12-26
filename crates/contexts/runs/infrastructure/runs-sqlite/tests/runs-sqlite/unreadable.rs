@@ -149,9 +149,9 @@ fn answers_after(name: &str, written: &str) -> [Answer; 6] {
     answers(&tables)
 }
 
-/// A row that no start or write makes is answered as unreadable by each call that reads it, and by no other call.
+/// A row of a record, a key or a part that no start or write makes is answered as unreadable by each call that reads it, and by no other call.
 ///
-/// Scenario: on sixteen databases in which the run `a` was each started with a key, another tool writes, past the tables' checks and keys where it must: a key's run that is not UTF-8; a part's text, kind and place that are not UTF-8; a record's number of 0; a part's `changed` of 0; an ended mark of 2; a table of parts made again with no types, holding a text that is a BLOB; a table of parts made again without its column of texts; a start's `started` that is no occurrence, and one that is a `timer_fired`; a start's instant that is no instant, and one that is not UTF-8; no `started` of the live run; no record of the live run; and a run's space, in its record and its `started`, that is not written as a space is. Then the adapter is asked the run that the key names, the record of `a`, what the start of `a` was kept with, the starts that wait, a start with the same key, and a write of `a`.
+/// Scenario: on nine databases in which the run `a` was each started with a key, another tool writes, past the tables' checks and keys where it must: a key's run that is not UTF-8; a part's text, kind and place that are not UTF-8; a record's number of 0; a part's `changed` of 0; an ended mark of 2; a table of parts made again with no types, holding a text that is a BLOB; and a table of parts made again without its column of texts. Then the adapter is asked the run that the key names, the record of `a`, what the start of `a` was kept with, the starts that wait, a start with the same key, and a write of `a`.
 ///
 /// Expected behavior:
 /// - the key's run: the run that the key names, and the start, which reads it to answer with it, are unreadable;
@@ -159,9 +159,6 @@ fn answers_after(name: &str, written: &str) -> [Answer; 6] {
 /// - the record's number: the record, the starts that wait, and the write are unreadable;
 /// - the ended mark: what the start was kept with, and the write, are unreadable;
 /// - the column that is gone: the record and the write are unreadable;
-/// - each `started`, and the `started` that is not there: what the start was kept with is unreadable;
-/// - each instant: what the start was kept with, and the starts that wait, are unreadable;
-/// - the record that is not there, and the space: the starts that wait are unreadable;
 /// - every other call answers, and none panics.
 #[test]
 fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
@@ -216,6 +213,26 @@ fn a_row_that_the_adapter_cannot_read_is_answered_as_unreadable() {
              INSERT INTO runs_parts VALUES ('shop', 'a', 'run', '', '', 1);",
             [Read, Not, Read, Read, Read, Not],
         ),
+    ];
+
+    for (name, written, expected) in cases {
+        assert_eq!(answers_after(name, written), expected, "{name}");
+    }
+}
+
+/// A start's row that no start or write makes is answered as unreadable by each call that reads it, and by no other call.
+///
+/// Scenario: on seven databases in which the run `a` was each started with a key, another tool writes, past the tables' checks and keys where it must: a start's `started` that is no occurrence, and one that is a `timer_fired`; a start's instant that is no instant, and one that is not UTF-8; no `started` of the live run; no record of the live run; and a run's space, in its record and its `started`, that is not written as a space is. Then the adapter is asked the run that the key names, the record of `a`, what the start of `a` was kept with, the starts that wait, a start with the same key, and a write of `a`.
+///
+/// Expected behavior:
+/// - each `started`, and the `started` that is not there: what the start was kept with is unreadable;
+/// - each instant: what the start was kept with, and the starts that wait, are unreadable;
+/// - the record that is not there, and the space: the starts that wait are unreadable;
+/// - every other call answers, and none panics.
+#[test]
+fn a_start_that_the_adapter_cannot_read_is_answered_as_unreadable() {
+    use Answer::{Answered as Read, Unreadable as Not};
+    let cases = [
         (
             "started",
             "UPDATE runs_started SET started = '{}';",
