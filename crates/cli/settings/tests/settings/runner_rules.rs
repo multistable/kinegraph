@@ -162,7 +162,10 @@ fn each_of_a_ca_and_an_api_key_file_is_judged_where_the_other_is_refused() {
         &[
             TEMPORAL[0],
             TEMPORAL[1],
-            ("KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE", missing.to_str().unwrap()),
+            (
+                "KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE",
+                missing.to_str().unwrap(),
+            ),
         ],
     );
     let off = settings(
@@ -216,7 +219,10 @@ fn a_refused_mode_says_nothing_of_tls() {
         &[
             TEMPORAL[0],
             TEMPORAL[1],
-            ("KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE", key.to_str().unwrap()),
+            (
+                "KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE",
+                key.to_str().unwrap(),
+            ),
         ],
     );
 

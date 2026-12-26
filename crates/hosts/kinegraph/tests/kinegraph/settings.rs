@@ -28,10 +28,7 @@ const CHART: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/chart.
 const FAULTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/faults.toml");
 
 /// Settings that name the Temporal runner and where Temporal is reached, and nothing else.
-const TEMPORAL: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/kinegraph/temporal.toml"
-);
+const TEMPORAL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/temporal.toml");
 
 /// The tests' listed credential, whose SHA-256 [`PRODUCTION`] lists.
 pub(crate) const LISTED: &str = "the-hosts-tests-listed-credential_0123456789";
@@ -125,7 +122,11 @@ fn migrate_takes_the_temporal_runner() {
     let ran = migrated_in(&at, &["--config", TEMPORAL]);
 
     assert_eq!(String::from_utf8_lossy(&ran.stderr), "");
-    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stdout));
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
     assert!(at.join(".kinegraph").join("dev.db").is_file());
 }
 
