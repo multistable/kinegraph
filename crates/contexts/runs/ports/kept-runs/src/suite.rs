@@ -8,9 +8,8 @@ use access::Space;
 use runs::record::PartText;
 
 use self::held::{keeps, read, record, run, same, writes};
-use self::made::{
-    Made, end, firing, made_up, numbered, pending, run_part, token, token_named, write,
-};
+use self::made::{Made, end, firing, made_up, pending, run_part, token, token_named, write};
+pub use self::made::{numbered, suite_start};
 use crate::{Keep, KeptRuns, NotKept};
 
 /// A clause of the port, in the order in which [`suite`] holds an adapter to them.

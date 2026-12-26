@@ -6,7 +6,7 @@
 //! A job is written through a form of its own, which borrows from it, and read through the same form, which then owns what it holds: so it is read as it is written, and a member that it does not know is read past (API §9). Its `attempt` is read as the whole number where it is written with a zero fraction (types §2.6).
 
 use std::borrow::Cow;
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, NonZeroU64, NonZeroU128};
 
 use pointer::Pointer;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
@@ -34,6 +34,25 @@ pub struct Job {
     pub deadline: Instant,
     /// The trace under which the runner asked for the attempt, as version `00` of the W3C's Trace Context writes it in `traceparent`.
     pub trace: String,
+}
+
+/// Returns the trace of a job whose trace's id is `trace_id` and whose parent's id is `parent_id`, as version `00` of the W3C's Trace Context writes it in `traceparent`, with the flags `00`: the text that a job's `trace` holds, of the pattern `^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$` that its schema states. Each id is written in lower-case hexadecimal, 32 digits of the trace's and 16 of the parent's, with its leading zeros; neither is zero, which Trace Context takes for no id. The ids are the runner's to draw.
+///
+/// # Examples
+///
+/// ```
+/// use std::num::{NonZeroU64, NonZeroU128};
+///
+/// use kinegraph_runs::trace_of;
+///
+/// let ones = trace_of(NonZeroU128::MIN, NonZeroU64::MIN);
+/// assert_eq!(ones, format!("00-{}1-{}1-00", "0".repeat(31), "0".repeat(15)));
+/// let most = trace_of(NonZeroU128::MAX, NonZeroU64::MAX);
+/// assert_eq!(most, format!("00-{}-{}-00", "f".repeat(32), "f".repeat(16)));
+/// ```
+#[must_use]
+pub fn trace_of(trace_id: NonZeroU128, parent_id: NonZeroU64) -> String {
+    format!("00-{trace_id:032x}-{parent_id:016x}-00")
 }
 
 /// The work that an attempt is for.

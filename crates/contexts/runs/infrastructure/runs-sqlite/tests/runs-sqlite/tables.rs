@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! runs' tables: each is named for runs, and each refuses what its types, checks and keys do not admit, and nothing more.
+//! runs' tables: each is named for runs, and each refuses what its types, checks and keys do not admit, and nothing more; and, in `runner`, the table of the store's runner, as its move makes it and a server writes it.
 
 use at_once::at_once;
 use kept_runs::{Keep, KeptRuns};
 use runs::RunId;
 use sqlite::{Connection, ErrorCode, memory};
 
-use kinegraph_runs_sqlite::MAKE_TABLES;
-
-use crate::files::in_memory;
+use crate::files::{MOVES, in_memory};
 use crate::made::{key, orders, shop, start};
+
+mod runner;
 
 /// An instant as a statement compares it, with nine digits of a fraction.
 const COMPARED: &str = "2026-12-23T12:00:00.000000000Z";
@@ -23,22 +23,24 @@ const NULLABLE: [(&str, &str); 2] = [
 /// A digest of deployments §1's form.
 const DIGEST: &str = "sha256:0707070707070707070707070707070707070707070707070707070707070707";
 
-/// Returns a database in memory in which runs' move alone was made, so its version stays 0.
+/// Returns a database in memory in which runs' two moves alone were made, so its version stays 0.
 fn made() -> Connection {
     let connection = memory().unwrap();
-    connection.execute_batch(MAKE_TABLES).unwrap();
+    for made in MOVES {
+        connection.execute_batch(made).unwrap();
+    }
     connection
 }
 
-/// Every table and index that runs' move makes is named for runs, and belongs to a table of runs.
+/// Every table and index that runs' two moves make is named for runs, and belongs to a table of runs.
 ///
-/// Scenario: runs' move is made in a new database, and the name of each table and index that the database holds is read from `sqlite_schema` with the table that it belongs to, SQLite's own indexes among them.
+/// Scenario: runs' two moves are made in a new database, and the name of each table and index that the database holds is read from `sqlite_schema` with the table that it belongs to, SQLite's own indexes among them.
 ///
 /// Expected behavior:
 /// - each name starts `runs_`, or, of an index that SQLite makes for a key, `sqlite_autoindex_runs_`;
-/// - each belongs to a table whose name starts `runs_`, and there are the eight tables.
+/// - each belongs to a table whose name starts `runs_`, and there are the nine tables.
 #[test]
-fn every_name_that_runs_move_makes_is_runs_own() {
+fn every_name_that_runs_moves_make_is_runs_own() {
     let connection = made();
     let mut statement = connection
         .prepare("SELECT name, tbl_name, type FROM sqlite_schema ORDER BY name")
@@ -54,12 +56,12 @@ fn every_name_that_runs_move_makes_is_runs_own() {
         .filter(|(name, table, _)| !own(name) || !table.starts_with("runs_"))
         .collect();
     let tables = names.iter().filter(|(_, _, kind)| kind == "table").count();
-    assert_eq!((foreign, tables), (Vec::new(), 8));
+    assert_eq!((foreign, tables), (Vec::new(), 9));
 }
 
 /// Each table refuses what the crate's head lists, a record's number or a part's `changed` outside 1 to 2⁶³ − 1 among it, and admits a key that begins with U+0000, and a NULL in the two columns that hold one.
 ///
-/// Scenario: in a database with runs' tables and the run `a` kept, a row is written for each: a run numbered 0, one numbered 2⁶³, one whose number is a text, one marked ended 2; a run whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; an empty key; a key, a `started`, a part, an occurrence, a progress, an attempt and a timer of the run `b`, which is not kept; a part changed at 0, and one changed at 2⁶³; an occurrence numbered 1; a progress that took less than none, that gave none, and that took more than it gave; an attempt marked ended 2; an attempt's first limit that is none of `wait`, `lost` and `deadline`, by a word of its own, a word in capitals and a blob; an attempt's ready instant, its first limit's instant and a timer's instant, as the format writes it and not as a statement compares it, of 30 characters with one of two bytes, of 30 bytes with one character of two, and of 30 bytes before a NUL and text after it; and a blob in a text column of each table. A key that begins with U+0000 is written too, which is no empty key. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
+/// Scenario: in a database with runs' tables and the run `a` kept, a row is written for each: a run numbered 0, one numbered 2⁶³, one whose number is a text, one marked ended 2; a run whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; an empty key; a key, a `started`, a part, an occurrence, a progress, an attempt and a timer of the run `b`, which is not kept; a part changed at 0, and one changed at 2⁶³; an occurrence numbered 1; a progress that took less than none, that gave none, and that took more than it gave; an attempt marked ended 2; an attempt's first limit that is none of `wait`, `lost` and `deadline`, by a word of its own, a word in capitals and a blob; an attempt's ready instant, its first limit's instant and a timer's instant, as the format writes it and not as a statement compares it, of 30 characters with one of two bytes, of 30 bytes with one character of two, and of 30 bytes before a NUL and text after it; a store's runner keyed 2, and one whose word is a blob; and a blob in a text column of each table. A key that begins with U+0000 is written too, which is no empty key. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
 ///
 /// Expected behavior:
 /// - each is refused as a broken constraint, but for the key that begins with U+0000, which is kept, and for a NULL in an attempt's `handed_out_at` or its `attempt`, which is kept.
@@ -181,6 +183,8 @@ fn not_admitted() -> Vec<String> {
         "UPDATE runs_timers SET at = '2026-12-23T12:00:00.0000000éZ'".to_owned(),
         format!("UPDATE runs_timers SET at = '{COMPARED}' || char(0) || 'x'"),
         "UPDATE runs_timers SET key = x'74'".to_owned(),
+        "INSERT INTO runs_runner VALUES (2, 'temporal')".to_owned(),
+        "UPDATE runs_runner SET runner = x'6c6f63616c'".to_owned(),
     ]
 }
 
@@ -230,7 +234,7 @@ fn a_key_that_begins_with_u_0000_is_kept_and_names_its_run() {
     );
 }
 
-/// Returns a database with runs' tables and one row in each, all of the run `a` in `shop`, its attempt handed out.
+/// Returns a database with runs' tables and one row in each, all of the run `a` in `shop`, its attempt handed out, and the store's runner, `local`.
 fn seeded() -> Connection {
     let connection = made();
     connection
@@ -243,7 +247,8 @@ fn seeded() -> Connection {
              INSERT INTO runs_occurrences VALUES ('shop', 'a', 2, '2026-12-23T12:00:00Z', '{{}}');
              INSERT INTO runs_progress VALUES ('shop', 'a', 1, 2);
              INSERT INTO runs_attempts VALUES ('shop', 'k', 'a', 'pay', '1', '{COMPARED}', '{COMPARED}', 0, 'deadline', '{COMPARED}', '{{}}');
-             INSERT INTO runs_timers VALUES ('shop', 'a', 't', '{COMPARED}');"
+             INSERT INTO runs_timers VALUES ('shop', 'a', 't', '{COMPARED}');
+             INSERT INTO runs_runner VALUES (1, 'local');"
         ))
         .unwrap();
     connection

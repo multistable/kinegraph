@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The store that a server serves as it starts, by the table of versions §3, row by row, in each mode, over a build of two moves or fewer; and a further connection to it, which reaches the same database, in a file or in memory.
+//! The store that a server serves as it starts, by the table of versions §3, row by row, in each mode, over a build of two moves or fewer; a further connection to it, which reaches the same database, in a file or in memory; and the refusal of what a host meets on it, with its own path.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,7 +8,7 @@ use std::time::Duration;
 use kinegraph_store::{Opened, StoreRefusal, migrate, served};
 use output::StoreRefused;
 use settings::{Mode, Store};
-use sqlite::{Connection, forward, make, open, version};
+use sqlite::{Connection, Fault, forward, make, open, version};
 
 use crate::journals::{hot, journaled, listing, tables};
 use crate::shared::{PATIENT, folder};
@@ -255,6 +255,45 @@ fn a_further_connection_to_a_file_s_store_reads_what_the_first_wrote() {
     }
 }
 
+/// What a host meets on a store that it took is refused with the store's own path: the file of a `sqlite` store, and SQLite's name of a database in memory for a `memory` store, of the build whose moves served it.
+///
+/// Scenario: a `sqlite` store and a `memory` store are each served in development by the two moves, and each is asked the refusal of a damaged page, of a lock held past the busy time, and of a version past the moves, 9.
+///
+/// Expected behavior:
+/// - the `sqlite` store's damaged page is `not_a_store` with its file's path, and the `memory` store's with `:memory:`;
+/// - each lock is `in_use`;
+/// - each version is `version`, the build at 2 and the store at 9.
+#[test]
+fn what_a_host_meets_on_a_store_that_it_took_is_refused_with_its_own_path() {
+    let (path, store) = store("refused-own");
+    let file = served(&store, &MOVES, Mode::Development, PATIENT).unwrap();
+    let memory = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+
+    let faults = || {
+        [
+            Fault::NotADatabase,
+            Fault::Busy,
+            Fault::Newer { found: 9, moves: 2 },
+        ]
+    };
+    let refused = [&file, &memory].map(|opened| faults().map(|fault| opened.refusal(fault)));
+
+    let not_a_store = |path: String| StoreRefusal::Refused(StoreRefused::NotAStore { path });
+    let in_use = StoreRefusal::Refused(StoreRefused::InUse);
+    let newer = unserved(2, Some(9));
+    assert_eq!(
+        refused,
+        [
+            [
+                not_a_store(path.display().to_string()),
+                in_use.clone(),
+                newer.clone()
+            ],
+            [not_a_store(":memory:".to_owned()), in_use, newer],
+        ]
+    );
+}
+
 /// A store whose connection does not keep a setting that it is given is not admitted, with that setting.
 ///
 /// Scenario: a server in development serves the `sqlite` store at the empty path, which SQLite opens as a temporary database of its own, whose journal stays `delete`.
@@ -278,7 +317,7 @@ fn a_store_that_does_not_keep_its_journal_is_not_admitted_with_the_setting() {
     );
 }
 
-/// A store that a server refuses stays in the journal that it was in, and its folder holds what it held: its version is read through a connection that is given no setting, and a file that the system does not let be written is refused as such before its version is judged.
+/// A store that a server refuses stays in the journal that it was in, and its folder holds what it held: its version is read through a connection that is given its busy time alone, and a file that the system does not let be written is refused as such before its version is judged.
 ///
 /// Scenario: a server in production is started over an empty file, which SQLite reads as a database at version 0, then over a file in the rollback journal at version 0, then over a file in the write-ahead log at version 0 that its last connection closed, then over a file in the rollback journal at version 0 that no one may write; a server in development over a file in the rollback journal at version 5, newer than the next.
 ///

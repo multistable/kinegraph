@@ -49,7 +49,7 @@ impl WaitSeconds {
         self.0
     }
 
-    /// Returns how long the wait holds a request: its seconds, as a duration. A request that gives no wait waits [`WaitSeconds::ZERO`], whose duration is zero.
+    /// Returns how long the wait holds a request: its seconds, as a duration.
     ///
     /// # Examples
     ///
@@ -64,6 +64,21 @@ impl WaitSeconds {
     #[must_use]
     pub fn duration(self) -> Duration {
         Duration::from_secs(u64::from(self.0))
+    }
+}
+
+impl Default for WaitSeconds {
+    /// Returns [`WaitSeconds::ZERO`]: a request that gives no wait waits none.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_runs::WaitSeconds;
+    ///
+    /// assert_eq!(WaitSeconds::default(), WaitSeconds::ZERO);
+    /// ```
+    fn default() -> Self {
+        Self::ZERO
     }
 }
 

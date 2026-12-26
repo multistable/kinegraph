@@ -21,7 +21,7 @@ use runs::record::{PartText, RecordWrite};
 use runs::{Instant, RunId, StartKey, Started};
 
 pub use next::NextWrite;
-pub use suite::{Broken, Clause, suite};
+pub use suite::{Broken, Clause, numbered, suite, suite_start};
 
 /// What keeps the runs of each space: each start with its key, and each run's record.
 pub trait KeptRuns {

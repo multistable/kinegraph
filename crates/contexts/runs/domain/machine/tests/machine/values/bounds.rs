@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use validator::Validator;
 
 use crate::effects::failed_with;
+use crate::settlements::{self, Again};
 use crate::{attempt_settled, document, ended, graph, graph_beside, reached, started, step};
 
 /// What a violation of a value larger than the bound expected.
@@ -312,15 +313,7 @@ fn a_result_past_the_bound_fails_the_attempt_with_result_violated() {
 #[test]
 fn a_failure_past_the_bound_fails_the_attempt_with_failure_violated() {
     let graph = noting(&json!({}));
-    let failure = |details: Value| Failure {
-        error: Error {
-            error_type: ErrorType("shop.refused".to_owned()),
-            message: "It failed.".to_owned(),
-            details: details.as_object().cloned(),
-        },
-        retryable: false,
-        retry_after_seconds: None,
-    };
+    let failure = |details: Value| settlements::failure("shop.refused", &details, Again::MayNot);
     let written = |details: Value| bytes(&serde_json::to_value(failure(details)).unwrap());
     let characters = 1_048_576 - written(json!({"t": ""}));
     assert_eq!(written(json!({"t": text(characters)})), 1_048_576);

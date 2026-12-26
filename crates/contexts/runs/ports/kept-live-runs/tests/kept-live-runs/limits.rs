@@ -5,7 +5,6 @@ use std::num::NonZeroU32;
 use std::time::Duration;
 
 use access::Space;
-use graphs::ErrorType;
 use kinegraph_kept_live_runs::walking::{Kit, Walk};
 use kinegraph_kept_live_runs::{FirstLimit, Limit, deadline};
 use runs::record::Worker;
@@ -206,25 +205,21 @@ fn beats_kept_in_either_order_keep_one_limit() {
     );
 }
 
-/// Each limit gives the failure that the engine makes of an attempt past it, of the error type of errors §3.1 that it names, as the published language of runs writes that failure.
+/// Each limit is the failure past a limit that the engine makes of an attempt past it.
 ///
-/// Scenario: the wait, the 90 seconds and the deadline, each as an error type and as the failure that the engine makes of an attempt past it.
+/// Scenario: the wait, the 90 seconds and the deadline.
 ///
 /// Expected behavior:
-/// - they are `attempt.no_worker`, `attempt.lost` and `attempt.timed_out`;
-/// - each gives the failure past a limit of its type, as `LimitFailure` makes it.
+/// - the wait is `NoWorker`, the 90 seconds `Lost` and the deadline `TimedOut`.
 #[test]
-fn each_limit_gives_the_engine_s_failure_of_its_error_type() {
+fn each_limit_is_the_failure_past_it() {
     let rows = [
-        (Limit::Wait, LimitFailure::NoWorker, "attempt.no_worker"),
-        (Limit::Lost, LimitFailure::Lost, "attempt.lost"),
-        (Limit::Deadline, LimitFailure::TimedOut, "attempt.timed_out"),
+        (Limit::Wait, LimitFailure::NoWorker),
+        (Limit::Lost, LimitFailure::Lost),
+        (Limit::Deadline, LimitFailure::TimedOut),
     ];
-    for (limit, failure, error_type) in rows {
-        assert_eq!(limit.failure(), failure, "{error_type}");
-        let named = ErrorType(error_type.to_owned());
-        assert_eq!(limit.error_type().error_type(), named);
-        assert_eq!(limit.made(), failure.made(), "{error_type}");
+    for (limit, failure) in rows {
+        assert_eq!(limit.failure(), failure, "{limit:?}");
     }
 }
 

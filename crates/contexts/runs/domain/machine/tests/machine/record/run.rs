@@ -10,7 +10,7 @@ use runs::{Edition, Ended, Labels, Occurrence, RunId, StartKey, TimerName};
 use serde_json::{Value, json};
 
 use super::{hour, job, number, recorded, records, seen};
-use crate::settlements::{Again, failure, refunds};
+use crate::settlements::{Again, refunds, settlement};
 use crate::{attempt_settled, begun, digest, ended, graph, started, step_at, wait_timer};
 
 /// The run's own fields are the state's, with what the runner saw, and what the run waits for; a step that changes none of them leaves the part as it stood, with its number.
@@ -27,7 +27,11 @@ fn a_run_s_own_fields_are_the_state_s_with_what_the_runner_saw() {
         &graph,
         &[
             started("start", json!({})),
-            attempt_settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
+            attempt_settled(
+                "refund",
+                1,
+                settlement("shop.busy", &Value::Null, Again::May),
+            ),
         ],
         &seen(),
     );
@@ -143,7 +147,7 @@ fn a_run_that_ends_holds_how_it_ended_and_when() {
     );
     assert_eq!(completed[1].run.open, []);
     let graph = refunds(&json!({"retry": {"attempts": 1}}));
-    let busy = failure("shop.busy", &Value::Null, Again::MayNot);
+    let busy = settlement("shop.busy", &Value::Null, Again::MayNot);
     let failed = recorded(
         &graph,
         &[

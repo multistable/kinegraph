@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! runs' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the move that makes them, and [`Tables`], the adapter of the port that keeps the runs of each space, of the local runner's own port, which keeps what a live run goes on from, and of the port by which the Temporal runner reads back the starts that were written and lists the starts that wait.
+//! runs' tables in a SQLite database, read through `kinegraph-sqlite`, the one crate that names SQLite's library: the two moves that make them, and [`Tables`], the adapter of the port that keeps the runs of each space, of the local runner's own port, which keeps what a live run goes on from, and of the port by which the Temporal runner reads back the starts that were written and lists the starts that wait; and what a server writes and reads of the store's runner.
 //!
-//! **The move.** [`MAKE_TABLES`] makes runs' tables, each `STRICT`, so that a column holds values of its own type alone, and each named `runs_` and then what it holds. It is a move as `kinegraph-sqlite`'s `forward` takes one, and [`Tables::new`] is handed a connection to a database that it has moved; the adapter makes no table itself. Like every move, it begins and ends no transaction, since `forward` refuses a move that does.
+//! **The moves.** [`MAKE_TABLES`] makes runs' tables, each `STRICT`, so that a column holds values of its own type alone, and each named `runs_` and then what it holds; [`MAKE_RUNNER_TABLE`], the move after it, makes `runs_runner`. Each is a move as `kinegraph-sqlite`'s `forward` takes one, and [`Tables::new`] is handed a connection to a database that both have moved; the adapter makes no table itself. Like every move, each begins and ends no transaction, since `forward` refuses a move that does.
 //!
 //! - `runs_records` holds each run kept, by its space and its id: the digest of the revision that it runs, its record's number, from 1 to 2⁶³ − 1, and whether a write ended it.
 //! - `runs_keys` holds each start's key, by its space, its workflow and the key, with the run that it names. A start with no key has no row here. Its reference to the run is checked as the transaction commits, so that a start finds the run that its key names before it keeps its own.
@@ -11,10 +11,11 @@
 //! - `runs_progress` holds, of each live run that was stepped or given an occurrence, the number of the last occurrence that was taken and of the last that was given one; a live run with no row has taken none and been given only the start's `started`.
 //! - `runs_attempts` holds each attempt that a step opened, by its space and its key, with its run, its kind and its version, its ready instant, which is its `not_before`, the instant at which it was handed out, NULL until it is, whether it ended, the limit that it passes first, `wait`, `lost` or `deadline`, with its instant, as the port's `FirstLimit` gives them, and its text as the format writes an attempt, NULL once its run has ended.
 //! - `runs_timers` holds each timer of a live run that is set and has not fired, by its space, its run and its key, with its instant.
+//! - `runs_runner` holds the store's runner, at most one row, under the key `store`, which is 1, and with no rowid, so that a NULL key is refused and not made a number: its word, as `runner.kind` writes it (settings §2). [`MAKE_RUNNER_TABLE`] writes `local` into a store that keeps a run, any row of `runs_records`, ended or not, since until the move only the local runner served a store; into one that keeps none, it writes nothing, and the first server that serves it writes its runner.
 //!
 //! An attempt's ready instant and its first limit's instant, and a timer's instant, are written with nine digits of a fraction of a second, so that every such text has one width and two compare byte by byte as their instants do; every other instant is kept as the format writes it. Each index serves the statements of one call or one function: `runs_parts_in_order` those of [`KeptRuns::parts`], `runs_attempts_waiting` those of [`KeptLiveRuns::ready_attempts`], `runs_attempts_of_a_run` the clearing of a run's attempts' texts as it ends, `runs_attempts_by_first_limit` those of [`KeptLiveRuns::limits`], and `runs_timers_in_order` those of [`KeptLiveRuns::timers`].
 //!
-//! **What the tables hold.** Their types, `CHECK`s and keys refuse a value of another type than its column's, a record's number or a part's `changed` outside 1 to 2⁶³ − 1, an ended mark other than 0 or 1, a digest not of deployments §1's form, an empty key, a key, a `started`, a part, an occurrence, a progress, an attempt or a timer of no run kept, an occurrence numbered below 2, a progress that took fewer than none, gave fewer than 1 or took more than it gave, an attempt's ready instant, its first limit's instant or a timer's instant that is not 30 characters of one byte each, a first limit other than `wait`, `lost` and `deadline`, a NULL in any column but an attempt's `handed_out_at` and its text, and a second row of one key, and nothing more. A `started`, an occurrence, a progress and a timer only for a run that has not ended, and an attempt's text exactly while its run has not ended, are made by the adapter's writes alone: every way a run ends passes through the store's one end of a run, which clears them in the transaction that ends it. A record's number not below its parts' `changed` is kept by `RecordWrite::of`, which makes a write of a record with the `changed` that the record gives each part: the adapter keeps a write as it is given.
+//! **What the tables hold.** Their types, `CHECK`s and keys refuse a value of another type than its column's, a record's number or a part's `changed` outside 1 to 2⁶³ − 1, an ended mark other than 0 or 1, a digest not of deployments §1's form, an empty key, a key, a `started`, a part, an occurrence, a progress, an attempt or a timer of no run kept, an occurrence numbered below 2, a progress that took fewer than none, gave fewer than 1 or took more than it gave, an attempt's ready instant, its first limit's instant or a timer's instant that is not 30 characters of one byte each, a first limit other than `wait`, `lost` and `deadline`, a NULL in any column but an attempt's `handed_out_at` and its text, a second row of one key, and a key of the store's runner other than 1, and nothing more. The runner's word is not checked: a word that this build does not know is another runner's, a runner that a later build serves, so the table keeps it. A `started`, an occurrence, a progress and a timer only for a run that has not ended, and an attempt's text exactly while its run has not ended, are made by the adapter's writes alone: every way a run ends passes through the store's one end of a run, which clears them in the transaction that ends it. A record's number not below its parts' `changed` is kept by `RecordWrite::of`, which makes a write of a record with the `changed` that the record gives each part: the adapter keeps a write as it is given.
 //!
 //! **The calls.** Each call is the statements below on the one connection, which the calls take in turn; `n` is the number of parts that a write carries. The work is done before the future is returned, so each future is ready at once; that work blocks the thread that calls, for as long as SQLite runs, waits its busy time, or another call holds the connection, and on which thread it runs is the host's to decide.
 //!
@@ -35,14 +36,16 @@
 //! - [`KeptLiveRuns::attempt`]: one statement, the attempt's row.
 //! - [`KeptLiveRuns::beat`]: one transaction that takes the write lock at its start: the attempt's row, with its marks, its text and its first limit; and, where the beat is kept, the first limit that the port's `FirstLimit::beaten` gives for it, and the commit; four statements, three where it is refused.
 //! - [`KeptLiveRuns::limits`]: one transaction that reads one state of the database: the attempts that have not ended, of runs that have not ended, whose first limit came, by its instant, then their keys, then their spaces, and the first instant after them; four statements.
+//! - [`Tables::runner_written`]: one transaction that takes the write lock at its start: the runner's row where none is, the row, and the commit; four statements.
 //!
 //! Parts are given in the order of their kinds, then of their places, then of their names, each compared as SQLite's `BINARY` collation compares texts, byte by byte; the database's texts are UTF-8, SQLite's own encoding for a new database, which `kinegraph-sqlite` does not change. A start whose key names a run keeps nothing; one whose run's id is kept already in the space is refused by `runs_records`' key, and answered [`NotKept::Unavailable`], with nothing kept. A start, or a write numbered greater than the record's of a run that has not ended, whose number or a part's `changed` is past 2⁶³ − 1, which SQLite's whole numbers do not reach, is unavailable too, with nothing kept; an `after` past it holds no part.
 //!
-//! A call answers [`NotRead::Unreadable`], or the `Unreadable` of its own refusal where a write reads it, where what the database holds cannot be read back as it was kept, and nothing that the call read is given: a row, such as a text that is not UTF-8, a value of another type than its column's, a number or a `changed` below 1, an ended mark other than 0 or 1, a first limit that is none of the three, a text that is not an occurrence or an attempt as the format writes one, a start's first occurrence that is no `started`, or none of a live run, a start with no record of its run, or with one numbered below 1, which the starts that wait read too, a space that is not written as a space is, or an instant that is not one; a table or a column that is gone, from the first call that meets it and each after; or a damaged page or a file that is no database. The starts that wait are read from the table of the starts alone, so a live run numbered 1 whose `started` is gone is not among them, and what its start was kept with is unreadable. Where SQLite fails it otherwise, as where another connection holds the database past the connection's busy time, it answers [`NotRead::Unavailable`], or the `Unavailable` of its own refusal, and nothing of it is kept. The adapter never panics on a row, and writes none that it cannot read. What another tool writes is outside what the port promises.
+//! A call answers [`NotRead::Unreadable`], or the `Unreadable` of its own refusal where a write reads it, where what the database holds cannot be read back as it was kept, and nothing that the call read is given: a row, such as a text that is not UTF-8, a value of another type than its column's, a number or a `changed` below 1, an ended mark other than 0 or 1, a first limit that is none of the three, a text that is not an occurrence or an attempt as the format writes one, a start's first occurrence that is no `started`, or none of a live run, a start with no record of its run, or with one numbered below 1, which the starts that wait read too, a space that is not written as a space is, or an instant that is not one; a table or a column that is gone, from the first call that meets it and each after; or a damaged page or a file that is no database. The starts that wait are read from the table of the starts alone, so a live run numbered 1 whose `started` is gone is not among them, and what its start was kept with is unreadable. Where SQLite fails it otherwise, as where another connection holds the database past the connection's busy time, it answers [`NotRead::Unavailable`], or the `Unavailable` of its own refusal, and nothing of it is kept. The adapter never panics on a row, and writes none that it cannot read. What another tool writes is outside what the port promises. `Tables::runner_written` answers what SQLite meets as the `Fault` that `sqlite::fault` gives, which the host refuses as a store's opening is refused; a runner's word that is not UTF-8 is a word that this build does not know.
 //!
-//! **The two modules.** `store` holds every statement of the tables of the records, the keys, the starts' `started` and the parts, those of [`KeptStarts`] among them, and `live` every statement of the tables of the occurrences, the progress, the attempts and the timers. `live` reads and writes the store's tables only through the functions over a transaction that the store's head lists, in its own transaction of a call; and the store makes one call into `live`, its clearing of a run, from its one end of a run. A run's end touches the tables of both, which is why one crate gives the port that keeps the runs and the local runner's own port over one connection.
+//! **The three modules.** `store` holds every statement of the tables of the records, the keys, the starts' `started` and the parts, those of [`KeptStarts`] among them, `live` every statement of the tables of the occurrences, the progress, the attempts and the timers, and `runner` every statement of the table of the store's runner, which no other module names. `live` reads and writes the store's tables only through the functions over a transaction that the store's head lists, in its own transaction of a call; and the store makes one call into `live`, its clearing of a run, from its one end of a run. A run's end touches the tables of both, which is why one crate gives the port that keeps the runs and the local runner's own port over one connection.
 
 mod live;
+mod runner;
 mod store;
 
 use std::future::{Future, ready};
@@ -55,9 +58,12 @@ use graphs::WorkflowName;
 use kept_live_runs::KeptLiveRuns;
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
 use kept_starts::{KeptStarts, Waiting, Written};
+use runs::ServerRunner;
 use runs::record::RecordWrite;
 use runs::{RunId, StartKey};
-use sqlite::Connection;
+use sqlite::{Connection, Fault};
+
+pub use runner::Whose;
 
 /// runs' move: the text of the statements that make its tables and their indexes, as the crate's head describes them.
 pub const MAKE_TABLES: &str = "
@@ -162,7 +168,17 @@ CREATE TABLE runs_timers (
 CREATE INDEX runs_timers_in_order ON runs_timers (at, key, space, run);
 ";
 
-/// runs' tables in one SQLite database, through one connection that the calls take in turn: the adapter of [`KeptRuns`], of [`KeptLiveRuns`] and of [`KeptStarts`].
+/// The move of the store's runner, after [`MAKE_TABLES`]: the text of the statements that make `runs_runner` and write `local` into a store that keeps a run, as the crate's head describes it.
+pub const MAKE_RUNNER_TABLE: &str = "
+CREATE TABLE runs_runner (
+    store INTEGER NOT NULL PRIMARY KEY CHECK (store = 1),
+    runner TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+INSERT INTO runs_runner (store, runner) SELECT 1, 'local' WHERE EXISTS (SELECT 1 FROM runs_records);
+";
+
+/// runs' tables in one SQLite database, through one connection that the calls take in turn: the adapter of [`KeptRuns`], of [`KeptLiveRuns`] and of [`KeptStarts`], and the writing of the store's runner.
 #[derive(Debug)]
 pub struct Tables {
     /// The connection to the database, which one call holds at a time.
@@ -170,18 +186,18 @@ pub struct Tables {
 }
 
 impl Tables {
-    /// Returns the adapter over `connection`, to a database that [`MAKE_TABLES`] has moved.
+    /// Returns the adapter over `connection`, to a database that [`MAKE_TABLES`] and [`MAKE_RUNNER_TABLE`] have moved.
     ///
     /// `connection` is one that `sqlite::make` or `sqlite::open` gave, to a file in the write-ahead log, with its busy time and `foreign_keys = ON`; or one that `sqlite::memory` gave, to a database in memory, with `foreign_keys = ON` alone; or one that `sqlite::SharedMemory` opened, to a database in memory that the connections of one process share by its name, with its busy time and `foreign_keys = ON`, over which no two transactions overlap where every call runs on one thread, as the server's runtime does (`Listening` in `crates/hosts/kinegraph/src/serve.rs`). The calls are written for such a one: on a file in the rollback journal, a start or a write would stop the reads of other connections, and with foreign keys off, the tables would take a row of no run kept, of each kind that the crate's head lists under "What the tables hold".
     ///
     /// # Examples
     ///
     /// ```
-    /// use kinegraph_runs_sqlite::{MAKE_TABLES, Tables};
+    /// use kinegraph_runs_sqlite::{MAKE_RUNNER_TABLE, MAKE_TABLES, Tables};
     /// use sqlite::{forward, memory};
     ///
     /// let mut connection = memory()?;
-    /// forward(&mut connection, &[MAKE_TABLES])?;
+    /// forward(&mut connection, &[MAKE_TABLES, MAKE_RUNNER_TABLE])?;
     /// let tables = Tables::new(connection);
     /// # Ok::<(), sqlite::Fault>(())
     /// ```
@@ -190,6 +206,18 @@ impl Tables {
         Self {
             connection: Mutex::new(connection),
         }
+    }
+
+    /// Writes `runner` as the store's runner where none is written, and returns whose the store then is, as a server whose runner is `runner` finds it as it takes its store (local §1, temporal §1): [`Whose::This`] where `runner` is the one written, and [`Whose::Other`] where another is, or a word that this build does not know. Of servers that write their runners at once, the first's is written, and each finds it.
+    ///
+    /// # Errors
+    ///
+    /// The [`Fault`] that `sqlite::fault` gives of what SQLite met, as a store's opening is refused for it: among them [`Fault::Busy`] where another holds the store's write lock past the busy time, [`Fault::NotADatabase`] where a page is damaged, and [`Fault::Failed`] where the table is not there, or the connection's lock was let go by a call that panicked.
+    pub fn runner_written(&self, runner: ServerRunner) -> Result<Whose, Fault> {
+        let mut connection = self.connection.lock().map_err(|_| Fault::Failed {
+            said: "a call that held the connection panicked".to_owned(),
+        })?;
+        runner::runner_written(&mut connection, runner)
     }
 
     /// Returns the connection, once no other call holds it, or [`NotRead::Unavailable`] where a call that held it panicked.

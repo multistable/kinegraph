@@ -11,11 +11,12 @@ use kinegraph_machine::Step;
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, any, prop_oneof};
 use runs::{
-    AttemptKey, Error, Failure, Found, Instant, Made, Occurrence, Pointer, Settled, Settlement,
-    State, TimerKey, Violation,
+    AttemptKey, Failure, Found, Instant, Made, Occurrence, Pointer, Settled, Settlement, State,
+    TimerKey, Violation,
 };
 use serde_json::{Value, json};
 
+use crate::settlements::{self, Again};
 use crate::{attempt_settled_as, lock_file, now, started, step_at, wait_timer};
 
 /// A generated case: a checked graph, the occurrences that arrive for its run in their order, each with the instant at which it is recorded, the first a start, and the document's count of nodes.
@@ -343,35 +344,27 @@ enum Later {
 
 /// Returns a settlement by its place: a result that passes, two that do not, and, each once saying that it may be tried again and once that it may not, a `shop.busy`, a `shop.bad` with no `details`, which does not pass, and a failure of a type that the kind does not state; a `shop.busy` and a `shop.lost` that each name a wait of 90 seconds; an `attempt.crashed`, a type that a library makes, which may be tried again; and two failures that the engine made, an `attempt.lost`, which may be tried again, and a `failure.violated` that says it may not.
 fn settlement(place: usize) -> Settled {
-    let given = |error_type: &str, retryable: bool, wait: Option<u64>| Failure {
-        error: Error {
-            error_type: graphs::ErrorType(error_type.to_owned()),
-            message: "It failed.".to_owned(),
-            details: None,
-        },
-        retryable,
-        retry_after_seconds: wait.map(Duration::from_secs),
-    };
-    let failure = |error_type: &str, retryable: bool, wait: Option<u64>| {
-        Settled::Given(Settlement::Failure(given(error_type, retryable, wait)))
-    };
+    let given = |error_type: &str, again| settlements::failure(error_type, &Value::Null, again);
+    let failure =
+        |error_type: &str, again| Settled::Given(Settlement::Failure(given(error_type, again)));
+    let ninety = Again::After(Duration::from_secs(90));
     let by_the_engine = |failure: Failure| Settled::Made(Made::new(failure).unwrap());
     match place % 14 {
         0 => Settled::Given(Settlement::Result(json!({}))),
         1 => Settled::Given(Settlement::Result(json!(5))),
-        2 => failure("shop.busy", true, None),
-        3 => failure("shop.busy", false, None),
-        4 => failure("shop.bad", true, None),
-        5 => failure("shop.bad", false, None),
-        6 => failure("shop.lost", true, None),
-        7 => failure("shop.lost", false, None),
-        8 => failure("shop.busy", true, Some(90)),
-        9 => failure("shop.lost", true, Some(90)),
+        2 => failure("shop.busy", Again::May),
+        3 => failure("shop.busy", Again::MayNot),
+        4 => failure("shop.bad", Again::May),
+        5 => failure("shop.bad", Again::MayNot),
+        6 => failure("shop.lost", Again::May),
+        7 => failure("shop.lost", Again::MayNot),
+        8 => failure("shop.busy", ninety),
+        9 => failure("shop.lost", ninety),
         10 => Settled::Given(Settlement::Result(json!([]))),
-        11 => failure("attempt.crashed", true, None),
-        12 => by_the_engine(given("attempt.lost", true, None)),
+        11 => failure("attempt.crashed", Again::May),
+        12 => by_the_engine(given("attempt.lost", Again::May)),
         _ => {
-            let mut violated = given("failure.violated", false, None);
+            let mut violated = given("failure.violated", Again::MayNot);
             violated.error.details = Some(
                 Violation {
                     at: Pointer::root().key("type"),

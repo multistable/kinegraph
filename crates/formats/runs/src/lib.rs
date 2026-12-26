@@ -54,7 +54,7 @@ mod violation;
 pub use calls::{
     Beat, BeatReply, BeatReplyRead, BeatVerdict, Job, LabelName, Labels, MaxJobs, NotALabelName,
     NotYetWritten, Read, ReadReply, SecretRead, Settle, SettleReply, SettleReplyRead, Settlement,
-    Start, StartReply, StartVerdict, Take, TakeReply, Unwritten, WaitSeconds, Word, Work,
+    Start, StartReply, StartVerdict, Take, TakeReply, Unwritten, WaitSeconds, Word, Work, trace_of,
 };
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;

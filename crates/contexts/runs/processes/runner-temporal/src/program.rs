@@ -30,7 +30,7 @@ use crate::open::Open;
 use crate::server::{RECORD_WRITE, START_READ, written};
 use crate::untaken::Untaken;
 use crate::worker::StepTold;
-use crate::{Activity, ActivityId, Issued, Queues, issued, taken};
+use crate::{Activity, ActivityId, Issued, Queues, issued, taken, trace_of_draw};
 
 /// The type of the program that carries a run: `kinegraph.run`.
 pub const PROGRAM: &str = "kinegraph.run";
@@ -424,15 +424,9 @@ fn until(at: Instant, now: Instant) -> Duration {
     }
 }
 
-/// Returns a trace for one job, as version `00` of the W3C's Trace Context writes it in `traceparent`, made of the program's own random numbers, which Temporal keeps in its history: a trace's id of 16 bytes and a parent's id of 8, in lower-case hexadecimal, and the flags `00`.
+/// Returns a trace for one job, made of the program's own random numbers, which Temporal keeps in its history, as [`trace_of_draw`] writes them.
 fn trace(ctx: &WorkflowContext<Program>) -> String {
-    let (high, low, parent): (u64, u64, u64) = (ctx.random(), ctx.random(), ctx.random());
-    let nonzero = |number: u64| number.max(1);
-    format!(
-        "00-{high:016x}{:016x}-{:016x}-00",
-        nonzero(low),
-        nonzero(parent)
-    )
+    trace_of_draw([ctx.random(), ctx.random(), ctx.random()])
 }
 
 /// Returns the options of an activity of the server's own under `id`: on the server's queue, which is the program's own, tried again until it is answered, at first after [`FIRST_WAIT`], and at most [`crate::TRIED_AGAIN`] apart, with a cancellation of its own, as a job's activity and a timer have, which Temporal's request that the program be cancelled does not reach.

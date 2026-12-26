@@ -80,9 +80,9 @@ pub(crate) fn written(data: &Path, version: i32) {
 /// Scenario: `migrate` is run on a store whose file is in a folder that is not there; then again.
 ///
 /// Expected behavior:
-/// - the first prints the line whose result is `{"left":2}`, with no `found`, byte for byte, says nothing on standard error, and exits 0;
-/// - the second prints the line whose result is `{"left":2,"found":2}`, and exits 0;
-/// - the file holds version 2.
+/// - the first prints the line whose result is `{"left":3}`, with no `found`, byte for byte, says nothing on standard error, and exits 0;
+/// - the second prints the line whose result is `{"left":3,"found":3}`, and exits 0;
+/// - the file holds version 3.
 #[test]
 fn a_missing_store_is_made_and_found_by_the_next() {
     let data = folder("missing").join("kinegraph").join("store.db");
@@ -93,16 +93,16 @@ fn a_missing_store_is_made_and_found_by_the_next() {
     assert_eq!(
         first,
         (
-            "{\"format_version\":1,\"ok\":true,\"command\":\"kinegraph migrate\",\"args\":{},\"result\":{\"left\":2},\"next_actions\":[]}\n".to_owned(),
+            "{\"format_version\":1,\"ok\":true,\"command\":\"kinegraph migrate\",\"args\":{},\"result\":{\"left\":3},\"next_actions\":[]}\n".to_owned(),
             String::new(),
             Some(0)
         )
     );
     assert_eq!(
         again,
-        (result(r#"{"left":2,"found":2}"#), String::new(), Some(0))
+        (result(r#"{"left":3,"found":3}"#), String::new(), Some(0))
     );
-    assert_eq!(version(&data), 2);
+    assert_eq!(version(&data), 3);
 }
 
 /// A store that is older is moved to its build's version, and says the version that it was found at.
@@ -110,8 +110,8 @@ fn a_missing_store_is_made_and_found_by_the_next() {
 /// Scenario: `migrate` is run on an empty file, which SQLite reads as a database at version 0.
 ///
 /// Expected behavior:
-/// - its line's result is `{"left":2,"found":0}`, and it exits 0;
-/// - the file holds version 2.
+/// - its line's result is `{"left":3,"found":0}`, and it exits 0;
+/// - the file holds version 3.
 #[test]
 fn an_older_store_is_moved_and_says_the_version_found() {
     let data = folder("older").join("store.db");
@@ -121,9 +121,9 @@ fn an_older_store_is_moved_and_says_the_version_found() {
 
     assert_eq!(
         ran,
-        (result(r#"{"left":2,"found":0}"#), String::new(), Some(0))
+        (result(r#"{"left":3,"found":0}"#), String::new(), Some(0))
     );
-    assert_eq!(version(&data), 2);
+    assert_eq!(version(&data), 3);
 }
 
 /// A result carries what `migrate` ran with: the settings file that `--config` named, as it was given.
@@ -131,7 +131,7 @@ fn an_older_store_is_moved_and_says_the_version_found() {
 /// Scenario: in a folder that holds a settings file that names a `sqlite` store in `store.db`, `migrate` is run with `--config settings.toml` and no variable.
 ///
 /// Expected behavior:
-/// - its line is the result `{"left":2}` with `args` as `{"config":"settings.toml"}`, byte for byte, nothing on standard error, and exit 0;
+/// - its line is the result `{"left":3}` with `args` as `{"config":"settings.toml"}`, byte for byte, nothing on standard error, and exit 0;
 /// - the store is made in the folder.
 #[test]
 fn a_result_carries_the_settings_file_that_it_ran_with() {
@@ -149,34 +149,34 @@ fn a_result_carries_the_settings_file_that_it_ran_with() {
         .output()
         .unwrap();
 
-    let line = "{\"format_version\":1,\"ok\":true,\"command\":\"kinegraph migrate\",\"args\":{\"config\":\"settings.toml\"},\"result\":{\"left\":2},\"next_actions\":[]}\n";
+    let line = "{\"format_version\":1,\"ok\":true,\"command\":\"kinegraph migrate\",\"args\":{\"config\":\"settings.toml\"},\"result\":{\"left\":3},\"next_actions\":[]}\n";
     assert_eq!(streams(&ran), (line.to_owned(), String::new(), Some(0)));
-    assert_eq!(version(&at.join("store.db")), 2);
+    assert_eq!(version(&at.join("store.db")), 3);
 }
 
 /// A store that is newer than its build is refused as `version`, and left as it is.
 ///
-/// Scenario: a store made by `migrate` is given version 3 in its file's header, once the program has ended; `migrate` is run on it.
+/// Scenario: a store made by `migrate` is given version 4 in its file's header, once the program has ended; `migrate` is run on it.
 ///
 /// Expected behavior:
 /// - nothing on standard error, and exit 4, `refused`;
-/// - standard output is the line of the refusal `store_refused` with `version`, the build at 2 and the store at 3, followed by the descriptions of `migrate` and of the program;
-/// - the file still holds version 3.
+/// - standard output is the line of the refusal `store_refused` with `version`, the build at 3 and the store at 4, followed by the descriptions of `migrate` and of the program;
+/// - the file still holds version 4.
 #[test]
 fn a_newer_store_is_refused_as_its_version() {
     let data = folder("newer").join("store.db");
     migrated(&data);
-    written(&data, 3);
+    written(&data, 4);
 
     let ran = migrated(&data);
 
     let refusal = ProgramRefusal::StoreRefused(StoreRefused::Version {
-        server_version: 2,
-        store_version: Some(3),
+        server_version: 3,
+        store_version: Some(4),
     });
     let [ran, expected] = refused(&ran, &refusal, 4);
     assert_eq!(ran, expected);
-    assert_eq!(version(&data), 3);
+    assert_eq!(version(&data), 4);
 }
 
 /// A store in memory is refused, since no other invocation reaches it.
@@ -239,9 +239,9 @@ fn a_file_that_is_no_database_is_refused_as_no_store() {
 /// Scenario: two `migrate`s are started at once on a store whose file is missing, and both are waited for; then a third is run on it.
 ///
 /// Expected behavior:
-/// - each exits 0, says nothing on standard error, and its line's result is that it left 2;
-/// - exactly one gives no `found` or `found` 0, the one that made the first move, and the other gives `found` 1 or 2, as far as the first had moved the store as it read its version;
-/// - the third finds the store at 2 and leaves it there: its result is `{"left":2,"found":2}`, and it exits 0.
+/// - each exits 0, says nothing on standard error, and its line's result is that it left 3;
+/// - exactly one gives no `found` or `found` 0, the one that made the first move, and the other gives `found` 1, 2 or 3, as far as the first had moved the store as it read its version;
+/// - the third finds the store at 3 and leaves it there: its result is `{"left":3,"found":3}`, and it exits 0.
 #[test]
 fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
     let data = folder("at-once").join("kinegraph").join("store.db");
@@ -259,17 +259,17 @@ fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
     let given =
         |out: &str| -> Value { serde_json::from_str::<Value>(out).unwrap()["result"].clone() };
     for (out, err, code) in &both {
-        assert_eq!(given(out)["left"], 2, "{both:?}");
+        assert_eq!(given(out)["left"], 3, "{both:?}");
         assert_eq!((err.as_str(), *code), ("", Some(0)), "{both:?}");
     }
     let mut found: Vec<_> = (both.iter())
         .map(|(out, _, _)| given(out).get("found").and_then(Value::as_u64).unwrap_or(0))
         .collect();
     found.sort_unstable();
-    assert!(matches!(found[..], [0, 1 | 2]), "{both:?}");
+    assert!(matches!(found[..], [0, 1..=3]), "{both:?}");
     assert_eq!(
         third,
-        (result(r#"{"left":2,"found":2}"#), String::new(), Some(0))
+        (result(r#"{"left":3,"found":3}"#), String::new(), Some(0))
     );
 }
 
@@ -279,7 +279,7 @@ fn two_that_migrate_one_store_at_once_both_leave_it_moved() {
 ///
 /// Expected behavior:
 /// - nothing on standard error, and exit 4;
-/// - standard output is one line, the refusal `store_refused` with `not_moved`, the build at 2 and the store at 0, and what SQLite said, that a table already exists;
+/// - standard output is one line, the refusal `store_refused` with `not_moved`, the build at 3 and the store at 0, and what SQLite said, that a table already exists;
 /// - the file still holds version 0.
 #[test]
 fn a_move_whose_table_is_there_already_is_not_moved() {
@@ -300,7 +300,7 @@ fn a_move_whose_table_is_there_already_is_not_moved() {
             &details["server_version"],
             &details["store_version"]
         ),
-        (&json!("not_moved"), &json!(2), &json!(0)),
+        (&json!("not_moved"), &json!(3), &json!(0)),
         "{out}"
     );
     assert!(

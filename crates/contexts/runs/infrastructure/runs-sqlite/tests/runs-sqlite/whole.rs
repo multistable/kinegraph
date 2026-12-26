@@ -20,7 +20,7 @@ use crate::made::shop;
 use crate::shared::PATIENT;
 use crate::walked::{Walking, begin, kit};
 
-/// Returns every row of every table of the database at `path`, each table's rows in the order of their columns, written as SQLite gives each value.
+/// Returns every row of every table of the database at `path`, each written as SQLite gives each value, its columns in their order, and each table's rows in the order of those texts.
 pub(crate) fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
     let connection = connection(path, PATIENT);
     let mut tables = connection
@@ -34,10 +34,10 @@ pub(crate) fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
     (tables.into_iter())
         .map(|table| {
             let mut rows = connection
-                .prepare(&format!("SELECT * FROM {table} ORDER BY 1, 2, 3"))
+                .prepare(&format!("SELECT * FROM {table}"))
                 .unwrap();
             let columns = rows.column_count();
-            let rows = rows
+            let mut rows: Vec<String> = rows
                 .query_map([], |row| {
                     let values =
                         (0..columns).map(|column| Ok(format!("{:?}", row.get_ref(column)?)));
@@ -46,6 +46,7 @@ pub(crate) fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
                 .unwrap()
                 .map(|row| row.unwrap().join(" "))
                 .collect();
+            rows.sort_unstable();
             (table, rows)
         })
         .collect()

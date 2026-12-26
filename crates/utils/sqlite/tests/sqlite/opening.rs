@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A database is opened on a file that is there, on a file made where it is missing, in memory, or in memory shared by its name, with its settings; a file's version is read with no setting given it; and what is no database, is missing or is refused is said by its fault.
+//! A database is opened on a file that is there, on a file made where it is missing, in memory, or in memory shared by its name, with its settings; a file's version is read with its busy time alone; and what is no database, is missing or is refused is said by its fault.
 
 use std::fs;
 use std::path::Path;
@@ -93,7 +93,7 @@ fn a_file_that_is_no_database_is_said_to_be_none() {
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
 }
 
-/// `version_in` reads the version of a file that is there through a connection that is given no setting: a file stays in the journal that it was in, and its folder holds what it held, but for what SQLite does of itself as it opens a database, which rolls back a journal that a stopped writer left. It makes no file where none is, says a file that is no database to be none, and refuses a file that may not be written, and one whose stopped writer's journal may not be removed.
+/// `version_in` reads the version of a file that is there through a connection that is given its busy time alone: a file stays in the journal that it was in, and its folder holds what it held, but for what SQLite does of itself as it opens a database, which rolls back a journal that a stopped writer left. It makes no file where none is, says a file that is no database to be none, and refuses a file that may not be written, and one whose stopped writer's journal may not be removed.
 ///
 /// Scenario: in one folder, a file in the rollback journal at version 5, an empty file, a file in the write-ahead log at version 0 that its last connection closed, a path where no file is, and a file that holds a line of text are read; in another, a file in the rollback journal at version 1 with the journal beside it that a writer left which stopped inside a transaction; in a third, the same in a folder that no one may write; in a fourth, a file in the rollback journal that no one may write.
 ///
@@ -104,7 +104,7 @@ fn a_file_that_is_no_database_is_said_to_be_none() {
 /// - the file that no one may write is `Refused`.
 #[cfg(unix)]
 #[test]
-fn a_file_s_version_is_read_with_no_setting_given_it() {
+fn a_file_s_version_is_read_with_its_busy_time_alone() {
     use std::os::unix::fs::PermissionsExt;
 
     let at = folder("version-in");
@@ -170,6 +170,20 @@ fn a_file_s_version_is_read_with_no_setting_given_it() {
     );
     assert_eq!(fs::read(&kept).unwrap(), unwritten_kept);
     assert_eq!(refused, Err(Fault::Refused));
+}
+
+/// `version_in` takes a busy time past 2^31 − 1 ms with no panic, and the version is read.
+///
+/// Scenario: a file in the rollback journal at version 5 has its version read with the longest busy time that a `Duration` holds.
+///
+/// Expected behavior:
+/// - it reads as 5.
+#[test]
+fn a_version_is_read_with_a_busy_time_past_the_most() {
+    let path = folder("version-in-longest").join("kept.db");
+    journaled(&path, 5);
+
+    assert_eq!(version_in(&path, Duration::MAX), Ok(5));
 }
 
 /// A file whose folder cannot be made is unmade.

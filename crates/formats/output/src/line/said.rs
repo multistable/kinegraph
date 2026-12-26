@@ -72,7 +72,7 @@ pub struct Out {
     pub out: String,
     /// How many bytes it holds.
     pub bytes: u64,
-    /// The digest of what it holds: `sha256:` and 64 lower-case hexadecimal digits.
+    /// The SHA-256 of what it holds, written as a digest is: `sha256:` and 64 lower-case hexadecimal digits.
     pub sha256: String,
 }
 
