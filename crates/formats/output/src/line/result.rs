@@ -31,7 +31,7 @@ impl LeafResult for StartReply {
     const SCHEMA: &'static str = "start.v1.json#/$defs/StartReply";
 }
 
-/// What `runs read` gives: the reply of the call `read` (API §7.1), whole where its line fits, and otherwise the record cut to what fits a line (command line §8, §10 item 5). The two are told apart by their members: a cut record holds `counts`, and no list.
+/// What `runs read` gives: the reply of the call `read` (API §7.1), whole where its line fits, and otherwise the record cut to what fits a line (command line §8, §10 item 5). A line's reader tells the cut from the whole by the line's `result_cut`, not by their members, since a later build's reply may hold `counts` too.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum ReadResult {
@@ -45,19 +45,19 @@ impl LeafResult for ReadResult {
     const SCHEMA: &'static str = "results.v1.json#/$defs/ReadResult";
 }
 
-/// A run's record cut to what fits a line (command line §8, §10): its number; of its run, where the record holds it, the fields that hold no content of the run's; and how many items each of its lists holds. The whole record is had with `--out`.
+/// A run's record cut to what fits a line (command line §8, §10): its number; of its run, where the record holds it, its id, its workflow, its revision, its status and the instants at which it started and ended, none of which holds content of the run's; and how many items each of its lists holds. The whole record is had with `--out`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CutRecord {
     /// The record's number.
     pub number: NonZeroU64,
-    /// Of the run's own fields, those that hold no content of the run's, where the record holds the run's own fields.
+    /// Of the run's own fields, the six that a cut record keeps, where the record holds the run's own fields.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub run: Option<CutRun>,
     /// How many items each of the record's lists holds, by the list's name.
     pub counts: BTreeMap<String, u64>,
 }
 
-/// The fields of a run that hold no content of the run's, as a cut record keeps them (record §2.1).
+/// The six fields of a run that a cut record keeps: its id, its workflow, its revision, its status and the instants at which it started and ended, none of which holds content of the run's (record §2.1).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CutRun {
     /// The run's id.

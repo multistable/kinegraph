@@ -339,7 +339,7 @@ fn a_server_that_no_one_listens_for_is_connection_failed() {
 /// Scenario: a run of the thin workflow is started with an event that holds a text of 10,000 characters, so that its record is past the 8 KiB of a result; it is read, then read with `--out record.json`.
 ///
 /// Expected behavior:
-/// - the read is cut: `result_cut`, and a result that holds the record's number, of its run the fields that hold no content, and a count of each of its lists, and no event;
+/// - the read is cut: `result_cut`, and a result that holds the record's number, of its run the six fields that hold no content, and a count of each of its lists, and no event;
 /// - `--out` writes the whole record, the text among it, and the line names the file with its bytes, and says that its result is untrusted;
 /// - the cut and the whole record each pass the schema that `runs read` names;
 /// - the cut's first next action reads what changes in the record after its number, of the same server and space, since the run has not ended;

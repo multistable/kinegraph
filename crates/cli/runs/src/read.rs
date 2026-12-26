@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `runs read <run>`: the call `read` (API §7.1, record §4), of a run's whole record, or of its update after a number, held for a change where `--wait-seconds` asks it (API §6), and the reply, the record or the update, as its result.
 //!
-//! The record holds what the run carried, so the result is untrusted (command line §11). A record whose line would be past its bound, or nest past the deepest that is read, is given cut to what fits a line, a `CutRecord`: its `number`, of `run` the fields that hold no content, its id, its workflow, its revision, its status, when it started and when it ended, and, in place of each list of the record, a count of its items under `counts`, with `result_cut`; the program writes the whole record to the file that `--out` names, in its place (command line §10). Its result's schema is `ReadResult`, which the reply whole and the cut record each pass. Its line's `args` hold `after` and `wait_seconds` as the numbers that they write, as its parameters state them.
+//! The record holds what the run carried, so the result is untrusted (command line §11). A record whose line would be past its bound, or nest deeper than anything read, is given cut to what fits a line, a `CutRecord`: its `number`, of `run` its id, its workflow, its revision, its status, when it started and when it ended, none of which holds content, and, in place of each list of the record, a count of its items under `counts`, with `result_cut`; the program writes the whole record to the file that `--out` names, in its place (command line §10). Its result's schema is `ReadResult`, which the reply whole and the cut record each pass. Its line's `args` hold `after` and `wait_seconds` as the numbers that they write, as its parameters state them.
 //!
 //! Where the run has not ended, the next action reads what changes in the record after its number, held for a minute: in every reply but one that holds the run's own fields of a run that has ended, so an update that leaves them out, as one in which they did not change does, is read on too, by the id that the leaf asked about, which the server found. A caller who asks with `--after` about a run that has already ended is answered with nothing new and no `run`, and is given that next action again: `runs wait` is the leaf that waits for a run to end.
 
@@ -148,7 +148,7 @@ fn whole(value: &str, bound: RangeInclusive<u64>) -> Option<u64> {
     (value.parse::<u64>().ok()).filter(|number| digits && bound.contains(number))
 }
 
-/// Returns the record numbered `number` cut to what fits a line: its number, of its run the fields that hold no content of the run's, and a count of each of its lists.
+/// Returns the record numbered `number` cut to what fits a line: its number, of its run the six fields that hold no content of the run's, and a count of each of its lists.
 fn cut(record: &Value, number: NonZeroU64) -> Value {
     let run = record.get("run").and_then(|run| {
         let field = |name: &str| run.get(name).cloned();

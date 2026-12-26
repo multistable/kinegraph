@@ -162,7 +162,7 @@
           "description": "The record cut to what fits a line."
         }
       ],
-      "description": "What `runs read` gives: the reply of the call `read` (API §7.1), whole where its line fits, and otherwise the record cut to what fits a line (command line §8, §10 item 5). The two are told apart by their members: a cut record holds `counts`, and no list."
+      "description": "What `runs read` gives: the reply of the call `read` (API §7.1), whole where its line fits, and otherwise the record cut to what fits a line (command line §8, §10 item 5). A line's reader tells the cut from the whole by the line's `result_cut`, not by their members, since a later build's reply may hold `counts` too."
     },
     "ReadReply": {
       "type": "object",
@@ -1131,7 +1131,7 @@
           "maximum": 9007199254740991
         },
         "run": {
-          "description": "Of the run's own fields, those that hold no content of the run's, where the record holds the run's own fields.",
+          "description": "Of the run's own fields, the six that a cut record keeps, where the record holds the run's own fields.",
           "$ref": "#/$defs/CutRun"
         },
         "counts": {
@@ -1148,7 +1148,7 @@
         "number",
         "counts"
       ],
-      "description": "A run's record cut to what fits a line (command line §8, §10): its number; of its run, where the record holds it, the fields that hold no content of the run's; and how many items each of its lists holds. The whole record is had with `--out`."
+      "description": "A run's record cut to what fits a line (command line §8, §10): its number; of its run, where the record holds it, its id, its workflow, its revision, its status and the instants at which it started and ended, none of which holds content of the run's; and how many items each of its lists holds. The whole record is had with `--out`."
     },
     "CutRun": {
       "type": "object",
@@ -1185,7 +1185,7 @@
         "status",
         "started_at"
       ],
-      "description": "The fields of a run that hold no content of the run's, as a cut record keeps them (record §2.1)."
+      "description": "The six fields of a run that a cut record keeps: its id, its workflow, its revision, its status and the instants at which it started and ended, none of which holds content of the run's (record §2.1)."
     }
   }
 }
