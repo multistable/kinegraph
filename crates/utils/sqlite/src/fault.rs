@@ -12,7 +12,7 @@ pub enum Fault {
     Unmade,
     /// The file is there, and it is not a SQLite database, or SQLite finds it damaged.
     NotADatabase,
-    /// The system refuses the reading or the writing of the file that is there.
+    /// The system refuses the file that is there, or a journal beside it: SQLite answers that permission is denied, that the database is read-only or that it cannot open a file, or fails to remove a journal; or an opening finds the file opened read-only, as the system lets it be read and not written. A reading or a writing that SQLite says has failed is `Failed`.
     Refused,
     /// Another connection held the database locked for longer than the busy time; or, as a file is switched to the write-ahead log, took its write lock again in the instant after this connection had waited for it.
     Busy,
