@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a start or a write then keeps nothing: each call, a start's reading back and the list of the starts that wait among them, where SQLite interrupts it; a start and a write, where another connection holds the write lock past the busy time, or where SQLite refuses one of its statements after others. A start and a write answer so too where the adapter refuses them itself: a number past 2⁶³ − 1, which SQLite's whole numbers do not reach, and a start whose run's id is kept already in its space.
+//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a start or a write then keeps nothing: each call, a start's reading back and the list of the starts that wait among them, where SQLite interrupts it, and those two where it interrupts their first step; a start and a write, where another connection holds the write lock past the busy time, or where SQLite refuses one of its statements after others. A start and a write answer so too where the adapter refuses them itself: a number past 2⁶³ − 1, which SQLite's whole numbers do not reach, and a start whose run's id is kept already in its space.
 
 use std::num::NonZeroU64;
 
@@ -58,6 +58,35 @@ fn each_call_that_sqlite_interrupts_is_unavailable() {
             Some(Err(NotKept::Unavailable)),
             Some(Err(NotRead::Unavailable)),
             Some(Err(NotRead::Unavailable)),
+        )
+    );
+}
+
+/// Each reading back of the starts that SQLite interrupts at its first step answers that it is unavailable.
+///
+/// Scenario: on a database in which the run `a` was started, an adapter is given a connection that has read the tables' schema, and then a progress handler that asks SQLite to interrupt each statement at its first instruction, so that each statement is prepared and its first step is interrupted; it is asked what the start of `a` was kept with, and the starts that wait.
+///
+/// Expected behavior:
+/// - both answer that they are unavailable.
+#[test]
+fn each_reading_back_of_the_starts_interrupted_at_a_step_is_unavailable() {
+    let path = database("interrupted-at-a-step");
+    at_once(Tables::new(connection(&path, PATIENT)).start(&shop(), &start("a", None)))
+        .unwrap()
+        .unwrap();
+    let mut own = connection(&path, PATIENT);
+    own.prepare("SELECT at FROM runs_started").unwrap();
+    own.progress_handler(1, Some(|| true)).unwrap();
+    let tables = Tables::new(own);
+
+    assert_eq!(
+        (
+            at_once(tables.written(&shop(), &a())),
+            at_once(tables.waiting())
+        ),
+        (
+            Some(Err(NotRead::Unavailable)),
+            Some(Err(NotRead::Unavailable))
         )
     );
 }
