@@ -22,7 +22,7 @@ use serde::de::{DeserializeOwned, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 pub use beat::{Beat, BeatReply, BeatReplyRead, BeatVerdict};
-pub use job::{Job, SecretRead, Work};
+pub use job::{Job, SecretRead, Work, trace_of};
 pub use labels::{LabelName, Labels, NotALabelName};
 pub use max_jobs::MaxJobs;
 pub(crate) use read::one_object;

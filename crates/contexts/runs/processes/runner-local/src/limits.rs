@@ -50,10 +50,7 @@ where
             if self.aside.contains(&run) {
                 continue;
             }
-            let Some(made) = kept.first.limit.made() else {
-                continue;
-            };
-            let settled = Settled::Made(made);
+            let settled = Settled::Made(kept.first.limit.failure().made());
             let recorded = (self.store)
                 .record_settled(&run.0, &run.1, &kept.key, &settled, now)
                 .await;
