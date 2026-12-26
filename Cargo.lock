@@ -693,6 +693,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-cli-runtime",
  "kinegraph-exchange",
+ "kinegraph-graphs",
  "kinegraph-output",
  "rustls",
  "serde_json",

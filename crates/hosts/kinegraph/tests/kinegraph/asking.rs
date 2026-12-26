@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The leaves that ask a server, `runs start` and `runs read`, run as their caller runs them against a server that the built program runs: what they say of a run, what a server's problem and an unreachable server become, the order in which what they are told is judged, and a record past the bound of a line.
+//!
+//! Each server is in a folder of the test's own, so its store is its own, and holds the thin workflow of the runner port's cases, deployed with the manifest of its refund.
+
+use std::net::{SocketAddr, TcpListener};
+use std::path::Path;
+use std::process::Command;
+
+use runner::cases;
+use serde_json::{Value, json};
+
+use crate::running::{DEVELOPMENT, Running, posted, thin};
+use crate::shared::folder;
+
+/// Returns the one line that the program writes when run with `words` in the folder `at`, with no variable but `variables`, and its exit.
+fn ran(at: &Path, words: &[&str], variables: &[(&str, &str)]) -> (Value, Option<i32>) {
+    let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+        .args(words)
+        .env_clear()
+        .envs(variables.iter().copied())
+        .current_dir(at)
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&ran.stdout);
+    assert_eq!(
+        (
+            out.lines().count(),
+            String::from_utf8_lossy(&ran.stderr).as_ref()
+        ),
+        (1, ""),
+        "{out}"
+    );
+    (serde_json::from_str(&out).unwrap(), ran.status.code())
+}
+
+/// Returns a server in development in a folder of its own, named `name`, with the thin workflow deployed, and its folder.
+fn deployed(name: &str) -> (Running, SocketAddr, std::path::PathBuf) {
+    let at = folder(name);
+    let (running, address) = Running::ready_in(&at, &DEVELOPMENT);
+    let case = (cases().into_iter())
+        .find(|case| case.name == "thin_big")
+        .unwrap();
+    let manifests: Vec<Value> = (case.manifests.iter())
+        .map(|text| serde_json::from_str(text).unwrap())
+        .collect();
+    let body = json!({"workflows": [{"document": thin(&json!({}))}], "manifests": manifests});
+    let deployed = posted(address, "releases/deploy", "", body.to_string().as_bytes());
+    assert_eq!(deployed.status, 200);
+    (running, address, at)
+}
+
+/// Returns the commands of the next actions of `line`.
+fn commands(line: &Value) -> Vec<String> {
+    (line["next_actions"].as_array().unwrap().iter())
+        .map(|action| action["command"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// `runs start` starts a run and gives its id, its next action reads the run's record as it is written, and a start of the same key names the same run.
+///
+/// Scenario: a server holds the thin workflow; `runs start thin` is run with an event, a key, `--server` and `--space shop`; its first next action is run as it is written; then the start is run again.
+///
+/// Expected behavior:
+/// - the start exits 0, its result `started` with the run's id, its line naming the server from its option and the space from its option;
+/// - its first next action is `kinegraph runs read <run> --server <server> --space shop`, which exits 0 with the run's record, untrusted, whose run is the one started;
+/// - the second start's result is `duplicate`, with the same run.
+#[test]
+fn runs_start_starts_a_run_and_its_next_action_reads_it() {
+    let (_running, address, at) = deployed("asking-start");
+    let server = format!("http://{address}");
+    let start = [
+        "runs",
+        "start",
+        "thin",
+        "--event",
+        r#"{"cents": 500}"#,
+        "--key",
+        "order-1",
+        "--server",
+        &server,
+        "--space",
+        "shop",
+    ];
+
+    let (started, exit) = ran(&at, &start, &[]);
+    let run = started["result"]["run"].as_str().unwrap().to_owned();
+    let read = format!("kinegraph runs read {run} --server {server} --space shop");
+    let words: Vec<&str> = read.split(' ').skip(1).collect();
+    let (record, read_exit) = ran(&at, &words, &[]);
+    let (again, _) = ran(&at, &start, &[]);
+
+    assert_eq!(exit, Some(0));
+    assert_eq!(started["result"]["verdict"], "started");
+    assert_eq!(
+        (&started["server"], &started["space"]),
+        (
+            &json!({"value": server, "source": "option"}),
+            &json!({"value": "shop", "source": "option"})
+        )
+    );
+    assert_eq!(commands(&started)[0], read);
+    assert_eq!(read_exit, Some(0));
+    assert_eq!(record["untrusted"], true);
+    assert_eq!(record["result"]["run"]["run"], json!(run));
+    assert_eq!(
+        (&again["result"]["verdict"], &again["result"]["run"]),
+        (&json!("duplicate"), &json!(run))
+    );
+}
+
+/// A server's problem is carried whole, by its code and its exit.
+///
+/// Scenario: a server holds the thin workflow; `runs start` names a workflow that is not deployed, and `runs read` a run that is not there.
+///
+/// Expected behavior:
+/// - the start is `start_refused`, of the class `refused`, and exits 4;
+/// - the read is `not_found`, of the class `not_found`, and exits 3.
+#[test]
+fn a_servers_problem_is_carried_whole() {
+    let (_running, address, at) = deployed("asking-problems");
+    let server = format!("http://{address}");
+
+    let (start, start_exit) = ran(
+        &at,
+        &[
+            "runs", "start", "orders", "--server", &server, "--space", "shop",
+        ],
+        &[],
+    );
+    let (read, read_exit) = ran(
+        &at,
+        &[
+            "runs",
+            "read",
+            "never-started",
+            "--server",
+            &server,
+            "--space",
+            "shop",
+        ],
+        &[],
+    );
+
+    assert_eq!(
+        (
+            &start["error"]["reason"],
+            &start["error"]["code"],
+            start_exit
+        ),
+        (&json!("start_refused"), &json!("refused"), Some(4))
+    );
+    assert_eq!(
+        (&read["error"]["reason"], &read["error"]["code"], read_exit),
+        (&json!("not_found"), &json!("not_found"), Some(3))
+    );
+}
+
+/// A server that no one listens for is `server_unreachable`, `connection_failed`, and exits 7.
+///
+/// Scenario: `runs read` asks a port of this machine that no one listens on.
+///
+/// Expected behavior:
+/// - its line is `server_unreachable`, whose `why` is `connection_failed` and whose `server` the address as it was parsed, and it exits 7.
+#[test]
+fn a_server_that_no_one_listens_for_is_connection_failed() {
+    let at = folder("asking-unreachable");
+    let port = (TcpListener::bind("127.0.0.1:0").unwrap().local_addr())
+        .unwrap()
+        .port();
+    let server = format!("http://127.0.0.1:{port}");
+
+    let (line, exit) = ran(
+        &at,
+        &[
+            "runs",
+            "read",
+            "r1",
+            "--server",
+            &format!("{server}/"),
+            "--space",
+            "shop",
+        ],
+        &[],
+    );
+
+    assert_eq!(
+        (&line["error"]["reason"], &line["error"]["details"], exit),
+        (
+            &json!("server_unreachable"),
+            &json!({"server": server, "why": "connection_failed"}),
+            Some(7)
+        )
+    );
+}
+
+/// What a leaf is told is judged in the command line's order: its variables before `--help`, none whose option is given, then its words, then its space.
+///
+/// Scenario: with `KINEGRAPH_SERVER` holding no address, `runs start --help` is run; then `runs start --help` with `--server` given; then, with no variable, `runs read r1 --after 0`, and `runs read r1` with no space.
+///
+/// Expected behavior:
+/// - the first is `invalid_variable` of `KINEGRAPH_SERVER`, and exits 2;
+/// - the second describes `runs start`, and exits 0;
+/// - the third is `invalid_argument` of `--after`, though no space is given;
+/// - the fourth is `no_space`, its line naming the development server, from `default`.
+#[test]
+fn what_a_leaf_is_told_is_judged_in_its_order() {
+    let at = folder("asking-order");
+    let bad = [("KINEGRAPH_SERVER", "no-address")];
+
+    let (variable, variable_exit) = ran(&at, &["runs", "start", "--help"], &bad);
+    let (help, help_exit) = ran(
+        &at,
+        &["runs", "start", "--help", "--server", "http://127.0.0.1:1"],
+        &bad,
+    );
+    let (argument, _) = ran(&at, &["runs", "read", "r1", "--after", "0"], &[]);
+    let (spaceless, _) = ran(&at, &["runs", "read", "r1"], &[]);
+
+    assert_eq!(
+        (
+            &variable["error"]["reason"],
+            &variable["error"]["details"]["variable"],
+            variable_exit
+        ),
+        (
+            &json!("invalid_variable"),
+            &json!("KINEGRAPH_SERVER"),
+            Some(2)
+        )
+    );
+    assert_eq!(
+        (&help["result"]["leaf"]["path"], help_exit),
+        (&json!("runs start"), Some(0))
+    );
+    assert_eq!(
+        (
+            &argument["error"]["reason"],
+            &argument["error"]["details"]["argument"]
+        ),
+        (&json!("invalid_argument"), &json!("--after"))
+    );
+    assert_eq!(
+        (&spaceless["error"]["reason"], &spaceless["server"]),
+        (
+            &json!("no_space"),
+            &json!({"value": "http://127.0.0.1:5463", "source": "default"})
+        )
+    );
+}
+
+/// A record past the bound of a line is given in part, and `--out` writes it whole.
+///
+/// Scenario: a run of the thin workflow is started with an event that holds a text of 10,000 characters, so that its record is past the 8 KiB of a result; it is read, then read with `--out record.json`.
+///
+/// Expected behavior:
+/// - the read is cut: `result_cut`, and a result that holds the record's number, of its run the fields that hold no content, and a count of each of its lists, and no event;
+/// - `--out` writes the whole record, the text among it, and the line names the file with its bytes;
+/// - each line's next actions describe `runs read`.
+#[test]
+fn a_record_past_the_bound_is_given_in_part_and_whole_by_out() {
+    let (_running, address, at) = deployed("asking-cut");
+    let server = format!("http://{address}");
+    let event = json!({"cents": 500, "note": "n".repeat(10_000)}).to_string();
+    let asked = ["--server", server.as_str(), "--space", "shop"];
+    let (started, _) = ran(
+        &at,
+        &[&["runs", "start", "thin", "--event", &event][..], &asked].concat(),
+        &[],
+    );
+    let run = started["result"]["run"].as_str().unwrap().to_owned();
+
+    let (cut, _) = ran(&at, &[&["runs", "read", &run][..], &asked].concat(), &[]);
+    let (out, out_exit) = ran(
+        &at,
+        &[&["runs", "read", &run, "--out", "record.json"][..], &asked].concat(),
+        &[],
+    );
+
+    assert_eq!(cut["result_cut"], true);
+    let part = &cut["result"];
+    assert_eq!(part["run"]["run"], json!(run));
+    assert!(
+        part["counts"]
+            .as_object()
+            .is_some_and(|counts| !counts.is_empty())
+    );
+    assert!(!part.to_string().contains("nnnnnnnnnn"));
+    assert_eq!(out_exit, Some(0));
+    let whole = std::fs::read(at.join("record.json")).unwrap();
+    assert!(String::from_utf8_lossy(&whole).contains(&"n".repeat(10_000)));
+    assert_eq!(out["result"]["bytes"], json!(whole.len()));
+    for line in [&cut, &out] {
+        assert!(commands(line).contains(&"kinegraph describe runs read".to_owned()));
+    }
+}

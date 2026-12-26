@@ -14,7 +14,9 @@
 
 ## Map
 
-- `runtime`: the tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines of what the tree answers itself (`describe`, the listing and the version) and of a leaf that ran (its result and a refusal of its own), the names of the six kinds that `describe` answers, the words read from the pages that the host hands it, the `ready` event of a leaf that stays, the cut of a text that the caller gave, and the writer of a line with its exit class and of an event (command line §1, §2, §5, §7, §10). The host reads its words, and prints its lines and events, through it.
+- `client`: what a leaf that asks a server is told, judged in the command line's order (the variables before `--help`, then the server, the space and the credential), its one call of the API, answered with the reply as JSON or a refusal as a leaf says one, the caller's files that it reads and writes, and the reasons that any call in a space may answer (command line §5, §6, §8, §10). Its calls are held against the library's test server, read by its path.
+- `runs`: the leaves `runs start` and `runs read`, each one call of the context `runs` (API §7.1) through `client`.
+- `runtime`: the tree of a build's leaves, in its groups, the reader of an invocation's words against it, the lines of what the tree answers itself (`describe`, the listing and the version) and of a leaf that ran (its result and a refusal of its own; for a leaf that asks a server, the result that it passed through, cut to its part past the bound, the file that `--out` wrote, and what it met, each with where it asked), the names of the six kinds that `describe` answers, the words read from the pages that the host hands it, the `ready` event of a leaf that stays, the cut of a text that the caller gave, and the writer of a line with its exit class and of an event (command line §1, §2, §5, §7, §10). The host reads its words, and prints its lines and events, through it.
 - `settings`: a server's settings, read once as it starts (settings §1 to §4): the table of the settings read, the file walked strictly, the listed credentials, the store and its rules, and the rules that rest on more than one setting; and what a start does not take, handed to the program as its refusal (command line §5).
 - `store`: a server's store, as its settings name it: reached and its version read; for `migrate`, made where it is missing and moved forward by the moves that a host hands it; as a server starts, served by versions §3's table, with a further connection to the one database for another context's adapter; or refused with the reason that the command line gives (command line §5).
 
@@ -22,6 +24,7 @@
 
 Owns:
 
+- **client**: the server, the space and the credential that a leaf that asks a server is told, once for an invocation, through which it makes its one call (`crates/cli/client`).
 - **unread**, of a row of a page's table of words: of a form that the runtime's reader of the pages does not know, which `unread` names by its page and the row, as it names a page with no table of words. `settings::Unread` is another thing: why a settings file is not read.
 
 Reads from the [command line page](../../docs/spec/cli.md):
