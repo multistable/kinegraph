@@ -1119,10 +1119,10 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-canonical",
+ "kinegraph-check",
  "kinegraph-graphs",
  "kinegraph-runs",
  "serde_json",
- "sha2",
 ]
 
 [[package]]

@@ -13,14 +13,14 @@ publish.workspace = true
 workspace = true
 
 # `access` gives a space; `graphs` a kind with its version, and an error type; `runs` a
-# step's commands, the job that a worker is handed, how an attempt settled, and the engine's
-# failures of an attempt past a limit with the 90 seconds with no beat;
-# `canonical` the canonical form of a value and of a step's commands; `sha2` the SHA-256 of a
-# key and of a step's commands; and `serde_json` a value, and a command and a job as JSON.
+# step's commands, the job that a worker is handed, how an attempt settled, the engine's
+# failures of an attempt past a limit with the 90 seconds with no beat, and a key as it is
+# written where it is not to be read; `check` the digest of a step's commands; `canonical` the
+# canonical form of a value; and `serde_json` a value, and a command and a job as JSON.
 [dependencies]
 access.workspace = true
 canonical.workspace = true
+check.workspace = true
 graphs.workspace = true
 runs.workspace = true
 serde_json.workspace = true
-sha2.workspace = true

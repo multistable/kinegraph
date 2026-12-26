@@ -6,7 +6,6 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use runs::{Command, RunId};
-use sha2::{Digest as _, Sha256};
 
 /// The id of a run's program (Temporal runner §2): the space's name, `/` and the run's id, so that the runs of two spaces never meet, and a space's runs are found by the head of their ids.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,28 +36,31 @@ impl fmt::Display for ProgramId {
 pub struct ActivityId(String);
 
 impl ActivityId {
-    /// Returns the id of the activity of a command whose key is `key`: the SHA-256 of the key's text, in lower-case hexadecimal, 64 digits, since a key may hold an id from outside the run, of any length, and Temporal's ids have a limit (Temporal runner §4).
+    /// Returns the id of the activity of a command whose key is `key`: the key's text as [`runs::hashed`] writes it, its SHA-256 in lower-case hexadecimal, 64 digits, since a key may hold an id from outside the run, of any length, and Temporal's ids have a limit (Temporal runner §4).
     #[must_use]
     pub fn of_key(key: &str) -> Self {
-        Self(hex(&Sha256::digest(key.as_bytes())))
+        Self(runs::hashed(key))
     }
 
-    /// Returns the id of the write of the record after the step numbered `step`, whose commands are `commands` in their order (Temporal runner §4, §8): `record/`, the step's number, `/`, and the SHA-256 of the canonical form of the commands as one list, each as it is written as JSON, in lower-case hexadecimal, 64 digits. So a build that would issue a step's commands otherwise than a history holds makes another id (E1).
+    /// Returns the id of the write of the record after the step numbered `step`, whose commands are `commands` in their order (Temporal runner §4, §8): `record/`, the step's number, `/`, and the digits of [`check::digest`] of the commands as one list, each as it is written as JSON, which are the SHA-256 of its canonical form in lower-case hexadecimal, 64 digits. So a build that would issue a step's commands otherwise than a history holds makes another id (E1).
+    ///
+    /// A step's commands nest within what [`check::digest`] asks of its callers: each value that a command carries is held to 128 levels where it enters (types §2.5, bounds §1), a node's configuration after its reads are resolved among them, and a command and the list of a step's commands add three more, far below the thousands at which the canonical form's writer ends the process.
     ///
     /// # Panics
     ///
-    /// Never. A command is written as JSON with no refusal: each of its maps is keyed by text, and each of its values is written as its type writes it, with no refusal of its own. And that JSON has a canonical form: only a number that no finite double holds has none ([`canonical::Unwritten`]), and only `serde_json`'s feature `arbitrary_precision`, which no build of kinegraph switches on, makes a value that holds one.
+    /// Never: a command is written as JSON with no refusal, since each of its maps is keyed by text, and each of its values is written as its type writes it, with no refusal of its own.
     #[must_use]
     #[expect(
         clippy::expect_used,
-        reason = "a command is written as JSON, which has a canonical form in every build"
+        reason = "a command is written as JSON with no refusal in every build"
     )]
     pub fn record_write(step: NonZeroU64, commands: &[Command]) -> Self {
         let written = serde_json::to_value(commands);
         let written = written.expect("a command is written as JSON with no refusal");
-        let form = canonical::canonical(&written);
-        let form = form.expect("a value holds no number that no finite double holds");
-        Self(format!("record/{step}/{}", hex(&Sha256::digest(&form))))
+        Self(format!(
+            "record/{step}/{}",
+            check::digest(&written).digits()
+        ))
     }
 
     /// Returns the id of the write of the piece numbered `piece` of the snapshot numbered `snapshot` (Temporal runner §4, §7): `snapshot/`, the snapshot's number, `/` and the piece's number.
@@ -84,12 +86,4 @@ impl fmt::Display for ActivityId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
-}
-
-/// Returns `bytes` in lower-case hexadecimal, two digits for each.
-fn hex(bytes: &[u8]) -> String {
-    (bytes.iter())
-        .flat_map(|byte| [byte >> 4, byte & 0x0f])
-        .filter_map(|digit| char::from_digit(u32::from(digit), 16))
-        .collect()
 }
