@@ -84,7 +84,7 @@ It silences one line or one item, never a file, and it fails once it silences no
 A function holds 80 lines, counted without blank and comment lines, a file 500, and a folder 15 files of code. Split by what the parts are, not to pass. The folder, in every language: held by the check `folder-size` of each member that holds code.
 
 - **In Rust:** a function: held by `clippy/too_many_lines`. A file: held by `ast-grep/file-size`.
-- **In Python:** a function, without its docstring: held by `ast-grep/function-size`. One of more than 50 statements: held by `ruff/PLR0915`. A file: held by `ast-grep/file-size`.
+- **In Python:** a function, without its docstring: held by `ast-grep/function-size`. One of more than 50 statements: held by `ruff/PLR0915`. A file: held by `ast-grep/file-size`, but for the generated models that [its rule](../../../tools/xtask/rules/file-size.python.yml) names.
 - **In TypeScript:** `oxlint/eslint/max-lines` counts every line of the file. Held by `oxlint/eslint/max-lines-per-function` and `oxlint/eslint/max-lines`.
 
 ## A library says nothing by itself, and is handed the time

@@ -66,6 +66,7 @@ pub(crate) fn run(rule: &str, out: &mut impl Write, err: &mut impl Write) -> io:
             .take_while(|line| {
                 !line.starts_with("rule:")
                     && !line.starts_with("files:")
+                    && !line.starts_with("ignores:")
                     && !line.starts_with("utils:")
             });
         writeln!(out, "{}:", file.display())?;
