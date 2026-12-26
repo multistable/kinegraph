@@ -34,7 +34,8 @@ PROGRAM = '''
 import asyncio
 import sys
 
-from kinegraph import Job, Worker, carried, effect
+from kinegraph import Job, Worker, effect
+from kinegraph.sdk import carried
 from kinegraph import server
 from shop import EXAMPLES, Order, Slip
 

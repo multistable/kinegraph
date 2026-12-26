@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The tests of `kinegraph.temporal`'s `Worker`, and of the extra that it is built with.
+"""The tests of `kinegraph.sdk.temporal`'s `Worker`, and of the extra that it is built with.
 
 Two programs run in a process of their own, so that what they load is theirs alone: one of the
 worker over HTTP, and one without Temporal's library.
@@ -15,19 +15,19 @@ from shop import EXAMPLES, ORDER, plain
 
 from kinegraph import effect
 from kinegraph.sdk import worker as http
-from kinegraph.carried import Carried
+from kinegraph.sdk.carried import Carried
+from kinegraph.sdk.temporal import Worker
 from kinegraph.server import NotStarted
-from kinegraph.temporal import Worker
 
-# A program that loads every module of the package but `kinegraph.temporal`, as a worker over
+# A program that loads every module of the package but `kinegraph.sdk.temporal`, as a worker over
 # HTTP does, and writes each module of Temporal's library that is then loaded.
 HTTP = """
 import sys
 
 import kinegraph
-import kinegraph.carried
+import kinegraph.sdk.carried
 import kinegraph.sdk.serving
-import kinegraph.space
+import kinegraph.formats.access.space
 import kinegraph.sdk.worker
 import kinegraph.client.runs
 
@@ -35,7 +35,7 @@ print(sorted(name for name in sys.modules if name.split(".")[0] == "temporalio")
 """
 
 # A program in which the top module named by its one argument cannot be found, as where it is
-# not installed, and which writes what importing `kinegraph.temporal` then raises.
+# not installed, and which writes what importing `kinegraph.sdk.temporal` then raises.
 WITHOUT = """
 import sys
 
@@ -49,14 +49,14 @@ class Missing:
 
 sys.meta_path.insert(0, Missing())
 try:
-    import kinegraph.temporal
+    import kinegraph.sdk.temporal
 except ModuleNotFoundError as missing:
     print(missing)
 """
 
 
 def test_a_worker_over_http_loads_nothing_of_temporal_s_library(tmp_path: Path) -> None:
-    """The package loads Temporal's library only where `kinegraph.temporal` is imported.
+    """The package loads Temporal's library only where `kinegraph.sdk.temporal` is imported.
 
     Scenario: a program imports the package, the worker over HTTP, its loop, what the two loops
     share, a space's form and the client of the runs.
@@ -76,7 +76,7 @@ def test_a_worker_over_http_loads_nothing_of_temporal_s_library(tmp_path: Path) 
     [
         (
             "temporalio",
-            "`kinegraph.temporal` needs Temporal's library: install `kinegraph[temporal]`.",
+            "`kinegraph.sdk.temporal` needs Temporal's library: install `kinegraph[temporal]`.",
         ),
         ("google", "No module named 'google'"),
     ],
@@ -84,9 +84,9 @@ def test_a_worker_over_http_loads_nothing_of_temporal_s_library(tmp_path: Path) 
 def test_without_temporal_s_library_the_module_says_which_extra_installs_it(
     tmp_path: Path, top: str, said: str
 ) -> None:
-    """Without Temporal's library, `kinegraph.temporal` says that `kinegraph[temporal]` holds it.
+    """Without Temporal's library, the worker for Temporal says that `kinegraph[temporal]` holds it.
 
-    Scenario: a program imports `kinegraph.temporal` where Temporal's library cannot be found,
+    Scenario: a program imports `kinegraph.sdk.temporal` where Temporal's library cannot be found,
     and where one that the library needs cannot.
 
     Expected behavior:

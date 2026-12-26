@@ -4,10 +4,10 @@
 A program carries its kinds in one `Worker` of this package, as it would in `kinegraph.Worker`,
 and calls `run()`. Started with `--manifests` as its last argument, it writes the same lock file
 and ends (manifest §5). Otherwise it is a worker for the Temporal runner (worker §5): it is told
-Temporal as `kinegraph.temporal.told` says, asks on the queue of each namespace of its kinds, and
-does each job that Temporal's library hands it as `kinegraph.temporal.activity` says. It is built
-with Temporal's library, which the extra `kinegraph[temporal]` installs; the rest of the package
-neither needs nor loads it.
+Temporal as `kinegraph.sdk.temporal.told` says, asks on the queue of each namespace of its kinds,
+and does each job that Temporal's library hands it as `kinegraph.sdk.temporal.activity` says. It
+is built with Temporal's library, which the extra `kinegraph[temporal]` installs; the rest of the
+package neither needs nor loads it.
 
 Laws:
 - one `run` is one attempt of Temporal's, and a kind's code is the same as over HTTP: what it is
@@ -37,7 +37,7 @@ try:
     import temporalio.worker
 except ModuleNotFoundError as missing:
     if missing.name is not None and missing.name.split(".")[0] == "temporalio":
-        why = "`kinegraph.temporal` needs Temporal's library: install `kinegraph[temporal]`."
+        why = "`kinegraph.sdk.temporal` needs Temporal's library: install `kinegraph[temporal]`."
         raise ModuleNotFoundError(why, name=missing.name) from missing
     raise
 
@@ -48,9 +48,9 @@ import sys
 from collections.abc import Sequence
 from typing import Unpack
 
-from kinegraph.carried import Carried, kinds, manifests, secrets, unstarted
-from kinegraph.temporal.activity import carrying, options
-from kinegraph.temporal.told import Named, Told
+from kinegraph.sdk.carried import Carried, kinds, manifests, secrets, unstarted
+from kinegraph.sdk.temporal.activity import carrying, options
+from kinegraph.sdk.temporal.told import Named, Told
 
 __all__ = ["Worker"]
 

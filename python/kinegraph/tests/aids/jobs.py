@@ -17,7 +17,7 @@ from desk import BEAT, PROBLEM, Desk, Reply, answered, called, problem, unanswer
 from pydantic import JsonValue
 
 from kinegraph import NotServed, Worker
-from kinegraph.carried import Carried
+from kinegraph.sdk.carried import Carried
 
 # How the worker names the attempt at each job here in what it says: its run, its node and the
 # SHA-256 of its tag.

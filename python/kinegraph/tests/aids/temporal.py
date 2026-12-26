@@ -23,8 +23,8 @@ from temporalio.api.common.v1 import Payload
 from temporalio.common import RawValue
 from temporalio.testing import ActivityEnvironment
 
-from kinegraph.carried import Carried
-from kinegraph.temporal.activity import carrying
+from kinegraph.sdk.carried import Carried
+from kinegraph.sdk.temporal.activity import carrying
 
 # The instant at which the tests' attempts start, as Temporal keeps it, and the job's deadline
 # then, half a minute later, as the engine writes it.

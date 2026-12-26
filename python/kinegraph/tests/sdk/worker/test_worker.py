@@ -21,7 +21,8 @@ from pydantic import JsonValue
 from schemas import schema, validate
 from shop import EXAMPLES, ORDER, Keyed, Slip, plain
 
-from kinegraph import Example, Job, NotServed, carried, effect
+from kinegraph import Example, Job, NotServed, effect
+from kinegraph.sdk import carried
 from kinegraph.sdk.worker import Worker
 from kinegraph.server import NotStarted
 

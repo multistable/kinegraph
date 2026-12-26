@@ -2,7 +2,7 @@
 """The tests of what a failure crosses to Temporal as: an application failure, written whole.
 
 Each reads the failure as Temporal's library writes it into the activity's completion, through
-its default failure converter, as `kinegraph.temporal.activity` raises it.
+its default failure converter, as `kinegraph.sdk.temporal.activity` raises it.
 """
 
 import json
@@ -13,7 +13,7 @@ from temporalio.api.failure.v1 import Failure
 from temporalio.converter import DataConverter, DefaultFailureConverter
 from temporalio.exceptions import FailureError
 
-from kinegraph.temporal.activity import MOST_WAIT, crossed
+from kinegraph.sdk.temporal.activity import MOST_WAIT, crossed
 
 # How a line names the attempt, as the tests give it.
 SAID = "run `r1`, node `n1`, tag 00"

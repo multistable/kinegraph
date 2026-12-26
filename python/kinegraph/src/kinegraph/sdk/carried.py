@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """What a worker carries, under either runner: its kinds, its folder of secrets and its lines.
 
-A worker over HTTP, `kinegraph.worker`, and one for the Temporal runner, `kinegraph.temporal`, carry
-the same kinds in the same way. Each takes its handlers sorted by kind and then by version, and
-ends the program where two are of one kind and version; each answers `--manifests` with the same
-lock file; each refuses to start with no kind or with a number of slots that a `take` cannot ask
-for; each finds its secrets under the folder that `KINEGRAPH_SECRETS` named at its start; each
-beats at one pace; and each names an attempt in its lines by its run, its node and its tag's
-SHA-256 alone (security §4). This module holds those once, below both loops.
+A worker over HTTP, `kinegraph.sdk.worker`, and one for the Temporal runner,
+`kinegraph.sdk.temporal`, carry the same kinds in the same way. Each takes its handlers sorted by
+kind and then by version, and ends the program where two are of one kind and version; each answers
+`--manifests` with the same lock file; each refuses to start with no kind or with a number of slots
+that a `take` cannot ask for; each finds its secrets under the folder that `KINEGRAPH_SECRETS` named
+at its start; each beats at one pace; and each names an attempt in its lines by its run, its node
+and its tag's SHA-256 alone (security §4). This module holds those once, below both loops.
 """
 
 import asyncio
@@ -23,9 +23,9 @@ from typing import NoReturn, Protocol
 from pydantic import JsonValue
 
 from kinegraph.formats.graphs import manifest
-from kinegraph.sdk.handlers import crashed
 from kinegraph.formats.model import bounds
 from kinegraph.formats.runs.calls import EffectJob, SettleFailure, Take
+from kinegraph.sdk.handlers import crashed
 from kinegraph.server import NotStarted
 
 # What a worker says of an attempt that it ends.

@@ -11,8 +11,8 @@ import pytest
 from shop import INVENTED
 from temporalio.service import TLSConfig
 
+from kinegraph.sdk.temporal.told import Named, Told
 from kinegraph.server import NotStarted
-from kinegraph.temporal.told import Named, Told
 
 # The variables of the rows that a worker reads (settings §2).
 ADDRESS = "KINEGRAPH_RUNNER_TEMPORAL_ADDRESS"

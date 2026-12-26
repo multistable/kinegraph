@@ -13,7 +13,7 @@ address or of a credential of kinegraph's.
 It asks on the queue of each namespace of the kinds that it carries: the namespace's own name,
 unless the code names another, as `runner.temporal.queues` names one for a server. A name that
 holds `{space}` stands for the space's name there, and only then is a space read: from the code,
-or else from `KINEGRAPH_SPACE`, as `kinegraph.space` writes one.
+or else from `KINEGRAPH_SPACE`, as `kinegraph.formats.access.space` writes one.
 """
 
 import ipaddress
@@ -24,7 +24,7 @@ from typing import Literal, NoReturn, TypedDict
 
 from temporalio.service import TLSConfig
 
-from kinegraph import space as spaces
+from kinegraph.formats.access import space as spaces
 from kinegraph.server import NotStarted, UnusableError, credential_of
 
 # What `runner.temporal.queues` writes for the job's space in a queue's name.
@@ -286,7 +286,7 @@ def _space(named: Named, environ: Mapping[str, str]) -> str:
 
 
 def _judged_space(told: str, came: str) -> str:
-    """Returns a space's name, or refuses one that `kinegraph.space` does not write.
+    """Returns a space's name, or refuses one that `kinegraph.formats.access.space` does not write.
 
     Raises:
         NotStarted: As `invalid_variable` of `KINEGRAPH_SPACE` where the variable told it, and

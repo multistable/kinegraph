@@ -4,7 +4,7 @@
 import pytest
 from schemas import schema
 
-from kinegraph import space
+from kinegraph.formats.access import space
 
 
 @pytest.mark.parametrize(

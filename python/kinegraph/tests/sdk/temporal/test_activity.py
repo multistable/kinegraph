@@ -31,7 +31,7 @@ from temporalio.exceptions import FailureError
 
 from kinegraph import Example, Job, effect
 from kinegraph.formats.runs.calls import EffectJob
-from kinegraph.temporal.activity import carrying, options
+from kinegraph.sdk.temporal.activity import carrying, options
 
 # Set when the work of `shop.wait@1` has started, for the attempt that the test runs last, and
 # each time that work is cancelled.

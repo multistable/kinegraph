@@ -175,10 +175,7 @@ class Met:
 
 
 class UnusableError(Exception):
-    """What was read is no credential, for the reason that the message says (command line §5).
-
-    The message says why after the name of what was read, as `credential_unusable`'s `why` does.
-    """
+    """What was read is no credential, for the reason that the message says (command line §5)."""
 
 
 class Server:

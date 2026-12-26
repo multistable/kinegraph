@@ -10,7 +10,8 @@ from collections.abc import Iterator
 import pytest
 from desk import FIRST_WAIT, Desk, serving
 
-from kinegraph import carried, server
+from kinegraph import server
+from kinegraph.sdk import carried
 
 
 @pytest.fixture
