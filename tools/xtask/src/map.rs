@@ -270,9 +270,11 @@ impl Map {
             .get("tool")
             .and_then(|tool| tool.get("importlinter"))
             .and_then(|linter| linter.get("contracts"));
-        let names = |containers: &toml::Value| match containers {
-            toml::Value::Array(all) => all.iter().any(|one| one.as_str() == Some(MODELS)),
-            one => one.as_str() == Some(MODELS),
+        let names = |containers: &toml::Value| {
+            containers.as_str() == Some(MODELS)
+                || containers
+                    .as_array()
+                    .is_some_and(|all| all.iter().any(|one| one.as_str() == Some(MODELS)))
         };
         let contract = contracts.and_then(toml::Value::as_array).and_then(|all| {
             all.iter()
