@@ -2,14 +2,15 @@
 //! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; unavailable where the store did not serve the call and while the limits that came are not read, whatever the cause; and unreadable where the store cannot read back what it holds of the attempt.
 
 use access::Space;
-use kept_live_runs::{NotBeaten, NotRead};
+use kept_live_runs::NotBeaten;
+use kept_runs::NotRead;
 use kinegraph_runner::Unavailable;
 use kinegraph_runner_local::NotAnswered;
 use log::Level;
 use runs::{BeatVerdict, JobKey, SettleReply, Settlement};
 use serde_json::json;
 
-use crate::driver::{asked, handed, hashed, settle_of, take};
+use crate::driver::{asked, handed, said_unreadable_attempt, settle_of, take};
 use crate::limits::{after, beat, made, timed};
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
@@ -106,18 +107,7 @@ fn a_beat_whose_attempt_the_store_cannot_read_back_is_unreadable() {
         );
         job
     });
-    let key = machine::attempt_key(&job.key, job.attempt);
-    let said: Vec<String> = (said_with(&hashed(&job.key, job.attempt)).into_iter())
-        .filter(|(level, _)| *level == Level::Error)
-        .map(|(_, line)| line)
-        .collect();
-    assert_eq!(said.len(), 2, "{said:?}");
-    for line in &said {
-        assert!(line.contains("of the space shop"), "{line}");
-        let case = "the store cannot read back what it holds of the attempt";
-        assert!(line.ends_with(case), "{line}");
-    }
-    assert_eq!(said_with(&key.0), Vec::new());
+    said_unreadable_attempt(&job.key, job.attempt);
 }
 
 /// While the limits that came are not read, a `beat`, a `settle` and a `take` are answered unavailable, as the port's own answer would be `stop`; the task reads the limits again at most a minute later, and then the attempt has failed.
@@ -232,7 +222,7 @@ fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
         assert_eq!(beat(&runner, &job, attempt).await, Ok(BeatVerdict::GoOn));
         let answer = runner.settle(&shop(), &body).await;
         assert_eq!(answer, Ok(SettleReply::Accepted));
-        assert_eq!(said_unreadable(), 1);
+        assert_eq!(said_unreadable_limits(), 1);
         assert_eq!(server.store.calls(Method::Limits), 4);
         let unreadable = Plant::Unread(NotRead::Unreadable);
         server.store.plant(Method::Limits, 5, unreadable);
@@ -241,14 +231,14 @@ fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
         let reply = runner.take(&shop(), &take(None)).await;
         assert_eq!(reply, Err(Unavailable));
     });
-    assert_eq!(said_unreadable(), 2);
+    assert_eq!(said_unreadable_limits(), 2);
     let unread = "the limits of the attempts of the store are not read (Unreadable)";
     let warned = (said_with(unread).into_iter()).filter(|(level, _)| *level == Level::Warn);
     assert_eq!(warned.count(), 0);
 }
 
 /// Returns how many lines the server said at `error` that the store cannot read back what it holds of the limits.
-fn said_unreadable() -> usize {
+fn said_unreadable_limits() -> usize {
     (said_with("what it holds of the limits").into_iter())
         .filter(|(level, _)| *level == Level::Error)
         .count()

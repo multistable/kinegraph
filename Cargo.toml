@@ -150,7 +150,8 @@ http-body-util = { version = "0.1.5", default-features = false }
 # author owns it in the SDK, and the program in the server.
 tokio = { version = "1.54.1", default-features = false, features = ["net", "rt", "time"] }
 # A wait that ends at the first of two futures, and gives what that one gave: the local
-# runner's, of its queue and of the server's clock.
+# runner's, of its queue and of the server's clock, and a held `read`'s in `starting`, of its
+# waiter and of the server's clock.
 futures-util = { version = "0.3.34", default-features = false }
 # TLS over tokio's socket, on rustls.
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }

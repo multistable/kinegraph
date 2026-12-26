@@ -10,6 +10,7 @@ use std::time::Duration;
 use at_once::at_once;
 use kinegraph_runner::{Case, Driver, Ran, Unfinished};
 use kinegraph_runner_local::LocalRunner;
+use log::Level;
 use machine::{attempt_key, finish_key};
 use runs::record::{Record, Status};
 use runs::{
@@ -20,6 +21,7 @@ use serde_json::json;
 use sha2::{Digest as _, Sha256};
 
 use crate::plants::Method;
+use crate::said::said_with;
 use crate::{Server, shop};
 
 /// How long the worker asks that a `take` is held, in seconds.
@@ -173,6 +175,21 @@ pub(crate) fn hashed(job: &JobKey, attempt: NonZeroU32) -> String {
         let _ = write!(text, "{byte:02x}");
         text
     })
+}
+
+/// Asserts that two lines were said at `error` that hold the SHA-256 of the key of the attempt `attempt` of the job `job`, as [`hashed`] writes it, each naming the space `shop` and ending with the case that the store cannot read back what it holds of the attempt; and that no line holds that key as it is (security §4).
+pub(crate) fn said_unreadable_attempt(job: &JobKey, attempt: NonZeroU32) {
+    let said: Vec<String> = (said_with(&hashed(job, attempt)).into_iter())
+        .filter(|(level, _)| *level == Level::Error)
+        .map(|(_, line)| line)
+        .collect();
+    assert_eq!(said.len(), 2, "{said:?}");
+    for line in &said {
+        assert!(line.contains("of the space shop"), "{line}");
+        let case = "the store cannot read back what it holds of the attempt";
+        assert!(line.ends_with(case), "{line}");
+    }
+    assert_eq!(said_with(&attempt_key(job, attempt).0), Vec::new());
 }
 
 /// Returns each attempt that a step of `run` kept on `server` asked for, in the order asked.

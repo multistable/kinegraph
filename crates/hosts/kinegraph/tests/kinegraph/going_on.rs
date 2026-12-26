@@ -12,7 +12,7 @@ use access::Space;
 use at_once::at_once;
 use kept_deployments::{Deployment, KeptDeployments as _};
 use kept_runs::KeptRuns as _;
-use runner::{Runner, Unavailable, cases};
+use runner::{Runner, Unavailable};
 use runs::{RunId, Start, StartVerdict};
 use runs_clock::SystemClock;
 use serde_json::json;
@@ -20,7 +20,7 @@ use settings::Store;
 use starting::{CheckedGraphs, start};
 
 use crate::kept_texts::kept;
-use crate::running::{DEVELOPMENT, PATIENCE, Running, call, thin, within};
+use crate::running::{DEVELOPMENT, PATIENCE, Running, call, thin, thin_big, within};
 use crate::shared::folder;
 
 /// How many runs a weighed store holds.
@@ -70,9 +70,7 @@ fn tables(at: &Path) -> (runs_sqlite::Tables, releases_sqlite::Tables) {
 fn holding(name: &str, count: usize) -> (PathBuf, runs_sqlite::Tables, Vec<RunId>) {
     let at = folder(&format!("going-on-{name}"));
     let (runs, releases) = tables(&at);
-    let case = (cases().into_iter())
-        .find(|case| case.name == "thin_big")
-        .unwrap();
+    let case = thin_big();
     let document = thin(&json!({}));
     let text = serde_json::to_string(&document).unwrap();
     let workflow = document["name"].as_str().unwrap();

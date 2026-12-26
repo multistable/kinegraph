@@ -6,10 +6,9 @@
 use std::fs;
 use std::path::Path;
 
-use runner::cases;
 use serde_json::{Value, json};
 
-use crate::running::{Answer, DEVELOPMENT, Running, declared, posted, take, thin};
+use crate::running::{Answer, DEVELOPMENT, Running, declared, posted, take, thin, thin_big};
 use crate::settings::LISTED;
 use crate::shared::folder;
 use crate::starting::migrated_in;
@@ -27,13 +26,10 @@ const VIEWER: &str = "the-hosts-tests-viewer-credential-in-shop_0123";
 /// The tests' credential of a worker in `shop`.
 const WORKER: &str = "the-hosts-tests-worker-credential-in-shop_0123";
 
-/// The settings of a server in production that keeps a SQLite store in `production.db` and lists three credentials by their SHA-256: [`VIEWER`]'s and [`WORKER`]'s in `shop`, and the tests' listed credential, [`LISTED`], as an operator in `north`.
-const LISTING: &str = r#"mode = "production"
-
-[store]
-kind = "sqlite"
-data = "production.db"
-
+/// The settings of a server in production that keeps a SQLite store in `production.db` and lists three credentials by their SHA-256: `production.toml`'s, the tests' listed credential, [`LISTED`], as an operator in `north`, and after it [`VIEWER`]'s and [`WORKER`]'s in `shop`.
+const LISTING: &str = concat!(
+    include_str!("production.toml"),
+    r#"
 [[access.credentials]]
 name = "viewer"
 role = "viewer"
@@ -45,20 +41,12 @@ name = "worker"
 role = "worker"
 space = "shop"
 sha256 = "782c61d269917063abcee3bcb63384de4260f4ee98e9d9fa6566151b659de21d"
-
-[[access.credentials]]
-name = "ci"
-role = "operator"
-space = "north"
-sha256 = "02327a1cf70ce8cdad8bfe205e275d0e8970460b5f4ac8c50c1e2c77734755cc"
-"#;
+"#
+);
 
 /// Returns the body of a deployment of the thin workflow, with the manifest of its refund that the runner port's cases hold.
 fn thin_deployment() -> Value {
-    let case = (cases().into_iter())
-        .find(|case| case.name == "thin_big")
-        .unwrap();
-    let manifests: Vec<Value> = (case.manifests.iter())
+    let manifests: Vec<Value> = (thin_big().manifests.iter())
         .map(|text| serde_json::from_str(text).unwrap())
         .collect();
     json!({"workflows": [{"document": thin(&json!({}))}], "manifests": manifests})

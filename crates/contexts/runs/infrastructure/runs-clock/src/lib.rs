@@ -18,11 +18,11 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> Instant {
-        wall()
+        system_time()
     }
 
     fn until(&self, at: Instant) -> impl Future<Output = ()> + Send {
-        until_read(wall, at)
+        until_read(system_time, at)
     }
 }
 
@@ -31,18 +31,18 @@ impl Clock for SystemClock {
     clippy::disallowed_methods,
     reason = "this is the server's clock, the one value that reads the system's time, which the host hands the use cases and the runner"
 )]
-fn wall() -> Instant {
+fn system_time() -> Instant {
     Instant::of(SystemTime::now())
 }
 
-/// Waits until `wall` reads `at` or later, reading it once at the start and again after each sleep, each of the time left and at most [`READ_AGAIN`].
-async fn until_read(wall: impl Fn() -> Instant, at: Instant) {
+/// Waits until `read` gives `at` or later, reading it once at the start and again after each sleep, each of the time left and at most [`READ_AGAIN`].
+async fn until_read(read: impl Fn() -> Instant, at: Instant) {
     loop {
-        let now = wall();
+        let now = read();
         if now >= at {
             return;
         }
-        // The seconds left are above 0, so they are read as a duration; a duration that rounds short sleeps once more, since the wall is read again.
+        // The seconds left are above 0, so they are read as a duration; a duration that rounds short sleeps once more, since the time is read again.
         let left = (at.seconds_since(now).as_f64())
             .and_then(duration_of)
             .unwrap_or(READ_AGAIN);
@@ -63,7 +63,7 @@ mod tests {
 
     /// A wait reads the system's time again at least each 60 seconds, so that a machine that slept wakes it at most 60 seconds after its instant came, and not once its whole span has passed on tokio's timer.
     ///
-    /// Scenario: on tokio's stopped clock, a wait of an instant 30 minutes on is asked of a wall that runs with tokio's clock, and that jumps an hour on once 10 seconds have passed, as a machine that slept an hour would.
+    /// Scenario: on tokio's stopped clock, a wait of an instant 30 minutes on is asked of a time that runs with tokio's clock, and that jumps an hour on once 10 seconds have passed, as a machine that slept an hour would.
     ///
     /// Expected behavior:
     /// - the wait ends once 60 seconds of tokio's clock have passed, at its first reading after the jump.
@@ -84,7 +84,7 @@ mod tests {
                 sleep(Duration::from_secs(10)).await;
                 jumped.store(true, Ordering::SeqCst);
             });
-            let wall = || {
+            let time = || {
                 let hour = if slept.load(Ordering::SeqCst) {
                     Duration::from_hours(1)
                 } else {
@@ -92,7 +92,7 @@ mod tests {
                 };
                 started.later_by(ticks.elapsed() + hour)
             };
-            until_read(wall, started.later_by(Duration::from_mins(30))).await;
+            until_read(time, started.later_by(Duration::from_mins(30))).await;
             ticks.elapsed()
         });
 

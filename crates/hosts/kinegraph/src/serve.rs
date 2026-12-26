@@ -63,6 +63,8 @@ const HEARTBEAT: Duration = Duration::from_secs(15);
 /// A server that listens, and serves once it is asked to.
 pub(crate) struct Listening {
     /// The runtime that it runs on, of one thread: an answer that reads the store, and each thing that the runner's task does, which reads and writes the store, run on it, and each waits there no longer than the store's busy time, `store::BUSY`; every other answer is in memory already.
+    ///
+    /// The one thread is what lets the adapters serve the `memory` store: one database in memory that each context's connection shares (`sqlite::SharedMemory`), which keeps no write-ahead log. Each call of an adapter runs its transaction to its end before the thread goes on, so on one thread no two transactions overlap, and no read waits on a write.
     runtime: Runtime,
     /// The listener.
     listener: TcpListener,

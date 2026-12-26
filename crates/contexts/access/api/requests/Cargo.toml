@@ -21,7 +21,7 @@ workspace = true
 access.workspace = true
 deployed-spaces.workspace = true
 found.workspace = true
-http-body-util = { version = "0.1.5", default-features = false }
+http-body-util.workspace = true
 hyper = { version = "1.12.0", default-features = false }
 listen.workspace = true
 log.workspace = true
