@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The store's runner (local §1): a server, whose runner is local, writes its runner into a store that names none as it takes it, and does not start on a store that the other runner has served, which it leaves as it was; `migrate` reads no runner and writes none. A store is read and its runner planted through `kinegraph-store` and runs' adapter, as a server of either runner writes its own, and no test names SQLite's library.
+//! The store's runner (local §1): a server, whose runner is local, writes its runner into a store that names none as it takes it, and does not start on a store that the other runner has served, whose version, tables and rows it leaves as they were; `migrate` reads no runner and writes none. A store is read and its runner planted through `kinegraph-store` and runs' adapter, as a server of either runner writes its own, and no test names SQLite's library.
 
 use std::fs;
 use std::num::NonZeroU64;
@@ -46,6 +46,12 @@ fn runner(data: &Path) -> Option<String> {
         .unwrap()
 }
 
+/// Returns the two bytes of the header of the file at `data` that say its journal, at offsets 18 and 19 of SQLite's file format: 1 and 1 in the rollback journal, 2 and 2 in the write-ahead log.
+fn journal(data: &Path) -> [u8; 2] {
+    let file = fs::read(data).unwrap();
+    [file[18], file[19]]
+}
+
 /// Writes the Temporal runner into the store at `data`, which names none, through runs' adapter, as a server of that runner writes it.
 fn served_by_the_other(data: &Path) {
     let opened = opened(data);
@@ -85,17 +91,20 @@ fn a_server_writes_its_runner_into_a_store_that_holds_none() {
     );
 }
 
-/// A server does not start on a store that the other runner has served: it is refused as `other_runner` before the server listens, and the store's file is left byte for byte as it was.
+/// A server does not start on a store that the other runner has served: it is refused as `other_runner` before the server listens, and what the store holds is left as it was; a store in the write-ahead log is left byte for byte, and one in the rollback journal is in the write-ahead log once the server has opened it.
 ///
-/// Scenario: in each mode, `migrate` makes the store, and the Temporal runner is written into it; `serve` is started over it.
+/// Scenario: in each mode, `migrate` makes the store, and the Temporal runner is written into it; then the same in development, the store put in the rollback journal once the runner is written; `serve` is started over each.
 ///
 /// Expected behavior:
-/// - standard output is the line of the refusal `store_refused` with `other_runner` alone, nothing on standard error, and exit 4, `refused`;
-/// - each store's file holds the bytes that it held before the start: at version 3, naming `temporal`.
+/// - standard output is the line of the refusal `store_refused` with `other_runner` alone, nothing on standard error, and exit 4, `refused`, each time;
+/// - each store is at version 3 and names `temporal`;
+/// - the two stores in the write-ahead log hold the bytes that they held before the start;
+/// - the store in the rollback journal says so in its header before the start, and says the write-ahead log after it.
 #[test]
-fn a_server_does_not_start_on_a_store_that_the_other_runner_served_and_leaves_it_as_it_was() {
+fn a_server_does_not_start_on_a_store_that_the_other_runner_served_and_leaves_what_it_holds() {
     let in_development = folder("runners-other-development");
     let in_production = folder("runners-other-production");
+    let in_the_journal = folder("runners-other-journal");
     let stores = [
         (
             &in_development,
@@ -109,11 +118,25 @@ fn a_server_does_not_start_on_a_store_that_the_other_runner_served_and_leaves_it
             &IN_PRODUCTION[..],
             production(&in_production),
         ),
+        (
+            &in_the_journal,
+            &[][..],
+            &DEVELOPMENT[..],
+            development(&in_the_journal),
+        ),
     ];
+    let mut journals = Vec::new();
     for (at, settings, words, data) in &stores {
         assert!(migrated_in(at, settings).status.success());
         served_by_the_other(data);
+        if *at == &in_the_journal {
+            opened(data)
+                .connection
+                .execute_batch("PRAGMA journal_mode = DELETE")
+                .unwrap();
+        }
         let before = fs::read(data).unwrap();
+        let journal_before = journal(data);
 
         let refused = refused_in(at, words);
 
@@ -122,10 +145,15 @@ fn a_server_does_not_start_on_a_store_that_the_other_runner_served_and_leaves_it
             refusal(&ProgramRefusal::StoreRefused(StoreRefused::OtherRunner)),
             "{words:?}"
         );
-        assert!(fs::read(data).unwrap() == before, "{words:?}");
+        if *at == &in_the_journal {
+            journals.push((journal_before, journal(data)));
+        } else {
+            assert!(fs::read(data).unwrap() == before, "{words:?}");
+        }
         assert_eq!(version(data), 3, "{words:?}");
         assert_eq!(runner(data), Some("temporal".to_owned()), "{words:?}");
     }
+    assert_eq!(journals, [([1, 1], [2, 2])]);
 }
 
 /// `migrate` reads no runner and writes none: it moves a store that names none and leaves it naming none, and moves a store that the other runner has served as any other.
