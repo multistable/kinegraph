@@ -38,12 +38,21 @@ Reads from the [Rust library's hub](../crates/sdk/AGENTS.md):
 
 - **handler**: here the `async def` that does a kind's work. A `Worker` takes each decorated handler under `handlers`.
 - **not in form**: the library's own judging raises `NotInForm`.
-- **not started**: here `NotStarted` of `kinegraph.server`, which `Worker.run` raises, but for a folder of secrets that cannot be named, as the Rust worker's head lists.
+- **not started**: here `NotStarted` of `kinegraph.server`, which `Worker.run` and `Runs.told` raise, but for a folder of secrets that cannot be named, as the Rust worker's head lists; here it is said of a client too, which the Rust library has none of.
+
+Reads from the [API](../docs/spec/api.md) and [command line](../docs/spec/cli.md) pages:
+
+- **refusal**: what a call met where the server did not answer it with the call's reply: a server's problem, or the program's own reason where no problem came (API §4, command line §5). `kinegraph.server.Met` carries one, and a client raises it as a `Refusal`.
 
 Reads from the [Rust library's worker hub](../crates/sdk/sdk/src/worker/AGENTS.md):
 
 - **not served**: here `NotServed` of `serving.py`, with which `run()` ends.
 - **slot**: here as there, of the `max_jobs` that `Worker` takes; a slot counts until the attempt's work has ended, which cancelled work may run on to, as the Rust worker's head lists.
+
+Owns:
+
+- **client**: `Runs`, the client of one space's runs.
+- **asking seconds**: how long a client asks a refused call again, `ASKING_SECONDS` of `kinegraph.server`, whose docstring says from when they count.
 
 ## Commands
 
