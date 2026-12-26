@@ -1480,7 +1480,6 @@ dependencies = [
  "kinegraph-graphs",
  "kinegraph-kept-runs",
  "kinegraph-runs",
- "serde_json",
 ]
 
 [[package]]

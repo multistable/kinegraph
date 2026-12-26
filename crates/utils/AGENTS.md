@@ -24,7 +24,7 @@
 - [`crates/utils/number`](number/AGENTS.md): what a double is as a JSON number, what whole number a JSON number is, and what a count from 1 is in 32 bits, by types §2.6; and `MOST_AGREED`, the most of a published number not held in 32 bits, which a reader or a writer reads there, never a number of its own.
 - `crates/utils/own-members`: what makes each case of a schema's `oneOf` refuse a member that another case states and it does not.
 - `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text (or leniently, as a JSON Schema package writes a reference's target), and read back as its steps.
-- [`crates/utils/sqlite`](sqlite/AGENTS.md): the one crate that names SQLite's library: a database opened on a file or in memory with its settings read back, its version, the moves that take it forward, and its two transactions.
+- [`crates/utils/sqlite`](sqlite/AGENTS.md): the one crate that names SQLite's library: a database opened on a file, in memory or in memory shared by its name, with its settings read back, its version, the moves that take it forward, and its two transactions.
 - `crates/utils/ui-files`: the files of the web page, embedded when the program is built.
 
 ## Language
@@ -59,9 +59,5 @@ Owns, in the sense of the checks of properties over JSON:
 ## Commands
 
 ```sh
-cargo test --package kinegraph-at-once  # what runs a future at once
-cargo test --package kinegraph-found    # the checks of a kind found
-cargo test --package kinegraph-pointer  # the checks of a pointer
-cargo test --package kinegraph-nesting  # the checks of nesting
-cargo test --package kinegraph-own-members  # the checks of what each case of a oneOf refuses
+cargo test --package kinegraph-<folder>  # the tests of the row's crate in crates/utils/<folder>
 ```

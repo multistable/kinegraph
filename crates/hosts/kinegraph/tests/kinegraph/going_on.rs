@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `serve` goes on from its store, through the local runner: a server that starts goes on with each live run that the store holds (local §6), answers `/livez` while it does, and a server stopped while it goes on loses no step that it made, so that the next goes on from the store.
 //!
-//! Each store is development's, in a folder of the test's own, made at the program's version by `kinegraph-store`'s `migrate` with releases' move and runs', its thin workflow live in `shop` with a `timeout_seconds` of a day on its `refund`, and runs of it started by starting's `start` with a runner that carries out nothing, so that each stays at its `started`, untaken, until a server goes on with it (local §2).
+//! Each store is development's, in a folder of the test's own, made at the program's version by `kinegraph-store`'s `migrate` with releases' move and runs' two, its thin workflow live in `shop` with a `timeout_seconds` of a day on its `refund`, and runs of it started by starting's `start` with a runner that carries out nothing, so that each stays at its `started`, untaken, until a server goes on with it (local §2).
 //!
 //! Where a test acts while a server goes on with [`RUNS`] runs, the store is *weighed*: a trigger on runs' table of progress, which each step of a run writes once, counts over a table of [`WEIGHT`] rows joined to itself, so that each step costs the server a known lot of work on any machine, and the test's acts come long before the server is through its runs, with no clock in what it asserts.
 
@@ -55,7 +55,11 @@ fn opened(at: &Path) -> store::Opened {
     let store = Store::Sqlite {
         data: at.join(".kinegraph").join("dev.db"),
     };
-    let moves = [releases_sqlite::MAKE_TABLES, runs_sqlite::MAKE_TABLES];
+    let moves = [
+        releases_sqlite::MAKE_TABLES,
+        runs_sqlite::MAKE_TABLES,
+        runs_sqlite::MAKE_RUNNER_TABLE,
+    ];
     store::migrate(&store, &moves, store::BUSY).unwrap()
 }
 

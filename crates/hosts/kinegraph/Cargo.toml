@@ -20,7 +20,9 @@ workspace = true
 # that `releases-sqlite` and `runs-sqlite` give, and gives a further connection to it,
 # so that each context's adapter keeps its own. `runner-local` goes on with the runs of
 # the store, with the map of checked graphs and the waiters that `starting` gives, and
-# the server's clock that `runs-clock` reads from the system's time. `http-body-util`
+# the server's clock that `runs-clock` reads from the system's time; `runs` names its
+# runner, which `runs-sqlite` writes as the store's, and, in the tests, a run and a
+# start. `http-body-util`
 # gives the body of an answer that is bytes and no text, as a file of the web page may
 # be. Of tokio, beside the workspace's `net`, `rt` and `time`, for what it runs on:
 # `signal`, for what stops the server. `graphs` lists the rules that a finding names,
@@ -47,6 +49,7 @@ requests.workspace = true
 run-calls.workspace = true
 runner-local.workspace = true
 runs-clock.workspace = true
+runs.workspace = true
 runs-sqlite.workspace = true
 serde_json.workspace = true
 settings.workspace = true
@@ -62,8 +65,7 @@ worker-calls.workspace = true
 # by the texts that the deployments' tests keep, included by their path; `runner`
 # gives the thin case that they deploy. Runs of it are started there by `starting`,
 # with a runner of `runner` that carries out nothing, for a server to go on with,
-# and their records read through `kept-runs`, with no runtime; `runs` names a run
-# and a start.
+# and their records read through `kept-runs`, with no runtime.
 at-once.workspace = true
 check.workspace = true
 deployments.workspace = true
@@ -73,7 +75,6 @@ jsonschema = { version = "0.65.0", default-features = false }
 kept-deployments.workspace = true
 kept-runs.workspace = true
 runner.workspace = true
-runs.workspace = true
 # The proof over HTTP works its run with a worker of the Rust library, `sdk`, whose kind
 # states what it takes and gives by types that derive their schemas and their reading
 # (`schemars` and `serde`, as the library takes them).
