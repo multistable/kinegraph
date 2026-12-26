@@ -227,7 +227,7 @@ fn add_later_case(schema: &mut Value, tag: &str, named: Option<&str>) {
         json!({
             "type": "string",
             "not": {"enum": known},
-            "description": "A word that a later build adds as a case of the union, and that none of its cases holds (versions §2).",
+            "description": "The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2).",
         }),
     );
     let tag = json!(tag);

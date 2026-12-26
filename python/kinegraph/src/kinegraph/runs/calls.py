@@ -95,7 +95,7 @@ class SettleReplyLater(Model):
     """Of a case that a later build adds: the members that every case holds."""
 
     verdict: str
-    """A word that a later build adds as a case of the union, and that none of its cases holds (versions §2)."""
+    """The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."""
 
 
 class Found(StrEnum):
