@@ -1324,6 +1324,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-cli-client",
  "kinegraph-cli-runtime",
+ "kinegraph-exchange",
  "kinegraph-output",
  "kinegraph-runs",
  "schemars",
@@ -1480,7 +1481,6 @@ dependencies = [
  "kinegraph-graphs",
  "kinegraph-kept-runs",
  "kinegraph-runs",
- "serde_json",
 ]
 
 [[package]]
@@ -1515,6 +1515,8 @@ dependencies = [
 name = "kinegraph-nesting"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-found",
+ "kinegraph-pointer",
  "serde",
  "serde_json",
 ]
@@ -1791,6 +1793,8 @@ dependencies = [
  "kinegraph-kept-runs",
  "kinegraph-kept-starts",
  "kinegraph-machine",
+ "kinegraph-nesting",
+ "kinegraph-pointer",
  "kinegraph-releases",
  "kinegraph-runner",
  "kinegraph-runs",
@@ -1879,6 +1883,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-cli-runtime",
+ "kinegraph-exchange",
  "kinegraph-graphs",
  "kinegraph-number",
  "kinegraph-output",

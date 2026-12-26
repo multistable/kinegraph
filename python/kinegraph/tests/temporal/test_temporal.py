@@ -14,7 +14,7 @@ from programs import environment, program
 from shop import EXAMPLES, ORDER, plain
 
 from kinegraph import effect
-from kinegraph import worker as http
+from kinegraph.sdk import worker as http
 from kinegraph.carried import Carried
 from kinegraph.server import NotStarted
 from kinegraph.temporal import Worker
@@ -26,10 +26,10 @@ import sys
 
 import kinegraph
 import kinegraph.carried
-import kinegraph.serving
+import kinegraph.sdk.serving
 import kinegraph.space
-import kinegraph.worker
-from kinegraph.runs import client
+import kinegraph.sdk.worker
+import kinegraph.client.runs
 
 print(sorted(name for name in sys.modules if name.split(".")[0] == "temporalio"))
 """

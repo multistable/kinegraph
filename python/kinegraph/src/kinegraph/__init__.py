@@ -1,29 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The Python package of kinegraph: handlers, the worker that carries them, and the models.
+"""The Python package of kinegraph: handlers, their worker, a client, and the models.
 
-`kinegraph.handlers` holds what an author writes a handler with, and the package gives each of its
-names: `effect`, `Effect`, `Example`, `Takes`, `StatedFailure`, `Job` and `NotAnEffect`.
-`kinegraph.manifested` holds how `effect` works out a kind's manifest, and the package gives none
-of its names but `NotAnEffect`; `kinegraph.placed` holds how the place of a configuration that its
-model refuses is read, and the package gives none of its names. `kinegraph.worker` holds the
-program that carries the handlers, which writes their lock file or takes their jobs, and the
-package gives `Worker` and `NotServed`; `kinegraph.serving` holds the worker's loop, and
-`NotServed` with it, and `kinegraph.carried` what that worker shares with the worker for the
-Temporal runner, `kinegraph.temporal`, which the package does not import: it is built with
-Temporal's library, which the extra `kinegraph[temporal]` installs. `kinegraph.server` holds how a
-worker or a client reaches its server, and the package gives `NotStarted`; `kinegraph.space` holds
-the form of a space's name.
+- `kinegraph.sdk`: what a kind's handler is written with, and the worker that carries it.
+- `kinegraph.client`: a client of a space, and what it raises when a call of it is refused.
+- `kinegraph.server`: how a worker or a client reaches its server.
+- `kinegraph.formats`: the published language's models, written from the schemas.
 
-The rest are models written from a schema: `kinegraph.describe` holds the description of the
-program, `kinegraph.problem` a server's problem, `kinegraph.runs` the worker's calls and a client's
-calls `start` and `read`, beside two modules written by hand, `kinegraph.runs.secret` and
-`kinegraph.runs.client`, and `kinegraph.graphs` a manifest and the lock file. `kinegraph.model`
-holds their base and its writer.
+A user imports from two paths. `kinegraph` gives what a handler is written with and the worker:
+`effect`, `Effect`, `Example`, `Takes`, `StatedFailure`, `Job`, `NotAnEffect`, `Worker`,
+`NotServed`, and `NotStarted`, which a worker or a client raises where what it is told would not
+start it. `kinegraph.client` gives the client, the models of what it answers, and its refusals.
 """
 
-from kinegraph.handlers import Effect, Example, Job, NotAnEffect, StatedFailure, Takes, effect
+from kinegraph.sdk.handlers import Effect, Example, Job, NotAnEffect, StatedFailure, Takes, effect
+from kinegraph.sdk.worker import NotServed, Worker
 from kinegraph.server import NotStarted
-from kinegraph.worker import NotServed, Worker
 
 __all__ = [
     "Effect",

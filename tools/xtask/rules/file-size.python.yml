@@ -8,12 +8,12 @@ message: |-
   the file holds more than 500 lines
     help: part it into files, each for one thing
 ignores:
-  - python/kinegraph/src/kinegraph/describe.py
-  - python/kinegraph/src/kinegraph/problem.py
-  - python/kinegraph/src/kinegraph/runs/calls.py
-  - python/kinegraph/src/kinegraph/graphs/manifest.py
-  - python/kinegraph/src/kinegraph/runs/start.py
-  - python/kinegraph/src/kinegraph/runs/read.py
+  - python/kinegraph/src/kinegraph/formats/describe.py
+  - python/kinegraph/src/kinegraph/formats/problem.py
+  - python/kinegraph/src/kinegraph/formats/runs/calls.py
+  - python/kinegraph/src/kinegraph/formats/graphs/manifest.py
+  - python/kinegraph/src/kinegraph/formats/runs/start.py
+  - python/kinegraph/src/kinegraph/formats/runs/read.py
 rule:
   kind: module
   regex: '^([^\n]*\n){500}\s*\S'

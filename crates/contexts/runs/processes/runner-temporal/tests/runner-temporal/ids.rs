@@ -60,7 +60,7 @@ fn a_key_s_id_is_the_sha_256_of_its_text_in_lower_case_hexadecimal() {
 
 /// A key of any characters and of any length gives an id of 64 hexadecimal digits, and two keys give two ids.
 ///
-/// Scenario: the ids are made of keys of a slash, of a key as the machine writes one with an id from outside the run, of letters outside ASCII, of a control character, and of 100,000 characters.
+/// Scenario: the ids are made of keys of a slash, of a key as the machine writes one, the canonical form of the list of its parts, of a run whose id came from outside it with quotes and `#` in it, of letters outside ASCII, of a control character, and of 100,000 characters.
 ///
 /// Expected behavior:
 /// - each id is 64 lower-case hexadecimal digits;
@@ -70,8 +70,7 @@ fn a_key_of_any_characters_gives_sixty_four_hexadecimal_digits() {
     let long = "k".repeat(100_000);
     let keys = [
         "/",
-        "refund/main/1",
-        "orders/order#42 \"from outside\"/1",
+        r#"[["order#42 \"from outside\"",["refund",[]]],1]"#,
         "é😀",
         "\u{0}\n",
         long.as_str(),

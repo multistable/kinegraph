@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A worker's `take`: the attempts that may be handed it, each handed out with the run's record (local §4, worker §4), and the job that it is handed for each, with a trace made at its hand-out (worker §2).
 
+use std::num::{NonZeroU64, NonZeroU128};
 use std::time::Duration;
 
 use access::Space;
@@ -9,7 +10,7 @@ use kept_live_runs::{HandOut, KeptLiveRuns, NotHandedOut, ReadyAttempt, deadline
 use kept_runs::KeptRuns;
 use runner::{Clock, Unavailable};
 use runs::record::Worker;
-use runs::{Attempt, Instant, Job, MaxJobs, RunId, TakeReply, WaitSeconds};
+use runs::{Attempt, Instant, Job, MaxJobs, RunId, TakeReply, trace_of};
 use tokio::task::yield_now;
 
 use crate::handle::Taking;
@@ -173,11 +174,9 @@ fn count_of(at_most: MaxJobs) -> usize {
     usize::from(at_most.jobs())
 }
 
-/// Returns how long `taking`'s worker waits for an attempt: its `wait_seconds`, or none where it gives none (API §6).
+/// Returns how long `taking`'s worker waits for an attempt: its `wait_seconds` (API §6).
 fn wait(taking: &Taking) -> Duration {
-    (taking.body.wait_seconds)
-        .unwrap_or(WaitSeconds::ZERO)
-        .duration()
+    taking.body.wait_seconds.unwrap_or_default().duration()
 }
 
 /// Returns the job that a worker is handed for `attempt`, an attempt of the run `run` of `space` handed out at `now` under `trace` (worker §2): the attempt as the step that asked for it wrote it, which names no connection, and a deadline at its hand-out's instant and its `timeout_seconds` after it, as the store counts it ([`deadline`]) (worker §4).
@@ -186,23 +185,13 @@ fn job(space: &Space, run: &RunId, attempt: &Attempt, now: Instant, trace: Strin
     Job::handed_out(space, run, attempt, deadline, trace)
 }
 
-/// Returns a trace made for one hand-out, as version `00` of the W3C's Trace Context writes it in `traceparent`: a trace's id of 16 random bytes and a parent's id of 8, each in lower-case hexadecimal, and the flags `00`, since this build records no span of the runner's own. None where the system gives no random bytes, or gives an id that is all zero, which the Trace Context refuses.
+/// Returns a trace made for one hand-out, as [`trace_of`] writes it: a trace's id of 16 random bytes and a parent's id of 8, and the flags `00`, since this build records no span of the runner's own. None where the system gives no random bytes, or gives an id that is all zero, which the Trace Context refuses.
 fn trace() -> Option<String> {
     let mut trace = [0_u8; 16];
     let mut parent = [0_u8; 8];
     getrandom::fill(&mut trace).ok()?;
     getrandom::fill(&mut parent).ok()?;
-    let zero = |bytes: &[u8]| bytes.iter().all(|byte| *byte == 0);
-    if zero(&trace) || zero(&parent) {
-        return None;
-    }
-    Some(format!("00-{}-{}-00", hex(&trace), hex(&parent)))
-}
-
-/// Returns the random bytes of a trace, `bytes`, in lower-case hexadecimal, two digits for each, as [`trace`] writes them; never a key or a tag, which [`runs::hashed`] writes.
-fn hex(bytes: &[u8]) -> String {
-    (bytes.iter())
-        .flat_map(|byte| [byte >> 4, byte & 0x0f])
-        .filter_map(|digit| char::from_digit(u32::from(digit), 16))
-        .collect()
+    let trace_id = NonZeroU128::new(u128::from_be_bytes(trace))?;
+    let parent_id = NonZeroU64::new(u64::from_be_bytes(parent))?;
+    Some(trace_of(trace_id, parent_id))
 }

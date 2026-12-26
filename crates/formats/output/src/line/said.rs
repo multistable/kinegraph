@@ -72,7 +72,7 @@ pub struct Out {
     pub out: String,
     /// How many bytes it holds.
     pub bytes: u64,
-    /// The digest of what it holds: `sha256:` and 64 lower-case hexadecimal digits.
+    /// The SHA-256 of what it holds, written as a digest is: `sha256:` and 64 lower-case hexadecimal digits.
     pub sha256: String,
 }
 
@@ -176,7 +176,7 @@ impl LineError {
 pub enum LineReason {
     /// One that this build knows: the program's own (command line §5), or one of the API's, which a server's problem named (API §4).
     Known(LeafError),
-    /// A name that is no reason of this build's, as it was written: a server's, which a later build wrote.
+    /// A name that is no reason of this build's, as it was written: a server's, which a later build wrote. The line's reader (`WireError::error`, under [`Line::read`](crate::Line::read)) and the problem's reader (the `deserialize` of [`ProblemRead`](crate::ProblemRead)) make one of a reason's name alone; [`LineReason::named`] keeps any text.
     Later(String),
 }
 

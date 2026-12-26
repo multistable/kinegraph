@@ -99,10 +99,10 @@ fn a_passed_result_is_whole_where_it_fits_and_cut_past_the_bound() {
 
 /// The file that `--out` wrote stands in place of the result, with where the leaf asked.
 ///
-/// Scenario: `runs start` gives the file `record.json` of 27 bytes and its digest.
+/// Scenario: `runs start` gives the file `record.json` of 27 bytes and their SHA-256.
 ///
 /// Expected behavior:
-/// - the line's result is the file, its bytes and their digest, and it names the server and the space.
+/// - the line's result is the file, its bytes and their SHA-256, and it names the server and the space.
 #[test]
 fn a_file_out_stands_in_place_of_the_result() {
     let start = TREE.leaf("runs start").unwrap();

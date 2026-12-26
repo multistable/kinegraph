@@ -16,8 +16,8 @@ workspace = true
 # `settings_refused` carries, and the details of a file that is not read; `number`
 # writes their line and column as a published count is written. `toml` reads the file that `--config` names, its
 # keys in the order they are written, so that its refusals come in that order too.
-# `cli-runtime` cuts a text that the caller gave, a key or a path, as a line
-# carries it (command line §10). `runs` names a server's runner by its word, and
+# `cli-runtime` reads the file that the caller names, and cuts a text that the caller
+# gave, a key or a path, as a line carries it (command line §10). `runs` names a server's runner by its word, and
 # `graphs` reads a namespace of kinds, a key of `runner.temporal.queues`.
 [dependencies]
 access.workspace = true
@@ -29,5 +29,8 @@ principals.workspace = true
 runs.workspace = true
 toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
 
+# The tests hash a listed credential with `sha2`, and hold where a server in development
+# listens to where `exchange` asks one that is told no server.
 [dev-dependencies]
+exchange.workspace = true
 sha2.workspace = true

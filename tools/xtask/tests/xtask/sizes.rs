@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use crate::tree::{Tree, read, repository};
 
 /// A Python file at a path that the rule does not pass by, in the package of the models.
-const HELD: &str = "python/kinegraph/src/kinegraph/runs/sized.py";
+const HELD: &str = "python/kinegraph/src/kinegraph/formats/runs/sized.py";
 
 /// What an entry of the rule's `ignores:` is.
 const ENTRY: &str = "an entry is `  - ` and one plain path from the repository's root, of ASCII letters, digits and `_./-`, with no glob, no quotes and no comment";

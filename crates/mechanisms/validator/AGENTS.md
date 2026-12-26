@@ -30,7 +30,7 @@ Owns, in the validator's sense:
 - **draft**: the version of JSON Schema that a schema is read in, Draft 7 or the 2020-12 draft.
 - **another document**, of a reference: one whose target, resolved against the schema's base, lies outside the schema.
 - **expectation**, of an unmet keyword: what it expected, as one phrase.
-- **unread**, of a schema: why it cannot be read: a draft that is not read, an `$id` below its root, a reference that does not resolve inside it, a pattern that the package compiles and the `regex` crate does not build, since it does not read it or finds it too large, a root `$id` that is no URI reference, or a schema that its draft's own schema refuses.
+- **unread**, of a schema: why it cannot be read: a draft that is not read, an `$id` below its root, a reference that does not resolve inside it, a pattern that the package compiles and the `regex` crate does not build, since it does not read it or finds it too large, a root `$id` that is no URI reference, or a schema that its draft's own schema refuses. Not another hub's unread.
 
 Reads from below: **found**, the kind of the value at a place, from `crates/utils/found`; and a **pointer**, its **steps** and its **lenient reading**, from `crates/utils/pointer`.
 

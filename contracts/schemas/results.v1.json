@@ -321,10 +321,7 @@
             "status": {
               "type": "string",
               "const": "pending"
-            },
-            "output": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "status"
@@ -338,10 +335,7 @@
             "status": {
               "type": "string",
               "const": "running"
-            },
-            "output": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "status",
@@ -363,8 +357,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            },
-            "error": false
+            }
           },
           "required": [
             "status",
@@ -389,8 +382,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            },
-            "output": false
+            }
           },
           "required": [
             "status",
@@ -411,9 +403,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the run ended."
-            },
-            "output": false,
-            "error": false
+            }
           },
           "required": [
             "status",
@@ -437,17 +427,18 @@
                   "cancelled"
                 ]
               },
-              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+              "description": "The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."
             },
-            "output": {},
-            "ended_at": {},
-            "error": {}
+            "ended_at": {
+              "$ref": "#/$defs/Instant",
+              "description": "The instant at which the run ended, where it has ended. A reader that does not know the status reads this member: the run has ended where it is there, and is live otherwise (record §2, §3)."
+            }
           },
           "required": [
             "status"
           ],
           "title": "RunLater",
-          "description": "Of a case that a later build adds: the members that every case holds."
+          "description": "Of a case that a later build adds: the members that every case holds, and `ended_at` where the run has ended."
         }
       ]
     },
@@ -572,9 +563,7 @@
             "handed_out": {
               "type": "boolean",
               "description": "Whether an attempt at the job is handed out (worker §4)."
-            },
-            "name": false,
-            "at": false
+            }
           },
           "required": [
             "open",
@@ -621,9 +610,7 @@
             "at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the timer is due."
-            },
-            "kind": false,
-            "handed_out": false
+            }
           },
           "required": [
             "open",
@@ -647,7 +634,7 @@
                   "timer"
                 ]
               },
-              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
+              "description": "The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."
             },
             "node": {
               "$ref": "#/$defs/Name"
@@ -655,11 +642,7 @@
             "tag": {
               "$ref": "#/$defs/Tag"
             },
-            "key": {},
-            "kind": {},
-            "handed_out": {},
-            "name": {},
-            "at": {}
+            "key": {}
           },
           "required": [
             "open",
@@ -763,11 +746,7 @@
             "phase": {
               "type": "string",
               "const": "pending"
-            },
-            "started_at": false,
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase"
@@ -785,10 +764,7 @@
             "started_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which the firing started."
-            },
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase",
@@ -819,8 +795,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            },
-            "error": false
+            }
           },
           "required": [
             "phase",
@@ -849,8 +824,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            },
-            "ports": false
+            }
           },
           "required": [
             "phase",
@@ -867,11 +841,7 @@
             "phase": {
               "type": "string",
               "const": "skipped"
-            },
-            "started_at": false,
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase"
@@ -885,11 +855,7 @@
             "phase": {
               "type": "string",
               "const": "upstream_failed"
-            },
-            "started_at": false,
-            "ports": false,
-            "ended_at": false,
-            "error": false
+            }
           },
           "required": [
             "phase"
@@ -911,9 +877,7 @@
             "ended_at": {
               "$ref": "#/$defs/Instant",
               "description": "The instant at which it settled."
-            },
-            "ports": false,
-            "error": false
+            }
           },
           "required": [
             "phase",
@@ -938,12 +902,8 @@
                   "cancelled"
                 ]
               },
-              "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."
-            },
-            "started_at": {},
-            "ports": {},
-            "ended_at": {},
-            "error": {}
+              "description": "The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2)."
+            }
           },
           "required": [
             "phase"
@@ -1040,7 +1000,7 @@
     },
     "Failure": {
       "type": "object",
-      "additionalProperties": false,
+      "description": "An error, with whether another attempt could help.",
       "properties": {
         "type": {
           "$ref": "#/$defs/ErrorType",
@@ -1070,8 +1030,7 @@
         "type",
         "message",
         "retryable"
-      ],
-      "description": "An error, with whether another attempt could help."
+      ]
     },
     "Token": {
       "type": "object",

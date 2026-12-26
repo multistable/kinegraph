@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the runner issues for each command of a step (Temporal runner §4, §5): an activity for a `run`, with its id, type, queue, limits and argument; a timer for a `set_timer`; and the program's end for a `finish`.
+//! What the runner issues for each command of a step (Temporal runner §4, §5): an activity for a `run`, with its id, type, queue, limits and argument; a timer for a `set_timer`; the program's end for a `finish`; and the trace that the program writes of its draw.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use access::Space;
 use graphs::KindName;
-use kinegraph_runner_temporal::{Activity, ActivityId, Issued, Queues, issued};
+use kinegraph_runner_temporal::{Activity, ActivityId, Issued, Queues, issued, trace_of_draw};
 use runs::{
     Attempt, AttemptKey, Command, Ended, FinishKey, Job, JobKey, LOST_AFTER, TimerKey, Work,
 };
@@ -186,4 +186,33 @@ fn the_argument_is_the_job_without_its_deadline() {
     ];
     assert_eq!(members, written);
     assert_eq!(argument["trace"], Value::from(TRACE));
+}
+
+/// The program writes the same trace of the same draw: the trace's id of the first two numbers, the first its high half, and the parent's id of the third, a low half or a parent's id of zero written as 1.
+///
+/// Scenario: traces are written of a draw of three zeros, of one whose high half is `0xabc`, whose low half is zero and whose parent's id is 7, and of one of three of the most.
+///
+/// Expected behavior:
+/// - three zeros give the trace's id 1 and the parent's id 1;
+/// - the second gives `0xabc` then 1 as the trace's id, and 7 as the parent's;
+/// - the most give 32 and 16 `f`s.
+#[test]
+fn the_program_writes_the_same_trace_of_the_same_draw() {
+    let rows = [
+        (
+            [0, 0, 0],
+            "00-00000000000000000000000000000001-0000000000000001-00",
+        ),
+        (
+            [0xabc, 0, 7],
+            "00-0000000000000abc0000000000000001-0000000000000007-00",
+        ),
+        (
+            [u64::MAX; 3],
+            "00-ffffffffffffffffffffffffffffffff-ffffffffffffffff-00",
+        ),
+    ];
+    for (draw, trace) in rows {
+        assert_eq!(trace_of_draw(draw), trace, "{draw:?}");
+    }
 }

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes, in one pass that holds no stack; [`DEEPEST`], the bound on how deep what kinegraph reads may nest; and [`read_json`], which reads a JSON text within it.
+//! How deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes, in one pass that holds no stack; [`DEEPEST`], the bound on how deep what kinegraph reads may nest; [`read_json`], which reads a JSON text within it; and [`twice`], which finds the first key named twice in one of its objects.
 //!
-//! An object or a list opens a level and its closing brace or bracket closes one. A bracket or a brace inside a text in double quotes opens and closes nothing, and inside a text a backslash escapes the byte after it, so an escaped quote ends no text. The bytes need not be JSON for [`past`], and its bound is the caller's to give; [`DEEPEST`] is the one that kinegraph states once, which every writer that counts how deep its bytes nest gives. [`read_json`] reads a JSON text within [`DEEPEST`] with `serde_json`'s own limit, which is lower, switched off, and every reader of a text that may hold a value calls it. The check, whose parser is another, gives [`DEEPEST`] to [`past`] itself.
+//! An object or a list opens a level and its closing brace or bracket closes one. A bracket or a brace inside a text in double quotes opens and closes nothing, and inside a text a backslash escapes the byte after it, so an escaped quote ends no text. The bytes need not be JSON for [`past`], and its bound is the caller's to give; [`DEEPEST`] is the one that kinegraph states once, which every writer that counts how deep its bytes nest gives. [`read_json`] reads a JSON text within [`DEEPEST`] with `serde_json`'s own limit, which is lower, switched off, and every reader of a text that may hold a value calls it. The check, whose parser is another, gives [`DEEPEST`] to [`past`] itself. [`opens`] says whether bytes open as an object or an array, which is what a text that nests too deep is found as.
+
+mod twice;
 
 use std::marker::PhantomData;
 
+use found::Found;
 use serde::de::{DeserializeOwned, DeserializeSeed};
+
+pub use twice::{Twice, twice};
 
 /// The deepest that anything read nests: 256 levels, twice the 128 that a value may, since a value stands inside what carries it and one at its bound must be read there to be judged (bounds §1). A value that is no object and no list nests 0 deep, an object or a list one deeper than the deepest value that it holds, and 1 deep where it holds none.
 pub const DEEPEST: usize = 256;
@@ -52,6 +57,30 @@ pub fn past(bytes: &[u8], most: usize) -> Option<usize> {
         }
     }
     None
+}
+
+/// Returns the kind of value that the first byte of `bytes` that is no JSON white space opens: an object at `{`, and an array at `[`; none at any other byte, or where there is none. A text that nests deeper than its bound opens with one of the two, since only an object or an array nests, so this says what such a text is found as.
+///
+/// # Examples
+///
+/// ```
+/// use found::Found;
+/// use kinegraph_nesting::opens;
+///
+/// assert_eq!(opens(b" \n{\"a\": [1]}"), Some(Found::Object));
+/// assert_eq!(opens(b"[1]"), Some(Found::Array));
+/// assert_eq!(opens(b"1"), None);
+/// ```
+#[must_use]
+pub fn opens(bytes: &[u8]) -> Option<Found> {
+    let first = bytes
+        .iter()
+        .find(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
+    match first {
+        Some(b'{') => Some(Found::Object),
+        Some(b'[') => Some(Found::Array),
+        Some(_) | None => None,
+    }
 }
 
 /// Why a JSON text is not read.

@@ -35,7 +35,7 @@ The two labels are exact. The rule reads the form alone. That the list says what
 
 ## A test stands where a reader of the code looks for it
 
-- **In Rust:** each crate has one test program. `tests/<crate>/main.rs`, in the crate's folder, names a file beside it for each behaviour, as `mod <behaviour>;`. A file is named for what the code does, such as `crates/utils/listen/tests/listen/stops.rs`, and what several files share is a file of its own. A test asks its crate as a user does: through what the crate exports, or by running the program. One that can only ask a private item stands beside that item in `src`, in `#[cfg(test)] mod tests`, and a reader weighs whether it had to. Held by a reader.
+- **In Rust:** a crate's tests are one program. `tests/<crate>/main.rs`, in the crate's folder, names a file beside it for each behaviour, as `mod <behaviour>;`. A file is named for what the code does, such as `crates/utils/listen/tests/listen/stops.rs`, and what several files share is a file of its own. A test asks its crate as a user does: through what the crate exports, or by running the program. One that can only ask a private item stands beside that item in `src`, in `#[cfg(test)] mod tests`, and a reader weighs whether it had to. Held by a reader.
 - **In Python:** as the rule of [`python/AGENTS.md`](../../../python/AGENTS.md) on a test file says.
 - **In TypeScript:** `typescript/kinegraph/tests/<module>.test.ts` for `typescript/kinegraph/src/<module>.ts`. Held by a reader.
 
@@ -68,6 +68,6 @@ Put `target/tools/bin` first on your `PATH` for the last two. Run one heavy comm
 ```sh
 cargo xtask verify --member crates  # every check of the member, its tests among them
 cargo test --package kinegraph-listen stops  # the tests of one crate whose names hold a word
-uv run --directory python --locked pytest kinegraph/tests/test_describe.py  # one file's tests in Python
+uv run --directory python --locked pytest kinegraph/tests/formats/test_describe.py  # one file's tests in Python
 pnpm --dir typescript/kinegraph run test tests/describe.test.ts  # one file's tests in TypeScript
 ```

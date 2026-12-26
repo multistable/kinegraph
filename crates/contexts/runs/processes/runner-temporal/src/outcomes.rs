@@ -4,6 +4,8 @@
 use std::time::Duration;
 
 use graphs::{EngineErrorType, ErrorType};
+use nesting::Twice;
+use pointer::Step;
 use runs::{
     Error, Failure, Found, LimitFailure, MOST_RETRY_AFTER, Made, Pointer, Settled, Settlement,
     Violation,
@@ -43,8 +45,9 @@ impl ApplicationFailure {
     ///
     /// # Errors
     ///
-    /// [`Unread::DetailsPastOne`] where it has more than one detail; of its one detail, what [`value_of`] refuses, and [`Unread::DetailNotAnObject`] where the detail is no object; and [`Unread::WaitPastTheMost`] where its delay is past [`MOST_RETRY_AFTER`].
+    /// [`Unread::NotAnErrorType`] where its type is not written as an error type is; [`Unread::DetailsPastOne`] where it has more than one detail; of its one detail, what [`value_of`] refuses, and [`Unread::DetailNotAnObject`] where the detail is no object; and [`Unread::WaitPastTheMost`] where its delay is past [`MOST_RETRY_AFTER`].
     pub fn failure(&self) -> Result<Failure, Unread> {
+        let error_type = ErrorType::written(&self.failure_type).ok_or(Unread::NotAnErrorType)?;
         let details = match self.details.as_slice() {
             [] => None,
             [detail] => match value_of(detail)? {
@@ -65,7 +68,7 @@ impl ApplicationFailure {
         }
         Ok(Failure {
             error: Error {
-                error_type: ErrorType(self.failure_type.clone()),
+                error_type,
                 message: self.message.clone(),
                 details,
             },
@@ -96,67 +99,53 @@ impl Timeout {
             Self::Heartbeat => LimitFailure::Lost,
         }
     }
-
-    /// Returns the failure that the engine makes of an attempt past this limit, as [`LimitFailure::made`] gives it.
-    ///
-    /// # Panics
-    ///
-    /// Never: [`Made::new`], the one maker of a [`Made`], takes each of the three failures past a limit, as the tests of the published language of runs hold.
-    #[must_use]
-    #[expect(
-        clippy::expect_used,
-        reason = "the one maker of a made failure takes each failure past a limit, as a test holds"
-    )]
-    pub fn made(self) -> Made {
-        let made = self.failure().made();
-        made.expect("the engine makes this failure of an attempt past a limit")
-    }
 }
 
-/// Returns how the attempt whose activity ended with `outcome` settled, as `attempt_settled` carries it (machine §2, Temporal runner §5): a completed activity's result, and an application failure's failure, each as the worker gave it, which the machine judges; and of a limit that ran out, the failure that the engine makes.
+/// Returns what is read of Temporal's outcome of an activity, `outcome`, as how its attempt settled, as `attempt_settled` carries it (machine §2, Temporal runner §5): a completed activity's result, and an application failure's failure, each as the worker gave it, which the machine judges; and of a limit that ran out, the failure that the engine makes.
 ///
 /// # Errors
 ///
 /// What [`one_value`] refuses of a result, and what [`ApplicationFailure::failure`] refuses of a failure.
-pub fn settled(outcome: &Outcome) -> Result<Settled, Unread> {
+pub fn read(outcome: &Outcome) -> Result<Settled, Unread> {
     Ok(match outcome {
         Outcome::Completed(result) => Settled::Given(Settlement::Result(one_value(result)?)),
         Outcome::Failed(failure) => Settled::Given(Settlement::Failure(failure.failure()?)),
-        Outcome::TimedOut(timeout) => Settled::Made(timeout.made()),
+        Outcome::TimedOut(timeout) => Settled::Made(timeout.failure().made()),
     })
 }
 
-/// Returns how the attempt whose activity ended with `outcome` settled: as [`settled()`] takes it, and where it cannot read the outcome, as the failure that the engine makes of the attempt, `result.violated` of a result and `failure.violated` of a failure, whose message and violation say what was not read. A `failure.violated` says of another attempt what the failure said, and keeps its delay where the delay is within the most.
+/// Returns how the attempt whose activity ended with `outcome` settled: as [`read()`] reads it, and where it cannot read the outcome, as the failure that the engine makes of the attempt, `result.violated` of a result and `failure.violated` of a failure, whose message and violation say what was not read. A `failure.violated` says of another attempt what the failure said, and keeps its delay where the delay is within the most.
 ///
 /// # Panics
 ///
-/// Never: [`Made::new`], the one maker of a [`Made`], takes each failure that this makes, a violation as the details of either type, with what each type's row says of another attempt, as `an_outcome_that_cannot_be_read_fails_its_attempt_as_violated` holds of every case.
+/// Never: [`Made::new`] takes each failure that this makes, a violation as the details of either type, with what each type's row says of another attempt, as `an_outcome_that_cannot_be_read_fails_its_attempt_as_violated` holds of every case.
 #[must_use]
 #[expect(
     clippy::expect_used,
-    reason = "the one maker of a made failure takes each that this makes, as a test holds of every case"
+    reason = "`Made::new` takes each failure that this makes, as a test holds of every case"
 )]
 pub fn taken(outcome: &Outcome) -> Settled {
-    let unread = match settled(outcome) {
+    let unread = match read(outcome) {
         Ok(taken) => return taken,
         Err(unread) => unread,
     };
     let failure = match outcome {
         Outcome::Completed(values) => result_violated(values, unread),
         Outcome::Failed(failure) => failure_violated(failure, unread),
-        Outcome::TimedOut(timeout) => return Settled::Made(timeout.made()),
+        Outcome::TimedOut(timeout) => return Settled::Made(timeout.failure().made()),
     };
     Settled::Made(Made::new(failure).expect("the engine makes this failure of an attempt"))
 }
 
-/// Returns the engine's failure of an attempt whose result, as Temporal handed it in `values`, is unread, `unread`: `result.violated`, of the whole result, found as an object or an array where it nests too deep, and else not found as a value.
+/// Returns the engine's failure of an attempt whose result, as Temporal handed it in `values`, is unread, `unread`: `result.violated`, at a key that an object of the result names twice, found as the kind of the value at its second naming; and else of the whole result, found as an object or an array where it nests too deep, and else not found as a value.
 fn result_violated(values: &[Encoded], unread: Unread) -> Failure {
-    let found = match (unread, values) {
-        (Unread::TooDeep, [value]) => nested(&value.data),
-        _ => Found::Missing,
+    let (at, found) = match (unread, values) {
+        (Unread::KeyNamedTwice, [value]) => named_twice(&[], &value.data),
+        (Unread::TooDeep, [value]) => (Pointer::root(), nested(&value.data)),
+        _ => (Pointer::root(), Found::Missing),
     };
     let violation = Violation {
-        at: Pointer::root(),
+        at,
         expected: expected(unread),
         found,
     };
@@ -171,11 +160,12 @@ fn result_violated(values: &[Encoded], unread: Unread) -> Failure {
     }
 }
 
-/// Returns the engine's failure of an attempt whose failure, `failure`, is unread, `unread`: `failure.violated`, at the failure's details or at its delay, which says of another attempt what the failure said, and keeps the delay where it is within the most.
+/// Returns the engine's failure of an attempt whose failure, `failure`, is unread, `unread`: `failure.violated`, with `at` counted from the failure as it is written (errors §3.1): at its type, at its details, at a key that its detail names twice in one object, or at its delay, which says of another attempt what the failure said, and keeps the delay where it is within the most.
 fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
-    let details = Pointer::root().key("error").key("details");
+    let details = Pointer::of(&steps_to_details());
     let (at, found) = match unread {
         Unread::WaitPastTheMost => (Pointer::root().key("retry_after_seconds"), Found::Number),
+        Unread::NotAnErrorType => (Pointer::root().key("type"), Found::String),
         Unread::DetailsPastOne => (details, Found::Array),
         Unread::DetailNotAnObject => {
             let detail = failure.details.first().map(value_of);
@@ -191,6 +181,10 @@ fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
                 detail.map_or(Found::Missing, |detail| nested(&detail.data)),
             )
         }
+        Unread::KeyNamedTwice => match failure.details.first() {
+            Some(detail) => named_twice(&steps_to_details(), &detail.data),
+            None => (details, Found::Missing),
+        },
         Unread::NotPlainJson | Unread::NotJson | Unread::NotOneValue => (details, Found::Missing),
     };
     let violation = Violation {
@@ -212,16 +206,22 @@ fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
     }
 }
 
-/// Returns the kind of value that `data`, one JSON text that nests deeper than a value read may, is found as, by its first byte that is no space, as a request's body that nests too deep is read: an object where it opens with `{`, and an array where it opens with `[`. Any other first byte, or none, gives `missing`, which such a text never meets: a value nests only within an object or an array, so a text that nests too deep opens with one of the two.
-fn nested(data: &[u8]) -> Found {
-    let first = data
-        .iter()
-        .find(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
-    match first {
-        Some(b'{') => Found::Object,
-        Some(b'[') => Found::Array,
-        Some(_) | None => Found::Missing,
+/// Returns the steps from a failure, as it is written (errors §1), to its details: the one detail of an application failure.
+fn steps_to_details() -> [Step; 1] {
+    [Step::Key("details".to_owned())]
+}
+
+/// Returns where the first key that an object of `data`, one JSON text, names twice stands, past the steps `before` to the value that `data` holds, and the kind of the value at its second naming, as `nesting::twice` finds them. Where it finds none, which it never does of data that [`value_of`] refused as naming a key twice, it is the place that `before` leads to, found as missing.
+fn named_twice(before: &[Step], data: &[u8]) -> (Pointer, Found) {
+    match nesting::twice(data) {
+        Some(Twice { at, found }) => (Pointer::of(&[before, &at].concat()), found),
+        None => (Pointer::of(before), Found::Missing),
     }
+}
+
+/// Returns the kind of value that `data`, one JSON text that nests deeper than a value read may, is found as, as `nesting::opens` reads it, as a request's body that nests too deep is read: an object or an array. Bytes that open as neither give `missing`, which such a text never meets: a value nests only within an object or an array, so a text that nests too deep opens with one of the two.
+fn nested(data: &[u8]) -> Found {
+    nesting::opens(data).unwrap_or(Found::Missing)
 }
 
 /// Returns what was expected where `unread` was met, as a violation's `expected` says it.
@@ -231,6 +231,8 @@ fn expected(unread: Unread) -> String {
         Unread::NotPlainJson => "a value encoded as json/plain".to_owned(),
         Unread::NotJson => "one JSON text".to_owned(),
         Unread::TooDeep => "a value that nests no deeper than a value read may".to_owned(),
+        Unread::KeyNamedTwice => "a key that its object names once".to_owned(),
+        Unread::NotAnErrorType => "an error type".to_owned(),
         Unread::DetailNotAnObject => "an object".to_owned(),
         Unread::DetailsPastOne => "one detail, or none".to_owned(),
         Unread::WaitPastTheMost => {
@@ -246,6 +248,8 @@ const fn says(unread: Unread) -> &'static str {
         Unread::NotPlainJson => "a value is not encoded as json/plain",
         Unread::NotJson => "a value is not one JSON text",
         Unread::TooDeep => "a value nests deeper than a value read may",
+        Unread::KeyNamedTwice => "an object in a value names a key twice",
+        Unread::NotAnErrorType => "its type is not written as an error type",
         Unread::DetailNotAnObject => "its one detail is not an object",
         Unread::DetailsPastOne => "it has more than one detail",
         Unread::WaitPastTheMost => "its wait before a next attempt is past the most",

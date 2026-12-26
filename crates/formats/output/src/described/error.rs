@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A reason that an invocation of a leaf can meet, as the leaf's description lists it in `errors` (command line §7).
+//! A reason that an invocation of a leaf can meet, as the leaf's description lists it in `errors` (command line §7). A line's known reason is one too (`LineReason::Known`), that of a line refused before any leaf ran among them.
 //!
 //! It is made from a reason alone, the program's own or the API's, so its code, who answers it, its exit class and its fix are the reason's, and a reason that this build does not know is none of a leaf's.
 

@@ -50,7 +50,7 @@ impl Made {
         })
     }
 
-    /// Returns a start in `space` of the run `run` of `workflow`, with `key` where it has one, whose first write holds [`pending`]'s part of `run`.
+    /// Returns a start in `space` of the run `run` of `workflow`, with `key` where it has one, as [`suite_start`] makes it, by the suite's trigger, of its revision and at its instant.
     pub(super) fn start(
         &self,
         space: &Space,
@@ -58,20 +58,40 @@ impl Made {
         workflow: &WorkflowName,
         key: Option<&StartKey>,
     ) -> KeptStart {
-        KeptStart {
-            workflow: workflow.clone(),
-            key: key.cloned(),
-            revision: self.revision.clone(),
-            started: Started {
-                run: RunId(run.to_owned()),
-                trigger: self.trigger.clone(),
-                event: json!({"order": run}),
-                input: json!({"order": run}),
-                space: space.clone(),
-            },
-            at: self.at,
-            record: write(1, vec![pending(run)]),
-        }
+        suite_start(
+            (space, run),
+            workflow,
+            key,
+            &self.trigger,
+            &self.revision,
+            self.at,
+        )
+    }
+}
+
+/// Returns a start that a port's suite keeps: in `space` of the run `run` of `workflow`, with `key` where it has one, by `trigger`, of `revision`, taken at `at`; its event and its input are each `{"order": run}`, and its record's first write, numbered 1, holds the run's own fields, `pending` and changed at 1, and does not end the run. This port's suite makes each of its starts so, and so does that of `kept-starts`.
+#[must_use]
+pub fn suite_start(
+    (space, run): (&Space, &str),
+    workflow: &WorkflowName,
+    key: Option<&StartKey>,
+    trigger: &Name,
+    revision: &Digest,
+    at: Instant,
+) -> KeptStart {
+    KeptStart {
+        workflow: workflow.clone(),
+        key: key.cloned(),
+        revision: revision.clone(),
+        started: Started {
+            run: RunId(run.to_owned()),
+            trigger: trigger.clone(),
+            event: json!({"order": run}),
+            input: json!({"order": run}),
+            space: space.clone(),
+        },
+        at,
+        record: write(1, vec![pending(run)]),
     }
 }
 
@@ -92,8 +112,9 @@ pub(super) fn end(number: u64, parts: Vec<PartText>) -> RecordWrite {
     }
 }
 
-/// Returns the record's number `number`, from 1.
-pub(super) fn numbered(number: u64) -> NonZeroU64 {
+/// Returns the record's number `number`, counted from 1, so that 0 is 1 too: the number of a write that a port's suite makes.
+#[must_use]
+pub const fn numbered(number: u64) -> NonZeroU64 {
     NonZeroU64::MIN.saturating_add(number.saturating_sub(1))
 }
 

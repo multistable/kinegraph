@@ -9,7 +9,7 @@ use listen::{HeldOpen, Holds};
 use output::{Context, Refusal};
 use requests::{BODY, Call, InSpace, RETRY_AFTER_SECONDS, json, problem, unavailable_retry_after};
 use runner_local::LocalRunner;
-use runs::{Take, WaitSeconds};
+use runs::Take;
 use serde_json::{Map, Value};
 
 use crate::body;
@@ -60,7 +60,7 @@ fn counted<'h>(
     holds: &'h Holds,
 ) -> Result<(Take, Option<HeldOpen<'h>>), Uncounted> {
     let body = body::take(body).map_err(Uncounted::Refused)?;
-    let wait = body.wait_seconds.unwrap_or(WaitSeconds::ZERO);
+    let wait = body.wait_seconds.unwrap_or_default();
     if wait.duration().is_zero() {
         return Ok((body, None));
     }

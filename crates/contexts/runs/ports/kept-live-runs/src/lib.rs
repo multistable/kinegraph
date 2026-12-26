@@ -298,3 +298,53 @@ pub enum NotBeaten {
     /// What the store holds, of what the call reads, cannot be read back, as [`NotRead::Unreadable`] says of a read.
     Unreadable,
 }
+
+/// Why a step is not kept, where what the call reads was not read, as `not_read` says: [`NotRead::Unavailable`] is `Unavailable` and [`NotRead::Unreadable`] is `Unreadable`.
+impl From<NotRead> for NotStepped {
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
+/// Why a settlement is not recorded, where what the call reads was not read, as `not_read` says: [`NotRead::Unavailable`] is `Unavailable` and [`NotRead::Unreadable`] is `Unreadable`.
+impl From<NotRead> for NotSettled {
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
+/// Why a timer's firing is not recorded, where what the call reads was not read, as `not_read` says: [`NotRead::Unavailable`] is `Unavailable` and [`NotRead::Unreadable`] is `Unreadable`.
+impl From<NotRead> for NotFired {
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
+/// Why an attempt is not handed out, where what the call reads was not read, as `not_read` says: [`NotRead::Unavailable`] is `Unavailable` and [`NotRead::Unreadable`] is `Unreadable`.
+impl From<NotRead> for NotHandedOut {
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
+/// Why a beat is not kept, where what the call reads was not read, as `not_read` says: [`NotRead::Unavailable`] is `Unavailable` and [`NotRead::Unreadable`] is `Unreadable`.
+impl From<NotRead> for NotBeaten {
+    fn from(not_read: NotRead) -> Self {
+        match not_read {
+            NotRead::Unavailable => Self::Unavailable,
+            NotRead::Unreadable => Self::Unreadable,
+        }
+    }
+}

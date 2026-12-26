@@ -40,9 +40,9 @@ dev = [
 [tool.datamodel-codegen]
 input = "../contracts/schemas/describe.v1.json"
 input-file-type = "jsonschema"
-output = "kinegraph/src/kinegraph/describe.py"
+output = "kinegraph/src/kinegraph/formats/describe.py"
 output-model-type = "pydantic_v2.BaseModel"
-base-class = "kinegraph.model.Model"
+base-class = "kinegraph.formats.model.Model"
 target-python-version = "3.11"
 custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
@@ -67,13 +67,13 @@ use-single-line-docstring = true
 # writes inline carries its name as its title, and the model takes that name.
 [tool.datamodel-codegen.profiles.worker]
 input = "../contracts/schemas/worker.v1.json"
-output = "kinegraph/src/kinegraph/runs/calls.py"
+output = "kinegraph/src/kinegraph/formats/runs/calls.py"
 use-title-as-name = true
 use-annotated = true
 untyped-value-type = "pydantic.JsonValue"
 collapse-root-models = true
 collapse-constrained-root-models-as-annotated = true
-base-class = "kinegraph.model.Model"
+base-class = "kinegraph.formats.model.Model"
 custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
 """The worker's three calls, `take`, `beat` and `settle`: the body of each, and its reply.
@@ -98,7 +98,7 @@ Written from `contracts/schemas/worker.v1.json`, and never by hand, by:
 # folded into the lock file's `kinds`, as the root models are, and so is no model of its own.
 [tool.datamodel-codegen.profiles.manifest]
 input = "../contracts/schemas/lock.v1.json"
-output = "kinegraph/src/kinegraph/graphs/manifest.py"
+output = "kinegraph/src/kinegraph/formats/graphs/manifest.py"
 # The schema writes each shape inline, with no name; these are the names that the types give them.
 model-name-map = { Manifest1 = "Effect", Manifest2 = "Process", Manifest3 = "Trigger" }
 # An example's `with` holds literals, whose `number` would read each integer as a float, and one
@@ -108,7 +108,7 @@ use-annotated = true
 untyped-value-type = "pydantic.JsonValue"
 collapse-root-models = true
 collapse-constrained-root-models-as-annotated = true
-base-class = "kinegraph.model.Model"
+base-class = "kinegraph.formats.model.Model"
 custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
 """What a kind states of itself, for one of its versions: its manifest (manifest §1 to §4).
@@ -128,13 +128,13 @@ hand, by:
 # carries its name as its title, and the model takes that name.
 [tool.datamodel-codegen.profiles.problem]
 input = "../contracts/schemas/problem.v1.json"
-output = "kinegraph/src/kinegraph/problem.py"
+output = "kinegraph/src/kinegraph/formats/problem.py"
 use-title-as-name = true
 use-annotated = true
 untyped-value-type = "pydantic.JsonValue"
 collapse-root-models = true
 collapse-constrained-root-models-as-annotated = true
-base-class = "kinegraph.model.Model"
+base-class = "kinegraph.formats.model.Model"
 custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
 """A problem: the body of a reply that refuses (API §4).
@@ -155,14 +155,14 @@ Written from `contracts/schemas/problem.v1.json`, and never by hand, by:
 # model takes that name.
 [tool.datamodel-codegen.profiles.start]
 input = "../contracts/schemas/start.v1.json"
-output = "kinegraph/src/kinegraph/runs/start.py"
+output = "kinegraph/src/kinegraph/formats/runs/start.py"
 model-name-map = { StartReply = "Started" }
 use-title-as-name = true
 use-annotated = true
 untyped-value-type = "pydantic.JsonValue"
 collapse-root-models = true
 collapse-constrained-root-models-as-annotated = true
-base-class = "kinegraph.model.Model"
+base-class = "kinegraph.formats.model.Model"
 custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
 """A client's call `start` of the runs: its body, `Start`, and its reply, `Started` (API §7.1).
@@ -181,14 +181,14 @@ Written from `contracts/schemas/start.v1.json`, and never by hand, by:
 # `Record`, with a run's own fields, its firings and its tokens.
 [tool.datamodel-codegen.profiles.read]
 input = "../contracts/schemas/read.v1.json"
-output = "kinegraph/src/kinegraph/runs/read.py"
+output = "kinegraph/src/kinegraph/formats/runs/read.py"
 model-name-map = { ReadReply = "Record" }
 use-title-as-name = true
 use-annotated = true
 untyped-value-type = "pydantic.JsonValue"
 collapse-root-models = true
 collapse-constrained-root-models-as-annotated = true
-base-class = "kinegraph.model.Model"
+base-class = "kinegraph.formats.model.Model"
 custom-file-header = '''
 # SPDX-License-Identifier: Apache-2.0
 """A client's call `read` of the runs: its body, `Read`, and its reply, `Record` (API §6, §7.1).
@@ -243,22 +243,22 @@ notice-rgx = "SPDX-License-Identifier[:] Apache-2\\.0"
 
 [tool.ruff.lint.per-file-ignores]
 # A sentence of the schema is written on one line, however long it is.
-"kinegraph/src/kinegraph/describe.py" = ["E501"]
+"kinegraph/src/kinegraph/formats/describe.py" = ["E501"]
 # A sentence of the schema is written on one line, however long it is (E501), and the
 # generator writes a root model's description on its `root`, not on its class (D101).
-"kinegraph/src/kinegraph/runs/calls.py" = ["E501", "D101"]
+"kinegraph/src/kinegraph/formats/runs/calls.py" = ["E501", "D101"]
 # The same, of a client's call `start`.
-"kinegraph/src/kinegraph/runs/start.py" = ["E501", "D101"]
+"kinegraph/src/kinegraph/formats/runs/start.py" = ["E501", "D101"]
 # The same, of a client's call `read`.
-"kinegraph/src/kinegraph/runs/read.py" = ["E501", "D101"]
+"kinegraph/src/kinegraph/formats/runs/read.py" = ["E501", "D101"]
 # The same, and the generator writes the union of a root model that names itself with
 # `Optional`, whose `X | None` would not run in the generic's brackets (UP045).
-"kinegraph/src/kinegraph/graphs/manifest.py" = ["E501", "D101", "UP045"]
+"kinegraph/src/kinegraph/formats/graphs/manifest.py" = ["E501", "D101", "UP045"]
 # A sentence of the schema is written on one line (E501), and a root model's description on its
 # `root` (D101). A set's later word is written beside a constant of the same union, whose `Literal`
 # is then redundant with `str` (PYI051): it is the generator's own spelling, which the check of
 # the models holds them to.
-"kinegraph/src/kinegraph/problem.py" = ["E501", "D101", "PYI051"]
+"kinegraph/src/kinegraph/formats/problem.py" = ["E501", "D101", "PYI051"]
 "**/tests/**" = [
     # A test states what it expects with `assert`.
     "S101",
@@ -303,36 +303,71 @@ enableTypeIgnoreComments = false
 # The scripts of `packaging/` load their own folder's modules, as these are read here.
 executionEnvironments = [{ root = "../packaging" }, { root = "." }]
 
-# The one order of the package's modules: each imports only those on the lines below it,
-# and two on one line are strangers. The six contexts stand as in `crates/map.toml`, each
-# in brackets until it has a module. What an author writes a handler with stands above
-# them, and the base of their models below. A module that no line names is refused.
+# The one order of the package, in five lists: in each, a part imports only those on the lines
+# below it, and two on one line are strangers. The first holds the package's four folders: what a
+# handler is written with and its worker, and a client, above how either reaches its server, above
+# the published language's models. Each of the four folders has its list. That of
+# `kinegraph.formats` holds the folders of the models, the six contexts as in `crates/map.toml`,
+# each in brackets until it has a folder, above the modules that every context's models read. A
+# module or a folder that no line of its list names is refused, at the package's top and inside
+# each of its four folders.
 [tool.importlinter]
 root_package = "kinegraph"
 
 [[tool.importlinter.contracts]]
-name = "A module imports only what is below it"
+name = "A part of the package imports only what is below it"
 type = "layers"
 containers = ["kinegraph"]
 exhaustive = true
 layers = [
+    "sdk | client",
+    "server",
+    "formats",
+]
+
+[[tool.importlinter.contracts]]
+name = "What a handler is written with imports only what is below it"
+type = "layers"
+containers = ["kinegraph.sdk"]
+exhaustive = true
+layers = [
     "worker",
-    "serving | temporal",
-    "carried",
+    "serving",
     "handlers",
     "manifested",
-    "placed",
+    "placed | secret",
+]
+
+[[tool.importlinter.contracts]]
+name = "A client imports only what is below it"
+type = "layers"
+containers = ["kinegraph.client"]
+exhaustive = true
+layers = [
+    "runs",
+    "refusals",
+]
+
+[[tool.importlinter.contracts]]
+name = "How a part reaches its server imports only what is below it"
+type = "layers"
+containers = ["kinegraph.server"]
+exhaustive = true
+layers = ["received"]
+
+[[tool.importlinter.contracts]]
+name = "A model imports only what is below it"
+type = "layers"
+containers = ["kinegraph.formats"]
+exhaustive = true
+layers = [
     "(intake) | (rehearsals)",
     "runs",
     "(releases)",
     "graphs",
     "(access)",
-    "refusals",
-    "server",
-    "space",
     "describe | problem",
     "model",
-    "received",
 ]
 
 # The packages are read from their source, since nothing builds them yet.

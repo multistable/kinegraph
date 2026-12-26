@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A published schema of what a server or the program writes, as the contract of a reader in another language: it takes every reply, line and event of its file that a build of its version may write, as versions §2 says of a word of a set and the page of each sum says of its cases.
 //!
-//! Two words of the versions page are said here (versions §2, §7). A *later word* is a word that a later build of the version adds to a set that its page does not call closed, and a reader takes it as a name and reads on (versions §2). A *later case* is a case that such a build adds to a sum, and a reader takes what every case holds and reads on: of a sum under a tag, one whose tag is a later word (versions §2); of another, one that the sum's page leaves to a later build, as scenario §6 does a difference of an entry of `receipts`, and command line §8 a check whose row a later change adds.
+//! Two words of the versions page are said here (versions §2, §7). A *later word* is a word that a later build of the version adds to a set that its page does not call closed, and a reader takes it as a name and reads on (versions §2). A *later case* is a case that such a build adds to a sum, which the pages call a union, and a reader takes what every case holds and reads on: of a sum under a tag, one whose tag is a later word (versions §2); of another, one that the sum's page leaves to a later build, as scenario §6 does a difference of an entry of `receipts`, and command line §8 a check whose row a later change adds.
 //!
 //! A later word never raises the version (API §9, command line §3 item 3). So every set of words that a reader reads is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are. A set keeps this build's words where it is stated, so that a writer in any language writes with them alone, and a reader takes a later one beside them:
 //!
@@ -14,6 +14,7 @@
 
 use std::collections::BTreeSet;
 
+use schemars::Schema;
 use serde_json::{Map, Value, json};
 
 use crate::generated::most::state_most;
@@ -227,7 +228,7 @@ fn add_later_case(schema: &mut Value, tag: &str, named: Option<&str>) {
         json!({
             "type": "string",
             "not": {"enum": known},
-            "description": "A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2).",
+            "description": "The tag of a case that a later build adds to the union: a later word, which no case of this build holds (versions §2).",
         }),
     );
     let tag = json!(tag);
@@ -256,6 +257,25 @@ fn add_later_case(schema: &mut Value, tag: &str, named: Option<&str>) {
     let mut all = cases;
     all.push(Value::Object(later));
     object.insert("anyOf".to_owned(), Value::Array(all));
+}
+
+/// Adds to a sum told apart by its one member, whose every case is an object of one member named for the case, as its `oneOf` states them, the later case: an object of one member, named for none of the cases. The later case refuses each case's own member, since the sum's cases are told apart by it, and they stay a `oneOf`; a file that is read past leaves the sum's definition, as `read_past` does a sum whose cases are told apart by what each refuses. The later case takes the title of the name `named` and `Later`, as [`add_later_case`] titles one, and `description`, which says what the sum's page leaves to a later build.
+pub(crate) fn add_later_member_case(schema: &mut Schema, named: &str, description: &str) {
+    let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
+        return;
+    };
+    let members: Map<String, Value> = (cases.iter())
+        .filter_map(|case| case.pointer("/required/0").and_then(Value::as_str))
+        .map(|member| (member.to_owned(), Value::Bool(false)))
+        .collect();
+    cases.push(json!({
+        "type": "object",
+        "title": format!("{named}Later"),
+        "description": description,
+        "properties": members,
+        "minProperties": 1,
+        "maxProperties": 1,
+    }));
 }
 
 /// Returns the cases of `schema`: its `oneOf`, or its `anyOf`, where it has one.

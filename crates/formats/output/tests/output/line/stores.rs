@@ -13,7 +13,7 @@ use crate::tables::{quoted, table};
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
 
 /// The cases of `why` that the page states and that this build does not write: each is added by what first writes it.
-const NOT_WRITTEN: [&str; 2] = ["not_verified", "other_runner"];
+const NOT_WRITTEN: [&str; 1] = ["not_verified"];
 
 /// The keys that only a `postgres` store writes, which this build does not.
 const POSTGRES_ONLY: [&str; 2] = ["sqlstate", "schema"];
@@ -44,7 +44,8 @@ fn after_why(refused: Option<&StoreRefused>) -> Option<StoreRefused> {
             path: _,
             setting: _,
         }) => Some(StoreRefused::InUse),
-        Some(StoreRefused::InUse) => Some(StoreRefused::NotMade { path }),
+        Some(StoreRefused::InUse) => Some(StoreRefused::OtherRunner),
+        Some(StoreRefused::OtherRunner) => Some(StoreRefused::NotMade { path }),
         Some(StoreRefused::NotMade { path: _ }) => Some(StoreRefused::Version {
             server_version: 2,
             store_version: Some(4),
@@ -182,9 +183,9 @@ fn the_reasons_of_a_store_are_the_command_lines_rows() {
     assert_eq!(Some(typed_reasons()), tabled_reasons(CLI));
 }
 
-/// Each `why` that this build writes is a row of the page's table, with the keys beside it that this build writes, and each row is one that it writes, but for the page's two that are named as not written.
+/// Each `why` that this build writes is a row of the page's table, with the keys beside it that this build writes, and each row is one that it writes, but for the page's one that is named as not written.
 ///
-/// Scenario: the table of `why` of `docs/spec/cli.md` §5 is read, the rows of `not_verified` and `other_runner` left out, and compared with a case of each `why` that the type holds, every key of it written, each name read from what it writes.
+/// Scenario: the table of `why` of `docs/spec/cli.md` §5 is read, the row of `not_verified` left out, and compared with a case of each `why` that the type holds, every key of it written, each name read from what it writes.
 ///
 /// Expected behavior:
 /// - the two hold the same names;
@@ -269,6 +270,7 @@ fn each_refusal_writes_its_details() {
             json!({"why": "not_a_store", "path": "/srv/kinegraph/store.db"}),
             json!({"why": "not_admitted", "path": "/srv/kinegraph/store.db", "setting": "journal_mode"}),
             json!({"why": "in_use"}),
+            json!({"why": "other_runner"}),
             json!({"why": "not_made", "path": "/srv/kinegraph/store.db"}),
             json!({"why": "version", "server_version": 2, "store_version": 4}),
             json!({"why": "not_moved", "server_version": 1, "store_version": 0, "said": "table releases_deployments already exists"}),
