@@ -8,8 +8,8 @@ of its names but `NotAnEffect`; `kinegraph.placed` holds how the place of a conf
 model refuses is read, and the package gives none of its names. `kinegraph.worker` holds the
 program that carries the handlers, which writes their lock file or takes their jobs, and the
 package gives `Worker` and `NotServed`; `kinegraph.serving` holds the worker's loop, and
-`NotServed` with it. `kinegraph.server` holds how a worker reaches its server, and the package
-gives `NotStarted`.
+`NotServed` with it. `kinegraph.server` holds how a worker or a client reaches its server, and the
+package gives `NotStarted`.
 
 The rest are models written from a schema: `kinegraph.describe` holds the description of the
 program, `kinegraph.problem` a server's problem, `kinegraph.runs` the worker's calls, and
