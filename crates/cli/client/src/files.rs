@@ -18,7 +18,7 @@ const OBJECT: &str = "a JSON object: its JSON text, `@` and the path of a file t
 const TOO_LONG: &str = "a JSON object of 2,097,152 bytes at most, the bound of a call's body";
 
 /// The most bytes that an object read from a file or standard input holds: the bound of a call's body (API §1).
-const BOUND: u64 = 2_097_152;
+const BOUND: u64 = access::LONGEST_BODY as u64;
 
 /// The word of an option that reads its object from standard input.
 const INPUT: &str = "@-";

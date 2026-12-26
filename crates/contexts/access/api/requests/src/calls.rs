@@ -47,7 +47,7 @@ pub struct Call<R> {
 }
 
 /// The most bytes of a body, which is twice what a value may be, for every call but those that say more (API §1).
-pub const BODY: usize = 2_097_152;
+pub const BODY: usize = access::LONGEST_BODY;
 
 /// Every call that a server serves: those in a space, each with what the program answers it by, `S`, and those outside every space, each with what it answers it by, `O`.
 #[derive(Clone, Debug, PartialEq, Eq)]
