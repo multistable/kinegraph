@@ -18,7 +18,10 @@ const CRATES: [(&str, &[&str]); 23] = [
     ("utils/up", &["hosts/top"]),
     ("formats/words", &["utils/low"]),
     ("mechanisms/each", &["formats/words"]),
-    ("sdk/kind", &["formats/words", "utils/low", "mechanisms/each"]),
+    (
+        "sdk/kind",
+        &["formats/words", "utils/low", "mechanisms/each"],
+    ),
     (
         "contexts/runs/api/serve",
         &[
