@@ -4,7 +4,7 @@
 use output::{Migrated, ProgramRefusal};
 use settings::Settings;
 
-/// Every move of the store, in their one order, each the text of its statements: a store's version is how many of them it holds, so the version of the store that this build is at is their count, 3. Each context's tables stand in its adapter, which gives the moves that make them: releases' tables, then runs', then the table of the store's runner, which `migrate` neither reads nor writes.
+/// Every move of the store, in their one order, each the text of its statements: a store's version is how many of them it holds, so the version of the store that this build is at is their count, 3. Each context's tables stand in its adapter, which gives the moves that make them: releases' tables, then runs', then the table of the store's runner, whose move writes `local` into a store that keeps a run; `migrate` makes that table, and reads no runner and writes none of its own.
 pub(crate) const MOVES: &[&str] = &[
     releases_sqlite::MAKE_TABLES,
     runs_sqlite::MAKE_TABLES,
