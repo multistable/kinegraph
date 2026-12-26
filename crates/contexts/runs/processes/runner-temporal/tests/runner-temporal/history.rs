@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What a run's program asks Temporal for, read from the program's history on Temporal's development server, which is exact: the length of each timer, and the order and the ids of what is asked.
+
+use std::future::Future;
+use std::time::{Duration, UNIX_EPOCH};
+
+use kinegraph_runner::Clock;
+use kinegraph_runs::{Instant, RunId, duration_of};
+use runs_clock::SystemClock;
+use serde_json::json;
+use temporalio_common::protos::temporal::api::enums::v1::EventType;
+use temporalio_common::protos::temporal::api::history::v1::HistoryEvent;
+use temporalio_common::protos::temporal::api::history::v1::history_event::Attributes;
+
+use crate::kept_texts::kept;
+use crate::shop;
+use crate::temporal::{Rig, carried, graphs};
+
+/// The time within which a test's run ends.
+const LIMIT: Duration = Duration::from_secs(60);
+
+/// How long before its program begins a test's start is taken.
+const BEHIND: Duration = Duration::from_secs(5);
+
+/// A clock that shows the server's time less a length: a start taken by it is taken that long before its program begins.
+struct Behind(Duration);
+
+impl Clock for Behind {
+    fn now(&self) -> Instant {
+        let now = SystemClock.now().unix_milliseconds();
+        let behind = u64::try_from(self.0.as_millis()).unwrap();
+        Instant::of(UNIX_EPOCH + Duration::from_millis(now - behind))
+    }
+
+    fn until(&self, at: Instant) -> impl Future<Output = ()> + Send {
+        SystemClock.until(at.later_by(self.0))
+    }
+}
+
+/// Returns a workflow whose first step sets one wait of `seconds`, followed by a transform.
+fn one_wait(seconds: u64) -> String {
+    json!({
+        "kinegraph": 1,
+        "name": "one-wait",
+        "nodes": [
+            {"id": "start", "kind": "on_start@1"},
+            {"id": "wait", "kind": "wait@1", "with": {"duration_seconds": seconds}},
+            {"id": "after", "kind": "transform@1", "with": {"value": 1}}
+        ],
+        "edges": [
+            {"from": "start", "to": "wait"},
+            {"from": "wait", "to": "after"}
+        ],
+        "output": {"done": true}
+    })
+    .to_string()
+}
+
+/// Starts a run of [`one_wait`] of `seconds` by a clock [`BEHIND`] the server's, carries it to its end with time skipped, and returns its id.
+async fn waited(rig: &Rig, seconds: u64) -> RunId {
+    let document = one_wait(seconds);
+    let manifests: &[&str] = &[];
+    rig.deployments
+        .deploy(&shop(), &[kept("one-wait", &document, manifests)]);
+    let graphs = graphs();
+    let body = async {
+        let run = (rig.start_by(&document, &json!({}), &graphs, &Behind(BEHIND))).await;
+        rig.skip_time(&run).await;
+        rig.ended(&run).await;
+        run
+    };
+    rig.serving(&graphs, Box::pin(body)).await
+}
+
+/// Returns the instant of `event`.
+fn time_of(event: &HistoryEvent) -> Instant {
+    let time = event.event_time.unwrap();
+    let after = Duration::new(
+        time.seconds.try_into().unwrap(),
+        time.nanos.try_into().unwrap(),
+    );
+    Instant::of(UNIX_EPOCH + after)
+}
+
+/// Returns the length of the first timer that `history` holds, and the program's time as it asked for it: that of the start of the task that asked for it.
+fn first_timer(history: &[HistoryEvent]) -> (Duration, Instant) {
+    let started = (history.iter())
+        .position(|event| event.event_type() == EventType::TimerStarted)
+        .unwrap();
+    let Some(Attributes::TimerStartedEventAttributes(timer)) = &history[started].attributes else {
+        panic!("a timer's start holds no timer");
+    };
+    let length = timer.start_to_fire_timeout.unwrap();
+    let length = Duration::new(
+        length.seconds.try_into().unwrap(),
+        length.nanos.try_into().unwrap(),
+    );
+    let task = (history[..started].iter())
+        .rfind(|event| event.event_type() == EventType::WorkflowTaskStarted)
+        .unwrap();
+    (length, time_of(task))
+}
+
+/// Returns `seconds` as a length to the millisecond above, as the program counts one.
+fn to_the_millisecond_above(seconds: f64) -> Duration {
+    let length = duration_of(seconds).unwrap();
+    let whole = Duration::from_millis(u64::try_from(length.as_millis()).unwrap());
+    if whole < length {
+        whole + Duration::from_millis(1)
+    } else {
+        whole
+    }
+}
+
+/// A timer that the first step sets ends at its instant, as it would had the start been carried out at once: it is counted from the program's time as it asks for it, and not from the start's instant (Temporal runner §3).
+///
+/// Scenario: a start of a workflow whose first step sets a wait of 30 seconds is taken 5 seconds before its program begins, and carried to its end with time skipped.
+///
+/// Expected behavior:
+/// - the length of the timer, as the program's history holds it, is the time from the program's time as it asked for it, the start of the task that asked, to the start's instant and 30 seconds, to the millisecond above;
+/// - which is less than the wait by at least the 5 seconds.
+///
+/// It breaks where a timer is counted from the step's own time, the start's instant for the first step.
+#[test]
+fn a_timer_that_the_first_step_sets_ends_at_its_instant() {
+    carried(LIMIT, |rig| async move {
+        let run = waited(&rig, 30).await;
+        let started_at = rig.record(&run).await.run.started_at;
+        let (length, issued_at) = first_timer(&rig.history(&run).await);
+        let at = started_at.later_by(Duration::from_secs(30));
+        let left = at.seconds_since(issued_at).as_f64().unwrap();
+        assert_eq!(length, to_the_millisecond_above(left));
+        assert!(
+            length <= Duration::from_secs(30).checked_sub(BEHIND).unwrap(),
+            "{length:?}"
+        );
+    });
+}
+
+/// A timer whose instant has passed as the program asks for it ends at once: it is of no length, which Temporal takes, and fires at once.
+///
+/// Scenario: a start of a workflow whose first step sets a wait of 1 second is taken 5 seconds before its program begins, and carried to its end with time skipped.
+///
+/// Expected behavior:
+/// - the run ends;
+/// - the length of the timer, as the program's history holds it, is none, and the history holds that it fired;
+/// - no task of the program failed.
+///
+/// It breaks where the timer is counted from the step's own time, the start's instant for the first step: it then lasts the wait.
+#[test]
+fn a_timer_whose_instant_has_passed_ends_at_once() {
+    carried(LIMIT, |rig| async move {
+        let run = waited(&rig, 1).await;
+        let history = rig.history(&run).await;
+        let (length, _) = first_timer(&history);
+        assert_eq!(length, Duration::ZERO);
+        let count = |kind: EventType| {
+            let of_kind = history.iter().filter(|event| event.event_type() == kind);
+            of_kind.count()
+        };
+        assert_eq!(count(EventType::TimerFired), 1);
+        assert_eq!(count(EventType::WorkflowTaskFailed), 0);
+    });
+}

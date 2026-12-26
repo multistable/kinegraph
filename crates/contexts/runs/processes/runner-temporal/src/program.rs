@@ -238,7 +238,7 @@ impl Carried {
         self.made = self.made.max(number);
     }
 
-    /// Makes the step of `occurrence` at `now`, issues its commands in their order and then the record's write where the step changed the record, and returns whether the step ended the run.
+    /// Makes the step of `occurrence` at `now`, issues its commands in their order and then the record's write where the step changed the record, and returns whether the step ended the run. A timer, and the wait of a job before its attempt may start, is counted from the program's time as Temporal gives it as the step issues it (Temporal runner §3), which is later than `now` for the first step, the start's instant: so a timer ends at its instant, as it would had the start been carried out at once.
     ///
     /// # Errors
     ///
@@ -256,14 +256,15 @@ impl Carried {
             &step,
             &self.seen,
         );
+        let at_issue = self.now()?;
         let mut ends = false;
         for command in &step.commands {
             match issued(command, &self.space, &self.run, &self.queues) {
-                Issued::Activity(activity) => self.job(&activity, command, now),
+                Issued::Activity(activity) => self.job(&activity, command, at_issue),
                 Issued::Timer { key, at } => {
                     let ctx = self.ctx.clone();
                     self.open.push(Box::pin(async move {
-                        match ctx.timer(timer(until(at, now))).await {
+                        match ctx.timer(timer(until(at, at_issue))).await {
                             TimerResult::Fired => {
                                 Arrived::Occurrence(Box::new(Occurrence::TimerFired { key }))
                             }
@@ -364,7 +365,7 @@ fn timer(duration: Duration) -> TimerOptions {
         .build()
 }
 
-/// Returns how long a timer set at `now` waits until `at`: the time between them, to the millisecond above, and none where `at` is not after `now`.
+/// Returns how long a timer set at `now` waits until `at`: the time between them, to the millisecond above, and none where `at` is not after `now`, so that the timer ends at once: Temporal takes a timer of no length, and fires it at once.
 fn until(at: Instant, now: Instant) -> Duration {
     let seconds = at.seconds_since(now).as_f64().unwrap_or(0.0);
     let length = duration_of(seconds).unwrap_or(Duration::ZERO);

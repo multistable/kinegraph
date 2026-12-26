@@ -19,6 +19,8 @@ mod carried;
 #[cfg(test)]
 mod deployed;
 #[cfg(test)]
+mod history;
+#[cfg(test)]
 mod ids;
 #[cfg(test)]
 mod issued;

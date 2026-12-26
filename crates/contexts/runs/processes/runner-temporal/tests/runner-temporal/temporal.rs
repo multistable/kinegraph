@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use futures_util::future::join;
 use kinegraph_graphs::Digest;
-use kinegraph_runner::{Case, Observed, Ran, observed};
+use kinegraph_runner::{Case, Clock, Observed, Ran, observed};
 use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, TemporalRunner};
 use kinegraph_runs::record::Record;
 use kinegraph_runs::{RunId, Start, StartReply};
@@ -24,8 +24,11 @@ use temporalio_client::{
 };
 use temporalio_common::UntypedWorkflow;
 use temporalio_common::protos::temporal::api::common::v1::{TimeSkippingConfig, WorkflowExecution};
+use temporalio_common::protos::temporal::api::history::v1::HistoryEvent;
 use temporalio_common::protos::temporal::api::workflow::v1::WorkflowExecutionOptions;
-use temporalio_common::protos::temporal::api::workflowservice::v1::UpdateWorkflowExecutionOptionsRequest;
+use temporalio_common::protos::temporal::api::workflowservice::v1::{
+    GetWorkflowExecutionHistoryRequest, UpdateWorkflowExecutionOptionsRequest,
+};
 use temporalio_sdk::Runtime;
 use temporalio_sdk::runtime::RuntimeOptions;
 
@@ -236,6 +239,17 @@ impl Rig {
         event: &serde_json::Value,
         graphs: &CheckedGraphs,
     ) -> RunId {
+        self.start_by(document, event, graphs, &SystemClock).await
+    }
+
+    /// Starts a run of the workflow that `document` names in `shop`, with the event `event`, as [`Rig::start`] does, at `clock`'s time, and returns its id.
+    pub(crate) async fn start_by(
+        &self,
+        document: &str,
+        event: &serde_json::Value,
+        graphs: &CheckedGraphs,
+        clock: &impl Clock,
+    ) -> RunId {
         let document: serde_json::Value = serde_json::from_str(document).unwrap();
         let body = Start {
             workflow: serde_json::from_value(document["name"].clone()).unwrap(),
@@ -251,7 +265,7 @@ impl Rig {
             deployments,
             graphs,
             &runner,
-            &SystemClock,
+            clock,
             &space,
             PRINCIPAL,
             &body,
@@ -307,6 +321,35 @@ impl Rig {
             .cancel(WorkflowCancelOptions::default())
             .await
             .unwrap();
+    }
+
+    /// Returns the events of the history of the program of `run`, in their order, each of its pages read.
+    pub(crate) async fn history(&self, run: &RunId) -> Vec<HistoryEvent> {
+        let mut service = self.client.connection().workflow_service();
+        let mut events = Vec::new();
+        let mut next_page_token = Vec::new();
+        loop {
+            let request = GetWorkflowExecutionHistoryRequest {
+                namespace: NAMESPACE.to_owned(),
+                execution: Some(WorkflowExecution {
+                    workflow_id: ProgramId::of(&shop(), run).as_str().to_owned(),
+                    run_id: String::new(),
+                }),
+                next_page_token,
+                ..GetWorkflowExecutionHistoryRequest::default()
+            };
+            let reply = service.get_workflow_execution_history(Request::new(request));
+            let reply = reply.await.unwrap().into_inner();
+            events.extend(
+                reply
+                    .history
+                    .map_or_else(Vec::new, |history| history.events),
+            );
+            if reply.next_page_token.is_empty() {
+                return events;
+            }
+            next_page_token = reply.next_page_token;
+        }
     }
 
     /// Returns the record of `run` of `shop` as the store keeps it.
