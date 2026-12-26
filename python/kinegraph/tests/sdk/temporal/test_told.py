@@ -136,6 +136,7 @@ def test_tls_without_a_file_of_certificates_verifies_by_this_machine_s_own() -> 
         "-host:7233",
         "[::1]",
         "[::g]:7233",
+        "[fe80::1%eth0]:7233",
         "http://localhost:7233",
         "\udcff:7233",
     ],
@@ -145,7 +146,7 @@ def test_a_variable_that_its_row_does_not_take_refuses_the_start(address: str) -
 
     Scenario: Temporal's address is told as no host and port: with no port, a port of none, with
     a leading zero or past the last, a host that opens with a hyphen, an IPv6 address with no
-    port or that is none, an address with a scheme, or bytes that are not UTF-8.
+    port, that is none, or with a zone, an address with a scheme, or bytes that are not UTF-8.
 
     Expected behavior:
     - the start is refused as `invalid_variable`, naming the variable and what it takes.
@@ -298,6 +299,7 @@ def test_no_address_refuses_the_start_and_says_both_ways_of_giving_one() -> None
     ("named", "argument", "expected"),
     [
         (Named(address="localhost"), "address", HOST_AND_PORT),
+        (Named(address="[fe80::1%eth0]:7233"), "address", HOST_AND_PORT),
         (Named(temporal_namespace=""), "temporal_namespace", "a text of one character or more"),
         (
             Named(queues={"Shop": "q"}),
@@ -315,9 +317,9 @@ def test_what_the_code_names_that_its_row_does_not_take_refuses_the_start(
 ) -> None:
     """What the code names is refused as `invalid_argument` where its row does not take it.
 
-    Scenario: the code names no host and port, an empty Temporal namespace, a key of the queues
-    that is no namespace of kinds, a queue's name with a brace but in `{space}`, or empty, or a
-    space that is no space's name for a queue that holds `{space}`.
+    Scenario: the code names no host and port, or an IPv6 address with a zone, an empty Temporal
+    namespace, a key of the queues that is no namespace of kinds, a queue's name with a brace but
+    in `{space}`, or empty, or a space that is no space's name for a queue that holds `{space}`.
 
     Expected behavior:
     - the start is refused as `invalid_argument`, naming the argument and what it takes.

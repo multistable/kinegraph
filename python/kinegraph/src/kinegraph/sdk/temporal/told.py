@@ -338,14 +338,16 @@ def _key(given: _Source | None) -> str | None:
 def _host_and_port(text: str) -> bool:
     """Returns whether a text is a host and a port, as the settings read Temporal's address.
 
-    The host is a host's name, an IPv4 address or an IPv6 address in brackets, and the port is
-    from 1 to 65535, in digits with no leading zero.
+    The host is a host's name, an IPv4 address or an IPv6 address in brackets with no zone, and
+    the port is from 1 to 65535, in digits with no leading zero.
     """
     if text.startswith("["):
         inside, _, after = text[1:].partition("]")
         try:
-            ipaddress.IPv6Address(inside)
+            zone = ipaddress.IPv6Address(inside).scope_id
         except ValueError:
+            return False
+        if zone is not None:
             return False
         named, port = after.startswith(":"), after[1:]
     else:
