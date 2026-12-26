@@ -9,7 +9,7 @@ use log::Level;
 use runs::{BeatVerdict, JobKey, SettleReply, Settlement};
 use serde_json::json;
 
-use crate::driver::{asked, handed, hashed, settle_of, take};
+use crate::driver::{asked, handed, said_unreadable_attempt, settle_of, take};
 use crate::limits::{after, beat, made, timed};
 use crate::plants::{Method, Plant};
 use crate::said::{listen, said_with};
@@ -106,18 +106,7 @@ fn a_beat_whose_attempt_the_store_cannot_read_back_is_unreadable() {
         );
         job
     });
-    let key = machine::attempt_key(&job.key, job.attempt);
-    let said: Vec<String> = (said_with(&hashed(&job.key, job.attempt)).into_iter())
-        .filter(|(level, _)| *level == Level::Error)
-        .map(|(_, line)| line)
-        .collect();
-    assert_eq!(said.len(), 2, "{said:?}");
-    for line in &said {
-        assert!(line.contains("of the space shop"), "{line}");
-        let case = "the store cannot read back what it holds of the attempt";
-        assert!(line.ends_with(case), "{line}");
-    }
-    assert_eq!(said_with(&key.0), Vec::new());
+    said_unreadable_attempt(&job.key, job.attempt);
 }
 
 /// While the limits that came are not read, a `beat`, a `settle` and a `take` are answered unavailable, as the port's own answer would be `stop`; the task reads the limits again at most a minute later, and then the attempt has failed.
