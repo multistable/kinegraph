@@ -171,7 +171,7 @@ pub fn issued(command: &Command, space: &Space, run: &RunId, queues: &Queues) ->
     }
 }
 
-/// Returns the trace of a job that the program writes of its draw of three random numbers, `draw`, as [`trace_of`] writes it: the trace's id of the first two, the first its high half, and the parent's id of the third. A low half or a parent's id of zero is written as 1, so that neither id is zero, and the same draw always gives the same text, which a history keeps in the job's argument.
+/// Returns the trace of a job that the program writes of its draw of three random numbers, `draw`, as [`trace_of`] writes it: the trace's id of the first two, the first its high half, and the parent's id of the third. A low half or a parent's id of zero is written as 1, so that neither id is zero, and the same draw always gives the same text, which a history keeps in the job's argument. It is public so that a test holds the program's text of one draw.
 #[must_use]
 pub fn trace_of_draw(draw: [u64; 3]) -> String {
     let [high, low, parent] = draw;
