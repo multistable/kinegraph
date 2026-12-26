@@ -176,7 +176,7 @@ fn serve(
     match settings.runner() {
         Runner::Local => {}
         Runner::Temporal(_) => {
-            let change = "Set `runner.kind` to `local`, or leave it unsaid: this build serves runs with the local runner alone.";
+            let change = "Set `runner.kind` to `local`, or leave it unsaid, and remove each setting under `runner.temporal`: this build serves runs with the local runner alone.";
             let runner = SettingRefusal::new("runner.kind", settings.runner_layer(), change.into());
             let not_read = NotRead::Refused(vec![runner]);
             return printed(refused(not_read.into()), &mut stdout, stderr);

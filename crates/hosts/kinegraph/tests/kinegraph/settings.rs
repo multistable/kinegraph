@@ -100,7 +100,7 @@ fn serve_refuses_the_temporal_runner_in_this_build() {
             &json!({"count": 1, "settings": [{
                 "setting": "runner.kind",
                 "layer": "variable",
-                "change": "Set `runner.kind` to `local`, or leave it unsaid: this build serves runs with the local runner alone.",
+                "change": "Set `runner.kind` to `local`, or leave it unsaid, and remove each setting under `runner.temporal`: this build serves runs with the local runner alone.",
             }]})
         )
     );
