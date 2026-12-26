@@ -143,7 +143,7 @@ A server that is started with no file, no variable and no option is in `developm
 
 ## 6. Laws
 
-Each law names what holds it.
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
 
 | # | Law | Held by |
 |---|---|---|

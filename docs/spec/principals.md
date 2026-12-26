@@ -127,7 +127,7 @@ The [settings](settings.md) page says how an identity provider and a listed cred
 
 ## 7. Laws
 
-Where a law has a holder in this build, its cell names it after "so far", and the change that builds another names it in this table.
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
 
 | | Law | Held by |
 |---|---|---|

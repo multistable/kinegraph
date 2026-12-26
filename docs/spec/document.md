@@ -50,7 +50,7 @@ A workflow is stated by one file, its *document*. The file is JSON in UTF-8, and
 
 **The schema of the file.** `contracts/schemas/document.v1.json` states, as JSON Schema, the fields of §1 to §3 and the form of each, and the forms of §4 that a field may hold: a literal, an expression and a guard. Under `with` it takes an expression and a guard at any position, since the kind says where one may stand: an expression by its manifest's `x-takes` ([manifest](manifest.md) §2), a guard by its row of the [kinds](kinds.md) page (§2). The check refuses one where none may (§7). `manifest.v1.json` and `lock.v1.json` beside it do the same for a manifest and a lock file ([manifest](manifest.md) §1, §5). Each is written from the engine's own types (types §3), as the check `schemas` holds, so an editor or another language may read it. What a schema cannot state, such as two nodes that share an id, the check refuses (§7).
 
-**The canonical form.** RFC 8785 gives every JSON value one written form: its keys in one order, each number and each text written in one way, and no space between. A document's canonical form is the document written so, and its *digest* is the SHA-256 of that form. Two files with one canonical form are one document. The form changes how a document is written and nothing of what it says. A field that is left out is not filled in, so a document that writes a default and one that leaves it out are two documents that mean the same. A schema stays in the draft that it was written to. A list keeps its order. The order of `nodes` is part of what a document means, because the commands of one step come in it (foundations §2.4).
+**The canonical form.** RFC 8785 gives every JSON value one written form: its keys in one order, each number and each text written in one way, and no space between. A value's *digest* is the SHA-256 of its canonical form. A document's canonical form is the document written so, and its digest is that form's. Two files with one canonical form are one document. The form changes how a document is written and nothing of what it says. A field that is left out is not filled in, so a document that writes a default and one that leaves it out are two documents that mean the same. A schema stays in the draft that it was written to. A list keeps its order. The order of `nodes` is part of what a document means, because the commands of one step come in it (foundations §2.4).
 
 ## 2. Nodes
 
@@ -229,7 +229,7 @@ These add to the words of the foundations and of the types page.
 
 | Word | Meaning |
 |---|---|
-| **digest** | the SHA-256 of a document's canonical form |
+| **digest** | the SHA-256 of a value's canonical form; a document's is of the document as written |
 | **configuration** | what a node gives its kind, under `with` |
 | **namespace** | the part of a kind's name before its first dot, which says whose kind it is |
 | **event**, of a trigger | what is delivered to the trigger, and starts a run |
