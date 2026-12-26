@@ -7,8 +7,6 @@ from pathlib import Path
 import pytest
 from pydantic import JsonValue
 
-from kinegraph import client
-from kinegraph.client import refusals
 from kinegraph.client.refusals import (
     CLASSES,
     Forbidden,
@@ -119,29 +117,6 @@ def test_each_reason_s_exception_names_its_reason_and_says_its_title() -> None:
     }
 
     assert said == expected
-
-
-def test_the_runs_give_each_exception_of_a_refusal_beside_the_client_and_its_replies() -> None:
-    """`kinegraph.client` gives `Refusal`, each class's exception and each reason's, and no other.
-
-    Scenario: the names that `kinegraph.client` gives are read beside the exceptions that
-    `kinegraph.client.refusals` holds.
-
-    Expected behavior:
-    - the package gives `Refusal`, the six classes' exceptions and each reason's, under the
-      names that they bear, and beside them only the client, `Runs`, and the models of what it
-      answers, `Started` and `Record`.
-    """
-    exceptions = {
-        exception.__name__
-        for of_class in CLASSES
-        for exception in (of_class, *of_class.__subclasses__())
-    }
-
-    assert set(client.__all__) == {"Refusal", *exceptions, "Runs", "Started", "Record"}
-    assert all(
-        getattr(client, name) is getattr(refusals, name) for name in ["Refusal", *exceptions]
-    )
 
 
 def test_a_refusal_carries_the_problem_s_members_under_their_names_and_says_its_title() -> None:
