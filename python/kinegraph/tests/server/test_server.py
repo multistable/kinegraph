@@ -241,6 +241,26 @@ def test_a_server_that_no_one_listens_for_is_no_reply() -> None:
     assert str(refused.details["why"]).startswith("the connection failed: ")
 
 
+@pytest.mark.parametrize(
+    "host", [pytest.param("a..b", id="empty-label"), pytest.param("a" * 64 + ".b", id="long-label")]
+)
+def test_a_host_that_its_codec_cannot_write_is_no_reply(host: str) -> None:
+    """A host's name that the IDNA codec cannot write is no reply, and asks no network.
+
+    Scenario: a beat is asked of a host whose name holds an empty label, and of one whose label is
+    64 characters long, one past the most that a label of the system's names holds.
+
+    Expected behavior:
+    - the call is refused as `server_unreachable`, saying that the connection failed, as the
+      codec refused the name before any lookup.
+    """
+    refused = beat(Server.told(f"http://{host}:5463", "shop", {}))
+
+    assert isinstance(refused, Met)
+    assert (refused.code, refused.reason) == (Class.transient, "server_unreachable")
+    assert str(refused.details["why"]).startswith("the connection failed: encoding with 'idna'")
+
+
 def test_a_reply_is_waited_for_beyond_the_hold_and_no_longer(
     desk: Desk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
