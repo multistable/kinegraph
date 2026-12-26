@@ -117,15 +117,9 @@ pub fn written_out(
     })
 }
 
-/// Returns the object that `text` writes as JSON, or none where it writes no object.
+/// Returns the object that `text` writes as JSON, read as deep as anything read nests (bounds §1), or none where it writes no object.
 fn object(text: &str) -> Option<Map<String, Value>> {
-    match serde_json::from_str(text) {
-        Ok(Value::Object(object)) => Some(object),
-        Ok(
-            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_),
-        )
-        | Err(_) => None,
-    }
+    nesting::read_json(text.as_bytes()).ok()
 }
 
 /// Returns the refusal of the option of `member`, whose value gives no object.

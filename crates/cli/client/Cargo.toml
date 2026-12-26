@@ -17,7 +17,8 @@ workspace = true
 # the form of a space's name, which a next action names. `output` states the program's
 # reasons and the API's, the contexts, a server's problem and the reading of a reply;
 # `cli-runtime` the place of a line and the cut of a text that the caller gave.
-# `serde_json` reads a reply and an option's object as JSON, `sha2` gives the hash of
+# `nesting` reads an option's object as deep as anything read nests, and `serde_json`
+# reads a reply and holds what is read as JSON; `sha2` gives the hash of
 # the file that `--out` writes and `graphs` its digits, and `tokio` runs a leaf's work and
 # bounds its time.
 [dependencies]
@@ -25,6 +26,7 @@ access.workspace = true
 cli-runtime.workspace = true
 exchange.workspace = true
 graphs.workspace = true
+nesting.workspace = true
 output.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

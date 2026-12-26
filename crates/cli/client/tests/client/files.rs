@@ -26,6 +26,15 @@ fn read(value: &str, folder: &Path, input: &[u8]) -> Result<Map<String, Value>, 
     Object::of("event", value)?.read("event", &mut files)
 }
 
+/// Returns the text of an object that nests `levels` deep, each level an object under `a`.
+fn nested(levels: usize) -> String {
+    format!(
+        "{}{{}}{}",
+        r#"{"a":"#.repeat(levels - 1),
+        "}".repeat(levels - 1)
+    )
+}
+
 /// Returns `invalid_argument` of `--event`.
 fn invalid() -> ProgramRefusal {
     ProgramRefusal::InvalidArgument(InvalidArgument {
@@ -37,11 +46,12 @@ fn invalid() -> ProgramRefusal {
 
 /// An option's object is its JSON text, the file that `@` names, from the folder that the program was started in, or standard input for `@-`.
 ///
-/// Scenario: `--event` is given an object's text, `@event.json` of a file in the folder, and `@-` with the object on standard input; then a text that is a list, and a file and standard input that hold a list.
+/// Scenario: `--event` is given an object's text, `@event.json` of a file in the folder, and `@-` with the object on standard input; then a text that is a list, and a file and standard input that hold a list; then an object that nests 256 deep, as deep as anything read nests (bounds §1), and one that nests 257.
 ///
 /// Expected behavior:
 /// - the first three read the object;
-/// - the last three are `invalid_argument` of `--event`, saying the three forms.
+/// - the next three are `invalid_argument` of `--event`, saying the three forms;
+/// - the object 256 deep is read, and the one 257 deep is `invalid_argument` of `--event`.
 #[test]
 fn an_object_is_its_text_its_file_or_standard_input() {
     let folder = folder("an_object_is_its_text_its_file_or_standard_input");
@@ -56,7 +66,11 @@ fn an_object_is_its_text_its_file_or_standard_input() {
         read("[1]", &folder, b""),
         read("@list.json", &folder, b""),
         read("@-", &folder, b"[1]"),
+        read(&nested(256), &folder, b""),
+        read(&nested(257), &folder, b""),
     ];
+    let deepest: Map<String, Value> =
+        serde_json::from_value(nesting::read_json(nested(256).as_bytes()).unwrap()).unwrap();
 
     assert_eq!(
         read,
@@ -66,6 +80,8 @@ fn an_object_is_its_text_its_file_or_standard_input() {
             Ok(object),
             Err(invalid()),
             Err(invalid()),
+            Err(invalid()),
+            Ok(deepest),
             Err(invalid()),
         ]
     );

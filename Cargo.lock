@@ -694,6 +694,7 @@ dependencies = [
  "kinegraph-cli-runtime",
  "kinegraph-exchange",
  "kinegraph-graphs",
+ "kinegraph-nesting",
  "kinegraph-output",
  "kinegraph-runs",
  "rustls",
