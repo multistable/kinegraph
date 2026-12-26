@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a start or a write then keeps nothing: each call, where SQLite interrupts it; a start and a write, where another connection holds the write lock past the busy time, or where SQLite refuses one of its statements after others. A start and a write answer so too where the adapter refuses them itself: a number past 2⁶³ − 1, which SQLite's whole numbers do not reach, and a start whose run's id is kept already in its space.
+//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a start or a write then keeps nothing: each call, a start's reading back and the list of the starts that wait among them, where SQLite interrupts it; a start and a write, where another connection holds the write lock past the busy time, or where SQLite refuses one of its statements after others. A start and a write answer so too where the adapter refuses them itself: a number past 2⁶³ − 1, which SQLite's whole numbers do not reach, and a start whose run's id is kept already in its space.
 
 use std::num::NonZeroU64;
 
 use at_once::at_once;
 use kept_runs::{Keep, KeptParts, KeptRuns, NotKept, NotRead};
+use kept_starts::KeptStarts;
 use kinegraph_runs_sqlite::Tables;
 use runs::RunId;
 
@@ -27,10 +28,10 @@ fn as_started() -> KeptParts {
 
 /// Each call that SQLite interrupts answers that it is unavailable.
 ///
-/// Scenario: on a database in which the run `a` was started with the key `order-42`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first instruction; it is asked the run that the key names, the record of `a`, to keep a start of `b`, and to write `a`.
+/// Scenario: on a database in which the run `a` was started with the key `order-42`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first instruction; it is asked the run that the key names, the record of `a`, to keep a start of `b`, to write `a`, what the start of `a` was kept with, and the starts that wait.
 ///
 /// Expected behavior:
-/// - each of the two reads answers that it is unavailable, and the start and the write so too.
+/// - each of the four reads answers that it is unavailable, and the start and the write so too.
 #[test]
 fn each_call_that_sqlite_interrupts_is_unavailable() {
     let path = database("interrupted");
@@ -47,12 +48,16 @@ fn each_call_that_sqlite_interrupts_is_unavailable() {
             at_once(tables.parts(&shop(), &a(), None)),
             at_once(tables.start(&shop(), &start("b", None))),
             at_once(tables.write(&shop(), &a(), &write(2, vec![]))),
+            at_once(tables.written(&shop(), &a())),
+            at_once(tables.waiting()),
         ),
         (
             Some(Err(NotRead::Unavailable)),
             Some(Err(NotRead::Unavailable)),
             Some(Err(NotKept::Unavailable)),
             Some(Err(NotKept::Unavailable)),
+            Some(Err(NotRead::Unavailable)),
+            Some(Err(NotRead::Unavailable)),
         )
     );
 }
