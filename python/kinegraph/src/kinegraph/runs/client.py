@@ -12,8 +12,8 @@ Laws:
   `wait`, after no reply or a problem of the class `transient`; a `start` so only where it
   carries a key, since a start sent again with its key gets the same run (starts §3), and one
   with none would make another; and any call once after a problem of the class
-  `unauthenticated`, with the credential read again, as the credential is judged before anything
-  of the call is done (API §3);
+  `unauthenticated`, with the credential read again: a request that the check of its credential
+  refuses was not done, and one made after it is judged as though it had not been made (API §8);
 - a call is asked again only while a try asked after its wait would start before `ASKING_SECONDS`
   have passed since its first, waiting as `kinegraph.server.waited` says, and then the refusal
   that it last met is raised; in a `wait`, they count for each read from that read's first try;
