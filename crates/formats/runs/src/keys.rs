@@ -7,7 +7,7 @@
 //!
 //! A run's id, a tag and a job's key are in what a worker is handed, so the schema of the worker's calls states each, with its doc as its description: each is a string, and no part of it is read. A timer's key is in a record's `open`, and a start's key in the run's own fields, and the record's schema states each so too.
 
-use graphs::Digest;
+use graphs::digits_of;
 use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -88,7 +88,7 @@ impl<'de> Deserialize<'de> for StartKey {
     }
 }
 
-/// Returns `text`, a key of the machine's or a tag, as it is written where it is not to be read: its SHA-256, in lower-case hexadecimal, 64 digits. A key or a tag may hold an id that came from outside the run, so a line of a log does not write either as it is (security §4), and the Temporal runner gives a key to Temporal as an id so (Temporal runner §4).
+/// Returns `text`, a key of the machine's or a tag, as it is written where it is not to be read: its SHA-256, in lower-case hexadecimal, 64 digits, as [`graphs::digits_of`] writes the hash's bytes. A key or a tag may hold an id that came from outside the run, so a line of a log does not write either as it is (security §4), and the Temporal runner gives a key to Temporal as an id so (Temporal runner §4).
 ///
 /// # Examples
 ///
@@ -98,6 +98,5 @@ impl<'de> Deserialize<'de> for StartKey {
 /// ```
 #[must_use]
 pub fn hashed(text: &str) -> String {
-    let digest = Digest::from_sha256(Sha256::digest(text.as_bytes()).into());
-    digest.digits().to_owned()
+    digits_of(Sha256::digest(text.as_bytes()).into())
 }

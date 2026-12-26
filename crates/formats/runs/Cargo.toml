@@ -18,7 +18,7 @@ workspace = true
 # `read`'s reply nests once it is written from a record's kept parts, and reads each part's text
 # within its bound; serde_json holds each part's text as one value and writes it out as it was
 # kept (`raw_value`). sha2 gives the SHA-256 by which a key or a tag is written where it is not
-# to be read, in the digits of graphs' digest.
+# to be read, in the digits that graphs' `digits_of` writes.
 [dependencies]
 access.workspace = true
 found.workspace = true
