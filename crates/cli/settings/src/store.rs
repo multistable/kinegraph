@@ -3,10 +3,10 @@
 //!
 //! The third kind that the page names, `postgres`, is not kept yet: `store.kind` refuses it as a value that it does not take, and the file refuses each of its settings as a key that names no setting.
 
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::layer::Read;
+use crate::readable::{Probed, probed};
 use crate::table::{MODE, STORE_DATA, STORE_KIND};
 use crate::takes::Takes;
 use crate::{Layer, Mode, SettingRefusal};
@@ -114,58 +114,36 @@ pub(crate) fn store(
 }
 
 /// Returns whether a value from `layer` is given: said by a file, a variable or an option, and not by a default alone.
-const fn is_given(layer: Layer) -> bool {
+pub(crate) const fn is_given(layer: Layer) -> bool {
     match layer {
         Layer::File | Layer::Variable | Layer::Option => true,
         Layer::Default | Layer::Mode => false,
     }
 }
 
-/// Returns the file that `path`, given by `layer`, names, read from the folder that `folder` gives where it is relative, where it names a file that the server can read or that is missing; or none, with its refusal put in `refusals`. What the path is is asked before anything is opened, so that nothing is opened that is not a regular file. Neither refusal repeats the path: the setting and its layer say where it is.
+/// Returns the file that `path`, given by `layer`, names, read from the folder that `folder` gives where it is relative, where it names a file that the server can read or that is missing, which whatever makes the store makes; or none, with its refusal put in `refusals`. Neither refusal repeats the path: the setting and its layer say where it is.
 fn readable(
     path: &Path,
     layer: Layer,
     folder: &dyn Fn() -> Option<PathBuf>,
     refusals: &mut Vec<SettingRefusal>,
 ) -> Option<PathBuf> {
-    let file = if !names_a_file(path) {
-        Err("it names a folder, not a file".to_owned())
-    } else if path.is_absolute() {
-        Ok(path.to_owned())
-    } else if let Some(folder) = folder() {
-        Ok(folder.join(path))
-    } else {
-        let change = "Give `store.data` an absolute path, or start the server in a folder that is there: a relative path is read from the folder that the program was started in, which is gone.";
-        refusals.push(SettingRefusal::new(
-            STORE_DATA.name,
-            layer,
-            change.to_owned(),
-        ));
-        return None;
-    };
-    let why = match file {
-        Ok(file) => match std::fs::metadata(&file) {
-            Err(error) if error.kind() == ErrorKind::NotFound => return Some(file),
-            Err(error) => format!("it is not read: {error}"),
-            Ok(metadata) if metadata.is_dir() => "it is a folder".to_owned(),
-            Ok(metadata) if !metadata.is_file() => "it is not a file".to_owned(),
-            Ok(_) => match std::fs::File::open(&file) {
-                Ok(_) => return Some(file),
-                Err(error) => format!("it is not read: {error}"),
-            },
-        },
-        Err(why) => why,
+    let why = match probed(path, folder) {
+        Probed::Readable(file) | Probed::Missing(file) => return Some(file),
+        Probed::NoFolder => {
+            let change = "Give `store.data` an absolute path, or start the server in a folder that is there: a relative path is read from the folder that the program was started in, which is gone.";
+            refusals.push(SettingRefusal::new(
+                STORE_DATA.name,
+                layer,
+                change.to_owned(),
+            ));
+            return None;
+        }
+        Probed::Unreadable(why) => why,
     };
     let change = format!(
         "Name in `store.data` a file that this server can read, or one that is not there yet, which is made with the store: {why}."
     );
     refusals.push(SettingRefusal::new(STORE_DATA.name, layer, change));
     None
-}
-
-/// Returns whether `path`'s text names a file: whether its last part, after its last separator, is a name, and not empty, `.` or `..`, each of which names a folder.
-fn names_a_file(path: &Path) -> bool {
-    let text = path.as_os_str().as_encoded_bytes();
-    let last = (text.rsplit(|byte| std::path::is_separator(char::from(*byte)))).next();
-    !matches!(last, None | Some(b"" | b"." | b".."))
 }

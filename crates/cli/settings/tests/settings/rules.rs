@@ -77,13 +77,14 @@ fn a_server_in_production_with_no_credential_does_not_start() {
 
 /// A start that finds several faults says every one of them, and not the first alone: those of the file's keys, then each setting's in the order of settings §2, then those of the rules.
 ///
-/// Scenario: a start is given a file with a key that no setting names and a credential with a role that is none of the four, `KINEGRAPH_ADDRESS` with a path, and `--listen` with no port; then a start in production, by its option, with no credential, `--listen` on `0.0.0.0` and a `sqlite` store by its variables; then one with `--mode develop`, which is no mode, and `--listen` on `0.0.0.0`; then one in production, by its option, with the same store and a file whose one credential is refused; then one in production, by its option, with no credential and the store in memory; then a file with a key that no setting names and a store in memory beside a `store.data`.
+/// Scenario: a start is given a file with a key that no setting names and a credential with a role that is none of the four, `KINEGRAPH_ADDRESS` with a path, and `--listen` with no port; then a start in production, by its option, with no credential, `--listen` on `0.0.0.0` and a `sqlite` store by its variables; then one with `--mode develop`, which is no mode, and `--listen` on `0.0.0.0`; then one in production, by its option, with the same store and a file whose one credential is refused; then one in production, by its option, with no credential and the store in memory; then a file with a key that no setting names and a store in memory beside a `store.data`; then the same file with `runner.temporal.namespace`, the runner being local.
 ///
 /// Expected behavior:
 /// - the first is refused four times: the key, `listen` from the option, `address` from the variable, and the credential;
 /// - the second is refused once, as `mode`: in production `0.0.0.0` is no fault;
 /// - the third is refused once, as `mode`, and the fourth once, as `access.credentials` from the file: a rule that rests on a setting that was refused is not judged;
-/// - the fifth is refused twice, as `mode` for its credentials and then as `store.kind` from the variable, and the last twice, the key and then `store.data` from the file: the store is judged beside the refusals found before it.
+/// - the fifth is refused twice, as `mode` for its credentials and then as `store.kind` from the variable, and the sixth twice, the key and then `store.data` from the file: the store is judged beside the refusals found before it;
+/// - the last three times, the key, `store.data` and then `runner.temporal.namespace`, each from the file: the runner is judged beside the store, after it.
 #[test]
 fn settings_with_several_faults_are_refused_with_every_one() {
     let boss = CREDENTIAL.replace("operator", "boss");
@@ -114,6 +115,13 @@ fn settings_with_several_faults_are_refused_with_every_one() {
         &[],
         &[],
     );
+    let ran = settings(
+        Some(
+            "moed = 1\n[store]\nkind = \"memory\"\ndata = \"one.db\"\n[runner.temporal]\nnamespace = \"w\"",
+        ),
+        &[],
+        &[],
+    );
 
     assert_eq!(
         named(several),
@@ -140,5 +148,14 @@ fn settings_with_several_faults_are_refused_with_every_one() {
         named(filed),
         [("moed", Layer::File), ("store.data", Layer::File)]
             .map(|(setting, layer)| (setting.to_owned(), layer))
+    );
+    assert_eq!(
+        named(ran),
+        [
+            ("moed", Layer::File),
+            ("store.data", Layer::File),
+            ("runner.temporal.namespace", Layer::File),
+        ]
+        .map(|(setting, layer)| (setting.to_owned(), layer))
     );
 }
