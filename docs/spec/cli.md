@@ -270,7 +270,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `runs start <workflow>` | `start` | w |
 | `runs find` | `find` | r |
 | `runs read <run>` | `read` | r |
-| `runs wait <run>` | `read`, held and asked again until the run has ended. One answer; where the leaf's time is up first, it is refused as `leaf_timed_out` (§7) | r |
+| `runs wait <run>` | `read`, held and asked again until the run has ended. One answer: the run's whole record, as `runs read` gives it where it is given no `--after`. It takes `--out`. Where the leaf's time is up first, it is refused as `leaf_timed_out` (§7) | r |
 | `runs follow <run>` | `follow` | r, stays |
 | `runs message <run>` | `message` | w |
 | `runs answer <run>` | `answer` | w |
@@ -290,7 +290,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `access whoami` | `whoami` | r |
 | `access acts` | `acts` | r |
 
-**A record past the bound, or one that would nest deeper than anything read** (§10), is given by `runs read` as its `number`; of its `run`, its id, its workflow, its revision, its status and the instants at which it started and ended, none of which holds content of the run's; and `counts`, how many items each of its lists holds. The whole record is had with `--out`: no next action asks for it, since only the caller can name the file (§10).
+**A record past the bound, or one that would nest deeper than anything read** (§10), is given by `runs read` and by `runs wait` as its `number`; of its `run`, its id, its workflow, its revision, its status and the instants at which it started and ended, none of which holds content of the run's; and `counts`, how many items each of its lists holds. The whole record is had with `--out`: no next action asks for it, since only the caller can name the file (§10).
 
 *Whoever runs a server, on its machine.*
 
