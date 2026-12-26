@@ -4,8 +4,9 @@
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::net::TcpListener;
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use futures_util::future::join;
@@ -54,13 +55,15 @@ const PRINCIPAL: &str = "ci-bot";
 /// A development server of Temporal's, started for one test and stopped once it is dropped.
 pub(crate) struct DevServer {
     /// Its process.
-    child: Child,
+    child: Mutex<Child>,
     /// The port of its front end.
     port: u16,
+    /// The file that names its process while it runs.
+    noted: PathBuf,
 }
 
 impl DevServer {
-    /// Starts a server in memory, on a free port of `127.0.0.1`, with no web interface, with time skipped where an execution asks for it, and with no setting of `TEMPORAL_*` read from the environment. It writes its process's id to the tests' own folder of `target`, as `temporal-<id>`, so that a person can see that none outlives its test.
+    /// Starts a server in memory, on a free port of `127.0.0.1`, with no web interface, with time skipped where an execution asks for it, and with no setting of `TEMPORAL_*` read from the environment. It writes its process's id to the tests' own folder of `target`, as `temporal-<id>`, which is removed once the server has been stopped: a file left behind names a server that its test did not stop.
     pub(crate) fn start() -> Self {
         let port = TcpListener::bind("127.0.0.1:0")
             .unwrap()
@@ -85,16 +88,29 @@ impl DevServer {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         let child = command.spawn().unwrap();
-        let noted = format!("{}/temporal-{}", env!("CARGO_TARGET_TMPDIR"), child.id());
-        std::fs::write(noted, port.to_string()).unwrap();
-        Self { child, port }
+        let noted = PathBuf::from(format!(
+            "{}/temporal-{}",
+            env!("CARGO_TARGET_TMPDIR"),
+            child.id()
+        ));
+        std::fs::write(&noted, port.to_string()).unwrap();
+        Self {
+            child: Mutex::new(child),
+            port,
+            noted,
+        }
     }
 
-    /// Returns a client of the server's namespace `default`, once the server answers one, which it does within [`READY`].
+    /// Returns a client of the server's namespace `default`, once the server answers one, which it does within [`READY`]; fails at once where the server's process has ended, as where another took its port between its choice and its start.
     pub(crate) async fn client(&self) -> Client {
         let target = Url::parse(&format!("http://127.0.0.1:{}", self.port)).unwrap();
         let connecting = async {
             loop {
+                let ended = self.child().try_wait().unwrap();
+                assert!(
+                    ended.is_none(),
+                    "the development server ended before it answered: {ended:?}"
+                );
                 let options = ConnectionOptions::new(target.clone())
                     .identity("kinegraph-runner-temporal-tests".to_owned())
                     .build();
@@ -109,10 +125,21 @@ impl DevServer {
     }
 }
 
+impl DevServer {
+    /// Returns the server's process.
+    fn child(&self) -> std::sync::MutexGuard<'_, Child> {
+        self.child.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 impl Drop for DevServer {
+    /// Stops the server, waits for its process to end, and then removes the file that names it.
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        let mut child = self.child();
+        let _ = child.kill();
+        if child.wait().is_ok() {
+            let _ = std::fs::remove_file(&self.noted);
+        }
     }
 }
 
