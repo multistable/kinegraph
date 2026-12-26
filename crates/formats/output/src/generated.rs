@@ -118,7 +118,7 @@ pub(crate) fn replies() -> Vec<Reply> {
         ),
         reply(
             "contracts/schemas/leaf.v1.json",
-            read_past(&schema::<LeafParts>(), TOLD_APART),
+            read_past(&schema::<LeafParts>(), LEAF_TOLD_APART),
             &[],
         ),
         reply(
@@ -171,7 +171,7 @@ pub(crate) fn replies() -> Vec<Reply> {
 }
 
 /// The definitions of the leaf's file whose refusals tell their cases apart, which stay as they are: what `describe` gives, told apart by which of `program`, `leaf` and `senses` it holds; a sense, by the one member that it holds; and a reason of the program's own, which holds no `status`, as a reason of the API's does (command line §7).
-const TOLD_APART: &[&str] = &["Described", "Sense", "ProgramReasonItem"];
+const LEAF_TOLD_APART: &[&str] = &["Described", "Sense", "ProgramReasonItem"];
 
 /// The definition of the results' file whose refusals tell its cases apart, which stays as it is: the listing, told apart by its one key, `groups` or `leaves`, whose later case is an object of one member of another name (command line §7).
 const RESULTS_TOLD_APART: &[&str] = &["Listing"];
