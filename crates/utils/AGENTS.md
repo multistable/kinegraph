@@ -36,7 +36,7 @@ Owns, each in RFC 6901's sense:
 Owns, in JSON's sense:
 
 - **found**: the kind of value at a position: one of JSON's six, or `missing` where no value stands. Its words are the names that JSON Schema gives the six types.
-- **unread**, of a JSON text: why `read_json` reads no value of it: too deep, where it nests past `DEEPEST`, or not read, where it is no JSON, holds more than one value, or holds no value of what was asked for. Not a schema's unread, nor a JSONata text's.
+- **unread**, of a JSON text: why `read_json` reads no value of it: too deep, where it nests past `DEEPEST`, or not read, where it is no JSON, holds more than one value, or holds no value of what was asked for. Not another hub's unread.
 
 Owns, in JSON Schema's sense:
 

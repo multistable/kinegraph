@@ -8,6 +8,16 @@ use std::process::Command;
 /// Prints the file `$1` on the stream `$3`, and exits with `$2`.
 const SAYS: &str = "cat \"$1\" >&\"$3\"\nexit \"$2\"\n";
 
+/// Returns the root of this checkout, the repository whose tool the tests build.
+pub(crate) fn repository() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Returns what the file at `path`, from the root of this checkout, holds.
+pub(crate) fn read(path: &str) -> String {
+    fs::read_to_string(repository().join(path)).unwrap()
+}
+
 /// A repository, by its root.
 pub(crate) struct Tree(PathBuf);
 
@@ -43,7 +53,7 @@ impl Tree {
         // What a test staged would be kept, though this repository holds it no more.
         tree.run("git read-tree --empty");
         tree.run("git clean --quiet --force -d");
-        let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let here = repository();
         let listed = Command::new("git")
             .args(["ls-files", "--cached", "--others", "--exclude-standard"])
             .current_dir(&here)
@@ -79,6 +89,12 @@ impl Tree {
     /// Returns what a file holds.
     pub(crate) fn read(&self, name: &str) -> String {
         fs::read_to_string(self.0.join(name)).unwrap()
+    }
+
+    /// Puts this checkout's pinned `tool` in the root, where `run` finds it before any other.
+    pub(crate) fn pinned(&self, tool: &str) {
+        let tools = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/tools/bin");
+        self.run(&format!("ln -s {tools}/{tool} {tool}"));
     }
 
     /// Runs the tool here with the words of `line`.
