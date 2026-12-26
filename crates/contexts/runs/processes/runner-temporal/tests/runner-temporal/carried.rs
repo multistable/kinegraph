@@ -284,3 +284,31 @@ fn a_graph_that_is_not_given_is_said_once() {
         assert_eq!(rig.observed(&run).await, expected(&case));
     });
 }
+
+/// Temporal's request that a run's program be cancelled stays in the program's history, and the program goes on to its run's end.
+///
+/// Scenario: the case `two_waits` is started and carried until its first step's write is made, while its two timers wait; its program is then asked to cancel through Temporal's client, and is carried on with time skipped.
+///
+/// Expected behavior:
+/// - the program ends by its end;
+/// - the run's record gives what the runners' suite expects of the case.
+///
+/// It breaks where the program's timers and activities take the library's own cancellation, which the request reaches: each timer then ends cancelled, the program's task fails at each try, and the test does not end within its time.
+#[test]
+fn a_request_that_the_program_be_cancelled_changes_nothing_of_the_run() {
+    carried(LIMIT, |rig| async move {
+        let case = case("two_waits").unwrap();
+        rig.deploy(&case);
+        let graphs = graphs();
+        let body = async {
+            let run = rig.start(&case, &graphs).await;
+            rig.store.made(2).await;
+            rig.cancel(&run).await;
+            rig.skip_time(&run).await;
+            rig.ended(&run).await;
+            run
+        };
+        let run = rig.serving(&graphs, Box::pin(body)).await;
+        assert_eq!(rig.observed(&run).await, expected(&case));
+    });
+}

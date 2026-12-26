@@ -19,8 +19,8 @@ use kinegraph_starting::{CheckedGraphs, start};
 use runs_clock::SystemClock;
 use temporalio_client::tonic::Request;
 use temporalio_client::{
-    Client, ClientOptions, Connection, ConnectionOptions, Url, WorkflowDescribeOptions,
-    WorkflowGetResultOptions,
+    Client, ClientOptions, Connection, ConnectionOptions, Url, WorkflowCancelOptions,
+    WorkflowDescribeOptions, WorkflowGetResultOptions,
 };
 use temporalio_common::UntypedWorkflow;
 use temporalio_common::protos::temporal::api::common::v1::{TimeSkippingConfig, WorkflowExecution};
@@ -295,6 +295,16 @@ impl Rig {
         let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
         handle
             .get_result(WorkflowGetResultOptions::default())
+            .await
+            .unwrap();
+    }
+
+    /// Asks Temporal, through the rig's client, that the program of `run` be cancelled.
+    pub(crate) async fn cancel(&self, run: &RunId) {
+        let id = ProgramId::of(&shop(), run).as_str().to_owned();
+        let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
+        handle
+            .cancel(WorkflowCancelOptions::default())
             .await
             .unwrap();
     }

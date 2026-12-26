@@ -17,7 +17,10 @@ use temporalio_common::RetryPolicy;
 use temporalio_common::UntypedActivity;
 use temporalio_common::data_converters::RawValue;
 use temporalio_macros::{workflow, workflow_methods};
-use temporalio_sdk::{ActivityOptions, TimerResult, WorkflowContext, WorkflowResult};
+use temporalio_sdk::{
+    ActivityOptions, TimerOptions, TimerResult, WorkflowCancellationToken, WorkflowContext,
+    WorkflowResult,
+};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::begun::Begun;
@@ -260,7 +263,7 @@ impl Carried {
                 Issued::Timer { key, at } => {
                     let ctx = self.ctx.clone();
                     self.open.push(Box::pin(async move {
-                        match ctx.timer(until(at, now)).await {
+                        match ctx.timer(timer(until(at, now))).await {
                             TimerResult::Fired => {
                                 Arrived::Occurrence(Box::new(Occurrence::TimerFired { key }))
                             }
@@ -308,6 +311,7 @@ impl Carried {
         let attempt: Attempt = attempt.clone();
         let argument = activity.argument(&trace(&self.ctx)).as_ref().map(raw_of);
         let options = ActivityOptions::with_start_to_close_timeout(activity.start_to_close())
+            .cancellation_token(WorkflowCancellationToken::new())
             .activity_id(activity.id().as_str().to_owned())
             .task_queue(activity.queue().to_owned())
             .schedule_to_start_timeout(activity.schedule_to_start())
@@ -324,7 +328,7 @@ impl Carried {
         let type_name = activity.type_name();
         self.open.push(Box::pin(async move {
             if not_before > now {
-                ctx.timer(until(not_before, now)).await;
+                ctx.timer(timer(until(not_before, now))).await;
             }
             let Some(argument) = argument else {
                 return Arrived::Untaken(Untaken::JobUnwritten);
@@ -353,6 +357,13 @@ impl Carried {
     }
 }
 
+/// Returns the options of a timer of `duration`, with a cancellation of its own, which Temporal's request that the program be cancelled does not reach: such a request stays in the program's history, and the program goes on to its run's end.
+fn timer(duration: Duration) -> TimerOptions {
+    TimerOptions::builder(duration)
+        .cancellation_token(WorkflowCancellationToken::new())
+        .build()
+}
+
 /// Returns how long a timer set at `now` waits until `at`: the time between them, to the millisecond above, and none where `at` is not after `now`.
 fn until(at: Instant, now: Instant) -> Duration {
     let seconds = at.seconds_since(now).as_f64().unwrap_or(0.0);
@@ -376,9 +387,10 @@ fn trace(ctx: &WorkflowContext<Program>) -> String {
     )
 }
 
-/// Returns the options of an activity of the server's own under `id`: on the server's queue, which is the program's own, tried again until it is answered, at first after [`FIRST_WAIT`], and at most [`crate::TRIED_AGAIN`] apart.
+/// Returns the options of an activity of the server's own under `id`: on the server's queue, which is the program's own, tried again until it is answered, at first after [`FIRST_WAIT`], and at most [`crate::TRIED_AGAIN`] apart, with a cancellation of its own, as a job's activity and a timer have, which Temporal's request that the program be cancelled does not reach.
 fn server_options(id: &ActivityId) -> ActivityOptions {
     ActivityOptions::with_start_to_close_timeout(SERVER_ACTIVITY)
+        .cancellation_token(WorkflowCancellationToken::new())
         .activity_id(id.as_str().to_owned())
         .retry_policy(
             RetryPolicy::builder()
