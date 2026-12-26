@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runs-sqlite"
-description = "runs' tables in a SQLite database: the two moves that make them, and the adapter of the port that keeps the runs of each space, a start with its key and a run's record as the texts of its parts, of the local runner's own port, which keeps what a live run goes on from, and of the port by which the Temporal runner reads back the starts that were written and the starts that wait for a program; and what a server writes and reads of the store's runner."
+description = "runs' tables in a SQLite database: the two moves that make them, and the adapter of the port that keeps the runs of each space, a start with its key and a run's record as the texts of its parts, of the local runner's own port, which keeps what a live run goes on from, and of the port by which the Temporal runner reads back the starts that were written and the starts of pending runs; and what a server writes and reads of the store's runner."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

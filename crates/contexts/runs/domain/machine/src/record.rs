@@ -36,6 +36,19 @@ pub struct Seen {
     pub labels: Labels,
 }
 
+impl Seen {
+    /// Returns what the runner saw of the run whose record is `record`, as its start wrote it there (record §1): the workflow's name, the start's key, who started the run and its labels, each as the record holds it.
+    #[must_use]
+    pub fn of(record: &Record) -> Self {
+        Self {
+            workflow: record.run.workflow.clone(),
+            key: record.run.key.clone(),
+            started_by: record.run.started_by.clone(),
+            labels: record.run.labels.clone(),
+        }
+    }
+}
+
 /// Returns the record after `step`, which `occurrence`, recorded at `now`, made of the run whose record was `before`; `graph` is the checked graph of the run's revision, which the step was applied with, and `seen` what the runner saw (record §1). Before the run's first step, `before` is the record that the start wrote ([`record_at_start`]).
 ///
 /// A part that is the same as it stood before keeps the number that it had, and every other part is changed at the next number, which the record then has; where no part changed, the record is `before` as it stood. So a step that changes nothing, as a duplicate does (law 4), writes no new number.

@@ -3,7 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use kinegraph_settings::{Layer, NotRead, Runner, Settings, Temporal, Tls};
+use kinegraph_settings::{Layer, NotRead, Runner, Settings};
+use runs::{ServerTemporal, TemporalTls};
 
 use crate::given::{CREDENTIAL, SQLITE, folder, named, refused, settings, written};
 use crate::layers::cell;
@@ -31,7 +32,7 @@ fn served(read: Result<Settings, NotRead>) -> Runner {
 /// # Panics
 ///
 /// Where the settings are not read, or their runner is local.
-pub(crate) fn temporal(read: Result<Settings, NotRead>) -> Temporal {
+pub(crate) fn temporal(read: Result<Settings, NotRead>) -> ServerTemporal {
     match served(read) {
         Runner::Temporal(temporal) => temporal,
         Runner::Local => panic!("the runner is local"),
@@ -77,7 +78,7 @@ fn the_temporal_runner_takes_the_page_s_defaults_and_production_s_tls() {
     assert_eq!(cell("runner.temporal.tls", 3), "false");
     assert_eq!(cell("runner.temporal.tls", 4), "true");
     assert_eq!(cell("runner.temporal.queue", 3), "kinegraph");
-    let defaults = Temporal {
+    let defaults = ServerTemporal {
         address: "127.0.0.1:7233".to_owned(),
         namespace: "default".to_owned(),
         tls: None,
@@ -86,13 +87,13 @@ fn the_temporal_runner_takes_the_page_s_defaults_and_production_s_tls() {
     };
     assert_eq!(developed.runner_layer(), Layer::Variable);
     assert_eq!(developed.runner(), &Runner::Temporal(defaults.clone()));
-    let with_tls = Some(Tls {
+    let with_tls = Some(TemporalTls {
         ca: None,
         api_key_file: None,
     });
     assert_eq!(
         produced,
-        Temporal {
+        ServerTemporal {
             tls: with_tls,
             ..defaults
         }
@@ -152,10 +153,10 @@ mail = "mail"
     assert_eq!(filed.runner_layer(), Layer::File);
     assert_eq!(
         filed.runner(),
-        &Runner::Temporal(Temporal {
+        &Runner::Temporal(ServerTemporal {
             address: "temporal.example.com:7233".to_owned(),
             namespace: "workflows".to_owned(),
-            tls: Some(Tls {
+            tls: Some(TemporalTls {
                 ca: Some(folder().join(&ca)),
                 api_key_file: Some(folder().join(&key)),
             }),
@@ -166,10 +167,10 @@ mail = "mail"
     assert_eq!(over.runner_layer(), Layer::Variable);
     assert_eq!(
         over.runner(),
-        &Runner::Temporal(Temporal {
+        &Runner::Temporal(ServerTemporal {
             address: "[::1]:7233".to_owned(),
             namespace: "theirs".to_owned(),
-            tls: Some(Tls {
+            tls: Some(TemporalTls {
                 ca: Some(other_ca),
                 api_key_file: Some(other_key),
             }),
