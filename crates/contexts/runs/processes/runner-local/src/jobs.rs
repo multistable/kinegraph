@@ -9,7 +9,7 @@ use kept_live_runs::{HandOut, KeptLiveRuns, NotHandedOut, ReadyAttempt, deadline
 use kept_runs::KeptRuns;
 use runner::{Clock, Unavailable};
 use runs::record::Worker;
-use runs::{Attempt, Instant, Job, MaxJobs, RunId, TakeReply, WaitSeconds};
+use runs::{Attempt, Instant, Job, MaxJobs, RunId, TakeReply};
 use tokio::task::yield_now;
 
 use crate::handle::Taking;
@@ -173,11 +173,9 @@ fn count_of(at_most: MaxJobs) -> usize {
     usize::from(at_most.jobs())
 }
 
-/// Returns how long `taking`'s worker waits for an attempt: its `wait_seconds`, or none where it gives none (API §6).
+/// Returns how long `taking`'s worker waits for an attempt: its `wait_seconds` (API §6).
 fn wait(taking: &Taking) -> Duration {
-    (taking.body.wait_seconds)
-        .unwrap_or(WaitSeconds::ZERO)
-        .duration()
+    taking.body.wait_seconds.unwrap_or_default().duration()
 }
 
 /// Returns the job that a worker is handed for `attempt`, an attempt of the run `run` of `space` handed out at `now` under `trace` (worker §2): the attempt as the step that asked for it wrote it, which names no connection, and a deadline at its hand-out's instant and its `timeout_seconds` after it, as the store counts it ([`deadline`]) (worker §4).
