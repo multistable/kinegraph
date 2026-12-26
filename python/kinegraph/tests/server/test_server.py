@@ -312,3 +312,31 @@ def test_a_body_is_read_whole_however_it_is_sent(desk: Desk, reply: Reply) -> No
     answer = beat(Server.told(desk.address, "shop", {}))
 
     assert answer == Answered(BeatReply(verdict=BeatVerdict.stop))
+
+
+def test_a_refused_call_waits_its_retry_after_or_from_a_second_doubling_to_thirty() -> None:
+    """A refused call waits as its `Retry-After` says, or from 1 second, doubling to 30.
+
+    Scenario: the wait is read for a refusal that says `Retry-After: 7`, after three refusals, and
+    for one that says no wait, after each count of refusals from none to six; and the asking
+    seconds are read as the module states them. The other tests make each of them short. The
+    waits and the asking seconds are the module's own, which no page states.
+
+    Expected behavior:
+    - the wait that the header gives wins over the count;
+    - with none, the waits are 1, 2, 4, 8, 16, 30 and 30 seconds;
+    - a client asks a refused call again for 60 seconds.
+    """
+    said = Met(
+        code=Class.transient,
+        reason="unavailable",
+        message="The unavailable title.",
+        details={},
+        fix="The unavailable fix.",
+        retry_after_seconds=7,
+    )
+    unsaid = dataclasses.replace(said, retry_after_seconds=None)
+
+    assert server.waited(said, 3) == said.retry_after_seconds
+    assert [server.waited(unsaid, refusals) for refusals in range(7)] == [1, 2, 4, 8, 16, 30, 30]
+    assert [server.ASKING_SECONDS] == [60]

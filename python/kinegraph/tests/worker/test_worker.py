@@ -21,7 +21,7 @@ from pydantic import JsonValue
 from schemas import schema, validate
 from shop import EXAMPLES, ORDER, Keyed, Slip, plain
 
-from kinegraph import Example, Job, NotServed, effect, server, serving
+from kinegraph import Example, Job, NotServed, effect, serving
 from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
 
@@ -242,21 +242,19 @@ def test_a_worker_of_no_kind_no_slot_or_more_than_take_asks_for_does_not_start(
 
 
 def test_a_worker_beats_within_its_page_and_waits_as_its_module_says() -> None:
-    """A worker beats every 30 seconds at least, and waits from 1 second to 30 to ask again.
+    """A worker beats every 30 seconds at least.
 
-    Scenario: the beat's interval and the first and last waits are read as the module states them,
-    which the other worker tests make short. The beat's bound is the page's (worker §4); the waits
-    are the module's own, which no page states.
+    Scenario: the beat's interval is read as the worker's loop states it, which the other worker
+    tests make short. The beat's bound is the page's (worker §4). The waits before a refused call
+    is asked again stand in `kinegraph.server`, which the worker and a client share, and its test
+    `test_a_refused_call_waits_its_retry_after_or_from_a_second_doubling_to_thirty` reads them.
 
     Expected behavior:
-    - the beat's interval is 30 seconds at most, as worker §4 asks;
-    - the first wait is 1 second, and the last 30, as the module says.
+    - the beat's interval is 30 seconds at most, as worker §4 asks.
     """
     stated = vars(serving)
-    waits = vars(server)
 
     assert stated["_BEAT_SECONDS"] <= BEAT_AT_MOST
-    assert (waits["_FIRST_WAIT"], waits["_LAST_WAIT"]) == (1.0, 30.0)
 
 
 @effect(
