@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A leaf's call, made once to the library's test server, and what it is answered: the reply as JSON, a server's problem carried whole, or the program's own reason by command line §5's word for why. The calls are the worker's `take`, which the test server judges by its schema.
+//! A leaf's call, made once to the library's test server, and what it is answered: the reply as JSON, a server's problem carried whole, or the program's own reason by command line §5's word for why, a reply that does not come and a server that is not verified among them. The calls are the worker's `take`, which the test server judges by its schema.
 
 use std::net::TcpListener;
 
 use kinegraph_cli_client::{Met, reasons};
 use output::{
     Context, LeafError, ProgramReason, ProgramRefusal, Reason, ReplyUnread, ServerUnreachable,
-    UnreachableWhy,
+    ServerUnverified, UnreachableWhy,
 };
 use serde_json::{Map, Value, json};
 
 use crate::aids::desk::{Desk, PROBLEM, answered, raw, unavailable};
+use crate::aids::given::{Folder, certified};
 use crate::aids::{client, told};
 
 /// Returns the body of a `take`, as the test server's schema takes it.
@@ -124,6 +125,78 @@ async fn a_server_that_no_one_listens_for_is_connection_failed() {
             server: address,
             why: UnreachableWhy::ConnectionFailed,
         }))
+    );
+}
+
+/// A reply is waited for the time that a call asks the server to hold it, and 60 seconds more, and none that comes in that time is `no_reply`.
+///
+/// Scenario: with the clock stopped so that time passes only while the client waits, a take that asks a hold of 1 second, and one that asks none, are asked of a server that takes their connections and never answers.
+///
+/// Expected behavior:
+/// - each is `server_unreachable`, `no_reply`, naming the server, after 61 seconds of the stopped clock and after 60.
+#[test]
+fn a_reply_is_waited_for_beyond_the_hold_and_no_longer() {
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", silent.local_addr().unwrap());
+    let client = client(&address, "shop", &told(&[]));
+
+    let waited = [1, 0].map(|hold| {
+        let stopped = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()
+            .unwrap();
+        stopped.block_on(async {
+            let started = tokio::time::Instant::now();
+            let met = client.call(Context::Runs, "take", &take(), hold).await;
+            (started.elapsed().as_secs(), met.map_err(|met| *met))
+        })
+    });
+
+    let no_reply = Err(Met::Program(ProgramRefusal::ServerUnreachable(
+        ServerUnreachable {
+            server: address,
+            why: UnreachableWhy::NoReply,
+        },
+    )));
+    assert_eq!(waited, [(61, no_reply.clone()), (60, no_reply)]);
+}
+
+/// A server over TLS whose certificate this machine's certificates do not verify is `server_unverified`, and is asked nothing; with `SSL_CERT_FILE` naming its certificate, it is answered.
+///
+/// Scenario: a server over TLS is asked a take with the machine's certificates, then with `SSL_CERT_FILE` naming its certificate.
+///
+/// Expected behavior:
+/// - the first is `server_unverified`, naming the server, and the server is asked nothing;
+/// - the second is answered.
+#[tokio::test]
+async fn an_https_server_that_is_not_verified_is_asked_nothing() {
+    let folder = Folder::new();
+    let (tls, certificate) = certified(&folder, "IP:127.0.0.1");
+    let desk = Desk::serving(Some(tls));
+    desk.reply(answered(200, &json!({"jobs": []}), &[]));
+    let trusting = told(&[("SSL_CERT_FILE", certificate.to_str().unwrap())]);
+
+    let unverified = client(&desk.address, "shop", &told(&[]))
+        .call(Context::Runs, "take", &take(), 0)
+        .await;
+    let asked_before = desk.asked().len();
+    let verified = client(&desk.address, "shop", &trusting)
+        .call(Context::Runs, "take", &take(), 0)
+        .await;
+
+    assert_eq!(
+        unverified.map_err(|met| *met),
+        Err(Met::Program(ProgramRefusal::ServerUnverified(
+            ServerUnverified {
+                server: desk.address.clone(),
+            }
+        )))
+    );
+    assert_eq!(asked_before, 0);
+    assert_eq!(
+        verified,
+        Ok(json!({"jobs": []}).as_object().unwrap().clone())
     );
 }
 

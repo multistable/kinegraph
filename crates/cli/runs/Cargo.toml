@@ -12,18 +12,22 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `cli-client` tells each leaf its server, its space and its credential, makes its one
-# call, reads and writes the caller's files and bounds the leaf's time; `cli-runtime`
-# makes its lines. `output` states a leaf's description and the program's reasons and
-# the API's; `runs` the two replies whose schemas the leaves' results name, and the
-# bounds of a held read; `access` the permissions that the calls need. `serde_json`
-# holds the arguments and the body of each call.
+# `cli-client` gives each leaf the client that the program makes, through which it makes
+# its one call, and reads the caller's files; `cli-runtime` gives the words of a next
+# action. `output` states a leaf's description and the program's reasons and the API's;
+# `runs` the two replies whose schemas the leaves' results name, and the bounds of a held
+# read; `access` the permissions that the calls need and the form of a space's name, which
+# `schemars` states in the leaves' parameters as `access::Space`'s schema states it.
+# `serde_json` holds the arguments and the body of each call.
 [dependencies]
 access.workspace = true
 cli-client.workspace = true
 cli-runtime.workspace = true
 output.workspace = true
 runs.workspace = true
-# The form of a space's name that the leaves' parameters state, as `access::Space`'s schema states it.
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde_json.workspace = true
+
+# tokio's `test-util` stops the clock of a held read in the tests.
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

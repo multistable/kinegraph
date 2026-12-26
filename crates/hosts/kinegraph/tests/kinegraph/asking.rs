@@ -3,9 +3,11 @@
 //!
 //! Each server is in a folder of the test's own, so its store is its own, and holds the thin workflow of the runner port's cases, deployed with the manifest of its refund.
 
+use std::io::Write as _;
 use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::thread;
 
 use runner::cases;
 use serde_json::{Value, json};
@@ -31,6 +33,24 @@ fn ran(at: &Path, words: &[&str], variables: &[(&str, &str)]) -> (Value, Option<
         (1, ""),
         "{out}"
     );
+    (serde_json::from_str(&out).unwrap(), ran.status.code())
+}
+
+/// Returns the one line that the program writes when run with `words` in the folder `at`, with no variable, and `input` on its standard input, and its exit.
+fn ran_given(at: &Path, words: &[&str], input: &[u8]) -> (Value, Option<i32>) {
+    let mut running = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+        .args(words)
+        .env_clear()
+        .current_dir(at)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    running.stdin.take().unwrap().write_all(input).unwrap();
+    let ran = running.wait_with_output().unwrap();
+    let out = String::from_utf8_lossy(&ran.stdout);
+    assert_eq!(String::from_utf8_lossy(&ran.stderr), "", "{out}");
     (serde_json::from_str(&out).unwrap(), ran.status.code())
 }
 
@@ -120,12 +140,41 @@ fn runs_start_starts_a_run_and_its_next_action_reads_it() {
     );
 }
 
+/// `runs start --event @-` reads its event from standard input, and the run carries it.
+///
+/// Scenario: a server holds the thin workflow; `runs start thin --event @-` is run with the event on standard input; the run's record is read.
+///
+/// Expected behavior:
+/// - the start exits 0, `started`;
+/// - the record's run holds as its input the event that standard input held.
+#[test]
+fn runs_start_reads_its_event_from_standard_input() {
+    let (_running, address, at) = deployed("asking-input");
+    let server = format!("http://{address}");
+    let asked = ["--server", server.as_str(), "--space", "shop"];
+
+    let (started, exit) = ran_given(
+        &at,
+        &[&["runs", "start", "thin", "--event", "@-"][..], &asked].concat(),
+        br#"{"cents": 700}"#,
+    );
+    let run = started["result"]["run"].as_str().unwrap().to_owned();
+    let (record, _) = ran(&at, &[&["runs", "read", &run][..], &asked].concat(), &[]);
+
+    assert_eq!(
+        (&started["result"]["verdict"], exit),
+        (&json!("started"), Some(0))
+    );
+    assert_eq!(record["result"]["run"]["input"], json!({"cents": 700}));
+}
+
 /// `runs read` gives the next action that reads what changes next for as long as the run has not ended, an update that leaves out the run's own fields among its replies, and none once it has.
 ///
-/// Scenario: a run of the thin workflow is started and read whole; it is read again with `--after` its number, which nothing changed after, so the update holds no `run`; a worker then takes its job and settles it, and the run is read, whole, once it has completed.
+/// Scenario: a run of the thin workflow is started and read whole; it is read again with `--after` its number, which nothing changed after, so the update holds no `run`; that update's first next action is run as it is written, while a worker takes the run's job and settles it; the run is then read, whole, once it has completed.
 ///
 /// Expected behavior:
 /// - the update holds no `run`, and its first next action reads the run that the leaf asked about after the same number, held for 60 seconds, of the same server and space;
+/// - that next action, run as it is written, exits 0 with what changed after the number, once the worker took the job;
 /// - the record of the completed run has no such next action: its one next action describes `runs read`.
 #[test]
 fn runs_read_reads_on_until_the_run_has_ended() {
@@ -150,10 +199,19 @@ fn runs_read_reads_on_until_the_run_has_ended() {
         &[&["runs", "read", &run, "--after", &number][..], &asked].concat(),
         &[],
     );
+    let held = commands(&update)[0].clone();
+    let reading = {
+        let at = at.clone();
+        thread::spawn(move || {
+            let words: Vec<&str> = held.split(' ').skip(1).collect();
+            ran(&at, &words, &[])
+        })
+    };
     let taken = posted(address, "runs/take", "", take(5).to_string().as_bytes()).json();
     let job = &taken["jobs"][0];
     let settle = json!({"protocol": 1, "key": job["key"], "attempt": job["attempt"], "result": {"refund_id": "r1"}});
     let settled = posted(address, "runs/settle", "", settle.to_string().as_bytes());
+    let (changed, changed_exit) = reading.join().unwrap();
     let mut ended = Value::Null;
     let completed = within(PATIENCE, || {
         (ended, _) = ran(&at, &[&["runs", "read", &run][..], &asked].concat(), &[]);
@@ -167,6 +225,11 @@ fn runs_read_reads_on_until_the_run_has_ended() {
             "kinegraph runs read {run} --after {number} --wait-seconds 60 --server {server} --space shop"
         )
     );
+    assert_eq!(changed_exit, Some(0), "{changed}");
+    assert!(
+        changed["result"]["number"].as_u64() > whole["result"]["number"].as_u64(),
+        "{changed}"
+    );
     assert_eq!(settled.status, 200);
     assert!(completed, "{ended}");
     assert_eq!(commands(&ended), ["kinegraph describe runs read"]);
@@ -178,7 +241,8 @@ fn runs_read_reads_on_until_the_run_has_ended() {
 ///
 /// Expected behavior:
 /// - the start is `start_refused`, of the class `refused`, and exits 4;
-/// - the read is `not_found`, of the class `not_found`, and exits 3.
+/// - the read is `not_found`, of the class `not_found`, and exits 3;
+/// - each holds the `details` and the `fix` of the problem that the server answers the same call with.
 #[test]
 fn a_servers_problem_is_carried_whole() {
     let (_running, address, at) = deployed("asking-problems");
@@ -217,6 +281,17 @@ fn a_servers_problem_is_carried_whole() {
         (&read["error"]["reason"], &read["error"]["code"], read_exit),
         (&json!("not_found"), &json!("not_found"), Some(3))
     );
+    for (line, call, body) in [
+        (&start, "runs/start", json!({"workflow": "orders"})),
+        (&read, "runs/read", json!({"run": "never-started"})),
+    ] {
+        let problem = posted(address, call, "", body.to_string().as_bytes()).json();
+        assert_eq!(
+            (&line["error"]["details"], &line["fix"]),
+            (&problem["details"], &problem["fix"]),
+            "{line}"
+        );
+    }
 }
 
 /// A server that no one listens for is `server_unreachable`, `connection_failed`, and exits 7.
@@ -259,19 +334,20 @@ fn a_server_that_no_one_listens_for_is_connection_failed() {
 
 /// What a leaf is told is judged in the command line's order: its variables before `--help`, none whose option is given, then its words, then its space.
 ///
-/// Scenario: with `KINEGRAPH_SERVER` holding no address, `runs start --help` is run; then `runs start --help` with `--server` given; then, with no variable, `runs read r1 --after 0`, and `runs read r1` with no space.
+/// Scenario: with `KINEGRAPH_SERVER` holding no address, `runs start --help` is run, and `runs read r1 extra`, whose last word fits no argument; then `runs start --help` with `--server` given; then, with no variable, `runs read r1 --after 0`, and `runs read r1` with no space.
 ///
 /// Expected behavior:
-/// - the first is `invalid_variable` of `KINEGRAPH_SERVER`, and exits 2;
-/// - the second describes `runs start`, and exits 0;
-/// - the third is `invalid_argument` of `--after`, though no space is given;
-/// - the fourth is `no_space`, its line naming the development server, from `default`.
+/// - the first and the second are `invalid_variable` of `KINEGRAPH_SERVER`, and exit 2;
+/// - the third describes `runs start`, and exits 0;
+/// - the fourth is `invalid_argument` of `--after`, though no space is given;
+/// - the fifth is `no_space`, its line naming the development server, from `default`.
 #[test]
 fn what_a_leaf_is_told_is_judged_in_its_order() {
     let at = folder("asking-order");
     let bad = [("KINEGRAPH_SERVER", "no-address")];
 
     let (variable, variable_exit) = ran(&at, &["runs", "start", "--help"], &bad);
+    let (misfit, misfit_exit) = ran(&at, &["runs", "read", "r1", "extra"], &bad);
     let (help, help_exit) = ran(
         &at,
         &["runs", "start", "--help", "--server", "http://127.0.0.1:1"],
@@ -285,6 +361,18 @@ fn what_a_leaf_is_told_is_judged_in_its_order() {
             &variable["error"]["reason"],
             &variable["error"]["details"]["variable"],
             variable_exit
+        ),
+        (
+            &json!("invalid_variable"),
+            &json!("KINEGRAPH_SERVER"),
+            Some(2)
+        )
+    );
+    assert_eq!(
+        (
+            &misfit["error"]["reason"],
+            &misfit["error"]["details"]["variable"],
+            misfit_exit
         ),
         (
             &json!("invalid_variable"),
@@ -410,7 +498,7 @@ fn a_leafs_words_are_judged_in_their_order() {
 ///
 /// Expected behavior:
 /// - the read is cut: `result_cut`, and a result that holds the record's number, of its run the fields that hold no content, and a count of each of its lists, and no event;
-/// - `--out` writes the whole record, the text among it, and the line names the file with its bytes;
+/// - `--out` writes the whole record, the text among it, and the line names the file with its bytes, and says that its result is untrusted;
 /// - the cut and the whole record each pass the schema that `runs read` names;
 /// - the cut's first next action reads what changes in the record after its number, of the same server and space, since the run has not ended;
 /// - each line's next actions describe `runs read`.
@@ -444,7 +532,7 @@ fn a_record_past_the_bound_is_given_in_part_and_whole_by_out() {
     );
     assert!(!part.to_string().contains("nnnnnnnnnn"));
     assert!(is_read_result(part), "{part}");
-    assert_eq!(out_exit, Some(0));
+    assert_eq!((out_exit, &out["untrusted"]), (Some(0), &json!(true)));
     let whole = std::fs::read(at.join("record.json")).unwrap();
     assert!(is_read_result(&serde_json::from_slice(&whole).unwrap()));
     assert!(String::from_utf8_lossy(&whole).contains(&"n".repeat(10_000)));
