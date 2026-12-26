@@ -111,6 +111,24 @@ fn serve_refuses_the_temporal_runner_in_this_build() {
     assert!(!at.join(".kinegraph").exists());
 }
 
+/// `migrate` takes settings that name the Temporal runner, since it serves no run: it makes the store that they name.
+///
+/// Scenario: `migrate` is run in a folder of its own with [`TEMPORAL`], and no other setting.
+///
+/// Expected behavior:
+/// - it succeeds, with nothing on standard error;
+/// - the folder holds development's store, `.kinegraph/dev.db`.
+#[test]
+fn migrate_takes_the_temporal_runner() {
+    let at = folder("temporal-runner-migrated");
+
+    let ran = migrated_in(&at, &["--config", TEMPORAL]);
+
+    assert_eq!(String::from_utf8_lossy(&ran.stderr), "");
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stdout));
+    assert!(at.join(".kinegraph").join("dev.db").is_file());
+}
+
 /// Settings with several faults are refused with every one of them, in one line; a settings file that is not there is refused with its path.
 ///
 /// Scenario: `serve` is given a file with a key that no setting names and a credential with a role that is none of the four, `--listen` with no port, and `KINEGRAPH_ADDRESS` with a path; then a file that is not there.
