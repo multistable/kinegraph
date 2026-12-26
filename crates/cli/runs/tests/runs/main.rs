@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of the leaves of runs, run as the program runs them against the library's test server: the forms of their words, a reply that holds no run or no record's number, the leaf's time, and a held read.
+//! The tests of the leaves of runs, run as the program runs them against a server that answers one call: the forms of their words, a reply that holds no run or no record's number, the leaf's time, and a held read.
 
 #[cfg(test)]
 mod aids;
