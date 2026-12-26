@@ -3,10 +3,10 @@
 //!
 //! An option's JSON text is judged with the leaf's words, as `invalid_argument` where it writes no object. A file is read as the leaf runs, once what it is told is judged: `no_file` where it is not there, `read_refused` where the system refuses it, `file_unreadable` where it is a folder or not UTF-8, and `invalid_argument` of the option where it holds no JSON object, or more than 2,097,152 bytes, the bound of a call's body (API §1), of which no more than one past the bound is read. A file and standard input are each read on a thread of their own, so that the leaf's time ends a read that does not end (command line §7). A path is resolved from the folder that the program was started in, which is asked for only for a relative one, and a refusal holds it as the system resolves it, cut as a text that the caller gave is (command line §10 item 3).
 
-use std::io::{ErrorKind, Read as _};
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
-use cli_runtime::Expected;
+use cli_runtime::{Expected, NotText};
 use output::{FileRefused, FileUnreadable, InvalidArgument, NoFile, Out, ProgramRefusal};
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
@@ -18,7 +18,7 @@ const OBJECT: &str = "a JSON object: its JSON text, `@` and the path of a file t
 const TOO_LONG: &str = "a JSON object of 2,097,152 bytes at most, the bound of a call's body";
 
 /// The most bytes that an object read from a file or standard input holds: the bound of a call's body (API §1).
-const BOUND: u64 = 2_097_152;
+const BOUND: u64 = access::LONGEST_BODY as u64;
 
 /// The word of an option that reads its object from standard input.
 const INPUT: &str = "@-";
@@ -116,17 +116,12 @@ pub fn written_out(
         let path = cli_runtime::cut(&path.to_string_lossy());
         ProgramRefusal::WriteRefused(FileRefused { path, why })
     };
-    let path = if named.is_absolute() {
-        named.to_owned()
-    } else {
-        let folder = folder().ok_or_else(|| {
-            refused(
-                named,
-                "the folder that the program was started in cannot be read".to_owned(),
-            )
-        })?;
-        folder.join(named)
-    };
+    let path = cli_runtime::resolved(named, folder).ok_or_else(|| {
+        refused(
+            named,
+            "the folder that the program was started in cannot be read".to_owned(),
+        )
+    })?;
     let bytes = result.to_string().into_bytes();
     std::fs::write(&path, &bytes).map_err(|error| refused(&path, error.to_string()))?;
     let digest = graphs::digits_of(Sha256::digest(&bytes).into());
@@ -218,15 +213,11 @@ fn invalid(member: &str, expected: &str) -> ProgramRefusal {
 ///
 /// `no_file` where the path is relative and that folder cannot be read.
 fn resolved(named: &Path, folder: &dyn Fn() -> Option<PathBuf>) -> Result<PathBuf, ProgramRefusal> {
-    if named.is_absolute() {
-        return Ok(named.to_owned());
-    }
-    let folder = folder().ok_or_else(|| {
+    cli_runtime::resolved(named, folder).ok_or_else(|| {
         ProgramRefusal::NoFile(NoFile {
             path: written(named),
         })
-    })?;
-    Ok(folder.join(named))
+    })
 }
 
 /// Returns the text that the file at `path` holds, read as far as [`BOUND`] and one byte more.
@@ -235,33 +226,13 @@ fn resolved(named: &Path, folder: &dyn Fn() -> Option<PathBuf>) -> Result<PathBu
 ///
 /// `file_unreadable` of a folder, `no_file`, `read_refused`, and `file_unreadable` of a file that is not UTF-8.
 fn text(path: &Path) -> Result<Read, ProgramRefusal> {
-    if path.is_dir() {
-        let path = written(path);
-        return Err(ProgramRefusal::FileUnreadable(FileUnreadable::Folder {
-            path,
-        }));
+    match cli_runtime::file_text_within(path, BOUND) {
+        Ok(Some(text)) => Ok(Read::Text(text)),
+        Ok(None) => Ok(Read::Past),
+        Err(NotText::NoFile(no_file)) => Err(ProgramRefusal::NoFile(no_file)),
+        Err(NotText::ReadRefused(refused)) => Err(ProgramRefusal::ReadRefused(refused)),
+        Err(NotText::Unreadable(details)) => Err(ProgramRefusal::FileUnreadable(details)),
     }
-    let refused = |error: std::io::Error| {
-        let (path, why) = (written(path), error.to_string());
-        ProgramRefusal::ReadRefused(FileRefused { path, why })
-    };
-    let file = match std::fs::File::open(path) {
-        Ok(file) => file,
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            return Err(ProgramRefusal::NoFile(NoFile {
-                path: written(path),
-            }));
-        }
-        Err(error) => return Err(refused(error)),
-    };
-    let Some(bytes) = bounded(file).map_err(refused)? else {
-        return Ok(Read::Past);
-    };
-    String::from_utf8(bytes).map(Read::Text).map_err(|_| {
-        ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 {
-            path: written(path),
-        })
-    })
 }
 
 /// Returns `path` as a refusal holds it: cut as a text that the caller gave is.

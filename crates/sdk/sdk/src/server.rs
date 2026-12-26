@@ -13,16 +13,16 @@
 //! - the credential is read again for each call, and where what is read would refuse a leaf, the one read last is presented, and never none (worker §5);
 //! - an `https://` server is verified against the machine's certificates, and nothing is asked of one that does not pass;
 //! - a reply is waited for 60 seconds beyond the time for which the call asks the server to hold it (command line §6);
-//! - the client installs nothing for the whole process: no crypto provider, no runtime and no hook.
+//! - the library installs nothing for the whole process: no crypto provider, no runtime and no hook.
 //!
-//! The client and the Python package's are twins, whose tests bear the same names, and they differ in twelve ways, each for its reason:
+//! The library and the Python package's are twins, whose tests bear the same names, and they differ in twelve ways, each for its reason:
 //! - hyper refuses a reply's head whole, so a reply whose length is no number, or which has more than 100 headers, is `reply_unread` with no status, where Python's gives the status that it read;
 //! - hyper refuses a head once it has read 64 KiB of it without its end, so a head of a little more that comes in one piece may be read, where Python's reader refuses a line past 64 KiB exactly;
 //! - why a connection failed is said in io's, rustls's and hyper's words;
-//! - the certificates that verify a server: the client reads `SSL_CERT_FILE` and `SSL_CERT_DIR` from the variables that [`Server::told`] is given, each file of a folder whatever its name, and where neither variable is given, reads the machine's as rustls-native-certs reads them, which honours the same two variables in the process's own environment; Python's reads neither from what `told` is given, and takes OpenSSL's defaults, which honour the two names in the process's own environment, a folder's files by their hashed names alone; and rustls takes a server's own certificate only where it says that it is no authority;
+//! - the certificates that verify a server: the library reads `SSL_CERT_FILE` and `SSL_CERT_DIR` from the variables that [`Server::told`] is given, each file of a folder whatever its name, and where neither variable is given, reads the machine's as rustls-native-certs reads them, which honours the same two variables in the process's own environment; Python's reads neither from what `told` is given, and takes OpenSSL's defaults, which honour the two names in the process's own environment, a folder's files by their hashed names alone; and rustls takes a server's own certificate only where it says that it is no authority;
 //! - a space that the code names is a Rust text, so the Python package's refusal of one that UTF-8 does not write has no twin;
 //! - [`Server::call`] takes any of the six contexts that `output::Context` names, where Python's `call` takes the four of API §1 that take a call: Python narrows the generated set with a `Literal` of its members, where Rust would need a published type of its own, and the worker's loop names `runs` alone;
-//! - Python's `Met.code` is [`Refused::class`] here: Python names what a call met `Met`, as it gives `Refused` to the exception of the class `refused` that its client raises, and keeps the problem's member by its name, as `class` is a word of its language, where the client names it as `output::ProblemRead::class` does;
+//! - Python's `Met.code` is [`Refused::class`] here: Python names what a call met `Met`, as the command line's client does, `kinegraph_cli_client::Met`, since it gives `Refused` to the exception of the class `refused` that its client raises, and keeps the problem's member by its name, as `class` is a word of its language, where the library names it as `output::ProblemRead::class` does;
 //! - Python's `Server.told` makes a worker or a client of the runs, by the leaf that it is told it is, where this library is a worker's alone and holds no client: so the Python client's clauses, in `python/kinegraph/tests/runs/`, and what `told` says of a client, have no twin;
 //! - Python's `call` takes the bytes that `written` wrote, once for every try of a call, so that a call asked again sends the bytes of its first (API §8), where [`Server::call`] takes the value and writes it at each try, as `serde_json` writes one value alike each time;
 //! - the waits before a refused call is asked again stand in Python's `kinegraph.server`, which its worker and its client share, beside `ASKING_SECONDS`, the asking seconds that its client alone counts; here they stand in the worker's loop, as the library has no client: so Python's `test_a_refused_call_waits_its_retry_after_or_from_a_second_doubling_to_thirty` has no twin, and `a_worker_beats_within_its_page_and_waits_as_its_module_says` reads the waits here, where its Python twin reads the beat's bound alone;
@@ -37,16 +37,18 @@ pub use refusal::{Answered, NotStarted, Refused, Unstarted};
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
-use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use exchange::{Address, DEVELOPMENT, Peer, Replied, Source, Unreplied, credential, quoted};
+use exchange::{
+    Address, BothGiven, CREDENTIAL_FILE_VARIABLE, CREDENTIAL_VARIABLE, DEVELOPMENT, Peer, Replied,
+    SERVER_VARIABLE, SPACE_VARIABLE, Source, Unreplied, credential, quoted,
+};
 use output::{Context, ReplyRead};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use told::{ADDRESS, SPACE, unusable_said};
+use told::{SPACE, unusable_said};
 
 /// The server that a worker asks, in its one space, with the credential that it presents.
 pub struct Server {
@@ -84,42 +86,40 @@ impl Server {
         space: Option<&str>,
         variables: &HashMap<OsString, OsString>,
     ) -> Result<Self, NotStarted> {
-        let read = |name: &str| variables.get(OsStr::new(name));
-        let variable = read("KINEGRAPH_SERVER");
+        let read = |name: &str| variables.get(OsStr::new(name)).map(OsString::as_os_str);
+        let variable = read(SERVER_VARIABLE);
         if let (None, Some(variable)) = (server, variable)
             && variable.to_str().and_then(Address::parse).is_none()
         {
             return Err(NotStarted::new(
                 format!(
-                    "KINEGRAPH_SERVER holds no server's address: set it to {ADDRESS}, or unset it"
+                    "{SERVER_VARIABLE} holds no server's address: set it to {}, or unset it",
+                    Address::FORM
                 ),
                 Unstarted::InvalidVariable,
-                &[("variable", "KINEGRAPH_SERVER"), ("expected", ADDRESS)],
+                &[("variable", SERVER_VARIABLE), ("expected", Address::FORM)],
             ));
         }
-        let given = read("KINEGRAPH_CREDENTIAL");
-        let named = read("KINEGRAPH_CREDENTIAL_FILE");
-        if given.is_some() && named.is_some() {
-            return Err(NotStarted::new(
-                "KINEGRAPH_CREDENTIAL and KINEGRAPH_CREDENTIAL_FILE are both set: unset one, and keep either the credential or the file that holds it".to_owned(),
-                Unstarted::InvalidVariable,
-                &[
-                    ("variable", "KINEGRAPH_CREDENTIAL_FILE"),
-                    ("expected", "no value where KINEGRAPH_CREDENTIAL is set"),
-                ],
-            ));
-        }
+        let source = Source::of(read(CREDENTIAL_VARIABLE), read(CREDENTIAL_FILE_VARIABLE))
+            .map_err(|BothGiven| {
+                let expected = format!("no value where {CREDENTIAL_VARIABLE} is set");
+                NotStarted::new(
+                    format!("{CREDENTIAL_VARIABLE} and {CREDENTIAL_FILE_VARIABLE} are both set: unset one, and keep either the credential or the file that holds it"),
+                    Unstarted::InvalidVariable,
+                    &[("variable", CREDENTIAL_FILE_VARIABLE), ("expected", &expected)],
+                )
+            })?;
         let spaced = if space.is_none() {
-            read("KINEGRAPH_SPACE")
+            read(SPACE_VARIABLE)
         } else {
             None
         };
-        let spaced = match spaced.map(|spaced| spaced.to_str()) {
+        let spaced = match spaced.map(OsStr::to_str) {
             Some(None) => {
                 return Err(NotStarted::new(
-                    format!("KINEGRAPH_SPACE holds bytes that are not UTF-8: set it to {SPACE}"),
+                    format!("{SPACE_VARIABLE} holds bytes that are not UTF-8: set it to {SPACE}"),
                     Unstarted::InvalidVariable,
-                    &[("variable", "KINEGRAPH_SPACE"), ("expected", SPACE)],
+                    &[("variable", SPACE_VARIABLE), ("expected", SPACE)],
                 ));
             }
             Some(Some(spaced)) => Some(spaced),
@@ -130,24 +130,24 @@ impl Server {
             .unwrap_or(DEVELOPMENT);
         let Some(judged) = Address::parse(asked) else {
             return Err(NotStarted::new(
-                format!("the server that the code names is no server's address: name {ADDRESS}"),
+                format!(
+                    "the server that the code names is no server's address: name {}",
+                    Address::FORM
+                ),
                 Unstarted::InvalidArgument,
-                &[("argument", "server"), ("expected", ADDRESS)],
+                &[("argument", "server"), ("expected", Address::FORM)],
             ));
         };
         let space = space.or(spaced).unwrap_or_default();
         if space.is_empty() {
             return Err(NotStarted::new(
-                "no space is named: set KINEGRAPH_SPACE to the space whose jobs the worker takes, or name it where the worker is made".to_owned(),
+                format!(
+                    "no space is named: set {SPACE_VARIABLE} to the space whose jobs the worker takes, or name it where the worker is made"
+                ),
                 Unstarted::NoSpace,
                 &[],
             ));
         }
-        let source = match (given, named) {
-            (_, Some(named)) => Some(Source::File(PathBuf::from(named))),
-            (Some(given), None) => Some(Source::Given(given.clone())),
-            (None, None) => None,
-        };
         let last = match &source {
             None => None,
             Some(source) => {
@@ -207,7 +207,7 @@ impl Server {
             context.name()
         );
         let credential = self.credential();
-        let patience = u64::from(wait_seconds) + output::REPLY_SECONDS;
+        let patience = output::seconds_waited(wait_seconds);
         let exchanged =
             self.peer
                 .exchanged(&path, body.to_string().into_bytes(), credential.as_deref());
@@ -269,13 +269,13 @@ fn presented(source: &Source) -> Result<String, exchange::Unusable> {
 fn unusable(source: &Source, why: &str) -> NotStarted {
     let (what, fix, from) = match source {
         Source::File(_) => (
-            "the file that KINEGRAPH_CREDENTIAL_FILE names",
-            "set KINEGRAPH_CREDENTIAL_FILE to a file that holds the credential alone",
+            format!("the file that {CREDENTIAL_FILE_VARIABLE} names"),
+            format!("set {CREDENTIAL_FILE_VARIABLE} to a file that holds the credential alone"),
             "file",
         ),
         Source::Given(_) => (
-            "KINEGRAPH_CREDENTIAL",
-            "set it to the credential alone",
+            CREDENTIAL_VARIABLE.to_owned(),
+            "set it to the credential alone".to_owned(),
             "variable",
         ),
     };

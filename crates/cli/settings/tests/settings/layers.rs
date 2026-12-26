@@ -39,6 +39,21 @@ fn a_start_given_nothing_runs_in_development_on_this_machine() {
     assert_eq!(settings.credentials().in_order(), []);
 }
 
+/// A server whose settings give nothing listens where a caller that is told no server asks (command line §6).
+///
+/// Scenario: the settings are read with no file, no variable and no option, and `kinegraph_exchange::DEVELOPMENT` is parsed as an address.
+///
+/// Expected behavior:
+/// - `listen` is the host and the port of that address.
+#[test]
+fn a_server_given_nothing_listens_where_a_caller_told_no_server_asks() {
+    let settings = settings(None, &[], &[]).unwrap();
+    let asked = exchange::Address::parse(exchange::DEVELOPMENT).unwrap();
+
+    let host = asked.host().parse().unwrap();
+    assert_eq!(settings.listen(), SocketAddr::new(host, asked.port()));
+}
+
 /// A server in production listens on every address of its machine, as the page's column for production says, unless it is told where.
 ///
 /// Scenario: a start in production, whose file lists one credential, with a `sqlite` store by its variables, is read with no `listen`; then with `--listen 127.0.0.1:9`.

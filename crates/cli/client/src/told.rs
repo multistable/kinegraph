@@ -7,35 +7,23 @@ use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::net::Ipv6Addr;
-use std::path::PathBuf;
 
 use access::Space;
 use cli_runtime::{Expected, Place};
-use exchange::{Address, DEVELOPMENT, Peer, Source, Unusable, credential};
+use exchange::{
+    Address, BothGiven, CREDENTIAL_FILE_VARIABLE, CREDENTIAL_VARIABLE, DEVELOPMENT, Peer,
+    SERVER_VARIABLE, SPACE_VARIABLE, Source, Unusable, credential,
+};
 use output::{
     CredentialSource, CredentialUnusable, CredentialWhy, InvalidArgument, InvalidVariable, Named,
     ProgramRefusal, ServerAsked, Source as Given, SpaceAsked,
 };
 use serde_json::{Map, Value};
 
-/// How an address is written, said in each refusal of one. Its twin is the library's, in `crates/sdk/sdk/src/server/told.rs`; no row holds the sentence once, since it names the development address, which `output` cannot read, and the exchange holds no refusal's words.
-const ADDRESS: &str = concat!(
-    "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as `",
-    exchange::development!(),
-    "`"
-);
-
-/// How a space's name is written, said in each refusal of one (principals §1).
-const SPACE: &str = "a space's name: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most";
-
-/// The variable of the server's address.
-const SERVER_VARIABLE: &str = "KINEGRAPH_SERVER";
-/// The variable of the space.
-const SPACE_VARIABLE: &str = "KINEGRAPH_SPACE";
-/// The variable that holds the credential.
-const CREDENTIAL: &str = "KINEGRAPH_CREDENTIAL";
-/// The variable that names the file that holds the credential.
-const CREDENTIAL_FILE: &str = "KINEGRAPH_CREDENTIAL_FILE";
+/// Returns how a space's name is written, said in each refusal of one (principals §1).
+fn space_form() -> String {
+    format!("a space's name: {}", Space::FORM)
+}
 
 /// What the three variables of command line §6 say, each judged, and none read whose option is given.
 #[derive(Clone, Debug)]
@@ -58,7 +46,7 @@ impl Variables {
         variables: &HashMap<OsString, OsString>,
         gives: impl Fn(&str) -> bool,
     ) -> Result<Self, ProgramRefusal> {
-        let read = |name: &str| variables.get(OsStr::new(name));
+        let read = |name: &str| variables.get(OsStr::new(name)).map(OsString::as_os_str);
         let invalid = |variable: &str, expected: &str| {
             ProgramRefusal::InvalidVariable(InvalidVariable {
                 variable: variable.to_owned(),
@@ -68,26 +56,22 @@ impl Variables {
         let server = match read(SERVER_VARIABLE).filter(|_| !gives("server")) {
             Some(text) => {
                 let address = text.to_str().and_then(Address::parse);
-                Some(address.ok_or_else(|| invalid(SERVER_VARIABLE, ADDRESS))?)
+                Some(address.ok_or_else(|| invalid(SERVER_VARIABLE, Address::FORM))?)
             }
             None => None,
         };
         let space = match read(SPACE_VARIABLE).filter(|_| !gives("space")) {
             Some(text) => {
                 let space = text.to_str().and_then(|text| text.parse::<Space>().ok());
-                Some(space.ok_or_else(|| invalid(SPACE_VARIABLE, SPACE))?)
+                Some(space.ok_or_else(|| invalid(SPACE_VARIABLE, &space_form()))?)
             }
             None => None,
         };
-        let credential = match (read(CREDENTIAL), read(CREDENTIAL_FILE)) {
-            (Some(_), Some(_)) => {
-                let expected = format!("no value where {CREDENTIAL} is set");
-                return Err(invalid(CREDENTIAL_FILE, &expected));
-            }
-            (Some(text), None) => Some(Source::Given(text.clone())),
-            (None, Some(named)) => Some(Source::File(PathBuf::from(named))),
-            (None, None) => None,
-        };
+        let credential = Source::of(read(CREDENTIAL_VARIABLE), read(CREDENTIAL_FILE_VARIABLE))
+            .map_err(|BothGiven| {
+                let expected = format!("no value where {CREDENTIAL_VARIABLE} is set");
+                invalid(CREDENTIAL_FILE_VARIABLE, &expected)
+            })?;
         Ok(Self {
             server,
             space,
@@ -152,13 +136,13 @@ pub fn form(member: &str, value: &str) -> Option<Result<Value, Expected>> {
         "server" => Some(
             Address::parse(value)
                 .map(|_| text())
-                .ok_or_else(|| Expected(ADDRESS.to_owned())),
+                .ok_or_else(|| Expected(Address::FORM.to_owned())),
         ),
         "space" => Some(
             value
                 .parse::<Space>()
                 .map(|_| text())
-                .map_err(|_| Expected(SPACE.to_owned())),
+                .map_err(|_| Expected(space_form())),
         ),
         _ => None,
     }
@@ -173,7 +157,7 @@ fn space_option(value: &str) -> Result<Space, ProgramRefusal> {
     value.parse().map_err(|_| {
         ProgramRefusal::InvalidArgument(InvalidArgument {
             argument: "--space".to_owned(),
-            expected: SPACE.to_owned(),
+            expected: space_form(),
             valid: None,
         })
     })
@@ -188,7 +172,7 @@ fn server_option(value: &str) -> Result<Address, ProgramRefusal> {
     Address::parse(value).ok_or_else(|| {
         ProgramRefusal::InvalidArgument(InvalidArgument {
             argument: "--server".to_owned(),
-            expected: ADDRESS.to_owned(),
+            expected: Address::FORM.to_owned(),
             valid: None,
         })
     })

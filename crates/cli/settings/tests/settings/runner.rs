@@ -181,7 +181,7 @@ mail = "mail"
 
 /// A value that a setting of the runner does not take is refused in each layer that gives it, with the change that the layer needs, and judges no rule: a variable set to nothing is given, and refused as such alone.
 ///
-/// Scenario: `runner.kind` is given `remote` by its variable; the address is given, by its variable beside `temporal`, a host with no port, a port of 0, of 65536, with a leading zero, an IPv6 address unclosed, a path after the port, no host, a host that begins with `-`, and a host with an empty label; `tls` is given `"true"`, a text, by the file and `yes` by its variable; the namespace is given nothing by its variable, the runner being local; `queue` is given a number by the file; `queues` a text.
+/// Scenario: `runner.kind` is given `remote` by its variable; the address is given, by its variable beside `temporal`, a host with no port, a port of 0, of 65536, with a leading zero, an IPv6 address unclosed, an IPv6 address with a zone, a path after the port, no host, a host that begins with `-`, and a host with an empty label; `tls` is given `"true"`, a text, by the file and `yes` by its variable; the namespace is given nothing by its variable, the runner being local; `queue` is given a number by the file; `queues` a text.
 ///
 /// Expected behavior:
 /// - `runner.kind` is refused from the variable, to be set to `local` or `temporal`;
@@ -225,6 +225,7 @@ fn a_value_that_a_runner_setting_does_not_take_is_refused_in_each_layer() {
         "temporal.example.com:65536",
         "temporal.example.com:07233",
         "[::1:7233",
+        "[fe80::1%eth0]:7233",
         "temporal.example.com:7233/",
         ":7233",
         "-temporal:7233",
