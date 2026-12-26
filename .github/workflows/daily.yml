@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # What is judged of the repository once a day, and on each push to `main`, apart from
 # the changes that `ci.yml` judges: the advisories published against what the four lock
-# files hold, and the rules of `main`. Neither is a check of a change, since an advisory
-# comes out on a day that no change did, so neither is in `ci-ok`. A red run is told by
-# GitHub's own notice of a failed scheduled run.
+# files hold, and the rules of `main`. Neither is a check of every change, since an
+# advisory comes out on a day that no change did, so neither job is in `ci-ok`. A pull
+# request that changes a lock file or `deny.toml` reads the advisories too, by the same
+# four commands, in the job `scans` of `ci.yml`. A red run is told by GitHub's own notice
+# of a failed scheduled run.
 # It reads the repository and no secret, and publishes nothing.
 name: daily
 
