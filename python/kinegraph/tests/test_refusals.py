@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import JsonValue
 
+from kinegraph import refusals, runs
 from kinegraph.problem import Class
 from kinegraph.refusals import (
     CLASSES,
@@ -56,6 +57,7 @@ def test_each_reason_has_its_exception_under_its_class_and_no_exception_stands_w
     Expected behavior:
     - the six classes' exceptions are the six classes of the problem, each named as its code;
     - each reason that is not a class's name has an exception of its own, under its class's;
+    - a reason that has a class's name, such as `not_found`, is of that class;
     - no exception stands for a reason that neither the file nor the program gives.
     """
     stated = json.loads(REASONS.read_text("utf-8"))["items"]
@@ -70,6 +72,27 @@ def test_each_reason_has_its_exception_under_its_class_and_no_exception_stands_w
     assert classes == {code.value: code for code in Class}
     assert of_reasons == {reason: code for reason, code in given.items() if reason not in classes}
     assert all(given[reason] is code for reason, code in classes.items() if reason in given)
+
+
+def test_the_runs_give_each_exception_of_a_refusal_beside_the_client_and_its_replies() -> None:
+    """`kinegraph.runs` gives `Refusal`, each class's exception and each reason's, and no other.
+
+    Scenario: the names that `kinegraph.runs` gives are read beside the exceptions that
+    `kinegraph.refusals` holds.
+
+    Expected behavior:
+    - the package gives `Refusal`, the six classes' exceptions and each reason's, under the
+      names that they bear, and beside them only the client, `Runs`, and the models of what it
+      answers, `Started` and `Record`.
+    """
+    exceptions = {
+        exception.__name__
+        for of_class in CLASSES
+        for exception in (of_class, *of_class.__subclasses__())
+    }
+
+    assert set(runs.__all__) == {"Refusal", *exceptions, "Runs", "Started", "Record"}
+    assert all(getattr(runs, name) is getattr(refusals, name) for name in ["Refusal", *exceptions])
 
 
 def test_a_refusal_carries_the_problem_s_members_under_their_names_and_says_its_title() -> None:
