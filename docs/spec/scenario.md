@@ -191,6 +191,8 @@ Expectations are read where the rehearsal stopped as `ended` or as `waiting`. Wh
 
 ## 7. Laws
 
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
+
 | | Law | Held by |
 |---|---|---|
 | N1 | **The same scenario, the same rehearsal.** One scenario, with one document and one lock file, gives the same whenever and wherever it is rehearsed | the rehearsals' suite, which rehearses each of its scenarios twice and compares what the two give, in their canonical form; `the_same_scenario_gives_the_same_each_time_it_is_rehearsed` |

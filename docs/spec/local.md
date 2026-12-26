@@ -112,7 +112,7 @@ Where it is the run's record that cannot be read, or that does not agree with wh
 
 ## 8. Laws
 
-Each law names what holds it. L2 and L13 of the [foundations](foundations.md) hold this runner as they hold the Temporal one, and the runners' shared suite holds it to L13 and R2 as it holds every runner. The laws below are this runner's alone: this runner's suite holds them, and they are no part of the shared suite.
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does. L2 and L13 of the foundations hold this runner as they hold the Temporal one, and the runners' shared suite holds it to L13 and R2 as it holds every runner. The laws below are this runner's alone: this runner's suite holds them, and they are no part of the shared suite.
 
 | # | Law | Held by |
 |---|---|---|

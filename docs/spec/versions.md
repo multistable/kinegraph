@@ -87,7 +87,7 @@ While both serve, either may answer a request (§3). The store is not moved agai
 
 ## 6. Laws
 
-Each law names what holds it.
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
 
 | # | Law | Held by |
 |---|---|---|
