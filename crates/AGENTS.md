@@ -1,4 +1,4 @@
-`crates/` is the Rust workspace: the program `kinegraph`, the published language, and what both are built from. The root hub holds for it. `tools/xtask` is in the workspace, and [`tools/AGENTS.md`](../tools/AGENTS.md) is its hub.
+`crates/` is the Rust workspace: the program `kinegraph`, the published language, and what both are built from. The root hub holds for it. `tools/xtask` is in the workspace; [`tools/AGENTS.md`](../tools/AGENTS.md) is its hub.
 
 ## Rules
 
@@ -17,7 +17,7 @@
 
 - A folder that holds an `AGENTS.md`: mapped by that hub.
 - `crates/formats/<context>`: a context's published language.
-- `crates/formats/output`: what the program says of itself and of a refusal.
+- `crates/formats/output`: what the program says of itself, of a refusal, and how a client reads a reply.
 - `crates/hosts/kinegraph`: the program.
 - [`crates/sdk/`](sdk/AGENTS.md): the row `sdk`, what a kind's work is written with in Rust.
 
@@ -28,7 +28,7 @@ Owns:
 - **row**: a folder of `crates/` whose crates import only from the rows below it.
 - **layer**: one of a context's six folders, from `api` down to `domain`.
 - **crate**: one package of the workspace, at its place.
-- **`KINEGRAPH_TEST_POSTGRES_URL`**: the address of a Postgres that the stores' suites may use for their tests. In CI the member `crates` alone has one.
+- **`KINEGRAPH_TEST_POSTGRES_URL`**: the address of a Postgres for the stores' suites. In CI the member `crates` alone has one.
 
 ## Commands
 

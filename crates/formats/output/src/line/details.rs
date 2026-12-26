@@ -101,7 +101,7 @@ impl CredentialSource {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CredentialWhy {
-    /// The file cannot be read.
+    /// The file cannot be read, or what is to hold the credential is not UTF-8.
     Unreadable,
     /// It holds nothing, once the white space around it is left out.
     Empty,

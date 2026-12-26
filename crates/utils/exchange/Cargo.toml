@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-exchange"
+description = "One request to a server and its reply, over a connection of its own: a server's address as it is written, a credential read from a variable or a file and judged, the certificates that verify an `https://` server, and the exchange itself, over TCP, TLS and HTTP/1.1."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# hyper, hyper-util, http-body-util, tokio, tokio-rustls, rustls and rustls-native-certs
+# carry the exchange, as the workspace's manifest says of each. The caller gives the runtime.
+[dependencies]
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
