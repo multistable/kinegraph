@@ -15,7 +15,8 @@ with a call that its test gave no reply for, whose connection it drops, as the R
 does. Each file of the server's tests serves it. Beside it stand a beat asked of a server, a
 server's problem and the header sent beside it, the problem `unavailable` that more than one file
 sends, the two replies that more than one file gives it, a `beat`'s `go_on` and a `settle`'s
-`accepted`, and the variable that names a credential's file.
+`accepted`, the variable that names a credential's file, and `FIRST_WAIT`, the first wait of the
+tests' quick pace.
 """
 
 import asyncio
