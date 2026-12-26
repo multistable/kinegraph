@@ -26,10 +26,11 @@
 - `python/kinegraph/src/kinegraph/sdk/placed.py`: the place that a violation names, read by walking the model's core schema along pydantic's `loc`; what it does not know, or cannot follow, ends the walk above, as its head says.
 - `python/kinegraph/src/kinegraph/sdk/serving.py`: the worker's loop, once `Worker.run` has started it, and what the loop needs. No name of it is the package's own but `NotServed`, which `kinegraph.sdk.worker` gives.
 - `python/kinegraph/src/kinegraph/sdk/carried.py`: what the two workers share, as its head lists.
-- `python/kinegraph/src/kinegraph/sdk/temporal/`: the worker for the Temporal runner, built with the extra `kinegraph[temporal]`, which no other module loads. `told.py` reads what it is told (worker §5), and `activity.py` does each job (temporal §5).
+- `python/kinegraph/src/kinegraph/sdk/temporal/`: the worker for the Temporal runner, built with the extra `kinegraph[temporal]`, which no other module loads, as its head says.
 - `python/kinegraph/src/kinegraph/formats/access/space.py`: the form of a space's name (principals §1).
 - `python/kinegraph/src/kinegraph/server/__init__.py`: how a worker and a client reach their server: what each is told, each call, how long a refused call waits before it is asked again, and for how long a client asks. It stands below `sdk` and `client`, so that the worker's loop and the client write each body and each wait the same way.
 - `python/kinegraph/src/kinegraph/client/refusals.py`: the exception that a client raises for each class and each reason of `contracts/reasons.json`, and for the program's own three, `server_unverified`, `server_unreachable` and `reply_unread`, whose titles `server/__init__.py` gives, written by hand.
+- `python/kinegraph/src/kinegraph/server/credential.py`: a credential, read and judged (command line §5).
 - `python/kinegraph/src/kinegraph/server/received.py`: how a reply of HTTP/1.1 is read from a connection. It knows no word of kinegraph.
 - `python/kinegraph/src/kinegraph/client/runs.py`: `Runs`, the client of a space's runs. Each law that its head lists is held by a test of `python/kinegraph/tests/client/test_runs.py`, or of `python/kinegraph/tests/client/test_runs_asking.py`, for how long a refused call is asked again.
 - `python/kinegraph/src/kinegraph/sdk/secret.py`: how a worker's library finds a secret's value in its file, puts it at its position and withholds it from what an attempt settles (worker §2).

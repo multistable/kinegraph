@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """How a worker or a client reaches its server: what it is told, and each call that it makes there.
 
-`kinegraph.server.received` reads a reply of HTTP/1.1 from a server's connection, whole.
+`kinegraph.server.received` reads a reply of HTTP/1.1 from a server's connection, whole, and
+`kinegraph.server.credential` reads a credential from its variable or its file, and judges it.
 
 A worker or a client is told its server, its space and its credential as a leaf of the command line
 is (worker §5, command line §6). What the code that makes it names wins over a variable, which is
@@ -46,7 +47,6 @@ import ipaddress
 import json
 import re
 import ssl
-import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,6 +58,7 @@ from pydantic import JsonValue, TypeAdapter, ValidationError
 from kinegraph.formats.describe import Context
 from kinegraph.formats.model import Model
 from kinegraph.formats.problem import Class, Problem
+from kinegraph.server.credential import UnusableError, credential_of, utf8
 from kinegraph.server.received import NoReplyError, UnreadError, received, retry_after
 
 # Where a server in development listens, and so where a worker or a client that is told none asks.
@@ -82,9 +83,6 @@ every later try, its hold too, is. The one try that follows a problem of the cla
 the waits of one to thirty seconds, is the library's own, and no page states it. A caller that
 wants less cancels the call, as any `await` is cancelled, and one that wants more calls again.
 """
-
-# The longest credential that a server reads, in bytes (principals §2).
-_CREDENTIAL_BYTES = 8 * 1024
 
 # What something in front of a server answers, with no problem, where the server cannot be reached
 # for now (command line §5, `server_unreachable`).
@@ -174,10 +172,6 @@ class Met:
     """The wait that the reply's `Retry-After` header gives in seconds, where it gives one."""
 
 
-class UnusableError(Exception):
-    """What was read is no credential, for the reason that the message says (command line §5)."""
-
-
 class Server:
     """The server that a worker or a client asks, in its one space, with its credential."""
 
@@ -227,7 +221,7 @@ class Server:
             details = {"variable": "KINEGRAPH_CREDENTIAL_FILE", "expected": expected}
             raise NotStarted(why, reason="invalid_variable", details=details)
         spaced = environ.get("KINEGRAPH_SPACE") if space is None else None
-        if spaced is not None and _utf8(spaced) is None:
+        if spaced is not None and utf8(spaced) is None:
             why = f"KINEGRAPH_SPACE holds bytes that are not UTF-8: set it to {_SPACE}"
             details = {"variable": "KINEGRAPH_SPACE", "expected": _SPACE}
             raise NotStarted(why, reason="invalid_variable", details=details)
@@ -236,7 +230,7 @@ class Server:
             why = f"the server that the code names is no server's address: name {_ADDRESS}"
             details = {"argument": "server", "expected": _ADDRESS}
             raise NotStarted(why, reason="invalid_argument", details=details)
-        if space is not None and _utf8(space) is None:
+        if space is not None and utf8(space) is None:
             why = f"the space that the code names holds what UTF-8 does not write: name {_SPACE}"
             details = {"argument": "space", "expected": _SPACE}
             raise NotStarted(why, reason="invalid_argument", details=details)
@@ -437,54 +431,6 @@ def _address(text: str) -> SplitResult | None:
     ):
         return None
     return address
-
-
-def credential_of(source: str | Path) -> str:
-    """Returns the credential that a variable or a file holds, or refuses what is none.
-
-    The white space around it is left out. What is left is no credential where it is empty, not
-    UTF-8, longer than 8 KiB, or holds white space inside or a control character (command line §5).
-    A file's bytes are read as a variable's are, where those that are not UTF-8 are held as lone
-    surrogates, so that each is judged once, and no error that holds what was read is raised.
-    """
-    if isinstance(source, Path):
-        try:
-            text = source.read_bytes().decode(errors="surrogateescape")
-        except OSError as error:
-            why = f"cannot be read: {error.strerror or error}"
-            raise UnusableError(why) from error
-    else:
-        text = source
-    credential = text.strip()
-    if not credential:
-        why = "holds no credential: it is empty"
-        raise UnusableError(why)
-    written = _utf8(credential)
-    if written is None:
-        why = "holds text that is not UTF-8"
-        raise UnusableError(why)
-    if len(written) > _CREDENTIAL_BYTES:
-        why = "holds no credential: it is longer than 8 KiB"
-        raise UnusableError(why)
-    if any(character.isspace() for character in credential):
-        why = "holds no credential: it holds white space inside"
-        raise UnusableError(why)
-    if any(unicodedata.category(character) == "Cc" for character in credential):
-        why = "holds no credential: it holds a control character"
-        raise UnusableError(why)
-    return credential
-
-
-def _utf8(text: str) -> bytes | None:
-    """Returns the text as UTF-8, or None where it holds a lone surrogate, which UTF-8 cannot write.
-
-    Python holds each byte of a variable that is not UTF-8 as one, and the encoding's error would
-    hold the text.
-    """
-    try:
-        return text.encode()
-    except UnicodeEncodeError:
-        return None
 
 
 def waited(refused: Met, refusals: int) -> float:

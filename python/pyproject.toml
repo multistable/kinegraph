@@ -354,7 +354,7 @@ name = "How a part reaches its server imports only what is below it"
 type = "layers"
 containers = ["kinegraph.server"]
 exhaustive = true
-layers = ["received"]
+layers = ["credential | received"]
 
 [[tool.importlinter.contracts]]
 name = "A model imports only what is below it"
