@@ -3,7 +3,6 @@
 //!
 //! An option's JSON text is judged with the leaf's words, as `invalid_argument` where it writes no object. A file is read as the leaf runs, once what it is told is judged: `no_file` where it is not there, `read_refused` where the system refuses it, `file_unreadable` where it is a folder or not UTF-8, and `invalid_argument` of the option where it holds no JSON object, or more than 2,097,152 bytes, the bound of a call's body (API §1), of which no more than one past the bound is read. A file and standard input are each read on a thread of their own, so that the leaf's time ends a read that does not end (command line §7). A path is resolved from the folder that the program was started in, which is asked for only for a relative one, and a refusal holds it as the system resolves it, cut as a text that the caller gave is (command line §10 item 3).
 
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use cli_runtime::{Expected, NotText};
@@ -177,25 +176,14 @@ fn input_text(input: Option<Box<dyn std::io::Read + Send>>) -> Result<Read, Prog
         })
     };
     let input = input.ok_or_else(|| refused("another option read standard input".to_owned()))?;
-    let bytes = bounded(input).map_err(|error| refused(error.to_string()))?;
+    let bytes =
+        cli_runtime::read_within(input, BOUND).map_err(|error| refused(error.to_string()))?;
     let path = INPUT.to_owned();
     bytes.map_or(Ok(Read::Past), |bytes| {
         String::from_utf8(bytes)
             .map(Read::Text)
             .map_err(|_| ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 { path }))
     })
-}
-
-/// Returns the bytes that `reader` holds, read as far as [`BOUND`] and one byte more, or none where it holds more than the bound.
-///
-/// # Errors
-///
-/// What the system says where it refuses the read.
-fn bounded(reader: impl std::io::Read) -> std::io::Result<Option<Vec<u8>>> {
-    let mut bytes = Vec::new();
-    reader.take(BOUND + 1).read_to_end(&mut bytes)?;
-    let within = u64::try_from(bytes.len()).is_ok_and(|read| read <= BOUND);
-    Ok(within.then_some(bytes))
 }
 
 /// Returns the refusal of the option of `member`, whose value gives no object, with `expected`, what it is to be.
