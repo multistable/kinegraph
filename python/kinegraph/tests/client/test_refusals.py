@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from pydantic import JsonValue
 
-from kinegraph import refusals, runs
-from kinegraph.formats.problem import Class
-from kinegraph.refusals import (
+from kinegraph import client
+from kinegraph.client import refusals
+from kinegraph.client.refusals import (
     CLASSES,
     Forbidden,
     NotFound,
@@ -20,10 +20,11 @@ from kinegraph.refusals import (
     raised,
     reason_of,
 )
+from kinegraph.formats.problem import Class
 from kinegraph.server import REPLY_UNREAD, SERVER_UNREACHABLE, SERVER_UNVERIFIED, Met
 
 # The reasons that a server gives, with the class of each.
-REASONS = Path(__file__).parents[3] / "contracts/reasons.json"
+REASONS = Path(__file__).parents[4] / "contracts/reasons.json"
 
 # The program's own reasons, which a call meets where no problem came (command line §5).
 OWN = {
@@ -121,10 +122,10 @@ def test_each_reason_s_exception_names_its_reason_and_says_its_title() -> None:
 
 
 def test_the_runs_give_each_exception_of_a_refusal_beside_the_client_and_its_replies() -> None:
-    """`kinegraph.runs` gives `Refusal`, each class's exception and each reason's, and no other.
+    """`kinegraph.client` gives `Refusal`, each class's exception and each reason's, and no other.
 
-    Scenario: the names that `kinegraph.runs` gives are read beside the exceptions that
-    `kinegraph.refusals` holds.
+    Scenario: the names that `kinegraph.client` gives are read beside the exceptions that
+    `kinegraph.client.refusals` holds.
 
     Expected behavior:
     - the package gives `Refusal`, the six classes' exceptions and each reason's, under the
@@ -137,8 +138,10 @@ def test_the_runs_give_each_exception_of_a_refusal_beside_the_client_and_its_rep
         for exception in (of_class, *of_class.__subclasses__())
     }
 
-    assert set(runs.__all__) == {"Refusal", *exceptions, "Runs", "Started", "Record"}
-    assert all(getattr(runs, name) is getattr(refusals, name) for name in ["Refusal", *exceptions])
+    assert set(client.__all__) == {"Refusal", *exceptions, "Runs", "Started", "Record"}
+    assert all(
+        getattr(client, name) is getattr(refusals, name) for name in ["Refusal", *exceptions]
+    )
 
 
 def test_a_refusal_carries_the_problem_s_members_under_their_names_and_says_its_title() -> None:

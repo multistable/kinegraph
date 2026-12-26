@@ -1,19 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What happens when a graph runs, as a worker takes part in it and a client starts and reads it.
+"""A client of a space, and what it raises when a call of it is refused.
 
-`kinegraph.formats.runs.calls` holds the models of the worker's three calls and of the details of
-`secret.not_found` and of `given.violated`, and `kinegraph.sdk.secret`, written by hand, how a
-secret's value is found, put in and withheld at each attempt. `kinegraph.runs.client`, written by
-hand, holds `Runs`, the client of the runs of a space, which the package gives with the models of
-what it answers, `Started` of `kinegraph.formats.runs.start` and `Record` of
-`kinegraph.formats.runs.read`, and with what it raises for a refused call, of
-`kinegraph.refusals`: `Refusal`, an exception for each class under it, and one for each reason
+- `kinegraph.client.runs`: `Runs`, the client of the runs of one space.
+- `kinegraph.client.refusals`: an exception for each class of a refusal, and for each reason.
+
+The folder gives `Runs` with the models of what it answers, `Started` and `Record`, and what it
+raises for a refused call: `Refusal`, an exception for each class under it, and one for each reason
 under its class.
 """
 
-from kinegraph.formats.runs.read import Record
-from kinegraph.formats.runs.start import Started
-from kinegraph.refusals import (
+from kinegraph.client.refusals import (
     AnswerRefused,
     CredentialRefused,
     DeploymentRefused,
@@ -43,7 +39,9 @@ from kinegraph.refusals import (
     UnsupportedMediaType,
     VersionUnspoken,
 )
-from kinegraph.runs.client import Runs
+from kinegraph.client.runs import Runs
+from kinegraph.formats.runs.read import Record
+from kinegraph.formats.runs.start import Started
 
 __all__ = [
     "AnswerRefused",

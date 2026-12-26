@@ -11,7 +11,7 @@ Laws:
 - an argument that the call's model refuses raises pydantic's `ValidationError`, and nothing is
   sent;
 - a refused call raises the exception of its reason, or of its class where the client knows none
-  (`kinegraph.refusals`), and a reply is read past what its model does not know (API §9);
+  (`kinegraph.client.refusals`), and a reply is read past what its model does not know (API §9);
 - a call is asked again with the bytes of its first try (API §8): a `read`, and each read of a
   `wait`, after no reply or a problem of the class `transient`; a `start` so only where it
   carries a key, since a start sent again with its key gets the same run (starts §3), and one
@@ -35,12 +35,12 @@ import os
 from pydantic import JsonValue
 
 from kinegraph import server
+from kinegraph.client.refusals import raised
 from kinegraph.formats.describe import Context
 from kinegraph.formats.model import bounds
 from kinegraph.formats.problem import Class
 from kinegraph.formats.runs.read import Read, Record
 from kinegraph.formats.runs.start import Start, Started
-from kinegraph.refusals import raised
 from kinegraph.server import Answered, ReplyT, Server, waited, written
 
 # How long each read of a `wait` asks the server to hold it, in seconds: the most that `Read` takes

@@ -18,7 +18,7 @@ from desk import CREDENTIAL_FILE, PROBLEM, UNAVAILABLE, Desk, Reply, answered, p
 from desk import unjudged as out_of_schema
 from pydantic import ValidationError
 
-from kinegraph.runs import (
+from kinegraph.client import (
     CredentialRefused,
     Forbidden,
     InternalError,

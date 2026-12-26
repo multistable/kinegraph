@@ -303,11 +303,14 @@ enableTypeIgnoreComments = false
 # The scripts of `packaging/` load their own folder's modules, as these are read here.
 executionEnvironments = [{ root = "../packaging" }, { root = "." }]
 
-# The one order of the package: each part imports only those on the lines below it, and two on
-# one line are strangers. The first list holds the package's top; the second, the folders of
-# the published language's models, the six contexts as in `crates/map.toml`, each in brackets
-# until it has a folder, above the modules that every context's models read. A module or a
-# folder that no line of its list names is refused.
+# The one order of the package, in five lists: in each, a part imports only those on the lines
+# below it, and two on one line are strangers. The first holds the package's four folders: what a
+# handler is written with and its worker, and a client, above how either reaches its server, above
+# the published language's models. Each of the four folders has its list. That of
+# `kinegraph.formats` holds the folders of the models, the six contexts as in `crates/map.toml`,
+# each in brackets until it has a folder, above the modules that every context's models read. A
+# module or a folder that no line of its list names is refused, at the package's top and inside
+# each of its four folders.
 [tool.importlinter]
 root_package = "kinegraph"
 
@@ -317,8 +320,7 @@ type = "layers"
 containers = ["kinegraph"]
 exhaustive = true
 layers = [
-    "sdk | runs",
-    "refusals",
+    "sdk | client",
     "server",
     "formats",
 ]
@@ -334,6 +336,16 @@ layers = [
     "handlers",
     "manifested",
     "placed | secret",
+]
+
+[[tool.importlinter.contracts]]
+name = "A client imports only what is below it"
+type = "layers"
+containers = ["kinegraph.client"]
+exhaustive = true
+layers = [
+    "runs",
+    "refusals",
 ]
 
 [[tool.importlinter.contracts]]

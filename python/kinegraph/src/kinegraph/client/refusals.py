@@ -18,7 +18,7 @@ it, word for word: the title that `contracts/reasons.json` gives it, or that `ki
 gives one of the program's own.
 
 Written by hand, and held to `contracts/reasons.json` and to those titles both ways by
-`tests/test_refusals.py`.
+`tests/client/test_refusals.py`.
 """
 
 import re

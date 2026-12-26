@@ -2,7 +2,7 @@
 """The clauses of a client of the runs that say how long a refused call is asked again.
 
 Each test is one clause, named for its sentence, against the test server, as those of
-`test_client.py` are.
+`test_runs.py` are.
 """
 
 import time
@@ -12,7 +12,7 @@ from clauses import RUN, made, ran, record, refused
 from desk import PROBLEM, UNAVAILABLE, Desk, answered, late, problem, raw
 
 from kinegraph import server
-from kinegraph.runs import Record, ServerUnreachable, Unavailable
+from kinegraph.client import Record, ServerUnreachable, Unavailable
 
 
 @pytest.mark.usefixtures("quick")
