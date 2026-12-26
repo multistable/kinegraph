@@ -18,7 +18,7 @@ use output::{
 };
 use serde_json::{Map, Value};
 
-/// How an address is written, said in each refusal of one.
+/// How an address is written, said in each refusal of one. Its twin is the library's, in `crates/sdk/sdk/src/server/told.rs`; no row holds the sentence once, since it names the development address, which `output` cannot read, and the exchange holds no refusal's words.
 const ADDRESS: &str = concat!(
     "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as `",
     exchange::development!(),

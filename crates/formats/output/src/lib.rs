@@ -44,7 +44,7 @@ pub use line::{
     Version, written_bytes,
 };
 pub use problem::Problem;
-pub use problem_read::{ProblemRead, ReplyRead};
+pub use problem_read::{ProblemRead, REPLY_SECONDS, ReplyRead};
 pub use reason::Reason;
 pub use reasons::{ReasonItem, Reasons};
 pub use refusal::{

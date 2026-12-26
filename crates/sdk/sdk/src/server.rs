@@ -48,9 +48,6 @@ use serde_json::Value;
 
 use told::{ADDRESS, SPACE, unusable_said};
 
-/// How long a reply is waited for, in seconds, beyond the time that the call asks the server to hold it (command line §6).
-const REPLY_SECONDS: u64 = 60;
-
 /// The server that a worker asks, in its one space, with the credential that it presents.
 pub struct Server {
     /// The server's address, judged, with what verifies it where it is `https://`.
@@ -210,7 +207,7 @@ impl Server {
             context.name()
         );
         let credential = self.credential();
-        let patience = u64::from(wait_seconds) + REPLY_SECONDS;
+        let patience = u64::from(wait_seconds) + output::REPLY_SECONDS;
         let exchanged =
             self.peer
                 .exchanged(&path, body.to_string().into_bytes(), credential.as_deref());

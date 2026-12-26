@@ -5,7 +5,7 @@
 
 use exchange::Unusable;
 
-/// How an address is written, said in each refusal of one.
+/// How an address is written, said in each refusal of one. Its twin is the client's, in `crates/cli/client/src/told.rs`; no row holds the sentence once, since it names the development address, which `output` cannot read, and the exchange holds no refusal's words.
 pub(crate) const ADDRESS: &str = concat!(
     "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as `",
     exchange::development!(),

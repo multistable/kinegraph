@@ -14,9 +14,6 @@ use serde_json::{Map, Value};
 
 use crate::Client;
 
-/// How long a reply is waited for, in seconds, beyond the time that the call asks the server to hold it (command line §6).
-const REPLY_SECONDS: u64 = 60;
-
 /// The program's own reasons that every leaf that asks a server about a space can meet, in command line §5's order: its words, then what it is told, then what its call meets.
 const ASKING: [ProgramReason; 9] = [
     ProgramReason::UnknownOption,
@@ -95,7 +92,7 @@ impl Client {
             exchange::quoted(self.space.as_str()),
             context.name()
         );
-        let patience = u64::from(wait_seconds) + REPLY_SECONDS;
+        let patience = u64::from(wait_seconds) + output::REPLY_SECONDS;
         let body = Value::Object(body.clone()).to_string().into_bytes();
         let exchanged = self.peer.exchanged(&path, body, self.credential.as_deref());
         let server = || crate::told::rewritten(self.peer.address());
