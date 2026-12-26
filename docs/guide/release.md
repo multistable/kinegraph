@@ -26,13 +26,13 @@ holds the program of the archive whose bill that is, `kinegraph-cli` and the
 TypeScript client hold no dependency, and the Python client's one dependency is a
 range that its installer chooses, not a file that the build holds.
 
-## Install one by its SHA-256
+## Install one by its digest
 
 ```sh
 gh release download dev-<commit> --repo multistable/kinegraph --pattern SHA256SUMS --pattern '<wheel>'
 sha256sum --check --ignore-missing SHA256SUMS
 gh attestation verify '<wheel>' --repo multistable/kinegraph --signer-workflow multistable/kinegraph/.github/workflows/release.yml
-printf 'kinegraph-cli @ https://github.com/multistable/kinegraph/releases/download/dev-<commit>/<wheel> --hash=sha256:<its SHA-256 in SHA256SUMS>\n' > requirements.txt
+printf 'kinegraph-cli @ https://github.com/multistable/kinegraph/releases/download/dev-<commit>/<wheel> --hash=sha256:<its digest in SHA256SUMS>\n' > requirements.txt
 uv pip install --require-hashes --requirements requirements.txt
 ```
 
