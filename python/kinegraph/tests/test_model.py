@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
-"""`Model`: the one writer of the models that are written from a schema."""
+"""`Model`, the one writer of the models written from a schema, and `bounds`, their bounds."""
 
 import json
 import math
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated
 
 import pytest
 from pydantic import Field, JsonValue, ValidationError
 
-from kinegraph.model import Model
+from kinegraph.model import Model, bounds
+from kinegraph.runs.calls import Take
+from kinegraph.runs.read import Read
 
 
 class Sample(Model):
@@ -109,3 +112,61 @@ def test_a_number_that_is_not_finite_is_refused_where_it_is_written(
         sample.written()
 
     assert [error["loc"] for error in refused.value.errors()] == [at]
+
+
+@dataclass(frozen=True)
+class Interval:
+    """A field's bound in the form of an interval, as pydantic may hold one, a side unset."""
+
+    ge: int | None = None
+    le: float | None = None
+
+
+@pytest.mark.parametrize(
+    ("field", "metadata"),
+    [
+        pytest.param("build", None, id="no-bound"),
+        pytest.param("max_jobs", [Interval(ge=1)], id="least-alone"),
+        pytest.param("max_jobs", [Interval(ge=1), Interval(le=1.5)], id="most-not-whole"),
+    ],
+)
+def test_a_field_with_no_whole_least_and_most_is_refused_where_its_bounds_are_read(
+    field: str, metadata: list[Interval] | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A field whose model states no whole least and most fails where its bounds are read.
+
+    Scenario: the bounds of a field of `take`'s body are read where the field has none, where its
+    model holds an interval with no most, and where its most is not a whole number.
+
+    Expected behavior:
+    - a `TypeError` names the field, and no bound is given back.
+    """
+    if metadata is not None:
+        monkeypatch.setattr(Take.model_fields[field], "metadata", metadata)
+
+    with pytest.raises(TypeError) as refused:
+        bounds(Take, field)
+
+    assert str(refused.value) == f"`Take.{field}` states no whole least and most, as `ge` and `le`"
+
+
+@pytest.mark.parametrize(
+    ("model", "field", "expected"),
+    [
+        pytest.param(Take, "max_jobs", (1, 100), id="take-max-jobs"),
+        pytest.param(Take, "wait_seconds", (0, 60), id="take-wait-seconds"),
+        pytest.param(Read, "wait_seconds", (0, 60), id="read-wait-seconds"),
+    ],
+)
+def test_the_bounds_of_a_field_are_the_least_and_the_most_that_its_model_states(
+    model: type[Model], field: str, expected: tuple[int, int]
+) -> None:
+    """A field's bounds are read from the `ge` and `le` that its generated model states.
+
+    Scenario: the bounds are read of `take`'s `max_jobs` and `wait_seconds`, and of `read`'s
+    `wait_seconds`.
+
+    Expected behavior:
+    - each is the least and the most that the field's schema states.
+    """
+    assert bounds(model, field) == expected
