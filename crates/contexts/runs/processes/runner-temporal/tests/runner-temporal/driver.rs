@@ -93,7 +93,7 @@ async fn drive_on(client: Client, case: &Case) -> Result<Ran, Unfinished> {
         return Err(Unfinished);
     }
     let record = rig.record(&run).await;
-    let commands = issued(steps, &run);
+    let commands = issued(by_step(steps, &run));
     Ok(Ran {
         run,
         record,
@@ -101,15 +101,23 @@ async fn drive_on(client: Client, case: &Case) -> Result<Ran, Unfinished> {
     })
 }
 
-/// Returns each command that the steps of `run` that `steps` told were issued for, the steps in their order: a step told again, as where Temporal carried the program on from its history, is taken once.
-fn issued(mut steps: UnboundedReceiver<Stepped>, run: &RunId) -> Vec<Command> {
+/// Returns each command that the steps of `told` were issued for, the steps in the order of their numbers.
+pub(crate) fn issued(told: BTreeMap<NonZeroU64, Vec<Command>>) -> Vec<Command> {
+    told.into_values().flatten().collect()
+}
+
+/// Returns the commands that each step of `run` that `steps` told was issued for, by the step's number: a step told again, as where Temporal carried the program on from its history, is taken once, as it was first told.
+pub(crate) fn by_step(
+    mut steps: UnboundedReceiver<Stepped>,
+    run: &RunId,
+) -> BTreeMap<NonZeroU64, Vec<Command>> {
     let mut by_step: BTreeMap<NonZeroU64, Vec<Command>> = BTreeMap::new();
     while let Ok(stepped) = steps.try_recv() {
         if stepped.run == *run {
             by_step.entry(stepped.step).or_insert(stepped.commands);
         }
     }
-    by_step.into_values().flatten().collect()
+    by_step
 }
 
 /// What settles each attempt of a case's `refund` as the case says, and keeps whether one was asked for that the case does not settle.

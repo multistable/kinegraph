@@ -5,10 +5,12 @@ use std::time::Duration;
 
 use kinegraph_runs::record::Status;
 
-use kinegraph_runner::{Runner, case};
+use kinegraph_runner::{Ran, Runner, case, observed};
 use serde_json::json;
 use temporalio_common::protos::temporal::api::enums::v1::EventType;
+use tokio::sync::mpsc::unbounded_channel;
 
+use crate::driver::{by_step, issued};
 use crate::kept_texts::kept;
 use crate::shop;
 use crate::stored::{Losing, Stored};
@@ -90,12 +92,15 @@ fn two_waits_end_in_the_order_of_their_instants() {
 /// Expected behavior:
 /// - the first worker's map holds the revision's graph once its reading of the start has answered, which loaded it, and its program, which found it there, failed no task;
 /// - the second worker's map holds no graph as it starts;
-/// - the program ends, and the record gives what the runners' suite expects of the case.
+/// - the program ends, and the record gives what the runners' suite expects of the case;
+/// - the steps that the program told its watcher, across both workers, are numbered from 1 with no gap, and give the case's commands, the step that the second worker made again taken once.
 ///
-/// It breaks where a program that does not find its graph in the map does not ask for it to be loaded: the task fails each time it is handed again, and the test does not end within its limit. And it breaks where the reading answers before it loads the graph: the first worker's program then fails its task.
+/// It breaks where a program that does not find its graph in the map does not ask for it to be loaded: the task fails each time it is handed again, and the test does not end within its limit. And it breaks where the reading answers before it loads the graph: the first worker's program then fails its task; and where the driver keeps every tell of a step: the step that the second worker made again is counted twice.
 #[test]
 fn a_run_is_carried_on_by_a_worker_whose_map_holds_no_graph() {
-    carried(LIMIT, |rig| async move {
+    carried(LIMIT, |mut rig| async move {
+        let (watcher, steps) = unbounded_channel();
+        rig.watcher = Some(watcher);
         let case = case("thin_small").unwrap();
         rig.deploy(&case);
         let first = graphs();
@@ -130,7 +135,16 @@ fn a_run_is_carried_on_by_a_worker_whose_map_holds_no_graph() {
             }),
         )
         .await;
-        assert_eq!(rig.observed(&run).await, expected(&case));
+        let told = by_step(steps, &run);
+        let numbers: Vec<u64> = told.keys().map(|number| number.get()).collect();
+        let counted: Vec<u64> = (1..=numbers.len().try_into().unwrap()).collect();
+        assert_eq!(numbers, counted);
+        let ran = Ran {
+            run: run.clone(),
+            record: rig.record(&run).await,
+            commands: Some(issued(told)),
+        };
+        assert_eq!(observed(&ran), case.expected);
     });
 }
 
