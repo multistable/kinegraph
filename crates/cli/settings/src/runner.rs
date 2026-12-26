@@ -13,7 +13,7 @@ use crate::address::{is_name, is_port};
 use crate::file::as_written;
 use crate::layer::Read;
 use crate::read::{Reading, Refused};
-use crate::readable::{Probed, probed};
+use crate::readable::{Probed, no_folder, probed};
 use crate::store::is_given;
 use crate::table::{
     RUNNER_ADDRESS, RUNNER_API_KEY_FILE, RUNNER_CA, RUNNER_KIND, RUNNER_NAMESPACE, RUNNER_QUEUE,
@@ -336,9 +336,7 @@ fn readable(
         Probed::Missing(_) => {
             format!("Name in `{name}` a file that this server can read: it is not there.")
         }
-        Probed::NoFolder => format!(
-            "Give `{name}` an absolute path, or start the server in a folder that is there: a relative path is read from the folder that the program was started in, which is gone."
-        ),
+        Probed::NoFolder => no_folder(name),
         Probed::Unreadable(why) => {
             format!("Name in `{name}` a file that this server can read: {why}.")
         }

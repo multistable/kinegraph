@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a start refuses of the runner's settings that rests on more than one, or on what a file holds (settings §4, rules 4, 5 and 8): the Temporal runner with no address, a setting of the Temporal runner given for the local runner, a file of TLS where TLS is off, the keys and the names of `runner.temporal.queues`, and a file that the server cannot read.
+//! What a start refuses of the runner's settings that rests on more than one, or on what a file holds (settings §4, rules 4, 5 and 8): the Temporal runner with no address, a setting of the Temporal runner given for the local runner, a file of TLS where TLS is off, the keys and the names of `runner.temporal.queues`, and a file that the server cannot read, or a relative path where the folder that the program was started in is gone.
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 
-use kinegraph_settings::{Layer, Tls};
+use kinegraph_settings::{Given, Layer, Tls, read};
 
 use crate::given::{SQLITE, folder, named, refused, settings, written};
 use crate::runner::{CREDENTIAL, TEMPORAL, temporal};
@@ -339,5 +340,43 @@ fn a_ca_or_an_api_key_file_that_cannot_be_read_is_refused() {
             ca: Some(folder().join(&there)),
             api_key_file: None
         })
+    );
+}
+
+/// A relative `ca` where the folder that the program was started in is gone is refused, since its file cannot be read from it.
+///
+/// Scenario: a start whose folder cannot be asked for is given, by their variables, the Temporal runner and its address, `tls = true`, a store in memory, and `ca = ca.pem`.
+///
+/// Expected behavior:
+/// - one refusal, `ca` from the variable, with the change that gives an absolute path.
+#[test]
+fn a_relative_ca_where_the_folder_is_gone_is_refused() {
+    let variables = [
+        TEMPORAL[0],
+        TEMPORAL[1],
+        ("KINEGRAPH_RUNNER_TEMPORAL_TLS", "true"),
+        ("KINEGRAPH_STORE_KIND", "memory"),
+        ("KINEGRAPH_RUNNER_TEMPORAL_CA", "ca.pem"),
+    ];
+    let variables = |name: &str| {
+        (variables.iter())
+            .find(|(variable, _)| *variable == name)
+            .map(|(_, value)| OsString::from(value))
+    };
+
+    let gone = read(&Given {
+        config: None,
+        options: &[],
+        variables: &variables,
+        folder: &|| None,
+    });
+
+    assert_eq!(
+        refused(gone),
+        [(
+            "runner.temporal.ca".to_owned(),
+            Layer::Variable,
+            "Give `runner.temporal.ca` an absolute path, or start the server in a folder that is there: a relative path is read from the folder that the program was started in, which is gone.".to_owned()
+        )]
     );
 }

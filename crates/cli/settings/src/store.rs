@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::layer::Read;
-use crate::readable::{Probed, probed};
+use crate::readable::{Probed, no_folder, probed};
 use crate::table::{MODE, STORE_DATA, STORE_KIND};
 use crate::takes::Takes;
 use crate::{Layer, Mode, SettingRefusal};
@@ -131,12 +131,8 @@ fn readable(
     let why = match probed(path, folder) {
         Probed::Readable(file) | Probed::Missing(file) => return Some(file),
         Probed::NoFolder => {
-            let change = "Give `store.data` an absolute path, or start the server in a folder that is there: a relative path is read from the folder that the program was started in, which is gone.";
-            refusals.push(SettingRefusal::new(
-                STORE_DATA.name,
-                layer,
-                change.to_owned(),
-            ));
+            let change = no_folder(STORE_DATA.name);
+            refusals.push(SettingRefusal::new(STORE_DATA.name, layer, change));
             return None;
         }
         Probed::Unreadable(why) => why,
