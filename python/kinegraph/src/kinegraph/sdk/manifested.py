@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """How a kind's manifest is worked out of a handler's models, and of what is given beside it.
 
-`kinegraph.handlers` is the package's one surface for a handler, and imports what this module
+`kinegraph.sdk.handlers` is the package's one surface for a handler, and imports what this module
 works out: the schemas of a configuration and of an output, the examples, a kind's text and its
 connection, the reasons for what no manifest can state, and the violation of a configuration
-that its model refuses, whose place, which `kinegraph.placed` reads, it cuts to what the
+that its model refuses, whose place, which `kinegraph.sdk.placed` reads, it cuts to what the
 configuration holds. No name here is the package's own, but `NotAnEffect`, which
-`kinegraph.handlers` gives.
+`kinegraph.sdk.handlers` gives.
 
 A violation keeps pydantic's message only where all that the message puts in comes from the
 type. A kind's code that raises one of pydantic's own error types with a context of its own making
@@ -27,7 +27,7 @@ from pydantic_core import CoreSchema, ErrorDetails
 
 from kinegraph.formats.graphs import manifest
 from kinegraph.formats.runs.calls import Found, Violation
-from kinegraph.placed import place_of, reached
+from kinegraph.sdk.placed import place_of, reached
 
 
 class NotAnEffect(TypeError):  # noqa: N818 -- named as the package names a text of no form, `NotASpace`

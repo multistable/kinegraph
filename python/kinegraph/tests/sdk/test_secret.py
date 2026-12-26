@@ -15,7 +15,7 @@ from schemas import definition, validate
 from shop import INVENTED, handed
 
 from kinegraph.formats.runs.calls import EffectJob, Failure, SecretRead
-from kinegraph.runs.secret import Filled, NotInForm, filled
+from kinegraph.sdk.secret import Filled, NotInForm, filled
 
 
 def secrets(tmp_path: Path, files: dict[str, bytes]) -> Path:

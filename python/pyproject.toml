@@ -317,15 +317,23 @@ type = "layers"
 containers = ["kinegraph"]
 exhaustive = true
 layers = [
+    "sdk | runs",
+    "refusals",
+    "server",
+    "formats",
+]
+
+[[tool.importlinter.contracts]]
+name = "What a handler is written with imports only what is below it"
+type = "layers"
+containers = ["kinegraph.sdk"]
+exhaustive = true
+layers = [
     "worker",
     "serving",
     "handlers",
     "manifested",
-    "placed",
-    "runs",
-    "refusals",
-    "server",
-    "formats",
+    "placed | secret",
 ]
 
 [[tool.importlinter.contracts]]

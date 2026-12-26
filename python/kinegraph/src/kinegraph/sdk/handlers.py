@@ -28,7 +28,7 @@ from pydantic_core import CoreSchema, SchemaValidator
 
 from kinegraph.formats.graphs import manifest
 from kinegraph.formats.runs.calls import EffectJob, Failure, SettleFailure, SettleResult
-from kinegraph.manifested import (
+from kinegraph.sdk.manifested import (
     NotAnEffect,
     connection_of,
     examples_of,
@@ -38,7 +38,7 @@ from kinegraph.manifested import (
     schema_of,
     violation_of,
 )
-from kinegraph.runs.secret import NotInForm, filled, withheld
+from kinegraph.sdk.secret import NotInForm, filled, withheld
 
 
 @dataclass(frozen=True, kw_only=True)

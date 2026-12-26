@@ -33,7 +33,7 @@ Laws:
   (command line §6);
 - a refused call that is asked again waits as the refusal's `Retry-After` says, and where it says
   nothing, from a second, doubling to thirty, as `waited` says for the worker and the client alike;
-  whether it is asked again is its caller's to say: `kinegraph.serving` says the worker's, and
+  whether it is asked again is its caller's to say: `kinegraph.sdk.serving` says the worker's, and
   `kinegraph.runs` a client's;
 - a client asks a call again only within its asking seconds, as `ASKING_SECONDS` says; a worker
   asks with no such bound.

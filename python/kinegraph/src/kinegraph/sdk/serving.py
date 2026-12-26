@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """How a worker serves, once `Worker.run` has started it: the loop of its calls and attempts.
 
-`kinegraph.worker`'s head says the laws that the loop holds. No name of this module is the
-package's own but `NotServed`, which `kinegraph.worker` gives.
+`kinegraph.sdk.worker`'s head says the laws that the loop holds. No name of this module is the
+package's own but `NotServed`, which `kinegraph.sdk.worker` gives.
 """
 
 import asyncio
@@ -36,8 +36,8 @@ from kinegraph.formats.runs.calls import (
     Take,
     TakeReply,
 )
-from kinegraph.handlers import crashed
-from kinegraph.runs.secret import NotInForm
+from kinegraph.sdk.handlers import crashed
+from kinegraph.sdk.secret import NotInForm
 from kinegraph.server import Answered, Met, ReplyT, Server, unread, waited, written
 
 # What the worker says of a wait and of an attempt that it ends.
@@ -236,7 +236,7 @@ class Serving:
                 continue
             refusals = 0
             # Every deadline of the reply is read before any job of it starts (the laws of
-            # `kinegraph.worker`).
+            # `kinegraph.sdk.worker`).
             deadlines = [_deadline(job.root) for job in taken.jobs]
             for job, deadline in zip(taken.jobs, deadlines, strict=True):
                 self._start(job.root, deadline)
@@ -444,7 +444,7 @@ def _deadline(job: EffectJob) -> datetime:
     Raises:
         NotServed: Where the deadline has an instant's form and names no instant, as a thirteenth
             month does, so that the reply that holds it is a reply not read (the laws of
-            `kinegraph.worker`), as a job not in form is.
+            `kinegraph.sdk.worker`), as a job not in form is.
 
     """
     try:

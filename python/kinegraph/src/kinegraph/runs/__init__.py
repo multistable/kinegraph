@@ -2,7 +2,7 @@
 """What happens when a graph runs, as a worker takes part in it and a client starts and reads it.
 
 `kinegraph.formats.runs.calls` holds the models of the worker's three calls and of the details of
-`secret.not_found` and of `given.violated`, and `kinegraph.runs.secret`, written by hand, how a
+`secret.not_found` and of `given.violated`, and `kinegraph.sdk.secret`, written by hand, how a
 secret's value is found, put in and withheld at each attempt. `kinegraph.runs.client`, written by
 hand, holds `Runs`, the client of the runs of a space, which the package gives with the models of
 what it answers, `Started` of `kinegraph.formats.runs.start` and `Record` of

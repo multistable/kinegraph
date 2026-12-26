@@ -81,7 +81,7 @@ def test_a_job_whose_deadline_names_no_instant_ends_the_worker_as_a_reply_not_re
     """A `take` reply that holds a job whose deadline names no instant is a reply not read.
 
     Every deadline of a reply is read as the reply is read, before any job of it starts (the laws
-    of `kinegraph.worker`), as the Rust library reads it.
+    of `kinegraph.sdk.worker`), as the Rust library reads it.
 
     Scenario: a worker that carries `shop.order@1` is handed two jobs in one reply, the second's
     deadline `2026-13-01T00:00:00Z`, which has an instant's form and names a thirteenth month; a

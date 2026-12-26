@@ -2,7 +2,7 @@
 """What no manifest can state of a handler's models and of what is given beside it, refused.
 
 That is the handler's annotations, its models' schemas, the kind's text, the keywords and the
-examples, which `kinegraph.manifested` judges for `effect`. What `effect` refuses of the
+examples, which `kinegraph.sdk.manifested` judges for `effect`. What `effect` refuses of the
 handler's form and of its failures is in `test_handlers_refused.py`.
 """
 

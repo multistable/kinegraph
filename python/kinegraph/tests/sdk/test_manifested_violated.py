@@ -21,7 +21,7 @@ from shop import GIVEN, Reimbursed, Reimbursement, handed, same, settled
 
 from kinegraph import Effect, Example, Job, Takes, effect
 from kinegraph.formats.runs.calls import Found
-from kinegraph.manifested import violation_of
+from kinegraph.sdk.manifested import violation_of
 
 
 class Email(BaseModel):

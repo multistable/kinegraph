@@ -13,7 +13,7 @@ from pydantic import JsonValue
 from shop import INVENTED
 
 from kinegraph.formats.runs.calls import Failure, SettleFailure, SettleResult
-from kinegraph.runs.secret import withheld
+from kinegraph.sdk.secret import withheld
 
 
 def body(part: str, settled: JsonValue, key: str = "k1") -> SettleResult | SettleFailure:

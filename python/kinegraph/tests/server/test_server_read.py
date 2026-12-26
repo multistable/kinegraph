@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 from desk import BEAT, PROBLEM, Desk, answered, beat, problem, unjudged
 from jobs import job, take
 
-from kinegraph import serving
 from kinegraph.formats.describe import Context
 from kinegraph.formats.problem import Class
 from kinegraph.formats.runs.calls import (
@@ -23,6 +22,7 @@ from kinegraph.formats.runs.calls import (
     SettleReplyViolated,
     TakeReply,
 )
+from kinegraph.sdk import serving
 from kinegraph.server import Answered, Met, Server, written
 
 if TYPE_CHECKING:

@@ -21,7 +21,6 @@ from pydantic import JsonValue, TypeAdapter, ValidationError
 from schemas import complaint, schema
 from typing_extensions import TypedDict
 
-from kinegraph import serving
 from kinegraph.formats.runs.calls import (
     BeatReply,
     BeatVerdict,
@@ -30,6 +29,7 @@ from kinegraph.formats.runs.calls import (
     SettleReplyLater,
     SettleReplyViolated,
 )
+from kinegraph.sdk import serving
 
 # A violation, as `settle` answers one.
 VIOLATION: dict[str, JsonValue] = {"at": "/refund", "expected": "text", "found": "number"}

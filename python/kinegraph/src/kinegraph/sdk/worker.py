@@ -62,8 +62,8 @@ import sys
 from collections.abc import Sequence
 
 from kinegraph.formats.graphs import manifest
+from kinegraph.sdk.serving import FEWEST_JOBS, MOST_JOBS, Carried, NotServed, Serving
 from kinegraph.server import NotStarted, Server
-from kinegraph.serving import FEWEST_JOBS, MOST_JOBS, Carried, NotServed, Serving
 
 __all__ = ["NotServed", "Worker"]
 

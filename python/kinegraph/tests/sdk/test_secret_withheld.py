@@ -28,7 +28,7 @@ from shop import handed
 
 from kinegraph import Example, Job, NotServed, StatedFailure, Takes, Worker, effect
 from kinegraph.formats.runs.calls import Failure, SettleFailure, SettleResult
-from kinegraph.runs.secret import withheld
+from kinegraph.sdk.secret import withheld
 
 # A value that no test gives, which stands in for one to find what leaves without any.
 STAND_IN = "\U000e0041\U000e0042\U000e0043\U000e0044"

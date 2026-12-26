@@ -26,7 +26,7 @@ from pydantic.dataclasses import dataclass as pydantic_dataclass
 from pydantic_core import CoreSchema, SchemaValidator, core_schema
 from typing_extensions import TypedDict
 
-from kinegraph.placed import place_of
+from kinegraph.sdk.placed import place_of
 
 
 class Pair(BaseModel):

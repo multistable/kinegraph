@@ -16,9 +16,9 @@ program, `kinegraph.problem` a server's problem, `kinegraph.runs` the worker's c
 `kinegraph.graphs` a manifest and the lock file. `kinegraph.model` holds their base and its writer.
 """
 
-from kinegraph.handlers import Effect, Example, Job, NotAnEffect, StatedFailure, Takes, effect
+from kinegraph.sdk.handlers import Effect, Example, Job, NotAnEffect, StatedFailure, Takes, effect
+from kinegraph.sdk.worker import NotServed, Worker
 from kinegraph.server import NotStarted
-from kinegraph.worker import NotServed, Worker
 
 __all__ = [
     "Effect",

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """How a kind's examples are written in its manifest, and each read back as a node would.
 
-`kinegraph.manifested` writes them for `effect`. What `effect` works out besides is in
+`kinegraph.sdk.manifested` writes them for `effect`. What `effect` works out besides is in
 `test_handlers.py`.
 """
 

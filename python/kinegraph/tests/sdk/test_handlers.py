@@ -24,7 +24,7 @@ SCHEMA = schema("manifest.v1.json")
 
 # The line that a program carrying the example kind alone writes where it is asked for its
 # manifests, as it was written when it was pinned, byte for byte.
-PINNED = Path(__file__).with_name("refund.lock.json")
+PINNED = Path(__file__).parents[1] / "refund.lock.json"
 
 
 class Refund(BaseModel):

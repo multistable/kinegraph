@@ -16,7 +16,7 @@ from pydantic_core._pydantic_core import list_all_errors
 from shop import GIVEN, Reimbursed, Reimbursement, handed, settled
 
 from kinegraph import Example, Job, effect
-from kinegraph.manifested import ERROR_KEYS, OWN_READER, TYPE_KEYS
+from kinegraph.sdk.manifested import ERROR_KEYS, OWN_READER, TYPE_KEYS
 
 # A text that looks like a secret, which a violation never carries.
 PLANTED = "hunter2-secret"

@@ -2,8 +2,8 @@
 """What `effect` refuses of a handler and of the failures given beside it, in the library's words.
 
 That is the handler's form, its parameters, its models, its docstring and the marks of its
-positions, and each failure that it states. What `kinegraph.manifested` refuses, of the handler's
-annotations and schemas and of the rest that is given beside it, is in
+positions, and each failure that it states. What `kinegraph.sdk.manifested` refuses, of the
+handler's annotations and schemas and of the rest that is given beside it, is in
 `test_manifested_refused.py`.
 """
 

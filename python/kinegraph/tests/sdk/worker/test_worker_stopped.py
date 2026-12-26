@@ -24,8 +24,8 @@ from shop import EXAMPLES, Order, Slip
 
 from kinegraph import Job, effect
 from kinegraph.formats.runs.calls import EffectJob
+from kinegraph.sdk.serving import Serving
 from kinegraph.server import Server
-from kinegraph.serving import Serving
 
 # A program that carries `shop.wait@1`, whose work waits until it is cancelled, and says on its
 # standard output when its work starts, when it is cancelled, and when `run()` returns. It beats
@@ -34,8 +34,9 @@ PROGRAM = '''
 import asyncio
 import sys
 
-from kinegraph import Job, Worker, effect, serving
+from kinegraph import Job, Worker, effect
 from kinegraph import server
+from kinegraph.sdk import serving
 from shop import EXAMPLES, Order, Slip
 
 serving._BEAT_SECONDS = 0.05

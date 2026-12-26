@@ -21,9 +21,10 @@ from pydantic import JsonValue
 from schemas import schema, validate
 from shop import EXAMPLES, ORDER, Keyed, Slip, plain
 
-from kinegraph import Example, Job, NotServed, effect, serving
+from kinegraph import Example, Job, NotServed, effect
+from kinegraph.sdk import serving
+from kinegraph.sdk.worker import Worker
 from kinegraph.server import NotStarted
-from kinegraph.worker import Worker
 
 # The schema that every lock file passes.
 SCHEMA = schema("lock.v1.json")
@@ -40,7 +41,7 @@ PROGRAM = f"""
 import sys
 
 from kinegraph import Job, effect
-from kinegraph.worker import Worker
+from kinegraph.sdk.worker import Worker
 from shop import EXAMPLES, Order, Slip
 
 
