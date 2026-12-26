@@ -44,7 +44,7 @@ impl ActivityId {
 
     /// Returns the id of the write of the record after the step numbered `step`, whose commands are `commands` in their order (Temporal runner §4, §8): `record/`, the step's number, `/`, and the digits of [`check::digest`] of the commands as one list, each as it is written as JSON, which are the SHA-256 of its canonical form in lower-case hexadecimal, 64 digits. So a build that would issue a step's commands otherwise than a history holds makes another id (E1).
     ///
-    /// A step's commands nest within what [`check::digest`] asks of its callers: each value that a command carries is held to 128 levels where it enters (types §2.5, bounds §1), a node's configuration after its reads are resolved among them, and a command and the list of a step's commands add three more, far below the thousands at which the canonical form's writer ends the process.
+    /// A step's commands nest within what [`check::digest`] asks of its callers: each value that a command carries is held to 128 levels where it enters (types §2.5, bounds §1), a node's configuration after its reads are resolved among them, and the commands add three levels at the most around such a value: the list of a step's commands, a `finish`, and the `ended` that holds its output, where a `run` adds two, the list and itself; far below the thousands at which the canonical form's writer ends the process.
     ///
     /// # Panics
     ///
