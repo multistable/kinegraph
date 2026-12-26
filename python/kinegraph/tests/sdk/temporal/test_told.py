@@ -354,6 +354,38 @@ def test_a_variable_refuses_the_start_before_what_the_code_names() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("named", "keyed", "reason"),
+    [
+        pytest.param(Named(), False, "invalid_argument", id="no-address-before-no-space"),
+        pytest.param(
+            Named(address="127.0.0.1:7233", tls=True), True, "no_space", id="no-space-before-key"
+        ),
+    ],
+)
+def test_each_refusal_of_the_start_comes_in_the_command_line_s_order(
+    tmp_path: Path, named: Named, *, keyed: bool, reason: str
+) -> None:
+    """Of two refusals, the one that comes first in the command line's order is said.
+
+    Scenario: a queue's name holds `{space}` and no space is told; and the address is not told
+    either, or the file of the API key that is told with TLS on is empty.
+
+    Expected behavior:
+    - with no address, the start is refused as `invalid_argument`, before `no_space`;
+    - with an empty file of the API key, as `no_space`, before `credential_unusable`.
+    """
+    key = tmp_path / "key"
+    key.write_bytes(b"")
+    given = Named(queues={"shop": "shop-{space}"})
+    given.update(named)
+
+    with pytest.raises(NotStarted) as refused:
+        told(given, environ={KEY: str(key)} if keyed else {})
+
+    assert refused.value.reason == reason
+
+
 def test_each_namespace_has_its_queue_and_a_queue_is_asked_on_once() -> None:
     """Each namespace of the kinds carried has its own queue, or the one that the code names.
 
