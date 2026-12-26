@@ -41,7 +41,7 @@ pub enum Broken {
 
 /// Holds an adapter of both ports to each clause, in order, and returns why it does not pass at the first clause where it does not.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it, named so that their order byte by byte is not their order with each `-` left out, such as `team-b` and `teama`, so that an adapter that orders spaces otherwise than byte by byte is told apart: the suite refuses two others before it asks the adapter anything. Of the two, it takes as its first the one whose name comes first byte by byte, whichever order they are handed in. It keeps five starts in the first space and one in the other, of a run whose id the first keeps too, taken at noon, half a second after it, one o'clock and two o'clock of one day; and writes four records' writes in the first space, two of which end their runs.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it, named so that the one that comes first byte by byte comes last with each `-` left out, such as `team-b` and `teama`, so that an adapter that orders spaces otherwise than byte by byte is told apart: the suite refuses two others before it asks the adapter anything. Of the two, it takes as its first the one whose name comes first byte by byte, whichever order they are handed in. It keeps five starts in the first space and one in the other, of a run whose id the first keeps too, taken at noon, half a second after it, one o'clock and two o'clock of one day; and writes four records' writes in the first space, two of which end their runs.
 ///
 /// # Errors
 ///
