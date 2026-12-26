@@ -15,7 +15,7 @@ Laws:
   `unauthenticated`, with the credential read again: a request that the check of its credential
   refuses was not done, and one made after it is judged as though it had not been made (API §8);
 - a call is asked again only while a try asked after its wait would start before `ASKING_SECONDS`
-  have passed since its first, waiting as `kinegraph.asking.waited` says, and then the refusal
+  have passed since its first, waiting as `kinegraph.server.waited` says, and then the refusal
   that it last met is raised; in a `wait`, they count for each read from that read's first try;
 - `wait` is made of held reads (API §6): once a whole read, then each read the update after the
   number held, held for as long as `read` takes, until a reply shows that the run has ended, by
@@ -29,15 +29,14 @@ from typing import TypeVar
 
 from pydantic import JsonValue
 
-from kinegraph import asking
-from kinegraph.asking import waited
+from kinegraph import server
 from kinegraph.describe import Context
 from kinegraph.model import Model
 from kinegraph.problem import Class
 from kinegraph.refusals import raised
 from kinegraph.runs.read import Read, Record
 from kinegraph.runs.start import Start, Started
-from kinegraph.server import Answered, Server, written
+from kinegraph.server import Answered, Server, waited, written
 
 ReplyT = TypeVar("ReplyT", bound=Model)
 
@@ -144,7 +143,7 @@ class Runs:
                 continue
             wait = waited(outcome, refusals)
             asked_again = again and outcome.code is Class.transient
-            if not asked_again or loop.time() + wait - first >= asking.ASKING_SECONDS:
+            if not asked_again or loop.time() + wait - first >= server.ASKING_SECONDS:
                 raise raised(outcome)
             refusals += 1
             await asyncio.sleep(wait)

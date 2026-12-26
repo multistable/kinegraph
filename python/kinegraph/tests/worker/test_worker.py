@@ -22,7 +22,7 @@ from pydantic import JsonValue
 from schemas import schema, validate
 from shop import EXAMPLES, ORDER, Keyed, Slip, plain
 
-from kinegraph import Example, Job, NotServed, asking, effect, serving
+from kinegraph import Example, Job, NotServed, effect, server, serving
 from kinegraph.runs.calls import Take
 from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
@@ -255,7 +255,7 @@ def test_a_worker_beats_within_its_page_and_waits_as_its_module_says() -> None:
     - the first wait is 1 second, and the last 30, as the module says.
     """
     stated = vars(serving)
-    waits = vars(asking)
+    waits = vars(server)
 
     assert stated["_BEAT_SECONDS"] <= BEAT_AT_MOST
     assert (waits["_FIRST_WAIT"], waits["_LAST_WAIT"]) == (1.0, 30.0)

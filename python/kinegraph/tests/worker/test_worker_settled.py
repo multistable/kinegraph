@@ -11,7 +11,7 @@ from desk import ACCEPTED, GO_ON, Desk, raw
 from jobs import ENDING, PACED_WAIT, by_call, calls, job, jobs, take
 from shop import ENDED, EXAMPLES, ORDER, Closed, Order, Slip, Window, briefly, same
 
-from kinegraph import Job, NotServed, Worker, asking, effect
+from kinegraph import Job, NotServed, Worker, effect, server
 
 
 @effect("shop.close@1", examples=EXAMPLES, failures=[Closed])
@@ -107,8 +107,8 @@ def test_an_attempts_work_runs_on_while_its_beat_waits_to_be_asked_again(
       the beat waits does not;
     - the worker beats twice, then settles what the work gave, and takes again.
     """
-    monkeypatch.setattr(asking, "_FIRST_WAIT", PACED_WAIT)
-    monkeypatch.setattr(asking, "_LAST_WAIT", PACED_WAIT)
+    monkeypatch.setattr(server, "_FIRST_WAIT", PACED_WAIT)
+    monkeypatch.setattr(server, "_LAST_WAIT", PACED_WAIT)
     ENDED.clear()
     handed = jobs(job("k1", "shop.brief@1"))
     desk.replies += by_call(take=[handed, ENDING], beat=[raw(b""), GO_ON], settle=[ACCEPTED])

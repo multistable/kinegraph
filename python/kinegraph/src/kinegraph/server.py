@@ -28,7 +28,13 @@ Laws:
   `SSL_CERT_FILE` nor `SSL_CERT_DIR` from what `Server.told` is given, and takes OpenSSL's
   defaults, which honour the same two names in the process's own environment;
 - a reply is waited for 60 seconds beyond the time for which the call asks the server to hold it
-  (command line §6).
+  (command line §6);
+- a refused call that is asked again waits as the refusal's `Retry-After` says, and where it says
+  nothing, from a second, doubling to thirty, as `waited` says for the worker and the client alike;
+  whether it is asked again is its caller's to say: `kinegraph.serving` says the worker's, and
+  `kinegraph.runs` a client's;
+- a client asks a call again only while `ASKING_SECONDS` have not passed since its first try; a
+  worker asks with no such bound.
 """
 
 import asyncio
@@ -58,6 +64,18 @@ _DEVELOPMENT = "http://127.0.0.1:5463"
 # How long a reply is waited for, in seconds, beyond the time that the call asks the server to hold
 # it (command line §6).
 _REPLY_SECONDS = 60.0
+
+# The first wait before a refused call is asked again, in seconds, and the longest.
+_FIRST_WAIT = 1.0
+_LAST_WAIT = 30.0
+
+ASKING_SECONDS = 60.0
+"""How long a client asks a refused call again, in seconds from the call's first try.
+
+A client asks again only while a try made after its wait would still start before this has passed,
+and then raises what the call last met. A caller that wants less cancels the call, as any `await`
+is cancelled, and one that wants more calls again.
+"""
 
 # The longest credential that a server reads, in bytes (principals §2).
 _CREDENTIAL_BYTES = 8 * 1024
@@ -447,3 +465,14 @@ def _utf8(text: str) -> bytes | None:
         return text.encode()
     except UnicodeEncodeError:
         return None
+
+
+def waited(refused: Refused, refusals: int) -> float:
+    """Returns how long to wait, in seconds, before a refused call is asked again.
+
+    It is the wait that the refusal's `Retry-After` gives, and where it gives none, the first wait
+    doubled for each refusal of the call before this one, to the longest.
+    """
+    if refused.retry_after_seconds is not None:
+        return refused.retry_after_seconds
+    return min(_FIRST_WAIT * 2**refusals, _LAST_WAIT)

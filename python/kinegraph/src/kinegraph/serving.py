@@ -20,7 +20,6 @@ from typing import Annotated, Protocol, TypeAlias, TypeVar, assert_never, get_ar
 
 from pydantic import Discriminator, JsonValue, Tag, TypeAdapter, ValidationError
 
-from kinegraph.asking import waited
 from kinegraph.describe import Context
 from kinegraph.handlers import crashed
 from kinegraph.model import Model
@@ -39,7 +38,7 @@ from kinegraph.runs.calls import (
     TakeReply,
 )
 from kinegraph.runs.secret import NotInForm
-from kinegraph.server import Answered, Refused, Server, unread, written
+from kinegraph.server import Answered, Refused, Server, unread, waited, written
 
 # What the worker says of a wait and of an attempt that it ends.
 _LOG = logging.getLogger(__name__)

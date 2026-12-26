@@ -11,7 +11,7 @@ import pytest
 from desk import Desk, serving
 from jobs import FIRST_WAIT
 
-from kinegraph import asking
+from kinegraph import server
 from kinegraph import serving as loop
 
 
@@ -29,6 +29,6 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     second before it asks a refused call again.
     """
     monkeypatch.setattr(loop, "_BEAT_SECONDS", 0.05)
-    monkeypatch.setattr(asking, "_FIRST_WAIT", FIRST_WAIT)
-    monkeypatch.setattr(asking, "_LAST_WAIT", 0.02)
+    monkeypatch.setattr(server, "_FIRST_WAIT", FIRST_WAIT)
+    monkeypatch.setattr(server, "_LAST_WAIT", 0.02)
     monkeypatch.setattr("sys.argv", ["worker"])
