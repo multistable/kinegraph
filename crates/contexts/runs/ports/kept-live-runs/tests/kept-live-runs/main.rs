@@ -20,6 +20,8 @@ mod next;
 )]
 mod records;
 #[cfg(test)]
+mod refusals;
+#[cfg(test)]
 #[path = "../../../kept-runs/tests/kept-runs/stepped.rs"]
 mod stepped;
 mod suite;

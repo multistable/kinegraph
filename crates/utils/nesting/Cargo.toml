@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-nesting"
-description = "How deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes, `DEEPEST`, the bound on how deep what kinegraph reads may nest, and `read_json`, which reads a JSON text within it."
+description = "How deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes, `DEEPEST`, the bound on how deep what kinegraph reads may nest, `read_json`, which reads a JSON text within it; and `twice`, which finds the first key named twice in one of its objects."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,7 +13,10 @@ publish.workspace = true
 workspace = true
 
 # serde and serde_json read a JSON text within `DEEPEST`, with serde_json's own bound on depth
-# switched off (`unbounded_depth`).
+# switched off (`unbounded_depth`); `pointer` and `found` say where a key named twice stands and
+# the kind of its value, and `found` what bytes open as.
 [dependencies]
+found.workspace = true
+pointer.workspace = true
 serde = { version = "1.0.228", default-features = false, features = ["std"] }
 serde_json = { workspace = true, features = ["unbounded_depth"] }

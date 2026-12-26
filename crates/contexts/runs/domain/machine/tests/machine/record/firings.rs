@@ -6,14 +6,14 @@ use std::time::Duration;
 use graphs::EngineErrorType;
 use kinegraph_machine::{Step, record_after};
 use runs::record::{OutsideWork, Phase, Status};
-use runs::{Ended, Made, Occurrence, RunId, Settled, Settlement};
+use runs::{Ended, LimitFailure, Occurrence, RunId, Settled, Settlement};
 use serde_json::{Value, json};
 
 use super::{
     Definitions, attempt, configuration, failure_of, firing, hour, ports, recorded, records, seen,
 };
 use crate::effects::{refund, refunding};
-use crate::settlements::{Again, failure, refunds};
+use crate::settlements::{Again, refunds, settlement};
 use crate::{attempt_settled, attempt_settled_as, graph, graph_beside, started, step_at};
 
 /// A firing keeps the instant at which it started and the one at which it settled; one that starts and settles in one step does both at its instant, and a firing that did no work has no instant.
@@ -74,7 +74,7 @@ fn a_firing_keeps_the_instants_at_which_it_started_and_settled() {
 #[test]
 fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
     let graph = refunds(&json!({}));
-    let busy = failure(
+    let busy = settlement(
         "shop.busy",
         &Value::Null,
         Again::After(Duration::from_secs(60)),
@@ -87,7 +87,7 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
             attempt_settled(
                 "refund",
                 2,
-                failure("shop.refused", &json!({"reason": 5}), Again::May),
+                settlement("shop.refused", &json!({"reason": 5}), Again::May),
             ),
             attempt_settled("refund", 3, Settlement::Result(json!({"refund_id": "x1"}))),
         ],
@@ -153,23 +153,16 @@ fn an_effect_keeps_its_configuration_and_every_attempt_after_its_job_closes() {
 /// Scenario: a run of `refunding`, whose kind tries its work three times, starts at 09:30; at 10:30 attempt 1 of `refund` settles with an `attempt.lost` that the engine made, which says that another attempt could help.
 ///
 /// Expected behavior:
-/// - `refund`'s attempt 1, ready at 09:30, ended at 10:30 with exactly that failure: `attempt.lost`, its message, `retryable` true, no details and no wait; attempt 2, ready 1.5 seconds after 10:30, the retry's first wait, has not ended.
+/// - `refund`'s attempt 1, ready at 09:30, ended at 10:30 with exactly that failure, as `LimitFailure::Lost` makes it; attempt 2, ready 1.5 seconds after 10:30, the retry's first wait, has not ended.
 #[test]
 fn an_attempt_keeps_a_made_failure_as_it_stands() {
-    let lost = runs::Failure {
-        error: runs::Error {
-            error_type: EngineErrorType::AttemptLost.error_type(),
-            message: "No beat came for 90 seconds.".to_owned(),
-            details: None,
-        },
-        retryable: true,
-        retry_after_seconds: None,
-    };
+    let made = LimitFailure::Lost.made();
+    let lost = made.failure().clone();
     let written = records(
         &refunds(&json!({})),
         &[
             started("start", json!({})),
-            attempt_settled_as("refund", 1, Settled::Made(Made::new(lost.clone()).unwrap())),
+            attempt_settled_as("refund", 1, Settled::Made(made)),
         ],
         &seen(),
     );
@@ -233,7 +226,7 @@ fn each_firing_is_written_at_the_phase_that_the_state_holds() {
     assert_eq!(firing(&written[0], "b").phase, Phase::Skipped);
     assert_eq!(firing(&written[0], "after_b").phase, Phase::Skipped);
     let graph = refunds(&json!({"retry": {"attempts": 1}}));
-    let busy = failure("shop.busy", &Value::Null, Again::MayNot);
+    let busy = settlement("shop.busy", &Value::Null, Again::MayNot);
     let written = records(
         &graph,
         &[
@@ -340,7 +333,11 @@ fn an_attempt_is_ready_from_the_instant_that_its_run_carried() {
         &refunds(&json!({})),
         &[
             started("start", json!({})),
-            attempt_settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
+            attempt_settled(
+                "refund",
+                1,
+                settlement("shop.busy", &Value::Null, Again::May),
+            ),
         ],
         &seen(),
     );

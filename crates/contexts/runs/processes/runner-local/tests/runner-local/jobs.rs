@@ -95,8 +95,7 @@ fn a_job_holds_its_attempt_as_its_step_wrote_it_with_a_trace_of_its_own() {
         );
         assert_eq!((config, secrets), (&attempt.config, &attempt.secrets));
         assert!(connection.is_none());
-        let timeout = Duration::from_secs(u64::from(attempt.timeout_seconds.get()));
-        assert_eq!(job.deadline, handed_at.later_by(timeout));
+        assert_eq!(job.deadline, handed_at.later_by(attempt.timeout()));
         assert!(is_trace(&job.trace), "{}", job.trace);
     }
     assert_ne!(first[0].trace, second[0].trace);

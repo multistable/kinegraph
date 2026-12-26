@@ -5,10 +5,10 @@ use std::time::Duration;
 
 use check::Graph;
 use kinegraph_machine::settled;
-use runs::{Attempt, Error, Failure, Found, Pointer, Settled, Settlement, Violation};
+use runs::{Attempt, Failure, Found, Pointer, Settled, Settlement, Violation};
 use serde_json::{Value, json};
 
-use super::{Again, begun, failure, refunds};
+use super::{Again, begun, refunds, settlement};
 use crate::effects::runs;
 use crate::{attempt_settled_as, started, step};
 
@@ -38,13 +38,13 @@ fn a_settlement_that_passes_is_recorded_as_it_was_given() {
     let attempt = first_attempt(&graph);
     let passing = [
         Settlement::Result(json!({"refund_id": "r1"})),
-        failure(
+        settlement(
             "shop.busy",
             &Value::Null,
             Again::After(Duration::from_secs(10)),
         ),
-        failure("shop.refused", &json!({"reason": "closed"}), Again::MayNot),
-        failure("attempt.crashed", &Value::Null, Again::May),
+        settlement("shop.refused", &json!({"reason": "closed"}), Again::MayNot),
+        settlement("attempt.crashed", &Value::Null, Again::May),
     ];
     for settlement in passing {
         assert_eq!(
@@ -89,7 +89,7 @@ fn a_settlement_that_does_not_pass_is_the_failure_that_the_engine_makes_of_it() 
         )
     );
     assert_eq!(
-        judged(failure("shop.lost", &Value::Null, Again::After(ten))),
+        judged(settlement("shop.lost", &Value::Null, Again::After(ten))),
         (
             "failure.violated".to_owned(),
             at("type"),
@@ -99,7 +99,7 @@ fn a_settlement_that_does_not_pass_is_the_failure_that_the_engine_makes_of_it() 
         )
     );
     assert_eq!(
-        judged(failure("shop.refused", &Value::Null, Again::MayNot)),
+        judged(settlement("shop.refused", &Value::Null, Again::MayNot)),
         (
             "failure.violated".to_owned(),
             at("details"),
@@ -123,12 +123,12 @@ fn what_the_step_takes_of_a_violated_settlement_is_the_same_as_of_one_judged_in_
     let attempt = first_attempt(&graph);
     let violating = [
         Settlement::Result(json!({"refund_id": 5})),
-        failure(
+        settlement(
             "shop.lost",
             &Value::Null,
             Again::After(Duration::from_secs(10)),
         ),
-        failure("shop.refused", &Value::Null, Again::MayNot),
+        settlement("shop.refused", &Value::Null, Again::MayNot),
     ];
     for settlement in violating {
         let made = settled(&graph, &attempt, settlement.clone());
@@ -167,15 +167,7 @@ fn the_settlement_of_an_attempt_at_no_effect_s_work_is_given_as_it_was() {
     };
     let given = [
         Settlement::Result(json!({"refund_id": 5})),
-        Settlement::Failure(Failure {
-            error: Error {
-                error_type: graphs::ErrorType("shop.lost".to_owned()),
-                message: "It failed.".to_owned(),
-                details: None,
-            },
-            retryable: true,
-            retry_after_seconds: None,
-        }),
+        settlement("shop.lost", &Value::Null, Again::May),
     ];
     for settlement in given {
         assert_eq!(

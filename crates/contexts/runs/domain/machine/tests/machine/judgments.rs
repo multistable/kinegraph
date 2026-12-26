@@ -6,7 +6,7 @@ use runs::{Attempt, Settlement, Status};
 use serde_json::{Map, Value, json};
 
 use crate::effects::{failed_with, runs};
-use crate::settlements::{Again, begun, failure, object, refunds, taken};
+use crate::settlements::{Again, begun, object, refunds, settlement, taken};
 use crate::{attempt_settled, step};
 
 /// Returns the error type and the `details` of the `failure.violated` whose violation is at `at`, expects `expected` and found `found`.
@@ -42,31 +42,31 @@ fn a_settlement_is_judged_against_what_its_kind_states() {
             ),
         ),
         (
-            failure("shop.busy", &Value::Null, Again::May),
+            settlement("shop.busy", &Value::Null, Again::May),
             own("shop.busy", &Value::Null),
         ),
         (
-            failure("shop.busy", &json!({"why": 1}), Again::May),
+            settlement("shop.busy", &json!({"why": 1}), Again::May),
             violated("/details", "no value", "object"),
         ),
         (
-            failure("shop.refused", &json!({"reason": "closed"}), Again::May),
+            settlement("shop.refused", &json!({"reason": "closed"}), Again::May),
             own("shop.refused", &json!({"reason": "closed"})),
         ),
         (
-            failure("shop.refused", &json!({"reason": 5}), Again::May),
+            settlement("shop.refused", &json!({"reason": 5}), Again::May),
             violated("/details/reason", "text", "number"),
         ),
         (
-            failure("shop.refused", &Value::Null, Again::May),
+            settlement("shop.refused", &Value::Null, Again::May),
             violated("/details", "this key, which is required", "missing"),
         ),
         (
-            failure("shop.lost", &Value::Null, Again::May),
+            settlement("shop.lost", &Value::Null, Again::May),
             violated("/type", types, "string"),
         ),
         (
-            failure(
+            settlement(
                 "config.violated",
                 &json!({"at": "/cents", "expected": "an integer", "found": "string"}),
                 Again::May,
@@ -168,7 +168,7 @@ fn a_library_type_s_failure_is_validated_against_its_row() {
         let stepped = step(
             &graph,
             Some(&state),
-            &attempt_settled("refund", 1, failure(error_type, &details, Again::May)),
+            &attempt_settled("refund", 1, settlement(error_type, &details, Again::May)),
         )
         .unwrap();
         assert_eq!(

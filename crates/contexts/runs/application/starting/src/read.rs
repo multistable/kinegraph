@@ -8,7 +8,7 @@ use access::Space;
 use futures_util::future::select;
 use kept_runs::{KeptParts, KeptRuns, NotRead};
 use runner::Clock;
-use runs::{Read, ReadReply, RunId, WaitSeconds};
+use runs::{Read, ReadReply, RunId};
 
 use crate::Waiters;
 
@@ -37,7 +37,7 @@ pub async fn read(
     space: &Space,
     body: &Read,
 ) -> Result<String, NotReplied> {
-    let wait = body.wait_seconds.unwrap_or(WaitSeconds::ZERO).duration();
+    let wait = body.wait_seconds.unwrap_or_default().duration();
     let Some(after) = body.after.filter(|_| !wait.is_zero()) else {
         return written(&parts(kept, space, &body.run, body.after).await?);
     };

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Why a database could not be opened, or its version read or moved: a closed set of cases in SQLite's terms, so that a caller tells each apart by its case.
+//! Why a database could not be opened, or its version read or moved, or a caller's transaction failed where the caller answers it as an opening's fault: a closed set of cases in SQLite's terms, so that a caller tells each apart by its case.
 
 use rusqlite::{Error, ErrorCode, ffi};
 
-/// Why a database could not be opened, or its version read or moved.
+/// Why a database could not be opened, or its version read or moved, or a caller's transaction failed where the caller answers it as an opening's fault.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fault {
     /// No file is at the path, and the opening makes none.
@@ -12,7 +12,7 @@ pub enum Fault {
     Unmade,
     /// The file is there, and it is not a SQLite database, or SQLite finds it damaged.
     NotADatabase,
-    /// The system refuses the reading or the writing of the file that is there.
+    /// The system refuses the file that is there, or a journal beside it: SQLite answers that permission is denied, that the database is read-only or that it cannot open a file, or fails to remove a journal; or an opening finds the file opened read-only, as the system lets it be read and not written. A reading or a writing that SQLite says has failed is `Failed`.
     Refused,
     /// Another connection held the database locked for longer than the busy time; or, as a file is switched to the write-ahead log, took its write lock again in the instant after this connection had waited for it.
     Busy,
@@ -56,10 +56,13 @@ pub enum Fault {
     },
 }
 
-/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory, outside a move, or in a move for a cause that [`unmoved`] does not take.
+/// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory, outside a move, or in a move for a cause that `unmoved`, this crate's own judge of a refused move, does not take.
 ///
 /// SQLite's failure to remove a file is [`Fault::Refused`], though it says it as a failed reading or writing: the file that it removes is a journal beside the database, as one that a stopped writer left, which the system lets no one remove where the database's folder may not be written.
-pub(crate) fn fault(error: &Error) -> Fault {
+///
+/// A caller outside this crate is given it for an error of a transaction of its own that it answers as an opening's fault is answered, case by case: [`Fault::Busy`] where SQLite answers busy, as where the lock was not had within the busy time; [`Fault::NotADatabase`] where a page is damaged or the file is no database; [`Fault::Refused`] where SQLite answers that permission is denied, that the database is read-only or that it cannot open a file, and where it fails to remove a journal; and [`Fault::Failed`], with SQLite's words, for any other, among them a refused reading of the file, a table that is not there and a value of another type than the caller reads.
+#[must_use]
+pub fn fault(error: &Error) -> Fault {
     let code = error.sqlite_error_code();
     let removing = error.sqlite_error().map(|error| error.extended_code.get())
         == Some(ffi::SQLITE_IOERR_DELETE);
@@ -82,7 +85,7 @@ pub(crate) fn fault(error: &Error) -> Fault {
     }
 }
 
-/// Returns whether SQLite's `code` says that a page of the database is damaged, or that the file is no database: the one list of the two codes, which [`fault`] judges as a file is opened, its version read or a move made, and [`unreadable`](crate::unreadable) inside a transaction.
+/// Returns whether SQLite's `code` says that a page of the database is damaged, or that the file is no database: the one list of the two codes, which [`fault`] judges as a file is opened, its version read or a move made, and in a transaction whose caller answers its error as an opening's, and [`unreadable`](crate::unreadable) inside any other transaction.
 pub(crate) const fn broken(code: ErrorCode) -> bool {
     matches!(code, ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
 }

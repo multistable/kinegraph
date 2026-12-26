@@ -215,32 +215,53 @@ impl RecordWrite {
     }
 }
 
-/// A part of a record, which says the number of the write that last changed it.
-trait Changed: Serialize {
+/// A part of a record (record §7): the run's own fields, a firing or a token, each of which says the number of the write that last changed it.
+pub trait Part {
     /// Returns the number of the write that last changed the part.
     fn changed(&self) -> NonZeroU64;
 }
 
-impl Changed for super::Run {
+/// A part of a record that a later write may change: the run's own fields and a firing. A token is none: "A token never changes (law 3)." (record §2.4), so it keeps the number of the write that made it.
+pub trait Changing: Part {
+    /// Returns the part, saying that the write numbered `changed` last changed it.
+    #[must_use]
+    fn changed_at(self, changed: NonZeroU64) -> Self
+    where
+        Self: Sized;
+}
+
+impl Part for super::Run {
     fn changed(&self) -> NonZeroU64 {
         self.changed
     }
 }
 
-impl Changed for super::Firing {
+impl Changing for super::Run {
+    fn changed_at(self, changed: NonZeroU64) -> Self {
+        Self { changed, ..self }
+    }
+}
+
+impl Part for super::Firing {
     fn changed(&self) -> NonZeroU64 {
         self.changed
     }
 }
 
-impl Changed for super::Token {
+impl Changing for super::Firing {
+    fn changed_at(self, changed: NonZeroU64) -> Self {
+        Self { changed, ..self }
+    }
+}
+
+impl Part for super::Token {
     fn changed(&self) -> NonZeroU64 {
         self.changed
     }
 }
 
 /// Returns the text of `part` of the kind `kind`, named `name` and standing at `place`.
-fn text(kind: PartKind, name: String, place: String, part: &impl Changed) -> PartText {
+fn text(kind: PartKind, name: String, place: String, part: &(impl Part + Serialize)) -> PartText {
     PartText {
         kind,
         name,

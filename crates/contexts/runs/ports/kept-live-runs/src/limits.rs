@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//! An attempt's limits (worker §4): past its wait, its 90 seconds with no beat or its deadline, the engine settles it as failed, with the failure that [`Limit::made`] gives. Which of them an attempt passes first, and at which instant, is worked out here alone: as a step opens it, as it is handed out and at each beat. An adapter keeps what these functions give, and works out no limit of its own.
+//! An attempt's limits (worker §4): past its wait, its 90 seconds with no beat or its deadline, the engine settles it as failed, with [`Limit::failure`]'s, as [`LimitFailure::made`] makes it. Which of them an attempt passes first, and at which instant, is worked out here alone: as a step opens it, as it is handed out and at each beat. An adapter keeps what these functions give, and works out no limit of its own.
 
 use std::num::NonZeroU32;
 use std::time::Duration;
 
-use graphs::EngineErrorType;
 use runs::record::Worker;
-use runs::{Attempt, Instant, LOST_AFTER, LimitFailure, Made};
+use runs::{Attempt, Instant, LOST_AFTER, LimitFailure};
 
 /// A limit of an attempt, past which the engine settles it as failed (worker §4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,18 +28,6 @@ impl Limit {
             Self::Deadline => LimitFailure::TimedOut,
         }
     }
-
-    /// Returns the engine's error type with which an attempt past this limit is settled (errors §3.1): that of its [`Limit::failure`].
-    #[must_use]
-    pub const fn error_type(self) -> EngineErrorType {
-        self.failure().error_type()
-    }
-
-    /// Returns the failure that the engine makes of an attempt past this limit, as [`LimitFailure::made`] gives it: none where [`Made::new`] refuses it, which it does for none of the three.
-    #[must_use]
-    pub fn made(self) -> Option<Made> {
-        self.failure().made()
-    }
 }
 
 /// The limit that an attempt passes first, and its instant.
@@ -53,12 +40,12 @@ pub struct FirstLimit {
 }
 
 impl FirstLimit {
-    /// Returns the first limit of `attempt` while it waits: its wait, its `timeout_seconds` after its `not_before`, which its record writes as `ready_at` (worker §4, record §2.3).
+    /// Returns the first limit of `attempt` while it waits: its wait, its timeout ([`Attempt::timeout`]) after its `not_before`, which its record writes as `ready_at` (worker §4, record §2.3).
     #[must_use]
     pub fn waiting(attempt: &Attempt) -> Self {
         Self {
             limit: Limit::Wait,
-            at: after(attempt.not_before, attempt.timeout_seconds),
+            at: attempt.not_before.later_by(attempt.timeout()),
         }
     }
 
