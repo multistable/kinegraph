@@ -230,7 +230,7 @@ fn a_call_to_a_server_that_does_not_read_ends_within_its_bound() {
 ///
 /// Expected behavior:
 /// - the server takes the call's connection, and the call is still writing when it is given up;
-/// - the server then reads part of the body and the connection's end, within ten seconds, where a connection kept open after its call would write the whole body and wait for a reply.
+/// - the server then reads part of the body and the connection's end, within ten seconds, where a connection that wrote what it holds before it closed would write the whole body.
 #[test]
 fn a_call_that_its_caller_gives_up_closes_its_connection() {
     let mute = TcpListener::bind("127.0.0.1:0").unwrap();

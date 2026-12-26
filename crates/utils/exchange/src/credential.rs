@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A credential, read from a variable's text or a file, and judged.
 //!
-//! A credential is what its variable or its file holds, less the white space around it, and is none where what is left is empty, not UTF-8, longer than the bound that its caller gives, or holds white space inside or a control character. White space is what Python's `str.isspace` takes: Rust's own, and the four separators from U+001C to U+001F.
+//! A credential is what its variable or its file holds, less the white space around it, and is none where what is left is empty, not UTF-8, longer than the bound that its caller gives, or holds white space inside or a control character. The white space around it is left out first, and then it is judged in that order, empty, not UTF-8, too long, white space inside, a control character, and the first that holds is why it is none. White space is what Python's `str.isspace` takes: Rust's own, and the four separators from U+001C to U+001F.
 
 use std::ffi::OsString;
 use std::fmt;
