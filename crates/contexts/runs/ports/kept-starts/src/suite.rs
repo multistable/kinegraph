@@ -142,7 +142,7 @@ async fn spaces<A: KeptRuns + KeptStarts>(
     starts: &Starts,
 ) -> Result<(), Broken> {
     let clause = Clause::Spaces;
-    for start in [&starts.a_z, &starts.ab, &starts.d] {
+    for start in [&starts.ab, &starts.a_z, &starts.d] {
         started(adapter, space, start, clause).await?;
     }
     let a = &starts.a.started.run;
