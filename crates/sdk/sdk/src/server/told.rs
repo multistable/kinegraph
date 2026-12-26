@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The words of what a worker is told: how an address and a space are written in a refusal, and why a credential is none (command line §5, §6). Where it asks when it is told no server is `kinegraph_exchange`'s.
+//! The words of what a worker is told: how a space is written in a refusal, and why a credential is none (command line §5, §6). How an address is written, `Address::FORM`, and where it asks when it is told no server are `kinegraph_exchange`'s.
 //!
 //! An address's form, and what a credential is, are `kinegraph_exchange`'s: an address is `http://` or `https://`, a host, and a port, from 1 to 65535, and nothing else; a credential is what its variable or its file holds, less the white space around it, and is none where what is left is empty, not UTF-8, longer than 8 KiB (`access::LONGEST_CREDENTIAL`), or holds white space inside or a control character, white space being what Python's `str.isspace` takes, so that both libraries judge one credential alike.
 
 use exchange::Unusable;
-
-/// How an address is written, said in each refusal of one. Its twin is the client's, in `crates/cli/client/src/told.rs`; no row holds the sentence once, since it names the development address, which `output` cannot read, and the exchange holds no refusal's words.
-pub(crate) const ADDRESS: &str = concat!(
-    "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as `",
-    exchange::development!(),
-    "`"
-);
 
 /// How a space's name is written, said in each refusal of one.
 pub(crate) const SPACE: &str = "a space's name, of text that UTF-8 writes";
