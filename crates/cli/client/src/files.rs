@@ -82,7 +82,7 @@ impl Object {
     }
 }
 
-/// Writes `result`, a leaf's whole result, as one JSON value to the file that `named` names, and returns what the line's `result` holds in its place: the file as the system resolves it, how many bytes it holds, and their digest.
+/// Writes `result`, a leaf's whole result, as one JSON value to the file that `named` names, and returns what the line's `result` holds in its place: the file as the system resolves it, whole, how many bytes it holds, and their digest (command line §10 item 5).
 ///
 /// # Errors
 ///
@@ -111,7 +111,7 @@ pub fn written_out(
     std::fs::write(&path, &bytes).map_err(|error| refused(&path, error.to_string()))?;
     let digest = graphs::digits_of(Sha256::digest(&bytes).into());
     Ok(Out {
-        out: cli_runtime::cut(&path.to_string_lossy()),
+        out: path.to_string_lossy().into_owned(),
         bytes: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
         sha256: format!("sha256:{digest}"),
     })

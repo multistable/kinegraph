@@ -130,26 +130,30 @@ fn a_file_that_cannot_be_read_as_text_is_refused_by_why() {
 
 /// `--out` writes the whole result to its file, and the line holds the file, its bytes and their digest in its place.
 ///
-/// Scenario: a result is written to `record.json`, a path relative to the folder that the program was started in; then to a file in a folder that is not there.
+/// Scenario: a result is written to `record.json`, a path relative to the folder that the program was started in; then to a file in a folder whose own name is 150 characters long; then to a file in a folder that is not there.
 ///
 /// Expected behavior:
-/// - the file holds the result as one JSON value, and the line names it as resolved, cut as a text that the caller gave is, with its 27 bytes and `sha256:` and the digits of their hash, as `sha256sum` writes them;
-/// - the second is `write_refused`, naming the path.
+/// - the file holds the result as one JSON value, and the line names it whole, as resolved, with its 27 bytes and `sha256:` and the digits of their hash, as `sha256sum` writes them;
+/// - the second line names its file whole too, past 128 characters;
+/// - the third is `write_refused`, naming the path, cut as a text that the caller gave is.
 #[test]
 fn out_writes_the_whole_result_and_names_its_file() {
     let folder = folder("out_writes_the_whole_result_and_names_its_file");
     let started = || Some(folder.clone());
     let result = json!({"number": 3, "events": ["a"]});
 
+    let deep = folder.join("x".repeat(150));
+    std::fs::create_dir(&deep).unwrap();
+
     let out = written_out(Path::new("record.json"), &result, &started).unwrap();
+    let long = written_out(&deep.join("record.json"), &result, &started).unwrap();
     let refused = written_out(Path::new("none/record.json"), &result, &started).unwrap_err();
 
     let written = std::fs::read(folder.join("record.json")).unwrap();
     assert_eq!(written, br#"{"number":3,"events":["a"]}"#);
-    assert_eq!(
-        out.out,
-        cli_runtime::cut(&folder.join("record.json").to_string_lossy())
-    );
+    assert_eq!(out.out, folder.join("record.json").to_string_lossy());
+    assert_eq!(long.out, deep.join("record.json").to_string_lossy());
+    assert!(Path::new(&long.out).is_file());
     assert_eq!(out.bytes, 27);
     assert_eq!(
         out.sha256,
