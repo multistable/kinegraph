@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A server to exchange with, and one exchange: a `POST` and its reply, over a connection of its own.
+//! A peer, the server at the other end of an exchange, and one exchange: a `POST` and its reply, over a connection of its own.
 //!
-//! TLS is rustls's, with ring's cryptography named by the exchange's own configuration: nothing is installed for the process, so a program that installed another provider goes on using its own, and the exchange its own. The server's certificate and its name are verified against the certificates that `SSL_CERT_FILE` and `SSL_CERT_DIR` name among the variables that the endpoint is given, each file of a folder whatever its name, a link followed; where neither variable is given, against the machine's, as rustls-native-certs reads them, which honours the same two variables in the process's own environment. rustls takes a server's own certificate only where it says that it is no authority.
+//! TLS is rustls's, with ring's cryptography named by the exchange's own configuration: nothing is installed for the process, so a program that installed another provider goes on using its own, and the exchange its own. The server's certificate and its name are verified against the certificates that `SSL_CERT_FILE` and `SSL_CERT_DIR` name among the variables that the peer is given, each file of a folder whatever its name, a link followed; where neither variable is given, against the machine's, as rustls-native-certs reads them, which honours the same two variables in the process's own environment. rustls takes a server's own certificate only where it says that it is no authority.
 //!
 //! HTTP is hyper's, whose reader refuses a reply's head whole once it has read 64 KiB of it without its end, or where it holds more than 100 headers, or a length that is no number: such a reply is not HTTP's, with no status. The head is bounded, and the body is read whole: the server is the one that the caller names and trusts with its credential, and the caller's bound on time is what ends a body that does not end. The body is written whole before the reply is read, so a reply that a server gives before it has read the body, and then closes on it, may be lost as the body is written.
 
@@ -30,19 +30,19 @@ use crate::Address;
 /// The most bytes of a reply's head that the reader takes.
 const HEAD_BYTES: usize = 64 * 1024;
 
-/// A server to exchange with: its address, and the TLS configuration that verifies it where the address is `https://`.
-pub struct Endpoint {
+/// A peer: the server at the other end of an exchange, by its address, with the TLS configuration that verifies it where the address is `https://`.
+pub struct Peer {
     /// The server's address.
     address: Address,
     /// The TLS configuration, where the address is `https://`, or why none was made.
     tls: Option<Result<Arc<ClientConfig>, rustls::Error>>,
 }
 
-impl fmt::Debug for Endpoint {
+impl fmt::Debug for Peer {
     /// Writes the address alone.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
-            .debug_struct("Endpoint")
+            .debug_struct("Peer")
             .field("address", &self.address.written())
             .finish_non_exhaustive()
     }
@@ -59,9 +59,9 @@ pub struct Replied {
     pub body: Vec<u8>,
 }
 
-/// Why an exchange gave no reply.
+/// Why an exchange got no reply.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Failed {
+pub enum Unreplied {
     /// The connection failed, or closed before the whole reply: why, in the words of io, rustls and hyper.
     Connection(String),
     /// The server's certificate, or its name, is not verified.
@@ -70,8 +70,8 @@ pub enum Failed {
     NotHttp,
 }
 
-impl Endpoint {
-    /// Returns the endpoint of `address`. Where it is `https://`, the certificates that verify it are read here, once: those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name, where `variables` holds either, and where it holds neither, the machine's.
+impl Peer {
+    /// Returns the peer at `address`. Where it is `https://`, the certificates that verify it are read here, once: those that `SSL_CERT_FILE` and `SSL_CERT_DIR` name, where `variables` holds either, and where it holds neither, the machine's.
     #[must_use]
     pub fn new(address: Address, variables: &HashMap<OsString, OsString>) -> Self {
         let tls = address.is_secure().then(|| configured(variables));
@@ -90,13 +90,13 @@ impl Endpoint {
     ///
     /// # Errors
     ///
-    /// Returns [`Failed`] where no reply came, or what came is not HTTP's.
+    /// Returns [`Unreplied`] where no reply came, or what came is not HTTP's.
     pub async fn exchanged(
         &self,
         path: &str,
         body: Vec<u8>,
         credential: Option<&str>,
-    ) -> Result<Replied, Failed> {
+    ) -> Result<Replied, Unreplied> {
         let address = &self.address;
         let mut request = Request::builder()
             .method(Method::POST)
@@ -111,24 +111,24 @@ impl Endpoint {
         }
         let request = request
             .body(Full::new(Bytes::from(body)))
-            .map_err(|error| failed(&error))?;
+            .map_err(|error| broken(&error))?;
         let stream = TcpStream::connect((address.host(), address.port()))
             .await
-            .map_err(|error| failed(&format!("{}:{}: {error}", address.host(), address.port())))?;
+            .map_err(|error| broken(&format!("{}:{}: {error}", address.host(), address.port())))?;
         match &self.tls {
             None => over(TokioIo::new(stream), request).await,
             Some(configuration) => {
-                let configuration = configuration.as_ref().map_err(|error| failed(error))?;
+                let configuration = configuration.as_ref().map_err(|error| broken(error))?;
                 let name = ServerName::try_from(address.host().to_owned())
-                    .map_err(|error| failed(&error))?;
+                    .map_err(|error| broken(&error))?;
                 let secured = TlsConnector::from(Arc::clone(configuration))
                     .connect(name, stream)
                     .await
                     .map_err(|error| {
                         if unverified(&error) {
-                            Failed::Unverified
+                            Unreplied::Unverified
                         } else {
-                            failed(&error)
+                            broken(&error)
                         }
                     })?;
                 over(TokioIo::new(secured), request).await
@@ -137,9 +137,9 @@ impl Endpoint {
     }
 }
 
-/// Returns the failure of a connection, with why.
-fn failed(why: &dyn fmt::Display) -> Failed {
-    Failed::Connection(why.to_string())
+/// Returns why a connection got no reply: it failed, as `why` says.
+fn broken(why: &dyn fmt::Display) -> Unreplied {
+    Unreplied::Connection(why.to_string())
 }
 
 /// Returns the TLS configuration of an exchange: its own provider, ring's, and the certificates that verify a server.
@@ -182,15 +182,15 @@ fn unverified(error: &std::io::Error) -> bool {
 }
 
 /// Returns the reply to a request over a connection that is open, read whole.
-async fn over<I>(io: TokioIo<I>, request: Request<Full<Bytes>>) -> Result<Replied, Failed>
+async fn over<I>(io: TokioIo<I>, request: Request<Full<Bytes>>) -> Result<Replied, Unreplied>
 where
     I: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let refused = |error: &hyper::Error| {
         if error.is_parse() {
-            Failed::NotHttp
+            Unreplied::NotHttp
         } else {
-            failed(&chained(error))
+            broken(&chained(error))
         }
     };
     let (mut sender, connection) = hyper::client::conn::http1::Builder::new()

@@ -31,8 +31,10 @@ pub(crate) fn unusable_said(why: &Unusable) -> String {
         Unusable::Empty => "holds no credential: it is empty".to_owned(),
         Unusable::NotUtf8 => "holds text that is not UTF-8".to_owned(),
         Unusable::TooLong => "holds no credential: it is longer than 8 KiB".to_owned(),
-        Unusable::SpaceInside => "holds no credential: it holds white space inside".to_owned(),
-        Unusable::Control => "holds no credential: it holds a control character".to_owned(),
+        Unusable::WhiteSpace => "holds no credential: it holds white space inside".to_owned(),
+        Unusable::ControlCharacter => {
+            "holds no credential: it holds a control character".to_owned()
+        }
         Unusable::Unreadable(error) => format!("cannot be read: {error}"),
     }
 }

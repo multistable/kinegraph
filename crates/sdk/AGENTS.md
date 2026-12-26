@@ -32,6 +32,8 @@ Reads from the [command line page](../../docs/spec/cli.md):
 
 - **refusal**: what a call is answered with where not with its reply: a server's problem whole, or the program's own reason (command line §5). `Refused` holds one.
 
+Reads **exchange** and **peer** from [`crates/utils/AGENTS.md`](../utils/AGENTS.md).
+
 Owns:
 
 - **handler**: the `async` function that does a kind's work, which `effect` makes a kind of; the pages call it "a kind's code". A `Worker` carries each kind. [`python/AGENTS.md`](../../python/AGENTS.md) reads it for the Python package's, an `async def`.

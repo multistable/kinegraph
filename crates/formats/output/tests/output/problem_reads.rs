@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A problem as a client reads it: every problem that the crate writes, one of a reason that this build does not know, and what is not a problem, against the schema's verdict, with the way in which the reader and the schema differ.
+//! A problem as a client reads it: every problem that the crate writes, one of a reason that this build does not know, and what is not a problem, against the schema's verdict, with the way in which the reader and the schema differ; and a reply to a call as a client reads it, by its status and its body.
 
-use kinegraph_output::{Class, ProblemRead, Reason};
+use kinegraph_output::{Class, ProblemRead, Reason, ReplyRead};
 use serde_json::{Value, json};
 
 use crate::problems::{NOT_YET, SCHEMA, gone_since, written};
@@ -215,4 +215,105 @@ fn a_problem_that_no_line_could_carry_is_not_read() {
     assert!(read(&named("forbidden", "transient")).is_none());
     assert!(read(&named("unknown_leaf", "invalid_input")).is_none());
     assert!(read(&named("forbidden", "refused")).is_some());
+}
+
+/// The statuses that something in front of a server answers where the server cannot be reached for now (command line §5).
+const IN_FRONT: [u16; 4] = [429, 502, 503, 504];
+
+/// A call's reply as the tests read it: a whole number.
+type Read = ReplyRead<u32>;
+
+/// Returns the bytes of `value`, written as JSON.
+fn bytes(value: &Value) -> Vec<u8> {
+    value.to_string().into_bytes()
+}
+
+/// A reply of status 200 that the call's type reads is the call's reply.
+///
+/// Scenario: a reply of 200 whose body is `7` is read as a call whose reply is a whole number.
+///
+/// Expected behavior:
+/// - it is the reply, `7`.
+#[test]
+fn a_reply_of_200_of_the_calls_type_is_the_reply() {
+    assert_eq!(Read::of(200, b"7"), ReplyRead::Reply(7));
+}
+
+/// A reply of status 200 that the call's type does not read is unread, though its body be a problem.
+///
+/// Scenario: replies of 200 are read as a call whose reply is a whole number, with the bodies `"seven"`, an empty body, and the problem of `unavailable`.
+///
+/// Expected behavior:
+/// - each is unread.
+#[test]
+fn a_reply_of_200_not_of_the_calls_type_is_unread() {
+    let problem = bytes(&written(Reason::Unavailable).unwrap());
+    for body in [b"\"seven\"".as_slice(), b"", &problem] {
+        assert_eq!(Read::of(200, body), ReplyRead::Unread, "{body:?}");
+    }
+}
+
+/// A problem under any status but 200 is carried whole, under a status that something in front of a server answers too.
+///
+/// Scenario: the problem of `unavailable` is read under 503, 429, 502, 504, 404 and 500, and the problem of `not_found` under 503.
+///
+/// Expected behavior:
+/// - each is the problem as it was written, its reason and its fix among it.
+#[test]
+fn a_problem_under_any_status_is_carried_whole() {
+    let cases = (IN_FRONT.into_iter().chain([404, 500]))
+        .map(|status| (status, Reason::Unavailable))
+        .chain([(503, Reason::NotFound)]);
+    for (status, reason) in cases {
+        let problem = written(reason).unwrap();
+        let ReplyRead::Problem(read) = Read::of(status, &bytes(&problem)) else {
+            panic!(
+                "{status} with the problem of {} is no problem",
+                reason.name()
+            );
+        };
+        assert_eq!(
+            (read.reason_name(), read.fix()),
+            (reason.name(), problem["fix"].as_str().unwrap()),
+            "{status}"
+        );
+    }
+}
+
+/// A status that something in front of a server answers, with no problem, is in front; any other status with no problem is unread.
+///
+/// Scenario: replies of 429, 502, 503 and 504, then of 500, 404, 204 and 302, each with an HTML body and with an empty one.
+///
+/// Expected behavior:
+/// - the first four are in front, with either body;
+/// - the others are unread, with either body.
+#[test]
+fn a_status_in_front_of_a_server_with_no_problem_is_in_front_and_any_other_is_unread() {
+    for body in [b"<html>".as_slice(), b""] {
+        for status in IN_FRONT {
+            assert_eq!(Read::of(status, body), ReplyRead::InFront, "{status}");
+        }
+        for status in [500, 404, 204, 302] {
+            assert_eq!(Read::of(status, body), ReplyRead::Unread, "{status}");
+        }
+    }
+}
+
+/// A body that nests past the deepest that is read is no problem, nor the call's reply.
+///
+/// Scenario: a body of lists nested one level past `nesting::DEEPEST` is read under 503, 400 and 200.
+///
+/// Expected behavior:
+/// - under 503 it is in front;
+/// - under 400 and under 200 it is unread.
+#[test]
+fn a_body_nested_past_the_deepest_is_no_problem() {
+    let deep = format!(
+        "{}{}",
+        "[".repeat(nesting::DEEPEST + 1),
+        "]".repeat(nesting::DEEPEST + 1)
+    );
+    assert_eq!(Read::of(503, deep.as_bytes()), ReplyRead::InFront);
+    assert_eq!(Read::of(400, deep.as_bytes()), ReplyRead::Unread);
+    assert_eq!(Read::of(200, deep.as_bytes()), ReplyRead::Unread);
 }

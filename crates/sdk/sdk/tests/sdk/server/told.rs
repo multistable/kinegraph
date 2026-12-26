@@ -223,21 +223,25 @@ fn a_worker_that_a_leaf_would_refuse_does_not_start() {
 
 /// A credential is not empty, 8 KiB at most, and holds no white space inside and no control.
 ///
-/// Scenario: each credential that is none is given by its variable, and then in a file: an empty one, one of 8,193 bytes, which is one byte past 8 KiB, one with white space inside, and one with a control character.
+/// Scenario: each credential that is none is given by its variable, and then in a file: an empty one, one of 8,193 bytes, which is one byte past 8 KiB, one of 8,193 bytes that holds a space too, one with white space inside, one with the separator U+001C inside, which Python's `str.isspace` takes as white space, and one with a control character; then a credential followed by the separator U+001F is given by its variable.
 ///
 /// Expected behavior:
-/// - each start is refused as `credential_unusable`, whose details say where it was read, and why it is none;
+/// - each start is refused as `credential_unusable`, whose details say where it was read, and why it is none: the long one that holds a space as too long, since the length is judged first, and the one with U+001C as holding white space inside;
 /// - the message names the variable, says why, and says what to set;
-/// - the refusal holds nothing of what was read.
+/// - the refusal holds nothing of what was read;
+/// - the credential followed by U+001F starts a worker, which presents it without the separator.
 #[test]
 fn what_is_no_credential_does_not_start_a_worker() {
     let folder = Folder::new();
     let held = folder.path().join("credential");
     let long = format!("{}s3c", "s3cr3t".repeat(1365));
+    let spaced_long = format!("s3cr3t {}s3", "s3cr3t".repeat(1364));
     for (credential, said) in [
         (" \n", "it is empty"),
         (long.as_str(), "it is longer than 8 KiB"),
+        (spaced_long.as_str(), "it is longer than 8 KiB"),
         ("s3cr3t s3cr3t", "it holds white space inside"),
+        ("s3cr3t\u{1c}s3cr3t", "it holds white space inside"),
         ("s3cr3t\u{7f}", "it holds a control character"),
     ] {
         std::fs::write(&held, credential).unwrap();
@@ -271,6 +275,13 @@ fn what_is_no_credential_does_not_start_a_worker() {
         )));
         assert!(!format!("{given}{named}{given:?}{named:?}").contains("s3cr3t"));
     }
+    let separated = Server::told(
+        None,
+        Some("shop"),
+        &told(&[("KINEGRAPH_CREDENTIAL", "s3cr3t\u{1f}")]),
+    )
+    .unwrap();
+    assert_eq!(separated.credential().as_deref(), Some("s3cr3t"));
 }
 
 /// The file that is to hold the credential must be read.
