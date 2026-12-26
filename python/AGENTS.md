@@ -28,7 +28,7 @@
 - `python/kinegraph/src/kinegraph/server.py`: how a worker and a client reach their server: what each is told, each call, how long a refused call waits before it is asked again, and for how long a client asks. It stands below the contexts, so that the worker's loop and the client write each body and each wait the same way.
 - `python/kinegraph/src/kinegraph/refusals.py`: the exception that a client raises for each class and each reason of `contracts/reasons.json`, written by hand.
 - `python/kinegraph/src/kinegraph/received.py`: how a reply of HTTP/1.1 is read from a connection. It knows no word of kinegraph, so it stands lowest in the import order.
-- `python/kinegraph/src/kinegraph/runs/client.py`: `Runs`, the client of a space's runs. Each law that its head lists is held by a test of `python/kinegraph/tests/runs/test_client.py`, or of `test_client_asking.py` beside it, for how long a refused call is asked again.
+- `python/kinegraph/src/kinegraph/runs/client.py`: `Runs`, the client of a space's runs. Each law that its head lists is held by a test of `python/kinegraph/tests/runs/test_client.py`, or of `python/kinegraph/tests/runs/test_client_asking.py`, for how long a refused call is asked again.
 - `python/kinegraph/src/kinegraph/runs/secret.py`: how a worker's library finds a secret's value in its file, puts it at its position and withholds it from what an attempt settles (worker §2).
 - `python/kinegraph/src/kinegraph/runs/calls.py`: the worker's calls, whose `Job` is a job as `take` hands it out. The package's own `Job`, `kinegraph.Job` of `handlers.py`, is the job that a handler is handed.
 
