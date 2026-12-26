@@ -20,6 +20,9 @@ impl Space {
     /// The most characters that a space's name holds.
     pub const LONGEST: usize = 63;
 
+    /// How a space's name is written, as a sentence that a refusal or a description says (principals §1): the form that [`Space`] reads, and that the published schemas and the Python package say in the same words.
+    pub const FORM: &str = "groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most";
+
     /// Returns the name, as it was read.
     ///
     /// # Examples

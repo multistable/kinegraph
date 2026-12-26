@@ -27,8 +27,10 @@ const ADDRESS: &str = concat!(
     "`"
 );
 
-/// How a space's name is written, said in each refusal of one (principals §1).
-const SPACE: &str = "a space's name: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most";
+/// Returns how a space's name is written, said in each refusal of one (principals §1).
+fn space_form() -> String {
+    format!("a space's name: {}", Space::FORM)
+}
 
 /// What the three variables of command line §6 say, each judged, and none read whose option is given.
 #[derive(Clone, Debug)]
@@ -68,7 +70,7 @@ impl Variables {
         let space = match read(SPACE_VARIABLE).filter(|_| !gives("space")) {
             Some(text) => {
                 let space = text.to_str().and_then(|text| text.parse::<Space>().ok());
-                Some(space.ok_or_else(|| invalid(SPACE_VARIABLE, SPACE))?)
+                Some(space.ok_or_else(|| invalid(SPACE_VARIABLE, &space_form()))?)
             }
             None => None,
         };
@@ -147,7 +149,7 @@ pub fn form(member: &str, value: &str) -> Option<Result<Value, Expected>> {
             value
                 .parse::<Space>()
                 .map(|_| text())
-                .map_err(|_| Expected(SPACE.to_owned())),
+                .map_err(|_| Expected(space_form())),
         ),
         _ => None,
     }
@@ -162,7 +164,7 @@ fn space_option(value: &str) -> Result<Space, ProgramRefusal> {
     value.parse().map_err(|_| {
         ProgramRefusal::InvalidArgument(InvalidArgument {
             argument: "--space".to_owned(),
-            expected: SPACE.to_owned(),
+            expected: space_form(),
             valid: None,
         })
     })

@@ -132,7 +132,7 @@ fn parameters(properties: Value, required: &[&str]) -> Map<String, Value> {
             "type": "string",
             "pattern": form("pattern"),
             "maxLength": form("maxLength"),
-            "description": "The space's name: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1).",
+            "description": format!("The space's name: {} (principals §1).", access::Space::FORM),
         }),
     );
     let schema = json!({
