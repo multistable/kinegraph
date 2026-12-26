@@ -4,7 +4,8 @@
 use std::future::Future;
 use std::time::{Duration, UNIX_EPOCH};
 
-use kinegraph_runner::Clock;
+use kinegraph_runner::{Clock, case};
+use kinegraph_runner_temporal::RECORD_WRITE;
 use kinegraph_runs::{Instant, RunId, duration_of};
 use runs_clock::SystemClock;
 use serde_json::json;
@@ -160,5 +161,82 @@ fn a_timer_whose_instant_has_passed_ends_at_once() {
         };
         assert_eq!(count(EventType::TimerFired), 1);
         assert_eq!(count(EventType::WorkflowTaskFailed), 0);
+    });
+}
+
+/// Carries the suite's case `name` to its end with time skipped, and returns the history of its program.
+async fn history_of(rig: &Rig, name: &str) -> Vec<HistoryEvent> {
+    let case = case(name).unwrap();
+    rig.deploy(&case);
+    let graphs = graphs();
+    let body = async {
+        let run = rig.start(&case, &graphs).await;
+        rig.skip_time(&run).await;
+        rig.ended(&run).await;
+        run
+    };
+    let run = rig.serving(&graphs, Box::pin(body)).await;
+    rig.history(&run).await
+}
+
+/// Returns what `event` asks Temporal for, where it is a command's, with the id of the event that ended the task that asked: a timer, with its length, or an activity, with its type and its id.
+fn asked_of(event: &HistoryEvent) -> Option<(Asked, i64)> {
+    match &event.attributes {
+        Some(Attributes::TimerStartedEventAttributes(timer)) => {
+            let length = timer.start_to_fire_timeout.unwrap();
+            let task = timer.workflow_task_completed_event_id;
+            Some((Asked::Timer(length.seconds), task))
+        }
+        Some(Attributes::ActivityTaskScheduledEventAttributes(activity)) => {
+            let type_name = activity.activity_type.clone().unwrap().name;
+            let task = activity.workflow_task_completed_event_id;
+            Some((
+                Asked::Activity(type_name, activity.activity_id.clone()),
+                task,
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// What a program asked Temporal for, as its history holds it.
+#[derive(Debug, PartialEq, Eq)]
+enum Asked {
+    /// A timer, with its length's whole seconds.
+    Timer(i64),
+    /// An activity, with its type and its id.
+    Activity(String, String),
+}
+
+/// A step's commands are issued in their order, and the record's write after them, in the order in which the program's history holds what it asked for.
+///
+/// Scenario: the case `two_waits`, whose first step asks for a timer of 60 seconds and then one of 30, is carried to its end with time skipped.
+///
+/// Expected behavior:
+/// - after the reading of the start, the history holds the timer of 60 seconds, then that of 30, each less what the reading took, then the write of the record, each asked in one task.
+///
+/// It breaks where a step's commands are issued in the reverse of their order.
+#[test]
+fn a_step_s_commands_are_issued_in_their_order_and_then_the_record_s_write() {
+    carried(LIMIT, |rig| async move {
+        let history = history_of(&rig, "two_waits").await;
+        let first_step: Vec<(Asked, i64)> = (history.iter().filter_map(asked_of))
+            .skip(1)
+            .take(3)
+            .collect();
+        let (asked, tasks): (Vec<Asked>, Vec<i64>) = first_step.into_iter().unzip();
+        let Some(Asked::Activity(written, _)) = asked.get(2) else {
+            panic!("no write of the record follows the two timers: {asked:?}");
+        };
+        assert_eq!(written, RECORD_WRITE);
+        let lengths = [&asked[0], &asked[1]].map(|asked| match asked {
+            Asked::Timer(length) => *length,
+            Asked::Activity(..) => panic!("an activity before the record's write: {asked:?}"),
+        });
+        assert!(
+            lengths[0] > lengths[1],
+            "the timer of 60 seconds first: {lengths:?}"
+        );
+        assert!(tasks.windows(2).all(|pair| pair[0] == pair[1]), "{tasks:?}");
     });
 }
