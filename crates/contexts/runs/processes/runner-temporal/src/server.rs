@@ -12,8 +12,8 @@ use graphs::{Digest, WorkflowName};
 use kept_deployments::KeptDeployments;
 use kept_runs::{KeptRuns, NotKept, NotRead};
 use kept_starts::{KeptStarts, Written};
-use runs::RunId;
 use runs::record::{PartKind, PartText, Record, RecordWrite as Write};
+use runs::{RunId, WholeNumber, whole_number};
 use serde_json::{Map, Value, json};
 use starting::{CheckedGraphs, Waiters, not_given};
 use temporalio_common::ActivityDefinition;
@@ -248,9 +248,17 @@ fn named(input: &RawValue) -> Result<(Space, RunId), Failed> {
     crate::program::named(&value).ok_or_else(|| unread("the argument names no run"))
 }
 
+/// Returns the count that `value` holds, a whole number above zero, read as the workspace reads a whole number (types §2.6), or none where it holds no such number.
+fn counted(value: &Value) -> Option<NonZeroU64> {
+    match whole_number(value.as_number()?)? {
+        WholeNumber::Unsigned(count) => NonZeroU64::new(count),
+        WholeNumber::Signed(_) => None,
+    }
+}
+
 /// Returns the write of a run's record that `value` holds, as the program writes it ([`written`]).
 fn write_of(value: &Value) -> Option<Write> {
-    let number = NonZeroU64::new(value.get("number")?.as_u64()?)?;
+    let number = counted(value.get("number")?)?;
     let ends = value.get("ends")?.as_bool()?;
     let mut parts = Vec::new();
     for part in value.get("parts")?.as_array()? {
@@ -259,7 +267,7 @@ fn write_of(value: &Value) -> Option<Write> {
             kind: PartKind::new(text("kind")?),
             name: text("name")?,
             place: text("place")?,
-            changed: NonZeroU64::new(part.get("changed")?.as_u64()?)?,
+            changed: counted(part.get("changed")?)?,
             text: text("text")?,
         });
     }
