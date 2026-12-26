@@ -190,17 +190,21 @@ def test_a_file_where_tls_is_off_refuses_the_start(
 ) -> None:
     """A file of certificates or of the API key where TLS is `false` refuses the start.
 
-    Scenario: TLS is left off, and the file is told by its variable, or named by the code.
+    Scenario: TLS is left off, and the file is told by its variable, or named by the code; and
+    the code names TLS as `False`, and the file is told by its variable.
 
     Expected behavior:
     - by the variable, the start is refused as `invalid_variable` of the variable;
     - by the code, as `invalid_argument` of the argument;
-    - each says what the file is to be where TLS is `false`, and how to mend it.
+    - each says what the file is to be where TLS is `false`, and how to mend it: where the code
+      named TLS, by naming it as `True`, since TLS's variable is then not read.
     """
     file = files(tmp_path)[0]
 
     with pytest.raises(NotStarted) as by_variable:
         told(environ={ADDRESS: "127.0.0.1:7233", variable: str(file)})
+    with pytest.raises(NotStarted) as named_off:
+        told(Named(address="127.0.0.1:7233", tls=False), environ={variable: str(file)})
     named = (
         Named(address="127.0.0.1:7233", ca=file)
         if argument == "ca"
@@ -212,6 +216,8 @@ def test_a_file_where_tls_is_off_refuses_the_start(
     assert by_variable.value.reason == "invalid_variable"
     assert by_variable.value.details == {"variable": variable, "expected": OFF}
     assert str(by_variable.value).startswith(f"unset {variable}, or set {TLS} to `true`: ")
+    assert named_off.value.details == {"variable": variable, "expected": OFF}
+    assert str(named_off.value).startswith(f"unset {variable}, or name `tls` as `True`: ")
     assert by_code.value.reason == "invalid_argument"
     assert by_code.value.details == {"argument": argument, "expected": OFF}
     assert str(by_code.value).startswith(f"drop `{argument}`, or name `tls` as `True`: ")

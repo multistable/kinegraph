@@ -80,13 +80,17 @@ class _Row:
     form: Callable[[str], bool]
 
 
+# Where what a row holds came from: what the code names, or the row's variable.
+Came = Literal["argument", "variable"]
+
+
 @dataclass(frozen=True)
 class _Source:
     """A file that a row names, and whether the code or the variable named it."""
 
     path: Path
     row: _Row
-    came: Literal["argument", "variable"]
+    came: Came
 
 
 @dataclass(frozen=True)
@@ -135,6 +139,7 @@ class Told:
             _judged_space(told, "variable")
         named_tls = named.get("tls")
         tls = named_tls if named_tls is not None else read.get("tls") == "true"
+        came: Came = "argument" if named_tls is not None else "variable"
         files = [
             source
             for source in (
@@ -145,10 +150,10 @@ class Told:
         ]
         certificates = None
         for source in (source for source in files if source.came == "variable"):
-            certificates = _held(source, tls=tls) or certificates
+            certificates = _held(source, tls=tls, tls_came=came) or certificates
         _arguments(named)
         for source in (source for source in files if source.came == "argument"):
-            certificates = _held(source, tls=tls) or certificates
+            certificates = _held(source, tls=tls, tls_came=came) or certificates
         address = named.get("address")
         address = address if address is not None else read.get("address")
         if address is None:
@@ -199,8 +204,11 @@ def _file(argument: Path | None, variable: str | None, row: _Row) -> _Source | N
     return None
 
 
-def _held(source: _Source, *, tls: bool) -> bytes | None:
+def _held(source: _Source, *, tls: bool, tls_came: Came) -> bytes | None:
     """Refuses a file where TLS is `false`, and returns the certificates where it holds them.
+
+    `tls_came` says whether the code named TLS, or its variable or the row's default said it, so
+    that the fix of a file named by its variable names what turns TLS on.
 
     Raises:
         NotStarted: As `invalid_variable` where the variable named the file, and
@@ -211,7 +219,12 @@ def _held(source: _Source, *, tls: bool) -> bytes | None:
     row = source.row
     if not tls:
         if source.came == "variable":
-            fix = f"unset {row.variable}, or set {_ROWS[2].variable} to `true`"
+            on = (
+                "name `tls` as `True`"
+                if tls_came == "argument"
+                else f"set {_TLS.variable} to `true`"
+            )
+            fix = f"unset {row.variable}, or {on}"
             why = f"{fix}: {_OFF_WHY[row.argument]}"
             details = {"variable": row.variable, "expected": _OFF}
             raise NotStarted(why, reason="invalid_variable", details=details)
@@ -395,7 +408,8 @@ _ROWS = (
     _Row("KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE", "api_key_file", _PATH, _text),
 )
 
-# The two rows that name a file.
+# The row of TLS, and the two rows that name a file.
+_TLS = _ROWS[2]
 _CA = _ROWS[3]
 _KEY = _ROWS[4]
 
