@@ -221,6 +221,7 @@ fn an_address_of_which_no_url_can_be_written_is_refused() {
         &deployments,
         &waiters,
         "127.0.0.1:99999".to_owned(),
+        "default",
         &graphs(),
         &clock,
     );
@@ -247,6 +248,7 @@ fn a_serving_polled_outside_a_runtime_of_tokio_s_says_so_and_ends() {
         &deployments,
         &waiters,
         "127.0.0.1:1".to_owned(),
+        "default",
         &graphs(),
         &clock,
     )
@@ -262,6 +264,47 @@ fn a_serving_polled_outside_a_runtime_of_tokio_s_says_so_and_ends() {
         line.ends_with("since it is polled outside a runtime of tokio's"),
         "{line}"
     );
+}
+
+/// A worker that Temporal's library ends ends the serving, which says why at `error`, once, with the Temporal namespace.
+///
+/// Scenario: on one thread, the serving is made over the development server in the Temporal namespace `nowhere`, which the server does not hold, and is served, never stopped.
+///
+/// Expected behavior:
+/// - the serving ends with an error;
+/// - it says at `error`, once, that it ends in the Temporal namespace `nowhere`, since Temporal's library ended the server's worker.
+///
+/// It breaks where the serving ends with the library's error and says nothing.
+#[test]
+fn a_worker_that_temporal_s_library_ends_ends_the_serving_and_says_why() {
+    listen();
+    on_one_thread(|| async {
+        let (server, _) = DevServer::answering().await;
+        let (store, deployments) = (Arc::new(Stored::default()), Arc::new(Deployed::default()));
+        let clock = Arc::new(MovedClock::new(instant(AT)));
+        let waiters = Arc::default();
+        let (_, serving) = made_over(
+            &store,
+            &deployments,
+            &waiters,
+            server.address(),
+            "nowhere",
+            &graphs(),
+            &clock,
+        )
+        .unwrap();
+        assert!(serving.serve().await.is_err());
+        let said = said_with("the serving in the Temporal namespace nowhere");
+        assert_eq!(said.len(), 1, "{said:?}");
+        let (level, line) = &said[0];
+        assert_eq!(*level, Level::Error);
+        assert!(
+            line.starts_with(
+                "the serving in the Temporal namespace nowhere ends: Temporal's library ended the server's worker:"
+            ),
+            "{line}"
+        );
+    });
 }
 
 /// Runs `test` on tokio's runtime of one thread, and fails where it has not ended within [`LIMIT`].
@@ -285,7 +328,7 @@ fn rig(client: Client) -> Rig {
     }
 }
 
-/// Returns the runner and its serving, made as [`made_over`] makes them over the rig's store, deployments and waiters.
+/// Returns the runner and its serving, made as [`made_over`] makes them over the rig's store, deployments and waiters, in the Temporal namespace `default`.
 fn made(
     rig: &Rig,
     address: String,
@@ -297,23 +340,25 @@ fn made(
         &rig.deployments,
         &rig.waiters,
         address,
+        "default",
         graphs,
         clock,
     )
 }
 
-/// Returns the runner and its serving, made from plain values: Temporal at `address`, with no TLS, in the Temporal namespace `default`, the server's queue `kinegraph`, over `store`, `deployments`, `waiters`, `graphs` and `clock`; or the maker's refusal.
+/// Returns the runner and its serving, made from plain values: Temporal at `address`, with no TLS, in the Temporal namespace `namespace`, the server's queue `kinegraph`, over `store`, `deployments`, `waiters`, `graphs` and `clock`; or the maker's refusal.
 fn made_over(
     store: &Arc<Stored>,
     deployments: &Arc<Deployed>,
     waiters: &Arc<Waiters>,
     address: String,
+    namespace: &str,
     graphs: &Arc<CheckedGraphs>,
     clock: &Arc<MovedClock>,
 ) -> Result<(TemporalRunner, Serving<Stored, Deployed, MovedClock>), NotAnAddress> {
     let temporal = ServerTemporal {
         address,
-        namespace: "default".to_owned(),
+        namespace: namespace.to_owned(),
         tls: None,
         queue: "kinegraph".to_owned(),
         queues: BTreeMap::new(),
