@@ -142,7 +142,7 @@ where
             revision,
         }) = written
         else {
-            return answer(&json!({"written": null}));
+            return answer(&json!({"written": null}), &space, &run);
         };
         let parts = (self.store.parts(&space, &run, None).await)
             .map_err(|not_read| unread("the record", &space, &run, not_read))?
@@ -165,7 +165,7 @@ where
         self.load(&space, &record.run.workflow, &revision, &run)
             .await?;
         let begun = Begun::new(started, at, revision, &record);
-        answer(&json!({"written": begun.written()}))
+        answer(&json!({"written": begun.written()}), &space, &run)
     }
 
     /// Puts the graph of the revision `revision` of `workflow` in `space` in the map of checked graphs, as [`CheckedGraphs::graph`] reads it, for the run `run`. A graph that is not given fails the try: as what a later try may mend where what keeps the deployments did not serve the call, and else as what none mends.
@@ -218,8 +218,8 @@ where
             )
         };
         match self.store.write(&space, &run, &write).await {
-            Ok(()) => answer(&json!({"kept": true})),
-            Err(NotKept::NoRun | NotKept::Ended) => answer(&json!({"kept": false})),
+            Ok(()) => answer(&json!({"kept": true}), &space, &run),
+            Err(NotKept::NoRun | NotKept::Ended) => answer(&json!({"kept": false}), &space, &run),
             Err(NotKept::Unavailable) => Err(Failed::Again {
                 line: line("the store did not serve it"),
                 failure: failed("unavailable", "the store did not serve the record's write"),
@@ -339,12 +339,16 @@ fn failed(failure_type: &str, message: &str) -> ActivityError {
     ActivityError::Application(Box::new(failure))
 }
 
-/// Returns `value` as an activity's answer.
-fn answer(value: &Value) -> Result<RawValue, Failed> {
+/// Returns `value` as an activity's answer for the run `run` of `space`.
+fn answer(value: &Value, space: &Space, run: &RunId) -> Result<RawValue, Failed> {
     raw(value).map_err(|_| {
         let message = "the answer cannot be written";
         once(
-            format!("an answer of an activity of the server's: {message}"),
+            format!(
+                "an answer of an activity of the server's for the run {} of the space {}: {message}",
+                run.0,
+                space.as_str()
+            ),
             "unwritten",
             message,
         )

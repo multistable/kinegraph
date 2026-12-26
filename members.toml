@@ -148,7 +148,7 @@ fix = "Add `[lints]` with `workspace = true` to the manifest."
 [member.crates.check.test]
 run = "cargo test --locked --workspace --no-fail-fast --message-format json"
 kind = "test"
-limit = 600
+limit = 900
 report = "cargo"
 fix = "Make the code do what the test expects, or change the test where what it expects is wrong. `cargo test --workspace` shows the whole report."
 

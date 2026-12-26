@@ -110,6 +110,54 @@ fn a_record_kept_nowhere_is_said_once() {
     });
 }
 
+/// Two things that no later try mends, met by one activity one after the other, are each said once at `error`.
+///
+/// Scenario: the case `thin_small` is started; the next reading of its written start answers that what is kept cannot be read back, and the reading of its record after that, that no record of the run is kept; the run is then carried with time skipped.
+///
+/// Expected behavior:
+/// - of the three tries of the start's reading, the lines said of the start of the run are two at `error`: that it is not read, then that its record is kept nowhere;
+/// - the run ends, and its record gives what the runners' suite expects of the case.
+///
+/// It breaks where one mark stands for every line that a try says once: the second line is then not said.
+#[test]
+fn two_things_that_no_later_try_mends_are_each_said_once() {
+    listen();
+    carried(LIMIT, |rig| async move {
+        let fail = |rig: &Rig| {
+            rig.store.fail_starts(&[NotRead::Unreadable]);
+            rig.store.fail_records(&[Unkept::Nowhere]);
+        };
+        let levels = levels(rig, fail, "the start of the run").await;
+        assert_eq!(levels, [Level::Error, Level::Error]);
+    });
+}
+
+/// What a later try may mend is said at `warn` after a line that no later try mends was said, and the line said once is not said again after a try that said nothing once.
+///
+/// Scenario: the case `thin_small` is started; the next reading of a revision answers that what is kept cannot be read back, the one after it is not served, and the one after that answers again that what is kept cannot be read back; a worker whose map holds no graph then carries the run, with time skipped.
+///
+/// Expected behavior:
+/// - of the four tries of the start's reading, the lines that say that the run's graph is not given are one at `error`, then one at `warn`;
+/// - the run ends, and its record gives what the runners' suite expects of the case.
+///
+/// It breaks where what a later try may mend is not said once a line was said once, and where the mark does not outlive a try that records none, the third try then saying `error` again: the second is held of Temporal's development server as the tests pin it, which hands a try the last detail recorded, across a try that recorded none.
+#[test]
+fn what_a_later_try_may_mend_is_said_after_a_line_said_once() {
+    listen();
+    carried(LIMIT, |rig| async move {
+        let fail = |rig: &Rig| {
+            let faults = [
+                NotGiven::Unreadable,
+                NotGiven::Unavailable,
+                NotGiven::Unreadable,
+            ];
+            rig.deployments.fail(&faults);
+        };
+        let levels = levels(rig, fail, "is not given").await;
+        assert_eq!(levels, [Level::Error, Level::Warn]);
+    });
+}
+
 /// A revision's graph that is not given because what keeps the deployments did not serve the call is said at `warn` at each try, and never at `error`.
 ///
 /// Scenario: the case `thin_small` is started; the next three readings of a revision are not served; a worker whose map holds no graph then carries the run, with time skipped.

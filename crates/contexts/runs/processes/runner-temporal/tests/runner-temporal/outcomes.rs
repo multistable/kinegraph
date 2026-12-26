@@ -158,7 +158,7 @@ fn an_application_failure_gives_the_worker_s_failure() {
 
 /// An outcome that cannot be read as a value or as a failure is unread, with its case.
 ///
-/// Scenario: how an attempt settled is taken of a result that is not plain JSON, of one that is not JSON, of one of no value and of one of two, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, and of one whose delay is a nanosecond past 2^53 − 1 seconds.
+/// Scenario: how an attempt settled is taken of a result that nests 300 lists deep, of a failure whose one detail nests 300 objects deep, of a result that is not plain JSON, of one that is not JSON, of one of no value and of one of two, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, and of one whose delay is a nanosecond past 2^53 − 1 seconds.
 ///
 /// Expected behavior:
 /// - each is unread, with its row's case.
@@ -167,7 +167,10 @@ fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
     let past = Duration::from_secs(MOST_AGREED) + Duration::from_nanos(1);
     let binary = encoded_as(BINARY, "1");
     let two = vec![plain("{}"), plain("{}")];
+    let (array, object) = (deep_array(), deep_object());
     let rows = [
+        (Outcome::Completed(vec![array]), Unread::TooDeep),
+        (with_details(vec![object]), Unread::TooDeep),
         (
             Outcome::Completed(vec![binary.clone()]),
             Unread::NotPlainJson,
@@ -192,6 +195,39 @@ fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
     }
 }
 
+/// Returns a value that nests 300 lists deep, deeper than a value read may.
+fn deep_array() -> Encoded {
+    plain(&format!("{}{}", "[".repeat(300), "]".repeat(300)))
+}
+
+/// Returns a value that nests 300 objects deep, deeper than a value read may, opened after a space.
+fn deep_object() -> Encoded {
+    plain(&format!(" {}1{}", r#"{"a":"#.repeat(300), "}".repeat(300)))
+}
+
+/// Returns a result and a failure's one detail that nest too deep, as rows of [`unreadable`]: the result found as an array, the detail as an object.
+fn too_deep() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
+    let failed = ApplicationFailure {
+        details: vec![deep_object()],
+        non_retryable: true,
+        ..busy()
+    };
+    vec![
+        (
+            Outcome::Completed(vec![deep_array()]),
+            "result.violated",
+            "",
+            "array",
+        ),
+        (
+            Outcome::Failed(failed),
+            "failure.violated",
+            "/error/details",
+            "object",
+        ),
+    ]
+}
+
 /// Returns each outcome that cannot be read, with the engine's error type of its attempt, the place of its violation and the kind of value found there, the failures among them marked as not to be tried again.
 fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
     let past = Duration::from_secs(MOST_AGREED) + Duration::from_nanos(1);
@@ -204,7 +240,8 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
         })
     };
     let detailed = |details: Vec<Encoded>| ApplicationFailure { details, ..busy() };
-    vec![
+    let mut rows = too_deep();
+    rows.extend([
         (
             Outcome::Completed(vec![binary.clone()]),
             "result.violated",
@@ -262,10 +299,11 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
             "/retry_after_seconds",
             "number",
         ),
-    ]
+    ]);
+    rows
 }
 
-/// An outcome that cannot be read fails its attempt as the engine fails it: a result as `result.violated`, of the whole result, found missing; a failure as `failure.violated`, at its details or at its wait, which says of another attempt what the failure said.
+/// An outcome that cannot be read fails its attempt as the engine fails it: a result as `result.violated`, of the whole result, found as an object or an array where it nests too deep and else missing; a failure as `failure.violated`, at its details or at its wait, which says of another attempt what the failure said.
 ///
 /// Scenario: how an attempt settled is taken, through `taken`, of each outcome of `an_outcome_that_cannot_be_read_is_unread_with_its_case`, the failures among them marked as not to be tried again.
 ///
@@ -294,6 +332,53 @@ fn an_outcome_that_cannot_be_read_fails_its_attempt_as_violated() {
             failure.retryable,
             error_type == "result.violated",
             "{outcome:?}"
+        );
+    }
+}
+
+/// A failure whose detail cannot be read fails its attempt as `failure.violated`, which says of another attempt what the failure said: that another attempt could help where the failure is not marked as not to be tried again, and its delay before a next attempt where the delay is within the most.
+///
+/// Scenario: how an attempt settled is taken, through `taken`, of failures of the type `shop.busy` whose one detail is not one JSON text: one that may be tried again and names no delay; and one marked as not to be tried again, with a delay of 1.5 seconds.
+///
+/// Expected behavior:
+/// - each is a `failure.violated` that the engine made;
+/// - the first allows another attempt and names no delay; the second allows none, and names the delay of 1.5 seconds.
+///
+/// It breaks where a `failure.violated` allows no other attempt and names no delay, whatever the failure said.
+#[test]
+fn a_violated_failure_says_of_another_attempt_what_the_failure_said() {
+    let delay = Duration::from_millis(1_500);
+    let unread = vec![plain("{")];
+    let rows = [
+        (
+            ApplicationFailure {
+                details: unread.clone(),
+                ..busy()
+            },
+            true,
+            None,
+        ),
+        (
+            ApplicationFailure {
+                details: unread,
+                non_retryable: true,
+                next_retry_delay: Some(delay),
+                ..busy()
+            },
+            false,
+            Some(delay),
+        ),
+    ];
+    for (failure, retryable, retry_after_seconds) in rows {
+        let Settled::Made(made) = taken(&Outcome::Failed(failure.clone())) else {
+            panic!("not made: {failure:?}");
+        };
+        let made = made.failure();
+        assert_eq!(made.error.error_type.0, "failure.violated", "{failure:?}");
+        assert_eq!(
+            (made.retryable, made.retry_after_seconds),
+            (retryable, retry_after_seconds),
+            "{failure:?}"
         );
     }
 }
