@@ -24,6 +24,8 @@ pub enum Unread {
     NotJson,
     /// The data nests deeper than anything read may (bounds §1): [`runs::Unread::TooDeep`].
     TooDeep,
+    /// An application failure's type is not written as an error type is (errors §2), as `graphs::ErrorType::written` reads one.
+    NotAnErrorType,
     /// An application failure's one detail is not a JSON object.
     DetailNotAnObject,
     /// An application failure has more than one detail.

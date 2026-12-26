@@ -43,8 +43,9 @@ impl ApplicationFailure {
     ///
     /// # Errors
     ///
-    /// [`Unread::DetailsPastOne`] where it has more than one detail; of its one detail, what [`value_of`] refuses, and [`Unread::DetailNotAnObject`] where the detail is no object; and [`Unread::WaitPastTheMost`] where its delay is past [`MOST_RETRY_AFTER`].
+    /// [`Unread::NotAnErrorType`] where its type is not written as an error type is; [`Unread::DetailsPastOne`] where it has more than one detail; of its one detail, what [`value_of`] refuses, and [`Unread::DetailNotAnObject`] where the detail is no object; and [`Unread::WaitPastTheMost`] where its delay is past [`MOST_RETRY_AFTER`].
     pub fn failure(&self) -> Result<Failure, Unread> {
+        let error_type = ErrorType::written(&self.failure_type).ok_or(Unread::NotAnErrorType)?;
         let details = match self.details.as_slice() {
             [] => None,
             [detail] => match value_of(detail)? {
@@ -65,7 +66,7 @@ impl ApplicationFailure {
         }
         Ok(Failure {
             error: Error {
-                error_type: ErrorType(self.failure_type.clone()),
+                error_type,
                 message: self.message.clone(),
                 details,
             },
@@ -156,11 +157,12 @@ fn result_violated(values: &[Encoded], unread: Unread) -> Failure {
     }
 }
 
-/// Returns the engine's failure of an attempt whose failure, `failure`, is unread, `unread`: `failure.violated`, at the failure's details or at its delay, which says of another attempt what the failure said, and keeps the delay where it is within the most.
+/// Returns the engine's failure of an attempt whose failure, `failure`, is unread, `unread`: `failure.violated`, at the failure's type, at its details or at its delay, which says of another attempt what the failure said, and keeps the delay where it is within the most.
 fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
     let details = Pointer::root().key("error").key("details");
     let (at, found) = match unread {
         Unread::WaitPastTheMost => (Pointer::root().key("retry_after_seconds"), Found::Number),
+        Unread::NotAnErrorType => (Pointer::root().key("type"), Found::String),
         Unread::DetailsPastOne => (details, Found::Array),
         Unread::DetailNotAnObject => {
             let detail = failure.details.first().map(value_of);
@@ -216,6 +218,7 @@ fn expected(unread: Unread) -> String {
         Unread::NotPlainJson => "a value encoded as json/plain".to_owned(),
         Unread::NotJson => "one JSON text".to_owned(),
         Unread::TooDeep => "a value that nests no deeper than a value read may".to_owned(),
+        Unread::NotAnErrorType => "an error type".to_owned(),
         Unread::DetailNotAnObject => "an object".to_owned(),
         Unread::DetailsPastOne => "one detail, or none".to_owned(),
         Unread::WaitPastTheMost => {
@@ -231,6 +234,7 @@ const fn says(unread: Unread) -> &'static str {
         Unread::NotPlainJson => "a value is not encoded as json/plain",
         Unread::NotJson => "a value is not one JSON text",
         Unread::TooDeep => "a value nests deeper than a value read may",
+        Unread::NotAnErrorType => "its type is not written as an error type",
         Unread::DetailNotAnObject => "its one detail is not an object",
         Unread::DetailsPastOne => "it has more than one detail",
         Unread::WaitPastTheMost => "its wait before a next attempt is past the most",

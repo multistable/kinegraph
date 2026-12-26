@@ -147,7 +147,7 @@ fn an_application_failure_gives_the_worker_s_failure() {
 
 /// An outcome that cannot be read as a value or as a failure is unread, with its case.
 ///
-/// Scenario: how an attempt settled is taken of a result that nests 300 lists deep, of a failure whose one detail nests 300 objects deep, of a result that is not plain JSON, of one that is not JSON, of one of no value and of one of two, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, and of one whose delay is a nanosecond past 2^53 − 1 seconds.
+/// Scenario: how an attempt settled is taken of a result that nests 300 lists deep, of a failure whose one detail nests 300 objects deep, of a result that is not plain JSON, of one that is not JSON, of one of no value and of one of two, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, of one whose type is not written as an error type, and of one whose delay is a nanosecond past 2^53 − 1 seconds.
 ///
 /// Expected behavior:
 /// - each is unread, with its row's case.
@@ -171,6 +171,7 @@ fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
         (with_details(vec![plain("{")]), Unread::NotJson),
         (with_details(vec![plain("[1]")]), Unread::DetailNotAnObject),
         (with_details(two), Unread::DetailsPastOne),
+        (not_a_type(), Unread::NotAnErrorType),
         (
             Outcome::Failed(ApplicationFailure {
                 next_retry_delay: Some(past),
@@ -182,6 +183,15 @@ fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
     for (outcome, unread) in rows {
         assert_eq!(settled(&outcome), Err(unread), "{outcome:?}");
     }
+}
+
+/// Returns a failure whose type, `Shop.Busy`, is not written as an error type is: its parts are not lower-case.
+fn not_a_type() -> Outcome {
+    Outcome::Failed(ApplicationFailure {
+        failure_type: "Shop.Busy".to_owned(),
+        non_retryable: true,
+        ..busy()
+    })
 }
 
 /// Returns a value that nests 300 lists deep, deeper than a value read may.
@@ -279,6 +289,7 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
             "/error/details",
             "array",
         ),
+        (not_a_type(), "failure.violated", "/type", "string"),
         (
             failed(ApplicationFailure {
                 next_retry_delay: Some(past),
@@ -292,7 +303,7 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
     rows
 }
 
-/// An outcome that cannot be read fails its attempt as the engine fails it: a result as `result.violated`, of the whole result, found as an object or an array where it nests too deep and else missing; a failure as `failure.violated`, at its details or at its wait, which says of another attempt what the failure said.
+/// An outcome that cannot be read fails its attempt as the engine fails it: a result as `result.violated`, of the whole result, found as an object or an array where it nests too deep and else missing; a failure as `failure.violated`, at its type, at its details or at its wait, which says of another attempt what the failure said.
 ///
 /// Scenario: how an attempt settled is taken, through `taken`, of each outcome of `an_outcome_that_cannot_be_read_is_unread_with_its_case`, the failures among them marked as not to be tried again.
 ///
