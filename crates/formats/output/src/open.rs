@@ -5,7 +5,7 @@
 //!
 //! A later word never raises the version (API §9, command line §3 item 3). So every set of words that a reader reads is opened, by default, wherever it stands, and only the definitions of [`CLOSED`] stay as they are. A set keeps this build's words where it is stated, so that a writer in any language writes with them alone, and a reader takes a later one beside them:
 //!
-//! - where a reader reads a set of words, a definition or one stated in place, it takes this build's words or a later one: a text, or a whole number never below 0 and at most 9,007,199,254,740,991 where the set's words are numbers, as an edition is;
+//! - where a reader reads a set of words, a definition or one stated in place, it takes this build's words or a later one: a text, or a whole number from the least that the set states, 0 where it states none, and at most 9,007,199,254,740,991, where the set's words are numbers, as an edition's is from 1;
 //! - a sum under a tag keeps its cases and takes a later one, which holds what [`common`] says every case holds, whose tag is a text that none of its cases holds, and which still requires its tag, so that a case of this build that is not in form is still refused; of a sum of [`LATER_HOLDS`], it requires only what its page says that a later case holds, and of a sum of [`LATER_STATES`], it states besides the member that its page gives a reader of a later case.
 //!
 //! A set is what a type states as a set, a `oneOf`, an `anyOf` or an `enum` of words, even of one word, as an edition's is; a constant is what a type states as one `const`, as a line's `format_version`, a sum's tag in each case and the development identity's name are, and is no set. So whether a word may grow is decided where its type is written, and the transform guesses nothing.
@@ -131,7 +131,7 @@ fn sets(definitions: &Map<String, Value>) -> Map<String, Value> {
         .filter(|(name, _)| !CLOSED.iter().any(|(closed, _)| closed == name))
         .filter_map(|(name, definition)| {
             let words = words(definition);
-            (!words.is_empty()).then(|| (name.clone(), later_word(&words)))
+            (!words.is_empty()).then(|| (name.clone(), later_word(definition, &words)))
         });
     open.collect()
 }
@@ -159,7 +159,7 @@ fn open(schema: &mut Value, sets: &Map<String, Value>, named: Option<&str>) {
     if let Some(later) = later {
         *schema = or_later(schema, &later);
     } else if !stated.is_empty() {
-        *schema = or_later(schema, &later_word(&stated));
+        *schema = or_later(schema, &later_word(schema, &stated));
     } else if let Some(tag) = tag(schema) {
         add_later_case(schema, &tag, named);
     }
@@ -179,12 +179,15 @@ fn or_later(set: &Value, later: &Value) -> Value {
     Value::Object(open)
 }
 
-/// Returns the later word of a set whose words are `words`: a text, or a whole number never below 0 and at most 9,007,199,254,740,991 where its words are numbers, since that is the form of its words and a later build may add any whole number that a published number may be, whose most [`state_most`] states as it does of a number of 64 bits (types §2.6).
-fn later_word(words: &[(Value, Option<String>)]) -> Value {
+/// Returns the later word of `set`, a set whose words are `words`: a text, or a whole number at most 9,007,199,254,740,991 where its words are numbers, since that is the form of its words and a later build may add any whole number that a published number may be, whose most [`state_most`] states as it does of a number of 64 bits (types §2.6).
+///
+/// A later number's least is the `minimum` that the set states, and 0 where it states none, since the set's least is what its page counts its words from, as versions §2 counts editions from 1, and a number of no sign is never below 0.
+fn later_word(set: &Value, words: &[(Value, Option<String>)]) -> Value {
     if words.iter().all(|(word, _)| word.is_u64()) {
+        let least = (set.get("minimum").and_then(Value::as_u64)).unwrap_or(0);
         let mut later = Map::from_iter([
             ("type".to_owned(), json!("integer")),
-            ("minimum".to_owned(), json!(0)),
+            ("minimum".to_owned(), json!(least)),
             ("format".to_owned(), json!("uint64")),
             (
                 "description".to_owned(),

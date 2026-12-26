@@ -4,8 +4,8 @@
 use std::num::NonZeroU32;
 
 use kinegraph_output::{
-    Answers, Code, Line, LineReason, Named, NoFile, ProblemRead, ProgramReason, ProgramRefusal,
-    Ran, Reason, Refused, Said, ServerAsked, Source, SpaceAsked, Unmade,
+    Answers, Code, LeafError, Line, LineReason, Named, NoFile, ProblemRead, ProgramReason,
+    ProgramRefusal, Ran, Reason, Refused, Said, ServerAsked, Source, SpaceAsked, Unmade,
 };
 use serde_json::{Map, Value, json};
 
@@ -350,7 +350,11 @@ fn a_problem_is_carried_whole() {
 fn a_reason_is_read_as_whose_it_is() {
     assert_eq!(
         LineReason::named("no_file"),
-        LineReason::Program(ProgramReason::NoFile)
+        LineReason::Known(LeafError::Program(ProgramReason::NoFile))
+    );
+    assert_eq!(
+        LineReason::named("forbidden"),
+        LineReason::Known(LeafError::Server(Reason::Forbidden))
     );
     assert_eq!(
         LineReason::named("forbidden").answers(),

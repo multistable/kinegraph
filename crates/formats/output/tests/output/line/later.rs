@@ -84,12 +84,12 @@ fn a_later_record_and_a_later_deployment_refusal_pass_the_schema() {
     }
 }
 
-/// A later line still holds what no build of version 1 leaves out: the tag of each sum that the line's schema opens, and what every case of a sum holds, so a deployment's refusal of any stage holds a reason (deployments §3), which its type states of every stage and what is open names its node; and an edition is a whole number, never below 0. A later stage with one reason of any form passes.
+/// A later line still holds what no build of version 1 leaves out: the tag of each sum that the line's schema opens, and what every case of a sum holds, so a deployment's refusal of any stage holds a reason (deployments §3), which its type states of every stage and what is open names its node; and an edition is a whole number from 1. A later stage with one reason of any form passes.
 ///
-/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record has, one at a time, the `status` of its run taken out, the `phase` of a firing taken out, an entry `approval` open with no `node`, and an edition -1. A line that carries a `deployment_refused` problem has its `stage` taken out, and its `reasons` empty; and is given the stage `later` with no `reasons`, with `reasons` empty, and with one reason that this build does not know.
+/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record has, one at a time, the `status` of its run taken out, the `phase` of a firing taken out, an entry `approval` open with no `node`, an edition -1, and an edition 0. A line that carries a `deployment_refused` problem has its `stage` taken out, and its `reasons` empty; and is given the stage `later` with no `reasons`, with `reasons` empty, and with one reason that this build does not know.
 ///
 /// Expected behavior:
-/// - each line that leaves something out, or holds an edition below 0, fails;
+/// - each line that leaves something out, or holds an edition of -1 or of 0, fails;
 /// - the later stage with one reason passes.
 #[test]
 fn a_later_line_still_holds_its_tags_and_what_every_case_holds() {
@@ -105,6 +105,7 @@ fn a_later_line_still_holds_its_tags_and_what_every_case_holds() {
         with(&line, &format!("{record}/firings/0"), "phase", None),
         with(&line, &run, "open", Some(json!([unnamed]))),
         with(&line, &run, "edition", Some(json!(-1))),
+        with(&line, &run, "edition", Some(json!(0))),
         with(&deployment, "/error/details", "stage", None),
         with(&deployment, "/error/details", "reasons", Some(json!([]))),
         with(&later, "/error/details", "reasons", None),

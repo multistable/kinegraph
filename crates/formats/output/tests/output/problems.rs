@@ -245,12 +245,12 @@ fn a_problem_that_breaks_its_reason_fails_the_schema() {
     }
 }
 
-/// A finding that a problem holds keeps its form: its place in a file whole or not at all, and its rule written as a rule's name.
+/// A finding that a problem holds keeps its form: its place in a file whole or not at all, its line and its column each from 1 to 4,294,967,295, and its rule written as a rule's name.
 ///
-/// Scenario: the problem of `deployment_refused` whose refusal holds a document refused for one finding is planted with one fault at a time in that finding: `file` alone; `file` and `line` with no `column`; no `rule`; and `rule` as `"Not-A-Name"`.
+/// Scenario: the problem of `deployment_refused` whose refusal holds a document refused for one finding is given a place in a file at line and column 4,294,967,295; then it is planted with one fault at a time in that finding: `file` alone; `file` and `line` with no `column`; the place at line 4,294,967,296, and at column 0; no `rule`; and `rule` as `"Not-A-Name"`.
 ///
 /// Expected behavior:
-/// - the problem as it is written has no complaint;
+/// - the problem as it is written has no complaint, and none with its place at the most;
 /// - each planted problem has a complaint.
 #[test]
 fn a_finding_that_a_problem_holds_keeps_its_form() {
@@ -265,14 +265,22 @@ fn a_finding_that_a_problem_holds_keeps_its_form() {
     let problem = serde_json::to_value(Problem::from(Refusal::DeploymentRefused(refused))).unwrap();
     let at = "/details/reasons/0/finding";
     let placed = with(&problem, at, "file", Some(json!("refund.json")));
+    let line = |line: u64, column: u64| {
+        let lined = with(&placed, at, "line", Some(json!(line)));
+        with(&lined, at, "column", Some(json!(column)))
+    };
+    let most = u64::from(u32::MAX);
     let planted = [
         placed.clone(),
         with(&placed, at, "line", Some(json!(3))),
+        line(most + 1, 1),
+        line(1, 0),
         with(&problem, at, "rule", None),
         with(&problem, at, "rule", Some(json!("Not-A-Name"))),
     ];
 
     assert_eq!(complaints_at(SCHEMA, &problem), Ok(Vec::new()));
+    assert_eq!(complaints_at(SCHEMA, &line(most, most)), Ok(Vec::new()));
     for problem in planted {
         assert_ne!(complaints_at(SCHEMA, &problem), Ok(Vec::new()), "{problem}");
     }
