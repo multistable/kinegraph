@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from schemas import definition, validate
 
 from kinegraph import Example, Job, StatedFailure, Takes, effect
-from kinegraph.runs.calls import EffectJob
+from kinegraph.formats.runs.calls import EffectJob
 
 # A value that a test writes in a secret's file, invented for the tests.
 INVENTED = "an-invented-key"

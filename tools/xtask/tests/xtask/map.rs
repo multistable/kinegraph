@@ -107,10 +107,12 @@ fn workspace(tree: &Tree) {
 
 /// The map refuses what imports upward or across its exceptions, a crate or folder at no place, and an order of Python's that is not its own, and allows the rest.
 ///
-/// Scenario: the repository's own map, its line for `cli/settings` given `releases` too, with lines more under `imports-also`, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import, a pack's of a pack and the library's of a mechanism among them; a crate of `cli` that its map's line names with `access` and `releases` imports `access`, access's `infrastructure` and `graphs`, a crate of `cli` that no line names imports it and `formats`, and another imports `runs`; the lines more name a crate that the workspace does not hold, by a key in single quotes, a crate of `cli` by its path from the root, a crate of `cli` with no context, by a key written with an escape, a crate's one context that it does not import, written twice and refused once, a context that their crate does not import, a word that is no context, and crates of rows other than `cli`: a pack that imports the context that its line names, a crate of `sdk` and a crate of `utils`; a Python package whose layers swap two contexts, with a module named for none; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts; then that page with no block, and no page; then no map, and a map that is not of its form.
+/// Scenario: the repository's own map, its line for `cli/settings` given `releases` too, with lines more under `imports-also`, over a workspace in which some crates import downward, one imports upward for its tests alone, and one of each kind imports where the map says no, a build's import, a pack's of a pack and the library's of a mechanism among them; a crate of `cli` that its map's line names with `access` and `releases` imports `access`, access's `infrastructure` and `graphs`, a crate of `cli` that no line names imports it and `formats`, and another imports `runs`; the lines more name a crate that the workspace does not hold, by a key in single quotes, a crate of `cli` by its path from the root, a crate of `cli` with no context, by a key written with an escape, a crate's one context that it does not import, written twice and refused once, a context that their crate does not import, a word that is no context, and crates of rows other than `cli`: a pack that imports the context that its line names, a crate of `sdk` and a crate of `utils`; a Python package whose order of `kinegraph.formats` swaps two contexts, between two contracts that name none, with a folder of its models named for none, then that order as the map's, then the swap again with the contract's `containers` written as one text, and with no contract that names `kinegraph.formats`; two TypeScript packages with an import down, an import up in double quotes and by `import(` in single ones, a context's import of the UI's shell in single quotes, one that leaves its package, a folder named for no context, the UI's shell, and a planted folder that the words leave out; and a contexts' page with a block above its map, and whose map swaps two contexts; then that page with no block, and no page; then no map, and a map that is not of its form.
 ///
 /// Expected behavior:
 /// - `map` exits 1, and prints each refused crate, import, folder and line of `imports-also` once, the line's at its line of the map, and nothing that the map allows: the library's import of plumbing, the named crate's import of `access`, and the import of the named crate by a crate of its row; a line's refused name is to be removed where another of its names stands, and the line where none does; a pack's import of a context is refused as before, with no word of `imports-also`; a named crate's import of a context's `infrastructure` is refused as before;
+/// - between two contracts that name no context, the order of `kinegraph.formats` is the one judged: one that swaps two contexts is refused with the fault's text, and the map's passes;
+/// - a contract whose `containers` is the one text `kinegraph.formats` is found and judged, and where no contract names it, the fault says so and gives the map's order;
 /// - a page with no block under its heading, and no page, are each refused;
 /// - without a map it exits 2, and says which file and what to do;
 /// - with a map that is not of its form it exits 2, and says so and what to do.
@@ -135,14 +137,27 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
     };
     tree.write("crates/map.toml", &map);
     workspace(&tree);
-    let layers = "[[tool.importlinter.contracts]]\ntype = \"layers\"\nlayers = [\"(intake) | (rehearsals)\", \"(releases)\", \"(runs)\", \"(graphs)\", \"(access)\", \"describe\"]\n";
+    let pyproject = |models: &str| {
+        let top = "[[tool.importlinter.contracts]]\ntype = \"layers\"\ncontainers = [\"kinegraph\"]\nlayers = [\"sdk | client\", \"server\", \"formats\"]\n";
+        let formats = format!(
+            "[[tool.importlinter.contracts]]\ntype = \"layers\"\ncontainers = [\"kinegraph.formats\"]\nlayers = [\"(intake) | (rehearsals)\", {models}, \"(graphs)\", \"(access)\", \"describe\"]\n"
+        );
+        let after = "[[tool.importlinter.contracts]]\ntype = \"layers\"\ncontainers = [\"kinegraph.sdk\"]\nlayers = [\"worker\", \"serving\"]\n";
+        format!("[tool.importlinter]\nroot_package = \"kinegraph\"\n{top}{formats}{after}")
+    };
     tree.write(
         "python/pyproject.toml",
-        &format!("[tool.importlinter]\nroot_package = \"kinegraph\"\n{layers}"),
+        &pyproject("\"(releases)\", \"(runs)\""),
     );
-    tree.write("python/kinegraph/src/kinegraph/describe.py", "");
-    tree.write("python/kinegraph/src/kinegraph/runs/__init__.py", "");
-    tree.write("python/kinegraph/src/kinegraph/misc/__init__.py", "");
+    tree.write("python/kinegraph/src/kinegraph/formats/describe.py", "");
+    tree.write(
+        "python/kinegraph/src/kinegraph/formats/runs/__init__.py",
+        "",
+    );
+    tree.write(
+        "python/kinegraph/src/kinegraph/formats/misc/__init__.py",
+        "",
+    );
     tree.write(
         "ui/app/src/runs/list.ts",
         "import { text } from \"../graphs/text.ts\";\nimport { page } from '../shell/page.tsx';\n",
@@ -221,7 +236,7 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         "crates/contexts/runs/domain/core/Cargo.toml: it imports `serve`, and the layer `api` is above `domain`",
         "crates/contexts/graphs/domain/text/Cargo.toml: it imports `core`, and the context `runs` is not below `graphs`",
         "crates/contexts/intake/api/take/Cargo.toml: it imports `trial`, and `intake` and `rehearsals` are strangers",
-        "python/kinegraph/src/kinegraph/misc: the folder names no context of the map",
+        "python/kinegraph/src/kinegraph/formats/misc: the folder names no context of the map",
         "python/pyproject.toml: import-linter's layers stand as intake | rehearsals, releases, runs, graphs, access, and the map's as intake | rehearsals, runs, releases, graphs, access",
         "typescript/kinegraph/src/stuff: the folder names no context of the map",
         "ui/app/src/graphs/text.ts:1: `../runs/list.ts`: the context `runs` is not below `graphs`",
@@ -245,6 +260,28 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         "{}",
         said.err
     );
+    tree.write(
+        "python/pyproject.toml",
+        &pyproject("\"(runs)\", \"(releases)\""),
+    );
+    let said = tree.xtask("map :!*/src/planted/*");
+    assert!(!said.out.contains("python/pyproject.toml"), "{}", said.out);
+    let list = "containers = [\"kinegraph.formats\"]";
+    let swapped = pyproject("\"(releases)\", \"(runs)\"");
+    tree.write(
+        "python/pyproject.toml",
+        &swapped.replace(list, "containers = \"kinegraph.formats\""),
+    );
+    let said = tree.xtask("map :!*/src/planted/*");
+    let judged = "[ERROR] python/pyproject.toml: import-linter's layers stand as intake | rehearsals, releases, runs, graphs, access, and the map's as intake | rehearsals, runs, releases, graphs, access";
+    assert!(said.out.lines().any(|line| line == judged), "{}", said.out);
+    tree.write(
+        "python/pyproject.toml",
+        &swapped.replace(list, "containers = [\"kinegraph.models\"]"),
+    );
+    let said = tree.xtask("map :!*/src/planted/*");
+    let missing = "[ERROR] python/pyproject.toml: no contract of `[tool.importlinter]` names `kinegraph.formats` in its `containers`, and the map's order is intake | rehearsals, runs, releases, graphs, access";
+    assert!(said.out.lines().any(|line| line == missing), "{}", said.out);
     tree.write(
         "docs/spec/contexts.md",
         "# Contexts\n## 2. The map\nNo block.\n",
