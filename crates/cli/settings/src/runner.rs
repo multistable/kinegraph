@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The runner that serves the server's runs, as `runner.kind` and the settings under `runner.temporal` say (settings §2), and what a start refuses of them (settings §4): the `temporal` runner with no address, a setting under `runner.temporal` given where the runner is `local`, and a `ca` or an `api_key_file` where `tls` is `false` (4); a key of `queues` that is no namespace of kinds, and a queue's name that holds `{` or `}` other than in `{space}` (5); and a `ca` or an `api_key_file` that the server cannot read (8).
 //!
-//! Each fault of one setting is refused once, by the rule whose change makes the others moot: a setting given where the runner is local is not judged for TLS, and a file where TLS is off is not opened. `runner.temporal.worker_deployment` and `runner.temporal.build` are not read yet, and the file refuses each as a key that names no setting.
+//! A start says every refusal that it finds (settings §4), and judges a rule only over settings that were read: each of `ca` and `api_key_file` is judged where the other was refused, a setting given where the runner is local is not judged for TLS, and a file where TLS is off is not opened. `runner.temporal.worker_deployment` and `runner.temporal.build` are not read yet, and the file refuses each as a key that names no setting.
 
 use std::collections::BTreeMap;
 use std::net::Ipv6Addr;
@@ -266,7 +266,7 @@ fn temporal(
     })
 }
 
-/// Returns how the server speaks TLS to Temporal as `told` says, which is none where `tls` is `false`.
+/// Returns how the server speaks TLS to Temporal as `told` says, which is none where `tls` is `false`. Each of `ca` and `api_key_file` is judged where the other was refused, so that a start says the refusals of both.
 ///
 /// # Errors
 ///
@@ -276,43 +276,47 @@ fn tls(
     folder: &dyn Fn() -> Option<PathBuf>,
     refusals: &mut Vec<SettingRefusal>,
 ) -> Result<Option<Tls>, Refused> {
-    let (Ok(tls), Ok(ca), Ok(api_key_file)) = (&told.tls, &told.ca, &told.api_key_file) else {
+    let Ok(tls) = &told.tls else {
         return Err(Refused);
     };
-    if !tls.value {
-        let before = refusals.len();
-        if let Some(ca) = ca {
-            let change = "Remove `runner.temporal.ca`, or set `runner.temporal.tls` to `true`: the file of certificates verifies Temporal's certificate over TLS, which this server does not speak to Temporal.";
-            refusals.push(SettingRefusal::new(
-                RUNNER_CA.name,
-                ca.layer,
-                change.to_owned(),
-            ));
-        }
-        if let Some(api_key_file) = api_key_file {
-            let change = "Remove `runner.temporal.api_key_file`, or set `runner.temporal.tls` to `true`: the API key is sent to Temporal over TLS alone, which this server does not speak to Temporal.";
-            refusals.push(SettingRefusal::new(
-                RUNNER_API_KEY_FILE.name,
-                api_key_file.layer,
-                change.to_owned(),
-            ));
-        }
-        return if refusals.len() == before {
-            Ok(None)
-        } else {
-            Err(Refused)
-        };
+    let ca = "Remove `runner.temporal.ca`, or set `runner.temporal.tls` to `true`: the file of certificates verifies Temporal's certificate over TLS, which this server does not speak to Temporal.";
+    let ca = file(&RUNNER_CA, &told.ca, (tls.value, ca), folder, refusals);
+    let api_key_file = "Remove `runner.temporal.api_key_file`, or set `runner.temporal.tls` to `true`: the API key is sent to Temporal over TLS alone, which this server does not speak to Temporal.";
+    let api_key_file = file(
+        &RUNNER_API_KEY_FILE,
+        &told.api_key_file,
+        (tls.value, api_key_file),
+        folder,
+        refusals,
+    );
+    let (ca, api_key_file) = (ca?, api_key_file?);
+    Ok(tls.value.then_some(Tls { ca, api_key_file }))
+}
+
+/// Returns the file that `read`, the reading of `setting`, names, where it names one, as [`readable`] reads it with `folder`, where `tls` says that TLS is on: where it is off, it is refused with `off`, the change that removes it, and its file is not opened.
+///
+/// # Errors
+///
+/// [`Refused`] where `read` was refused, or where it names a file and TLS is off or the server cannot read it, each refusal put in `refusals`.
+fn file(
+    setting: &Setting,
+    read: &Result<Option<Read<PathBuf>>, Refused>,
+    (tls, off): (bool, &str),
+    folder: &dyn Fn() -> Option<PathBuf>,
+    refusals: &mut Vec<SettingRefusal>,
+) -> Result<Option<PathBuf>, Refused> {
+    let Some(path) = read.as_ref().map_err(|_| Refused)? else {
+        return Ok(None);
+    };
+    if !tls {
+        refusals.push(SettingRefusal::new(
+            setting.name,
+            path.layer,
+            off.to_owned(),
+        ));
+        return Err(Refused);
     }
-    let ca = (ca.as_ref())
-        .map(|ca| readable(&RUNNER_CA, ca, folder, refusals))
-        .transpose();
-    let api_key_file = (api_key_file.as_ref())
-        .map(|api_key_file| readable(&RUNNER_API_KEY_FILE, api_key_file, folder, refusals))
-        .transpose();
-    Ok(Some(Tls {
-        ca: ca?,
-        api_key_file: api_key_file?,
-    }))
+    readable(setting, path, folder, refusals).map(Some)
 }
 
 /// Returns the file that `path`, the value of `setting`, names, read from the folder that `folder` gives where it is relative, where the server can read it. A file that is not there is refused: nothing makes it. No refusal repeats the path.

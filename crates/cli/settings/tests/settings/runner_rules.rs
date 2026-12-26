@@ -145,6 +145,60 @@ fn a_ca_or_an_api_key_file_where_tls_is_off_is_refused() {
     );
 }
 
+/// Each of `ca` and `api_key_file` is judged where the other was refused as a value that it does not take, so that a start says the refusals of both.
+///
+/// Scenario: the Temporal runner with `tls = true` and an empty `ca` by the file, and `api_key_file` by its variable naming a file that is not there; then, with `tls` unsaid in development, `ca = 1` and `api_key_file = "key"` by the file.
+///
+/// Expected behavior:
+/// - the first is refused twice: `ca` from the file as no path, then `api_key_file` from the variable, not there;
+/// - the second twice: `ca` from the file as no path, then `api_key_file` from the file, with the change that removes it or sets `tls`.
+#[test]
+fn each_of_a_ca_and_an_api_key_file_is_judged_where_the_other_is_refused() {
+    let missing = folder().join("missing.pem");
+    let on = settings(
+        Some("[runner.temporal]\ntls = true\nca = \"\""),
+        &[],
+        &[
+            TEMPORAL[0],
+            TEMPORAL[1],
+            ("KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE", missing.to_str().unwrap()),
+        ],
+    );
+    let off = settings(
+        Some("[runner.temporal]\nca = 1\napi_key_file = \"key\""),
+        &[],
+        &TEMPORAL,
+    );
+
+    let no_path = (
+        "runner.temporal.ca".to_owned(),
+        Layer::File,
+        "Write `runner.temporal.ca` in the file as a path.".to_owned(),
+    );
+    assert_eq!(
+        refused(on),
+        [
+            no_path.clone(),
+            (
+                "runner.temporal.api_key_file".to_owned(),
+                Layer::Variable,
+                "Name in `runner.temporal.api_key_file` a file that this server can read: it is not there.".to_owned()
+            )
+        ]
+    );
+    assert_eq!(
+        refused(off),
+        [
+            no_path,
+            (
+                "runner.temporal.api_key_file".to_owned(),
+                Layer::File,
+                "Remove `runner.temporal.api_key_file`, or set `runner.temporal.tls` to `true`: the API key is sent to Temporal over TLS alone, which this server does not speak to Temporal.".to_owned()
+            )
+        ]
+    );
+}
+
 /// Each key of `runner.temporal.queues` is a namespace of kinds, and each queue's name a text that holds no `{` or `}` but in `{space}`; each fault is refused, in the file's order, naming the key and never the queue's name.
 ///
 /// Scenario: the Temporal runner, with a file whose queues are `shop`, `both` and `a_2`, which are taken, beside the keys `Shop`, `1shop`, `"shop.refunds"` and `""`, each with a taken name; and the names `{spaces}`, `a{b`, `a}`, `{space`, `{{space}}`, `""` and `1`, under keys that are taken.
