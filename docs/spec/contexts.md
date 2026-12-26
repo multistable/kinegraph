@@ -183,7 +183,7 @@ Temporal's own words are listed in §12 of the [Temporal runner](temporal.md) pa
 
 Each context keeps its own sense of a word it shares. That one concept has one word is held by a reader, and by perch once a context has its language rule.
 
-"Law" is the specification's own word, and no context's: each context page lists the laws that it keeps. The program's own words, and its own senses of call and refusal (the rows above), are stated in the Words sections of its pages: the [API](api.md), [command line](cli.md), [settings](settings.md), [versions](versions.md), [bounds](bounds.md), [security](security.md), [pack](pack.md) and [agent](agent.md) pages.
+"Law" is the specification's own word, and no context's: each context page lists the laws that it keeps. The program's own words, and its own senses of call and refusal (the rows above), are stated in the Words sections of its pages: the [API](api.md), [command line](cli.md), [project](project.md), [settings](settings.md), [versions](versions.md), [bounds](bounds.md), [security](security.md), [pack](pack.md) and [agent](agent.md) pages.
 
 Each page that keeps a table headed `| Not said | Said |` is a context's own page, one of the program's pages named above, or a page that a context's page names under "Never says". That is held by the check `words`.
 
