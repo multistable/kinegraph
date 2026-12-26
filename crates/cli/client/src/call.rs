@@ -92,7 +92,7 @@ impl Client {
             exchange::quoted(self.space.as_str()),
             context.name()
         );
-        let patience = u64::from(wait_seconds) + output::REPLY_SECONDS;
+        let patience = output::seconds_waited(wait_seconds);
         let body = Value::Object(body.clone()).to_string().into_bytes();
         let exchanged = self.peer.exchanged(&path, body, self.credential.as_deref());
         let server = || crate::told::rewritten(self.peer.address());

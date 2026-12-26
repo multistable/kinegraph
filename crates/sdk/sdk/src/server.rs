@@ -207,7 +207,7 @@ impl Server {
             context.name()
         );
         let credential = self.credential();
-        let patience = u64::from(wait_seconds) + output::REPLY_SECONDS;
+        let patience = output::seconds_waited(wait_seconds);
         let exchanged =
             self.peer
                 .exchanged(&path, body.to_string().into_bytes(), credential.as_deref());
