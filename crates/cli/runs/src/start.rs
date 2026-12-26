@@ -6,7 +6,7 @@
 use std::num::NonZeroU32;
 
 use access::Permission;
-use cli_client::{Met, Object, Options, timed_out, unread, within};
+use cli_client::{Met, Object, Options, reply_unread, timed_out, within};
 use cli_runtime::{Place, shell_word};
 use output::{
     Asks, Context, Effect, Lasting, Leaf as Fields, LeafDescription, Line, NextAction, PROGRAM,
@@ -113,7 +113,7 @@ pub(crate) fn ran(
         Some(Ok(reply)) => reply,
     };
     let Some(run) = reply.get("run").and_then(Value::as_str) else {
-        return refused(leaf, args, place, &unread(Some(200)));
+        return refused(leaf, args, place, &reply_unread(Some(200)));
     };
     let read = NextAction {
         command: format!("{PROGRAM} runs read {}{}", shell_word(run), client.asking()),

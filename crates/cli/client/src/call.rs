@@ -118,21 +118,21 @@ impl Client {
                 let refusal = ProgramRefusal::ServerUnverified(unverified);
                 return Err(Box::new(Met::Program(refusal)));
             }
-            Ok(Err(Unreplied::NotHttp)) => return Err(unread(None)),
+            Ok(Err(Unreplied::NotHttp)) => return Err(reply_unread(None)),
             Ok(Ok(replied)) => replied,
         };
         match ReplyRead::of(replied.status, &replied.body) {
             ReplyRead::Reply(reply) => Ok(reply),
             ReplyRead::Problem(problem) => Err(Box::new(Met::Problem(problem))),
             ReplyRead::InFront => Err(unreachable(UnreachableWhy::InFront)),
-            ReplyRead::Unread => Err(unread(Some(replied.status))),
+            ReplyRead::Unread => Err(reply_unread(Some(replied.status))),
         }
     }
 }
 
 /// Returns `reply_unread`, with the reply's status where it was read.
 #[must_use]
-pub fn unread(status: Option<u16>) -> Box<Met> {
+pub fn reply_unread(status: Option<u16>) -> Box<Met> {
     let status = status.map(u32::from);
     Box::new(Met::Program(ProgramRefusal::ReplyUnread(ReplyUnread {
         status,

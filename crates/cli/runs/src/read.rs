@@ -8,7 +8,7 @@ use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
 use access::Permission;
-use cli_client::{Met, Options, timed_out, unread, within, written_out};
+use cli_client::{Met, Options, reply_unread, timed_out, within, written_out};
 use cli_runtime::{Place, shell_word};
 use output::{
     Asks, Context, Effect, InvalidArgument, Lasting, Leaf as Fields, LeafDescription, Line,
@@ -168,7 +168,7 @@ pub(crate) fn ran(
         Some(Ok(reply)) => reply,
     };
     let Some(number) = reply.get("number").and_then(Value::as_u64) else {
-        return refused(leaf, args, place, &unread(Some(200)));
+        return refused(leaf, args, place, &reply_unread(Some(200)));
     };
     let next_actions = (held(&reply, number, &client).into_iter())
         .chain([cli_runtime::describe_leaf(PATH)])
