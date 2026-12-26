@@ -10,8 +10,8 @@ use access::Role;
 use serde_json::{Value, json};
 use settings::{Given, Mode, Store};
 
-use crate::lines::line;
-use crate::running::{Running, sent};
+use crate::lines::{line, parts};
+use crate::running::{PATIENCE, Running, sent};
 use crate::shared::folder;
 use crate::starting::migrated_in;
 
@@ -26,6 +26,9 @@ const CHART: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/chart.
 
 /// Settings with a key that no setting names and a credential whose role is none of the four.
 const FAULTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/faults.toml");
+
+/// Settings that name the Temporal runner and where Temporal is reached, and nothing else.
+const TEMPORAL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/kinegraph/temporal.toml");
 
 /// The tests' listed credential, whose SHA-256 [`PRODUCTION`] lists.
 pub(crate) const LISTED: &str = "the-hosts-tests-listed-credential_0123456789";
@@ -69,6 +72,62 @@ fn a_production_server_with_no_credential_does_not_start() {
         )
     );
     assert_eq!(ran.status.code(), Some(6));
+}
+
+/// A server whose settings name the Temporal runner does not start, before it takes its store: this build serves runs with the local runner alone.
+///
+/// Scenario: `serve` is started in a folder of its own with [`TEMPORAL`], and no other setting, so that its store would be `.kinegraph/dev.db` in that folder.
+///
+/// Expected behavior:
+/// - it ends within the tests' patience, with nothing on standard error, and exit 6, `invalid_input`;
+/// - standard output is the line of `settings_refused`, of one setting, `runner.kind` from the file, with the change that serves runs with the local runner;
+/// - the folder holds no `.kinegraph`: no store was made.
+#[test]
+fn serve_refuses_the_temporal_runner_in_this_build() {
+    let at = folder("temporal-runner");
+
+    let mut running = Running::start_in(&at, &["--config", TEMPORAL, "--listen", "127.0.0.1:0"]);
+    let ended = running.ended(PATIENCE);
+
+    assert!(ended.is_some(), "the server did not end");
+    let (lines, errors) = running.rest();
+    assert_eq!(errors, "");
+    let refused = parts(&lines[0]);
+    assert_eq!(
+        (&refused["reason"], &refused["details"]),
+        (
+            &json!("settings_refused"),
+            &json!({"count": 1, "settings": [{
+                "setting": "runner.kind",
+                "layer": "file",
+                "change": "Set `runner.kind` to `local`, or leave it unsaid, and remove each setting under `runner.temporal`: this build serves runs with the local runner alone.",
+            }]})
+        )
+    );
+    assert_eq!(ended.and_then(|ended| ended.code()), Some(6));
+    assert!(!at.join(".kinegraph").exists());
+}
+
+/// `migrate` takes settings that name the Temporal runner, since it serves no run: it makes the store that they name.
+///
+/// Scenario: `migrate` is run in a folder of its own with [`TEMPORAL`], and no other setting.
+///
+/// Expected behavior:
+/// - it succeeds, with nothing on standard error;
+/// - the folder holds development's store, `.kinegraph/dev.db`.
+#[test]
+fn migrate_takes_the_temporal_runner() {
+    let at = folder("temporal-runner-migrated");
+
+    let ran = migrated_in(&at, &["--config", TEMPORAL]);
+
+    assert_eq!(String::from_utf8_lossy(&ran.stderr), "");
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
+    assert!(at.join(".kinegraph").join("dev.db").is_file());
 }
 
 /// Settings with several faults are refused with every one of them, in one line; a settings file that is not there is refused with its path.

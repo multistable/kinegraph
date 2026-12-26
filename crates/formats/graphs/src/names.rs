@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Graphs' own names, which its published language writes: a workflow's name, a name in a document, a kind and its version, a kind's name, the name of a trigger's kind, an error type and a kind's version, each with the form that its page gives it. A document writes a connection's name too, which is access's (`access::ConnectionName`).
 //!
-//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A [`WorkflowName`] is made by [`WorkflowName::written`] alone, so whatever holds one holds a name that document §1 admits. A [`WorkflowName`] and a [`KindAndVersion`] are each read back only through its `written`, so a text that it does not take is refused. A text whose form is yet to be judged is given to `written`, of a [`WorkflowName`], a [`Name`], a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
+//! A name is compared exactly as it is written, so its form is all that a schema can say of it. [`Name`], [`KindName`], [`KindVersion`] and [`ErrorType`] are read back as they are written, judging nothing, as their constructors judge nothing. A [`WorkflowName`] is made by [`WorkflowName::written`] alone, so whatever holds one holds a name that document §1 admits. A [`WorkflowName`] and a [`KindAndVersion`] are each read back only through its `written`, so a text that it does not take is refused. A text whose form is yet to be judged is given to `written`, of a [`WorkflowName`], a [`Name`], a [`KindName`], a [`KindVersion`], a [`KindAndVersion`] or an [`ErrorType`]: each gives the name only where the text has the form that the type's pattern states, so the form is judged in one place, here, for whoever reads such a text. In every form a letter is one of ASCII's and a digit one of its ten (foundations §5): each pattern says so, and no judge takes another. [`is_namespace`] judges a namespace of kinds alone, the form that a kind's name opens with and that each part of an error type has. Whether the name names something that is there, such as a node that an edge leaves, is the check's.
 
 use schemars::JsonSchema;
 use serde::de::Error as _;
@@ -171,7 +171,7 @@ impl KindName {
     #[must_use]
     pub fn written(text: &str) -> Option<Self> {
         let named = match text.split_once('.') {
-            Some((namespace, rest)) => word(namespace) && of(rest, 128, "_.-"),
+            Some((namespace, rest)) => is_namespace(namespace) && of(rest, 128, "_.-"),
             None => of(text, 128, "_-"),
         };
         named.then(|| Self(text.to_owned()))
@@ -213,7 +213,7 @@ impl ErrorType {
     /// ```
     #[must_use]
     pub fn written(text: &str) -> Option<Self> {
-        (text.contains('.') && text.split('.').all(word)).then(|| Self(text.to_owned()))
+        (text.contains('.') && text.split('.').all(is_namespace)).then(|| Self(text.to_owned()))
     }
 
     /// Returns whether the error type opens with `namespace`, as a kind's own error type opens with the kind's (errors §2): its first part is that namespace. A text of one part, which is no error type's form, opens with none.
@@ -251,8 +251,19 @@ fn of(text: &str, most: usize, beside: &str) -> bool {
             .all(|character| character.is_ascii_alphanumeric() || beside.contains(character))
 }
 
-/// Returns whether `text` is a lower-case letter and then lower-case letters, digits and `_`: a namespace, and each part of an error type.
-fn word(text: &str) -> bool {
+/// Returns whether `text` is written as a namespace of kinds is: a lower-case letter and then lower-case letters, digits and `_` (document §2). A kind's name opens with its namespace and a dot ([`KindName::written`]), and each part of an error type has the same form ([`ErrorType::written`]), so the form is judged here alone.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_graphs::is_namespace;
+///
+/// assert!(is_namespace("shop_2"));
+/// assert!(!is_namespace("Shop"));
+/// assert!(!is_namespace("shop.refund"));
+/// ```
+#[must_use]
+pub fn is_namespace(text: &str) -> bool {
     let mut characters = text.chars();
     (characters.next()).is_some_and(|first| first.is_ascii_lowercase())
         && characters.all(|character| {
