@@ -4,7 +4,6 @@
 //! An attempt's work is dropped where its beat is answered `stop`, `unknown` or a verdict that this build does not know, where its beat is refused for good or its reply is not read, where its deadline passes, and where the worker stops, and the worker says why, of every attempt that it was handed, whether or not its work was first polled. A settlement refused for good, or whose reply is not read, does nothing more for the attempt, and the worker says so. What a beat or a settlement meets ends the attempt alone, never the worker (worker §3). The deadline is read on the wall's clock, once, as the attempt starts.
 
 use std::borrow::Cow;
-use std::fmt::Write as _;
 use std::future::{Future, poll_fn};
 use std::path::Path;
 use std::pin::pin;
@@ -14,7 +13,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use graphs::One;
 use runs::{Beat, BeatReplyRead, BeatVerdict, Instant, SettleReplyRead, Word, Work};
-use sha2::{Digest as _, Sha256};
 
 use super::serving::{Either, Pace, Unmended, called, first, written};
 use super::{Attempted, Carried};
@@ -271,10 +269,10 @@ pub(super) fn named(job: &runs::Job) -> String {
         connection: _,
         secrets: _,
     } = &job.work;
-    let digest = Sha256::digest(tag.0.as_bytes());
-    let mut named = format!("run `{}`, node `{}`, tag ", run.0, node.0);
-    for byte in digest {
-        let _ = write!(named, "{byte:02x}");
-    }
-    named
+    format!(
+        "run `{}`, node `{}`, tag {}",
+        run.0,
+        node.0,
+        runs::hashed(&tag.0)
+    )
 }

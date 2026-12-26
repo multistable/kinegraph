@@ -30,6 +30,7 @@ members = [
     "crates/contexts/runs/ports/kept-starts",
     "crates/contexts/runs/ports/runner",
     "crates/contexts/runs/processes/runner-local",
+    "crates/contexts/runs/processes/runner-temporal",
     "crates/formats/access",
     "crates/formats/graphs",
     "crates/formats/output",

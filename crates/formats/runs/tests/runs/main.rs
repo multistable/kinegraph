@@ -37,8 +37,9 @@ mod shown {
 }
 mod states;
 mod statuses;
-/// What a worker asks of runs and what its calls write: how many jobs a `take` asks for and how long a `take` or a `read` waits, as a server reads them, how each of its bodies is read, the values of every call, and what each call writes.
+/// What a worker asks of runs and what its calls write: the job that a worker is handed for an attempt, how many jobs a `take` asks for and how long a `take` or a `read` waits, as a server reads them, how each of its bodies is read, the values of every call, and what each call writes.
 mod worker {
+    mod job;
     mod jobs;
     pub(crate) mod planting;
     mod read;

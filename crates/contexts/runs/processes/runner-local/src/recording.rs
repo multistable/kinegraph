@@ -12,12 +12,10 @@ use runner::Clock;
 use runs::{
     AttemptKey, BeatReply, BeatVerdict, Instant, Occurrence, SettleReply, Settled, Settlement,
 };
-use sha2::{Digest as _, Sha256};
 use tokio::task::yield_now;
 
 use crate::TRIED_AGAIN;
 use crate::handle::{Beating, NotAnswered, Settling};
-use crate::jobs::hex;
 use crate::refused::{Befell, Case, unchecked};
 use crate::stepping::Known;
 use crate::task::{RunOf, Task, earliest};
@@ -60,7 +58,7 @@ where
             Err(NotRead::Unreadable) => {
                 log::error!(
                     "a settlement of the attempt {} of the space {} is not recorded: the store cannot read back what it holds of the attempt",
-                    hashed(&key),
+                    runs::hashed(&key.0),
                     space.as_str()
                 );
                 return Err(NotAnswered::Unreadable);
@@ -155,7 +153,7 @@ where
                 Err(NotBeaten::Unreadable) => {
                     log::error!(
                         "a beat of the attempt {} of the space {} is not written: the store cannot read back what it holds of the attempt",
-                        hashed(&key),
+                        runs::hashed(&key.0),
                         space.as_str()
                     );
                     Err(NotAnswered::Unreadable)
@@ -225,9 +223,4 @@ pub(crate) fn number_at(number: NonZeroU64, at: Instant, occurrence: Occurrence)
         at,
         occurrence,
     }
-}
-
-/// Returns how a line names the attempt `key`: by the SHA-256 of its text, in lower-case hexadecimal, and never as it is, since it holds its job's key, which may hold an id from outside the run (security §4).
-fn hashed(key: &AttemptKey) -> String {
-    hex(&Sha256::digest(key.0.as_bytes()))
 }

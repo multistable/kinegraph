@@ -17,9 +17,8 @@ workspace = true
 # job that an attempt is for and the body that settles it. schemars writes the schemas of what a
 # handler takes and gives, and serde and serde_json write and read its values; serde_path_to_error
 # says where a configuration is refused. output names a context and reads a server's reply.
-# exchange carries a call to the server, and tokio bounds it in time. log says the worker's lines,
-# and sha2 names an attempt's tag in them by its SHA-256. tokio's `signal` gives `run` its stop at
-# `SIGINT` and `SIGTERM`.
+# exchange carries a call to the server, and tokio bounds it in time. log says the worker's lines.
+# tokio's `signal` gives `run` its stop at `SIGINT` and `SIGTERM`.
 [dependencies]
 access.workspace = true
 exchange.workspace = true
@@ -31,7 +30,6 @@ schemars = { version = "1.2.3", default-features = false, features = ["derive", 
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json.workspace = true
 serde_path_to_error.workspace = true
-sha2.workspace = true
 tokio = { workspace = true, features = ["signal"] }
 
 # The tests hold each manifest and lock file to the schemas of `contracts/schemas/`, with

@@ -12,10 +12,6 @@ use runs::{Error, Failure};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-/// The longest wait that a failure states: 2^53 − 1 seconds, [`runs::MOST_AGREED`], the most of
-/// a published number not held in 32 bits (types §2.6).
-const LONGEST_WAIT: Duration = Duration::from_secs(runs::MOST_AGREED);
-
 /// The details of an error that holds none, which no value is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoDetails {}
@@ -222,10 +218,11 @@ struct Said {
 
 impl Failed {
     /// Returns the failure with how long to wait before another attempt, where the code knows,
-    /// held to the longest wait that a failure states (types §2.6), 2^53 − 1 seconds.
+    /// held to the longest wait that a failure states (types §2.6), 2^53 − 1 seconds,
+    /// [`runs::MOST_RETRY_AFTER`].
     #[must_use]
     pub fn retry_after(mut self, wait: Duration) -> Self {
-        self.said.retry_after = Some(wait.min(LONGEST_WAIT));
+        self.said.retry_after = Some(wait.min(runs::MOST_RETRY_AFTER));
         self
     }
 
