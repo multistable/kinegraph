@@ -98,7 +98,7 @@ fn a_completed_activity_gives_the_worker_s_result() {
         (" [1, 2.5] ", json!([1, 2.5])),
     ];
     for (text, result) in rows {
-        let taken = settled(&Outcome::Completed(plain(text)));
+        let taken = settled(&Outcome::Completed(vec![plain(text)]));
         assert_eq!(
             taken,
             Ok(Settled::Given(Settlement::Result(result))),
@@ -156,7 +156,7 @@ fn an_application_failure_gives_the_worker_s_failure() {
 
 /// An outcome that cannot be read as a value or as a failure is unread, with its case.
 ///
-/// Scenario: how an attempt settled is taken of a result that is not JSON, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, and of one whose delay is a nanosecond past 2^53 − 1 seconds.
+/// Scenario: how an attempt settled is taken of a result that is not plain JSON, of one that is not JSON, of one of no value and of one of two, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, and of one whose delay is a nanosecond past 2^53 − 1 seconds.
 ///
 /// Expected behavior:
 /// - each is unread, with its row's case.
@@ -166,7 +166,13 @@ fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
     let binary = encoded_as(BINARY, "1");
     let two = vec![plain("{}"), plain("{}")];
     let rows = [
-        (Outcome::Completed(plain("{")), Unread::NotJson),
+        (
+            Outcome::Completed(vec![binary.clone()]),
+            Unread::NotPlainJson,
+        ),
+        (Outcome::Completed(vec![plain("{")]), Unread::NotJson),
+        (Outcome::Completed(Vec::new()), Unread::NotOneValue),
+        (Outcome::Completed(two.clone()), Unread::NotOneValue),
         (with_details(vec![binary]), Unread::NotPlainJson),
         (with_details(vec![plain("{")]), Unread::NotJson),
         (with_details(vec![plain("[1]")]), Unread::DetailNotAnObject),

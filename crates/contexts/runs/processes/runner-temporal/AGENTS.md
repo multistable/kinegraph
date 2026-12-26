@@ -17,7 +17,7 @@
 ## Language
 
 - **outcome**, of an activity: how Temporal says that it ended, completed with a result, failed with an application failure, or out of a limit of Temporal's. Not the agent page's outcome.
-- **unread**, of what Temporal hands the runner: a value whose encoding is not `json/plain`, whose data is not one JSON text, or whose data nests deeper than anything read may (bounds §1); or an application failure with more than one detail, whose one detail is no object, or whose delay is past the most that a failure's wait may be. It holds `runs::Unread`'s two cases as two of its own. Not another hub's unread.
+- **unread**, of what Temporal hands the runner: no value, or more than one, where one is read; a value whose encoding is not `json/plain`, whose data is not one JSON text, or whose data nests deeper than anything read may (bounds §1); or an application failure with more than one detail, whose one detail is no object, or whose delay is past the most that a failure's wait may be. It holds `runs::Unread`'s two cases as two of its own. Not another hub's unread.
 
 ## Commands
 

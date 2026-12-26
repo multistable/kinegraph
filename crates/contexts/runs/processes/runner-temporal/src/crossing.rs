@@ -7,7 +7,7 @@ use serde_json::Value;
 use temporalio_common::data_converters::RawValue;
 use temporalio_common::protos::temporal::api::common::v1::Payload;
 
-use crate::{Encoded, Unread, encoded, value_of};
+use crate::{Encoded, Unread, encoded, one_value};
 
 /// The key of a payload's metadata that names its encoding.
 const ENCODING: &str = "encoding";
@@ -38,14 +38,16 @@ pub(crate) fn raw(value: &Value) -> Result<RawValue, canonical::Unwritten> {
     Ok(RawValue::new(vec![payload(encoded(value)?)]))
 }
 
-/// Returns the one value that `raw` holds, as [`value_of`] reads it.
+/// Returns each payload that `raw` holds, as the runner's own plain value.
+pub(crate) fn encoded_all(raw: &RawValue) -> Vec<Encoded> {
+    raw.payloads.iter().map(encoded_of).collect()
+}
+
+/// Returns the one value that `raw` holds, as [`one_value`] reads it.
 ///
 /// # Errors
 ///
-/// [`Unread::NotOneValue`] where `raw` holds no payload or more than one, and what [`value_of`] refuses of its one payload.
+/// What [`one_value`] refuses of its payloads.
 pub(crate) fn read(raw: &RawValue) -> Result<Value, Unread> {
-    match raw.payloads.as_slice() {
-        [one] => value_of(&encoded_of(one)),
-        [] | [_, _, ..] => Err(Unread::NotOneValue),
-    }
+    one_value(&encoded_all(raw))
 }

@@ -7,13 +7,13 @@ use graphs::ErrorType;
 use runs::{Error, Failure, LimitFailure, MOST_RETRY_AFTER, Made, Settled, Settlement};
 use serde_json::Value;
 
-use crate::{Encoded, Unread, value_of};
+use crate::{Encoded, Unread, one_value, value_of};
 
 /// How Temporal says that an activity ended (Temporal runner §5).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// The activity completed, with its result.
-    Completed(Encoded),
+    /// The activity completed, with its result: the values that Temporal handed, of which one is read ([`one_value`]).
+    Completed(Vec<Encoded>),
     /// The activity failed, with an application failure of Temporal's.
     Failed(ApplicationFailure),
     /// A limit of Temporal's on the activity ran out.
@@ -114,10 +114,10 @@ impl Timeout {
 ///
 /// # Errors
 ///
-/// What [`value_of`] refuses of a result, and what [`ApplicationFailure::failure`] refuses of a failure.
+/// What [`one_value`] refuses of a result, and what [`ApplicationFailure::failure`] refuses of a failure.
 pub fn settled(outcome: &Outcome) -> Result<Settled, Unread> {
     Ok(match outcome {
-        Outcome::Completed(result) => Settled::Given(Settlement::Result(value_of(result)?)),
+        Outcome::Completed(result) => Settled::Given(Settlement::Result(one_value(result)?)),
         Outcome::Failed(failure) => Settled::Given(Settlement::Failure(failure.failure()?)),
         Outcome::TimedOut(timeout) => Settled::Made(timeout.made()),
     })
