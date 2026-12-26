@@ -15,25 +15,19 @@ use kept_runs::KeptRuns as _;
 use runner::{Runner, Unavailable, cases};
 use runs::{RunId, Start, StartVerdict};
 use runs_clock::SystemClock;
-use serde_json::{Value, json};
+use serde_json::json;
 use settings::Store;
 use starting::{CheckedGraphs, start};
 
 use crate::kept_texts::kept;
-use crate::running::{PATIENCE, Running, call, within};
+use crate::running::{DEVELOPMENT, PATIENCE, Running, call, thin, within};
 use crate::shared::folder;
-
-/// The words of a start in development on a port of `127.0.0.1` that the system chooses.
-const DEVELOPMENT: [&str; 2] = ["--listen", "127.0.0.1:0"];
 
 /// How many runs a weighed store holds.
 const RUNS: usize = 40;
 
-/// The number of the record of a run of the thin workflow once its first step is kept: 1 at its start, and 2 once its first step makes it `running` and opens its attempt, which no worker is handed here (record §1). No limit of that attempt comes before a test ends, since the tests deploy the thin workflow with a `timeout_seconds` of [`A_DAY`] on its `refund`: its document states none, so an attempt that no worker is handed would fail after 60 seconds (document §2), and a server that starts settles the limits that came, which writes the run's third record.
+/// The number of the record of a run of the thin workflow once its first step is kept: 1 at its start, and 2 once its first step makes it `running` and opens its attempt, which no worker is handed here (record §1). No limit of that attempt comes before a test ends, since the tests deploy the thin workflow with a `timeout_seconds` of [`A_DAY`](crate::running::A_DAY) on its `refund`: its document states none, so an attempt that no worker is handed would fail after 60 seconds (document §2), and a server that starts settles the limits that came, which writes the run's third record.
 const STEPPED: u64 = 2;
-
-/// The `timeout_seconds` that the tests' thin workflow states on its `refund`: a day.
-const A_DAY: u32 = 86_400;
 
 /// How many rows the table holds whose join to itself each step of a weighed store counts over: 2,000, so 4,000,000 pairs.
 const WEIGHT: u32 = 2_000;
@@ -72,26 +66,23 @@ fn tables(at: &Path) -> (runs_sqlite::Tables, releases_sqlite::Tables) {
     (runs, releases_sqlite::Tables::new(opened.connection))
 }
 
-/// Makes development's store in a folder of the test `name`'s own, with the thin workflow live in `shop`, its `refund` stating a `timeout_seconds` of [`A_DAY`], and `count` runs of it started there and not carried out, and returns the folder, runs' tables there, through which the test reads the store with no write lock, and the runs, in the reverse of the order in which the store lists its live runs, by their ids: the last that a server comes to first, where it goes on with them in that order.
+/// Makes development's store in a folder of the test `name`'s own, with the thin workflow live in `shop`, its `refund` stating a `timeout_seconds` of [`A_DAY`](crate::running::A_DAY), and `count` runs of it started there and not carried out, and returns the folder, runs' tables there, through which the test reads the store with no write lock, and the runs, in the reverse of the order in which the store lists its live runs, by their ids: the last that a server comes to first, where it goes on with them in that order.
 fn holding(name: &str, count: usize) -> (PathBuf, runs_sqlite::Tables, Vec<RunId>) {
     let at = folder(&format!("going-on-{name}"));
     let (runs, releases) = tables(&at);
-    let thin = (cases().into_iter())
+    let case = (cases().into_iter())
         .find(|case| case.name == "thin_big")
         .unwrap();
-    let mut document: Value = serde_json::from_str(thin.document).unwrap();
-    let nodes = document["nodes"].as_array_mut().unwrap();
-    let refund = (nodes.iter_mut()).find(|node| node["id"] == "refund");
-    refund.unwrap()["timeout_seconds"] = json!(A_DAY);
+    let document = thin(&json!({}));
     let text = serde_json::to_string(&document).unwrap();
     let workflow = document["name"].as_str().unwrap();
     let deployment = Deployment {
         after: None,
-        live: vec![kept(workflow, &text, thin.manifests)],
+        live: vec![kept(workflow, &text, case.manifests)],
     };
     let kept = at_once(releases.keep(&shop(), &deployment)).unwrap();
     assert!(kept.is_ok());
-    let event = json!({"workflow": workflow, "event": thin.event});
+    let event = json!({"workflow": workflow, "event": case.event});
     let body: Start = serde_json::from_value(event).unwrap();
     let graphs = CheckedGraphs::default();
     let shop = shop();

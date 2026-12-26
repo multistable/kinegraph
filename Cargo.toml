@@ -108,15 +108,18 @@ pointer = { package = "kinegraph-pointer", path = "crates/utils/pointer" }
 predicate = { package = "kinegraph-predicate", path = "crates/mechanisms/predicate" }
 principals = { package = "kinegraph-principals", path = "crates/contexts/access/domain/principals" }
 rehearsals = { package = "kinegraph-rehearsals", path = "crates/formats/rehearsals" }
+release-calls = { package = "kinegraph-release-calls", path = "crates/contexts/releases/api/release-calls" }
 releases = { package = "kinegraph-releases", path = "crates/formats/releases" }
 releases-sqlite = { package = "kinegraph-releases-sqlite", path = "crates/contexts/releases/infrastructure/releases-sqlite" }
 requests = { package = "kinegraph-requests", path = "crates/contexts/access/api/requests" }
+run-calls = { package = "kinegraph-run-calls", path = "crates/contexts/runs/api/run-calls" }
 runner = { package = "kinegraph-runner", path = "crates/contexts/runs/ports/runner" }
 runner-local = { package = "kinegraph-runner-local", path = "crates/contexts/runs/processes/runner-local" }
 runs = { package = "kinegraph-runs", path = "crates/formats/runs" }
 runs-clock = { package = "kinegraph-runs-clock", path = "crates/contexts/runs/infrastructure/runs-clock" }
 # runs' tables in SQLite, in which the server and the local runner's tests keep runs.
 runs-sqlite = { package = "kinegraph-runs-sqlite", path = "crates/contexts/runs/infrastructure/runs-sqlite" }
+sdk = { package = "kinegraph-sdk", path = "crates/sdk/sdk" }
 settings = { package = "kinegraph-settings", path = "crates/cli/settings" }
 sqlite = { package = "kinegraph-sqlite", path = "crates/utils/sqlite" }
 starting = { package = "kinegraph-starting", path = "crates/contexts/runs/application/starting" }
@@ -124,6 +127,7 @@ store = { package = "kinegraph-store", path = "crates/cli/store" }
 ui-files = { package = "kinegraph-ui-files", path = "crates/utils/ui-files" }
 validator = { package = "kinegraph-validator", path = "crates/mechanisms/validator" }
 whoami = { package = "kinegraph-whoami", path = "crates/contexts/access/application/whoami" }
+worker-calls = { package = "kinegraph-worker-calls", path = "crates/contexts/runs/api/worker-calls" }
 serde_json = { version = "1.0.157", default-features = false, features = ["float_roundtrip", "preserve_order", "std"] }
 # The one reader of JSON whose tree keeps each number's text and each key in its place.
 jsonc-parser = { version = "0.34.2", default-features = false }
