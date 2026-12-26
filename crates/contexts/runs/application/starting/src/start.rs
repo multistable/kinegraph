@@ -163,7 +163,7 @@ pub(crate) fn rule_names(findings: &[Finding]) -> String {
     rules.join(", ")
 }
 
-/// Returns what a runner's line says of why the graph of a run's revision, `revision`, is not given, `not_checked`: of the revision's digest and the rules' names as [`rule_names`] writes them, and nothing that the run holds (security §4). Both runners say it in these words.
+/// Returns what a runner's line says of why the graph of a run's revision, `revision`, is not given, `not_checked`: of the revision's digest and the rules' names as `rule_names` writes them, and nothing that the run holds (security §4). Both runners say it in these words.
 ///
 /// # Examples
 ///
