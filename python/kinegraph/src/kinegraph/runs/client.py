@@ -8,6 +8,8 @@ credential that a file holds by then is presented at the next. Each call is asyn
 caller that wants it to end sooner cancels it, as any `await` is cancelled.
 
 Laws:
+- an argument that the call's model refuses raises pydantic's `ValidationError`, and nothing is
+  sent;
 - a refused call raises the exception of its reason, or of its class where the client knows none
   (`kinegraph.refusals`), and a reply is read past what its model does not know (API §9);
 - a call is asked again with the bytes of its first try (API §8): a `read`, and each read of a
@@ -81,6 +83,8 @@ class Runs:
         (starts §3).
 
         Raises:
+            ValidationError: Where the start's model refuses an argument, before anything is
+                sent; it is pydantic's, a `ValueError`.
             Refusal: The exception of what the start met, as the laws of the module say.
 
         """
@@ -94,6 +98,8 @@ class Runs:
         number is greater than `after`, and is given only with it (API §6).
 
         Raises:
+            ValidationError: Where the read's model refuses an argument, before anything is
+                sent; it is pydantic's, a `ValueError`.
             Refusal: The exception of what the read met, as the laws of the module say.
 
         """
@@ -110,6 +116,8 @@ class Runs:
         asking seconds have passed.
 
         Raises:
+            ValidationError: Where the read's model refuses the run's id, as one that is no
+                text, before anything is sent; it is pydantic's, a `ValueError`.
             Refusal: The exception of what a read met, as the laws of the module say.
 
         """

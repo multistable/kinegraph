@@ -7,6 +7,7 @@ another client's tests as they are.
 """
 
 import json
+from collections.abc import Callable, Coroutine
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -15,6 +16,7 @@ import pytest
 from clauses import RUN, made, ran, record, refused
 from desk import CREDENTIAL_FILE, PROBLEM, UNAVAILABLE, Desk, Reply, answered, problem, raw
 from desk import unjudged as out_of_schema
+from pydantic import ValidationError
 
 from kinegraph.runs import (
     CredentialRefused,
@@ -378,3 +380,38 @@ def test_a_number_past_its_most_is_refused_as_reply_unread(desk: Desk) -> None:
 
     assert type(refusal) is ReplyUnread
     assert len(desk.asked) == 1
+
+
+# An act of a client of the runs, as a test gives it.
+Act = Callable[[Runs], Coroutine[object, object, object]]
+
+# Each call that is given an argument that its model refuses, by the argument.
+REFUSED_ARGUMENTS: dict[str, Act] = {
+    "workflow-not-a-name": lambda runs: runs.start("Refunds"),
+    "key-empty": lambda runs: runs.start("refunds", key=""),
+    "hold-past-its-most": lambda runs: runs.read(RUN, after=1, wait_seconds=61),
+}
+
+
+@pytest.mark.parametrize(
+    "act", [pytest.param(act, id=argument) for argument, act in REFUSED_ARGUMENTS.items()]
+)
+def test_an_argument_that_the_calls_model_refuses_is_raised_before_anything_is_sent(
+    desk: Desk, act: Act
+) -> None:
+    """An argument that a call's body does not take raises pydantic's error, and nothing is sent.
+
+    Scenario: a run is started of a workflow named `Refunds`, which is not a name, and with an
+    empty key, and a record is read after 1, held for 61 seconds, one past the most.
+
+    Expected behavior:
+    - the client raises pydantic's `ValidationError`, which is no `Refusal`;
+    - the server was asked nothing.
+    """
+    runs = made(desk)
+
+    with pytest.raises(ValidationError) as raised:
+        ran(lambda: act(runs))
+
+    assert not isinstance(raised.value, Refusal)
+    assert desk.asked == []
