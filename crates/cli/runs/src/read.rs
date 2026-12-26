@@ -147,7 +147,9 @@ pub(crate) fn ran(
                 WaitSeconds::MOST.seconds(),
                 client.asking()
             ),
-            description: "Read what changes in the record next, the read held for a minute at most.".to_owned(),
+            description:
+                "Read what changes in the record next, the read held for a minute at most."
+                    .to_owned(),
         });
     let next_actions = held
         .into_iter()
@@ -156,7 +158,13 @@ pub(crate) fn ran(
     let result = Value::Object(reply);
     match out {
         Some(named) => match written_out(&named, &result, asking.files.folder) {
-            Ok(out) => Ok(cli_runtime::out_line(leaf, args, place, &out, next_actions)?),
+            Ok(out) => Ok(cli_runtime::out_line(
+                leaf,
+                args,
+                place,
+                &out,
+                next_actions,
+            )?),
             Err(refusal) => refused(leaf, args, place, &Met::Program(refusal)),
         },
         None => Ok(cli_runtime::passed_line(
@@ -182,8 +190,7 @@ fn whole(
     expected: &str,
 ) -> Result<u64, ProgramRefusal> {
     let digits = !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit());
-    let read = (value.parse::<u64>().ok())
-        .filter(|number| digits && bound.contains(number));
+    let read = (value.parse::<u64>().ok()).filter(|number| digits && bound.contains(number));
     read.ok_or_else(|| {
         ProgramRefusal::InvalidArgument(InvalidArgument {
             argument: option.to_owned(),
@@ -201,12 +208,19 @@ fn part(record: &Value) -> Value {
     }
     if let Some(run) = record.get("run") {
         let kept: Map<String, Value> = (KEPT.iter())
-            .filter_map(|field| run.get(*field).map(|value| ((*field).to_owned(), value.clone())))
+            .filter_map(|field| {
+                run.get(*field)
+                    .map(|value| ((*field).to_owned(), value.clone()))
+            })
             .collect();
         part.insert("run".to_owned(), Value::Object(kept));
     }
     let counts: Map<String, Value> = (record.as_object().into_iter().flatten())
-        .filter_map(|(member, value)| value.as_array().map(|items| (member.clone(), items.len().into())))
+        .filter_map(|(member, value)| {
+            value
+                .as_array()
+                .map(|items| (member.clone(), items.len().into()))
+        })
         .collect();
     part.insert("counts".to_owned(), Value::Object(counts));
     Value::Object(part)

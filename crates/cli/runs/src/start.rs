@@ -38,7 +38,9 @@ pub(crate) fn described() -> Fields {
     });
     Fields {
         path: PATH.to_owned(),
-        description: "Start a run of a workflow in the space, by the workflow's name, and give the run's id.".to_owned(),
+        description:
+            "Start a run of a workflow in the space, by the workflow's name, and give the run's id."
+                .to_owned(),
         template: template(
             PATH,
             "<workflow> [--event <event>] [--key <key>] [--labels <labels>] [--trigger <trigger>]",
@@ -98,7 +100,8 @@ pub(crate) fn ran(
     let files = &mut asking.files;
     let work = async {
         for (member, object) in objects {
-            let read = (object.read(member, files)).map_err(|refusal| Box::new(Met::Program(refusal)))?;
+            let read =
+                (object.read(member, files)).map_err(|refusal| Box::new(Met::Program(refusal)))?;
             body.insert(member.clone(), Value::Object(read));
         }
         client.call(Context::Runs, "start", &body, 0).await

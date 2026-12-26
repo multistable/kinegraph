@@ -81,7 +81,12 @@ fn refused(
     place: &Place,
     met: &Met,
 ) -> Result<Line, Fault> {
-    Ok(cli_runtime::refused_line(leaf, Some(args), place, Refused::from(met))?)
+    Ok(cli_runtime::refused_line(
+        leaf,
+        Some(args),
+        place,
+        Refused::from(met),
+    )?)
 }
 
 /// Returns the text of an argument's value, as the reader gives every value that is no switch's.

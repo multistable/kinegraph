@@ -59,6 +59,7 @@ mod tree;
 mod words;
 mod write;
 
+pub use actions::{describe_leaf, shell_word};
 pub use cut::{carried, cut};
 pub use described::{DESCRIBE, describe, description_line};
 pub use language::unread;
@@ -66,7 +67,6 @@ pub use listing::{listing_line, version_line};
 pub use misread::Misread;
 pub use names::{Lists, Names};
 pub use parameters::member_of;
-pub use actions::{describe_leaf, shell_word};
 pub use ran::{Place, out_line, passed_line, ready_event, refusal_line, refused_line, result_line};
 pub use tree::{NotATree, Tree};
 pub use words::{Asked, Invocation, read};

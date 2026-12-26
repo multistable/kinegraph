@@ -8,9 +8,9 @@
 //! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused`, whose list is the one that may be long, holds its first settings, in their order, as many as fit, beside the count of them all.
 
 use output::{
-    Event, LeafDescription, LeafError, LeafResult, Line, LineReason, NextAction, Out, ProgramReason, ProgramRefusal, Ran,
-    Readied, Ready, Refused, Said, ServerAsked, SettingsRefused, SpaceAsked, Unmade, Unwritten,
-    written_bytes,
+    Event, LeafDescription, LeafError, LeafResult, Line, LineReason, NextAction, Out,
+    ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused, Said, ServerAsked,
+    SettingsRefused, SpaceAsked, Unmade, Unwritten, written_bytes,
 };
 use serde_json::{Map, Value};
 
@@ -178,7 +178,11 @@ pub fn refused_line(
             command: example.clone(),
             description: format!("Run the first example of `{path}`."),
         });
-    let next_actions = once(example.into_iter().chain([describe_leaf(path), describe_program()]));
+    let next_actions = once(
+        example
+            .into_iter()
+            .chain([describe_leaf(path), describe_program()]),
+    );
     let refused = Refused {
         args: args.map(carried),
         ..refused

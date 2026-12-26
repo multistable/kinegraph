@@ -11,8 +11,7 @@ use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 
 /// What an option that takes an object is to be, said in each refusal of one.
-const OBJECT: &str =
-    "a JSON object: its JSON text, `@` and the path of a file that holds it, or `@-` to read it from standard input";
+const OBJECT: &str = "a JSON object: its JSON text, `@` and the path of a file that holds it, or `@-` to read it from standard input";
 
 /// The word of an option that reads its object from standard input.
 const INPUT: &str = "@-";
@@ -49,7 +48,9 @@ impl Object {
         if let Some(path) = value.strip_prefix('@') {
             return Ok(Self::File(PathBuf::from(path)));
         }
-        object(value).map(Self::Given).ok_or_else(|| invalid(member))
+        object(value)
+            .map(Self::Given)
+            .ok_or_else(|| invalid(member))
     }
 
     /// Returns the object, read from its file or from standard input where it is there, for the option of `member`.
@@ -57,7 +58,11 @@ impl Object {
     /// # Errors
     ///
     /// `no_file`, `read_refused` or `file_unreadable` of a file that cannot be read as text, and `invalid_argument` of the option where what is read is no JSON object.
-    pub fn read(self, member: &str, files: &mut Files<'_>) -> Result<Map<String, Value>, ProgramRefusal> {
+    pub fn read(
+        self,
+        member: &str,
+        files: &mut Files<'_>,
+    ) -> Result<Map<String, Value>, ProgramRefusal> {
         let text = match self {
             Self::Given(object) => return Ok(object),
             Self::File(named) => text(&resolved(&named, files.folder)?)?,
@@ -95,7 +100,10 @@ pub fn written_out(
         named.to_owned()
     } else {
         let folder = folder().ok_or_else(|| {
-            refused(named, "the folder that the program was started in cannot be read".to_owned())
+            refused(
+                named,
+                "the folder that the program was started in cannot be read".to_owned(),
+            )
         })?;
         folder.join(named)
     };
@@ -116,7 +124,9 @@ pub fn written_out(
 fn object(text: &str) -> Option<Map<String, Value>> {
     match serde_json::from_str(text) {
         Ok(Value::Object(object)) => Some(object),
-        Ok(Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_))
+        Ok(
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_),
+        )
         | Err(_) => None,
     }
 }
@@ -139,7 +149,11 @@ fn resolved(named: &Path, folder: &dyn Fn() -> Option<PathBuf>) -> Result<PathBu
     if named.is_absolute() {
         return Ok(named.to_owned());
     }
-    let folder = folder().ok_or_else(|| ProgramRefusal::NoFile(NoFile { path: written(named) }))?;
+    let folder = folder().ok_or_else(|| {
+        ProgramRefusal::NoFile(NoFile {
+            path: written(named),
+        })
+    })?;
     Ok(folder.join(named))
 }
 
@@ -151,12 +165,16 @@ fn resolved(named: &Path, folder: &dyn Fn() -> Option<PathBuf>) -> Result<PathBu
 fn text(path: &Path) -> Result<String, ProgramRefusal> {
     if path.is_dir() {
         let path = written(path);
-        return Err(ProgramRefusal::FileUnreadable(FileUnreadable::Folder { path }));
+        return Err(ProgramRefusal::FileUnreadable(FileUnreadable::Folder {
+            path,
+        }));
     }
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            return Err(ProgramRefusal::NoFile(NoFile { path: written(path) }));
+            return Err(ProgramRefusal::NoFile(NoFile {
+                path: written(path),
+            }));
         }
         Err(error) => {
             let (path, why) = (written(path), error.to_string());
@@ -164,7 +182,9 @@ fn text(path: &Path) -> Result<String, ProgramRefusal> {
         }
     };
     String::from_utf8(bytes).map_err(|_| {
-        ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 { path: written(path) })
+        ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 {
+            path: written(path),
+        })
     })
 }
 

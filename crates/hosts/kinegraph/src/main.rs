@@ -131,7 +131,12 @@ fn judged(
         .map(Some)
         .map_err(|refusal| {
             let refused = Refused::from(&refusal);
-            Box::new(cli_runtime::refused_line(leaf, args, &Place::default(), refused))
+            Box::new(cli_runtime::refused_line(
+                leaf,
+                args,
+                &Place::default(),
+                refused,
+            ))
         })
 }
 
