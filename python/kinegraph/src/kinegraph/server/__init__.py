@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """How a worker or a client reaches its server: what it is told, and each call that it makes there.
 
+`kinegraph.server.received` reads a reply of HTTP/1.1 from a server's connection, whole.
+
 A worker or a client is told its server, its space and its credential as a leaf of the command line
 is (worker §5, command line §6). What the code that makes it names wins over a variable, which is
 then not read, and the credential comes from its variable or its file alone. What it is told is
@@ -56,7 +58,7 @@ from pydantic import JsonValue, TypeAdapter, ValidationError
 from kinegraph.formats.describe import Context
 from kinegraph.formats.model import Model
 from kinegraph.formats.problem import Class, Problem
-from kinegraph.received import NoReplyError, UnreadError, received, retry_after
+from kinegraph.server.received import NoReplyError, UnreadError, received, retry_after
 
 # Where a server in development listens, and so where a worker or a client that is told none asks.
 _DEVELOPMENT = "http://127.0.0.1:5463"

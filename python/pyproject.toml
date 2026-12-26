@@ -325,8 +325,15 @@ layers = [
     "runs",
     "refusals",
     "server",
-    "formats | received",
+    "formats",
 ]
+
+[[tool.importlinter.contracts]]
+name = "How a part reaches its server imports only what is below it"
+type = "layers"
+containers = ["kinegraph.server"]
+exhaustive = true
+layers = ["received"]
 
 [[tool.importlinter.contracts]]
 name = "A model imports only what is below it"
