@@ -54,6 +54,7 @@ def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
     - each is asked at the call's address, with the space's name as one segment;
     - each body is the beat, as JSON;
     - each presents the credential as its file then held it, and no `Origin` header;
+    - each names the test server's host and port as its `Host`, and takes JSON or a problem back;
     - each asks that its connection close after the reply.
     """
     held = tmp_path / "credential"
@@ -71,6 +72,10 @@ def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
     assert [asked.headers["Authorization"] for asked in desk.asked] == ["Bearer one", "Bearer two"]
     assert [asked.headers["Content-Type"] for asked in desk.asked] == ["application/json"] * 2
     assert [asked.headers["Origin"] for asked in desk.asked] == [None, None]
+    authority = desk.address.removeprefix("http://")
+    assert [asked.headers["Host"] for asked in desk.asked] == [authority] * 2
+    accepted = "application/json, application/problem+json"
+    assert [asked.headers["Accept"] for asked in desk.asked] == [accepted] * 2
     assert [asked.headers["Connection"] for asked in desk.asked] == ["close"] * 2
 
 
