@@ -3,7 +3,7 @@
 
 The models are for two things: writing a body, through `Model.written`, and reading a reply that
 the engine wrote. A reply's model reads past a member that it does not know (API §9), and takes a
-word that a later build adds to a set, or a case that it adds to a sum, as what every case holds
+word that a later build adds to a set, or a case that it adds to a union, as what every case holds
 (versions §2).
 
 Written from `contracts/schemas/read.v1.json`, and never by hand, by:

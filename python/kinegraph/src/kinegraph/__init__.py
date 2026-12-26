@@ -12,8 +12,10 @@ package gives `Worker` and `NotServed`; `kinegraph.serving` holds the worker's l
 package gives `NotStarted`.
 
 The rest are models written from a schema: `kinegraph.describe` holds the description of the
-program, `kinegraph.problem` a server's problem, `kinegraph.runs` the worker's calls, and
-`kinegraph.graphs` a manifest and the lock file. `kinegraph.model` holds their base and its writer.
+program, `kinegraph.problem` a server's problem, `kinegraph.runs` the worker's calls and a client's
+calls `start` and `read`, beside two modules written by hand, `kinegraph.runs.secret` and
+`kinegraph.runs.client`, and `kinegraph.graphs` a manifest and the lock file. `kinegraph.model`
+holds their base and its writer.
 """
 
 from kinegraph.handlers import Effect, Example, Job, NotAnEffect, StatedFailure, Takes, effect
