@@ -142,19 +142,23 @@ pub fn taken(outcome: &Outcome) -> Settled {
         Err(unread) => unread,
     };
     let failure = match outcome {
-        Outcome::Completed(_) => result_violated(unread),
+        Outcome::Completed(values) => result_violated(values, unread),
         Outcome::Failed(failure) => failure_violated(failure, unread),
         Outcome::TimedOut(timeout) => return Settled::Made(timeout.made()),
     };
     Settled::Made(Made::new(failure).expect("the engine makes this failure of an attempt"))
 }
 
-/// Returns the engine's failure of an attempt whose result is unread, `unread`: `result.violated`, of the whole result, which was not found as a value.
-fn result_violated(unread: Unread) -> Failure {
+/// Returns the engine's failure of an attempt whose result, as Temporal handed it in `values`, is unread, `unread`: `result.violated`, of the whole result, found as an object or an array where it nests too deep, and else not found as a value.
+fn result_violated(values: &[Encoded], unread: Unread) -> Failure {
+    let found = match (unread, values) {
+        (Unread::TooDeep, [value]) => nested(&value.data),
+        _ => Found::Missing,
+    };
     let violation = Violation {
         at: Pointer::root(),
         expected: expected(unread),
-        found: Found::Missing,
+        found,
     };
     Failure {
         error: Error {
@@ -180,9 +184,14 @@ fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
                 .map_or(Found::Missing, |value| Found::of(&value));
             (details, found)
         }
-        Unread::NotPlainJson | Unread::NotJson | Unread::TooDeep | Unread::NotOneValue => {
-            (details, Found::Missing)
+        Unread::TooDeep => {
+            let detail = failure.details.first();
+            (
+                details,
+                detail.map_or(Found::Missing, |detail| nested(&detail.data)),
+            )
         }
+        Unread::NotPlainJson | Unread::NotJson | Unread::NotOneValue => (details, Found::Missing),
     };
     let violation = Violation {
         at,
@@ -200,6 +209,18 @@ fn failure_violated(failure: &ApplicationFailure, unread: Unread) -> Failure {
         },
         retryable: !failure.non_retryable,
         retry_after_seconds: delay,
+    }
+}
+
+/// Returns the kind of value that `data`, one JSON text that nests deeper than a value read may, is found as, by its first byte that is no space, as a request's body that nests too deep is read: an object where it opens with `{`, and an array where it opens with `[`. Any other first byte, or none, gives `missing`, which such a text never meets: a value nests only within an object or an array, so a text that nests too deep opens with one of the two.
+fn nested(data: &[u8]) -> Found {
+    let first = data
+        .iter()
+        .find(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
+    match first {
+        Some(b'{') => Found::Object,
+        Some(b'[') => Found::Array,
+        Some(_) | None => Found::Missing,
     }
 }
 
