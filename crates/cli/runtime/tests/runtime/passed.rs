@@ -36,13 +36,13 @@ fn commands(said: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// A result passed through is its line whole, where it fits, and, past the bound of a line or nested deeper than anything read, its cut, with `result_cut` and the descriptions of the leaf and of the program.
+/// A result passed through is its line whole, where it fits, and, past the bound of a line or nested deeper than anything read, its cut, with `result_cut`, the leaf's own next actions and then the descriptions of the leaf and of the program.
 ///
-/// Scenario: `runs start` passes through a result of a few bytes, with a next action of its own; then one that holds a text of 10,000 characters, whose cut is its `run` alone; then one that nests 256 deep, as deep as anything read, so that its line would nest one deeper.
+/// Scenario: `runs start` passes through a result of a few bytes, with a next action of its own; then one that holds a text of 10,000 characters, whose cut is its `run` alone, with the same next action; then one that nests 256 deep, as deep as anything read, so that its line would nest one deeper.
 ///
 /// Expected behavior:
 /// - the first line holds the result as it came, the server and the space that the leaf asked, and the leaf's own next action;
-/// - the second holds the cut, `result_cut`, and next actions `kinegraph describe runs start` then `kinegraph describe`;
+/// - the second holds the cut, `result_cut`, and next actions the leaf's own first, then `kinegraph describe runs start` and `kinegraph describe`;
 /// - the third is made, and holds the cut and `result_cut` too.
 #[test]
 fn a_passed_result_is_whole_where_it_fits_and_cut_past_the_bound() {
@@ -67,8 +67,8 @@ fn a_passed_result_is_whole_where_it_fits_and_cut_past_the_bound() {
         ))
     };
 
-    let whole = passed(&small, vec![read]);
-    let past = passed(&big, vec![]);
+    let whole = passed(&small, vec![read.clone()]);
+    let past = passed(&big, vec![read]);
     let deepest = passed(&deep, vec![]);
 
     assert_eq!(whole["result"], small);
@@ -89,7 +89,11 @@ fn a_passed_result_is_whole_where_it_fits_and_cut_past_the_bound() {
     }
     assert_eq!(
         commands(&past),
-        ["kinegraph describe runs start", "kinegraph describe"]
+        [
+            "kinegraph runs read r1",
+            "kinegraph describe runs start",
+            "kinegraph describe"
+        ]
     );
 }
 

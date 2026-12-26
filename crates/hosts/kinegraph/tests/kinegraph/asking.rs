@@ -268,6 +268,7 @@ fn what_a_leaf_is_told_is_judged_in_its_order() {
 /// - the read is cut: `result_cut`, and a result that holds the record's number, of its run the fields that hold no content, and a count of each of its lists, and no event;
 /// - `--out` writes the whole record, the text among it, and the line names the file with its bytes;
 /// - the cut and the whole record each pass the schema that `runs read` names;
+/// - the cut's first next action reads what changes in the record after its number, of the same server and space, since the run has not ended;
 /// - each line's next actions describe `runs read`.
 #[test]
 fn a_record_past_the_bound_is_given_in_part_and_whole_by_out() {
@@ -304,6 +305,13 @@ fn a_record_past_the_bound_is_given_in_part_and_whole_by_out() {
     assert!(is_read_result(&serde_json::from_slice(&whole).unwrap()));
     assert!(String::from_utf8_lossy(&whole).contains(&"n".repeat(10_000)));
     assert_eq!(out["result"]["bytes"], json!(whole.len()));
+    assert_eq!(
+        commands(&cut)[0],
+        format!(
+            "kinegraph runs read {run} --after {} --wait-seconds 60 --server {server} --space shop",
+            part["number"]
+        )
+    );
     for line in [&cut, &out] {
         assert!(commands(line).contains(&"kinegraph describe runs read".to_owned()));
     }

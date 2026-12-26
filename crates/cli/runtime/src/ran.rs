@@ -3,7 +3,7 @@
 //!
 //! Each names the leaf as the line's `command` does, the program's name and the leaf's path. A result and a refusal carry the leaf's arguments as [`carried`] cuts them. A result of a leaf that asks no server is followed by no next action, and one of a leaf that asks a server by those that the leaf gives. A refusal of the leaf's own, of its settings, its store or where it listens, is followed by the description of the leaf, then by the program's: what to read before the invocation is given again; and a refusal of its words that a leaf that asks a server judges itself, `invalid_argument` or `unknown_option`, by its first example before them, as the reader's refusal of them is (command line §5).
 //!
-//! A result that a leaf passed through is untrusted where the leaf's description says so (command line §11). Where its line would be past its bound, or nest deeper than anything read, the leaf's cut of it, what fits a line, stands in its place, with `result_cut`, so that a line is always made, followed by the description of the leaf, then by the program's, which say how to have it whole (command line §10 item 5). A server's problem whose details would take its line past its bound keeps the first of its details, in their order, as many as fit, with `details_cut` (command line §10 item 4).
+//! A result that a leaf passed through is untrusted where the leaf's description says so (command line §11). Where its line would be past its bound, or nest deeper than anything read, the leaf's cut of it, what fits a line, stands in its place, with `result_cut`, so that a line is always made, followed by the leaf's next actions, then by the description of the leaf, then by the program's, which say how to have it whole (command line §10 item 5). A server's problem whose details would take its line past its bound keeps the first of its details, in their order, as many as fit, with `details_cut` (command line §10 item 4).
 //!
 //! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused`, whose list is the one that may be long, holds its first settings, in their order, as many as fit, beside the count of them all.
 
@@ -102,7 +102,7 @@ impl Place {
     }
 }
 
-/// Returns the line of `result`, which `leaf`, a leaf that asks a server, passed through from the server's reply when it ran with `args` at `place`, followed by `next_actions`; or, where that line would be past its bound or nest deeper than anything read (command line §10 items 4, 7), the line of `cut(&result)`, the result cut to what fits a line, in its place, with `result_cut`, followed by the description of the leaf and then by the program's. Each is untrusted where the leaf's description says so.
+/// Returns the line of `result`, which `leaf`, a leaf that asks a server, passed through from the server's reply when it ran with `args` at `place`, followed by `next_actions`; or, where that line would be past its bound or nest deeper than anything read (command line §10 items 4, 7), the line of `cut(&result)`, the result cut to what fits a line, in its place, with `result_cut`, followed by `next_actions`, then by the description of the leaf and then by the program's. Each is untrusted where the leaf's description says so.
 #[must_use]
 pub fn passed_line(
     leaf: &LeafDescription,
@@ -122,7 +122,7 @@ pub fn passed_line(
     let whole = place.on(Line::of_result(
         command(leaf),
         ran(result.clone(), false),
-        next_actions,
+        next_actions.clone(),
     ));
     if !matches!(
         whole.text(),
@@ -130,11 +130,11 @@ pub fn passed_line(
     ) {
         return whole;
     }
-    let described = vec![describe_leaf(&leaf.leaf().path), describe_program()];
+    let described = [describe_leaf(&leaf.leaf().path), describe_program()];
     place.on(Line::of_result(
         command(leaf),
         ran(cut(result), true),
-        described,
+        once(next_actions.into_iter().chain(described)),
     ))
 }
 
