@@ -278,7 +278,7 @@ fn a_store_that_does_not_keep_its_journal_is_not_admitted_with_the_setting() {
     );
 }
 
-/// A store that a server refuses stays in the journal that it was in, and its folder holds what it held: its version is read through a connection that is given no setting, and a file that the system does not let be written is refused as such before its version is judged.
+/// A store that a server refuses stays in the journal that it was in, and its folder holds what it held: its version is read through a connection that is given its busy time alone, and a file that the system does not let be written is refused as such before its version is judged.
 ///
 /// Scenario: a server in production is started over an empty file, which SQLite reads as a database at version 0, then over a file in the rollback journal at version 0, then over a file in the write-ahead log at version 0 that its last connection closed, then over a file in the rollback journal at version 0 that no one may write; a server in development over a file in the rollback journal at version 5, newer than the next.
 ///
