@@ -5,17 +5,8 @@ use std::collections::BTreeMap;
 
 use kinegraph_settings::{Layer, NotRead, Runner, Settings, Temporal, Tls};
 
-use crate::given::{SQLITE, folder, named, refused, settings, written};
+use crate::given::{CREDENTIAL, SQLITE, folder, named, refused, settings, written};
 use crate::layers::cell;
-
-/// One listed credential, as the file writes it, so that a server in production is refused for its runner alone.
-pub(crate) const CREDENTIAL: &str = r#"
-[[access.credentials]]
-name = "ci"
-role = "operator"
-space = "north"
-sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-"#;
 
 /// The variables of the Temporal runner, reached at the page's example address.
 pub(crate) const TEMPORAL: [(&str, &str); 2] = [

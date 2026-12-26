@@ -13,6 +13,15 @@ pub(crate) const SQLITE: [(&str, &str); 2] = [
     ("KINEGRAPH_STORE_DATA", "production.db"),
 ];
 
+/// One listed credential, as the file writes it, which a server in production is given, since one that lists none is refused (settings §4).
+pub(crate) const CREDENTIAL: &str = r#"
+[[access.credentials]]
+name = "ci"
+role = "operator"
+space = "north"
+sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+"#;
+
 /// How many files the tests have written so far, so that each has a name of its own.
 static WRITTEN: AtomicUsize = AtomicUsize::new(0);
 

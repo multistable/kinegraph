@@ -9,17 +9,8 @@ use std::path::PathBuf;
 
 use kinegraph_settings::{Given, Layer, NotRead, Settings, Store, read};
 
-use crate::given::{SQLITE, folder, named, refused, settings, written};
+use crate::given::{CREDENTIAL, SQLITE, folder, named, refused, settings, written};
 use crate::layers::cell;
-
-/// One listed credential, as the file writes it, so that a server in production is refused for its store alone.
-const CREDENTIAL: &str = r#"
-[[access.credentials]]
-name = "ci"
-role = "operator"
-space = "north"
-sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-"#;
 
 /// Returns the store of the settings that `read` gives.
 ///

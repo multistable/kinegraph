@@ -9,8 +9,8 @@ use std::path::PathBuf;
 
 use kinegraph_settings::{Given, Layer, Tls, read};
 
-use crate::given::{SQLITE, folder, named, refused, settings, written};
-use crate::runner::{CREDENTIAL, TEMPORAL, temporal};
+use crate::given::{CREDENTIAL, SQLITE, folder, named, refused, settings, written};
+use crate::runner::{TEMPORAL, temporal};
 
 /// The Temporal runner with no address is refused, as `runner.kind`, the given setting that makes the rule apply, from the layer that gave it.
 ///

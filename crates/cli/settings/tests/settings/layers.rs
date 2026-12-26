@@ -6,20 +6,11 @@ use std::path::Path;
 
 use kinegraph_settings::Mode;
 
-use crate::given::{SQLITE, folder, read_named, settings, written};
+use crate::given::{CREDENTIAL, SQLITE, folder, read_named, settings, written};
 use crate::tables::{quoted, table};
 
 /// The page that states the settings, as the repository holds it.
 const PAGE: &str = include_str!("../../../../../docs/spec/settings.md");
-
-/// One listed credential, as the file writes it.
-const CREDENTIAL: &str = r#"
-[[access.credentials]]
-name = "ci"
-role = "operator"
-space = "north"
-sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-"#;
 
 /// Returns the cell of the page's table of settings §2 in the row of `setting` and the column `column`, counted from 1, as its first word in backticks.
 pub(crate) fn cell(setting: &str, column: usize) -> String {

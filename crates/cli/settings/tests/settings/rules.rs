@@ -3,16 +3,7 @@
 
 use kinegraph_settings::{Layer, Mode};
 
-use crate::given::{SQLITE, named, refused, settings};
-
-/// One listed credential, as the file writes it.
-const CREDENTIAL: &str = r#"
-[[access.credentials]]
-name = "ci"
-role = "operator"
-space = "north"
-sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-"#;
+use crate::given::{CREDENTIAL, SQLITE, named, refused, settings};
 
 /// A server in development listens on `127.0.0.1` or `::1` alone: on any other address, another machine would be given the development identity.
 ///
