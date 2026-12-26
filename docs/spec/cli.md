@@ -109,7 +109,7 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `credential_unusable` | `usage` | `caller` | the file that is to hold the credential cannot be read, what it or the variable holds is not UTF-8, or it is no credential: it is empty, longer than 8 KiB, or holds white space inside or a control character | `source`, which is `variable` or `file`, and `why`. Neither holds the credential |
 | `no_file` | `not_found` | `caller` | a file that the invocation names is not there | `path`, as the system resolves it |
 | `read_refused` | `refused` | `caller` | the system refuses to read a file that the invocation names | `path`, as the system resolves it, and `why` |
-| `file_unreadable` | `invalid_input` | `caller` | a file that the invocation names is not text: it is a folder, or it is not UTF-8; or it is the file that `--config` names, and is not TOML | `path`, and `why`. For a file that is not TOML, also `line` and `column`, each counted from 1, a column in code points (types §3), where it stops being TOML |
+| `file_unreadable` | `invalid_input` | `caller` | a file that the invocation names is not text: it is a folder, or it is not UTF-8; or it is the file that `--config` names, or a project's file ([project](project.md) §2), and is not TOML | `path`, and `why`. For a file that is not TOML, also `line` and `column`, each counted from 1, a column in code points (types §3), where it stops being TOML |
 | `settings_refused` | `invalid_input` | `caller` | a leaf that reads a server's settings is given settings that do not pass ([settings](settings.md) §4) | `count`, how many settings do not pass, and `settings`, as many as fit (§10), each with the setting's name, the layer that its value came from and the change that it needs, as settings §4 says that a refusal names them |
 | `store_refused` | `refused` | `caller` | a server does not start on its store, or `migrate` does not move it, for the reason that `why` names (below) | `why`, and the keys that the table below gives beside it |
 | `store_unreachable` | `transient` | `caller` | the store that the settings name does not answer, or a `postgres` database answers that it cannot serve the server for now, since it is starting or stopping (`sqlstate` `57P03`) or has as many connections as it takes (`53300`) | `why`, and `sqlstate` where the database gave one |
@@ -256,12 +256,20 @@ No leaf that makes one call has an option that its call lacks, but `--server`, `
 
 The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w** `write`, **d** `destructive`; and "stays" marks a leaf that stays (§1).
 
-*An author, in a folder. No server is asked.*
+*An author, in a folder. None asks a server, and `dev` starts one of its own.*
 
 | Leaf | What it does | What it works on | Effect |
 |---|---|---|---|
-| `check` | checks a document where it is | [document](document.md) §7 | r |
-| `test` | rehearses scenarios where they are, each against the document that it names | [scenario](scenario.md) | r |
+| `init <name>` | writes a new project, which passes as it stands | [project](project.md) §3 | w |
+| `check [<path>...]` | checks each document that it is given, where it is | [document](document.md) §7 | r |
+| `test [<path>...]` | rehearses each scenario that it is given, where it is, against the document that it names | [scenario](scenario.md) | r |
+| `dev [<folder>]` | serves a project on this machine, and brings the server to what the folder states when a file of it changes | project §5 | w, stays |
+| `kinds lock [<folder>]` | writes a project's lock file from what its workers' programs give | project §4, [manifest](manifest.md) §5 | w |
+| `kinds list [<folder>]`, `kinds show <kind> [<folder>]` | read the manifests that the check holds a document of the folder to | project §4 | r |
+
+**A path that a leaf of this group is given names a file or a folder.** A file is taken as what the leaf works on, whatever its name. Of a folder, a leaf takes the files that stand in it, and none of a folder beneath it: as its documents, the files whose names end in `.workflow.json`, and as its scenarios, those whose names end in `.scenario.json`, each in the order of their names, byte by byte. Given no path, a leaf that takes one works on the folder in which the program was started. `releases plan` and `releases deploy` take a folder's documents and its scenarios so too.
+
+`check` and `test` take any number of paths. Each is refused as `no_file`, with the folder's path, where a folder that it is given holds no document, for `check`, or no scenario, for `test`. `check`'s result holds `count`, how many documents it checked. `test`'s holds `passed`, how many scenarios it rehearsed, each of which passed; and where it was given one folder, which is a project (project §1), its next actions hold `kinegraph dev` of that folder.
 
 *A reader or an operator of a space. Each asks a server, and makes the call of the [API](api.md) §7 that it names; `runs wait`, `releases plan` and `releases deploy` compose, as their rows say.*
 
@@ -308,6 +316,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `describe` | says what the program is, what a leaf is, or what a name of the six kinds of §7 is | this page (§7) | r |
 | `docs [<page> [<section>]]` | prints the pages that the build was made from, with no server asked | these pages | r |
 | `doctor` | says whether the settings that it is given and the server of §6 are ready to work with, check by check, with the fix for each fault | this page | r |
+| `skills install` | writes the skills that the build carries into a folder | project §6 | w |
 
 **The tree is bounded:** at most 30 first words and 60 leaves, which the census counts (§14).
 
