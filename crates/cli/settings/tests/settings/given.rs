@@ -62,6 +62,16 @@ pub(crate) fn read_named(
     options: &[(&str, &str)],
     variables: &[(&str, &str)],
 ) -> Result<Settings, NotRead> {
+    read_in(&|| Some(folder()), config, options, variables)
+}
+
+/// Returns the settings of a start whose `--config` names `config`, with the options `options` and the variables `variables`, the folder that the program was started in being what `folder` gives.
+pub(crate) fn read_in(
+    folder: &dyn Fn() -> Option<PathBuf>,
+    config: Option<&Path>,
+    options: &[(&str, &str)],
+    variables: &[(&str, &str)],
+) -> Result<Settings, NotRead> {
     let variables = |name: &str| {
         (variables.iter())
             .find(|(variable, _)| *variable == name)
@@ -71,7 +81,7 @@ pub(crate) fn read_named(
         config,
         options,
         variables: &variables,
-        folder: &|| Some(folder()),
+        folder,
     };
     read(&given)
 }

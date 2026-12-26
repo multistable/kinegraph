@@ -2,14 +2,13 @@
 //! What a start refuses of the runner's settings that rests on more than one, or on what a file holds (settings §4, rules 4, 5 and 8): the Temporal runner with no address, a setting of the Temporal runner given for the local runner, a file of TLS where TLS is off, the keys and the names of `runner.temporal.queues`, and a file that the server cannot read, or a relative path where the folder that the program was started in is gone.
 
 use std::collections::BTreeMap;
-use std::ffi::OsString;
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 
-use kinegraph_settings::{Given, Layer, Tls, read};
+use kinegraph_settings::{Layer, Tls};
 
-use crate::given::{CREDENTIAL, SQLITE, folder, named, refused, settings, written};
+use crate::given::{CREDENTIAL, SQLITE, folder, named, read_in, refused, settings, written};
 use crate::runner::{TEMPORAL, temporal};
 
 /// The Temporal runner with no address is refused, as `runner.kind`, the given setting that makes the rule apply, from the layer that gave it.
@@ -402,18 +401,8 @@ fn a_relative_ca_where_the_folder_is_gone_is_refused() {
         ("KINEGRAPH_STORE_KIND", "memory"),
         ("KINEGRAPH_RUNNER_TEMPORAL_CA", "ca.pem"),
     ];
-    let variables = |name: &str| {
-        (variables.iter())
-            .find(|(variable, _)| *variable == name)
-            .map(|(_, value)| OsString::from(value))
-    };
 
-    let gone = read(&Given {
-        config: None,
-        options: &[],
-        variables: &variables,
-        folder: &|| None,
-    });
+    let gone = read_in(&|| None, None, &[], &variables);
 
     assert_eq!(
         refused(gone),

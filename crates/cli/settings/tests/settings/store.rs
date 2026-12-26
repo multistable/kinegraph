@@ -2,14 +2,13 @@
 //! Where the server keeps its store, as `store.kind` and `store.data` say (settings §2), and what a start refuses of them (settings §4, rules 2, 3 and 8).
 
 use std::cell::Cell;
-use std::ffi::OsString;
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 
-use kinegraph_settings::{Given, Layer, NotRead, Settings, Store, read};
+use kinegraph_settings::{Layer, NotRead, Settings, Store};
 
-use crate::given::{CREDENTIAL, SQLITE, folder, named, refused, settings, written};
+use crate::given::{CREDENTIAL, SQLITE, folder, named, read_in, refused, settings, written};
 use crate::layers::cell;
 
 /// Returns the store of the settings that `read` gives.
@@ -319,32 +318,12 @@ fn the_folder_is_asked_for_a_store_file_only_where_its_path_is_relative() {
         asked.set(true);
         None
     };
-    let given = |variables: &[(&str, &str)]| {
-        let variables: Vec<(String, OsString)> = (variables.iter())
-            .map(|(name, value)| ((*name).to_owned(), OsString::from(value)))
-            .collect();
-        move |name: &str| {
-            (variables.iter())
-                .find(|(variable, _)| variable == name)
-                .map(|(_, value)| value.clone())
-        }
-    };
-    let read_with = |variables: &dyn Fn(&str) -> Option<OsString>| {
-        read(&Given {
-            config: None,
-            options: &[],
-            variables,
-            folder: &gone,
-        })
-    };
+    let read_with = |variables: &[(&str, &str)]| read_in(&gone, None, &[], variables);
 
-    let whole = read_with(&given(&[(
-        "KINEGRAPH_STORE_DATA",
-        absolute.to_str().unwrap(),
-    )]));
-    let memory = read_with(&given(&[("KINEGRAPH_STORE_KIND", "memory")]));
+    let whole = read_with(&[("KINEGRAPH_STORE_DATA", absolute.to_str().unwrap())]);
+    let memory = read_with(&[("KINEGRAPH_STORE_KIND", "memory")]);
     let not_asked = !asked.get();
-    let defaulted = read_with(&given(&[]));
+    let defaulted = read_with(&[]);
 
     assert_eq!(kept(whole), Store::Sqlite { data: absolute });
     assert_eq!(kept(memory), Store::Memory);
