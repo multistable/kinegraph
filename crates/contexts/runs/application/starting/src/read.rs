@@ -2,14 +2,15 @@
 //! [`read`]: a run's record, or what changed in it after a number, written as runs' `read` replies, and held until there is something where the caller asks to wait (API §6, §7.1; record §7).
 
 use std::num::NonZeroU64;
+use std::pin::pin;
 
 use access::Space;
+use futures_util::future::select;
 use kept_runs::{KeptParts, KeptRuns, NotRead};
 use runner::Clock;
 use runs::{Read, ReadReply, RunId, WaitSeconds};
 
 use crate::Waiters;
-use crate::first::first;
 
 /// Why `read` answers no reply.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +47,7 @@ pub async fn read(
     if first_read.number > after {
         return written(&first_read);
     }
-    first(waiter, clock.until(until)).await;
+    let _ = select(pin!(waiter), pin!(clock.until(until))).await;
     written(&parts(kept, space, &body.run, Some(after)).await?)
 }
 

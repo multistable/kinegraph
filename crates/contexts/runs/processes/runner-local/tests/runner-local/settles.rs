@@ -5,13 +5,14 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use graphs::ErrorType;
-use kept_live_runs::{NotRead, NotSettled};
+use kept_live_runs::NotSettled;
+use kept_runs::NotRead;
 use kinegraph_runner_local::NotAnswered;
 use log::Level;
 use runs::{Error, Failure, Found, Job, JobKey, Pointer, RunId, Settle, SettleReply, Settlement};
 use serde_json::{Map, Value, json};
 
-use crate::driver::{asked, handed, hashed, settle_of};
+use crate::driver::{asked, handed, said_unreadable_attempt, settle_of};
 use crate::keeping_deployments::{Fault, Keeping};
 use crate::limits::made;
 use crate::plants::{Method, Plant};
@@ -321,18 +322,7 @@ fn a_settle_whose_attempt_or_record_the_store_cannot_read_back_is_unreadable() {
         assert_eq!(answer, Ok(SettleReply::Accepted));
         job
     });
-    let said: Vec<String> = (said_with(&hashed(&job.key, NonZeroU32::MIN)).into_iter())
-        .filter(|(level, _)| *level == Level::Error)
-        .map(|(_, line)| line)
-        .collect();
-    assert_eq!(said.len(), 2, "{said:?}");
-    for line in &said {
-        assert!(line.contains("of the space shop"), "{line}");
-        let case = "the store cannot read back what it holds of the attempt";
-        assert!(line.ends_with(case), "{line}");
-    }
-    let key = machine::attempt_key(&job.key, NonZeroU32::MIN);
-    assert_eq!(said_with(&key.0), Vec::new());
+    said_unreadable_attempt(&job.key, NonZeroU32::MIN);
 
     let first = Server::new();
     let (_, job) = held(&first);

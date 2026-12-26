@@ -75,10 +75,9 @@ impl Kit {
     /// Returns what the suite runs, or none where a text of its own, or of the fixture, is not what it is to be.
     #[must_use]
     pub fn new() -> Option<Self> {
-        let cases = runner::cases();
-        let case = |name: &str| cases.iter().find(|case| case.name == name);
-        let (thin_big, two_waits) = (case("thin_big")?, case("two_waits")?);
-        let busy = case("thin_retried")?.settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?;
+        let (thin_big, two_waits) = (runner::case("thin_big")?, runner::case("two_waits")?);
+        let retried = runner::case("thin_retried")?;
+        let busy = retried.settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?;
         let refunded = thin_big
             .settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?
             .clone();
