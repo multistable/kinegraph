@@ -225,15 +225,22 @@ impl Rig {
         body: impl Future<Output = T>,
     ) -> T {
         let runtime = Runtime::from_current_tokio(RuntimeOptions::default()).unwrap();
-        let worker = ServerWorker::new(
-            &runtime,
-            self.client.clone(),
-            &self.queues,
-            Arc::clone(&self.store),
-            Arc::clone(&self.deployments),
-            Arc::clone(graphs),
-            self.watcher.clone(),
-        )
+        let client = self.client.clone();
+        let store = Arc::clone(&self.store);
+        let deployments = Arc::clone(&self.deployments);
+        let graphs = Arc::clone(graphs);
+        let worker = match self.watcher.clone() {
+            Some(watcher) => ServerWorker::watched(
+                &runtime,
+                client,
+                &self.queues,
+                store,
+                deployments,
+                graphs,
+                watcher,
+            ),
+            None => ServerWorker::new(&runtime, client, &self.queues, store, deployments, graphs),
+        }
         .unwrap();
         let stop = worker.stopper();
         let watched = async {

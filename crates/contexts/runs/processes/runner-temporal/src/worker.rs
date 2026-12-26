@@ -42,12 +42,48 @@ impl<D> ServerWorker<D>
 where
     D: KeptDeployments + Send + Sync + 'static,
 {
-    /// Returns the worker of `runtime` that takes, through `client`, the server's queue of `queues`, where each run's program and the server's activities are, over `store`, `deployments` and `graphs`, the jobs going to the queues of `queues`; each program tells `watcher` each step that it makes, where one is given, as a test's driver gives one and the host none.
+    /// Returns the worker of `runtime` that takes, through `client`, the server's queue of `queues`, where each run's program and the server's activities are, over `store`, `deployments` and `graphs`, the jobs going to the queues of `queues`.
     ///
     /// # Errors
     ///
     /// [`WorkerRefused`] where Temporal's library refuses the worker.
     pub fn new<S>(
+        runtime: &Runtime,
+        client: Client,
+        queues: &Queues,
+        store: Arc<S>,
+        deployments: Arc<D>,
+        graphs: Arc<CheckedGraphs>,
+    ) -> Result<Self, WorkerRefused>
+    where
+        S: KeptRuns + KeptStarts + Send + Sync + 'static,
+    {
+        Self::made(runtime, client, queues, store, deployments, graphs, None)
+    }
+
+    /// Returns the worker that [`ServerWorker::new`] returns, whose programs each tell `watcher` each step that it makes.
+    ///
+    /// # Errors
+    ///
+    /// [`WorkerRefused`] where Temporal's library refuses the worker.
+    pub fn watched<S>(
+        runtime: &Runtime,
+        client: Client,
+        queues: &Queues,
+        store: Arc<S>,
+        deployments: Arc<D>,
+        graphs: Arc<CheckedGraphs>,
+        watcher: UnboundedSender<Stepped>,
+    ) -> Result<Self, WorkerRefused>
+    where
+        S: KeptRuns + KeptStarts + Send + Sync + 'static,
+    {
+        let watcher = Some(watcher);
+        Self::made(runtime, client, queues, store, deployments, graphs, watcher)
+    }
+
+    /// Returns the worker that [`ServerWorker::new`] returns, whose programs each tell `watcher` each step that it makes where it is given.
+    fn made<S>(
         runtime: &Runtime,
         client: Client,
         queues: &Queues,

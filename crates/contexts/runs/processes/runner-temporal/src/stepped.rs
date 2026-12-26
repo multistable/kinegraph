@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a run's program tells a watcher of each step that it makes: the commands that it issued for the step, in the order issued, which the runners' suite holds a runner to (foundations §3, L13). The host's worker has no watcher; a test's driver watches.
+//! What a run's program tells a watcher of each step that it makes: the commands that it issued for the step, in the order issued, which the runners' suite holds a runner to (foundations §3, L13).
 
 use std::num::NonZeroU64;
 
