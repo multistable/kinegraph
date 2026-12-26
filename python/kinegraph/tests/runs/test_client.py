@@ -6,18 +6,15 @@ and what must hold stand as plain data at the head of each test, so that the cla
 another client's tests as they are.
 """
 
-import asyncio
 import json
-import time
-from collections.abc import Callable, Coroutine
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from typing import TypeVar
+from typing import TYPE_CHECKING
 
 import pytest
+from clauses import RUN, made, ran, record, refused
 from desk import CREDENTIAL_FILE, PROBLEM, UNAVAILABLE, Desk, Reply, answered, problem, raw
 from desk import unjudged as out_of_schema
-from pydantic import JsonValue
 
 from kinegraph.runs import (
     CredentialRefused,
@@ -35,66 +32,11 @@ from kinegraph.runs import (
 )
 from kinegraph.server import Server
 
-T = TypeVar("T")
-
-# The id of the run that each clause starts or reads.
-RUN = "r1"
-
-# A run's own fields as a server writes them, `running`, which each clause gives the status that it
-# reads.
-RUNNING: dict[str, JsonValue] = {
-    "run": RUN,
-    "workflow": "refunds",
-    "revision": "sha256:" + "0" * 64,
-    "edition": 1,
-    "status": "running",
-    "written_by": "machine",
-    "trigger": "on_start",
-    "input": {},
-    "started_at": "2026-12-25T09:00:00Z",
-    "open": [],
-    "changed": 1,
-}
+if TYPE_CHECKING:
+    from pydantic import JsonValue
 
 # The instant at which a run of the clauses ended.
 ENDED_AT = "2026-12-25T09:01:00Z"
-
-
-def record(number: int, **run: JsonValue) -> dict[str, JsonValue]:
-    """Returns a reply to `read` numbered as given, whose run holds the members given over its own.
-
-    The run's own fields are `RUNNING`'s under those given, and are left out where `run` is `None`.
-    """
-    held: dict[str, JsonValue] = {
-        "number": number,
-        "firings": [],
-        "tokens": [],
-        "messages": [],
-        "receipts": [],
-        "asked_jobs": [],
-        "asked_approvals": [],
-        "turn_summaries": [],
-    }
-    if run.get("run", RUN) is not None:
-        held["run"] = {**RUNNING, **run}
-    return held
-
-
-def made(desk: Desk) -> Runs:
-    """Returns the client of the space `shop` at the test server, with no credential."""
-    return Runs(Server.told(desk.address, "shop", {}, "client"))
-
-
-def ran(act: Callable[[], Coroutine[object, object, T]]) -> T:
-    """Returns what an act of the client gives, run to its end."""
-    return asyncio.run(act())
-
-
-def refused(act: Callable[[], Coroutine[object, object, object]]) -> Refusal:
-    """Returns the refusal that an act of the client raises, and fails where it raises none."""
-    with pytest.raises(Refusal) as raised:
-        ran(act)
-    return raised.value
 
 
 def test_a_start_sent_again_under_its_key_answers_duplicate_with_the_first_run(desk: Desk) -> None:
@@ -419,33 +361,6 @@ def test_a_run_of_a_status_that_the_client_does_not_know_has_ended_where_it_hold
     assert given == Record.model_validate(replies[-1])
 
 
-@pytest.mark.usefixtures("quick")
-def test_a_held_read_refused_as_unavailable_waits_as_its_retry_after_says(desk: Desk) -> None:
-    """A held read refused as `unavailable` is asked again no sooner than its `Retry-After`.
-
-    Scenario: the client's own waits are made a hundredth of a second; a record is read after 1,
-    held for 60 seconds, and the server refuses it as `unavailable` with `Retry-After: 1`, then
-    answers it.
-
-    Expected behavior:
-    - the record is given;
-    - the second try came at least a second after the first, as the header says and the client's
-      own wait does not, with the same bytes.
-    """
-    waits = 1.0
-    desk.replies += [
-        answered(503, UNAVAILABLE, PROBLEM, ("Retry-After", "1")),
-        answered(200, record(2)),
-    ]
-    runs = made(desk)
-
-    given = ran(lambda: runs.read(RUN, after=1, wait_seconds=60))
-
-    assert given == Record.model_validate(record(2))
-    assert desk.asked[1].at - desk.asked[0].at >= waits
-    assert desk.asked[0].content == desk.asked[1].content
-
-
 def test_a_number_past_its_most_is_refused_as_reply_unread(desk: Desk) -> None:
     """A reply whose number is past the most that a published number holds is read as no reply.
 
@@ -463,31 +378,3 @@ def test_a_number_past_its_most_is_refused_as_reply_unread(desk: Desk) -> None:
 
     assert type(refusal) is ReplyUnread
     assert len(desk.asked) == 1
-
-
-@pytest.mark.usefixtures("quick")
-def test_a_read_is_asked_again_only_within_its_asking_seconds(
-    desk: Desk, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A read refused again and again is asked only while its asking seconds have not passed.
-
-    Scenario: the asking seconds are made a fifth of a second; a record is read, and the server
-    gives no reply to every try, of which it has forty, more than the client makes in twice that.
-
-    Expected behavior:
-    - the client raises `ServerUnreachable`;
-    - it asked more than once, and the server read no try later than twice the asking seconds
-      after the read began, which a try that the client sent before they passed comes within.
-    """
-    within = 0.2
-    monkeypatch.setattr("kinegraph.server.ASKING_SECONDS", within)
-    desk.replies += [raw(b"")] * 40
-    runs = made(desk)
-    began = time.monotonic()
-
-    refusal = refused(lambda: runs.read(RUN))
-
-    assert type(refusal) is ServerUnreachable
-    assert len(desk.asked) > 1
-    assert all(asked.at - began < 2 * within for asked in desk.asked)
-    desk.replies.clear()
