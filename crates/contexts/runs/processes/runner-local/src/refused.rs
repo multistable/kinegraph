@@ -32,11 +32,11 @@ pub(crate) enum Case {
     NotARecord,
     /// The run's record does not hold, as waiting to be handed out, an attempt that the store keeps as ready.
     NotItsAttempts,
-    /// The graph of the run's revision is not given, for a cause that no later try mends: no revision of the run's workflow is kept under its digest; what keeps the deployments cannot read back what it holds of it, or the texts kept under its digest are not the revision that they were kept as; or this build's check refuses it.
+    /// The graph of the run's revision is not given, for the cause that `not_checked` holds, which [`unchecked`] puts here only where no later try mends it: no revision of the run's workflow is kept under its digest; what keeps the deployments cannot read back what it holds of it, or the texts kept under its digest are not the revision that they were kept as; or this build's check refuses it.
     NotGiven {
         /// The revision's digest.
         revision: Digest,
-        /// Why its graph is not given.
+        /// Why its graph is not given: never [`NotChecked::Unavailable`], which [`unchecked`] answers otherwise, though the type holds it.
         not_checked: NotChecked,
     },
     /// The machine refuses an occurrence of the run.

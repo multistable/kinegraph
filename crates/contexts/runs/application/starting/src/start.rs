@@ -154,26 +154,9 @@ fn unchecked(space: &Space, digest: &Digest, not_checked: NotChecked) -> NotStar
     }
 }
 
-/// Returns how a line names the rules by which this build's check refuses a revision: the rule of each of `findings`, in their order, joined by `, `, and nothing else of them, which may hold what the revision states.
-///
-/// # Examples
-///
-/// ```
-/// use graphs::{Finding, Rule};
-/// use kinegraph_starting::rule_names;
-/// use runs::Pointer;
-///
-/// let finding = |rule| Finding {
-///     at: Pointer::root(),
-///     location: None,
-///     rule,
-///     message: "It is wrong.".to_owned(),
-/// };
-/// let findings = [finding(Rule::OutOfBounds), finding(Rule::NotJson)];
-/// assert_eq!(rule_names(&findings), "out_of_bounds, not_json");
-/// ```
+/// Returns how a line names the rules by which this build's check refuses a revision: the rule of each of `findings`, in their order, joined by `, `, and nothing else of them, which may hold what the revision states. [`not_given`]'s example shows it.
 #[must_use]
-pub fn rule_names(findings: &[Finding]) -> String {
+pub(crate) fn rule_names(findings: &[Finding]) -> String {
     let rules: Vec<&str> = (findings.iter())
         .map(|finding| finding.rule.name())
         .collect();
@@ -186,13 +169,28 @@ pub fn rule_names(findings: &[Finding]) -> String {
 ///
 /// ```
 /// use deploying::NotChecked;
-/// use graphs::Digest;
+/// use graphs::{Digest, Finding, Rule};
 /// use kinegraph_starting::not_given;
+/// use runs::Pointer;
 ///
 /// let revision = Digest::from_sha256([0; 32]);
 /// assert_eq!(
 ///     not_given(&revision, &NotChecked::NotFound),
 ///     "no revision is kept under its revision's digest"
+/// );
+/// let finding = |rule| Finding {
+///     at: Pointer::root(),
+///     location: None,
+///     rule,
+///     message: "It is wrong.".to_owned(),
+/// };
+/// let refused = NotChecked::Refused(vec![finding(Rule::OutOfBounds), finding(Rule::NotJson)]);
+/// assert_eq!(
+///     not_given(&revision, &refused),
+///     format!(
+///         "this build's check refuses its revision {}, by the rules out_of_bounds, not_json",
+///         revision.as_str()
+///     )
 /// );
 /// ```
 #[must_use]
