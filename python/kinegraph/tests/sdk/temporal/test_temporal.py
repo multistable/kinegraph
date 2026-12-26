@@ -121,14 +121,35 @@ def test_the_manifests_are_the_lock_file_that_a_worker_over_http_writes(
     monkeypatch.setattr(sys, "argv", ["worker", "--manifests"])
 
     with pytest.raises(SystemExit) as ended:
-        Worker(kinds).run()
+        Worker(kinds[::-1]).run()
     written = capsys.readouterr().out
     with pytest.raises(SystemExit) as ended_over_http:
-        http.Worker(kinds[::-1]).run()
+        http.Worker(kinds).run()
 
     assert (ended.value.code, ended_over_http.value.code) == (0, 0)
     assert written == capsys.readouterr().out
     assert written.count("\n") == 1
+
+
+def test_two_handlers_of_one_kind_and_version_end_the_program(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker whose handlers are two of one kind and version ends the program, as over HTTP.
+
+    Scenario: a worker for the Temporal runner is given two handlers of `shop.order@1`, and run.
+
+    Expected behavior:
+    - the program ends, with the reason that names the kind and version.
+    """
+    monkeypatch.setattr(sys, "argv", ["worker"])
+
+    with pytest.raises(SystemExit) as ended:
+        Worker([ORDER, effect("shop.order@1", examples=EXAMPLES)(plain)]).run()
+
+    assert ended.value.code == (
+        "`shop.order@1` is carried by two handlers: a worker carries one handler for each kind "
+        "and version, and its lock file one manifest for each"
+    )
 
 
 @pytest.mark.parametrize(
