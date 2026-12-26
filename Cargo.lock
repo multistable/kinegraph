@@ -609,6 +609,8 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-at-once",
  "kinegraph-check",
+ "kinegraph-cli-client",
+ "kinegraph-cli-runs",
  "kinegraph-cli-runtime",
  "kinegraph-deployed-spaces",
  "kinegraph-deployments",
@@ -683,6 +685,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-cli-client"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "hyper",
+ "jsonschema",
+ "kinegraph-access",
+ "kinegraph-cli-runtime",
+ "kinegraph-exchange",
+ "kinegraph-graphs",
+ "kinegraph-nesting",
+ "kinegraph-output",
+ "kinegraph-runs",
+ "rustls",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
+name = "kinegraph-cli-runs"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "kinegraph-access",
+ "kinegraph-cli-client",
+ "kinegraph-cli-runtime",
+ "kinegraph-output",
+ "kinegraph-runs",
+ "schemars",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "kinegraph-cli-runtime"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -724,6 +759,19 @@ dependencies = [
  "kinegraph-releases",
  "proptest",
  "serde_json",
+]
+
+[[package]]
+name = "kinegraph-exchange"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "rustls",
+ "rustls-native-certs",
+ "tokio",
+ "tokio-rustls",
 ]
 
 [[package]]
@@ -1172,12 +1220,11 @@ dependencies = [
 name = "kinegraph-sdk"
 version = "0.1.0-alpha.0"
 dependencies = [
- "http-body-util",
  "hyper",
- "hyper-util",
  "jsonschema",
  "kinegraph-access",
  "kinegraph-check",
+ "kinegraph-exchange",
  "kinegraph-graphs",
  "kinegraph-json-strategies",
  "kinegraph-output",
@@ -1185,13 +1232,11 @@ dependencies = [
  "log",
  "proptest",
  "rustls",
- "rustls-native-certs",
  "schemars",
  "serde",
  "serde_json",
  "serde_path_to_error",
  "tokio",
- "tokio-rustls",
 ]
 
 [[package]]
@@ -2033,7 +2078,19 @@ dependencies = [
  "pin-project-lite",
  "signal-hook-registry",
  "socket2",
+ "tokio-macros",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

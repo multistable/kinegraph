@@ -5,6 +5,8 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/cli/client",
+    "crates/cli/runs",
     "crates/cli/runtime",
     "crates/cli/settings",
     "crates/cli/store",
@@ -44,6 +46,7 @@ members = [
     "crates/mechanisms/validator",
     "crates/sdk/sdk",
     "crates/utils/at-once",
+    "crates/utils/exchange",
     "crates/utils/found",
     "crates/utils/json-strategies",
     "crates/utils/listen",
@@ -87,10 +90,13 @@ access = { package = "kinegraph-access", path = "crates/formats/access" }
 at-once = { package = "kinegraph-at-once", path = "crates/utils/at-once" }
 canonical = { package = "kinegraph-canonical", path = "crates/mechanisms/canonical" }
 check = { package = "kinegraph-check", path = "crates/contexts/graphs/domain/check" }
+cli-client = { package = "kinegraph-cli-client", path = "crates/cli/client" }
+cli-runs = { package = "kinegraph-cli-runs", path = "crates/cli/runs" }
 cli-runtime = { package = "kinegraph-cli-runtime", path = "crates/cli/runtime" }
 deploying = { package = "kinegraph-deploying", path = "crates/contexts/releases/application/deploying" }
 deployed-spaces = { package = "kinegraph-deployed-spaces", path = "crates/contexts/access/ports/deployed-spaces" }
 deployments = { package = "kinegraph-deployments", path = "crates/contexts/releases/domain/deployments" }
+exchange = { package = "kinegraph-exchange", path = "crates/utils/exchange" }
 found = { package = "kinegraph-found", path = "crates/utils/found" }
 graphs = { package = "kinegraph-graphs", path = "crates/formats/graphs" }
 json-strategies = { package = "kinegraph-json-strategies", path = "crates/utils/json-strategies" }
@@ -140,7 +146,7 @@ serde_path_to_error = { version = "0.1.20", default-features = false }
 # `jiff::Timestamp::now` and `jiff::ZonedDateTime::now` to the disallowed methods
 # of `clippy.toml`. Held by a reader.
 jiff = { version = "1.1.0", default-features = false, features = ["alloc"] }
-# The worker's client, in the SDK: HTTP/1.1 over one connection for each call.
+# The client of `exchange`: HTTP/1.1 over one connection for each request.
 hyper = { version = "1.13.0", default-features = false, features = ["client", "http1"] }
 # Hyper's reader and writer over tokio's socket, `TokioIo`, alone: no client of its own.
 hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }

@@ -44,6 +44,36 @@ fn commands(line: &Value) -> Vec<&str> {
         .collect()
 }
 
+/// Each example of a leaf that asks a server names the server, the development one, beside its space, so that an example taken as it is written, in a description or as a next action, asks that server and no other.
+///
+/// Scenario: each example of each leaf of runs is read from its description; then `runs start refunds --event [1]` is run, which its words refuse.
+///
+/// Expected behavior:
+/// - each of the six examples holds `--server http://127.0.0.1:5463` and `--space`;
+/// - the refusal's first next action is the leaf's first example, whose description says that it asks the server in development.
+#[test]
+fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
+    let examples: Vec<String> = (cli_runs::Leaf::ALL.into_iter())
+        .flat_map(|leaf| leaf.description().unwrap().leaf().examples.clone())
+        .collect();
+    let (refused, _) = line(&["runs", "start", "refunds", "--event", "[1]"]);
+
+    assert_eq!(examples.len(), 6);
+    for example in &examples {
+        assert!(
+            example.contains(" --server http://127.0.0.1:5463 "),
+            "{example}"
+        );
+        assert!(example.contains(" --space "), "{example}");
+    }
+    let first = &refused["next_actions"][0];
+    assert_eq!(first["command"], json!(examples[0]));
+    assert_eq!(
+        first["description"],
+        "Run the first example of `runs start`, which asks the server in development."
+    );
+}
+
 /// `describe` prints its line, whose result holds the program's name, its version, its licence and its contexts under `program`, as the server answers them.
 ///
 /// Scenario: the program is run with the word `describe`.
@@ -52,7 +82,7 @@ fn commands(line: &Value) -> Vec<&str> {
 /// - it prints one line that passes the line's schema, and nothing on standard error, and exits 0;
 /// - its `command` is `kinegraph describe`, and its `args` `{}`;
 /// - its `program` is exactly the four fields, in their order, and passes the committed schema of the description;
-/// - its next actions describe `serve`, `migrate` and `describe`, in the order of the tree.
+/// - its next actions describe `runs start`, `runs read`, `serve`, `migrate` and `describe`, in the order of the tree.
 #[test]
 fn describe_prints_its_line_with_the_programs_description() {
     let (line, exit) = line(&["describe"]);
@@ -77,6 +107,8 @@ fn describe_prints_its_line_with_the_programs_description() {
     assert_eq!(
         commands(&line),
         [
+            "kinegraph describe runs start",
+            "kinegraph describe runs read",
             "kinegraph describe serve",
             "kinegraph describe migrate",
             "kinegraph describe describe"
@@ -217,8 +249,8 @@ fn a_name_of_another_kind_is_answered_with_its_senses() {
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph`, its `args` `{}`, and it exits 0;
-/// - its result holds two groups: `serve` and `migrate`, of whoever runs a server, then `describe`, each with the description that `describe <path>` gives it;
-/// - its next actions describe `serve`, the first item, then the program;
+/// - its result holds three groups: `runs`, of whoever asks a server, with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
+/// - its next actions list `runs`, the first item, then describe the program;
 /// - the two lines are the same.
 #[test]
 fn the_bare_program_lists_its_first_words_in_their_groups() {
@@ -236,14 +268,12 @@ fn the_bare_program_lists_its_first_words_in_their_groups() {
     assert_eq!(
         listed["result"],
         json!({"groups": [
+            {"first_words": [{"word": "runs", "description": "Start the runs of a space, and read their records."}]},
             {"first_words": [word("serve"), word("migrate")]},
             {"first_words": [word("describe")]},
         ]})
     );
-    assert_eq!(
-        commands(&listed),
-        ["kinegraph describe serve", "kinegraph describe"]
-    );
+    assert_eq!(commands(&listed), ["kinegraph runs", "kinegraph describe"]);
     assert_eq!(line(&["--verbose"]), (listed, exit));
 }
 

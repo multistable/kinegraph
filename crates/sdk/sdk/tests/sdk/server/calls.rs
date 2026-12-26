@@ -44,6 +44,7 @@ fn refused(called: Result<Answered<BeatReplyRead>, Refused>) -> Refused {
 /// - each is asked at the call's address, with the space's name as one segment;
 /// - each body is the beat, as JSON;
 /// - each presents the credential as its file then held it, and no `Origin` header;
+/// - each names the test server's host and port as its `Host`, and takes JSON or a problem back;
 /// - each asks that its connection close after the reply.
 #[test]
 fn a_call_is_a_post_of_its_body_at_its_address_with_the_credential() {
@@ -103,6 +104,10 @@ fn a_call_is_a_post_of_its_body_at_its_address_with_the_credential() {
         ]
     );
     assert_eq!(header("origin"), [None, None]);
+    let authority = desk.address.strip_prefix("http://").unwrap().to_owned();
+    assert_eq!(header("host"), [Some(authority.clone()), Some(authority)]);
+    let accepted = "application/json, application/problem+json".to_owned();
+    assert_eq!(header("accept"), [Some(accepted.clone()), Some(accepted)]);
     assert_eq!(
         header("connection"),
         [Some("close".to_owned()), Some("close".to_owned())]

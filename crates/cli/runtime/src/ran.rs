@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a leaf that ran says: the line of its result, the line of a refusal of its own, and, for a leaf that stays, its `ready` (command line §1, §2, §5).
+//! What a leaf that ran says: the line of its result, the line of a refusal of its own, and, for a leaf that stays, its `ready` (command line §1, §2, §5); and, for a leaf that asks a server, the lines of what it passed through from the server's reply, of the file that `--out` wrote, and of a refusal, the program's or the server's problem carried whole, each with the server and the space that it asked (command line §6, §10).
 //!
-//! Each names the leaf as the line's `command` does, the program's name and the leaf's path. A result and a refusal carry the leaf's arguments as [`carried`] cuts them. A result is followed by no next action. A refusal of the leaf's own, of its settings, its store or where it listens, is followed by the description of the leaf, then by the program's: what to read before the invocation is given again.
+//! Each names the leaf as the line's `command` does, the program's name and the leaf's path. A result and a refusal carry the leaf's arguments as [`carried`] cuts them. A result of a leaf that asks no server is followed by no next action, and one of a leaf that asks a server by those that the leaf gives. A refusal of the leaf's own, of its settings, its store or where it listens, is followed by the description of the leaf, then by the program's: what to read before the invocation is given again; and a refusal of its words that a leaf that asks a server judges itself, `invalid_argument` or `unknown_option`, by its first example before them, as the reader's refusal of them is (command line §5).
+//!
+//! A result that a leaf passed through is untrusted where the leaf's description says so (command line §11). Where its line would be past its bound, or nest deeper than anything read, the leaf's cut of it, what fits a line, stands in its place, with `result_cut`, so that a line is always made, followed by the leaf's next actions, then by the description of the leaf, then by the program's, which say how to have it whole (command line §10 item 5). A server's problem whose details would take its line past its bound keeps the first of its details, in their order, as many as fit, with `details_cut` (command line §10 item 4).
 //!
 //! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused`, whose list is the one that may be long, holds its first settings, in their order, as many as fit, beside the count of them all.
 
 use output::{
-    Event, LeafDescription, LeafResult, Line, ProgramRefusal, Ran, Readied, Ready, Refused, Said,
-    SettingsRefused, Unmade, Unwritten, written_bytes,
+    Event, LeafDescription, LeafError, LeafResult, Line, LineReason, NextAction, Out,
+    ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused, Said, ServerAsked,
+    SettingsRefused, SpaceAsked, Unmade, Unwritten, written_bytes,
 };
 use serde_json::{Map, Value};
 
-use crate::actions::{describe_leaf, describe_program};
+use crate::actions::{describe_leaf, describe_program, first_example, once};
 use crate::cut::carried;
 use crate::fit::first_fitting;
 use crate::words;
@@ -74,6 +77,137 @@ fn made(
     });
     let next_actions = vec![describe_leaf(&leaf.leaf().path), describe_program()];
     Line::new(command(leaf), said, next_actions)
+}
+
+/// Where a leaf that asks a server asked: the server, where it was told one that it could ask, and the space, where it asked about one (command line §2, §6).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Place {
+    /// The server that the leaf asked, or tried to.
+    pub server: Option<ServerAsked>,
+    /// The space that the leaf asked about, or tried to.
+    pub space: Option<SpaceAsked>,
+}
+
+impl Place {
+    /// Returns `line` with the server and the space of the place, where it has them.
+    fn on(&self, line: Line) -> Line {
+        let line = match &self.server {
+            Some(server) => line.with_server(server.clone()),
+            None => line,
+        };
+        match &self.space {
+            Some(space) => line.with_space(space.clone()),
+            None => line,
+        }
+    }
+}
+
+/// Returns the line of `result`, which `leaf`, a leaf that asks a server, passed through from the server's reply when it ran with `args` at `place`, followed by `next_actions`; or, where that line would be past its bound or nest deeper than anything read (command line §10 items 4, 7), the line of `cut(&result)`, the result cut to what fits a line, in its place, with `result_cut`, followed by `next_actions`, then by the description of the leaf and then by the program's. Each is untrusted where the leaf's description says so.
+#[must_use]
+pub fn passed_line(
+    leaf: &LeafDescription,
+    args: &Map<String, Value>,
+    place: &Place,
+    result: &Value,
+    cut: impl FnOnce(&Value) -> Value,
+    next_actions: Vec<NextAction>,
+) -> Line {
+    let untrusted = leaf.leaf().untrusted;
+    let ran = |result, result_cut| Ran {
+        args: carried(args),
+        result,
+        result_cut,
+        untrusted,
+    };
+    let whole = place.on(Line::of_result(
+        command(leaf),
+        ran(result.clone(), false),
+        next_actions.clone(),
+    ));
+    if !matches!(
+        whole.text(),
+        Err(Unwritten::PastBound { .. } | Unwritten::TooDeep)
+    ) {
+        return whole;
+    }
+    let described = [describe_leaf(&leaf.leaf().path), describe_program()];
+    place.on(Line::of_result(
+        command(leaf),
+        ran(cut(result), true),
+        once(next_actions.into_iter().chain(described)),
+    ))
+}
+
+/// Returns the line of `out`, the file that holds the whole result that `leaf`, a leaf that asks a server, gave when it ran with `args` at `place`, followed by `next_actions`, and untrusted where the leaf's description says so (command line §10 item 5).
+///
+/// # Errors
+///
+/// [`Unwritten::NotJson`] where the file's description cannot be written as JSON, which it always can.
+pub fn out_line(
+    leaf: &LeafDescription,
+    args: &Map<String, Value>,
+    place: &Place,
+    out: &Out,
+    next_actions: Vec<NextAction>,
+) -> Result<Line, Unwritten> {
+    let ran = Ran {
+        untrusted: leaf.leaf().untrusted,
+        ..Ran::out(carried(args), out)?
+    };
+    Ok(place.on(Line::of_result(command(leaf), ran, next_actions)))
+}
+
+/// Returns the line of `refused`, a refusal that `leaf`, a leaf that asks a server, met when it ran with `args`, where it read them, at `place`: the program's own, or a server's problem carried whole. It is followed by the description of the leaf and then by the program's, and, where it refuses the leaf's words, `invalid_argument` or `unknown_option`, by the leaf's first example before them, as the reader's refusal of them is. A problem's details that would take the line past its bound are cut to the first of them that fit, in their order, with `details_cut`.
+///
+/// # Errors
+///
+/// [`Unmade`] where the line is not made, which it never is: its next actions are never empty.
+pub fn refused_line(
+    leaf: &LeafDescription,
+    args: Option<&Map<String, Value>>,
+    place: &Place,
+    refused: Refused,
+) -> Result<Line, Unmade> {
+    let path = &leaf.leaf().path;
+    let of_words = matches!(
+        refused.error.reason(),
+        LineReason::Known(LeafError::Program(
+            ProgramReason::InvalidArgument | ProgramReason::UnknownOption
+        ))
+    );
+    let example = first_example(leaf).filter(|_| of_words);
+    let next_actions = once(
+        example
+            .into_iter()
+            .chain([describe_leaf(path), describe_program()]),
+    );
+    let refused = Refused {
+        args: args.map(carried),
+        ..refused
+    };
+    let line = |refused: &Refused| {
+        Line::new(
+            command(leaf),
+            Said::Refusal(refused.clone()),
+            next_actions.clone(),
+        )
+        .map(|line| place.on(line))
+    };
+    let whole = line(&refused)?;
+    if !matches!(whole.text(), Err(Unwritten::PastBound { .. })) {
+        return Ok(whole);
+    }
+    let mut bare = refused.clone();
+    bare.error.details = Map::new();
+    bare.error.details_cut = true;
+    let room = Line::REFUSAL_BYTES.saturating_sub(written(&line(&bare)?));
+    let taken = (refused.error.details.iter()).map(|(key, value)| {
+        let member = Map::from_iter([(key.clone(), value.clone())]);
+        written_bytes(&member).map_or(usize::MAX, |bytes| bytes.saturating_sub(2))
+    });
+    let kept = first_fitting(taken, room);
+    bare.error.details = refused.error.details.into_iter().take(kept).collect();
+    line(&bare)
 }
 
 /// Returns how many bytes `line` takes as it is printed, its line feed among them, whether it is within its bound or past it; or the most that a `usize` holds where it cannot be written as JSON or nests too deep.
