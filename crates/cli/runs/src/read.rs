@@ -164,7 +164,7 @@ pub(crate) fn ran(
     else {
         return refused(leaf, args, place, &reply_unread(Some(200)));
     };
-    let asked = args.get("run").map(text).unwrap_or_default();
+    let asked = args.get("run").map_or_default(text);
     let next_actions = (held(&reply, number.get(), asked, &client).into_iter())
         .chain([cli_runtime::describe_leaf(PATH)])
         .collect();
