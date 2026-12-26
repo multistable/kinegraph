@@ -109,10 +109,7 @@ pub fn written_out(
     };
     let bytes = result.to_string().into_bytes();
     std::fs::write(&path, &bytes).map_err(|error| refused(&path, error.to_string()))?;
-    let digest: String = (Sha256::digest(&bytes).iter())
-        .flat_map(|byte| [byte >> 4, byte & 0x0f])
-        .filter_map(|nibble| char::from_digit(u32::from(nibble), 16))
-        .collect();
+    let digest = graphs::digits_of(Sha256::digest(&bytes).into());
     Ok(Out {
         out: cli_runtime::cut(&path.to_string_lossy()),
         bytes: u64::try_from(bytes.len()).unwrap_or(u64::MAX),

@@ -83,37 +83,72 @@ pub(crate) fn described() -> Fields {
     }
 }
 
+/// What the leaf's words ask: where it asks, the call's body, the file to write the record to, and how long the read is held.
+struct Asked {
+    /// The server and the space that the words give.
+    options: Options,
+    /// The call's body, with `after` and `wait_seconds` as numbers.
+    body: Map<String, Value>,
+    /// The file to write the whole record to, where `--out` gives one.
+    out: Option<PathBuf>,
+    /// How long the read is held, in whole seconds.
+    wait: u32,
+}
+
+/// Returns what the leaf's words ask, judged in their order.
+///
+/// # Errors
+///
+/// `invalid_argument` of the first option whose value is not understood.
+fn asked(args: &Map<String, Value>) -> Result<Asked, ProgramRefusal> {
+    let mut asked = Asked {
+        options: Options::default(),
+        body: Map::new(),
+        out: None,
+        wait: 0,
+    };
+    for (member, value) in args {
+        if let Some(judged) = asked.options.take(member, text(value)) {
+            judged?;
+            continue;
+        }
+        let number = match member.as_str() {
+            "after" => whole(text(value), 1..=MOST_AGREED, "--after", AFTER)?,
+            "wait_seconds" => {
+                let most = u64::from(WaitSeconds::MOST.seconds());
+                let seconds = whole(text(value), 0..=most, "--wait-seconds", WAIT)?;
+                asked.wait = u32::try_from(seconds).unwrap_or(u32::MAX);
+                seconds
+            }
+            "out" => {
+                asked.out = Some(PathBuf::from(text(value)));
+                continue;
+            }
+            _ => {
+                asked.body.insert(member.clone(), value.clone());
+                continue;
+            }
+        };
+        asked.body.insert(member.clone(), number.into());
+    }
+    Ok(asked)
+}
+
 /// Runs the leaf with `args`, as `asking` gives it to ask, and returns its line.
 pub(crate) fn ran(
     leaf: &LeafDescription,
     args: &Map<String, Value>,
     asking: cli_client::Asking<'_>,
 ) -> Result<Line, cli_client::Fault> {
-    let (mut options, mut body, mut out, mut wait) = (Options::default(), Map::new(), None, 0);
-    for (member, value) in args {
-        let judged = options.take(member, text(value)).unwrap_or_else(|| {
-            match member.as_str() {
-                "after" => whole(text(value), 1..=MOST_AGREED, "--after", AFTER)
-                    .map(|after| body.insert(member.clone(), after.into())),
-                "wait_seconds" => {
-                    let most = u64::from(WaitSeconds::MOST.seconds());
-                    whole(text(value), 0..=most, "--wait-seconds", WAIT).map(|seconds| {
-                        wait = u32::try_from(seconds).unwrap_or(u32::MAX);
-                        body.insert(member.clone(), seconds.into())
-                    })
-                }
-                "out" => {
-                    out = Some(PathBuf::from(text(value)));
-                    Ok(None)
-                }
-                _ => Ok(body.insert(member.clone(), value.clone())),
-            }
-            .map(|_| ())
-        });
-        if let Err(refusal) = judged {
-            return refused(leaf, args, &Place::default(), &Met::Program(refusal));
-        }
-    }
+    let Asked {
+        options,
+        body,
+        out,
+        wait,
+    } = match asked(args) {
+        Ok(asked) => asked,
+        Err(refusal) => return refused(leaf, args, &Place::default(), &Met::Program(refusal)),
+    };
     let mut numbered = args.clone();
     for member in ["after", "wait_seconds"] {
         if let Some(number) = body.get(member) {
@@ -135,24 +170,7 @@ pub(crate) fn ran(
     let Some(number) = reply.get("number").and_then(Value::as_u64) else {
         return refused(leaf, args, place, &unread(Some(200)));
     };
-    let held = reply
-        .get("run")
-        .filter(|run| run.get("ended_at").is_none())
-        .and_then(|run| run.get("run"))
-        .and_then(Value::as_str)
-        .map(|run| NextAction {
-            command: format!(
-                "{PROGRAM} {PATH} {} --after {number} --wait-seconds {}{}",
-                shell_word(run),
-                WaitSeconds::MOST.seconds(),
-                client.asking()
-            ),
-            description:
-                "Read what changes in the record next, the read held for a minute at most."
-                    .to_owned(),
-        });
-    let next_actions = held
-        .into_iter()
+    let next_actions = (held(&reply, number, &client).into_iter())
         .chain([cli_runtime::describe_leaf(PATH)])
         .collect();
     let result = Value::Object(reply);
@@ -176,6 +194,29 @@ pub(crate) fn ran(
             next_actions,
         )),
     }
+}
+
+/// Returns the next action that reads what changes in a record after `number`, held for a minute, where its run has not ended.
+fn held(
+    reply: &Map<String, Value>,
+    number: u64,
+    client: &cli_client::Client,
+) -> Option<NextAction> {
+    let run = reply
+        .get("run")
+        .filter(|run| run.get("ended_at").is_none())
+        .and_then(|run| run.get("run"))
+        .and_then(Value::as_str)?;
+    Some(NextAction {
+        command: format!(
+            "{PROGRAM} {PATH} {} --after {number} --wait-seconds {}{}",
+            shell_word(run),
+            WaitSeconds::MOST.seconds(),
+            client.asking()
+        ),
+        description: "Read what changes in the record next, the read held for a minute at most."
+            .to_owned(),
+    })
 }
 
 /// Returns the whole number that `value` writes in its digits, within `bound`.

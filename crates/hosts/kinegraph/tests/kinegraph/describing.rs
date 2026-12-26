@@ -52,7 +52,7 @@ fn commands(line: &Value) -> Vec<&str> {
 /// - it prints one line that passes the line's schema, and nothing on standard error, and exits 0;
 /// - its `command` is `kinegraph describe`, and its `args` `{}`;
 /// - its `program` is exactly the four fields, in their order, and passes the committed schema of the description;
-/// - its next actions describe `serve`, `migrate` and `describe`, in the order of the tree.
+/// - its next actions describe `runs start`, `runs read`, `serve`, `migrate` and `describe`, in the order of the tree.
 #[test]
 fn describe_prints_its_line_with_the_programs_description() {
     let (line, exit) = line(&["describe"]);
@@ -77,6 +77,8 @@ fn describe_prints_its_line_with_the_programs_description() {
     assert_eq!(
         commands(&line),
         [
+            "kinegraph describe runs start",
+            "kinegraph describe runs read",
             "kinegraph describe serve",
             "kinegraph describe migrate",
             "kinegraph describe describe"
@@ -217,8 +219,8 @@ fn a_name_of_another_kind_is_answered_with_its_senses() {
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph`, its `args` `{}`, and it exits 0;
-/// - its result holds two groups: `serve` and `migrate`, of whoever runs a server, then `describe`, each with the description that `describe <path>` gives it;
-/// - its next actions describe `serve`, the first item, then the program;
+/// - its result holds three groups: `runs`, of whoever asks a server, with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
+/// - its next actions list `runs`, the first item, then describe the program;
 /// - the two lines are the same.
 #[test]
 fn the_bare_program_lists_its_first_words_in_their_groups() {
@@ -236,13 +238,14 @@ fn the_bare_program_lists_its_first_words_in_their_groups() {
     assert_eq!(
         listed["result"],
         json!({"groups": [
+            {"first_words": [{"word": "runs", "description": "Start the runs of a space, and read their records."}]},
             {"first_words": [word("serve"), word("migrate")]},
             {"first_words": [word("describe")]},
         ]})
     );
     assert_eq!(
         commands(&listed),
-        ["kinegraph describe serve", "kinegraph describe"]
+        ["kinegraph runs", "kinegraph describe"]
     );
     assert_eq!(line(&["--verbose"]), (listed, exit));
 }
