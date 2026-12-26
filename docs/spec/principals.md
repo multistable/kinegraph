@@ -127,10 +127,12 @@ The [settings](settings.md) page says how an identity provider and a listed cred
 
 ## 7. Laws
 
+Where a law has a holder in this build, its cell names it after "so far", and the change that builds another names it in this table.
+
 | | Law | Held by |
 |---|---|---|
-| A1 | **A space is closed.** No request reads or changes anything of a space in which its principal has no role, and its reply is the one that it would get were the thing not there | a suite over every route, with a credential for another space |
-| A2 | **No permission, no change.** A request whose principal's role does not hold the permission that it needs changes nothing, and reads nothing but its refusal | a suite over every route and every role, read from §3's table |
+| A1 | **A space is closed.** No request reads or changes anything of a space in which its principal has no role, and its reply is the one that it would get were the thing not there | a suite over every route, with a credential for another space; so far `a_credential_for_another_space_finds_nothing_there`, over one call for each permission, each made for the test, asked with the credential of each role for another space and with each of three bodies; and, through the program, `each_call_in_a_space_is_judged_before_it_is_answered`, over each call that the program serves in a space, asked by an operator of another space |
+| A2 | **No permission, no change.** A request whose principal's role does not hold the permission that it needs changes nothing, and reads nothing but its refusal | a suite over every route and every role, read from §3's table; so far `every_role_is_judged_by_the_table_over_every_call`, over one call for each permission, each made for the test, asked with the credential of each role for its space and for every space, which holds that a role without the permission is answered `forbidden` and that the body was not read; and, through the program, `each_call_in_a_space_is_judged_before_it_is_answered`, with a viewer and a worker of the space |
 | A3 | **An act names its principal.** Every act that is kept names exactly one principal: the one that the request's credential names | a suite over every route that changes something |
 
 The three are access's to keep.
