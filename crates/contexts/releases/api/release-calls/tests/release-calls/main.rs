@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What releases' call `deploy` replies (API §1, §3, §4, §7.2), each test on tokio's runtime of one thread: over releases' tables in SQLite in memory, a deployment made, made again over what is live, and refused by each of the two stages; a body held to the call's definition in its published schema before its type reads it; its refusals, of what keeps the deployments where it serves nothing, a port of the tests' own, and where it cannot read back what it holds, a row planted by SQL. A request that a client sends is judged by access's judge in production mode, over the listed credentials of an admin and of an operator, and answered as a server answers what the judge admits: its body read within the call's own bound and within ten seconds, the one member of the listener's bounds that these tests state over those of `requests`' file of replies, which they include by its path to read each reply and to send each request on a runtime of one thread with a listed credential.
+//! What releases' call `deploy` replies (API §1, §3, §4, §7.2), each test on tokio's runtime of one thread: over releases' tables in SQLite in memory, a deployment made, made again over what is live, and refused by each of the two stages; a body held to the call's definition in its published schema before its type reads it; its refusals, of what keeps the deployments where it serves nothing, the port's adapter in memory with the fault `Unavailable`, included by its path, and where it cannot read back what it holds, a row planted by SQL. A request that a client sends is judged by access's judge in production mode, over the listed credentials of an admin and of an operator, and answered as a server answers what the judge admits: its body read within the call's own bound and within ten seconds, the one member of the listener's bounds that these tests state over those of `requests`' file of replies, which they include by its path to read each reply and to send each request on a runtime of one thread with a listed credential.
+
+extern crate access as kinegraph_access;
+extern crate deployments as kinegraph_deployments;
+extern crate graphs as kinegraph_graphs;
+extern crate kept_deployments as kinegraph_kept_deployments;
+extern crate releases as kinegraph_releases;
 
 #[cfg(test)]
 mod bodies;
 #[cfg(test)]
 mod deploys;
+#[cfg(test)]
+#[path = "../../../../ports/kept-deployments/tests/kept-deployments/keeping.rs"]
+#[expect(
+    dead_code,
+    reason = "these tests keep nothing through the adapter's `deploy`, and plant no fault of its but `Unavailable`"
+)]
+mod keeping;
 #[cfg(test)]
 #[path = "../../../../../access/api/requests/tests/requests/replied.rs"]
 mod replied;
