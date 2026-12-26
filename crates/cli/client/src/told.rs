@@ -16,7 +16,7 @@ use exchange::{
 };
 use output::{
     CredentialSource, CredentialUnusable, CredentialWhy, InvalidArgument, InvalidVariable, Named,
-    ProgramRefusal, ServerAsked, Source as Given, SpaceAsked,
+    ProgramRefusal, ServerAsked, Source as ServerSource, SpaceAsked,
 };
 use serde_json::{Map, Value};
 
@@ -221,8 +221,8 @@ impl Client {
         variables: &HashMap<OsString, OsString>,
     ) -> Result<Self, Box<Untold>> {
         let (address, source) = match (options.server, judged.server) {
-            (Some(address), _) => (address, Given::Option),
-            (None, Some(address)) => (address, Given::Variable),
+            (Some(address), _) => (address, ServerSource::Option),
+            (None, Some(address)) => (address, ServerSource::Variable),
             (None, None) => {
                 let address = server_option(DEVELOPMENT).map_err(|refusal| {
                     Box::new(Untold {
@@ -230,7 +230,7 @@ impl Client {
                         refusal,
                     })
                 })?;
-                (address, Given::Default)
+                (address, ServerSource::Default)
             }
         };
         let mut place = Place {
