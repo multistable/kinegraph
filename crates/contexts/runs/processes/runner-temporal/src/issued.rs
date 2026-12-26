@@ -133,6 +133,12 @@ impl Queues {
         }
     }
 
+    /// Returns the server's queue, on which a run's program, the server's own activities and the jobs of kinegraph's own kinds go.
+    #[must_use]
+    pub fn server(&self) -> &str {
+        &self.server
+    }
+
     /// Returns the queue of a job of the kind `kind` in `space`: the server's queue for one of kinegraph's own kinds, which has no namespace; the name that the settings give the kind's namespace, with each `{space}` in it written as the space's name; and the namespace's own name where the settings name none.
     #[must_use]
     pub fn of(&self, kind: &KindName, space: &Space) -> String {
