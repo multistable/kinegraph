@@ -5,7 +5,7 @@ use std::future::Future;
 use std::time::{Duration, UNIX_EPOCH};
 
 use kinegraph_runner::{Clock, case};
-use kinegraph_runner_temporal::RECORD_WRITE;
+use kinegraph_runner_temporal::{RECORD_WRITE, START_READ};
 use kinegraph_runs::{Instant, RunId, duration_of};
 use runs_clock::SystemClock;
 use serde_json::json;
@@ -238,5 +238,30 @@ fn a_step_s_commands_are_issued_in_their_order_and_then_the_record_s_write() {
             "the timer of 60 seconds first: {lengths:?}"
         );
         assert!(tasks.windows(2).all(|pair| pair[0] == pair[1]), "{tasks:?}");
+    });
+}
+
+/// The reading of a start is asked first and once, under the id `start-read` (Temporal runner §8, law E1).
+///
+/// Scenario: the case `thin_small` is carried to its end with time skipped, and its program's history is read.
+///
+/// Expected behavior:
+/// - the first thing that the program asked for is an activity of the type `kinegraph.start_read`, under the id `start-read`;
+/// - the history holds no other activity of that type.
+///
+/// It breaks where the reading is asked under another id, and where a write of the record is asked before it.
+#[test]
+fn the_reading_of_a_start_is_asked_first_and_once_under_its_id() {
+    carried(LIMIT, |rig| async move {
+        let history = history_of(&rig, "thin_small").await;
+        let asked: Vec<Asked> = (history.iter().filter_map(asked_of))
+            .map(|(asked, _)| asked)
+            .collect();
+        let reading = Asked::Activity(START_READ.to_owned(), "start-read".to_owned());
+        assert_eq!(asked.first(), Some(&reading), "{asked:?}");
+        let readings = (asked.iter()).filter(
+            |asked| matches!(asked, Asked::Activity(type_name, _) if type_name == START_READ),
+        );
+        assert_eq!(readings.count(), 1, "{asked:?}");
     });
 }
