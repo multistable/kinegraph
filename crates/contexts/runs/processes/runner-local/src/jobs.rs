@@ -199,8 +199,8 @@ fn trace() -> Option<String> {
     Some(format!("00-{}-{}-00", hex(&trace), hex(&parent)))
 }
 
-/// Returns `bytes` in lower-case hexadecimal, two digits for each.
-pub(crate) fn hex(bytes: &[u8]) -> String {
+/// Returns the random bytes of a trace, `bytes`, in lower-case hexadecimal, two digits for each, as [`trace`] writes them; never a key or a tag, which [`runs::hashed`] writes.
+fn hex(bytes: &[u8]) -> String {
     (bytes.iter())
         .flat_map(|byte| [byte >> 4, byte & 0x0f])
         .filter_map(|digit| char::from_digit(u32::from(digit), 16))
