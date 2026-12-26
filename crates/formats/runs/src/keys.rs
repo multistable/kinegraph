@@ -7,9 +7,11 @@
 //!
 //! A run's id, a tag and a job's key are in what a worker is handed, so the schema of the worker's calls states each, with its doc as its description: each is a string, and no part of it is read. A timer's key is in a record's `open`, and a start's key in the run's own fields, and the record's schema states each so too.
 
+use graphs::Digest;
 use schemars::JsonSchema;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
+use sha2::{Digest as _, Sha256};
 
 /// A run's id: the text that names one run of a workflow, which is also the id of the occurrence that started the run (machine §2). A worker writes it in its logs as it is written, and reads no part out of it.
 #[derive(
@@ -84,4 +86,18 @@ impl<'de> Deserialize<'de> for StartKey {
         Self::new(String::deserialize(deserializer)?)
             .ok_or_else(|| D::Error::custom("an empty start's key"))
     }
+}
+
+/// Returns `text`, a key of the machine's or a tag, as it is written where it is not to be read: its SHA-256, in lower-case hexadecimal, 64 digits. A key or a tag may hold an id that came from outside the run, so a line of a log does not write either as it is (security §4), and the Temporal runner gives a key to Temporal as an id so (Temporal runner §4).
+///
+/// # Examples
+///
+/// ```
+/// let hashed = kinegraph_runs::hashed("abc");
+/// assert_eq!(hashed, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+/// ```
+#[must_use]
+pub fn hashed(text: &str) -> String {
+    let digest = Digest::from_sha256(Sha256::digest(text.as_bytes()).into());
+    digest.digits().to_owned()
 }

@@ -66,6 +66,21 @@ impl Digest {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Returns the digest's 64 lower-case hexadecimal digits, without the hash's name.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::Digest;
+    ///
+    /// let digest = Digest::from_sha256([0xab; 32]);
+    /// assert_eq!(digest.digits(), "ab".repeat(32));
+    /// ```
+    #[must_use]
+    pub fn digits(&self) -> &str {
+        self.0.strip_prefix(Self::HASH).unwrap_or(&self.0)
+    }
 }
 
 impl FromStr for Digest {

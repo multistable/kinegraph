@@ -17,7 +17,8 @@ workspace = true
 # closed set refuse a member that another case states and it does not. nesting counts how deep
 # `read`'s reply nests once it is written from a record's kept parts, and reads each part's text
 # within its bound; serde_json holds each part's text as one value and writes it out as it was
-# kept (`raw_value`).
+# kept (`raw_value`). sha2 gives the SHA-256 by which a key or a tag is written where it is not
+# to be read, in the digits of graphs' digest.
 [dependencies]
 access.workspace = true
 found.workspace = true
@@ -29,6 +30,7 @@ pointer.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 serde_json = { workspace = true, features = ["raw_value"] }
+sha2.workspace = true
 # jiff reads an instant's date and time, so that a day that does not exist is refused.
 jiff.workspace = true
 
