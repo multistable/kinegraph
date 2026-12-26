@@ -63,7 +63,7 @@ members = [
 # Every crate inherits these. The version is the one version of the project:
 # the program, its wheel and its image.
 [workspace.package]
-version = "0.1.0-alpha.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
