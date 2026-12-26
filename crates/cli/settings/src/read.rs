@@ -196,7 +196,7 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
     let address = reading.given(&ADDRESS);
     let kind = reading.given_or(&STORE_KIND, (!production).then_some(Kind::Sqlite));
     let data = reading.given_or(&STORE_DATA, (!production).then(|| PathBuf::from(DATA)));
-    let told = reading.runner(mode.as_ref().map_or(Mode::Development, |mode| mode.value));
+    let told = reading.runner(mode.as_ref().ok().map(|mode| mode.value));
     let credentials = reading.credentials();
     let Reading { mut refusals, .. } = reading;
     let ruled = Ruled {

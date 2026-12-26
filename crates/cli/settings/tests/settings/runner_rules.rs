@@ -199,6 +199,29 @@ fn each_of_a_ca_and_an_api_key_file_is_judged_where_the_other_is_refused() {
     );
 }
 
+/// A `mode` that is refused says nothing of `tls`, whose default rests on it: no rule of TLS is judged over it.
+///
+/// Scenario: `--mode prod`, which is no mode, with the Temporal runner and its address, `tls` unsaid, and `api_key_file` by its variable naming a file that is there.
+///
+/// Expected behavior:
+/// - one refusal, `mode` from the option: `api_key_file` is not refused as given where TLS is off.
+#[test]
+fn a_refused_mode_says_nothing_of_tls() {
+    let key = folder().join(written(b"key"));
+
+    let read = settings(
+        None,
+        &[("--mode", "prod")],
+        &[
+            TEMPORAL[0],
+            TEMPORAL[1],
+            ("KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE", key.to_str().unwrap()),
+        ],
+    );
+
+    assert_eq!(named(read), [("mode".to_owned(), Layer::Option)]);
+}
+
 /// Each key of `runner.temporal.queues` is a namespace of kinds, and each queue's name a text that holds no `{` or `}` but in `{space}`; each fault is refused, in the file's order, naming the key and never the queue's name.
 ///
 /// Scenario: the Temporal runner, with a file whose queues are `shop`, `both` and `a_2`, which are taken, beside the keys `Shop`, `1shop`, `"shop.refunds"` and `""`, each with a taken name; and the names `{spaces}`, `a{b`, `a}`, `{space`, `{{space}}`, `""` and `1`, under keys that are taken.

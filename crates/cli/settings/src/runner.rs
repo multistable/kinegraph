@@ -142,13 +142,13 @@ fn opened<T>(read: &Result<Option<Read<T>>, Refused>) -> Option<Layer> {
 }
 
 impl Reading<'_, '_> {
-    /// Returns the settings of `runner`, each from the last layer that gives it, or from its default: `tls`'s is `true` in production, from the mode, and `false` in development, where `mode` is refused too. Each value that a layer gives and that its setting does not take is refused among the start's.
-    pub(crate) fn runner(&mut self, mode: Mode) -> Told {
+    /// Returns the settings of `runner`, each from the last layer that gives it, or from its default: `tls`'s is `true` in production, from the mode, and `false` in development. `mode` is none where it was refused, and then `tls` has no default: where no layer gives it, it counts as refused, so that no rule of TLS is judged over a mode that was not read. Each value that a layer gives and that its setting does not take is refused among the start's.
+    pub(crate) fn runner(&mut self, mode: Option<Mode>) -> Told {
         let text = |value: &str| Read {
             value: value.to_owned(),
             layer: Layer::Default,
         };
-        let tls = match mode {
+        let tls = mode.map(|mode| match mode {
             Mode::Production => Read {
                 value: true,
                 layer: Layer::Mode,
@@ -157,7 +157,7 @@ impl Reading<'_, '_> {
                 value: false,
                 layer: Layer::Default,
             },
-        };
+        });
         let kind = Read {
             value: ServerRunner::Local,
             layer: Layer::Default,
@@ -166,7 +166,7 @@ impl Reading<'_, '_> {
             kind: self.given(&RUNNER_KIND).map(or(kind)),
             address: self.given(&RUNNER_ADDRESS),
             namespace: self.given(&RUNNER_NAMESPACE).map(or(text(NAMESPACE))),
-            tls: self.given(&RUNNER_TLS).map(or(tls)),
+            tls: (self.given(&RUNNER_TLS)).and_then(|given| given.or(tls).ok_or(Refused)),
             ca: self.given(&RUNNER_CA),
             api_key_file: self.given(&RUNNER_API_KEY_FILE),
             queue: self.given(&RUNNER_QUEUE).map(or(text(QUEUE))),
