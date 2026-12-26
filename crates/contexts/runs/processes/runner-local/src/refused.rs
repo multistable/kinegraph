@@ -6,7 +6,7 @@ use graphs::Digest;
 use kept_live_runs::NotStepped;
 use kept_runs::NotRead;
 use runner::Clock;
-use starting::rule_names;
+use starting::not_given;
 
 use crate::task::{RunOf, Task};
 
@@ -32,16 +32,12 @@ pub(crate) enum Case {
     NotARecord,
     /// The run's record does not hold, as waiting to be handed out, an attempt that the store keeps as ready.
     NotItsAttempts,
-    /// No revision of the run's workflow is kept under its revision's digest.
-    Unkept,
-    /// What keeps the deployments cannot read back what it holds of the run's revision, or the texts kept under its digest are not the revision that they were kept as.
-    NotItsRevision,
-    /// This build's check refuses the run's revision, by the rules named.
-    Refused {
+    /// The graph of the run's revision is not given, for a cause that no later try mends: no revision of the run's workflow is kept under its digest; what keeps the deployments cannot read back what it holds of it, or the texts kept under its digest are not the revision that they were kept as; or this build's check refuses it.
+    NotGiven {
         /// The revision's digest.
         revision: Digest,
-        /// The names of the findings' rules, as [`rule_names`] writes them.
-        rules: String,
+        /// Why its graph is not given.
+        not_checked: NotChecked,
     },
     /// The machine refuses an occurrence of the run.
     Unapplied,
@@ -58,14 +54,10 @@ impl Case {
             Self::NotItsAttempts => {
                 "its record does not agree with the attempts that the store keeps of it".to_owned()
             }
-            Self::Unkept => "no revision is kept under its revision's digest".to_owned(),
-            Self::NotItsRevision => {
-                "its revision cannot be read back, or its texts are not the revision that they were kept as".to_owned()
-            }
-            Self::Refused { revision, rules } => format!(
-                "this build's check refuses its revision {}, by the rules {rules}",
-                revision.as_str()
-            ),
+            Self::NotGiven {
+                revision,
+                not_checked,
+            } => not_given(revision, not_checked),
             Self::Unapplied => "the machine refuses its occurrence".to_owned(),
             Self::Unmade => "its step's write cannot be made from its two records".to_owned(),
         }
@@ -124,11 +116,11 @@ pub(crate) const fn unread(not_read: NotRead) -> Befell {
 pub(crate) fn unchecked(revision: &Digest, not_checked: NotChecked) -> Befell {
     match not_checked {
         NotChecked::Unavailable => Befell::Unavailable,
-        NotChecked::NotFound => Befell::Aside(Case::Unkept),
-        NotChecked::Unreadable => Befell::Aside(Case::NotItsRevision),
-        NotChecked::Refused(findings) => Befell::Aside(Case::Refused {
-            revision: revision.clone(),
-            rules: rule_names(&findings),
-        }),
+        NotChecked::NotFound | NotChecked::Unreadable | NotChecked::Refused(_) => {
+            Befell::Aside(Case::NotGiven {
+                revision: revision.clone(),
+                not_checked,
+            })
+        }
     }
 }

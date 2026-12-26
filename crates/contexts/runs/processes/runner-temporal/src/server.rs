@@ -15,7 +15,7 @@ use kept_starts::{KeptStarts, Written};
 use runs::RunId;
 use runs::record::{PartKind, PartText, Record, RecordWrite as Write};
 use serde_json::{Map, Value, json};
-use starting::{CheckedGraphs, rule_names};
+use starting::{CheckedGraphs, not_given};
 use temporalio_common::ActivityDefinition;
 use temporalio_common::data_converters::RawValue;
 use temporalio_common::error::ApplicationFailure;
@@ -285,22 +285,6 @@ pub(crate) fn written(space: &Space, run: &RunId, write: &Write) -> Value {
         object.insert("parts".to_owned(), Value::Array(parts));
     }
     value
-}
-
-/// Returns what the server says of why a revision's graph is not given, `not_checked`, of `revision`, naming nothing that the run holds (security §4), as the local runner says it.
-fn not_given(revision: &Digest, not_checked: &NotChecked) -> String {
-    match not_checked {
-        NotChecked::Unavailable => "what keeps the deployments did not serve the call".to_owned(),
-        NotChecked::NotFound => "no revision is kept under its revision's digest".to_owned(),
-        NotChecked::Unreadable => {
-            "its revision cannot be read back, or its texts are not the revision that they were kept as".to_owned()
-        }
-        NotChecked::Refused(findings) => format!(
-            "this build's check refuses its revision {}, by the rules {}",
-            revision.as_str(),
-            rule_names(findings)
-        ),
-    }
 }
 
 /// Returns the failure of a try whose read of `what`, of the run `run` of `space`, the store answered with `not_read`: what a later try may mend where it did not serve the read, and what none mends where it cannot read back what it holds.

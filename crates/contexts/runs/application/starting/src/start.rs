@@ -179,3 +179,34 @@ pub fn rule_names(findings: &[Finding]) -> String {
         .collect();
     rules.join(", ")
 }
+
+/// Returns what a runner's line says of why the graph of a run's revision, `revision`, is not given, `not_checked`: of the revision's digest and the rules' names as [`rule_names`] writes them, and nothing that the run holds (security §4). Both runners say it in these words.
+///
+/// # Examples
+///
+/// ```
+/// use deploying::NotChecked;
+/// use graphs::Digest;
+/// use kinegraph_starting::not_given;
+///
+/// let revision = Digest::from_sha256([0; 32]);
+/// assert_eq!(
+///     not_given(&revision, &NotChecked::NotFound),
+///     "no revision is kept under its revision's digest"
+/// );
+/// ```
+#[must_use]
+pub fn not_given(revision: &Digest, not_checked: &NotChecked) -> String {
+    match not_checked {
+        NotChecked::Unavailable => "what keeps the deployments did not serve the call".to_owned(),
+        NotChecked::NotFound => "no revision is kept under its revision's digest".to_owned(),
+        NotChecked::Unreadable => {
+            "its revision cannot be read back, or its texts are not the revision that they were kept as".to_owned()
+        }
+        NotChecked::Refused(findings) => format!(
+            "this build's check refuses its revision {}, by the rules {}",
+            revision.as_str(),
+            rule_names(findings)
+        ),
+    }
+}
