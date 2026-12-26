@@ -136,7 +136,7 @@ impl Desk {
         }
     }
 
-    /// Settles the attempt that `input`, an activity's argument, the job as a worker is handed it, is of: the node's settlement at the attempt's place, as [`Case::settlement`] reads it, given as the worker's result or its failure.
+    /// Settles the attempt that `input`, an activity's argument, the job as a worker is handed it, is of: the node's settlement at the attempt's place, as [`Case::settlement`] reads it, given as the worker's result or its failure, a failure's `details` dropped, as no case of the suite settles one with any.
     fn settle(&self, input: &RawValue) -> Result<RawValue, ActivityError> {
         let settled = self.settled(input);
         match settled {
