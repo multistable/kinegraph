@@ -25,24 +25,21 @@ Laws:
 
 import asyncio
 import os
-from typing import TypeVar
 
 from pydantic import JsonValue
 
 from kinegraph import server
 from kinegraph.describe import Context
-from kinegraph.model import Model
+from kinegraph.model import bounds
 from kinegraph.problem import Class
 from kinegraph.refusals import raised
 from kinegraph.runs.read import Read, Record
 from kinegraph.runs.start import Start, Started
-from kinegraph.server import Answered, Server, waited, written
-
-ReplyT = TypeVar("ReplyT", bound=Model)
+from kinegraph.server import Answered, ReplyT, Server, waited, written
 
 # How long each read of a `wait` asks the server to hold it, in seconds: the most that `Read` takes
-# (API §6), which the schema of `read` states.
-_HOLD_SECONDS = 60
+# (API §6).
+_HOLD_SECONDS = bounds(Read, "wait_seconds")[1]
 
 
 class Runs:
