@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use futures_util::future::join;
 use kinegraph_graphs::Digest;
-use kinegraph_runner::{Case, Observed, Ran, cases, observed};
+use kinegraph_runner::{Case, Observed, Ran, observed};
 use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, TemporalRunner};
 use kinegraph_runs::record::Record;
 use kinegraph_runs::{RunId, Start, StartReply};
@@ -156,11 +156,6 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
         };
         tokio::time::timeout(limit, tested).await.unwrap();
     });
-}
-
-/// Returns the case of the runners' suite named `name`.
-pub(crate) fn case(name: &str) -> Case {
-    cases().into_iter().find(|case| case.name == name).unwrap()
 }
 
 impl Rig {

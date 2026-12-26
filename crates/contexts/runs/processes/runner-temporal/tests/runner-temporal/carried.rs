@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use kinegraph_runs::record::Status;
 
-use kinegraph_runner::Runner;
+use kinegraph_runner::{Runner, case};
 use log::Level;
 use serde_json::json;
 
@@ -13,7 +13,7 @@ use crate::kept_texts::kept;
 use crate::said::{listen, said_with};
 use crate::shop;
 use crate::stored::Stored;
-use crate::temporal::{carried, carried_over, case, expected, graphs};
+use crate::temporal::{carried, carried_over, expected, graphs};
 
 /// The longest that a test of the program runs, its server's start counted.
 const LIMIT: Duration = Duration::from_secs(60);
@@ -34,7 +34,7 @@ const THIRTY_DAYS: Duration = Duration::from_hours(30 * 24);
 #[test]
 fn a_run_that_waits_thirty_days_ends_once_its_timer_fires_with_time_skipped() {
     carried(LIMIT, |rig| async move {
-        let case = case("thin_small");
+        let case = case("thin_small").unwrap();
         rig.deploy(&case);
         let graphs = graphs();
         rig.serving(
@@ -68,7 +68,7 @@ fn a_run_that_waits_thirty_days_ends_once_its_timer_fires_with_time_skipped() {
 #[test]
 fn two_waits_end_in_the_order_of_their_instants() {
     carried(LIMIT, |rig| async move {
-        let case = case("two_waits");
+        let case = case("two_waits").unwrap();
         rig.deploy(&case);
         let graphs = graphs();
         rig.serving(
@@ -96,7 +96,7 @@ fn two_waits_end_in_the_order_of_their_instants() {
 #[test]
 fn a_run_is_carried_on_by_a_worker_whose_map_holds_no_graph() {
     carried(LIMIT, |rig| async move {
-        let case = case("thin_small");
+        let case = case("thin_small").unwrap();
         rig.deploy(&case);
         let first = graphs();
         let run = rig
@@ -135,7 +135,7 @@ fn a_run_is_carried_on_by_a_worker_whose_map_holds_no_graph() {
 #[test]
 fn a_write_that_the_store_does_not_serve_is_made_again() {
     carried_over(Stored::losing(1), LIMIT, |rig| async move {
-        let case = case("thin_small");
+        let case = case("thin_small").unwrap();
         rig.deploy(&case);
         let graphs = graphs();
         rig.serving(
@@ -174,7 +174,7 @@ fn a_write_that_the_store_does_not_serve_is_made_again() {
 #[test]
 fn a_start_carried_out_twice_counts_once() {
     carried(LIMIT, |rig| async move {
-        let case = case("thin_small");
+        let case = case("thin_small").unwrap();
         rig.deploy(&case);
         let graphs = graphs();
         rig.serving(
@@ -263,7 +263,7 @@ fn two_timers_that_end_in_one_task_are_taken_in_the_order_handed() {
 fn a_graph_that_is_not_given_is_said_once() {
     listen();
     carried(LIMIT, |rig| async move {
-        let case = case("thin_small");
+        let case = case("thin_small").unwrap();
         rig.deploy(&case);
         let run = rig.start(&case, &graphs()).await;
         rig.deployments.fail(2);
