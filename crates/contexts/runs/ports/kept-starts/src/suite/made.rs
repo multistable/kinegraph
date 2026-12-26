@@ -7,7 +7,7 @@ use kept_runs::{KeptStart, numbered, suite_start};
 use runs::record::{PartKind, PartText, RecordWrite};
 use runs::{Instant, RunId};
 
-use crate::{Waiting, Written};
+use crate::{Pending, Written};
 
 /// The starts that the suite keeps: at noon, half a second after it, so that the order of their instants is not that of their texts, at one o'clock and at two o'clock of one day.
 pub(super) struct Starts {
@@ -77,9 +77,9 @@ pub(super) fn written_of(start: &KeptStart) -> Written {
     }
 }
 
-/// Returns what the port is to list of `start` while it waits: its space, its run and its instant.
-pub(super) fn waiting_of(start: &KeptStart) -> Waiting {
-    Waiting {
+/// Returns what the port is to list of `start` while its run is pending: its space, its run and its instant.
+pub(super) fn pending_of(start: &KeptStart) -> Pending {
+    Pending {
         space: start.started.space.clone(),
         run: start.started.run.clone(),
         at: start.at,

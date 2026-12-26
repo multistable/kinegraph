@@ -147,7 +147,7 @@ impl Queues {
             return self.server.clone();
         };
         match self.of_namespace.get(namespace) {
-            Some(name) => name.replace("{space}", space.as_str()),
+            Some(name) => name.replace(runs::SPACE_IN_A_QUEUE, space.as_str()),
             None => namespace.to_owned(),
         }
     }

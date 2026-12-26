@@ -35,7 +35,7 @@ from desk import (
 from jobs import by_call
 from pydantic import JsonValue
 
-from kinegraph.runs.calls import BeatReply, BeatVerdict
+from kinegraph.formats.runs.calls import BeatReply, BeatVerdict
 from kinegraph.server import Answered, Server
 
 

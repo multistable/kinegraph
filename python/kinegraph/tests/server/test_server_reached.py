@@ -20,9 +20,9 @@ import pytest
 from desk import GO_ON, Desk, beat, serving
 
 from kinegraph import server
-from kinegraph.describe import Context
-from kinegraph.problem import Class
-from kinegraph.runs.calls import BeatReply, BeatVerdict, SettleReplyAccepted, SettleResult
+from kinegraph.formats.describe import Context
+from kinegraph.formats.problem import Class
+from kinegraph.formats.runs.calls import BeatReply, BeatVerdict, SettleReplyAccepted, SettleResult
 from kinegraph.server import Answered, Met, Server, written
 
 

@@ -36,8 +36,8 @@ import pytest
 from pydantic import JsonValue
 from schemas import definition, schema, validate
 
-from kinegraph.describe import Context
-from kinegraph.runs.calls import Beat, BeatReply
+from kinegraph.formats.describe import Context
+from kinegraph.formats.runs.calls import Beat, BeatReply
 from kinegraph.server import Answered, Met, Server, written
 
 Reply = Callable[[BaseHTTPRequestHandler], None]

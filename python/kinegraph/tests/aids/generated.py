@@ -11,7 +11,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from kinegraph import model
+from kinegraph.formats import model
 
 # The folder of the generator's settings, and the base of the models that it writes.
 PYTHON = Path(__file__).parents[3]

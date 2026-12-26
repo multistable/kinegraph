@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """What the clauses of a client of the runs read: the run that they read, and the client that asks.
 
-The clauses stand in more than one file, as `tests/runs/test_client.py` and those beside it, and
+The clauses stand in more than one file, as `tests/client/test_runs.py` and those beside it, and
 each reads the run, a record of it and the client made here.
 """
 
@@ -13,7 +13,7 @@ import pytest
 from desk import Desk
 from pydantic import JsonValue
 
-from kinegraph.runs import Refusal, Runs
+from kinegraph.client import Refusal, Runs
 from kinegraph.server import Server
 
 T = TypeVar("T")

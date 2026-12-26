@@ -30,8 +30,8 @@ from desk import (
 from pydantic import JsonValue
 
 from kinegraph import server
-from kinegraph.problem import Class
-from kinegraph.runs.calls import BeatReply, BeatVerdict
+from kinegraph.formats.problem import Class
+from kinegraph.formats.runs.calls import BeatReply, BeatVerdict
 from kinegraph.server import Answered, Met, Server
 
 # A wait written as the instant at which to ask again, which the library does not read.
