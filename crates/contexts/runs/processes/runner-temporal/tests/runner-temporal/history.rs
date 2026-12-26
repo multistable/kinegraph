@@ -231,7 +231,7 @@ fn a_step_s_commands_are_issued_in_their_order_and_then_the_record_s_write() {
         assert_eq!(written, RECORD_WRITE);
         let lengths = [&asked[0], &asked[1]].map(|asked| match asked {
             Asked::Timer(length) => *length,
-            Asked::Activity(..) => panic!("an activity before the record's write: {asked:?}"),
+            Asked::Activity(_, _) => panic!("an activity before the record's write: {asked:?}"),
         });
         assert!(
             lengths[0] > lengths[1],

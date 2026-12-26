@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::net::TcpListener;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -48,6 +48,9 @@ const READY: Duration = Duration::from_secs(30);
 
 /// How long a test waits between two tries at a server that does not answer yet.
 const TRIED_AGAIN: Duration = Duration::from_millis(100);
+
+/// How many development servers a test starts, one after another, before it fails for none that answered.
+const STARTS: usize = 3;
 
 /// The namespace that the development server makes: the one where the tests' programs run.
 const NAMESPACE: &str = "default";
@@ -107,27 +110,38 @@ impl DevServer {
         }
     }
 
-    /// Returns a client of the server's namespace `default`, once the server answers one, which it does within [`READY`]; fails at once where the server's process has ended, as where another took its port between its choice and its start.
-    pub(crate) async fn client(&self) -> Client {
+    /// Starts servers as [`DevServer::start`] does, one after another, until one answers, at most [`STARTS`], and returns it with a client of its namespace `default`; fails where each ended before it answered, saying how each ended. A server's port is free as it is chosen, and another process, such as another test's server, may take it before the server starts.
+    pub(crate) async fn answering() -> (Self, Client) {
+        let mut ended = Vec::new();
+        for _ in 0..STARTS {
+            let server = Self::start();
+            match server.answered().await {
+                Ok(client) => return (server, client),
+                Err(status) => ended.push(status),
+            }
+        }
+        panic!("each development server ended before it answered: {ended:?}");
+    }
+
+    /// Returns a client of the server's namespace `default`, once the server answers one, which it does within [`READY`], or how the server's process ended where it ended first.
+    async fn answered(&self) -> Result<Client, ExitStatus> {
         let target = Url::parse(&format!("http://127.0.0.1:{}", self.port)).unwrap();
         let connecting = async {
             loop {
-                let ended = self.child().try_wait().unwrap();
-                assert!(
-                    ended.is_none(),
-                    "the development server ended before it answered: {ended:?}"
-                );
+                if let Some(ended) = self.child().try_wait().unwrap() {
+                    return Err(ended);
+                }
                 let options = ConnectionOptions::new(target.clone())
                     .identity("kinegraph-runner-temporal-tests".to_owned())
                     .build();
                 if let Ok(connection) = Connection::connect(options).await {
-                    return connection;
+                    return Ok(connection);
                 }
                 tokio::time::sleep(TRIED_AGAIN).await;
             }
         };
-        let connection = tokio::time::timeout(READY, connecting).await.unwrap();
-        Client::new(connection, ClientOptions::new(NAMESPACE).build()).unwrap()
+        let connection = tokio::time::timeout(READY, connecting).await.unwrap()?;
+        Ok(Client::new(connection, ClientOptions::new(NAMESPACE).build()).unwrap())
     }
 }
 
@@ -177,10 +191,10 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
         .build()
         .unwrap();
     runtime.block_on(async {
-        let server = DevServer::start();
         let tested = async {
+            let (_server, client) = DevServer::answering().await;
             let rig = Rig {
-                client: server.client().await,
+                client,
                 store: Arc::new(store),
                 deployments: Arc::new(Deployed::default()),
                 queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),
