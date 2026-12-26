@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The map: `crates/map.toml` says the rows, the contexts and the layers, and what may import what. This holds to it the crates of the workspace, the order of the Python package's modules, and the folders and imports of the TypeScript packages. A fault is a line `[ERROR] <path>: <what>`, the form that `members.toml` calls `cases`.
+//! The map: `crates/map.toml` says the rows, the contexts and the layers, and what may import what. This holds to it the crates of the workspace, the order of `kinegraph.formats` and the names of the folders under it, and the folders and imports of the TypeScript packages. A fault is a line `[ERROR] <path>: <what>`, the form that `members.toml` calls `cases`.
 //!
 //! What it does not see: a TypeScript import by a package's name, which the package's `exports` map holds, and an import that no `from "…"` or `import "…"` line spells.
 
@@ -28,6 +28,9 @@ const PACKAGES: [&str; 2] = ["typescript/kinegraph", "ui/app"];
 
 /// The folder of the Python package's models, which holds a folder for each context.
 const PYTHON: &str = "python/kinegraph/src/kinegraph/formats";
+
+/// The Python package of the models, whose contract of import-linter holds the contexts' order.
+const MODELS: &str = "kinegraph.formats";
 
 /// What the map says.
 #[derive(Deserialize)]
@@ -259,7 +262,7 @@ impl Map {
         )]
     }
 
-    /// Returns the faults of the Python package: a folder of its models that names no context, and an order of import-linter's layers in the contract whose `containers` names `kinegraph.formats` that is not the map's, two strangers on one line.
+    /// Returns the faults of the Python package: a folder of its models that names no context, no contract of import-linter whose `containers`, a text or a list as import-linter reads it, names `kinegraph.formats`, and an order of that contract's layers that is not the map's, two strangers on one line.
     fn python(&self, pyproject: &str, files: &[&str]) -> Vec<String> {
         let mut faults = self.unnamed(files, PYTHON, &[]);
         let pyproject: toml::Table = pyproject.parse().unwrap_or_default();
@@ -267,19 +270,31 @@ impl Map {
             .get("tool")
             .and_then(|tool| tool.get("importlinter"))
             .and_then(|linter| linter.get("contracts"));
-        let layers = contracts.and_then(toml::Value::as_array).and_then(|all| {
-            all.iter().find(|one| {
-                one.get("containers")
-                    .and_then(toml::Value::as_array)
-                    .is_some_and(|containers| {
-                        containers
-                            .iter()
-                            .any(|container| container.as_str() == Some("kinegraph.formats"))
-                    })
-            })
+        let names = |containers: &toml::Value| match containers {
+            toml::Value::Array(all) => all.iter().any(|one| one.as_str() == Some(MODELS)),
+            one => one.as_str() == Some(MODELS),
+        };
+        let contract = contracts.and_then(toml::Value::as_array).and_then(|all| {
+            all.iter()
+                .find(|one| one.get("containers").is_some_and(names))
         });
-        let layers = layers
-            .and_then(|layers| layers.get("layers"))
+        let line = |layers: &[Vec<String>]| {
+            layers
+                .iter()
+                .map(|names| names.join(" | "))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let owed = self.lines();
+        let Some(contract) = contract else {
+            faults.push(format!(
+                "python/pyproject.toml: no contract of `[tool.importlinter]` names `{MODELS}` in its `containers`, and the map's order is {}",
+                line(&owed)
+            ));
+            return faults;
+        };
+        let layers = contract
+            .get("layers")
             .and_then(toml::Value::as_array)
             .cloned()
             .unwrap_or_default();
@@ -296,15 +311,7 @@ impl Map {
             })
             .filter(|names| !names.is_empty())
             .collect();
-        let owed = self.lines();
         if held != owed {
-            let line = |layers: &[Vec<String>]| {
-                layers
-                    .iter()
-                    .map(|names| names.join(" | "))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            };
             faults.push(format!(
                 "python/pyproject.toml: import-linter's layers stand as {}, and the map's as {}",
                 line(&held),
