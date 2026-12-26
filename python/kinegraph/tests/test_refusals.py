@@ -25,19 +25,25 @@ from kinegraph.server import REPLY_UNREAD, SERVER_UNREACHABLE, SERVER_UNVERIFIED
 # The reasons that a server gives, with the class of each.
 REASONS = Path(__file__).parents[3] / "contracts/reasons.json"
 
-# The program's own reasons, which a call meets where no problem came (command line §5), each
-# with its class and its title.
+# The program's own reasons, which a call meets where no problem came (command line §5).
 OWN = {
-    "server_unreachable": (Class.transient, SERVER_UNREACHABLE),
-    "server_unverified": (Class.refused, SERVER_UNVERIFIED),
-    "reply_unread": (Class.generic, REPLY_UNREAD),
+    "server_unreachable": Class.transient,
+    "server_unverified": Class.refused,
+    "reply_unread": Class.generic,
+}
+
+# The title that this library gives each of the program's own reasons.
+OWN_TITLES = {
+    "server_unreachable": SERVER_UNREACHABLE,
+    "server_unverified": SERVER_UNVERIFIED,
+    "reply_unread": REPLY_UNREAD,
 }
 
 
-def said(exception: type[Refusal]) -> str:
-    """Returns what an exception's docstring says after its first line, its white space joined."""
-    _, _, after = (exception.__doc__ or "").partition("\n\n")
-    return " ".join(after.split())
+def docstring(exception: type[Refusal]) -> tuple[str, str]:
+    """Returns an exception's docstring as its first line and the rest, its white space joined."""
+    first, _, after = (exception.__doc__ or "").partition("\n\n")
+    return first, " ".join(after.split())
 
 
 def met(code: Class, reason: str, **details: JsonValue) -> Met:
@@ -58,34 +64,60 @@ def test_each_reason_has_its_exception_under_its_class_and_no_exception_stands_w
     """The exceptions of the reasons are the reasons of `contracts/reasons.json`, both ways.
 
     Scenario: each exception under a class's is read with the reason that its name gives, and so
-    is each class's own; the reasons of `contracts/reasons.json` are read with their classes and
-    their titles, beside the program's own three and the titles that `kinegraph.server` gives them.
+    is each class's own; the reasons of `contracts/reasons.json` are read with their classes,
+    beside the program's own three.
 
     Expected behavior:
     - the six classes' exceptions are the six classes of the problem, each named as its code;
     - each reason that is not a class's name has an exception of its own, under its class's;
     - a reason that has a class's name, such as `not_found`, is of that class;
-    - no exception stands for a reason that neither the file nor the program gives;
-    - the docstring of each reason's exception says, after its first line, its reason's title and
-      nothing else.
+    - no exception stands for a reason that neither the file nor the program gives.
     """
     stated = json.loads(REASONS.read_text("utf-8"))["items"]
-    given = {item["reason"]: (Class(item["code"]), item["title"]) for item in stated} | OWN
+    given = {item["reason"]: Class(item["code"]) for item in stated} | OWN
     classes = {reason_of(exception): exception.code for exception in CLASSES}
     of_reasons = {
-        reason_of(exception): exception
+        reason_of(exception): exception.code
         for of_class in CLASSES
         for exception in of_class.__subclasses__()
     }
 
     assert classes == {code.value: code for code in Class}
-    assert {reason: exception.code for reason, exception in of_reasons.items()} == {
-        reason: code for reason, (code, _) in given.items() if reason not in classes
+    assert of_reasons == {reason: code for reason, code in given.items() if reason not in classes}
+    assert all(given[reason] is code for reason, code in classes.items() if reason in given)
+
+
+def test_each_reason_s_exception_names_its_reason_and_says_its_title() -> None:
+    """A reason's exception's docstring names the reason, then says its title word for word.
+
+    Scenario: the docstring of each exception under a class's is read as its first line and what
+    follows it, its white space joined, beside the reason that the exception's name gives, the
+    titles of `contracts/reasons.json`, and those that `kinegraph.server` gives the program's own
+    three.
+
+    Expected behavior:
+    - the first line of a reason of `contracts/reasons.json` is "The reason `<name>`.", and what
+      follows it is that reason's title in the file and nothing else;
+    - the first line of one of the program's own three is "The program's own reason `<name>`.",
+      and what follows it is the title that `kinegraph.server` gives it and nothing else.
+    """
+    stated = json.loads(REASONS.read_text("utf-8"))["items"]
+    classes = {reason_of(exception) for exception in CLASSES}
+    expected = {
+        item["reason"]: (f"The reason `{item['reason']}`.", item["title"])
+        for item in stated
+        if item["reason"] not in classes
+    } | {
+        reason: (f"The program's own reason `{reason}`.", title)
+        for reason, title in OWN_TITLES.items()
     }
-    assert all(given[reason][0] is code for reason, code in classes.items() if reason in given)
-    assert {reason: said(exception) for reason, exception in of_reasons.items()} == {
-        reason: title for reason, (_, title) in given.items() if reason not in classes
+    said = {
+        reason_of(exception): docstring(exception)
+        for of_class in CLASSES
+        for exception in of_class.__subclasses__()
     }
+
+    assert said == expected
 
 
 def test_the_runs_give_each_exception_of_a_refusal_beside_the_client_and_its_replies() -> None:
