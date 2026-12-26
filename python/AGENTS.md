@@ -26,7 +26,7 @@
 - `python/kinegraph/src/kinegraph/placed.py`: the place that a violation names, read by walking the model's core schema along pydantic's `loc`; what it does not know, or cannot follow, ends the walk above, as its head says.
 - `python/kinegraph/src/kinegraph/serving.py`: the worker's loop, once `Worker.run` has started it, and what the loop needs. No name of it is the package's own but `NotServed`, which `kinegraph.worker` gives.
 - `python/kinegraph/src/kinegraph/server/`: how a worker and a client reach their server, a module for each part as its head lists. It stands below the contexts, so that the worker's loop and the client write each body and each wait the same way.
-- `python/kinegraph/src/kinegraph/runs/client.py`: `Runs`, the client of a space's runs. Each law that its head lists is held by a test of `tests/runs/test_client.py`.
+- `python/kinegraph/src/kinegraph/runs/client.py`: `Runs`, the client of a space's runs. Each law that its head lists is held by a test of `python/kinegraph/tests/runs/test_client.py`.
 - `python/kinegraph/src/kinegraph/runs/secret.py`: how a worker's library finds a secret's value in its file, puts it at its position and withholds it from what an attempt settles (worker §2).
 - `python/kinegraph/src/kinegraph/runs/calls.py`: the worker's calls, whose `Job` is a job as `take` hands it out. The package's own `Job`, `kinegraph.Job` of `handlers.py`, is the job that a handler is handed.
 
