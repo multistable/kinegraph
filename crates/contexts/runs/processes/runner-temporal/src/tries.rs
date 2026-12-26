@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What an activity of the server's says of a try that fails (Temporal runner §8, local §7): what a later try may mend at `warn`, at each try that meets it; and what no later try mends at `error`, once across the activity's tries, at the first try that meets it, whatever the tries before it met.
 //!
-//! A try knows the lines that the tries before it said by a mark, the list of the lines said, a JSON array of texts, which the last try that said a line recorded as its heartbeat's detail, and which Temporal hands each later try of the activity (the library sends a try's last detail with its failure). A try that says a line once records the list with its line added, and each try that holds a mark records it again. A detail that is no array of texts, as another build's may be, or one that never reached Temporal because the worker ended first, is no mark: it is read as no line said, so its line is said again. Nothing of the mark's form holds from one build to the next.
+//! A try knows the lines that the tries before it said by a mark, the list of the lines said, a JSON array of texts, which the last try that said a line recorded as its heartbeat's detail, and which Temporal hands each later try of the activity (the library sends a try's last detail with its failure). A try that says a line once records the list with its line added, and a try that says none records nothing. A detail that is no array of texts, as another build's may be, or one that never reached Temporal because the worker ended first, is no mark: it is read as no line said, so its line is said again. Nothing of the mark's form holds from one build to the next.
 
 use serde_json::Value;
 use temporalio_common::data_converters::RawValue;
@@ -37,10 +37,6 @@ pub(crate) async fn tried(
         Ok(answer) => Ok(answer),
         Err(Failed::Again { line, failure }) => {
             log::warn!("{line}; Temporal tries again");
-            let said = said(context);
-            if !said.is_empty() {
-                mark(context, said).await;
-            }
             Err(failure)
         }
         Err(Failed::Once { line, failure }) => {
