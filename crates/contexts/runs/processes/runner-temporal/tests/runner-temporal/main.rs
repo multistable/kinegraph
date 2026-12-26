@@ -1,12 +1,61 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The Temporal runner's own values, with no Temporal server and no runtime: the ids that it gives Temporal (`ids.rs`), what it issues for each command of a step (`issued.rs`), what it takes of Temporal's outcome of an activity (`outcomes.rs`), and a value as it crosses Temporal (`values.rs`). Each mapping is held by a table, a row for each of its cases.
+//!
+//! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, its client, the ports' adapters in memory, each included by its path, behind `stored.rs`, which can lose a write of the record, and `deployed.rs`, which can fail a reading of revisions; the lines said, which starting's tests keep (`said.rs`); and the server's own worker.
 
+extern crate access as kinegraph_access;
+extern crate deployments as kinegraph_deployments;
+extern crate graphs as kinegraph_graphs;
+extern crate kept_deployments as kinegraph_kept_deployments;
+extern crate kept_runs as kinegraph_kept_runs;
+extern crate kept_starts as kinegraph_kept_starts;
+extern crate releases as kinegraph_releases;
+extern crate runner as kinegraph_runner;
+extern crate runs as kinegraph_runs;
+extern crate starting as kinegraph_starting;
+
+#[cfg(test)]
+mod carried;
+#[cfg(test)]
+mod deployed;
+#[cfg(test)]
+mod history;
 #[cfg(test)]
 mod ids;
 #[cfg(test)]
 mod issued;
 #[cfg(test)]
+#[path = "../../../../../releases/ports/kept-deployments/tests/kept-deployments/keeping.rs"]
+#[expect(
+    dead_code,
+    reason = "these tests keep deployments with none of its faults"
+)]
+mod keeping_deployments;
+#[cfg(test)]
+#[path = "../../../../ports/kept-starts/tests/kept-starts/keeping.rs"]
+#[expect(dead_code, reason = "these tests keep starts with none of its faults")]
+mod keeping_starts;
+#[cfg(test)]
+#[path = "../../../../../releases/domain/deployments/tests/deployments/kept_texts.rs"]
+#[expect(
+    dead_code,
+    reason = "these tests keep the revisions of the runners' cases, whose texts are written already"
+)]
+mod kept_texts;
+#[cfg(test)]
+mod lines;
+#[cfg(test)]
 mod outcomes;
+#[cfg(test)]
+#[path = "../../../../ports/kept-runs/tests/kept-runs/keeping.rs"]
+mod records;
+#[cfg(test)]
+#[path = "../../../../application/starting/tests/starting/said.rs"]
+mod said;
+#[cfg(test)]
+mod stored;
+#[cfg(test)]
+mod temporal;
 #[cfg(test)]
 mod values;
 

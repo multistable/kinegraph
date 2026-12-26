@@ -104,6 +104,7 @@ jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
 kept-deployments = { package = "kinegraph-kept-deployments", path = "crates/contexts/releases/ports/kept-deployments" }
 kept-live-runs = { package = "kinegraph-kept-live-runs", path = "crates/contexts/runs/ports/kept-live-runs" }
 kept-runs = { package = "kinegraph-kept-runs", path = "crates/contexts/runs/ports/kept-runs" }
+kept-starts = { package = "kinegraph-kept-starts", path = "crates/contexts/runs/ports/kept-starts" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 machine = { package = "kinegraph-machine", path = "crates/contexts/runs/domain/machine" }
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }
@@ -183,6 +184,23 @@ getrandom = { version = "0.4.3", default-features = false }
 # The map of checked graphs, and the runs that the local runner holds, each bounded by
 # count, the least recently used dropped.
 lru = { version = "0.19.2", default-features = false }
+# Temporal's library, which the Temporal runner alone names (`deny.toml`): its worker and
+# what a program and an activity are written with (`temporalio-sdk`), the client that starts a
+# run's program and asks Temporal (`temporalio-client`), a program's own context
+# (`temporalio-workflow`), the macros that declare one (`temporalio-macros`), and what they
+# share, the values that cross Temporal among them (`temporalio-common`). Each is pinned
+# exactly, as one release, and no default feature is taken: `envconfig` offers to read Temporal's
+# settings from the process's files and variables, and `prometheus` to serve metrics, each only
+# through calls that nothing of this tree makes. Temporal's
+# client takes its TLS from AWS-LC, whatever its features, so the program links AWS-LC beside
+# ring, and the workspace's one rustls carries both; each place here that builds a TLS
+# configuration names its provider. `vendored-protox` compiles Temporal's protocol with no
+# `protoc` of the machine's.
+temporalio-sdk = { version = "=1.4.0", default-features = false }
+temporalio-client = { version = "=1.4.0", default-features = false }
+temporalio-workflow = { version = "=1.4.0", default-features = false }
+temporalio-macros = { version = "=1.4.0", default-features = false }
+temporalio-common = { version = "=1.4.0", default-features = false, features = ["vendored-protox"] }
 
 # The lints, set once. A crate takes them with `[lints] workspace = true`. Each
 # is denied, so that `cargo clippy` alone refuses what CI refuses, but for the
