@@ -40,13 +40,7 @@ impl Digest {
     /// ```
     #[must_use]
     pub fn from_sha256(hash: [u8; 32]) -> Self {
-        let mut text = String::with_capacity(Self::LENGTH);
-        text.push_str(Self::HASH);
-        for byte in hash {
-            // Writing into a `String` cannot fail.
-            let _ = write!(text, "{byte:02x}");
-        }
-        Self(text)
+        Self(format!("{}{}", Self::HASH, digits_of(hash)))
     }
 
     /// Returns the digest's text: as it was read, or as [`from_sha256`](Self::from_sha256) wrote it.
@@ -66,6 +60,40 @@ impl Digest {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Returns the digest's 64 lower-case hexadecimal digits, without the hash's name.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_graphs::Digest;
+    ///
+    /// let digest = Digest::from_sha256([0xab; 32]);
+    /// assert_eq!(digest.digits(), "ab".repeat(32));
+    /// ```
+    #[must_use]
+    pub fn digits(&self) -> &str {
+        self.0.strip_prefix(Self::HASH).unwrap_or(&self.0)
+    }
+}
+
+/// Returns the 64 digits of the 32 bytes of a SHA-256 hash: two lower-case hexadecimal digits for each byte, in order, as a digest writes them after the hash's name ([`Digest::digits`]). It makes no [`Digest`]: the bytes may be the hash of any text.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_graphs::digits_of;
+///
+/// assert_eq!(digits_of([0x0f; 32]), "0f".repeat(32));
+/// ```
+#[must_use]
+pub fn digits_of(hash: [u8; 32]) -> String {
+    let mut digits = String::with_capacity(Digest::DIGITS);
+    for byte in hash {
+        // Writing into a `String` cannot fail.
+        let _ = write!(digits, "{byte:02x}");
+    }
+    digits
 }
 
 impl FromStr for Digest {

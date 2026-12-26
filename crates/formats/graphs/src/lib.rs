@@ -15,7 +15,7 @@ mod names;
 mod rule;
 mod value;
 
-pub use digest::{Digest, NotADigest};
+pub use digest::{Digest, NotADigest, digits_of};
 pub use document::{Document, Edge, Exhausted, Join, MessageEdge, Node, OnError, Retry};
 pub use errors::{AnotherAttempt, EngineErrorType, FailsAnAttempt};
 pub use finding::{Finding, Location};

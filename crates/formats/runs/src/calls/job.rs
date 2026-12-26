@@ -17,7 +17,7 @@ use serde_json::{Map, Value};
 use access::{ConnectionName, SecretName, Space};
 use graphs::{KindName, KindVersion, Name};
 
-use crate::{Instant, JobKey, RunId, Tag};
+use crate::{Attempt, Instant, JobKey, RunId, Tag};
 
 /// One attempt at a job, as a worker is handed it (worker §2).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -175,6 +175,34 @@ struct Given<'a> {
 }
 
 impl Job {
+    /// Returns the job that a worker is handed for `attempt`, an attempt of the run `run` of `space` handed out under `trace`, which must be settled by `deadline` (worker §2): the attempt as the step that asked for it wrote it, which names no connection. Each runner makes the job that it hands out so, so that a worker is handed the same under either, field for field (worker §5).
+    #[must_use]
+    pub fn handed_out(
+        space: &Space,
+        run: &RunId,
+        attempt: &Attempt,
+        deadline: Instant,
+        trace: String,
+    ) -> Self {
+        Self {
+            key: attempt.job.clone(),
+            attempt: attempt.attempt,
+            space: space.clone(),
+            work: Work::Effect {
+                kind: attempt.kind.clone(),
+                version: attempt.version.clone(),
+                run: run.clone(),
+                node: attempt.node.clone(),
+                tag: attempt.tag.clone(),
+                config: attempt.config.clone(),
+                connection: None,
+                secrets: attempt.secrets.clone(),
+            },
+            deadline,
+            trace,
+        }
+    }
+
     /// Returns the job as it is written.
     fn written(&self) -> Written<'_> {
         match &self.work {
