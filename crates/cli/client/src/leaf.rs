@@ -90,7 +90,7 @@ impl From<Unwritten> for Fault {
     }
 }
 
-/// Returns what `work` gives, run on a runtime of one thread with its sockets and its time, or none where `timeout_seconds` pass first, which ends whatever `work` has open.
+/// Returns what `work` gives, run on a runtime of one thread with its sockets and its time, or none where `timeout_seconds` pass first, which ends whatever `work` has open: a call, or a read of a file or of standard input on a thread of its own, which is not waited for.
 ///
 /// # Errors
 ///
@@ -104,7 +104,11 @@ pub fn within<T>(
         .build()
         .map_err(Fault::Runtime)?;
     let time = Duration::from_secs(u64::from(timeout_seconds.get()));
-    Ok(runtime.block_on(async { tokio::time::timeout(time, work).await.ok() }))
+    let given = runtime.block_on(async { tokio::time::timeout(time, work).await.ok() });
+    // A read of a file or of standard input that does not end holds a thread of the
+    // runtime's: the runtime is let go without waiting for it.
+    runtime.shutdown_background();
+    Ok(given)
 }
 
 /// Returns the refusal of a leaf whose time, `timeout_seconds`, was up before it finished.

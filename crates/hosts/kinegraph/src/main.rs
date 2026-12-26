@@ -81,7 +81,7 @@ fn main() -> std::io::Result<ExitCode> {
                     variables: &variables,
                     files: Files {
                         folder: &|| std::env::current_dir().ok(),
-                        input: &mut std::io::stdin(),
+                        input: Some(Box::new(std::io::stdin())),
                     },
                 };
                 printed(

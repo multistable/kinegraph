@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The caller's files that a leaf reads and writes: an option's object, as JSON text, `@<path>` or `@-`, and the file that `--out` names.
 
+use std::io::{Cursor, Read};
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
 
-use kinegraph_cli_client::{Files, Object, written_out};
+use kinegraph_cli_client::{Files, Object, within, written_out};
 use output::{FileRefused, FileUnreadable, InvalidArgument, NoFile, ProgramRefusal};
 use serde_json::{Map, Value, json};
 
@@ -15,15 +19,46 @@ fn folder(name: &str) -> PathBuf {
     folder
 }
 
-/// Returns what the object that `value` gives for `--event` reads as, with `folder` the folder that the program was started in and `input` its standard input.
-fn read(value: &str, folder: &Path, input: &[u8]) -> Result<Map<String, Value>, ProgramRefusal> {
+/// The time that a leaf that reads its object is given in these tests, in whole seconds.
+const PATIENT: NonZeroU32 = NonZeroU32::new(30).unwrap();
+
+/// Returns what the object that `value` gives for `--event` reads as, within `time`, with `folder` the folder that the program was started in and `input` its standard input; none where the time is up first.
+fn read_within(
+    time: NonZeroU32,
+    value: &str,
+    folder: &Path,
+    input: Box<dyn Read + Send>,
+) -> Option<Result<Map<String, Value>, ProgramRefusal>> {
     let started = || Some(folder.to_owned());
-    let mut input = input;
     let mut files = Files {
         folder: &started,
-        input: &mut input,
+        input: Some(input),
     };
-    Object::of("event", value)?.read("event", &mut files)
+    let object = Object::of("event", value);
+    within(time, async move { object?.read("event", &mut files).await }).unwrap()
+}
+
+/// Returns what the object that `value` gives for `--event` reads as, with `folder` the folder that the program was started in and `input` its standard input.
+fn read(value: &str, folder: &Path, input: &[u8]) -> Result<Map<String, Value>, ProgramRefusal> {
+    read_within(
+        PATIENT,
+        value,
+        folder,
+        Box::new(Cursor::new(input.to_vec())),
+    )
+    .unwrap()
+}
+
+/// A reader that ends only when its sender is let go, or, so that a test whose read is not ended by the leaf's time ends, after 5 seconds, with an error.
+struct Endless(Receiver<()>);
+
+impl Read for Endless {
+    fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+        let ended = self.0.recv_timeout(Duration::from_secs(5));
+        Err(std::io::Error::other(format!(
+            "the reader ended: {ended:?}"
+        )))
+    }
 }
 
 /// Returns the text of an object that nests `levels` deep, each level an object under `a`.
@@ -126,6 +161,53 @@ fn a_file_that_cannot_be_read_as_text_is_refused_by_why() {
             })),
         ]
     );
+}
+
+/// A file or standard input is read no further than the bound of a call's body, 2,097,152 bytes, and one that holds more is refused.
+///
+/// Scenario: `--event` names a file that holds an object of 2,097,152 bytes, then one of a byte more; then `@-`, standard input holding the same byte more.
+///
+/// Expected behavior:
+/// - the first is read;
+/// - the second and the third are `invalid_argument` of `--event`, whose `expected` says the bound.
+#[test]
+fn a_file_or_standard_input_past_the_bound_of_a_body_is_refused() {
+    let folder = folder("a_file_or_standard_input_past_the_bound_of_a_body_is_refused");
+    let sized = |bytes: usize| format!(r#"{{"a":"{}"}}"#, "x".repeat(bytes - 8));
+    std::fs::write(folder.join("at.json"), sized(2_097_152)).unwrap();
+    std::fs::write(folder.join("past.json"), sized(2_097_153)).unwrap();
+
+    let at = read("@at.json", &folder, b"");
+    let past = read("@past.json", &folder, b"");
+    let input = read("@-", &folder, sized(2_097_153).as_bytes());
+
+    assert_eq!(
+        at.map(|object| object["a"].as_str().map(str::len)),
+        Ok(Some(2_097_144))
+    );
+    let refused = ProgramRefusal::InvalidArgument(InvalidArgument {
+        argument: "--event".to_owned(),
+        expected: "a JSON object of 2,097,152 bytes at most, the bound of a call's body".to_owned(),
+        valid: None,
+    });
+    assert_eq!((past, input), (Err(refused.clone()), Err(refused)));
+}
+
+/// A read of standard input that does not end is ended by the leaf's time: the read is on a thread of its own, which the leaf does not wait for.
+///
+/// Scenario: `--event` is `@-`, and standard input never ends while the test holds its sender; the read is given 1 second.
+///
+/// Expected behavior:
+/// - the time is up, and no object or refusal is given, which the program says as `leaf_timed_out`.
+#[test]
+fn a_read_that_does_not_end_is_ended_by_the_leafs_time() {
+    let folder = folder("a_read_that_does_not_end_is_ended_by_the_leafs_time");
+    let (held, endless) = channel();
+
+    let read = read_within(NonZeroU32::MIN, "@-", &folder, Box::new(Endless(endless)));
+
+    assert_eq!(read, None);
+    drop(held);
 }
 
 /// `--out` writes the whole result to its file, and the line holds the file, its bytes and their digest in its place.

@@ -111,7 +111,7 @@ pub(crate) async fn ran(
     for (member, value) in words {
         let value = if member == "event" || member == "labels" {
             let object = Object::of(member, text(value)).map_err(program)?;
-            Value::Object(object.read(member, files).map_err(program)?)
+            Value::Object(object.read(member, files).await.map_err(program)?)
         } else {
             value.clone()
         };
