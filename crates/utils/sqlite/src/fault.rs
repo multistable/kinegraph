@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Why a database could not be opened, or its version read or moved: a closed set of cases in SQLite's terms, so that a caller tells each apart by its case.
+//! Why a database could not be opened, or its version read or moved, or a caller's transaction failed where the caller answers it as an opening's fault: a closed set of cases in SQLite's terms, so that a caller tells each apart by its case.
 
 use rusqlite::{Error, ErrorCode, ffi};
 
-/// Why a database could not be opened, or its version read or moved.
+/// Why a database could not be opened, or its version read or moved, or a caller's transaction failed where the caller answers it as an opening's fault.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fault {
     /// No file is at the path, and the opening makes none.
@@ -60,7 +60,7 @@ pub enum Fault {
 ///
 /// SQLite's failure to remove a file is [`Fault::Refused`], though it says it as a failed reading or writing: the file that it removes is a journal beside the database, as one that a stopped writer left, which the system lets no one remove where the database's folder may not be written.
 ///
-/// A caller outside this crate is given it for an error of a transaction of its own that it answers as an opening's fault is answered, with SQLite's words where no other case names the error: [`Fault::Busy`] where the lock was not had within the busy time, [`Fault::NotADatabase`] where a page is damaged, [`Fault::Refused`] where the system refuses a reading or a writing, and [`Fault::Failed`] for any other, among them a table that is not there and a value of another type than the caller reads.
+/// A caller outside this crate is given it for an error of a transaction of its own that it answers as an opening's fault is answered, case by case: [`Fault::Busy`] where SQLite answers busy, as where the lock was not had within the busy time; [`Fault::NotADatabase`] where a page is damaged or the file is no database; [`Fault::Refused`] where SQLite answers that permission is denied, that the database is read-only or that it cannot open a file, and where it fails to remove a journal; and [`Fault::Failed`], with SQLite's words, for any other, among them a refused reading of the file, a table that is not there and a value of another type than the caller reads.
 #[must_use]
 pub fn fault(error: &Error) -> Fault {
     let code = error.sqlite_error_code();
@@ -85,7 +85,7 @@ pub fn fault(error: &Error) -> Fault {
     }
 }
 
-/// Returns whether SQLite's `code` says that a page of the database is damaged, or that the file is no database: the one list of the two codes, which [`fault`] judges as a file is opened, its version read or a move made, and [`unreadable`](crate::unreadable) inside a transaction.
+/// Returns whether SQLite's `code` says that a page of the database is damaged, or that the file is no database: the one list of the two codes, which [`fault`] judges as a file is opened, its version read or a move made, and in a transaction whose caller answers its error as an opening's, and [`unreadable`](crate::unreadable) inside any other transaction.
 pub(crate) const fn broken(code: ErrorCode) -> bool {
     matches!(code, ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
 }
