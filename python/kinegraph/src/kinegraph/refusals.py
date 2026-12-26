@@ -14,14 +14,14 @@ A reason that this build does not know is raised as its class's exception, with 
 this build knows given with a class that is not its own, since the class is what a caller acts on.
 
 Written by hand, and held to `contracts/reasons.json` both ways by
-`tests/server/test_server_refusals.py`.
+`tests/test_refusals.py`.
 """
 
 import re
 from typing import ClassVar, assert_never
 
 from kinegraph.problem import Class
-from kinegraph.server.reached import Refused as Met
+from kinegraph.server import Refused as Met
 
 
 class Refusal(Exception):  # noqa: N818 -- the word that API §4 gives what a refused call meets

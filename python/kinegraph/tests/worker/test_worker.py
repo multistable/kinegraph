@@ -22,9 +22,9 @@ from pydantic import JsonValue
 from schemas import schema, validate
 from shop import EXAMPLES, ORDER, Keyed, Slip, plain
 
-from kinegraph import Example, Job, NotServed, effect, serving
+from kinegraph import Example, Job, NotServed, asking, effect, serving
 from kinegraph.runs.calls import Take
-from kinegraph.server import NotStarted, asking
+from kinegraph.server import NotStarted
 from kinegraph.worker import Worker
 
 # The schema that every lock file passes.

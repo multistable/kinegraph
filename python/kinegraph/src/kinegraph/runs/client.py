@@ -7,7 +7,7 @@ asynchronous, and a caller that wants it to end sooner cancels it, as any `await
 
 Laws:
 - a refused call raises the exception of its reason, or of its class where the client knows none
-  (`kinegraph.server.refusals`), and a reply is read past what its model does not know (API §9);
+  (`kinegraph.refusals`), and a reply is read past what its model does not know (API §9);
 - a call is asked again with the bytes of its first try (API §8): a `read`, and each read of a
   `wait`, after no reply or a problem of the class `transient`; a `start` so only where it
   carries a key, since a start sent again with its key gets the same run (starts §3), and one
@@ -15,7 +15,7 @@ Laws:
   `unauthenticated`, with the credential read again: a request that the check of its credential
   refuses was not done, and one made after it is judged as though it had not been made (API §8);
 - a call is asked again only while a try asked after its wait would start before `ASKING_SECONDS`
-  have passed since its first, waiting as `kinegraph.server.waited` says, and then the refusal
+  have passed since its first, waiting as `kinegraph.asking.waited` says, and then the refusal
   that it last met is raised; in a `wait`, they count for each read from that read's first try;
 - `wait` is made of held reads (API §6): once a whole read, then each read the update after the
   number held, held for as long as `read` takes, until a reply shows that the run has ended, by
@@ -29,13 +29,15 @@ from typing import TypeVar
 
 from pydantic import JsonValue
 
+from kinegraph import asking
+from kinegraph.asking import waited
 from kinegraph.describe import Context
 from kinegraph.model import Model
 from kinegraph.problem import Class
+from kinegraph.refusals import raised
 from kinegraph.runs.read import Read, Record
 from kinegraph.runs.start import Start, Started
-from kinegraph.server import Answered, Server, asking, waited, written
-from kinegraph.server.refusals import raised
+from kinegraph.server import Answered, Server, written
 
 ReplyT = TypeVar("ReplyT", bound=Model)
 

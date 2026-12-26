@@ -15,8 +15,7 @@ from jobs import ENDING, NAMED, PACED_WAIT, by_call, calls, job, jobs, served, t
 from pydantic import JsonValue
 from shop import EXAMPLES, ORDER, Order, Slip, briefly
 
-from kinegraph import Effect, Job, effect
-from kinegraph.server import asking
+from kinegraph import Effect, Job, asking, effect
 
 # Each worker here beats and asks a refused call again at the tests' quick pace.
 pytestmark = pytest.mark.usefixtures("quick")

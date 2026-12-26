@@ -8,8 +8,7 @@ import pytest
 from pydantic import JsonValue
 
 from kinegraph.problem import Class
-from kinegraph.server import Refused as Met
-from kinegraph.server.refusals import (
+from kinegraph.refusals import (
     CLASSES,
     Forbidden,
     NotFound,
@@ -20,9 +19,10 @@ from kinegraph.server.refusals import (
     raised,
     reason_of,
 )
+from kinegraph.server import Refused as Met
 
 # The reasons that a server gives, with the class of each.
-REASONS = Path(__file__).parents[4] / "contracts/reasons.json"
+REASONS = Path(__file__).parents[3] / "contracts/reasons.json"
 
 # The program's own reasons, which a call meets where no problem came (command line §5).
 OWN = {

@@ -35,7 +35,7 @@ import asyncio
 import sys
 
 from kinegraph import Job, Worker, effect, serving
-from kinegraph.server import asking
+from kinegraph import asking
 from shop import EXAMPLES, Order, Slip
 
 serving._BEAT_SECONDS = 0.05

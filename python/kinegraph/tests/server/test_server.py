@@ -29,9 +29,10 @@ from desk import (
 )
 from pydantic import JsonValue
 
+from kinegraph import server
 from kinegraph.problem import Class
 from kinegraph.runs.calls import BeatReply, BeatVerdict
-from kinegraph.server import Answered, Refused, Server, reached
+from kinegraph.server import Answered, Refused, Server
 
 # A wait written as the instant at which to ask again, which the library does not read.
 DATE = "Mon, 21 Dec 2026 07:28:00 GMT"
@@ -251,7 +252,7 @@ def test_a_reply_is_waited_for_beyond_the_hold_and_no_longer(
     - the first is answered;
     - the second is refused as `server_unreachable`, saying how long it waited.
     """
-    monkeypatch.setattr(reached, "_REPLY_SECONDS", 0.2)
+    monkeypatch.setattr(server, "_REPLY_SECONDS", 0.2)
     desk.replies += [late(0.5, GO_ON)] * 2
     told = Server.told(desk.address, "shop", {})
 

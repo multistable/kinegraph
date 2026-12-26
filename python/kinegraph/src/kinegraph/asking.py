@@ -11,7 +11,7 @@ Laws:
   worker asks with no such bound.
 """
 
-from kinegraph.server.reached import Refused
+from kinegraph.server import Refused
 
 # The first wait before a refused call is asked again, in seconds, and the longest.
 _FIRST_WAIT = 1.0

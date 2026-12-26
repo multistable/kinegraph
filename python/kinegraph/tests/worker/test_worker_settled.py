@@ -11,8 +11,7 @@ from desk import ACCEPTED, GO_ON, Desk, raw
 from jobs import ENDING, PACED_WAIT, by_call, calls, job, jobs, take
 from shop import ENDED, EXAMPLES, ORDER, Closed, Order, Slip, Window, briefly, same
 
-from kinegraph import Job, NotServed, Worker, effect
-from kinegraph.server import asking
+from kinegraph import Job, NotServed, Worker, asking, effect
 
 
 @effect("shop.close@1", examples=EXAMPLES, failures=[Closed])

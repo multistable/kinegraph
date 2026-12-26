@@ -50,7 +50,7 @@ from pydantic import JsonValue, TypeAdapter, ValidationError
 from kinegraph.describe import Context
 from kinegraph.model import Model
 from kinegraph.problem import Class, Problem
-from kinegraph.server.received import NoReplyError, UnreadError, received, retry_after
+from kinegraph.received import NoReplyError, UnreadError, received, retry_after
 
 # Where a server in development listens, and so where a worker or a client that is told none asks.
 _DEVELOPMENT = "http://127.0.0.1:5463"

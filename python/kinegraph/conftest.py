@@ -11,8 +11,8 @@ import pytest
 from desk import Desk, serving
 from jobs import FIRST_WAIT
 
+from kinegraph import asking
 from kinegraph import serving as loop
-from kinegraph.server import asking
 
 
 @pytest.fixture

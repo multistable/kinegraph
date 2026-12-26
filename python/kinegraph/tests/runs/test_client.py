@@ -480,7 +480,7 @@ def test_a_read_is_asked_again_only_within_its_asking_seconds(
       after the read began, which a try that the client sent before they passed comes within.
     """
     within = 0.2
-    monkeypatch.setattr("kinegraph.server.asking.ASKING_SECONDS", within)
+    monkeypatch.setattr("kinegraph.asking.ASKING_SECONDS", within)
     desk.replies += [raw(b"")] * 40
     runs = made(desk)
     began = time.monotonic()
