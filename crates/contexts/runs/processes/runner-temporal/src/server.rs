@@ -135,7 +135,7 @@ where
     S: KeptRuns + KeptStarts + Send + Sync + 'static,
     D: KeptDeployments + Send + Sync + 'static,
 {
-    /// Reads the written start of the run that `input` names, `{"space", "run"}`, and answers with what the run's program goes on from ([`Begun`]): `{"written": null}` where the start is read as none, its run having ended or never been written; and else the start with what the runner saw of it, once the revision's graph is in the map of checked graphs. A store or a map that does not give what the reading needs fails the activity, which Temporal tries again; `tried` says whether this is the reading's first try, at which alone a graph that is not given for a cause other than a call not served is said.
+    /// Reads the written start of the run that `input` names, `{"space", "run"}`, and answers with what the reading gives back ([`Begun`]): `{"written": null}` where the start is read as none, its run having ended or never been written; and else the start with what the runner saw of it, once the revision's graph is in the map of checked graphs. A store or a map that does not give what the reading needs fails the activity, which Temporal tries again; `tried` says whether this is the reading's first try, at which alone a graph that is not given for a cause other than a call not served is said.
     async fn start_read(&self, input: &RawValue, tried: Try) -> Result<RawValue, ActivityError> {
         let (space, run) = named(input)?;
         let written = (self.store.written(&space, &run).await)
