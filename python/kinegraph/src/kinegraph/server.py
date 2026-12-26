@@ -1,22 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
-"""How a worker reaches its server: what it is told, and each call that it makes there.
+"""How a worker or a client reaches its server: what it is told, and each call that it makes there.
 
-A worker is told its server, its space and its credential as a leaf of the command line is (worker
-§5, command line §6). What the code that starts it names wins over a variable, which is then not
-read, and the credential comes from its variable or its file alone. What it is told is judged where
-it starts, and a worker that a leaf's refusal would stop does not start: `NotStarted` says why, by
-the command line's own reason (command line §5).
+A worker or a client is told its server, its space and its credential as a leaf of the command line
+is (worker §5, command line §6). What the code that makes it names wins over a variable, which is
+then not read, and the credential comes from its variable or its file alone. What it is told is
+judged where it is made, and one that a leaf's refusal would stop is not made: `NotStarted` says
+why, by the command line's own reason (command line §5).
 
 A call is a `POST` of one JSON body at the call's address (API §1), with the credential in the
 `Authorization` header and no `Origin` header (API §3). It is answered with the call's reply, or
 with a refusal as a leaf says one: a server's problem whole, or the program's own reason where no
 problem came (command line §5). What to do with a refusal is the caller's to say, by its class.
 
-The body is written whole before the reply is read. So a problem that a server answers before it has
-read the body, and then closes on it, may be lost as the body is written, and the call refused as
-`server_unreachable`. kinegraph's server reads off the body of a request that it refuses, up to the
-most that any of its calls takes, and not one that it refuses as `too_large`, for being longer than
-its call's bound (API §4). So against it only a body longer than that bound meets this.
+A call sends the bytes that its caller wrote once, through `written`, so that a call asked again
+sends the same bytes (API §8). The body is written whole before the reply is read. So a problem
+that a server answers before it has read the body, and then closes on it, may be lost as the body
+is written, and the call refused as `server_unreachable`. kinegraph's server reads off the body of
+a request that it refuses, up to the most that any of its calls takes, and not one that it refuses
+as `too_large`, for being longer than its call's bound (API §4). So against it only a body longer
+than that bound meets this.
 
 Laws:
 - the credential is read again for each call, and where what is read would refuse a leaf, the one
@@ -26,13 +28,18 @@ Laws:
   `SSL_CERT_FILE` nor `SSL_CERT_DIR` from what `Server.told` is given, and takes OpenSSL's
   defaults, which honour the same two names in the process's own environment;
 - a reply is waited for 60 seconds beyond the time for which the call asks the server to hold it
-  (command line §6).
+  (command line §6);
+- a refused call that is asked again waits as the refusal's `Retry-After` says, and where it says
+  nothing, from a second, doubling to thirty, as `waited` says for the worker and the client alike;
+  whether it is asked again is its caller's to say: `kinegraph.serving` says the worker's, and
+  `kinegraph.runs` a client's;
+- a client asks a call again only within its asking seconds, as `ASKING_SECONDS` says; a worker
+  asks with no such bound.
 """
 
 import asyncio
 import contextlib
 import http.client
-import io
 import ipaddress
 import json
 import re
@@ -49,13 +56,30 @@ from pydantic import JsonValue, TypeAdapter, ValidationError
 from kinegraph.describe import Context
 from kinegraph.model import Model
 from kinegraph.problem import Class, Problem
+from kinegraph.received import NoReplyError, UnreadError, received, retry_after
 
-# Where a server in development listens, and so where a worker that is told none asks.
+# Where a server in development listens, and so where a worker or a client that is told none asks.
 _DEVELOPMENT = "http://127.0.0.1:5463"
 
 # How long a reply is waited for, in seconds, beyond the time that the call asks the server to hold
 # it (command line §6).
 _REPLY_SECONDS = 60.0
+
+# The first wait before a refused call is asked again, in seconds, and the longest.
+_FIRST_WAIT = 1.0
+_LAST_WAIT = 30.0
+
+ASKING_SECONDS = 60.0
+"""How long a client asks a refused call again: its asking seconds, from the call's first refusal.
+
+A client asks a refused call again only while the try that would follow its wait would start
+before this many seconds have passed since the call's first refusal, of any class, and then raises
+what the call last met. So the hold of a call's first try is not taken from them, and the time of
+every later try, its hold too, is. The one try that follows a problem of the class
+`unauthenticated` is asked at once whatever they say, as the client's laws state. The number, as
+the waits of one to thirty seconds, is the library's own, and no page states it. A caller that
+wants less cancels the call, as any `await` is cancelled, and one that wants more calls again.
+"""
 
 # The longest credential that a server reads, in bytes (principals §2).
 _CREDENTIAL_BYTES = 8 * 1024
@@ -73,14 +97,23 @@ _ADDRESS = (
 # How a space's name is written, said in each refusal of one.
 _SPACE = "a space's name, of text that UTF-8 writes"
 
+Made = Literal["worker", "client"]
+"""What is told its server: a worker, or a client of the runs."""
+
+# What a refusal for no space says of the space, by what is told it.
+_SPACE_OF: dict[Made, str] = {
+    "worker": "the space whose jobs the worker takes, or name it where the worker is made",
+    "client": "the space whose runs the client starts and reads, or name it where it is made",
+}
+
 Unstarted = Literal["invalid_variable", "invalid_argument", "no_space", "credential_unusable"]
-"""Why a worker does not start: the command line's reason for what refuses a leaf."""
+"""Why a worker or a client is not made: the command line's reason for what refuses a leaf."""
 
 ReplyT = TypeVar("ReplyT", bound=Model)
 
 
 class NotStarted(Exception):  # noqa: N818 -- named as the package names a refusal, `NotAnEffect`
-    """A worker is not started, as what it is told would refuse a leaf of the command line.
+    """A worker or a client is not made, as what it is told would refuse a leaf of the command line.
 
     `reason` is the command line's reason, and `details` what it states under the keys that the
     reason names (command line §5): `variable` and `expected` for `invalid_variable`, `argument`
@@ -104,7 +137,7 @@ class Answered(Generic[ReplyT]):
 
 
 @dataclass(frozen=True)
-class Refused:
+class Met:
     """A call that was refused, or may not have been done, as a leaf's refusal says it.
 
     A problem that comes from the server is carried whole: its `code`, its `reason`, its `title` as
@@ -131,21 +164,8 @@ class _UnusableError(Exception):
     """What was read is no credential, for the reason that the message says."""
 
 
-class _NoReplyError(Exception):
-    """The connection ended before a whole reply came."""
-
-
-class _UnreadError(Exception):
-    """What came back is no reply of HTTP, with its status where it gave one."""
-
-    def __init__(self, status: int | None) -> None:
-        """Makes the failure, with the reply's status where it gave one."""
-        super().__init__(status)
-        self.status = status
-
-
 class Server:
-    """The server that a worker asks, in its one space, with the credential that it presents."""
+    """The server that a worker or a client asks, in its one space, with its credential."""
 
     def __init__(self, address: SplitResult, space: str, credential: str | Path | None) -> None:
         """Makes the way to a server at its address, judged, with the credential's source.
@@ -163,12 +183,19 @@ class Server:
         self._last = None if credential is None else _credential(credential)
 
     @classmethod
-    def told(cls, server: str | None, space: str | None, environ: Mapping[str, str]) -> "Server":
-        """Returns the server that a worker is told of, or refuses its start as a leaf is refused.
+    def told(
+        cls,
+        server: str | None,
+        space: str | None,
+        environ: Mapping[str, str],
+        made: Made = "worker",
+    ) -> "Server":
+        """Returns the server that a worker or a client is told of, or refuses it as a leaf.
 
-        `server` and `space` are what the code that starts the worker names, and `environ` its
-        variables. A refusal is the first of the command line's order that holds:
-        `invalid_variable`, `invalid_argument`, `no_space` and `credential_unusable`.
+        `server` and `space` are what the code that makes it names, `environ` its variables, and
+        `made` what it is, which the refusal for no space names. A refusal is the first of the
+        command line's order that holds: `invalid_variable`, `invalid_argument`, `no_space` and
+        `credential_unusable`.
         """
         variable = environ.get("KINEGRAPH_SERVER")
         if server is None and variable is not None and _address(variable) is None:
@@ -201,10 +228,7 @@ class Server:
             raise NotStarted(why, reason="invalid_argument", details=details)
         space = space if space is not None else spaced
         if not space:
-            why = (
-                "no space is named: set KINEGRAPH_SPACE to the space whose jobs the worker takes, "
-                "or name it where the worker is made"
-            )
+            why = f"no space is named: set KINEGRAPH_SPACE to {_SPACE_OF[made]}"
             raise NotStarted(why, reason="no_space", details={})
         source = given if named is None else Path(named)
         try:
@@ -231,29 +255,23 @@ class Server:
         self,
         context: Literal[Context.intake, Context.runs, Context.releases, Context.access],
         name: str,
-        body: Model | dict[str, JsonValue],
+        body: bytes,
         reply: type[ReplyT] | TypeAdapter[ReplyT],
         *,
         wait_seconds: int = 0,
-    ) -> Answered[ReplyT] | Refused:
+    ) -> Answered[ReplyT] | Met:
         """Returns what the server answers to one call: the call's reply, or the refusal.
 
-        `context` is one of the contexts that take a call (API §1). `body` is the call's body: a
-        model, written as its schema takes it, or the JSON object of a body of `settle` that an
-        attempt gives, written as it is, which may no longer be in its model's form once a secret
-        was withheld from it, and which the engine judges. `reply` reads the call's reply: its
-        model, or an adapter of the models of which it is one; a member that the model does not
-        know is read past, at any depth, whatever the model says of such members (API §9).
+        `context` is one of the contexts that take a call (API §1). `body` is the call's body, as
+        `written` gives it, sent as it is. `reply` reads the call's reply: its model, or an adapter
+        of the models of which it is one; a member that the model does not know is read past, at
+        any depth, whatever the model says of such members (API §9).
         `wait_seconds` is how long the call asks the server to hold it (API §6), beyond which a
         reply is waited for 60 seconds.
         """
         path = f"/v1/spaces/{quote(self.space, safe='')}/{context}/{name}"
-        if isinstance(body, Model):
-            written = body.written()
-        else:
-            written = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
-        exchanged = await self._exchanged(path, written.encode(), wait_seconds)
-        if isinstance(exchanged, Refused):
+        exchanged = await self._exchanged(path, body, wait_seconds)
+        if isinstance(exchanged, Met):
             return exchanged
         status, headers, given = exchanged
         if status == http.HTTPStatus.OK:
@@ -265,14 +283,14 @@ class Server:
             except ValidationError:
                 return unread(status)
             return Answered(read)
-        wait = _retry_after(headers)
+        wait = retry_after(headers)
         try:
             problem = Problem.model_validate_json(given)
         except ValidationError:
             if status in _IN_FRONT:
                 return self._unreachable(f"status {status}, with no problem", wait)
             return unread(status)
-        return Refused(
+        return Met(
             code=problem.code,
             reason=problem.reason,
             message=problem.title,
@@ -283,7 +301,7 @@ class Server:
 
     async def _exchanged(
         self, path: str, content: bytes, wait_seconds: int
-    ) -> tuple[int, http.client.HTTPMessage, bytes] | Refused:
+    ) -> tuple[int, http.client.HTTPMessage, bytes] | Met:
         """Returns the reply's status, headers and body, or the refusal where no reply came."""
         patience = wait_seconds + _REPLY_SECONDS
         try:
@@ -293,9 +311,11 @@ class Server:
             return self._unverified()
         except TimeoutError:
             return self._unreachable(f"no reply came within {patience:g} seconds")
-        except (OSError, asyncio.IncompleteReadError, _NoReplyError) as error:
+        except (OSError, UnicodeError, NoReplyError) as error:
+            # A host's name that the IDNA codec cannot write, such as one with an empty label, is
+            # refused as it is connected to, as `UnicodeError`.
             return self._unreachable(f"the connection failed: {error}")
-        except _UnreadError as error:
+        except UnreadError as error:
             return unread(error.status)
 
     async def _exchange(
@@ -317,15 +337,15 @@ class Server:
                 lines.append(f"Authorization: Bearer {credential}")
             writer.write(("\r\n".join(lines) + "\r\n\r\n").encode() + content)
             await writer.drain()
-            return await _received(reader)
+            return await received(reader)
         finally:
             # The connection is never used again, and a close would wait for what is still to be
             # written, which a server that does not read never takes, past the call's bound.
             writer.transport.abort()
 
-    def _unreachable(self, why: str, wait: int | None = None) -> Refused:
+    def _unreachable(self, why: str, wait: int | None = None) -> Met:
         """Returns the refusal of a call to which no reply came."""
-        return Refused(
+        return Met(
             code=Class.transient,
             reason="server_unreachable",
             message="No reply came from the server.",
@@ -334,9 +354,9 @@ class Server:
             retry_after_seconds=wait,
         )
 
-    def _unverified(self) -> Refused:
+    def _unverified(self) -> Met:
         """Returns the refusal of a call to a server whose certificate is not verified."""
-        return Refused(
+        return Met(
             code=Class.refused,
             reason="server_unverified",
             message="The server's certificate is not verified by this machine's certificates.",
@@ -348,13 +368,25 @@ class Server:
         )
 
 
-def unread(status: int | None) -> Refused:
+def written(body: Model | dict[str, JsonValue]) -> bytes:
+    """Returns the bytes of a call's body, written once, which each try of the call sends.
+
+    A model is written as its schema takes it; a JSON object, the body of `settle` that an attempt
+    gives, as it is, which may no longer be in its model's form once a secret was withheld from it,
+    and which the engine judges.
+    """
+    if isinstance(body, Model):
+        return body.written().encode()
+    return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def unread(status: int | None) -> Met:
     """Returns the refusal of a reply that is neither the call's nor a problem.
 
     A worker refuses so too a reply to `take` that hands out a job that is not one as worker §2
     writes it, where a read of a secret names no position of its configuration that holds null.
     """
-    return Refused(
+    return Met(
         code=Class.generic,
         reason="reply_unread",
         message="The server's reply is neither what the call answers nor a problem.",
@@ -441,60 +473,12 @@ def _utf8(text: str) -> bytes | None:
         return None
 
 
-async def _received(reader: asyncio.StreamReader) -> tuple[int, http.client.HTTPMessage, bytes]:
-    """Returns a reply's status, headers and body, read whole, as HTTP/1.1 writes them.
+def waited(refused: Met, refusals: int) -> float:
+    """Returns how long to wait, in seconds, before a refused call is asked again.
 
-    The head is bounded, as a line is; the body is read whole, as no page bounds the reply of a
-    server that the worker trusts, and the call's bound ends one that never ends.
+    It is the wait that the refusal's `Retry-After` gives, and where it gives none, the first wait
+    doubled for each refusal of the call before this one, to the longest.
     """
-    try:
-        first = await reader.readline()
-    except ValueError as error:
-        raise _UnreadError(None) from error
-    if not first:
-        why = "the connection closed before a reply"
-        raise _NoReplyError(why)
-    matched = re.match(rb"HTTP/1\.[0-9] ([0-9]{3})", first)
-    if matched is None:
-        raise _UnreadError(None)
-    status = int(matched[1])
-    try:
-        lines: list[bytes] = []
-        while (line := await reader.readline()).strip():
-            lines.append(line)
-        if not line:
-            why = "the connection closed within the reply's headers"
-            raise _NoReplyError(why)
-        headers = http.client.parse_headers(io.BytesIO(b"".join(lines)))
-        length = headers.get("Content-Length")
-        if headers.get("Transfer-Encoding", "").lower() == "chunked":
-            content = await _chunks(reader)
-        elif length is not None:
-            content = await reader.readexactly(int(length))
-        else:
-            content = await reader.read()
-    except (http.client.HTTPException, ValueError) as error:
-        raise _UnreadError(status) from error
-    return status, headers, content
-
-
-async def _chunks(reader: asyncio.StreamReader) -> bytes:
-    """Returns a body that is sent in chunks, read to its last.
-
-    What follows the last, its trailers, is not read, as the connection closes after it.
-    """
-    content = b""
-    while line := await reader.readline():
-        size = int(line.split(b";", 1)[0], 16)
-        if not size:
-            return content
-        content += await reader.readexactly(size)
-        await reader.readline()
-    why = "the connection closed within the reply's chunks"
-    raise _NoReplyError(why)
-
-
-def _retry_after(headers: http.client.HTTPMessage) -> int | None:
-    """Returns the wait that a `Retry-After` header gives in seconds, where it gives one so."""
-    value = (headers.get("Retry-After") or "").strip()
-    return int(value) if re.fullmatch(r"[0-9]+", value) and int(value) < 2**64 else None
+    if refused.retry_after_seconds is not None:
+        return refused.retry_after_seconds
+    return min(_FIRST_WAIT * 2**refusals, _LAST_WAIT)

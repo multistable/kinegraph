@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What the tests of a worker's server share: the test server on this machine, and more.
+"""What the tests of a server's callers share: the test server on this machine, and more.
 
 The test server, the standard library's, answers each request with the next reply that its test
 gives it, and keeps what it was asked, and when. It writes each reply when the reply says: at once,
 after a wait, once it was asked a call as many times as its test waits for, or at its stop, so that
 a test orders a reply after what the worker asks by what happened, not by the clock. A reply held
-for a call or for the stop is held for the server's longest hold at most; past it, the server
-writes the reply and records a fault, which fails the test. It is written from the worker calls'
-schemas: it judges each body that it is asked by the schema of its call, and each reply that it
-writes whole, with a JSON body, as a worker's client reads it: by the schema of the call's reply
-where its status is `200`, and of a problem where it is another, whatever its `Content-Type`. A
-test that it served fails with each fault, by the call's name and the pointer of the fault, and
+for a call or for the stop is held for the server's longest hold at most; past it, the server writes
+the reply and records a fault, which fails the test. It is written from the schemas of the worker's
+calls and of a client's: it judges each body that it is asked by the schema of its call, and each
+reply that it writes whole, with a JSON body, as `Server.call` reads it: by the schema of the call's
+reply where its status is `200`, and of a problem where it is another, whatever its `Content-Type`.
+A test that it served fails with each fault, by the call's name and the pointer of the fault, and
 with a call that its test gave no reply for, whose connection it drops, as the Rust test server
 does. Each file of the server's tests serves it. Beside it stand a beat asked of a server, a
 server's problem and the header sent beside it, the problem `unavailable` that more than one file
@@ -37,7 +37,7 @@ from schemas import definition, schema, validate
 
 from kinegraph.describe import Context
 from kinegraph.runs.calls import Beat, BeatReply
-from kinegraph.server import Answered, Refused, Server
+from kinegraph.server import Answered, Met, Server, written
 
 Reply = Callable[[BaseHTTPRequestHandler], None]
 
@@ -56,11 +56,14 @@ CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
 # Rust's test server holds ten.
 LONGEST_HOLD = 3.0
 
-# The definitions of `worker.v1.json` that each call's body and its reply are judged by.
+# The schema of each call, and its definitions that the call's body and its reply are judged by:
+# the worker's three, and a client's two of the runs.
 CALLS = {
-    "take": ("Take", "TakeReply"),
-    "beat": ("Beat", "BeatReply"),
-    "settle": ("Settle", "SettleReply"),
+    "take": ("worker.v1.json", "Take", "TakeReply"),
+    "beat": ("worker.v1.json", "Beat", "BeatReply"),
+    "settle": ("worker.v1.json", "Settle", "SettleReply"),
+    "start": ("start.v1.json", "Start", "StartReply"),
+    "read": ("read.v1.json", "Read", "ReadReply"),
 }
 
 
@@ -76,6 +79,8 @@ class Asked:
     path: str
     headers: Message
     body: JsonValue
+    # The body's bytes, as they were sent.
+    content: bytes
     # When the server read it, on the clock of `time.monotonic`.
     at: float
 
@@ -175,8 +180,9 @@ class Clerk(BaseHTTPRequestHandler):
         """
         desk = self.server
         assert isinstance(desk, Desk)
-        body: JsonValue = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        asked = Asked(self.path, self.headers, body, time.monotonic())
+        content = self.rfile.read(int(self.headers["Content-Length"]))
+        body: JsonValue = json.loads(content)
+        asked = Asked(self.path, self.headers, body, content, time.monotonic())
         with desk.changed:
             desk.asked.append(asked)
             desk.answering += 1
@@ -191,13 +197,13 @@ class Clerk(BaseHTTPRequestHandler):
     def answer(self, desk: Desk, asked: Asked) -> None:
         """Judges the request, and writes the next reply once it is judged, judging it too."""
         name = asked.name
-        defined, answer = CALLS.get(name, (None, None))
+        stated, defined, answer = CALLS.get(name, (None, None, None))
         try:
-            if defined is None:
-                desk.faults.append(f"`{name}` is no call of `worker.v1.json`")
+            if stated is None or defined is None:
+                desk.faults.append(f"`{name}` is no call of the worker's or of a client's")
             else:
                 desk.faults += judged(
-                    f"the body of `{name}`", asked.body, definition("worker.v1.json", defined)
+                    f"the body of `{name}`", asked.body, definition(stated, defined)
                 )
         except Exception as error:  # noqa: BLE001 -- kept as a fault, which fails the test
             desk.faults.append(f"the body of `{name}` could not be judged: {error!r}")
@@ -214,8 +220,8 @@ class Clerk(BaseHTTPRequestHandler):
         finally:
             self.wfile = sent
         try:
-            if answer is not None and self.judged:
-                desk.faults += reply_faults(name, answer, written)
+            if stated is not None and answer is not None and self.judged:
+                desk.faults += reply_faults(name, (stated, answer), written)
         except Exception as error:  # noqa: BLE001 -- kept as a fault, which fails the test
             desk.faults.append(f"the reply to `{name}` could not be judged: {error!r}")
         self.wfile.write(written)
@@ -236,7 +242,7 @@ def judged(what: str, value: JsonValue, by: dict[str, JsonValue]) -> list[str]:
     return []
 
 
-def reply_faults(name: str, answer: str, written: bytes) -> list[str]:
+def reply_faults(name: str, answer: tuple[str, str], written: bytes) -> list[str]:
     """Returns the faults of a reply to a call, where it is written whole with a JSON body.
 
     It is judged as `Server.call` reads it: a reply of `200` by the definition of the call's
@@ -259,7 +265,7 @@ def reply_faults(name: str, answer: str, written: bytes) -> list[str]:
         return []
     what = f"the reply to `{name}`"
     if status == b"200":
-        return judged(what, value, definition("worker.v1.json", answer))
+        return judged(what, value, definition(*answer))
     return judged(what, value, schema("problem.v1.json"))
 
 
@@ -433,6 +439,8 @@ def serving(tls: ssl.SSLContext | None) -> Iterator[Desk]:
         )
 
 
-def beat(at: Server, wait_seconds: int = 0) -> Answered[BeatReply] | Refused:
+def beat(at: Server, wait_seconds: int = 0) -> Answered[BeatReply] | Met:
     """Returns what the server answers to one `beat`."""
-    return asyncio.run(at.call(Context.runs, "beat", BEAT, BeatReply, wait_seconds=wait_seconds))
+    return asyncio.run(
+        at.call(Context.runs, "beat", written(BEAT), BeatReply, wait_seconds=wait_seconds)
+    )

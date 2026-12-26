@@ -23,7 +23,7 @@ from kinegraph.runs.calls import (
     SettleReplyViolated,
     TakeReply,
 )
-from kinegraph.server import Answered, Refused, Server
+from kinegraph.server import Answered, Met, Server, written
 
 if TYPE_CHECKING:
     from pydantic import JsonValue
@@ -66,11 +66,11 @@ def test_a_member_that_a_reply_does_not_know_is_read_past(desk: Desk) -> None:
 
     async def answers() -> tuple[object, ...]:
         return (
-            await told.call(Context.runs, "take", taking, TakeReply),
-            await told.call(Context.runs, "beat", BEAT, BeatReply),
-            await told.call(Context.runs, "settle", settle, settled),
-            await told.call(Context.runs, "settle", settle, SettleReplyViolated),
-            await told.call(Context.runs, "settle", settle, settled),
+            await told.call(Context.runs, "take", written(taking), TakeReply),
+            await told.call(Context.runs, "beat", written(BEAT), BeatReply),
+            await told.call(Context.runs, "settle", written(settle), settled),
+            await told.call(Context.runs, "settle", written(settle), SettleReplyViolated),
+            await told.call(Context.runs, "settle", written(settle), settled),
         )
 
     assert asyncio.run(answers()) == (
@@ -105,7 +105,7 @@ def test_a_take_reply_whose_job_s_configuration_nests_as_deep_as_a_value_may_is_
     taking = take()[1]
     assert isinstance(taking, dict)
 
-    answer = asyncio.run(told.call(Context.runs, "take", taking, TakeReply))
+    answer = asyncio.run(told.call(Context.runs, "take", written(taking), TakeReply))
 
     assert answer == Answered(TakeReply.model_validate(reply))
 
@@ -138,7 +138,7 @@ def test_a_problem_whose_details_nest_as_deep_as_a_value_may_is_read(desk: Desk)
 
     refusal = beat(told)
 
-    assert isinstance(refusal, Refused)
+    assert isinstance(refusal, Met)
     assert (refusal.code, refusal.reason, refusal.details) == (
         Class.invalid_input,
         "malformed",
