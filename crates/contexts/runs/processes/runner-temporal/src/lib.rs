@@ -26,19 +26,17 @@ mod server;
 mod tries;
 mod untaken;
 mod values;
-mod violated;
 mod worker;
 
 use std::time::Duration;
 
 pub use ids::{ActivityId, ProgramId};
 pub use issued::{Activity, Issued, Queues, issued};
-pub use outcomes::{ApplicationFailure, Outcome, Timeout, settled};
+pub use outcomes::{ApplicationFailure, Outcome, Timeout, settled, taken};
 pub use program::PROGRAM;
 pub use runner::TemporalRunner;
 pub use server::{RECORD_WRITE, START_READ};
 pub use values::{Encoded, JSON_PLAIN, Unread, encoded, one_value, value_of};
-pub use violated::taken;
 pub use worker::{ServerWorker, Stopped, WorkerRefused};
 
 /// The longest wait before Temporal tries an activity of the server's own again, the wait doubling from a second at each try: a reading of a start, with its revision's graph, or a write of the record that the store, or what keeps the deployments, did not serve.
