@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the suite keeps: six starts of one workflow, five in one space and one in the other, taken at four instants of one day, of two revisions, each with its record's first write; the writes after it; and what the port is to read back of each start.
 
-use std::num::NonZeroU64;
-
 use access::Space;
 use graphs::{Digest, Name, WorkflowName};
-use kept_runs::KeptStart;
+use kept_runs::{KeptStart, numbered, suite_start};
 use runs::record::{PartKind, PartText, RecordWrite};
-use runs::{Instant, RunId, Started};
-use serde_json::json;
+use runs::{Instant, RunId};
 
 use crate::{Waiting, Written};
 
@@ -58,29 +55,16 @@ struct Made {
 }
 
 impl Made {
-    /// Returns a start with no key of the run `run` in `space`, taken at `at`, of `revision`, whose first write holds the run's own part as `pending`.
+    /// Returns a start with no key of the run `run` in `space`, taken at `at`, of `revision`, as `kept-runs`' [`suite_start`] makes it: its first write holds the run's own part as `pending`.
     fn start(&self, (space, run): (&Space, &str), at: Instant, revision: &Digest) -> KeptStart {
-        let run = RunId(run.to_owned());
-        let first = own(&run, 1, "pending");
-        let event = json!({"order": &run.0});
-        KeptStart {
-            workflow: self.workflow.clone(),
-            key: None,
-            revision: revision.clone(),
-            started: Started {
-                run,
-                trigger: self.trigger.clone(),
-                input: event.clone(),
-                event,
-                space: space.clone(),
-            },
+        suite_start(
+            (space, run),
+            &self.workflow,
+            None,
+            &self.trigger,
+            revision,
             at,
-            record: RecordWrite {
-                number: NonZeroU64::MIN,
-                parts: vec![first],
-                ends: false,
-            },
-        }
+        )
     }
 }
 
@@ -129,11 +113,6 @@ fn own(run: &RunId, changed: u64, status: &str) -> PartText {
         changed: numbered(changed),
         text: format!(r#"{{"run":"{}","status":"{status}"}}"#, run.0),
     }
-}
-
-/// Returns the record's number `number`, from 1.
-fn numbered(number: u64) -> NonZeroU64 {
-    NonZeroU64::MIN.saturating_add(number.saturating_sub(1))
 }
 
 /// Returns the digest whose 64 hexadecimal digits are each `digit`.

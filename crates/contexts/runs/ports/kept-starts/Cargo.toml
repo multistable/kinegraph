@@ -13,16 +13,15 @@ publish.workspace = true
 workspace = true
 
 # `access` gives a space; `graphs` a revision's digest, and the names of the workflow and
-# the trigger of the suite's starts; `kept-runs` why nothing is read, and the port through
-# which the suite keeps its starts and writes their records; `runs` a run's id, its
-# `started`, an instant, and a record's write and part; and `serde_json` the event and the
-# input of the suite's starts.
+# the trigger of the suite's starts; `kept-runs` why nothing is read, the port through
+# which the suite keeps its starts and writes their records, and the maker of those starts
+# and of a write's number; and `runs` a run's id, its `started`, an instant, and a record's
+# write and part.
 [dependencies]
 access.workspace = true
 graphs.workspace = true
 kept-runs.workspace = true
 runs.workspace = true
-serde_json.workspace = true
 
 # `at-once` runs the suite in the port's tests, with no runtime.
 [dev-dependencies]
