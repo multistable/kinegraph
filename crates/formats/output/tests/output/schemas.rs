@@ -177,6 +177,11 @@ pub(crate) fn planted_findings(value: &Value, at: &str) -> (Value, [Value; 6]) {
     (line(most, most), planted)
 }
 
+/// Returns the name of the definition that `value` refers to, where it is a reference to one of its file's definitions: `#/$defs/` and the name.
+pub(crate) fn referred_name(value: &Value) -> Option<&str> {
+    (value.get("$ref").and_then(Value::as_str)).and_then(|to| to.strip_prefix("#/$defs/"))
+}
+
 /// Returns the complaints of a schema about a value, none where it passes, or why the schema cannot be read.
 pub(crate) fn complaints(schema: &Value, value: &Value) -> Result<Vec<String>, String> {
     let validator = jsonschema::validator_for(schema).map_err(|error| error.to_string())?;
