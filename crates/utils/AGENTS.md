@@ -16,7 +16,7 @@
 ## Map
 
 - `crates/utils/at-once`: what runs a future that is ready when it is first asked, with no runtime: a port's suite, or a caller of a port, over an adapter that answers at once.
-- `crates/utils/exchange`: one request to a server and its reply: a server's address as it is written, and the sentence of its form; the variables that tell a caller its server, its space and its credential; a credential read from a variable or a file and judged; the certificates that verify an `https://` server; and the exchange, a `POST` over TCP, TLS and HTTP/1.1 with what fails said apart.
+- `crates/utils/exchange`: one request to a server and its reply: a server's address as it is written, and the sentence of its form; the variables that tell a caller its server, its space and its credential; a credential read from a variable or a file and judged; the certificates that verify an `https://` server; a call's path; and the exchange, a `POST` over TCP, TLS and HTTP/1.1 with what fails said apart.
 - `crates/utils/found`: the kind of value found at a position: one of JSON's six, or missing, each written as its word.
 - `crates/utils/json-strategies`: the values that properties over JSON are checked over: values of every form (null, booleans, finite doubles, whole numbers of 64 bits, texts, lists and objects), nested three deep; pairs made equal by construction; pairs of two types that look alike; and a value changed at one position.
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds, and how many requests a server holds open.

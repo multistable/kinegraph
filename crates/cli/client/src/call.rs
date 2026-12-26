@@ -87,11 +87,7 @@ impl Client {
         body: &Map<String, Value>,
         wait_seconds: u32,
     ) -> Result<Map<String, Value>, Box<Met>> {
-        let path = format!(
-            "/v1/spaces/{}/{}/{name}",
-            exchange::quoted(self.space.as_str()),
-            context.name()
-        );
+        let path = exchange::call_path(self.space.as_str(), context.name(), name);
         let patience = output::seconds_waited(wait_seconds);
         let body = Value::Object(body.clone()).to_string().into_bytes();
         let exchanged = self.peer.exchanged(&path, body, self.credential.as_deref());

@@ -42,7 +42,7 @@ use std::time::Duration;
 
 use exchange::{
     Address, BothGiven, CREDENTIAL_FILE_VARIABLE, CREDENTIAL_VARIABLE, DEVELOPMENT, Peer, Replied,
-    SERVER_VARIABLE, SPACE_VARIABLE, Source, Unreplied, credential, quoted,
+    SERVER_VARIABLE, SPACE_VARIABLE, Source, Unreplied, credential,
 };
 use output::{Context, ReplyRead};
 use serde::de::DeserializeOwned;
@@ -201,11 +201,7 @@ impl Server {
         body: &Value,
         wait_seconds: u32,
     ) -> Result<Answered<R>, Refused> {
-        let path = format!(
-            "/v1/spaces/{}/{}/{name}",
-            quoted(&self.space),
-            context.name()
-        );
+        let path = exchange::call_path(&self.space, context.name(), name);
         let credential = self.credential();
         let patience = output::seconds_waited(wait_seconds);
         let exchanged =
