@@ -7,6 +7,7 @@ use kinegraph_runs::record::Status;
 
 use kinegraph_runner::{Runner, case};
 use serde_json::json;
+use temporalio_common::protos::temporal::api::enums::v1::EventType;
 
 use crate::kept_texts::kept;
 use crate::shop;
@@ -84,13 +85,14 @@ fn two_waits_end_in_the_order_of_their_instants() {
 
 /// A run whose worker stops while it waits is carried on by a worker whose map holds no graph, which loads the revision's graph and takes the run to its end.
 ///
-/// Scenario: the case `thin_small` is carried until its first step's write is made, which sets its timer; its worker stops; a second worker, over an empty map of checked graphs, serves the server's queue, and time is skipped.
+/// Scenario: the case `thin_small` is started over a map of checked graphs of its own, and carried by a worker whose map is empty until its first step's write is made, which sets its timer; its worker stops; a second worker, over an empty map of checked graphs, serves the server's queue, and time is skipped.
 ///
 /// Expected behavior:
+/// - the first worker's map holds the revision's graph once its reading of the start has answered, which loaded it, and its program, which found it there, failed no task;
 /// - the second worker's map holds no graph as it starts;
 /// - the program ends, and the record gives what the runners' suite expects of the case.
 ///
-/// It breaks where a program that does not find its graph in the map does not ask for it to be loaded: the task fails each time it is handed again, and the test does not end within its limit.
+/// It breaks where a program that does not find its graph in the map does not ask for it to be loaded: the task fails each time it is handed again, and the test does not end within its limit. And it breaks where the reading answers before it loads the graph: the first worker's program then fails its task.
 #[test]
 fn a_run_is_carried_on_by_a_worker_whose_map_holds_no_graph() {
     carried(LIMIT, |rig| async move {
@@ -101,14 +103,25 @@ fn a_run_is_carried_on_by_a_worker_whose_map_holds_no_graph() {
             .serving(
                 &first,
                 Box::pin(async {
-                    let run = rig.start(&case, &first).await;
+                    let run = rig.start(&case, &graphs()).await;
                     rig.store.made(2).await;
                     run
                 }),
             )
             .await;
+        let revision = rig.revision(&run).await;
+        assert!(first.held_graph(&shop(), &revision).is_some());
+        let history = rig.history(&run).await;
+        let failed = history
+            .iter()
+            .filter(|event| event.event_type() == EventType::WorkflowTaskFailed);
+        assert_eq!(
+            failed.count(),
+            0,
+            "the first worker's program did not find the graph"
+        );
         let second = graphs();
-        assert_eq!(second.held_graph(&shop(), &rig.revision(&run).await), None);
+        assert_eq!(second.held_graph(&shop(), &revision), None);
         rig.serving(
             &second,
             Box::pin(async {
@@ -220,6 +233,7 @@ const SHORT_WAITS: &str = r#"{
 /// Scenario: a run of two waits, of 2 seconds and of 1 second, asked for in that order, is carried until its first step's write is made; its worker stops for 3 seconds, so that both timers fire while no worker takes the task; a second worker then carries it to its end.
 ///
 /// Expected behavior:
+/// - the program's history holds the two timers' ends with no task begun between them, so they ended in one task; where they did not, the test fails, and says so, since it then holds nothing;
 /// - the run's record holds the token of the shorter wait before that of the longer one.
 ///
 /// It breaks where what is open is polled in the order in which it was asked for.
@@ -241,6 +255,18 @@ fn two_timers_that_end_in_one_task_are_taken_in_the_order_handed() {
             .await;
         tokio::time::sleep(Duration::from_secs(3)).await;
         rig.serving(&graphs, Box::pin(rig.ended(&run))).await;
+        let history = rig.history(&run).await;
+        let fired: Vec<usize> = (history.iter().enumerate())
+            .filter(|(_, event)| event.event_type() == EventType::TimerFired)
+            .map(|(at, _)| at)
+            .collect();
+        let between = history[fired[0]..fired[1]].iter();
+        let begun = between.filter(|event| event.event_type() == EventType::WorkflowTaskStarted);
+        assert_eq!(
+            begun.count(),
+            0,
+            "the two timers did not end in one task of Temporal's, and the test holds nothing of their order"
+        );
         let record = rig.record(&run).await;
         let place = |node: &str| {
             let mut tokens = record.tokens.iter();
