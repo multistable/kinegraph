@@ -219,7 +219,10 @@ impl RecordWrite {
 pub trait Part {
     /// Returns the number of the write that last changed the part.
     fn changed(&self) -> NonZeroU64;
+}
 
+/// A part of a record that a later write may change: the run's own fields and a firing. A token is none: "A token never changes (law 3)." (record §2.4), so it keeps the number of the write that made it.
+pub trait Changing: Part {
     /// Returns the part, saying that the write numbered `changed` last changed it.
     #[must_use]
     fn changed_at(self, changed: NonZeroU64) -> Self
@@ -231,7 +234,9 @@ impl Part for super::Run {
     fn changed(&self) -> NonZeroU64 {
         self.changed
     }
+}
 
+impl Changing for super::Run {
     fn changed_at(self, changed: NonZeroU64) -> Self {
         Self { changed, ..self }
     }
@@ -241,7 +246,9 @@ impl Part for super::Firing {
     fn changed(&self) -> NonZeroU64 {
         self.changed
     }
+}
 
+impl Changing for super::Firing {
     fn changed_at(self, changed: NonZeroU64) -> Self {
         Self { changed, ..self }
     }
@@ -250,10 +257,6 @@ impl Part for super::Firing {
 impl Part for super::Token {
     fn changed(&self) -> NonZeroU64 {
         self.changed
-    }
-
-    fn changed_at(self, changed: NonZeroU64) -> Self {
-        Self { changed, ..self }
     }
 }
 

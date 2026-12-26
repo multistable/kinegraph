@@ -16,7 +16,7 @@ use std::num::NonZeroU64;
 
 use check::Graph;
 use graphs::{Digest, WorkflowName};
-use runs::record::{Part, Record};
+use runs::record::{Changing, Record};
 use runs::{Instant, Labels, Occurrence, StartKey, Started};
 
 use crate::Step;
@@ -84,7 +84,7 @@ pub fn record_at_start(revision: &Digest, started: &Started, now: Instant, seen:
 }
 
 /// Returns `part`, worked out at the write numbered `next`, as the record holds it: with the number that it had where it is the same as it stood before, as `before`, and else changed at `next`.
-fn stamped<P: Part + PartialEq>(part: P, before: Option<&P>, next: NonZeroU64) -> P {
+fn stamped<P: Changing + PartialEq>(part: P, before: Option<&P>, next: NonZeroU64) -> P {
     let Some(before) = before else {
         return part.changed_at(next);
     };
