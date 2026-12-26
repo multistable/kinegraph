@@ -83,7 +83,7 @@ pub const VALUE_DEEPEST: usize = 128;
 
 /// A server's runner: the local runner or the Temporal runner. The rehearsal is a runner too (foundations §5), and no server's.
 ///
-/// Each is written by its word, `local` or `temporal`, as settings §2 and the local runner's page (local §1) say them. [`ServerRunner::name`] gives the word, and [`ServerRunner::named`] reads a word back through it, so that the two agree.
+/// Each is written by its word, `local` or `temporal`, as settings §2 says them. [`ServerRunner::name`] gives the word, and [`ServerRunner::named`] reads a word back through it, so that the two agree.
 ///
 /// # Examples
 ///
