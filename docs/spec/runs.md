@@ -57,7 +57,7 @@ Owns, each word with the page that defines it:
 | **lost**, of an attempt | [worker](worker.md) |
 | **ended**, of an attempt | [worker](worker.md) |
 | **withheld**, of a secret's value | [worker](worker.md) |
-| **recorded**, of an occurrence under the local runner | [local runner](local.md) |
+| **recorded**, of an occurrence under the local runner or the Temporal runner | [local runner](local.md), [Temporal runner](temporal.md) |
 | **taken**, of an occurrence under the local runner | [local runner](local.md) |
 | **sole use**, of a store | [local runner](local.md) |
 | **program**, of Temporal's | [Temporal runner](temporal.md) |
