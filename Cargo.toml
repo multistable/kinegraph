@@ -98,6 +98,7 @@ jsonata = { package = "kinegraph-jsonata", path = "crates/mechanisms/jsonata" }
 kept-deployments = { package = "kinegraph-kept-deployments", path = "crates/contexts/releases/ports/kept-deployments" }
 kept-live-runs = { package = "kinegraph-kept-live-runs", path = "crates/contexts/runs/ports/kept-live-runs" }
 kept-runs = { package = "kinegraph-kept-runs", path = "crates/contexts/runs/ports/kept-runs" }
+kept-starts = { package = "kinegraph-kept-starts", path = "crates/contexts/runs/ports/kept-starts" }
 listen = { package = "kinegraph-listen", path = "crates/utils/listen" }
 machine = { package = "kinegraph-machine", path = "crates/contexts/runs/domain/machine" }
 nesting = { package = "kinegraph-nesting", path = "crates/utils/nesting" }

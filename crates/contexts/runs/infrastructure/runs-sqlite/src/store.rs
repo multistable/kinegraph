@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The store's module: every statement of the tables of the records, the keys, the starts' `started` and the parts, the calls of the port that keeps the runs over them, and the functions over a transaction that a caller has begun, which the module of the local runner's own port calls in its one transaction of a call, so that no statement of that module names one of these tables.
+//! The store's module: every statement of the tables of the records, the keys, the starts' `started` and the parts, the calls over them of the port that keeps the runs and of the port that reads back the starts that were written, and the functions over a transaction that a caller has begun, which the module of the local runner's own port calls in its one transaction of a call, so that no statement of that module names one of these tables.
 //!
 //! - [`record_written`]: the record's write, the parts and the number, made only where the run has not ended and the store holds the number that the write was made from, with what it came to, a [`Written`].
 //! - [`run_ended`]: the run's end, its ended mark and the removal of its `started`, with what the local runner's own port kept of the run, which that module clears (local §5). Every way a run ends in the crate passes through it.
@@ -26,7 +26,7 @@ use runs::{Instant, Occurrence, RunId};
 use sqlite::{Error, OptionalExtension, Transaction, params, unreadable};
 
 pub(crate) use self::keeping::{start, whole, write};
-pub(crate) use self::reading::{counted, ended_of, named, parts};
+pub(crate) use self::reading::{counted, ended_of, named, parts, start_written, starts_waiting};
 
 use self::keeping::{numbered, parts_kept};
 use self::reading::held;

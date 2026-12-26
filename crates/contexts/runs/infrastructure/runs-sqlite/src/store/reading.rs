@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the module reads: the run that a key names, a record whole or after a number, and a record's number and ended mark, each row read as the port's type, or answered as [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept.
+//! What the module reads: the run that a key names, a record whole or after a number, a record's number and ended mark, what a start was kept with, and the starts that wait for a program, each row read as the port's type, or answered as [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept.
 
 use std::num::NonZeroU64;
 
 use access::Space;
 use graphs::WorkflowName;
 use kept_runs::{KeptParts, NotRead};
+use kept_starts::{Waiting, Written};
 use runs::record::{PartKind, PartText};
-use runs::{RunId, StartKey};
+use runs::{Occurrence, RunId, StartKey};
 use sqlite::{Connection, Error, OptionalExtension, params, read};
 
-use super::failed;
+use super::{failed, first_occurrence, run_of};
 
 /// Returns the run that `key` names among the starts of `workflow` kept in `space`, or none: one statement.
 pub(crate) fn named(
@@ -97,6 +98,61 @@ pub(crate) fn parts(
         })
         .collect::<Result<Vec<PartText>, NotRead>>()?;
     Ok(Some(KeptParts { number, parts }))
+}
+
+/// Returns what the start of `run` in `space` was kept with: its `started`, the instant at which it was taken, and its revision's digest; none where no run of that id is kept there, or where it ended: one transaction that reads one state of the database, the run's digest and ended mark, and, of a live run, its first occurrence.
+///
+/// A live run whose first occurrence is not there, or is not a `started`, is [`NotRead::Unreadable`], since every start keeps one and only its run's end takes it away.
+pub(crate) fn start_written(
+    connection: &mut Connection,
+    space: &Space,
+    run: &RunId,
+) -> Result<Option<Written>, NotRead> {
+    let reading = read(connection).map_err(|error| failed(&error))?;
+    let Some((revision, false)) = run_of(&reading, space, run)? else {
+        return Ok(None);
+    };
+    let Some((Occurrence::Started(started), at)) = first_occurrence(&reading, space, run)? else {
+        return Err(NotRead::Unreadable);
+    };
+    reading.commit().map_err(|error| failed(&error))?;
+    Ok(Some(Written {
+        started,
+        at,
+        revision,
+    }))
+}
+
+/// Returns each start, of every space, whose run's record is numbered 1, in the order of the instants at which they were taken, compared as instants, then of their spaces, then of their runs' ids, the two compared byte by byte: one statement.
+///
+/// The statement reads `runs_started`, which holds a row for each run that has not ended and no other, as its outer loop, and each row's record by its key: `CROSS JOIN` keeps the left table outer in SQLite, so no record of a run that ended is read. An instant is kept as the format writes it, which is not of one width, so its text does not compare as the instant does: the rows are read whole and sorted by their instants here.
+pub(crate) fn starts_waiting(connection: &Connection) -> Result<Vec<Waiting>, NotRead> {
+    let mut statement = connection
+        .prepare(
+            "SELECT runs_started.space, runs_started.run, runs_started.at \
+             FROM runs_started CROSS JOIN runs_records \
+             ON runs_records.space = runs_started.space AND runs_records.run = runs_started.run \
+             WHERE runs_records.number = 1",
+        )
+        .map_err(|error| failed(&error))?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .map_err(|error| failed(&error))?
+        .collect::<Result<Vec<(String, String, String)>, Error>>()
+        .map_err(|error| failed(&error))?;
+    let mut waiting = (rows.into_iter())
+        .map(|(space, run, at)| {
+            Ok(Waiting {
+                space: space.parse().map_err(|_| NotRead::Unreadable)?,
+                run: RunId(run),
+                at: at.parse().map_err(|_| NotRead::Unreadable)?,
+            })
+        })
+        .collect::<Result<Vec<Waiting>, NotRead>>()?;
+    waiting.sort_by(|one, other| {
+        (one.at, &one.space, &one.run.0).cmp(&(other.at, &other.space, &other.run.0))
+    });
+    Ok(waiting)
 }
 
 /// Returns the number of the record of `run` in `space`, and whether a write ended the run, or none where no run of that id is kept there.
