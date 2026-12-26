@@ -38,7 +38,7 @@ from kinegraph.runs.calls import (
     TakeReply,
 )
 from kinegraph.runs.secret import NotInForm
-from kinegraph.server import Answered, Refused, Server, unread, waited, written
+from kinegraph.server import Answered, Met, Server, unread, waited, written
 
 # What the worker says of a wait and of an attempt that it ends.
 _LOG = logging.getLogger(__name__)
@@ -173,7 +173,7 @@ class NotServed(Exception):  # noqa: N818 -- named as the package names a refusa
     message is the refusal's sentence and what to do next.
     """
 
-    def __init__(self, refused: Refused) -> None:
+    def __init__(self, refused: Met) -> None:
         """Holds the refusal that the worker ends with."""
         super().__init__(f"{refused.message} {refused.fix}")
         self.code = refused.code

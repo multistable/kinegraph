@@ -23,7 +23,7 @@ from kinegraph.runs.calls import (
     SettleReplyViolated,
     TakeReply,
 )
-from kinegraph.server import Answered, Refused, Server, written
+from kinegraph.server import Answered, Met, Server, written
 
 if TYPE_CHECKING:
     from pydantic import JsonValue
@@ -138,7 +138,7 @@ def test_a_problem_whose_details_nest_as_deep_as_a_value_may_is_read(desk: Desk)
 
     refusal = beat(told)
 
-    assert isinstance(refusal, Refused)
+    assert isinstance(refusal, Met)
     assert (refusal.code, refusal.reason, refusal.details) == (
         Class.invalid_input,
         "malformed",

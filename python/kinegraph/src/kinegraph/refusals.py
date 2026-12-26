@@ -21,7 +21,7 @@ import re
 from typing import ClassVar, assert_never
 
 from kinegraph.problem import Class
-from kinegraph.server import Refused as Met
+from kinegraph.server import Met
 
 
 class Refusal(Exception):  # noqa: N818 -- the word that API §4 gives what a refused call meets

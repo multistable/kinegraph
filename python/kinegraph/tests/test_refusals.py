@@ -19,7 +19,7 @@ from kinegraph.refusals import (
     raised,
     reason_of,
 )
-from kinegraph.server import Refused as Met
+from kinegraph.server import Met
 
 # The reasons that a server gives, with the class of each.
 REASONS = Path(__file__).parents[3] / "contracts/reasons.json"

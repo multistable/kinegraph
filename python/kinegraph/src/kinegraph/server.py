@@ -133,7 +133,7 @@ class Answered(Generic[ReplyT]):
 
 
 @dataclass(frozen=True)
-class Refused:
+class Met:
     """A call that was refused, or may not have been done, as a leaf's refusal says it.
 
     A problem that comes from the server is carried whole: its `code`, its `reason`, its `title` as
@@ -255,7 +255,7 @@ class Server:
         reply: type[ReplyT] | TypeAdapter[ReplyT],
         *,
         wait_seconds: int = 0,
-    ) -> Answered[ReplyT] | Refused:
+    ) -> Answered[ReplyT] | Met:
         """Returns what the server answers to one call: the call's reply, or the refusal.
 
         `context` is one of the contexts that take a call (API §1). `body` is the call's body, as
@@ -267,7 +267,7 @@ class Server:
         """
         path = f"/v1/spaces/{quote(self.space, safe='')}/{context}/{name}"
         exchanged = await self._exchanged(path, body, wait_seconds)
-        if isinstance(exchanged, Refused):
+        if isinstance(exchanged, Met):
             return exchanged
         status, headers, given = exchanged
         if status == http.HTTPStatus.OK:
@@ -286,7 +286,7 @@ class Server:
             if status in _IN_FRONT:
                 return self._unreachable(f"status {status}, with no problem", wait)
             return unread(status)
-        return Refused(
+        return Met(
             code=problem.code,
             reason=problem.reason,
             message=problem.title,
@@ -297,7 +297,7 @@ class Server:
 
     async def _exchanged(
         self, path: str, content: bytes, wait_seconds: int
-    ) -> tuple[int, http.client.HTTPMessage, bytes] | Refused:
+    ) -> tuple[int, http.client.HTTPMessage, bytes] | Met:
         """Returns the reply's status, headers and body, or the refusal where no reply came."""
         patience = wait_seconds + _REPLY_SECONDS
         try:
@@ -337,9 +337,9 @@ class Server:
             # written, which a server that does not read never takes, past the call's bound.
             writer.transport.abort()
 
-    def _unreachable(self, why: str, wait: int | None = None) -> Refused:
+    def _unreachable(self, why: str, wait: int | None = None) -> Met:
         """Returns the refusal of a call to which no reply came."""
-        return Refused(
+        return Met(
             code=Class.transient,
             reason="server_unreachable",
             message="No reply came from the server.",
@@ -348,9 +348,9 @@ class Server:
             retry_after_seconds=wait,
         )
 
-    def _unverified(self) -> Refused:
+    def _unverified(self) -> Met:
         """Returns the refusal of a call to a server whose certificate is not verified."""
-        return Refused(
+        return Met(
             code=Class.refused,
             reason="server_unverified",
             message="The server's certificate is not verified by this machine's certificates.",
@@ -374,13 +374,13 @@ def written(body: Model | dict[str, JsonValue]) -> bytes:
     return json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
 
 
-def unread(status: int | None) -> Refused:
+def unread(status: int | None) -> Met:
     """Returns the refusal of a reply that is neither the call's nor a problem.
 
     A worker refuses so too a reply to `take` that hands out a job that is not one as worker §2
     writes it, where a read of a secret names no position of its configuration that holds null.
     """
-    return Refused(
+    return Met(
         code=Class.generic,
         reason="reply_unread",
         message="The server's reply is neither what the call answers nor a problem.",
@@ -467,7 +467,7 @@ def _utf8(text: str) -> bytes | None:
         return None
 
 
-def waited(refused: Refused, refusals: int) -> float:
+def waited(refused: Met, refusals: int) -> float:
     """Returns how long to wait, in seconds, before a refused call is asked again.
 
     It is the wait that the refusal's `Retry-After` gives, and where it gives none, the first wait

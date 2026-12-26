@@ -37,7 +37,7 @@ from schemas import definition, schema, validate
 
 from kinegraph.describe import Context
 from kinegraph.runs.calls import Beat, BeatReply
-from kinegraph.server import Answered, Refused, Server, written
+from kinegraph.server import Answered, Met, Server, written
 
 Reply = Callable[[BaseHTTPRequestHandler], None]
 
@@ -439,7 +439,7 @@ def serving(tls: ssl.SSLContext | None) -> Iterator[Desk]:
         )
 
 
-def beat(at: Server, wait_seconds: int = 0) -> Answered[BeatReply] | Refused:
+def beat(at: Server, wait_seconds: int = 0) -> Answered[BeatReply] | Met:
     """Returns what the server answers to one `beat`."""
     return asyncio.run(
         at.call(Context.runs, "beat", written(BEAT), BeatReply, wait_seconds=wait_seconds)

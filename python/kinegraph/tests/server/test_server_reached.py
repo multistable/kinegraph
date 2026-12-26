@@ -22,7 +22,7 @@ from kinegraph import server
 from kinegraph.describe import Context
 from kinegraph.problem import Class
 from kinegraph.runs.calls import BeatReply, BeatVerdict, SettleReplyAccepted, SettleResult
-from kinegraph.server import Answered, Refused, Server, written
+from kinegraph.server import Answered, Met, Server, written
 
 
 def certified(folder: Path, name: str) -> Iterator[tuple[Desk, Path]]:
@@ -82,7 +82,7 @@ def test_an_https_server_is_verified_against_this_machines_certificates(
     monkeypatch.setenv("SSL_CERT_FILE", str(certificate))
     answer = beat(Server.told(desk.address, "shop", {}))
 
-    assert isinstance(refused, Refused)
+    assert isinstance(refused, Met)
     assert (refused.code, refused.reason) == (Class.refused, "server_unverified")
     assert "SSL_CERT_FILE" in refused.fix
     assert asked == 0
@@ -107,7 +107,7 @@ def test_a_trusted_certificate_of_another_name_is_not_verified(
 
     refused = beat(Server.told(desk.address, "shop", {}))
 
-    assert isinstance(refused, Refused)
+    assert isinstance(refused, Met)
     assert (refused.code, refused.reason) == (Class.refused, "server_unverified")
     assert desk.asked == []
 
@@ -143,7 +143,7 @@ def test_an_address_with_no_port_asks_its_schemes_own(
     refused = beat(Server.told(address, "shop", {}))
 
     assert connected == [asked]
-    assert isinstance(refused, Refused)
+    assert isinstance(refused, Met)
     assert refused.reason == "server_unreachable"
 
 
@@ -181,6 +181,6 @@ def test_a_call_to_a_server_that_does_not_read_ends_within_its_bound(
         )
     )
 
-    assert isinstance(refused, Refused)
+    assert isinstance(refused, Met)
     assert refused.reason == "server_unreachable"
     assert refused.details["why"] == "no reply came within 0.2 seconds"

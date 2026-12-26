@@ -32,7 +32,7 @@ from pydantic import JsonValue
 from kinegraph import server
 from kinegraph.problem import Class
 from kinegraph.runs.calls import BeatReply, BeatVerdict
-from kinegraph.server import Answered, Refused, Server
+from kinegraph.server import Answered, Met, Server
 
 # A wait written as the instant at which to ask again, which the library does not read.
 DATE = "Mon, 21 Dec 2026 07:28:00 GMT"
@@ -109,7 +109,7 @@ def test_a_problem_is_carried_whole(desk: Desk) -> None:
 
     refused = [beat(told), beat(told), beat(told), beat(told)]
 
-    said = Refused(
+    said = Met(
         code=Class.transient,
         reason="unavailable",
         message="The unavailable title.",
@@ -154,7 +154,7 @@ def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
 
     refused = beat(Server.told(desk.address, "shop", {}))
 
-    assert isinstance(refused, Refused)
+    assert isinstance(refused, Met)
     assert (refused.code, refused.reason, refused.details) == (
         Class.generic,
         "reply_unread",
@@ -214,7 +214,7 @@ def test_a_reply_that_does_not_come_from_the_server_is_no_reply(
 
     refused = beat(Server.told(desk.address, "shop", {}))
 
-    assert isinstance(refused, Refused)
+    assert isinstance(refused, Met)
     assert (refused.code, refused.reason) == (Class.transient, "server_unreachable")
     assert refused.details["server"] == desk.address
     assert str(refused.details["why"]).startswith(why)
@@ -235,7 +235,7 @@ def test_a_server_that_no_one_listens_for_is_no_reply() -> None:
 
     refused = beat(Server.told(f"http://127.0.0.1:{port}", "shop", {}))
 
-    assert isinstance(refused, Refused)
+    assert isinstance(refused, Met)
     assert refused.reason == "server_unreachable"
     assert str(refused.details["why"]).startswith("the connection failed: ")
 
@@ -260,7 +260,7 @@ def test_a_reply_is_waited_for_beyond_the_hold_and_no_longer(
     unheld = beat(told)
 
     assert held == Answered(BeatReply(verdict=BeatVerdict.go_on))
-    assert isinstance(unheld, Refused)
+    assert isinstance(unheld, Met)
     assert unheld.details["why"] == "no reply came within 0.2 seconds"
 
 
