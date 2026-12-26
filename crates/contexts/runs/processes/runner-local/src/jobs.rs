@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A worker's `take`: the attempts that may be handed it, each handed out with the run's record (local §4, worker §4), and the job that it is handed for each, with a trace made at its hand-out (worker §2).
 
+use std::num::{NonZeroU64, NonZeroU128};
 use std::time::Duration;
 
 use access::Space;
@@ -9,7 +10,7 @@ use kept_live_runs::{HandOut, KeptLiveRuns, NotHandedOut, ReadyAttempt, deadline
 use kept_runs::KeptRuns;
 use runner::{Clock, Unavailable};
 use runs::record::Worker;
-use runs::{Attempt, Instant, Job, MaxJobs, RunId, TakeReply};
+use runs::{Attempt, Instant, Job, MaxJobs, RunId, TakeReply, trace_of};
 use tokio::task::yield_now;
 
 use crate::handle::Taking;
@@ -184,23 +185,13 @@ fn job(space: &Space, run: &RunId, attempt: &Attempt, now: Instant, trace: Strin
     Job::handed_out(space, run, attempt, deadline, trace)
 }
 
-/// Returns a trace made for one hand-out, as version `00` of the W3C's Trace Context writes it in `traceparent`: a trace's id of 16 random bytes and a parent's id of 8, each in lower-case hexadecimal, and the flags `00`, since this build records no span of the runner's own. None where the system gives no random bytes, or gives an id that is all zero, which the Trace Context refuses.
+/// Returns a trace made for one hand-out, as [`trace_of`] writes it: a trace's id of 16 random bytes and a parent's id of 8, and the flags `00`, since this build records no span of the runner's own. None where the system gives no random bytes, or gives an id that is all zero, which the Trace Context refuses.
 fn trace() -> Option<String> {
     let mut trace = [0_u8; 16];
     let mut parent = [0_u8; 8];
     getrandom::fill(&mut trace).ok()?;
     getrandom::fill(&mut parent).ok()?;
-    let zero = |bytes: &[u8]| bytes.iter().all(|byte| *byte == 0);
-    if zero(&trace) || zero(&parent) {
-        return None;
-    }
-    Some(format!("00-{}-{}-00", hex(&trace), hex(&parent)))
-}
-
-/// Returns the random bytes of a trace, `bytes`, in lower-case hexadecimal, two digits for each, as [`trace`] writes them; never a key or a tag, which [`runs::hashed`] writes.
-fn hex(bytes: &[u8]) -> String {
-    (bytes.iter())
-        .flat_map(|byte| [byte >> 4, byte & 0x0f])
-        .filter_map(|digit| char::from_digit(u32::from(digit), 16))
-        .collect()
+    let trace_id = NonZeroU128::new(u128::from_be_bytes(trace))?;
+    let parent_id = NonZeroU64::new(u64::from_be_bytes(parent))?;
+    Some(trace_of(trace_id, parent_id))
 }

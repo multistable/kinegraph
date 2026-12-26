@@ -32,7 +32,7 @@ use std::time::Duration;
 
 pub use crossing::raw;
 pub use ids::{ActivityId, ProgramId};
-pub use issued::{Activity, Issued, Queues, issued};
+pub use issued::{Activity, Issued, Queues, issued, trace_of_draw};
 pub use outcomes::{ApplicationFailure, Outcome, Timeout, read, taken};
 pub use program::PROGRAM;
 pub use runner::TemporalRunner;

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the runner issues for each command of a step (Temporal runner §4, §5), as the runner's own plain values: an activity for a `run`, a timer for a `set_timer`, and the program's end for a `finish`.
+//! What the runner issues for each command of a step (Temporal runner §4, §5), as the runner's own plain values: an activity for a `run`, a timer for a `set_timer`, and the program's end for a `finish`; and the trace that the program writes of its draw for a job's argument.
 
 use std::collections::BTreeMap;
+use std::num::{NonZeroU64, NonZeroU128};
 use std::time::Duration;
 
 use access::Space;
 use graphs::{KindAndVersion, KindName};
-use runs::{Attempt, AttemptKey, Command, Instant, Job, LOST_AFTER, RunId, TimerKey};
+use runs::{Attempt, AttemptKey, Command, Instant, Job, LOST_AFTER, RunId, TimerKey, trace_of};
 use serde_json::Value;
 
 use crate::ActivityId;
@@ -168,4 +169,15 @@ pub fn issued(command: &Command, space: &Space, run: &RunId, queues: &Queues) ->
         },
         Command::Finish { key: _, ended: _ } => Issued::End,
     }
+}
+
+/// Returns the trace of a job that the program writes of its draw of three random numbers, `draw`, as [`trace_of`] writes it: the trace's id of the first two, the first its high half, and the parent's id of the third. A low half or a parent's id of zero is written as 1, so that neither id is zero, and the same draw always gives the same text, which a history keeps in the job's argument.
+#[must_use]
+pub fn trace_of_draw(draw: [u64; 3]) -> String {
+    let [high, low, parent] = draw;
+    let trace_id = (u128::from(high) << 64) | u128::from(low.max(1));
+    trace_of(
+        NonZeroU128::new(trace_id).unwrap_or(NonZeroU128::MIN),
+        NonZeroU64::new(parent).unwrap_or(NonZeroU64::MIN),
+    )
 }
