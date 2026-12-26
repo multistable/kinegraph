@@ -80,7 +80,7 @@ pub struct Tables {
 impl Tables {
     /// Returns the adapter over `connection`, to a database that [`MAKE_TABLES`] has moved.
     ///
-    /// `connection` is one that `sqlite::make` or `sqlite::open` gave, to a file in the write-ahead log, with its busy time and `foreign_keys = ON`; or one that `sqlite::memory` gave, to a database in memory, with `foreign_keys = ON` alone; or one that `sqlite::SharedMemory` opened, to a database in memory that the connections of one process share by its name, with its busy time and `foreign_keys = ON`, where within one process no two transactions overlap, since the server runs on one thread and every call of an adapter ends before the thread is given back. The calls are written for such a one: on a file in the rollback journal, a keep would stop the reads of other connections, and with foreign keys off, the tables would take a manifest or a live revision of no revision kept.
+    /// `connection` is one that `sqlite::make` or `sqlite::open` gave, to a file in the write-ahead log, with its busy time and `foreign_keys = ON`; or one that `sqlite::memory` gave, to a database in memory, with `foreign_keys = ON` alone; or one that `sqlite::SharedMemory` opened, to a database in memory that the connections of one process share by its name, with its busy time and `foreign_keys = ON`, over which no two transactions overlap where every call runs on one thread, as the server's runtime does (`Listening` in `crates/hosts/kinegraph/src/serve.rs`). The calls are written for such a one: on a file in the rollback journal, a keep would stop the reads of other connections, and with foreign keys off, the tables would take a manifest or a live revision of no revision kept.
     ///
     /// # Examples
     ///

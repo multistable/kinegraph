@@ -24,7 +24,7 @@ use ui_files::File;
 use worker_calls::{BEAT, SETTLE, TAKE};
 
 use crate::serve::BOUNDS;
-use crate::space::{InSpace, Served};
+use crate::space::{AnsweredInSpace, Served};
 
 /// What a request of `GET` names among the routes that ask no credential.
 #[derive(Clone, Copy)]
@@ -76,23 +76,23 @@ async fn ready(phase: Phase, deployed: &impl DeployedSpaces) -> Response<Full<By
 
 /// A call outside every space that the program serves, by what answers it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Outside {
+enum AnsweredOutside {
     /// access's `whoami`.
     Whoami,
 }
 
 /// Returns the calls that the program serves.
-fn calls() -> Calls<InSpace, Outside> {
+fn calls() -> Calls<AnsweredInSpace, AnsweredOutside> {
     Calls::new(
         [
-            (START, InSpace::Start),
-            (READ, InSpace::Read),
-            (TAKE, InSpace::Take),
-            (BEAT, InSpace::Beat),
-            (SETTLE, InSpace::Settle),
-            (DEPLOY, InSpace::Deploy),
+            (START, AnsweredInSpace::Start),
+            (READ, AnsweredInSpace::Read),
+            (TAKE, AnsweredInSpace::Take),
+            (BEAT, AnsweredInSpace::Beat),
+            (SETTLE, AnsweredInSpace::Settle),
+            (DEPLOY, AnsweredInSpace::Deploy),
         ],
-        [(WHOAMI, Outside::Whoami)],
+        [(WHOAMI, AnsweredOutside::Whoami)],
     )
 }
 
@@ -103,7 +103,7 @@ pub(crate) struct Routes {
     /// Where the server is in its run, which readiness follows.
     phases: Phases,
     /// What judges every request but those of the open routes.
-    judge: Judge<InSpace, Outside>,
+    judge: Judge<AnsweredInSpace, AnsweredOutside>,
     /// What the calls in a space are answered over.
     served: Served,
 }
@@ -150,7 +150,7 @@ impl Answers for Routes {
         Ok(match self.judge.judge(&head, body).await? {
             Judged::Refused(refusal) => problem(refusal),
             Judged::Admitted(Admitted::Outside {
-                answered: Outside::Whoami,
+                answered: AnsweredOutside::Whoami,
                 principal,
                 body,
             }) => answer_whoami(&principal, &body, &*self.served.releases).await,

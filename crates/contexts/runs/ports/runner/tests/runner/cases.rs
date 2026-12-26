@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A case's graph: the one that the check makes of its document beside its manifests.
+//! A case's graph, the one that the check makes of its document beside its manifests; and a case found by its name.
 
-use kinegraph_runner::{cases, graph_of};
+use kinegraph_runner::{case, cases, graph_of};
 
 /// Every case of the fixture gives its graph, and a document or a lock file that the check refuses gives none.
 ///
@@ -24,10 +24,28 @@ fn each_case_gives_its_graph_and_a_refused_one_gives_none() {
             case.name
         );
     }
-    let case = |name: &str| (cases.iter()).find(|case| case.name == name).unwrap();
-    let (thin, two_waits) = (case("thin_big"), case("two_waits"));
+    let (thin, two_waits) = (case("thin_big").unwrap(), case("two_waits").unwrap());
     assert!(graph_of(thin.document, &[]).is_none());
     assert!(graph_of(thin.document, &["not { JSON"]).is_none());
     assert!(graph_of(two_waits.document, &[]).is_some());
     assert!(graph_of(two_waits.document, &["{}"]).is_none());
+}
+
+/// Each case is found by its own name, and a name that no case has finds none.
+///
+/// Scenario: each case of the suite is asked for by its name; then a name that no case has, `no_such_case`; then `thin`, which begins a case's name, and `thin_big_more`, a case's name with more after it.
+///
+/// Expected behavior:
+/// - each name gives the case of that name, with its document;
+/// - `no_such_case` gives none;
+/// - `thin` and `thin_big_more` give none, for a case is found by its whole name alone.
+#[test]
+fn each_case_is_found_by_its_name_and_a_name_that_no_case_has_finds_none() {
+    for listed in cases() {
+        let found = case(listed.name).map(|found| (found.name, found.document));
+        assert_eq!(found, Some((listed.name, listed.document)));
+    }
+    assert!(case("no_such_case").is_none());
+    assert!(case("thin").is_none());
+    assert!(case("thin_big_more").is_none());
 }

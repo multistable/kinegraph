@@ -28,5 +28,5 @@ workspace = true
 # and the phase. The program gives the runtime.
 [dependencies]
 hyper = { version = "1.12.0", default-features = false, features = ["http1", "server"] }
-hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
+hyper-util.workspace = true
 tokio = { workspace = true, features = ["sync"] }
