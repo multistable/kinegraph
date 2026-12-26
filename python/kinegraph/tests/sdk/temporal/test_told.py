@@ -466,16 +466,17 @@ def test_a_queue_that_holds_the_space_needs_a_space_s_name(
     assert (refused.value.reason, refused.value.details) == (reason, details)
 
 
-def test_the_space_is_not_read_where_no_queue_holds_it() -> None:
+@pytest.mark.parametrize("space", ["Not A Space", None])
+def test_the_space_is_not_read_where_no_queue_holds_it(space: str | None) -> None:
     """Where no queue's name holds `{space}`, nothing of the space is read.
 
-    Scenario: the worker's queues hold no `{space}`; the variable holds no space's name, and so
-    does what the code names.
+    Scenario: the worker's queues hold no `{space}`, and the variable holds no space's name; the
+    code names no space's name either, or names none.
 
     Expected behavior:
     - the worker starts, and asks on the namespace's queue.
     """
-    named = Named(address="127.0.0.1:7233", space="Not A Space")
+    named = Named(address="127.0.0.1:7233", space=space)
 
     read = told(named, environ={"KINEGRAPH_SPACE": "Not A Space"})
 
