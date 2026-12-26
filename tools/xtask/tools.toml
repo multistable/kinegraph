@@ -152,3 +152,22 @@ machine = "linux-x86_64"
 url = "https://github.com/betterleaks/betterleaks/releases/download/v1.10.0/betterleaks_1.10.0_linux_x64.tar.gz"
 sha256 = "9d9ad503cd5d80d18a939352266c3fcca52f10da9b83cd5cfe646989b13940fe"
 program = "betterleaks"
+
+# Of 8 December 2026. Temporal's command-line tool, whose development server the Temporal
+# runner's tests start: in memory, on a free port of `127.0.0.1`, each server a child of its
+# test and stopped with it.
+[[tool]]
+name = "temporal"
+version = "1.10.2"
+machine = "macos-aarch64"
+url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_darwin_arm64.tar.gz"
+sha256 = "517b60d811253a8e2b109896ae6fbbd2f261d67bd07f8da85ba78e331f2bc0dc"
+program = "temporal"
+
+[[tool]]
+name = "temporal"
+version = "1.10.2"
+machine = "linux-x86_64"
+url = "https://github.com/temporalio/cli/releases/download/v1.10.2/temporal_cli_1.10.2_linux_amd64.tar.gz"
+sha256 = "83393382bc386e64e6b18fd62e2f145662e38a130b075c9c71c4ff65eacf7894"
+program = "temporal"

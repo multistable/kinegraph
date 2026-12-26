@@ -51,6 +51,13 @@ impl CheckedGraphs {
         Ok(graph)
     }
 
+    /// Returns the graph that the map holds under `space` and `digest`, which is then the most recently read; none where it holds none. Nothing is read or checked: a caller that may read no store, such as a run's program under the Temporal runner, reads the map so.
+    #[must_use]
+    pub fn held_graph(&self, space: &Space, digest: &Digest) -> Option<Arc<Graph>> {
+        let key = (space.clone(), digest.clone());
+        self.held().get(&key).map(Arc::clone)
+    }
+
     /// Returns what the map holds. A caller that panicked while it held it left nothing half written, since each change is one call of the map, so what it left is read as it stands.
     fn held(&self) -> MutexGuard<'_, LruCache<(Space, Digest), Arc<Graph>>> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)

@@ -174,3 +174,17 @@ fn a_piece_s_write_and_reading_have_ids_of_the_snapshot_s_number_and_the_piece_s
         assert_eq!(ActivityId::piece_read(snapshot, piece).as_str(), read);
     }
 }
+
+/// The reading of a run's written start has one id, which no key's id or write's id takes.
+///
+/// Scenario: the id of the reading of a start is made.
+///
+/// Expected behavior:
+/// - it is `start-read`;
+/// - no key's id is `start-read`, since a key's id is 64 hexadecimal digits.
+#[test]
+fn the_reading_of_a_start_has_the_id_start_read() {
+    let id = ActivityId::start_read();
+    assert_eq!(id.as_str(), "start-read");
+    assert!(!is_hex(id.as_str(), 64));
+}

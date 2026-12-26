@@ -30,6 +30,8 @@ pub enum Unread {
     DetailsPastOne,
     /// An application failure's delay before a next try is past the most that a failure's wait may be, [`runs::MOST_RETRY_AFTER`].
     WaitPastTheMost,
+    /// Temporal handed no value, or more than one, where one value is read ([`one_value`]): an activity's result, or the argument or the answer of a program or of an activity.
+    NotOneValue,
 }
 
 /// Returns `value` as it crosses Temporal: its canonical form (document §1), encoded as [`JSON_PLAIN`].
@@ -57,4 +59,16 @@ pub fn value_of(encoded: &Encoded) -> Result<Value, Unread> {
         runs::Unread::TooDeep => Unread::TooDeep,
         runs::Unread::NotRead => Unread::NotJson,
     })
+}
+
+/// Returns the one value that `values` hold, as Temporal handed them where one value is read, as [`value_of`] reads it.
+///
+/// # Errors
+///
+/// [`Unread::NotOneValue`] where `values` hold none or more than one, and what [`value_of`] refuses of the one.
+pub fn one_value(values: &[Encoded]) -> Result<Value, Unread> {
+    match values {
+        [one] => value_of(one),
+        [] | [_, _, ..] => Err(Unread::NotOneValue),
+    }
 }

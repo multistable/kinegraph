@@ -94,7 +94,7 @@ Where several servers serve, each answers for itself. A metric's name is no part
 
 ## 7. Laws
 
-Each law names what holds it.
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
 
 | # | Law | Held by |
 |---|---|---|
