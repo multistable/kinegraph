@@ -22,7 +22,7 @@ from kinegraph.model import Model
 
 
 class Edition1(RootModel[int]):
-    root: Annotated[int, Field(ge=0, le=9007199254740991)]
+    root: Annotated[int, Field(ge=1, le=9007199254740991)]
     """A number that a later build adds to the set, which a reader takes as a name, and reads on (versions §2)."""
 
 
