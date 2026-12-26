@@ -152,16 +152,17 @@ fn a_file_that_is_not_read_is_said_with_its_path() {
 
 /// A line of a file that is no TOML ends at a line feed, at a carriage return and the line feed after it, or at a carriage return alone, as the check's parser ends one; `toml` chooses the place that it says.
 ///
-/// Scenario: seven files, each no TOML:
+/// Scenario: eight files, each no TOML:
 /// - `mode = "development"\nlisten = \n`, whose second line, after a line feed, gives a key no value;
 /// - `mode = "development"\r\nlisten = \r\n`, the same with each line ended by a carriage return and a line feed;
 /// - `mode = "development"\r\r\nlisten = 1\n`, of whose first carriage return, alone, `toml` says the place just after it, the second;
 /// - a carriage return alone in a bare line, `mode = "development"\rlisten = 1`, after a comment, `# a\rmode = "development"`, and in a multi-line string, `mode = """a\rb"""`, of each of which `toml` says the place just after it;
+/// - a carriage return alone as the file's last byte, `mode = "development"\r`, of which `toml` says the place just after it, the end of the text;
 /// - a carriage return alone in a one-line string, `mode = "a\rb"`, of which it says the carriage return itself.
 ///
 /// Expected behavior:
 /// - the first two are no TOML at line 2, column 10;
-/// - the third, and the bare line, the comment and the multi-line string, at line 2, column 1;
+/// - the third, and the bare line, the comment, the multi-line string and the last byte, at line 2, column 1;
 /// - the one-line string at line 1, column 10, the carriage return's.
 #[test]
 fn a_line_of_a_file_that_is_no_toml_ends_where_the_checks_parser_ends_one() {
@@ -186,9 +187,19 @@ fn a_line_of_a_file_that_is_no_toml_ends_where_the_checks_parser_ends_one() {
             "# a\rmode = \"development\"\n",
             "mode = \"\"\"a\rb\"\"\"\n",
             "mode = \"a\rb\"\n",
+            "mode = \"development\"\r",
         ]
         .map(placed),
-        [(2, 10), (2, 10), (2, 1), (2, 1), (2, 1), (2, 1), (1, 10)]
+        [
+            (2, 10),
+            (2, 10),
+            (2, 1),
+            (2, 1),
+            (2, 1),
+            (2, 1),
+            (1, 10),
+            (2, 1)
+        ]
     );
 }
 
