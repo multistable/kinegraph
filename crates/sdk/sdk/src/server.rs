@@ -37,7 +37,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use exchange::{Address, Endpoint, Failed, Replied, Source, credential};
+use exchange::{Address, Peer, Replied, Source, Unreplied, credential};
 use output::{Context, ReplyRead};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -50,7 +50,7 @@ const REPLY_SECONDS: u64 = 60;
 /// The server that a worker asks, in its one space, with the credential that it presents.
 pub struct Server {
     /// The server's address, judged, with what verifies it where it is `https://`.
-    endpoint: Endpoint,
+    peer: Peer,
     /// The space whose jobs the worker takes.
     space: String,
     /// Where the credential is read, where there is one.
@@ -154,7 +154,7 @@ impl Server {
             }
         };
         Ok(Self {
-            endpoint: Endpoint::new(judged, variables),
+            peer: Peer::new(judged, variables),
             space: space.to_owned(),
             source,
             last: Mutex::new(last),
@@ -164,7 +164,7 @@ impl Server {
     /// Returns the server's address, as it was told.
     #[must_use]
     pub fn address(&self) -> &str {
-        self.endpoint.address().written()
+        self.peer.address().written()
     }
 
     /// Returns the space whose jobs the worker takes.
@@ -208,7 +208,7 @@ impl Server {
         let credential = self.credential();
         let patience = u64::from(wait_seconds) + REPLY_SECONDS;
         let exchanged =
-            self.endpoint
+            self.peer
                 .exchanged(&path, body.to_string().into_bytes(), credential.as_deref());
         let replied = tokio::time::timeout(Duration::from_secs(patience), exchanged)
             .await
@@ -219,20 +219,20 @@ impl Server {
                     None,
                 )
             })?
-            .map_err(|failed| self.failed(failed))?;
+            .map_err(|unreplied| self.unreplied(unreplied))?;
         self.read(&replied)
     }
 
     /// Returns the refusal of an exchange that gave no reply.
-    fn failed(&self, failed: Failed) -> Refused {
-        match failed {
-            Failed::Connection(why) => Refused::unreachable(
+    fn unreplied(&self, unreplied: Unreplied) -> Refused {
+        match unreplied {
+            Unreplied::Connection(why) => Refused::unreachable(
                 self.address(),
                 &format!("the connection failed: {why}"),
                 None,
             ),
-            Failed::Unverified => Refused::unverified(self.address()),
-            Failed::NotHttp => Refused::unread(None),
+            Unreplied::Unverified => Refused::unverified(self.address()),
+            Unreplied::NotHttp => Refused::unread(None),
         }
     }
 

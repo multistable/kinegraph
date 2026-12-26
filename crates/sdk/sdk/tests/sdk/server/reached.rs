@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How a server is reached: its port, the certificate and the name that verify it, and the bound of a call that it does not read; the twin of the Python package's `test_server_reached.py`.
+//! How a server is reached: its port, the certificate and the name that verify it, the bound of a call that it does not read, and the connection of a call that its caller gives up; the twin of the Python package's `test_server_reached.py`.
 //!
 //! The certificate of a server over TLS is made for each test by `openssl`, as `desk.rs` says, and no system holds it.
 
 use std::ffi::OsString;
+use std::io::Read as _;
 use std::net::TcpListener;
+use std::sync::mpsc;
 use std::time::Duration;
 
 use kinegraph_sdk::{Class, Context, Server};
@@ -221,4 +223,61 @@ fn a_call_to_a_server_that_does_not_read_ends_within_its_bound() {
         refusal.details()["why"],
         json!("no reply came within 60 seconds")
     );
+}
+
+/// A call that its caller gives up closes its connection, while the program goes on.
+///
+/// Scenario: a server takes the connection of a settle of a text of 16 MB and reads nothing of it, so that the call is still writing its body; the test's own bound, of half a second, gives the call up; then, while the runtime still runs, the server reads the connection to its end, waiting ten seconds at most for each part.
+///
+/// Expected behavior:
+/// - the call is given up;
+/// - the server reads part of the body and then the connection's end, within its bound, where a connection kept open after its call would write the whole body and wait for a reply.
+#[test]
+fn a_call_that_its_caller_gives_up_closes_its_connection() {
+    let mute = TcpListener::bind("127.0.0.1:0").unwrap();
+    let server = Server::told(
+        Some(&format!("http://{}", mute.local_addr().unwrap())),
+        Some("shop"),
+        &told(&[]),
+    )
+    .unwrap();
+    let settle =
+        json!({"protocol": 1, "key": "k1", "attempt": 1, "result": "x".repeat(16_000_000)});
+    let (given_up, read_on) = mpsc::channel::<()>();
+    let (ended, read) = mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let (mut stream, _) = mute.accept().unwrap();
+        let _ = read_on.recv();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let mut bytes = Vec::new();
+        let whole = stream.read_to_end(&mut bytes).is_ok();
+        let _ = ended.send(whole && bytes.len() < 16_000_000);
+    });
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+
+    let (gave_up, closed) = runtime.block_on(async {
+        let call = server.call::<BeatReplyRead>(Context::Runs, "settle", &settle, 0);
+        let gave_up = tokio::time::timeout(Duration::from_millis(500), call)
+            .await
+            .is_err();
+        let _ = given_up.send(());
+        let mut closed = None;
+        for _ in 0..2_000 {
+            if let Ok(seen) = read.try_recv() {
+                closed = Some(seen);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        (gave_up, closed)
+    });
+
+    reader.join().unwrap();
+    assert!(gave_up);
+    assert_eq!(closed, Some(true));
 }

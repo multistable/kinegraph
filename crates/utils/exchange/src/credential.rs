@@ -4,11 +4,23 @@
 //! A credential is what its variable or its file holds, less the white space around it, and is none where what is left is empty, not UTF-8, longer than the bound that its caller gives, or holds white space inside or a control character. White space is what Python's `str.isspace` takes: Rust's own, and the four separators from U+001C to U+001F.
 
 use std::ffi::OsString;
+use std::fmt;
 use std::fs;
 use std::path::PathBuf;
 
 /// Where a credential is read: the text of a variable, or a file that another variable names.
-#[derive(Clone, Debug)]
+///
+/// Its `Debug` names the case, and the path of a file, and never writes a variable's text, which is the credential.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_exchange::Source;
+///
+/// let given = Source::Given("a-secret-credential".into());
+/// assert!(!format!("{given:?}").contains("a-secret-credential"));
+/// ```
+#[derive(Clone)]
 pub enum Source {
     /// A variable's text, as the system holds it.
     Given(OsString),
@@ -16,7 +28,19 @@ pub enum Source {
     File(PathBuf),
 }
 
+impl fmt::Debug for Source {
+    /// Writes the case's name, and the path of a file; never a variable's text.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Given(_) => formatter.write_str("Given"),
+            Self::File(path) => formatter.debug_tuple("File").field(path).finish(),
+        }
+    }
+}
+
 /// Why what a variable or a file holds is no credential. It holds nothing of what was read.
+///
+/// `Empty`, `TooLong`, `WhiteSpace` and `ControlCharacter` are named as command line §5 names the causes of `credential_unusable`.
 #[derive(Debug)]
 pub enum Unusable {
     /// It holds nothing but white space.
@@ -26,9 +50,9 @@ pub enum Unusable {
     /// It is longer than its bound.
     TooLong,
     /// It holds white space inside.
-    SpaceInside,
+    WhiteSpace,
     /// It holds a control character.
-    Control,
+    ControlCharacter,
     /// The file cannot be read, as the system says.
     Unreadable(std::io::Error),
 }
@@ -47,7 +71,7 @@ pub enum Unusable {
 /// let given = Source::Given(" a-credential\n".into());
 /// assert_eq!(credential(&given, 64).ok().as_deref(), Some("a-credential"));
 /// let spaced = Source::Given("a credential".into());
-/// assert!(matches!(credential(&spaced, 64), Err(Unusable::SpaceInside)));
+/// assert!(matches!(credential(&spaced, 64), Err(Unusable::WhiteSpace)));
 /// ```
 pub fn credential(source: &Source, longest: usize) -> Result<String, Unusable> {
     let bytes = match source {
@@ -87,10 +111,10 @@ fn judged(read: Read<'_>, longest: usize) -> Result<String, Unusable> {
         return Err(Unusable::TooLong);
     }
     if credential.chars().any(spacious) {
-        return Err(Unusable::SpaceInside);
+        return Err(Unusable::WhiteSpace);
     }
     if credential.chars().any(char::is_control) {
-        return Err(Unusable::Control);
+        return Err(Unusable::ControlCharacter);
     }
     Ok(credential.to_owned())
 }
