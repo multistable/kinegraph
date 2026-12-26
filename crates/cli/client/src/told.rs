@@ -7,11 +7,13 @@ use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::net::Ipv6Addr;
-use std::path::PathBuf;
 
 use access::Space;
 use cli_runtime::{Expected, Place};
-use exchange::{Address, DEVELOPMENT, Peer, Source, Unusable, credential};
+use exchange::{
+    Address, BothGiven, CREDENTIAL_FILE_VARIABLE, CREDENTIAL_VARIABLE, DEVELOPMENT, Peer,
+    SERVER_VARIABLE, SPACE_VARIABLE, Source, Unusable, credential,
+};
 use output::{
     CredentialSource, CredentialUnusable, CredentialWhy, InvalidArgument, InvalidVariable, Named,
     ProgramRefusal, ServerAsked, Source as Given, SpaceAsked,
@@ -27,15 +29,6 @@ const ADDRESS: &str = concat!(
 
 /// How a space's name is written, said in each refusal of one (principals §1).
 const SPACE: &str = "a space's name: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most";
-
-/// The variable of the server's address.
-const SERVER_VARIABLE: &str = "KINEGRAPH_SERVER";
-/// The variable of the space.
-const SPACE_VARIABLE: &str = "KINEGRAPH_SPACE";
-/// The variable that holds the credential.
-const CREDENTIAL: &str = "KINEGRAPH_CREDENTIAL";
-/// The variable that names the file that holds the credential.
-const CREDENTIAL_FILE: &str = "KINEGRAPH_CREDENTIAL_FILE";
 
 /// What the three variables of command line §6 say, each judged, and none read whose option is given.
 #[derive(Clone, Debug)]
@@ -58,7 +51,7 @@ impl Variables {
         variables: &HashMap<OsString, OsString>,
         gives: impl Fn(&str) -> bool,
     ) -> Result<Self, ProgramRefusal> {
-        let read = |name: &str| variables.get(OsStr::new(name));
+        let read = |name: &str| variables.get(OsStr::new(name)).map(OsString::as_os_str);
         let invalid = |variable: &str, expected: &str| {
             ProgramRefusal::InvalidVariable(InvalidVariable {
                 variable: variable.to_owned(),
@@ -79,15 +72,11 @@ impl Variables {
             }
             None => None,
         };
-        let credential = match (read(CREDENTIAL), read(CREDENTIAL_FILE)) {
-            (Some(_), Some(_)) => {
-                let expected = format!("no value where {CREDENTIAL} is set");
-                return Err(invalid(CREDENTIAL_FILE, &expected));
-            }
-            (Some(text), None) => Some(Source::Given(text.clone())),
-            (None, Some(named)) => Some(Source::File(PathBuf::from(named))),
-            (None, None) => None,
-        };
+        let credential = Source::of(read(CREDENTIAL_VARIABLE), read(CREDENTIAL_FILE_VARIABLE))
+            .map_err(|BothGiven| {
+                let expected = format!("no value where {CREDENTIAL_VARIABLE} is set");
+                invalid(CREDENTIAL_FILE_VARIABLE, &expected)
+            })?;
         Ok(Self {
             server,
             space,

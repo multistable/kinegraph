@@ -37,11 +37,13 @@ pub use refusal::{Answered, NotStarted, Refused, Unstarted};
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
-use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use exchange::{Address, DEVELOPMENT, Peer, Replied, Source, Unreplied, credential, quoted};
+use exchange::{
+    Address, BothGiven, CREDENTIAL_FILE_VARIABLE, CREDENTIAL_VARIABLE, DEVELOPMENT, Peer, Replied,
+    SERVER_VARIABLE, SPACE_VARIABLE, Source, Unreplied, credential, quoted,
+};
 use output::{Context, ReplyRead};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -84,42 +86,39 @@ impl Server {
         space: Option<&str>,
         variables: &HashMap<OsString, OsString>,
     ) -> Result<Self, NotStarted> {
-        let read = |name: &str| variables.get(OsStr::new(name));
-        let variable = read("KINEGRAPH_SERVER");
+        let read = |name: &str| variables.get(OsStr::new(name)).map(OsString::as_os_str);
+        let variable = read(SERVER_VARIABLE);
         if let (None, Some(variable)) = (server, variable)
             && variable.to_str().and_then(Address::parse).is_none()
         {
             return Err(NotStarted::new(
                 format!(
-                    "KINEGRAPH_SERVER holds no server's address: set it to {ADDRESS}, or unset it"
+                    "{SERVER_VARIABLE} holds no server's address: set it to {ADDRESS}, or unset it"
                 ),
                 Unstarted::InvalidVariable,
-                &[("variable", "KINEGRAPH_SERVER"), ("expected", ADDRESS)],
+                &[("variable", SERVER_VARIABLE), ("expected", ADDRESS)],
             ));
         }
-        let given = read("KINEGRAPH_CREDENTIAL");
-        let named = read("KINEGRAPH_CREDENTIAL_FILE");
-        if given.is_some() && named.is_some() {
-            return Err(NotStarted::new(
-                "KINEGRAPH_CREDENTIAL and KINEGRAPH_CREDENTIAL_FILE are both set: unset one, and keep either the credential or the file that holds it".to_owned(),
-                Unstarted::InvalidVariable,
-                &[
-                    ("variable", "KINEGRAPH_CREDENTIAL_FILE"),
-                    ("expected", "no value where KINEGRAPH_CREDENTIAL is set"),
-                ],
-            ));
-        }
+        let source = Source::of(read(CREDENTIAL_VARIABLE), read(CREDENTIAL_FILE_VARIABLE))
+            .map_err(|BothGiven| {
+                let expected = format!("no value where {CREDENTIAL_VARIABLE} is set");
+                NotStarted::new(
+                    format!("{CREDENTIAL_VARIABLE} and {CREDENTIAL_FILE_VARIABLE} are both set: unset one, and keep either the credential or the file that holds it"),
+                    Unstarted::InvalidVariable,
+                    &[("variable", CREDENTIAL_FILE_VARIABLE), ("expected", &expected)],
+                )
+            })?;
         let spaced = if space.is_none() {
-            read("KINEGRAPH_SPACE")
+            read(SPACE_VARIABLE)
         } else {
             None
         };
-        let spaced = match spaced.map(|spaced| spaced.to_str()) {
+        let spaced = match spaced.map(OsStr::to_str) {
             Some(None) => {
                 return Err(NotStarted::new(
-                    format!("KINEGRAPH_SPACE holds bytes that are not UTF-8: set it to {SPACE}"),
+                    format!("{SPACE_VARIABLE} holds bytes that are not UTF-8: set it to {SPACE}"),
                     Unstarted::InvalidVariable,
-                    &[("variable", "KINEGRAPH_SPACE"), ("expected", SPACE)],
+                    &[("variable", SPACE_VARIABLE), ("expected", SPACE)],
                 ));
             }
             Some(Some(spaced)) => Some(spaced),
@@ -138,16 +137,13 @@ impl Server {
         let space = space.or(spaced).unwrap_or_default();
         if space.is_empty() {
             return Err(NotStarted::new(
-                "no space is named: set KINEGRAPH_SPACE to the space whose jobs the worker takes, or name it where the worker is made".to_owned(),
+                format!(
+                    "no space is named: set {SPACE_VARIABLE} to the space whose jobs the worker takes, or name it where the worker is made"
+                ),
                 Unstarted::NoSpace,
                 &[],
             ));
         }
-        let source = match (given, named) {
-            (_, Some(named)) => Some(Source::File(PathBuf::from(named))),
-            (Some(given), None) => Some(Source::Given(given.clone())),
-            (None, None) => None,
-        };
         let last = match &source {
             None => None,
             Some(source) => {
@@ -269,13 +265,13 @@ fn presented(source: &Source) -> Result<String, exchange::Unusable> {
 fn unusable(source: &Source, why: &str) -> NotStarted {
     let (what, fix, from) = match source {
         Source::File(_) => (
-            "the file that KINEGRAPH_CREDENTIAL_FILE names",
-            "set KINEGRAPH_CREDENTIAL_FILE to a file that holds the credential alone",
+            format!("the file that {CREDENTIAL_FILE_VARIABLE} names"),
+            format!("set {CREDENTIAL_FILE_VARIABLE} to a file that holds the credential alone"),
             "file",
         ),
         Source::Given(_) => (
-            "KINEGRAPH_CREDENTIAL",
-            "set it to the credential alone",
+            CREDENTIAL_VARIABLE.to_owned(),
+            "set it to the credential alone".to_owned(),
             "variable",
         ),
     };
