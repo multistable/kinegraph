@@ -16,6 +16,7 @@
 ## Map
 
 - [`processes/runner-local`](processes/runner-local/AGENTS.md): the local runner.
+- [`processes/runner-temporal`](processes/runner-temporal/AGENTS.md): the Temporal runner's own values: the ids that it gives Temporal, what it issues for each command of a step, what it takes of an activity's outcome, and a value as it crosses Temporal.
 - [`api/run-calls`](api/run-calls/AGENTS.md): `start` and `read` as calls; and, in its tests, `held.rs`, a server's clock's instant, how many requests it holds open at once and a request refused for their number, which `worker-calls`' tests include by its path.
 - [`api/worker-calls`](api/worker-calls/AGENTS.md): `take`, `beat` and `settle` as calls.
 - [`application/starting`](application/starting/AGENTS.md): what runs' calls `start` and `read` ask, a start judged and kept and a record read, held where the caller waits; the map of checked graphs that a start reads, and the waiters of held `read`s.

@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: Apache-2.0
+//! What the runner takes of Temporal's outcome of an activity (Temporal runner §5): a completed activity's result and an application failure's failure, as the worker gave them; the engine's failure of each limit of Temporal's that ran out; and the case of what cannot be read.
+
+use std::time::Duration;
+
+use graphs::ErrorType;
+use kinegraph_runner_temporal::{ApplicationFailure, Encoded, Outcome, Timeout, Unread, settled};
+use runs::{Error, Failure, LimitFailure, MOST_AGREED, Settled, Settlement};
+use serde_json::json;
+
+use crate::{BINARY, encoded_as, plain};
+
+/// Returns an application failure of the type `shop.busy`, with no detail, which may be tried again, and names no delay.
+fn busy() -> ApplicationFailure {
+    ApplicationFailure {
+        failure_type: "shop.busy".to_owned(),
+        message: "The shop is busy.".to_owned(),
+        details: Vec::new(),
+        non_retryable: false,
+        next_retry_delay: None,
+    }
+}
+
+/// Returns an application failure of the type `shop.busy` whose details are `details`.
+fn with_details(details: Vec<Encoded>) -> Outcome {
+    Outcome::Failed(ApplicationFailure { details, ..busy() })
+}
+
+/// Returns the failure that the worker gave of the type `shop.busy`, with `details`, `retryable`, and the wait `retry_after_seconds`.
+fn busy_given(
+    details: Option<serde_json::Map<String, serde_json::Value>>,
+    retryable: Retryable,
+    retry_after_seconds: Option<Duration>,
+) -> Settled {
+    Settled::Given(Settlement::Failure(Failure {
+        error: Error {
+            error_type: ErrorType("shop.busy".to_owned()),
+            message: "The shop is busy.".to_owned(),
+            details,
+        },
+        retryable: retryable == Retryable::Yes,
+        retry_after_seconds,
+    }))
+}
+
+/// Whether another attempt could help, as a row of the table says it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Retryable {
+    /// Another attempt could help.
+    Yes,
+    /// Another attempt could not help.
+    No,
+}
+
+/// Each limit of Temporal's that ran out gives the failure that the engine makes, of its error type: `SCHEDULE_TO_START` gives `attempt.no_worker`, `START_TO_CLOSE` gives `attempt.timed_out`, and `HEARTBEAT` gives `attempt.lost`.
+///
+/// Scenario: how an attempt settled is taken of an activity ended by each of the three limits.
+///
+/// Expected behavior:
+/// - each names the failure past a limit of its row's error type;
+/// - each settles as that failure, made by the engine as `LimitFailure` makes it.
+#[test]
+fn each_timeout_gives_the_engine_s_failure_of_its_error_type() {
+    let rows = [
+        (
+            Timeout::ScheduleToStart,
+            LimitFailure::NoWorker,
+            "attempt.no_worker",
+        ),
+        (
+            Timeout::StartToClose,
+            LimitFailure::TimedOut,
+            "attempt.timed_out",
+        ),
+        (Timeout::Heartbeat, LimitFailure::Lost, "attempt.lost"),
+    ];
+    for (timeout, failure, error_type) in rows {
+        assert_eq!(timeout.failure(), failure, "{error_type}");
+        let Ok(Settled::Made(made)) = settled(&Outcome::TimedOut(timeout)) else {
+            panic!("{error_type} is a failure that the engine made");
+        };
+        assert_eq!(made.failure().error.error_type.0, error_type);
+        assert_eq!(Some(made), failure.made(), "{error_type}");
+    }
+}
+
+/// A completed activity gives its result, as the worker gave it.
+///
+/// Scenario: how an attempt settled is taken of activities completed with an object, with null, and with a list written with spaces around it.
+///
+/// Expected behavior:
+/// - each is the result that the data holds, given and not made.
+#[test]
+fn a_completed_activity_gives_the_worker_s_result() {
+    let rows = [
+        (r#"{"refund_id":"r-1"}"#, json!({"refund_id": "r-1"})),
+        ("null", json!(null)),
+        (" [1, 2.5] ", json!([1, 2.5])),
+    ];
+    for (text, result) in rows {
+        let taken = settled(&Outcome::Completed(plain(text)));
+        assert_eq!(
+            taken,
+            Ok(Settled::Given(Settlement::Result(result))),
+            "{text}"
+        );
+    }
+}
+
+/// An application failure gives the worker's failure: its type, its message, its one detail as the error's details, `retryable` where it is not marked as not to be tried again, and its delay as `retry_after_seconds`.
+///
+/// Scenario: how an attempt settled is taken of application failures of the type `shop.busy`: with no detail; with one object; marked as not to be tried again; with a delay of 1.5 seconds; and with a delay of the most, 2^53 − 1 seconds.
+///
+/// Expected behavior:
+/// - each is the failure that the worker gave, given and not made, as its row says.
+#[test]
+fn an_application_failure_gives_the_worker_s_failure() {
+    let most = Duration::from_secs(MOST_AGREED);
+    let order = json!({"order": "o-1"}).as_object().unwrap().clone();
+    let rows = [
+        (busy(), busy_given(None, Retryable::Yes, None)),
+        (
+            ApplicationFailure {
+                details: vec![plain(r#"{"order":"o-1"}"#)],
+                ..busy()
+            },
+            busy_given(Some(order), Retryable::Yes, None),
+        ),
+        (
+            ApplicationFailure {
+                non_retryable: true,
+                ..busy()
+            },
+            busy_given(None, Retryable::No, None),
+        ),
+        (
+            ApplicationFailure {
+                next_retry_delay: Some(Duration::from_millis(1_500)),
+                ..busy()
+            },
+            busy_given(None, Retryable::Yes, Some(Duration::from_millis(1_500))),
+        ),
+        (
+            ApplicationFailure {
+                next_retry_delay: Some(most),
+                ..busy()
+            },
+            busy_given(None, Retryable::Yes, Some(most)),
+        ),
+    ];
+    for (failure, given) in rows {
+        let taken = settled(&Outcome::Failed(failure.clone()));
+        assert_eq!(taken, Ok(given), "{failure:?}");
+    }
+}
+
+/// An outcome that cannot be read as a value or as a failure is unread, with its case.
+///
+/// Scenario: how an attempt settled is taken of a result that is not JSON, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, and of one whose delay is a nanosecond past 2^53 − 1 seconds.
+///
+/// Expected behavior:
+/// - each is unread, with its row's case.
+#[test]
+fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
+    let past = Duration::from_secs(MOST_AGREED) + Duration::from_nanos(1);
+    let binary = encoded_as(BINARY, "1");
+    let two = vec![plain("{}"), plain("{}")];
+    let rows = [
+        (Outcome::Completed(plain("{")), Unread::NotJson),
+        (with_details(vec![binary]), Unread::NotPlainJson),
+        (with_details(vec![plain("{")]), Unread::NotJson),
+        (with_details(vec![plain("[1]")]), Unread::DetailNotAnObject),
+        (with_details(two), Unread::DetailsPastOne),
+        (
+            Outcome::Failed(ApplicationFailure {
+                next_retry_delay: Some(past),
+                ..busy()
+            }),
+            Unread::WaitPastTheMost,
+        ),
+    ];
+    for (outcome, unread) in rows {
+        assert_eq!(settled(&outcome), Err(unread), "{outcome:?}");
+    }
+}

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-runner-temporal"
+description = "The Temporal runner's own values: the ids that it gives Temporal, what it issues for each command of a step, what it takes of Temporal's outcome of an activity, and a value as it crosses Temporal."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `access` gives a space; `graphs` a kind with its version, and an error type; `runs` a
+# step's commands, the job that a worker is handed, how an attempt settled, the engine's
+# failures of an attempt past a limit with the 90 seconds with no beat, the most that a
+# failure's wait may be, and a key as it is written where it is not to be read; `check` the
+# digest of a step's commands; `canonical` the canonical form of a value; and `serde_json` a
+# value, and a command and a job as JSON.
+[dependencies]
+access.workspace = true
+canonical.workspace = true
+check.workspace = true
+graphs.workspace = true
+runs.workspace = true
+serde_json.workspace = true

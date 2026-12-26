@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+//! A value as it crosses Temporal (Temporal runner §10): one JSON text, in the form that Temporal's libraries call plain JSON, which they name by an encoding in what they hand beside the data. The runner writes each value in its canonical form (document §1), and reads any JSON, so that no library of Temporal's turns a value into a type of its own on the way.
+
+use serde_json::Value;
+
+/// The encoding of one JSON text in plain JSON, as Temporal's libraries write it in the metadata's `encoding`: `json/plain`.
+pub const JSON_PLAIN: &[u8] = b"json/plain";
+
+/// A value as it crosses Temporal, as the runner's own plain value: the name of its encoding, the bytes of the metadata's `encoding`, empty where Temporal hands none, and its data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Encoded {
+    /// The bytes of the metadata's `encoding`.
+    pub encoding: Vec<u8>,
+    /// The data.
+    pub data: Vec<u8>,
+}
+
+/// Why what Temporal handed the runner is not read (Temporal runner §5, §10).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unread {
+    /// An encoding is not [`JSON_PLAIN`].
+    NotPlainJson,
+    /// The data is not one JSON text: [`runs::Unread::NotRead`].
+    NotJson,
+    /// The data nests deeper than anything read may (bounds §1): [`runs::Unread::TooDeep`].
+    TooDeep,
+    /// An application failure's one detail is not a JSON object.
+    DetailNotAnObject,
+    /// An application failure has more than one detail.
+    DetailsPastOne,
+    /// An application failure's delay before a next try is past the most that a failure's wait may be, [`runs::MOST_RETRY_AFTER`].
+    WaitPastTheMost,
+}
+
+/// Returns `value` as it crosses Temporal: its canonical form (document §1), encoded as [`JSON_PLAIN`].
+///
+/// # Errors
+///
+/// [`canonical::Unwritten`] where `value` holds a number that no finite double holds.
+pub fn encoded(value: &Value) -> Result<Encoded, canonical::Unwritten> {
+    Ok(Encoded {
+        encoding: JSON_PLAIN.to_vec(),
+        data: canonical::canonical(value)?,
+    })
+}
+
+/// Returns the value that `encoded` holds: any JSON text, encoded as [`JSON_PLAIN`], read as [`runs::read_json`] reads one.
+///
+/// # Errors
+///
+/// [`Unread::NotPlainJson`] where the encoding is another, [`Unread::TooDeep`] where the data nests deeper than anything read may, and [`Unread::NotJson`] where the data is not one JSON text.
+pub fn value_of(encoded: &Encoded) -> Result<Value, Unread> {
+    if encoded.encoding != JSON_PLAIN {
+        return Err(Unread::NotPlainJson);
+    }
+    runs::read_json(&encoded.data).map_err(|unread| match unread {
+        runs::Unread::TooDeep => Unread::TooDeep,
+        runs::Unread::NotRead => Unread::NotJson,
+    })
+}

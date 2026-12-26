@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from desk import CREDENTIAL_FILE
 
-from kinegraph.server import NotStarted, Server
+from kinegraph.server import Made, NotStarted, Server
 
 # What the details of a refusal expect of a server's address, and of a space.
 ADDRESS = (
@@ -221,7 +221,11 @@ def test_a_worker_that_a_leaf_would_refuse_does_not_start(
     [
         pytest.param(" \n", "it is empty", id="empty"),
         pytest.param("s3cr3t" * 1365 + "s3c", "it is longer than 8 KiB", id="long"),
+        pytest.param(
+            "s3cr3t " + "s3cr3t" * 1364 + "s3", "it is longer than 8 KiB", id="long-and-spaced"
+        ),
         pytest.param("s3cr3t s3cr3t", "it holds white space inside", id="white-space"),
+        pytest.param("s3cr3t\x1cs3cr3t", "it holds white space inside", id="separator"),
         pytest.param("s3cr3t\x7f", "it holds a control character", id="control"),
     ],
 )
@@ -231,14 +235,18 @@ def test_what_is_no_credential_does_not_start_a_worker(
     """A credential is not empty, 8 KiB at most, and holds no white space inside and no control.
 
     Scenario: each credential that is none is given by its variable, and then in a file: an empty
-    one, one of 8,193 bytes, which is one byte past 8 KiB, one with white space inside, and one
-    with a control character.
+    one, one of 8,193 bytes, which is one byte past 8 KiB, one of 8,193 bytes that holds a space
+    too, one with white space inside, one with the separator U+001C inside, which Python's
+    `str.isspace` takes as white space, and one with a control character; then a credential
+    followed by the separator U+001F is given by its variable.
 
     Expected behavior:
     - each start is refused as `credential_unusable`, whose details say where it was read, and
-      why it is none;
+      why it is none: the long one that holds a space as too long, since the length is judged
+      first, and the one with U+001C as holding white space inside;
     - the message names the variable, says why, and says what to set;
-    - the refusal holds nothing of what was read.
+    - the refusal holds nothing of what was read;
+    - the credential followed by U+001F starts a worker, which presents it without the separator.
     """
     held = tmp_path / "credential"
     held.write_text(credential)
@@ -255,6 +263,8 @@ def test_what_is_no_credential_does_not_start_a_worker(
     assert f"KINEGRAPH_CREDENTIAL {why}: set it to the credential" in str(given.value)
     assert f"{CREDENTIAL_FILE} names {why}: set {CREDENTIAL_FILE}" in str(named.value)
     assert "s3cr3t" not in f"{given.value}{named.value}"
+    separated = Server.told(None, "shop", {"KINEGRAPH_CREDENTIAL": "s3cr3t\x1f"})
+    assert separated.credential() == "s3cr3t"
 
 
 def test_a_credential_file_that_cannot_be_read_does_not_start_a_worker(tmp_path: Path) -> None:
@@ -345,3 +355,38 @@ def test_the_credential_is_read_for_each_call_and_the_last_good_one_kept(tmp_pat
     read.append(told.credential())
 
     assert read == [first, "second", "second", "second"]
+
+
+@pytest.mark.parametrize(
+    ("made", "said"),
+    [
+        pytest.param(
+            "worker",
+            "no space is named: set KINEGRAPH_SPACE to the space whose jobs the worker takes, or "
+            "name it where the worker is made",
+            id="worker",
+        ),
+        pytest.param(
+            "client",
+            "no space is named: set KINEGRAPH_SPACE to the space whose runs the client starts and "
+            "reads, or name it where it is made",
+            id="client",
+        ),
+    ],
+)
+def test_the_refusal_for_no_space_names_the_space_of_what_is_told(made: Made, said: str) -> None:
+    """The refusal for no space says which space to name: a worker's, or a client's.
+
+    Scenario: a worker, then a client of the runs, is told no space, by neither the code nor the
+    variable.
+
+    Expected behavior:
+    - each is refused as `no_space`, with no details;
+    - the worker's refusal names the space whose jobs it takes, and the client's the space whose
+      runs it starts and reads.
+    """
+    with pytest.raises(NotStarted) as refused:
+        Server.told(None, None, {}, made)
+
+    assert (refused.value.reason, refused.value.details) == ("no_space", {})
+    assert str(refused.value) == said

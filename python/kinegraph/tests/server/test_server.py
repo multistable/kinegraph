@@ -32,7 +32,7 @@ from pydantic import JsonValue
 from kinegraph import server
 from kinegraph.problem import Class
 from kinegraph.runs.calls import BeatReply, BeatVerdict
-from kinegraph.server import Answered, Refused, Server
+from kinegraph.server import Answered, Met, Server
 
 # A wait written as the instant at which to ask again, which the library does not read.
 DATE = "Mon, 21 Dec 2026 07:28:00 GMT"
@@ -54,6 +54,7 @@ def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
     - each is asked at the call's address, with the space's name as one segment;
     - each body is the beat, as JSON;
     - each presents the credential as its file then held it, and no `Origin` header;
+    - each names the test server's host and port as its `Host`, and takes JSON or a problem back;
     - each asks that its connection close after the reply.
     """
     held = tmp_path / "credential"
@@ -71,6 +72,10 @@ def test_a_call_is_a_post_of_its_body_at_its_address_with_the_credential(
     assert [asked.headers["Authorization"] for asked in desk.asked] == ["Bearer one", "Bearer two"]
     assert [asked.headers["Content-Type"] for asked in desk.asked] == ["application/json"] * 2
     assert [asked.headers["Origin"] for asked in desk.asked] == [None, None]
+    authority = desk.address.removeprefix("http://")
+    assert [asked.headers["Host"] for asked in desk.asked] == [authority] * 2
+    accepted = "application/json, application/problem+json"
+    assert [asked.headers["Accept"] for asked in desk.asked] == [accepted] * 2
     assert [asked.headers["Connection"] for asked in desk.asked] == ["close"] * 2
 
 
@@ -109,7 +114,7 @@ def test_a_problem_is_carried_whole(desk: Desk) -> None:
 
     refused = [beat(told), beat(told), beat(told), beat(told)]
 
-    said = Refused(
+    said = Met(
         code=Class.transient,
         reason="unavailable",
         message="The unavailable title.",
@@ -154,7 +159,7 @@ def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
 
     refused = beat(Server.told(desk.address, "shop", {}))
 
-    assert isinstance(refused, Refused)
+    assert isinstance(refused, Met)
     assert (refused.code, refused.reason, refused.details) == (
         Class.generic,
         "reply_unread",
@@ -185,7 +190,7 @@ def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
         ),
         pytest.param(
             raw(b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n{}"),
-            "the connection failed: ",
+            "the connection failed: the connection closed within the reply's body",
             None,
             id="short",
         ),
@@ -194,6 +199,12 @@ def test_a_reply_that_is_neither_the_calls_nor_a_problem_is_unread(
             "the connection failed: the connection closed within the reply's chunks",
             None,
             id="chunks-cut",
+        ),
+        pytest.param(
+            raw(b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n9\r\n{"ve'),
+            "the connection failed: the connection closed within the reply's body",
+            None,
+            id="chunk-short",
         ),
     ],
 )
@@ -204,7 +215,8 @@ def test_a_reply_that_does_not_come_from_the_server_is_no_reply(
 
     Scenario: a beat is answered by something in front of the server with a page and a wait, with
     each status that one answers so, and then by a connection that closes before a reply, within
-    its headers, within its body as its length counts it, and between its chunks.
+    its headers, within its body, which its `Content-Length` counts longer than what came before
+    the close, between its chunks, and within a chunk.
 
     Expected behavior:
     - the call is refused as `transient`'s `server_unreachable`, naming the server and why;
@@ -214,7 +226,7 @@ def test_a_reply_that_does_not_come_from_the_server_is_no_reply(
 
     refused = beat(Server.told(desk.address, "shop", {}))
 
-    assert isinstance(refused, Refused)
+    assert isinstance(refused, Met)
     assert (refused.code, refused.reason) == (Class.transient, "server_unreachable")
     assert refused.details["server"] == desk.address
     assert str(refused.details["why"]).startswith(why)
@@ -235,9 +247,29 @@ def test_a_server_that_no_one_listens_for_is_no_reply() -> None:
 
     refused = beat(Server.told(f"http://127.0.0.1:{port}", "shop", {}))
 
-    assert isinstance(refused, Refused)
+    assert isinstance(refused, Met)
     assert refused.reason == "server_unreachable"
     assert str(refused.details["why"]).startswith("the connection failed: ")
+
+
+@pytest.mark.parametrize(
+    "host", [pytest.param("a..b", id="empty-label"), pytest.param("a" * 64 + ".b", id="long-label")]
+)
+def test_a_host_that_its_codec_cannot_write_is_no_reply(host: str) -> None:
+    """A host's name that the IDNA codec cannot write is no reply, and asks no network.
+
+    Scenario: a beat is asked of a host whose name holds an empty label, and of one whose label is
+    64 characters long, one past the most that a label of the system's names holds.
+
+    Expected behavior:
+    - the call is refused as `server_unreachable`, saying that the connection failed, as the
+      codec refused the name before any lookup.
+    """
+    refused = beat(Server.told(f"http://{host}:5463", "shop", {}))
+
+    assert isinstance(refused, Met)
+    assert (refused.code, refused.reason) == (Class.transient, "server_unreachable")
+    assert str(refused.details["why"]).startswith("the connection failed: encoding with 'idna'")
 
 
 def test_a_reply_is_waited_for_beyond_the_hold_and_no_longer(
@@ -260,7 +292,7 @@ def test_a_reply_is_waited_for_beyond_the_hold_and_no_longer(
     unheld = beat(told)
 
     assert held == Answered(BeatReply(verdict=BeatVerdict.go_on))
-    assert isinstance(unheld, Refused)
+    assert isinstance(unheld, Met)
     assert unheld.details["why"] == "no reply came within 0.2 seconds"
 
 
@@ -291,3 +323,31 @@ def test_a_body_is_read_whole_however_it_is_sent(desk: Desk, reply: Reply) -> No
     answer = beat(Server.told(desk.address, "shop", {}))
 
     assert answer == Answered(BeatReply(verdict=BeatVerdict.stop))
+
+
+def test_a_refused_call_waits_its_retry_after_or_from_a_second_doubling_to_thirty() -> None:
+    """A refused call waits as its `Retry-After` says, or from 1 second, doubling to 30.
+
+    Scenario: the wait is read for a refusal that says `Retry-After: 7`, after three refusals, and
+    for one that says no wait, after each count of refusals from none to six; and the asking
+    seconds are read as the module states them. The other tests make each of them short. The
+    waits and the asking seconds are the module's own, which no page states.
+
+    Expected behavior:
+    - the wait that the header gives wins over the count;
+    - with none, the waits are 1, 2, 4, 8, 16, 30 and 30 seconds;
+    - a client asks a refused call again for 60 seconds.
+    """
+    said = Met(
+        code=Class.transient,
+        reason="unavailable",
+        message="The unavailable title.",
+        details={},
+        fix="The unavailable fix.",
+        retry_after_seconds=7,
+    )
+    unsaid = dataclasses.replace(said, retry_after_seconds=None)
+
+    assert server.waited(said, 3) == said.retry_after_seconds
+    assert [server.waited(unsaid, refusals) for refusals in range(7)] == [1, 2, 4, 8, 16, 30, 30]
+    assert [server.ASKING_SECONDS] == [60]
