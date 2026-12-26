@@ -10,6 +10,7 @@ import itertools
 
 import pytest
 from desk import (
+    FIRST_WAIT,
     PROBLEM,
     UNAVAILABLE,
     Desk,
@@ -18,7 +19,7 @@ from desk import (
     problem,
     raw,
 )
-from jobs import ENDING, FIRST_WAIT, by_call, calls, jobs, served, take
+from jobs import ENDING, by_call, calls, jobs, served, take
 from pydantic import JsonValue
 from shop import ORDER
 

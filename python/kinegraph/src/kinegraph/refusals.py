@@ -13,7 +13,11 @@ A reason that this build does not know is raised as its class's exception, with 
 (API §9, versions §2): the class is closed, and says what the caller may do. So is a reason that
 this build knows given with a class that is not its own, since the class is what a caller acts on.
 
-Written by hand, and held to `contracts/reasons.json` both ways by
+The docstring of a reason's exception names the reason on its first line, and says its title after
+it, word for word: the title that `contracts/reasons.json` gives it, or that `kinegraph.server`
+gives one of the program's own.
+
+Written by hand, and held to `contracts/reasons.json` and to those titles both ways by
 `tests/test_refusals.py`.
 """
 
@@ -86,87 +90,154 @@ class Generic(Refusal):
 
 
 class CredentialRefused(Unauthenticated):
-    """The request's credential fails a check."""
+    """The reason `credential_refused`.
+
+    The request's credential fails a check.
+    """
 
 
 class SenderUnproven(Unauthenticated):
-    """The request does not prove its sender as its trigger asks."""
+    """The reason `sender_unproven`.
+
+    The request does not prove its sender as its trigger asks.
+    """
 
 
 class UnknownRoute(NotFound):
-    """The request's method and address name no route."""
+    """The reason `unknown_route`.
+
+    The request's method and address name no route.
+    """
 
 
 class UnsupportedMediaType(InvalidInput):
-    """The request names a media type that is not JSON."""
+    """The reason `unsupported_media_type`.
+
+    The request names a media type that is not JSON.
+    """
 
 
 class TooLarge(InvalidInput):
-    """The request's body is longer than its route takes."""
+    """The reason `too_large`.
+
+    The request's body is longer than its route takes.
+    """
 
 
 class Malformed(InvalidInput):
-    """The request's body is not a JSON object that holds what its route takes and nothing else."""
+    """The reason `malformed`.
+
+    The request's body is not a JSON object that holds what its route takes and nothing else.
+    """
 
 
 class VersionUnspoken(InvalidInput):
-    """The request's protocol is a version that the server does not speak."""
+    """The reason `version_unspoken`.
+
+    The request's protocol is a version that the server does not speak.
+    """
 
 
 class MethodNotAllowed(InvalidInput):
-    """The trigger takes no request of this method."""
+    """The reason `method_not_allowed`.
+
+    The trigger takes no request of this method.
+    """
 
 
 class ForeignOrigin(Refused):
-    """The request's origin is not the server's own, and its principal is not from its header."""
+    """The reason `foreign_origin`.
+
+    The request's origin is not the server's own address, and its principal does not come from its
+    Authorization header.
+    """
 
 
 class Forbidden(Refused):
-    """The principal's role does not hold the permission that the request needs."""
+    """The reason `forbidden`.
+
+    The principal's role does not hold the permission that the request needs, or the request needs a
+    credential for every space and its credential is for some.
+    """
 
 
 class StartRefused(Refused):
-    """The start is refused, and no run was made: its details name the step."""
+    """The reason `start_refused`.
+
+    The start is refused, and no run was made.
+    """
 
 
 class DeploymentRefused(Refused):
-    """The deployment is refused, and was not made."""
+    """The reason `deployment_refused`.
+
+    The deployment is refused, and was not made.
+    """
 
 
 class RunLive(Refused):
-    """The run is live, so its record cannot be deleted."""
+    """The reason `run_live`.
+
+    The run is live, so its record cannot be deleted.
+    """
 
 
 class NotOpen(Refused):
-    """The request names no open approval or held firing, or gives it an answer not its own."""
+    """The reason `not_open`.
+
+    The request names no open approval or held firing, or gives what it names an answer that is not
+    one of its own.
+    """
 
 
 class AnswerRefused(Refused):
-    """The value given to the question does not pass the question's answer schema."""
+    """The reason `answer_refused`.
+
+    The value given to the question does not pass the question's answer schema.
+    """
 
 
 class ServerUnverified(Refused):
-    """The server's certificate is not verified by this machine's: the program's own reason."""
+    """The program's own reason `server_unverified`.
+
+    The server's certificate is not verified by this machine's certificates.
+    """
 
 
 class KeysUnavailable(Transient):
-    """The server cannot read the identity provider's keys, so it cannot check the credential."""
+    """The reason `keys_unavailable`.
+
+    The server cannot read the identity provider's keys, so it cannot check the credential.
+    """
 
 
 class Unavailable(Transient):
-    """The server could not finish what was asked, which may or may not have been done."""
+    """The reason `unavailable`.
+
+    The server could not finish what was asked, which may or may not have been done, or it holds as
+    many requests open as it may.
+    """
 
 
 class ServerUnreachable(Transient):
-    """No reply came from the server: the program's own reason."""
+    """The program's own reason `server_unreachable`.
+
+    No reply came from the server.
+    """
 
 
 class InternalError(Generic):
-    """The server met a fault of its own."""
+    """The reason `internal_error`.
+
+    The server met a fault of its own.
+    """
 
 
 class ReplyUnread(Generic):
-    """The reply is neither what the call answers nor a problem: the program's own reason."""
+    """The program's own reason `reply_unread`.
+
+    The server's reply is neither what the call answers nor a problem.
+    """
 
 
 CLASSES: tuple[type[Refusal], ...] = (
