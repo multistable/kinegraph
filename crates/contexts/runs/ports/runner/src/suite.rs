@@ -5,7 +5,7 @@
 //!
 //! An id made at random is replaced by the order in which it was first seen. The one that this build makes is the run's own id, which the machine writes first in each key of a command (machine §4): it is written `1` there, so two runs whose ids differ are compared as one. A rehearsal names its run `rehearsal` (scenario §1), and that id is replaced as any run's is.
 //!
-//! The suite holds no clause of a duplicate. L4 is of an arrival, and this build takes none; it comes with the first arrival that a runner can be given twice. Nor does it hold R2's clause, a write lost at each step (record §8): the local runner writes a run's record in its step's transaction (local §3), the rehearsal writes none through a store, and the Temporal runner's writes are activities, which can be lost and made again, so its own tests hold the clause for it, in `processes/runner-temporal`.
+//! The suite holds no clause of a duplicate. L4 is of an arrival, and this build takes none; it comes with the first arrival that a runner can be given twice. Nor does it hold R2's clause, a write lost at each step (record §8): the local runner writes a run's record in its step's transaction (local §3), the rehearsal writes none through a store, and the Temporal runner's writes are activities, which can be lost and made again, so its own tests hold the clause for it, in `processes/runner-temporal`, by `each_write_whose_first_try_is_lost_is_made_again`.
 
 mod case;
 mod cases;

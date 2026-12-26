@@ -4,13 +4,14 @@
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::net::TcpListener;
-use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
+use std::path::PathBuf;
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use futures_util::future::join;
 use kinegraph_graphs::Digest;
-use kinegraph_runner::{Case, Observed, Ran, cases, observed};
+use kinegraph_runner::{Case, Clock, Observed, Ran, observed};
 use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, Stepped, TemporalRunner};
 use kinegraph_runs::record::Record;
 use kinegraph_runs::{RunId, Start, StartReply};
@@ -18,13 +19,16 @@ use kinegraph_starting::{CheckedGraphs, start};
 use runs_clock::SystemClock;
 use temporalio_client::tonic::Request;
 use temporalio_client::{
-    Client, ClientOptions, Connection, ConnectionOptions, Url, WorkflowDescribeOptions,
-    WorkflowGetResultOptions,
+    Client, ClientOptions, Connection, ConnectionOptions, Url, WorkflowCancelOptions,
+    WorkflowDescribeOptions, WorkflowGetResultOptions,
 };
 use temporalio_common::UntypedWorkflow;
 use temporalio_common::protos::temporal::api::common::v1::{TimeSkippingConfig, WorkflowExecution};
+use temporalio_common::protos::temporal::api::history::v1::HistoryEvent;
 use temporalio_common::protos::temporal::api::workflow::v1::WorkflowExecutionOptions;
-use temporalio_common::protos::temporal::api::workflowservice::v1::UpdateWorkflowExecutionOptionsRequest;
+use temporalio_common::protos::temporal::api::workflowservice::v1::{
+    GetWorkflowExecutionHistoryRequest, UpdateWorkflowExecutionOptionsRequest,
+};
 use temporalio_sdk::Runtime;
 use temporalio_sdk::runtime::RuntimeOptions;
 use tokio::sync::mpsc::UnboundedSender;
@@ -46,6 +50,9 @@ const READY: Duration = Duration::from_secs(30);
 /// How long a test waits between two tries at a server that does not answer yet.
 const TRIED_AGAIN: Duration = Duration::from_millis(100);
 
+/// How many development servers a test starts, one after another, before it fails for none that answered.
+const STARTS: usize = 3;
+
 /// The namespace that the development server makes: the one where the tests' programs run.
 const NAMESPACE: &str = "default";
 
@@ -55,14 +62,18 @@ const PRINCIPAL: &str = "ci-bot";
 /// A development server of Temporal's, started for one test and stopped once it is dropped.
 pub(crate) struct DevServer {
     /// Its process.
-    child: Child,
+    child: Mutex<Child>,
     /// The port of its front end.
     port: u16,
+    /// The file that names its process while it runs.
+    noted: PathBuf,
 }
 
 impl DevServer {
-    /// Starts a server in memory, on a free port of `127.0.0.1`, with no web interface, with time skipped where an execution asks for it, and with no setting of `TEMPORAL_*` read from the environment. It writes its process's id to the tests' own folder of `target`, as `temporal-<id>`, so that a person can see that none outlives its test.
+    /// Starts a server in memory, on a free port of `127.0.0.1`, with no web interface, with time skipped where an execution asks for it, with no setting of `TEMPORAL_*` read from the environment, and with an empty file of the tests' own as the environment file of Temporal's command-line tool, so that no person's own file of it is read. It writes its process's id to the tests' own folder of `target`, as `temporal-<id>`, which is removed once the server has been stopped: a file left behind names a server that its test did not stop.
     pub(crate) fn start() -> Self {
+        let empty = format!("{}/temporal-empty.yaml", env!("CARGO_TARGET_TMPDIR"));
+        std::fs::write(&empty, "").unwrap();
         let port = TcpListener::bind("127.0.0.1:0")
             .unwrap()
             .local_addr()
@@ -76,6 +87,7 @@ impl DevServer {
             "--dynamic-config-value",
             "frontend.WorkflowTimeSkippingEnabled=true",
         ]);
+        command.arg("--env-file").arg(&empty);
         for (name, _) in std::env::vars_os() {
             if name.to_string_lossy().starts_with("TEMPORAL_") {
                 command.env_remove(name);
@@ -86,34 +98,69 @@ impl DevServer {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         let child = command.spawn().unwrap();
-        let noted = format!("{}/temporal-{}", env!("CARGO_TARGET_TMPDIR"), child.id());
-        std::fs::write(noted, port.to_string()).unwrap();
-        Self { child, port }
+        let noted = PathBuf::from(format!(
+            "{}/temporal-{}",
+            env!("CARGO_TARGET_TMPDIR"),
+            child.id()
+        ));
+        std::fs::write(&noted, port.to_string()).unwrap();
+        Self {
+            child: Mutex::new(child),
+            port,
+            noted,
+        }
     }
 
-    /// Returns a client of the server's namespace `default`, once the server answers one, which it does within [`READY`].
-    pub(crate) async fn client(&self) -> Client {
+    /// Starts servers as [`DevServer::start`] does, one after another, until one answers, at most [`STARTS`], and returns it with a client of its namespace `default`; fails where each ended before it answered, saying how each ended. A server's port is free as it is chosen, and another process, such as another test's server, may take it before the server starts.
+    pub(crate) async fn answering() -> (Self, Client) {
+        let mut ended = Vec::new();
+        for _ in 0..STARTS {
+            let server = Self::start();
+            match server.answered().await {
+                Ok(client) => return (server, client),
+                Err(status) => ended.push(status),
+            }
+        }
+        panic!("each development server ended before it answered: {ended:?}");
+    }
+
+    /// Returns a client of the server's namespace `default`, once the server answers one, which it does within [`READY`], or how the server's process ended where it ended first.
+    async fn answered(&self) -> Result<Client, ExitStatus> {
         let target = Url::parse(&format!("http://127.0.0.1:{}", self.port)).unwrap();
         let connecting = async {
             loop {
+                if let Some(ended) = self.child().try_wait().unwrap() {
+                    return Err(ended);
+                }
                 let options = ConnectionOptions::new(target.clone())
                     .identity("kinegraph-runner-temporal-tests".to_owned())
                     .build();
                 if let Ok(connection) = Connection::connect(options).await {
-                    return connection;
+                    return Ok(connection);
                 }
                 tokio::time::sleep(TRIED_AGAIN).await;
             }
         };
-        let connection = tokio::time::timeout(READY, connecting).await.unwrap();
-        Client::new(connection, ClientOptions::new(NAMESPACE).build()).unwrap()
+        let connection = tokio::time::timeout(READY, connecting).await.unwrap()?;
+        Ok(Client::new(connection, ClientOptions::new(NAMESPACE).build()).unwrap())
+    }
+}
+
+impl DevServer {
+    /// Returns the server's process.
+    fn child(&self) -> std::sync::MutexGuard<'_, Child> {
+        self.child.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 impl Drop for DevServer {
+    /// Stops the server, waits for its process to end, and then removes the file that names it.
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        let mut child = self.child();
+        let _ = child.kill();
+        if child.wait().is_ok() {
+            let _ = std::fs::remove_file(&self.noted);
+        }
     }
 }
 
@@ -147,10 +194,10 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
         .build()
         .unwrap();
     runtime.block_on(async {
-        let server = DevServer::start();
         let tested = async {
+            let (_server, client) = DevServer::answering().await;
             let rig = Rig {
-                client: server.client().await,
+                client,
                 store: Arc::new(store),
                 deployments: Arc::new(Deployed::default()),
                 queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),
@@ -160,11 +207,6 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
         };
         tokio::time::timeout(limit, tested).await.unwrap();
     });
-}
-
-/// Returns the case of the runners' suite named `name`.
-pub(crate) fn case(name: &str) -> Case {
-    cases().into_iter().find(|case| case.name == name).unwrap()
 }
 
 impl Rig {
@@ -216,6 +258,17 @@ impl Rig {
         event: &serde_json::Value,
         graphs: &CheckedGraphs,
     ) -> RunId {
+        self.start_by(document, event, graphs, &SystemClock).await
+    }
+
+    /// Starts a run of the workflow that `document` names in `shop`, with the event `event`, as [`Rig::start`] does, at `clock`'s time, and returns its id.
+    pub(crate) async fn start_by(
+        &self,
+        document: &str,
+        event: &serde_json::Value,
+        graphs: &CheckedGraphs,
+        clock: &impl Clock,
+    ) -> RunId {
         let document: serde_json::Value = serde_json::from_str(document).unwrap();
         let body = Start {
             workflow: serde_json::from_value(document["name"].clone()).unwrap(),
@@ -231,7 +284,7 @@ impl Rig {
             deployments,
             graphs,
             &runner,
-            &SystemClock,
+            clock,
             &space,
             PRINCIPAL,
             &body,
@@ -285,6 +338,45 @@ impl Rig {
         let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
         let result = handle.get_result(WorkflowGetResultOptions::default());
         result.await.is_ok()
+    }
+
+    /// Asks Temporal, through the rig's client, that the program of `run` be cancelled.
+    pub(crate) async fn cancel(&self, run: &RunId) {
+        let id = ProgramId::of(&shop(), run).as_str().to_owned();
+        let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
+        handle
+            .cancel(WorkflowCancelOptions::default())
+            .await
+            .unwrap();
+    }
+
+    /// Returns the events of the history of the program of `run`, in their order, each of its pages read.
+    pub(crate) async fn history(&self, run: &RunId) -> Vec<HistoryEvent> {
+        let mut service = self.client.connection().workflow_service();
+        let mut events = Vec::new();
+        let mut next_page_token = Vec::new();
+        loop {
+            let request = GetWorkflowExecutionHistoryRequest {
+                namespace: NAMESPACE.to_owned(),
+                execution: Some(WorkflowExecution {
+                    workflow_id: ProgramId::of(&shop(), run).as_str().to_owned(),
+                    run_id: String::new(),
+                }),
+                next_page_token,
+                ..GetWorkflowExecutionHistoryRequest::default()
+            };
+            let reply = service.get_workflow_execution_history(Request::new(request));
+            let reply = reply.await.unwrap().into_inner();
+            events.extend(
+                reply
+                    .history
+                    .map_or_else(Vec::new, |history| history.events),
+            );
+            if reply.next_page_token.is_empty() {
+                return events;
+            }
+            next_page_token = reply.next_page_token;
+        }
     }
 
     /// Returns the record of `run` of `shop` as the store keeps it.

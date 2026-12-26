@@ -8,13 +8,13 @@ use temporalio_common::protos::temporal::api::enums::v1::TimeoutType;
 use temporalio_common::protos::temporal::api::failure::v1::failure::FailureInfo;
 use temporalio_sdk::error::ActivityExecutionError;
 
-use crate::crossing::encoded_of;
-use crate::{ApplicationFailure, Encoded, Outcome, Timeout};
+use crate::crossing::{encoded_all, encoded_of};
+use crate::{ApplicationFailure, Outcome, Timeout};
 
 /// Returns how Temporal's library ended an activity, `ended`, as the runner's own plain value; none where it ended otherwise than by its result, an application failure, or one of the three limits.
 pub(crate) fn outcome_of(ended: Result<RawValue, ActivityExecutionError>) -> Option<Outcome> {
     let error = match ended {
-        Ok(result) => return Some(Outcome::Completed(one_of(&result))),
+        Ok(result) => return Some(Outcome::Completed(encoded_all(&result))),
         Err(ActivityExecutionError::Failed(error)) => error,
         Err(_) => return None,
     };
@@ -51,16 +51,5 @@ pub(crate) fn outcome_of(ended: Result<RawValue, ActivityExecutionError>) -> Opt
         | FailureInfo::ChildWorkflowExecutionFailureInfo(_)
         | FailureInfo::NexusOperationExecutionFailureInfo(_)
         | FailureInfo::NexusHandlerFailureInfo(_) => None,
-    }
-}
-
-/// Returns the one value of an activity's result, `result`, as the runner's own plain value; where it holds no payload or more than one, a value of no encoding, which is read as not plain JSON.
-fn one_of(result: &RawValue) -> Encoded {
-    match result.payloads.as_slice() {
-        [one] => encoded_of(one),
-        [] | [_, _, ..] => Encoded {
-            encoding: Vec::new(),
-            data: Vec::new(),
-        },
     }
 }

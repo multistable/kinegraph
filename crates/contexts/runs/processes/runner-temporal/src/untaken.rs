@@ -24,8 +24,6 @@ pub(crate) enum Untaken {
     JobUnwritten,
     /// How an activity ended cannot be read.
     EndUnread,
-    /// An activity's outcome cannot be read.
-    OutcomeUnread,
 }
 
 impl Untaken {
@@ -42,7 +40,6 @@ impl Untaken {
             Self::TimerCancelled => "a timer of its is cancelled",
             Self::JobUnwritten => "a job's argument cannot be written",
             Self::EndUnread => "an activity's end cannot be read",
-            Self::OutcomeUnread => "an activity's outcome cannot be read",
         }
     }
 }

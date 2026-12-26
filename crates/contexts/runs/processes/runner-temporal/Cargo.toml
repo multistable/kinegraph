@@ -23,8 +23,8 @@ workspace = true
 # activities write a run's record and read its start back; `kept-deployments` the port that
 # keeps the revisions, and `deploying` why a revision's graph is not given; `starting` the map of
 # checked graphs; `tokio` the queue of the graphs that a program asks to be loaded, and
-# `futures-util` the program's open activities and timers, taken in the order in which
-# Temporal's library ends them; `log` the server's lines; and Temporal's five crates the program,
+# `futures-util` the boxed future of each of the server's activities and the worker's choice
+# between serving and loading; `log` the server's lines; and Temporal's five crates the program,
 # its activities, the server's worker of Temporal's and the client that starts a program.
 [dependencies]
 access.workspace = true

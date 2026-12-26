@@ -25,6 +25,7 @@ use temporalio_sdk::activities::{
 
 use crate::begun::Begun;
 use crate::crossing::{raw, read};
+use crate::tries::{Failed, tried};
 
 /// The type of the activity that reads a written start back: `kinegraph.start_read`.
 pub const START_READ: &str = "kinegraph.start_read";
@@ -83,14 +84,9 @@ where
         context: ActivityContext,
         input: RawValue,
     ) -> BoxFuture<'static, Result<RawValue, ActivityError>> {
-        let tried = if context.info().attempt <= 1 {
-            Try::First
-        } else {
-            Try::Again
-        };
         Box::pin(async move {
             let served = receiver.ok_or_else(|| failed("no server", "the server is not handed"))?;
-            served.start_read(&input, tried).await
+            tried(&context, served.start_read(&input).await).await
         })
     }
 }
@@ -109,12 +105,12 @@ where
 
     fn execute(
         receiver: Option<Arc<Served<S, D>>>,
-        _: ActivityContext,
+        context: ActivityContext,
         input: RawValue,
     ) -> BoxFuture<'static, Result<RawValue, ActivityError>> {
         Box::pin(async move {
             let served = receiver.ok_or_else(|| failed("no server", "the server is not handed"))?;
-            served.record_write(&input).await
+            tried(&context, served.record_write(&input).await).await
         })
     }
 }
@@ -135,8 +131,8 @@ where
     S: KeptRuns + KeptStarts + Send + Sync + 'static,
     D: KeptDeployments + Send + Sync + 'static,
 {
-    /// Reads the written start of the run that `input` names, `{"space", "run"}`, and answers with what the run's program goes on from ([`Begun`]): `{"written": null}` where the start is read as none, its run having ended or never been written; and else the start with what the runner saw of it, once the revision's graph is in the map of checked graphs. A store or a map that does not give what the reading needs fails the activity, which Temporal tries again; `tried` says whether this is the reading's first try, at which alone a graph that is not given for a cause other than a call not served is said.
-    async fn start_read(&self, input: &RawValue, tried: Try) -> Result<RawValue, ActivityError> {
+    /// Reads the written start of the run that `input` names, `{"space", "run"}`, and answers with what the reading gives back ([`Begun`]): `{"written": null}` where the start is read as none, its run having ended or never been written; and else the start with what the runner saw of it, once the revision's graph is in the map of checked graphs. A store or a map that does not give what the reading needs fails the try, which Temporal tries again, with what it says of it ([`Failed`]).
+    async fn start_read(&self, input: &RawValue) -> Result<RawValue, Failed> {
         let (space, run) = named(input)?;
         let written = (self.store.written(&space, &run).await)
             .map_err(|not_read| unread("the start", &space, &run, not_read))?;
@@ -150,88 +146,101 @@ where
         };
         let parts = (self.store.parts(&space, &run, None).await)
             .map_err(|not_read| unread("the record", &space, &run, not_read))?
-            .ok_or_else(|| failed("unreadable", "the start's record is kept nowhere"))?;
-        let record = Record::from_parts(parts.number, &parts.parts)
-            .map_err(|_| failed("unreadable", "the start's record cannot be read"))?;
-        self.load(&space, &record.run.workflow, &revision, &run, tried)
+            .ok_or_else(|| {
+                let line = format!(
+                    "the start of the run {} of the space {} is written, and its record is kept nowhere",
+                    run.0,
+                    space.as_str()
+                );
+                once(line, "unreadable", "the start's record is kept nowhere")
+            })?;
+        let record = Record::from_parts(parts.number, &parts.parts).map_err(|_| {
+            let line = format!(
+                "the record of the run {} of the space {} cannot be read back as a record",
+                run.0,
+                space.as_str()
+            );
+            once(line, "unreadable", "the start's record cannot be read")
+        })?;
+        self.load(&space, &record.run.workflow, &revision, &run)
             .await?;
         let begun = Begun::new(started, at, revision, &record);
         answer(&json!({"written": begun.written()}))
     }
 
-    /// Puts the graph of the revision `revision` of `workflow` in `space` in the map of checked graphs, as [`CheckedGraphs::graph`] reads it, for the run `run`. A graph that is not given is said as the local runner says it: at `warn` at each try where what keeps the deployments did not serve the call, and else at `error` once, at the reading's first try (`tried`), and not at a later try of it.
+    /// Puts the graph of the revision `revision` of `workflow` in `space` in the map of checked graphs, as [`CheckedGraphs::graph`] reads it, for the run `run`. A graph that is not given fails the try: as what a later try may mend where what keeps the deployments did not serve the call, and else as what none mends.
     async fn load(
         &self,
         space: &Space,
         workflow: &WorkflowName,
         revision: &Digest,
         run: &RunId,
-        tried: Try,
-    ) -> Result<(), ActivityError> {
+    ) -> Result<(), Failed> {
         let graph = self
             .graphs
             .graph(&*self.deployments, space, workflow, revision)
             .await;
         graph.map(|_| ()).map_err(|not_checked| {
             let why = not_given(revision, &not_checked);
+            let line = format!(
+                "the graph of the run {} of the space {} is not given: {why}",
+                run.0,
+                space.as_str()
+            );
+            let failure = failed("graph_not_given", &why);
             match not_checked {
-                NotChecked::Unavailable => log::warn!(
-                    "the graph of the run {} of the space {} is not given: {why}; Temporal tries again",
-                    run.0,
-                    space.as_str()
-                ),
+                NotChecked::Unavailable => Failed::Again { line, failure },
                 NotChecked::NotFound | NotChecked::Unreadable | NotChecked::Refused(_) => {
-                    if tried == Try::First {
-                        log::error!(
-                            "the graph of the run {} of the space {} is not given: {why}; Temporal tries again, and says nothing more of it",
-                            run.0,
-                            space.as_str()
-                        );
-                    }
+                    Failed::Once { line, failure }
                 }
             }
-            failed("graph_not_given", &why)
         })
     }
 
-    /// Writes the record's write that `input` holds, `{"space", "run", "number", "ends", "parts"}`, and answers `{"kept": true}` where it was made, or where it changes nothing, and `{"kept": false}` where the store keeps no run of the name or the run ended before it; a store that did not serve the write, or cannot read back what the write reads, fails the activity, which Temporal tries again.
-    async fn record_write(&self, input: &RawValue) -> Result<RawValue, ActivityError> {
+    /// Writes the record's write that `input` holds, `{"space", "run", "number", "ends", "parts"}`, and answers `{"kept": true}` where it was made, or where it changes nothing, and `{"kept": false}` where the store keeps no run of the name or the run ended before it; a write that cannot be read, or a store that did not serve the write or cannot read back what the write reads, fails the try, which Temporal tries again, with what it says of it ([`Failed`]).
+    async fn record_write(&self, input: &RawValue) -> Result<RawValue, Failed> {
         let (space, run) = named(input)?;
-        let value = read(input).map_err(|_| failed("unread", "the write cannot be read"))?;
-        let write = write_of(&value).ok_or_else(|| failed("unread", "the write cannot be read"))?;
+        let unread = || {
+            let line = format!(
+                "a write of the record of the run {} of the space {} cannot be read",
+                run.0,
+                space.as_str()
+            );
+            once(line, "unread", "the write cannot be read")
+        };
+        let value = read(input).map_err(|_| unread())?;
+        let write = write_of(&value).ok_or_else(unread)?;
+        let line = |why: &str| {
+            format!(
+                "a write of the record of the run {} of the space {} is not made: {why}",
+                run.0,
+                space.as_str()
+            )
+        };
         match self.store.write(&space, &run, &write).await {
             Ok(()) => answer(&json!({"kept": true})),
             Err(NotKept::NoRun | NotKept::Ended) => answer(&json!({"kept": false})),
-            Err(NotKept::Unavailable) => {
-                log::warn!(
-                    "the store did not serve a write of the record of the run {} of the space {}: Temporal tries it again",
-                    run.0,
-                    space.as_str()
-                );
-                Err(failed(
-                    "unavailable",
-                    "the store did not serve the record's write",
-                ))
-            }
-            Err(NotKept::Unreadable) => {
-                log::error!(
-                    "a write of the record of the run {} of the space {} is not made: the store cannot read back what it holds of the run; Temporal tries it again",
-                    run.0,
-                    space.as_str()
-                );
-                Err(failed(
-                    "unreadable",
-                    "the store cannot read back what it holds of the run",
-                ))
-            }
+            Err(NotKept::Unavailable) => Err(Failed::Again {
+                line: line("the store did not serve it"),
+                failure: failed("unavailable", "the store did not serve the record's write"),
+            }),
+            Err(NotKept::Unreadable) => Err(once(
+                line("the store cannot read back what it holds of the run"),
+                "unreadable",
+                "the store cannot read back what it holds of the run",
+            )),
         }
     }
 }
 
 /// Returns the space and the run that `input` names, `{"space", "run"}`.
-fn named(input: &RawValue) -> Result<(Space, RunId), ActivityError> {
-    let value = read(input).map_err(|_| failed("unread", "the argument cannot be read"))?;
-    crate::program::named(&value).ok_or_else(|| failed("unread", "the argument names no run"))
+fn named(input: &RawValue) -> Result<(Space, RunId), Failed> {
+    let unread = |message: &str| {
+        let line = format!("an argument of an activity of the server's: {message}");
+        once(line, "unread", message)
+    };
+    let value = read(input).map_err(|_| unread("the argument cannot be read"))?;
+    crate::program::named(&value).ok_or_else(|| unread("the argument names no run"))
 }
 
 /// Returns the write of a run's record that `value` holds, as the program writes it ([`written`]).
@@ -278,15 +287,6 @@ pub(crate) fn written(space: &Space, run: &RunId, write: &Write) -> Value {
     value
 }
 
-/// Which try of an activity Temporal hands the worker, as the library numbers it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Try {
-    /// The first.
-    First,
-    /// One after it.
-    Again,
-}
-
 /// Returns what the server says of why a revision's graph is not given, `not_checked`, of `revision`, naming nothing that the run holds (security §4), as the local runner says it.
 fn not_given(revision: &Digest, not_checked: &NotChecked) -> String {
     match not_checked {
@@ -303,25 +303,31 @@ fn not_given(revision: &Digest, not_checked: &NotChecked) -> String {
     }
 }
 
-/// Returns the failure of an activity whose read of `what`, of the run `run` of `space`, the store answered with `not_read`, said at `warn` where it did not serve the read and at `error` where it cannot read back what it holds.
-fn unread(what: &str, space: &Space, run: &RunId, not_read: NotRead) -> ActivityError {
+/// Returns the failure of a try whose read of `what`, of the run `run` of `space`, the store answered with `not_read`: what a later try may mend where it did not serve the read, and what none mends where it cannot read back what it holds.
+fn unread(what: &str, space: &Space, run: &RunId, not_read: NotRead) -> Failed {
+    let (space, run) = (space.as_str(), &run.0);
     match not_read {
-        NotRead::Unavailable => {
-            log::warn!(
-                "the store did not serve the read of {what} of the run {} of the space {}: Temporal tries it again",
-                run.0,
-                space.as_str()
-            );
-            failed("unavailable", "the store did not serve the read")
-        }
-        NotRead::Unreadable => {
-            log::error!(
-                "{what} of the run {} of the space {} is not read: the store cannot read back what it holds of it; Temporal tries again",
-                run.0,
-                space.as_str()
-            );
-            failed("unreadable", "the store cannot read back what it holds")
-        }
+        NotRead::Unavailable => Failed::Again {
+            line: format!(
+                "the store did not serve the read of {what} of the run {run} of the space {space}"
+            ),
+            failure: failed("unavailable", "the store did not serve the read"),
+        },
+        NotRead::Unreadable => once(
+            format!(
+                "{what} of the run {run} of the space {space} is not read: the store cannot read back what it holds of it"
+            ),
+            "unreadable",
+            "the store cannot read back what it holds",
+        ),
+    }
+}
+
+/// Returns the failure of a try that no later try mends, which says `line`, of the type `failure_type`, with `message`.
+fn once(line: String, failure_type: &str, message: &str) -> Failed {
+    Failed::Once {
+        line,
+        failure: failed(failure_type, message),
     }
 }
 
@@ -334,6 +340,13 @@ fn failed(failure_type: &str, message: &str) -> ActivityError {
 }
 
 /// Returns `value` as an activity's answer.
-fn answer(value: &Value) -> Result<RawValue, ActivityError> {
-    raw(value).map_err(|_| failed("unwritten", "the answer cannot be written"))
+fn answer(value: &Value) -> Result<RawValue, Failed> {
+    raw(value).map_err(|_| {
+        let message = "the answer cannot be written";
+        once(
+            format!("an answer of an activity of the server's: {message}"),
+            "unwritten",
+            message,
+        )
+    })
 }

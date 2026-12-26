@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program that carries a run, `kinegraph.run` (Temporal runner §2, §3, §4, §8): it reads the run's written start back, takes the revision's graph from the server's map of checked graphs by the start's digest, makes each step of the machine's, issues each step's commands in their order, asks for the record's write after each step that changes it, and ends once its last write is answered.
+//! The program that carries a run, `kinegraph.run` (Temporal runner §2, §3, §4, §8): it reads the run's written start back, takes the revision's graph from the server's map of checked graphs by the run's space and its revision's digest, makes each step of the machine's, issues each step's commands in their order, asks for the record's write after each step that changes it, and ends once its last write is answered.
 
 use std::num::NonZeroU64;
 use std::sync::Arc;
@@ -17,7 +17,10 @@ use temporalio_common::RetryPolicy;
 use temporalio_common::UntypedActivity;
 use temporalio_common::data_converters::RawValue;
 use temporalio_macros::{workflow, workflow_methods};
-use temporalio_sdk::{ActivityOptions, TimerResult, WorkflowContext, WorkflowResult};
+use temporalio_sdk::{
+    ActivityOptions, TimerOptions, TimerResult, WorkflowCancellationToken, WorkflowContext,
+    WorkflowResult,
+};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::begun::Begun;
@@ -27,7 +30,7 @@ use crate::open::Open;
 use crate::server::{RECORD_WRITE, START_READ, written};
 use crate::stepped::Stepped;
 use crate::untaken::Untaken;
-use crate::{Activity, ActivityId, Issued, Queues, issued, settled};
+use crate::{Activity, ActivityId, Issued, Queues, issued, taken};
 
 /// The type of the program that carries a run: `kinegraph.run`.
 pub const PROGRAM: &str = "kinegraph.run";
@@ -249,7 +252,7 @@ impl Carried {
         self.made = self.made.max(number);
     }
 
-    /// Makes the step of `occurrence` at `now`, issues its commands in their order and then the record's write where the step changed the record, and returns whether the step ended the run.
+    /// Makes the step of `occurrence` at `now`, issues its commands in their order and then the record's write where the step changed the record, and returns whether the step ended the run. A timer, and the wait of a job before its attempt may start, is counted from the program's time as Temporal gives it as the step issues it (Temporal runner §3), which is later than `now` for the first step, the start's instant: so a timer ends at its instant, as it would had the start been carried out at once.
     ///
     /// # Errors
     ///
@@ -267,16 +270,17 @@ impl Carried {
             &step,
             &self.seen,
         );
+        let at_issue = self.now()?;
         let mut ends = false;
         let mut told = Vec::with_capacity(step.commands.len());
         for command in &step.commands {
             told.push(command.clone());
             match issued(command, &self.space, &self.run, &self.queues) {
-                Issued::Activity(activity) => self.job(&activity, command, now),
+                Issued::Activity(activity) => self.job(&activity, command, at_issue),
                 Issued::Timer { key, at } => {
                     let ctx = self.ctx.clone();
                     self.open.push(Box::pin(async move {
-                        match ctx.timer(until(at, now)).await {
+                        match ctx.timer(timer(until(at, at_issue))).await {
                             TimerResult::Fired => {
                                 Arrived::Occurrence(Box::new(Occurrence::TimerFired { key }))
                             }
@@ -340,6 +344,7 @@ impl Carried {
         let attempt: Attempt = attempt.clone();
         let argument = activity.argument(&trace(&self.ctx)).as_ref().map(raw_of);
         let options = ActivityOptions::with_start_to_close_timeout(activity.start_to_close())
+            .cancellation_token(WorkflowCancellationToken::new())
             .activity_id(activity.id().as_str().to_owned())
             .task_queue(activity.queue().to_owned())
             .schedule_to_start_timeout(activity.schedule_to_start())
@@ -356,7 +361,7 @@ impl Carried {
         let type_name = activity.type_name();
         self.open.push(Box::pin(async move {
             if not_before > now {
-                ctx.timer(until(not_before, now)).await;
+                ctx.timer(timer(until(not_before, now))).await;
             }
             let Some(argument) = argument else {
                 return Arrived::Untaken(Untaken::JobUnwritten);
@@ -365,10 +370,7 @@ impl Carried {
             let Some(outcome) = outcome_of(ended.await) else {
                 return Arrived::Untaken(Untaken::EndUnread);
             };
-            let Ok(settlement) = settled(&outcome) else {
-                return Arrived::Untaken(Untaken::OutcomeUnread);
-            };
-            let settlement = match settlement {
+            let settlement = match taken(&outcome) {
                 runs::Settled::Given(given) => machine::settled(&graph, &attempt, given),
                 made @ runs::Settled::Made(_) => made,
             };
@@ -388,7 +390,14 @@ impl Carried {
     }
 }
 
-/// Returns how long a timer set at `now` waits until `at`: the time between them, to the millisecond above, and none where `at` is not after `now`.
+/// Returns the options of a timer of `duration`, with a cancellation of its own, which Temporal's request that the program be cancelled does not reach: such a request stays in the program's history, and the program goes on to its run's end.
+fn timer(duration: Duration) -> TimerOptions {
+    TimerOptions::builder(duration)
+        .cancellation_token(WorkflowCancellationToken::new())
+        .build()
+}
+
+/// Returns how long a timer set at `now` waits until `at`: the time between them, to the millisecond above, and none where `at` is not after `now`, so that the timer ends at once: Temporal takes a timer of no length, and fires it at once.
 fn until(at: Instant, now: Instant) -> Duration {
     let seconds = at.seconds_since(now).as_f64().unwrap_or(0.0);
     let length = duration_of(seconds).unwrap_or(Duration::ZERO);
@@ -411,9 +420,10 @@ fn trace(ctx: &WorkflowContext<Program>) -> String {
     )
 }
 
-/// Returns the options of an activity of the server's own under `id`: on the server's queue, which is the program's own, tried again until it is answered, at first after [`FIRST_WAIT`], and at most [`crate::TRIED_AGAIN`] apart.
+/// Returns the options of an activity of the server's own under `id`: on the server's queue, which is the program's own, tried again until it is answered, at first after [`FIRST_WAIT`], and at most [`crate::TRIED_AGAIN`] apart, with a cancellation of its own, as a job's activity and a timer have, which Temporal's request that the program be cancelled does not reach.
 fn server_options(id: &ActivityId) -> ActivityOptions {
     ActivityOptions::with_start_to_close_timeout(SERVER_ACTIVITY)
+        .cancellation_token(WorkflowCancellationToken::new())
         .activity_id(id.as_str().to_owned())
         .retry_policy(
             RetryPolicy::builder()

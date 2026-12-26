@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The Temporal runner (Temporal runner §2, §3, §4, §5, §8, §10): the program that carries a run, `kinegraph.run`, on Temporal's library; the server's two activities, which read a written start back and write a run's record; the server's own worker of Temporal's, which carries both; the runner, which starts a written run's program; and the runner's own values, the ids that it gives Temporal, what it issues for each command of a step, what it takes of Temporal's outcome of an activity, and a value as it crosses Temporal, each a plain value of this crate.
 //!
-//! **The program** ([`PROGRAM`]) takes the object `{"space", "run"}` as its argument. It asks first for the reading of the run's written start ([`START_READ`]), which answers with the start, its instant, the revision's digest and what the runner saw of it, once the revision's graph is in the server's map of checked graphs. The program reads the graph from the map by the start's digest alone, and no graph crosses Temporal: a program that is carried on by a worker whose map does not hold the graph asks the server to load it, and fails its task, with no command in it, and Temporal hands the task again. Each step is the machine's, its first at the start's instant and each after it at the program's time as Temporal gives it as the program takes the occurrence; the program issues the step's commands in their order, and then, where the step changed the record, the record's write ([`RECORD_WRITE`]), which carries each part that changed after the last write known to be made, and which Temporal tries again until it is answered. It takes each occurrence in the order in which Temporal's library ends what it waits on. Once a step asks `finish`, it ends after its last write is answered; a write that the store answers as of a run that it keeps no more as live ends it at once. What it cannot take, an argument, a reading or an outcome that it cannot read, or an occurrence that the machine refuses, fails its task, with no command in it: Temporal hands the task again, and the run waits for a build that takes it.
+//! **The program** ([`PROGRAM`]) takes the object `{"space", "run"}` as its argument. It asks first for the reading of the run's written start ([`START_READ`]), which answers with the start, its instant, the revision's digest and what the runner saw of it, once the revision's graph is in the server's map of checked graphs. The program reads the graph from the map by the run's space and its revision's digest, and no graph crosses Temporal: a program that is carried on by a worker whose map does not hold the graph asks the server to load it, and fails its task, with no command in it, and Temporal hands the task again. Each step is the machine's, its first at the start's instant and each after it at the program's time as Temporal gives it as the program takes the occurrence; the program issues the step's commands in their order, and then, where the step changed the record, the record's write ([`RECORD_WRITE`]), which carries each part that changed after the last write known to be made, and which Temporal tries again until it is answered. It takes each occurrence in the order in which Temporal's library ends what it waits on. Once a step asks `finish`, it ends after its last write is answered; a write that the store answers as of a run that it keeps no more as live ends it at once. What it cannot take, an argument, a reading or an outcome that it cannot read, or an occurrence that the machine refuses, fails its task, with no command in it: Temporal hands the task again, and the run waits for a build that takes it.
 //!
 //! **The server's worker** ([`ServerWorker`]) takes the server's queue, carries each run's program and the server's two activities over the server's store, and loads each graph that a program asks for. **The runner** ([`TemporalRunner`]) starts a written run's program, with Temporal's policies that refuse a second program of its id, live or ended, so that a start carried out twice counts once.
 //!
@@ -9,7 +9,7 @@
 //!
 //! **What is issued** ([`issued()`]). A `run` is an [`Activity`]: its id from the attempt's key; its type the kind as a node writes it, such as `shop.refund@1`; its queue that of the kind's namespace ([`Queues::of`]); both of its limits, before a worker starts it and once one has, the attempt's `timeout_seconds`; a heartbeat at most [`runs::LOST_AFTER`] apart ([`Activity::HEARTBEAT`]); one attempt of Temporal's ([`Activity::MAXIMUM_ATTEMPTS`]); and its one argument the job that a worker is handed, as [`runs::Job::handed_out`] makes it, without `deadline` ([`Activity::argument`]). A `set_timer` is a timer until its instant, and a `finish` the program's end.
 //!
-//! **What is taken of an activity's outcome** ([`settled()`]). A completed activity's result, and an application failure's type, message, one detail, whether it is not to be tried again and its delay before a next try, are what the worker gave, which the machine judges. A limit that ran out is the failure that the engine makes of an attempt past it, as the published language of runs writes it once ([`Timeout::failure`], [`runs::LimitFailure`]): `SCHEDULE_TO_START` as `attempt.no_worker`, `START_TO_CLOSE` as `attempt.timed_out`, and `HEARTBEAT` as `attempt.lost`. What cannot be read as a value or as a failure is [`Unread`], with its case.
+//! **What is taken of an activity's outcome** ([`settled()`]). A completed activity's result, and an application failure's type, message, one detail, whether it is not to be tried again and its delay before a next try, are what the worker gave, which the machine judges. A limit that ran out is the failure that the engine makes of an attempt past it, as the published language of runs writes it once ([`Timeout::failure`], [`runs::LimitFailure`]): `SCHEDULE_TO_START` as `attempt.no_worker`, `START_TO_CLOSE` as `attempt.timed_out`, and `HEARTBEAT` as `attempt.lost`. What cannot be read as a value or as a failure is [`Unread`], with its case, and the attempt is then failed as the engine fails it ([`taken`]): a result as `result.violated` and a failure as `failure.violated`, with the violation that says what was not read.
 //!
 //! **A value** crosses Temporal as one JSON text encoded as [`JSON_PLAIN`] ([`Encoded`]): written in its canonical form ([`encoded()`]), and read from any JSON ([`value_of`]).
 
@@ -24,6 +24,7 @@ mod program;
 mod runner;
 mod server;
 mod stepped;
+mod tries;
 mod untaken;
 mod values;
 mod worker;
@@ -32,13 +33,13 @@ use std::time::Duration;
 
 pub use ids::{ActivityId, ProgramId};
 pub use issued::{Activity, Issued, Queues, issued};
-pub use outcomes::{ApplicationFailure, Outcome, Timeout, settled};
+pub use outcomes::{ApplicationFailure, Outcome, Timeout, settled, taken};
 pub use program::PROGRAM;
 pub use runner::TemporalRunner;
 pub use server::{RECORD_WRITE, START_READ};
 pub use stepped::Stepped;
-pub use values::{Encoded, JSON_PLAIN, Unread, encoded, value_of};
-pub use worker::{NotMade, ServerWorker, Stopped};
+pub use values::{Encoded, JSON_PLAIN, Unread, encoded, one_value, value_of};
+pub use worker::{ServerWorker, Stopped, WorkerRefused};
 
 /// The longest wait before Temporal tries an activity of the server's own again, the wait doubling from a second at each try: a reading of a start, with its revision's graph, or a write of the record that the store, or what keeps the deployments, did not serve.
 pub const TRIED_AGAIN: Duration = Duration::from_mins(1);

@@ -32,7 +32,7 @@ pub struct ServerWorker<D> {
 
 /// Temporal's library did not make the worker: its options, as this build gives them, or its connection, are refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NotMade;
+pub struct WorkerRefused;
 
 /// The worker stopped otherwise than by its stop: Temporal's library ended it with an error.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +46,7 @@ where
     ///
     /// # Errors
     ///
-    /// [`NotMade`] where Temporal's library refuses the worker.
+    /// [`WorkerRefused`] where Temporal's library refuses the worker.
     pub fn new<S>(
         runtime: &Runtime,
         client: Client,
@@ -55,7 +55,7 @@ where
         deployments: Arc<D>,
         graphs: Arc<CheckedGraphs>,
         watcher: Option<UnboundedSender<Stepped>>,
-    ) -> Result<Self, NotMade>
+    ) -> Result<Self, WorkerRefused>
     where
         S: KeptRuns + KeptStarts + Send + Sync + 'static,
     {
@@ -77,9 +77,9 @@ where
                     watcher.clone(),
                 )
             })
-            .map_err(|_| NotMade)?
+            .map_err(|_| WorkerRefused)?
             .build();
-        let worker = Worker::new(runtime, client, options).map_err(|_| NotMade)?;
+        let worker = Worker::new(runtime, client, options).map_err(|_| WorkerRefused)?;
         Ok(Self {
             worker,
             loads,

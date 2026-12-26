@@ -183,8 +183,9 @@ lru = { version = "0.19.2", default-features = false }
 # run's program and asks Temporal (`temporalio-client`), a program's own context
 # (`temporalio-workflow`), the macros that declare one (`temporalio-macros`), and what they
 # share, the values that cross Temporal among them (`temporalio-common`). Each is pinned
-# exactly, as one release, and no default feature is taken: `envconfig` would read Temporal's
-# settings from the process's files and variables, and `prometheus` serve metrics. Temporal's
+# exactly, as one release, and no default feature is taken: `envconfig` offers to read Temporal's
+# settings from the process's files and variables, and `prometheus` to serve metrics, each only
+# through calls that nothing of this tree makes. Temporal's
 # client takes its TLS from AWS-LC, whatever its features, so the program links AWS-LC beside
 # ring, and the workspace's one rustls carries both; each place here that builds a TLS
 # configuration names its provider. `vendored-protox` compiles Temporal's protocol with no

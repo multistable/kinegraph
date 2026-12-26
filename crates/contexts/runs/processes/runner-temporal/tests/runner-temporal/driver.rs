@@ -14,6 +14,7 @@ use kinegraph_runner::{Case, Driver, Ran, Unfinished};
 use kinegraph_runner_temporal::{Queues, Stepped, encoded};
 use kinegraph_runs::{Command, RunId, Settled, Settlement};
 use serde_json::Value;
+use temporalio_client::Client;
 use temporalio_common::ActivityDefinition;
 use temporalio_common::data_converters::RawValue;
 use temporalio_common::error::ApplicationFailure;
@@ -43,22 +44,24 @@ pub(crate) struct OnTemporal;
 
 impl Driver for OnTemporal {
     async fn drive(&self, case: &Case) -> Result<Ran, Unfinished> {
-        let server = DevServer::start();
-        let driven = drive_on(&server, case);
+        let driven = async {
+            let (_server, client) = DevServer::answering().await;
+            drive_on(client, case).await
+        };
         let ran = tokio::time::timeout(DEADLINE, driven).await;
         ran.map_err(|_| Unfinished)?
     }
 }
 
-/// Runs `case` to its end on `server`, and returns what was seen of its run.
+/// Runs `case` to its end on the server of `client`, and returns what was seen of its run.
 ///
 /// # Errors
 ///
 /// [`Unfinished`] where a worker is not made or stops with an error, the run's program does not end by its end, or the run asks for an attempt that the case does not settle.
-async fn drive_on(server: &DevServer, case: &Case) -> Result<Ran, Unfinished> {
+async fn drive_on(client: Client, case: &Case) -> Result<Ran, Unfinished> {
     let (watcher, steps) = unbounded_channel();
     let rig = Rig {
-        client: server.client().await,
+        client,
         store: Arc::new(Stored::default()),
         deployments: Arc::new(Deployed::default()),
         queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),

@@ -23,6 +23,8 @@ mod deployed;
 #[cfg(test)]
 mod driver;
 #[cfg(test)]
+mod history;
+#[cfg(test)]
 mod ids;
 #[cfg(test)]
 mod issued;
@@ -44,6 +46,8 @@ mod keeping_starts;
     reason = "these tests keep the revisions of the runners' cases, whose texts are written already"
 )]
 mod kept_texts;
+#[cfg(test)]
+mod lines;
 #[cfg(test)]
 mod outcomes;
 #[cfg(test)]
