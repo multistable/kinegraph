@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use graphs::ErrorType;
 use kinegraph_runner_temporal::{
-    ApplicationFailure, Encoded, Outcome, Timeout, Unread, settled, taken,
+    ApplicationFailure, Encoded, Outcome, Timeout, Unread, read, taken,
 };
 use runs::{Error, Failure, LimitFailure, MOST_AGREED, Settled, Settlement};
 use serde_json::json;
@@ -70,7 +70,7 @@ fn each_timeout_is_the_failure_past_its_limit() {
     ];
     for (timeout, failure) in rows {
         assert_eq!(timeout.failure(), failure, "{timeout:?}");
-        let taken = settled(&Outcome::TimedOut(timeout));
+        let taken = read(&Outcome::TimedOut(timeout));
         assert_eq!(taken, Ok(Settled::Made(failure.made())), "{timeout:?}");
     }
 }
@@ -89,7 +89,7 @@ fn a_completed_activity_gives_the_worker_s_result() {
         (" [1, 2.5] ", json!([1, 2.5])),
     ];
     for (text, result) in rows {
-        let taken = settled(&Outcome::Completed(vec![plain(text)]));
+        let taken = read(&Outcome::Completed(vec![plain(text)]));
         assert_eq!(
             taken,
             Ok(Settled::Given(Settlement::Result(result))),
@@ -140,7 +140,7 @@ fn an_application_failure_gives_the_worker_s_failure() {
         ),
     ];
     for (failure, given) in rows {
-        let taken = settled(&Outcome::Failed(failure.clone()));
+        let taken = read(&Outcome::Failed(failure.clone()));
         assert_eq!(taken, Ok(given), "{failure:?}");
     }
 }
@@ -181,7 +181,7 @@ fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
         ),
     ];
     for (outcome, unread) in rows {
-        assert_eq!(settled(&outcome), Err(unread), "{outcome:?}");
+        assert_eq!(read(&outcome), Err(unread), "{outcome:?}");
     }
 }
 

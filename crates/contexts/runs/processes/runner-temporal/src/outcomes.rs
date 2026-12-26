@@ -99,12 +99,12 @@ impl Timeout {
     }
 }
 
-/// Returns how the attempt whose activity ended with `outcome` settled, as `attempt_settled` carries it (machine §2, Temporal runner §5): a completed activity's result, and an application failure's failure, each as the worker gave it, which the machine judges; and of a limit that ran out, the failure that the engine makes.
+/// Returns what is read of Temporal's outcome of an activity, `outcome`, as how its attempt settled, as `attempt_settled` carries it (machine §2, Temporal runner §5): a completed activity's result, and an application failure's failure, each as the worker gave it, which the machine judges; and of a limit that ran out, the failure that the engine makes.
 ///
 /// # Errors
 ///
 /// What [`one_value`] refuses of a result, and what [`ApplicationFailure::failure`] refuses of a failure.
-pub fn settled(outcome: &Outcome) -> Result<Settled, Unread> {
+pub fn read(outcome: &Outcome) -> Result<Settled, Unread> {
     Ok(match outcome {
         Outcome::Completed(result) => Settled::Given(Settlement::Result(one_value(result)?)),
         Outcome::Failed(failure) => Settled::Given(Settlement::Failure(failure.failure()?)),
@@ -112,7 +112,7 @@ pub fn settled(outcome: &Outcome) -> Result<Settled, Unread> {
     })
 }
 
-/// Returns how the attempt whose activity ended with `outcome` settled: as [`settled()`] takes it, and where it cannot read the outcome, as the failure that the engine makes of the attempt, `result.violated` of a result and `failure.violated` of a failure, whose message and violation say what was not read. A `failure.violated` says of another attempt what the failure said, and keeps its delay where the delay is within the most.
+/// Returns how the attempt whose activity ended with `outcome` settled: as [`read()`] reads it, and where it cannot read the outcome, as the failure that the engine makes of the attempt, `result.violated` of a result and `failure.violated` of a failure, whose message and violation say what was not read. A `failure.violated` says of another attempt what the failure said, and keeps its delay where the delay is within the most.
 ///
 /// # Panics
 ///
@@ -123,7 +123,7 @@ pub fn settled(outcome: &Outcome) -> Result<Settled, Unread> {
     reason = "`Made::new` takes each failure that this makes, as a test holds of every case"
 )]
 pub fn taken(outcome: &Outcome) -> Settled {
-    let unread = match settled(outcome) {
+    let unread = match read(outcome) {
         Ok(taken) => return taken,
         Err(unread) => unread,
     };

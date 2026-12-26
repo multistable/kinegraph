@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How Temporal's library ended an activity, as the runner's own [`Outcome`] (Temporal runner §5), which `settled` then reads.
+//! How Temporal's library ended an activity, as the runner's own [`Outcome`] (Temporal runner §5), which `read` then reads.
 
 use std::time::Duration;
 
