@@ -36,11 +36,6 @@ impl From<NotText> for Unread {
     }
 }
 
-/// Returns a path as the line writes it: cut as a text that the caller gave (command line §10).
-fn written_as(path: &Path) -> String {
-    cli_runtime::cut(&path.to_string_lossy())
-}
-
 /// The value that the file writes for each setting, by its name.
 #[derive(Debug, Default)]
 pub(crate) struct Written(BTreeMap<&'static str, toml::Value>);
@@ -63,13 +58,13 @@ pub(crate) fn written(
     refusals: &mut Vec<SettingRefusal>,
 ) -> Result<Written, Unread> {
     let Some(path) = cli_runtime::resolved(named, folder) else {
-        let path = written_as(named);
+        let path = cli_runtime::cut_path(named);
         return Err(Unread::NoFile(NoFile { path }));
     };
     let text = cli_runtime::file_text(&path)?;
     let table = match toml::from_str::<toml::Table>(&text) {
         Ok(table) => table,
-        Err(error) => return Err(not_toml(written_as(&path), &text, &error)),
+        Err(error) => return Err(not_toml(cli_runtime::cut_path(&path), &text, &error)),
     };
     let mut written = Written::default();
     walk(table, "", &mut written, refusals);

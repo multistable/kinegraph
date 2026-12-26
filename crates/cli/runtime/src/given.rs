@@ -4,5 +4,5 @@
 mod cut;
 mod file;
 
-pub use cut::{carried, cut};
+pub use cut::{carried, cut, cut_path};
 pub use file::{NotText, file_text, file_text_within, read_within, resolved};

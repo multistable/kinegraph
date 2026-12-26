@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A file that the caller names, read as text, in two steps: [`resolved`] reads its path from the folder that the program was started in where it is relative, and [`file_text`] or [`file_text_within`] reads its text, or says why it gives none, [`NotText`], by the details of command line §5's reasons. [`read_within`] reads a stream within a bound, for [`file_text_within`] and for a caller's own stream, such as standard input.
 //!
-//! A folder is `file_unreadable` of `folder`; a file that is not there, or a path through something that is no folder, `no_file`; any other refusal of the system's `read_refused`, with its words; and bytes that are not UTF-8 `file_unreadable` of `not_utf8`. Each refusal holds the path as a line carries a text that the caller gave, by [`cut()`]. The two steps are apart so that a caller may read the text on a thread of its own, and each caller says its own refusal of a relative path where the folder is gone.
+//! A folder is `file_unreadable` of `folder`; a file that is not there, or a path through something that is no folder, `no_file`; any other refusal of the system's `read_refused`, with its words; and bytes that are not UTF-8 `file_unreadable` of `not_utf8`. Each refusal holds the path as a line carries a text that the caller gave, by [`cut_path`]. The two steps are apart so that a caller may read the text on a thread of its own, and each caller says its own refusal of a relative path where the folder is gone.
 
 use std::fs::File;
 use std::io::{ErrorKind, Read};
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use output::{FileRefused, FileUnreadable, NoFile};
 
-use super::cut;
+use super::cut_path;
 
 /// Why a file that the caller names gives no text (command line §5): the details of the line's reason.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,13 +88,13 @@ pub fn read_within(reader: impl Read, most: u64) -> std::io::Result<Option<Vec<u
 /// [`NotText`] of a folder, of a file that is not there, and of one that the system refuses to open.
 fn opened(path: &Path) -> Result<File, NotText> {
     if path.is_dir() {
-        let path = written(path);
+        let path = cut_path(path);
         return Err(NotText::Unreadable(FileUnreadable::Folder { path }));
     }
     File::open(path).map_err(|error| {
         if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) {
             NotText::NoFile(NoFile {
-                path: written(path),
+                path: cut_path(path),
             })
         } else {
             refused(path, &error)
@@ -110,7 +110,7 @@ fn opened(path: &Path) -> Result<File, NotText> {
 fn utf8(path: &Path, bytes: Vec<u8>) -> Result<String, NotText> {
     String::from_utf8(bytes).map_err(|_| {
         NotText::Unreadable(FileUnreadable::NotUtf8 {
-            path: written(path),
+            path: cut_path(path),
         })
     })
 }
@@ -118,12 +118,7 @@ fn utf8(path: &Path, bytes: Vec<u8>) -> Result<String, NotText> {
 /// Returns the refusal of the file at `path`, which the system refused to read, with what it said.
 fn refused(path: &Path, error: &std::io::Error) -> NotText {
     NotText::ReadRefused(FileRefused {
-        path: written(path),
+        path: cut_path(path),
         why: error.to_string(),
     })
-}
-
-/// Returns `path` as a refusal holds it: cut as a text that the caller gave is.
-fn written(path: &Path) -> String {
-    cut(&path.to_string_lossy())
 }

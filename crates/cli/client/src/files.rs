@@ -87,7 +87,7 @@ impl Object {
             Self::Given(object) => return Ok(object),
             Self::File(named) => {
                 let path = resolved(&named, files.folder)?;
-                apart(written(&path), move || text(&path)).await
+                apart(cli_runtime::cut_path(&path), move || text(&path)).await
             }
             Self::Input => {
                 let input = files.input.take();
@@ -112,7 +112,7 @@ pub fn written_out(
     folder: &dyn Fn() -> Option<PathBuf>,
 ) -> Result<Out, ProgramRefusal> {
     let refused = |path: &Path, why: String| {
-        let path = cli_runtime::cut(&path.to_string_lossy());
+        let path = cli_runtime::cut_path(path);
         ProgramRefusal::WriteRefused(FileRefused { path, why })
     };
     let path = cli_runtime::resolved(named, folder).ok_or_else(|| {
@@ -203,7 +203,7 @@ fn invalid(member: &str, expected: &str) -> ProgramRefusal {
 fn resolved(named: &Path, folder: &dyn Fn() -> Option<PathBuf>) -> Result<PathBuf, ProgramRefusal> {
     cli_runtime::resolved(named, folder).ok_or_else(|| {
         ProgramRefusal::NoFile(NoFile {
-            path: written(named),
+            path: cli_runtime::cut_path(named),
         })
     })
 }
@@ -221,9 +221,4 @@ fn text(path: &Path) -> Result<Read, ProgramRefusal> {
         Err(NotText::ReadRefused(refused)) => Err(ProgramRefusal::ReadRefused(refused)),
         Err(NotText::Unreadable(details)) => Err(ProgramRefusal::FileUnreadable(details)),
     }
-}
-
-/// Returns `path` as a refusal holds it: cut as a text that the caller gave is.
-fn written(path: &Path) -> String {
-    cli_runtime::cut(&path.to_string_lossy())
 }
