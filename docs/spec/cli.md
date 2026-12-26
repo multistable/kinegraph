@@ -380,7 +380,7 @@ The rows are kept in a SQLite file, `cli.db`, in the *lake*: the folder `.kinegr
 | `at` | the instant at which the invocation began |
 | `path` | the path of the leaf that answered, and none where no leaf answered |
 | `options` | the names of the options that were given, and never their values |
-| `words` | the digest of the invocation's words, in which a file that a word names, as an argument, as an option's value or by `@<path>`, stands as the digest of the file's content. So an invocation whose file was edited is another invocation |
+| `words` | the digest of the invocation's words, in which a file that a word names, as an argument, as an option's value or by `@<path>`, stands as the SHA-256 of the file's bytes, written as a digest is (deployments §1). So an invocation whose file was edited is another invocation |
 | `exit` | the exit class (§4) |
 | `reason` | the reason, where the line is a refusal |
 | `refusal` | the digest of the refusal's `code`, `reason` and `details`, where the line is a refusal |
