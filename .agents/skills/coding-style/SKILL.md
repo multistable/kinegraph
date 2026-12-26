@@ -100,7 +100,7 @@ Only a program's `main` writes to a stream. What needs the time takes a value th
 Change its source, run its generator, and commit what it writes.
 
 - **In Rust:** `contracts/schemas/`, `contracts/reasons.json` and `contracts/rules.json`, written from the types of the crates of `crates/formats` by `cargo run --package kinegraph-output --example schemas`. Held by the check `schemas`.
-- **In Python:** `python/kinegraph/src/kinegraph/describe.py`, `python/kinegraph/src/kinegraph/runs/calls.py`, `python/kinegraph/src/kinegraph/graphs/manifest.py` and `python/kinegraph/src/kinegraph/problem.py`, each of which names its generator at its head. Held by the checks `models`, `worker-models`, `manifest-models` and `problem-models`.
+- **In Python:** the models of `python/kinegraph/src/kinegraph/`, each of which names its generator at its head. Held by the checks that `python/AGENTS.md` lists.
 - **In TypeScript:** `typescript/kinegraph/src/describe.ts`, which names its generator at its head. Held by the check `types`.
 
 ## One configuration for each tool, and one lock for each project
