@@ -17,7 +17,8 @@ workspace = true
 # job that an attempt is for and the body that settles it. schemars writes the schemas of what a
 # handler takes and gives, and serde and serde_json write and read its values; serde_path_to_error
 # says where a configuration is refused. output names a context and reads a server's reply.
-# exchange carries a call to the server, and tokio bounds it in time. log says the worker's lines.
+# exchange carries a call to the server, and tokio bounds it in time and runs the worker's tasks
+# and its pace. log says the worker's lines.
 # tokio's `signal` gives `run` its stop at `SIGINT` and `SIGTERM`.
 [dependencies]
 access.workspace = true
