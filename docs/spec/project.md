@@ -55,7 +55,7 @@ It writes these, and nothing else:
 | `kinds.lock.json` | the lock file, which holds that kind's manifest as its program gives it |
 | `<name>.scenario.json` | a scenario of the document |
 | `event.json` | an event file (§1) |
-| `.gitignore` | the folders that the language's own tools write into, which `dev` then passes by (§5) |
+| `.gitignore` | the folders that the language's own tools write into, so that `dev` answers no change in them (§5) |
 | `.agents/skills/` | the skills that the build carries (§6) |
 
 **A project that `init` writes passes as it stands** (law W1). `check` refuses nothing in it, `test` passes, `kinds lock --check` passes, and `dev` deploys it, after which a run that its event file starts completes. So an author's first change is made to a project that works, and what the change breaks is the change's.
@@ -107,13 +107,13 @@ The twelve kinds that the [kinds](kinds.md) page states, and `on_webhook`, have 
 | `url` | the address at which the server listens, as `serve`'s `ready` holds it |
 | `start` | a next action (command line §2): the invocation of `runs start` that starts a run of the workflow of the folder's first document, in the order of command line §8. It names the server and the space with `--server` and `--space`, and gives `--event @<file>` where the folder holds an event file (§1), the file as the system resolves it |
 
-So a caller that reads this one line can start a run, and the invocation that follows a `runs start` reads the run (command line §2).
+So a caller that reads this one line can start a run.
 
-**When a file under the project's folder changes, `dev` does them again.** A file changes where it is written, moved in or out, or deleted. `dev` passes by a change to a file or a folder whose name opens with a dot; to the lock file; to a scenario or the event file, which it reads at no time; and to what the `.gitignore` file of the project's folder ignores, as git reads one. Changes that come while it is at the four are taken together, and answered once it is through them.
+**When a file under the project's folder changes, `dev` does them again.** A file changes where it is written, moved in or out, or deleted. `dev` answers no change to a file or a folder whose name opens with a dot; to the lock file; to a scenario or the event file, which it never reads; or to what the `.gitignore` file of the project's folder ignores, as git reads one. Changes that come while it is at the four are taken together, and answered once it is through them.
 
 - Where every changed file is a document, the workers' programs go on, and `dev` does the second and the third alone.
 - Otherwise it does all four. It ends the workers' programs before the first and starts them in the fourth. It ends a program by asking it to end, as the system asks a program (`SIGTERM`, where the system has it), and ends it outright where it has not ended 10 seconds later. An attempt that an ended worker was handed is lost, and its job is tried again as the worker page says ([worker](worker.md) §4).
-- Where one of the first three is refused, `dev` goes no further, and nothing that is live changes: the event that it writes says why, and the next change is answered as any is.
+- Where one of the first three is refused, `dev` goes no further, and nothing that is live changes: `checked` holds the findings, or `refused` the refusal, and the next change is answered as any is.
 
 **Its events** (command line §1), beside `ready`, `heartbeat` and `end`. Each is written only after a change, since before `ready` nothing is:
 
@@ -122,7 +122,7 @@ So a caller that reads this one line can start a run, and the invocation that fo
 | `checked` | the check is done | `count`, how many findings there are, and `findings`, as `document_refused` holds them (command line §5). With no finding, `count` is 0 and the list is empty |
 | `deployed` | a deployment is made | `number`, the deployment's, and `changes`, as `deploy` replies ([API](api.md) §7.2): an empty list, where the change made no new revision |
 | `reloaded` | the workers' programs, which the change ended, are started | `workers`, how many programs were started |
-| `refused` | the lock file is not made, or the deployment is refused | `error` and `fix`, as the line of that refusal would hold them (command line §2): `manifests_not_given` (§7), or the deployment's refusal ([API](api.md) §7.2) |
+| `refused` | one of the first three is refused, otherwise than for a finding of a document | `error` and `fix`, as the line of that refusal would hold them (command line §2): a refusal of `kinds lock` (§4), `no_file` where the folder holds no document, or the deployment's ([API](api.md) §7.2) |
 | `worker` | a worker's program ended that `dev` did not end | `worker`, the program's place in the project file's list, counted from 1, and `status`, the status that it ended with, where it ended with one. The program is started again when `dev` next starts the workers' programs |
 
 A program that `dev` asks for its manifests is given the time that `kinds lock` may take in all (command line §7, `timeout_seconds`). One that has not ended by then is ended, and has not given them.
@@ -145,30 +145,30 @@ Its result holds `folder`, the folder that it wrote into, as the system resolves
 
 ## 7. The reasons of these leaves
 
-Beside the reasons of the command line page, which these leaves meet as that page says (command line §5), they have five of their own. Each answers `caller`.
+Beside the reasons of the command line page, which these leaves meet as that page says (command line §5), they have five of their own, stated as that page's table states a reason.
 
-| Reason | Code | Given where | Keys of `details` |
-|---|---|---|---|
-| `path_taken` | `refused` | `init` would make a folder where a file or a folder stands | `path`, as the system resolves it |
-| `project_refused` | `invalid_input` | a project file is TOML and is not what §2 states: a key that §2 does not state, a key that it needs and lacks, a value of another form, or a `project` that is not `1` | `path`, as the system resolves it, and `violation`, the one violation that describes the file as a value ([types](types.md) §2.5) |
-| `manifests_not_given` | `invalid_input` | a worker's program, started with `--manifests`, did not give a lock file as manifest §5 says | `command`, the words that the program was started with; and `why`: `not_started`, where the system could not start it; `ended`, where it ended with a status that is not 0, and then `status`; `not_a_lock`, where what it wrote is no lock file; `differs`, where it gives a kind and version that an earlier program of the list gave with another digest, and then `kind`, that kind with its version; and, in `dev` alone, `timed_out` (§5) |
-| `lock_stale` | `generic` | `kinds lock --check` finds that the lock file is not what `kinds lock` would write | `path`, the lock file's; and `added`, `changed` and `removed`, three lists of kinds, each with its version: those that a program gives and the file lacks, those that both hold with different digests, and those that the file holds and no program gives |
-| `no_kind` | `not_found` | `kinds show` is asked for a kind of which neither the build nor the folder's lock file holds a manifest | `kind`, as it was asked for |
+| Reason | Code | Answers | Given where | Keys of `details` |
+|---|---|---|---|---|
+| `path_taken` | `refused` | `caller` | `init` would make a folder where a file or a folder stands | `path`, as the system resolves it |
+| `project_refused` | `invalid_input` | `caller` | a project file is TOML and is not what §2 states: a key that §2 does not state, a key that it needs and lacks, a value of another form, or a `project` that is not `1` | `path`, as the system resolves it, and `violation`, the one violation that describes the file as a value ([types](types.md) §2.5) |
+| `manifests_not_given` | `invalid_input` | `caller` | a worker's program, started with `--manifests`, did not give a lock file as manifest §5 says | `command`, the words that the program was started with; and `why`: `not_started`, where the system could not start it; `ended`, where it ended with a status that is not 0, and then `status`; `not_a_lock`, where what it wrote is no lock file; `differs`, where it gives a kind and version that an earlier program of the list gave with another digest, and then `kind`, that kind with its version; and, in `dev` alone, `timed_out` (§5) |
+| `lock_stale` | `generic` | `caller` | `kinds lock --check` finds that the lock file is not what `kinds lock` would write | `path`, the lock file's; and `added`, `changed` and `removed`, three lists of kinds, each with its version: those that a program gives and the file lacks, those that both hold with different digests, and those that the file holds and no program gives |
+| `no_kind` | `not_found` | `caller` | `kinds show` is asked for a kind of which neither the build nor the folder's lock file holds a manifest | `kind`, as it was asked for |
 
 `lock_stale` is `generic`, as `not_passed` is: the leaf judged, and its answer is no (command line, "Why a leaf that judges says `false` for a no").
 
 ## 8. Laws
 
-Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
+No law has its holder yet: each cell says what kind of thing will hold its law, as [foundations](foundations.md) §4 says a cell does.
 
-| # | Law | Held by |
+| | Law | Its holder, to come |
 |---|---|---|
-| W1 | **What `init` writes passes.** In a project that `init` wrote, with either switch, `check` refuses nothing, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes | the census (command line §14), which runs those leaves on what `init` writes, once for each language |
-| W2 | **A lock file is written once.** `kinds lock` after `kinds lock`, of a project that has not changed between them, writes nothing, and `kinds lock --check` is refused exactly where `kinds lock` would write | the census, over a project whose lock file is right, one that lacks a kind, one that holds a kind too many and one whose manifest differs |
-| W3 | **What is live is what the folder states.** After each deployment that `dev` makes, the workflows that are live in the space `dev` are those of the folder's documents, each at the revision of its document and its manifests | a test of `dev`, which changes a document, adds one and removes one, and reads the space after each |
-| W4 | **A change that is refused changes nothing.** After a change that leaves a finding, or after which a worker's program gives no manifests, what is live in the space is what was live before it | the same test, with a change of each kind |
-| W5 | **`dev`'s standard output holds events alone,** whatever a worker's program writes | the census, with a worker's program planted to write on both of its streams |
-| W6 | **Skills are written whole.** After `skills install`, each folder of a skill holds the build's files of it and no other, and a second invocation changes no file | a test of the leaf, over a folder that holds an older skill with a file that the build lacks |
+| W1 | **What `init` writes passes.** In a project that `init` wrote, with either switch, `check` refuses nothing, `test` passes, `kinds lock --check` passes, and a run that `dev`'s `start` starts completes | cases of the census (command line §14) that run those leaves on what `init` writes, once for each language |
+| W2 | **A lock file is written once.** `kinds lock` after `kinds lock`, of a project that has not changed between them, writes nothing, and `kinds lock --check` is refused exactly where `kinds lock` would write | cases of the census over a project whose lock file is right, one that lacks a kind, one that holds a kind too many and one whose manifest differs |
+| W3 | **What is live is what the folder states.** After each deployment that `dev` makes, the workflows that are live in the space `dev` are those of the folder's documents, each at the revision of its document and its manifests | cases of `dev` that change a document, add one and remove one, and read the space after each |
+| W4 | **A change that is refused changes nothing.** After a change that leaves a finding, or after which a worker's program gives no manifests, what is live in the space is what was live before it | the same cases, with a change that leaves a finding and one after which a program gives no manifests |
+| W5 | **`dev`'s standard output holds events alone,** whatever a worker's program writes | a case of the census whose worker's program writes on both of its streams |
+| W6 | **Skills are written whole.** After `skills install`, each folder of a skill holds the build's files of it and no other, and a second invocation changes no file | cases of the leaf over a folder that holds an older skill with a file that the build lacks |
 
 ## 9. Words
 
@@ -188,9 +188,9 @@ Each law names what holds it, as [foundations](foundations.md) §4 says a cell d
 
 ## Why
 
-**Why a file is known by its name.** A leaf that is given a folder has to say which of its files are documents before it has read one. A name says it at no cost, says it of a file that is broken too, and lets an editor bind the published schema to the file. Telling by what a file holds would pass by a document whose first key is misspelt, with no word.
+**Why a file is known by its name.** A leaf that is given a folder has to say which of its files are documents before it has read one. A name says it at no cost, says it of a file that is broken too, and lets an editor bind the published schema to the file. Telling by what a file holds would leave out a document whose first key is misspelt, with no word.
 
-**Why a leaf takes the files of the folder itself, and none beneath.** A walk beneath a folder meets what a build leaves there, and then needs a rule for what to pass by. The folder itself holds what its author put there. A leaf can be given another folder, and that costs one more word.
+**Why a leaf takes the files of the folder itself, and none beneath.** A walk beneath a folder meets what a build leaves there, and then needs a rule for what to leave out. The folder itself holds what its author put there. A leaf can be given another folder, and that costs one more word.
 
 **Why the project file holds the workers' programs, and nothing else.** Everything else that a leaf needs is in a file that already says it: a document names its kinds, a scenario its document, the lock file its manifests. Only how a kind's code is started is written nowhere, and it differs with every language and every way of building.
 
