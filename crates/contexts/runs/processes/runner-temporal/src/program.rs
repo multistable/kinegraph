@@ -28,7 +28,7 @@ use crate::crossing::{raw, read};
 use crate::ended::outcome_of;
 use crate::open::Open;
 use crate::server::{RECORD_WRITE, START_READ, written};
-use crate::stepped::Stepped;
+use crate::step_told::StepTold;
 use crate::untaken::Untaken;
 use crate::{Activity, ActivityId, Issued, Queues, issued, taken};
 
@@ -62,7 +62,7 @@ pub(crate) struct Program {
     /// The queues on which the jobs go.
     queues: Queues,
     /// Where it tells each step that it makes, where it is watched.
-    watcher: Option<UnboundedSender<Stepped>>,
+    watcher: Option<UnboundedSender<StepTold>>,
 }
 
 #[workflow_methods(factory_only)]
@@ -83,7 +83,7 @@ impl Program {
         graphs: Arc<CheckedGraphs>,
         loads: UnboundedSender<Load>,
         queues: Queues,
-        watcher: Option<UnboundedSender<Stepped>>,
+        watcher: Option<UnboundedSender<StepTold>>,
     ) -> Self {
         Self {
             graphs,
@@ -135,7 +135,7 @@ struct Carried {
     /// The queues on which the jobs go.
     queues: Queues,
     /// Where it tells each step that it makes, where it is watched.
-    watcher: Option<UnboundedSender<Stepped>>,
+    watcher: Option<UnboundedSender<StepTold>>,
     /// The run's state, none before its first step.
     state: Option<State>,
     /// The run's record after its last step.
@@ -315,14 +315,14 @@ impl Carried {
         let (Some(watcher), Some(step)) = (&self.watcher, NonZeroU64::new(self.steps)) else {
             return;
         };
-        let stepped = Stepped {
+        let told = StepTold {
             space: self.space.clone(),
             run: self.run.clone(),
             step,
             commands,
         };
         // A watcher that has gone changes nothing of the run.
-        let _ = watcher.send(stepped);
+        let _ = watcher.send(told);
     }
 
     /// Asks for `write`, a write of the record, by the record's write activity under `id`, which Temporal tries again until it is answered.

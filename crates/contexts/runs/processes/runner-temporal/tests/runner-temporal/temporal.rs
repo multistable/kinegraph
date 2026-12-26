@@ -12,7 +12,7 @@ use std::time::Duration;
 use futures_util::future::join;
 use kinegraph_graphs::Digest;
 use kinegraph_runner::{Case, Clock, Observed, Ran, observed};
-use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, Stepped, TemporalRunner};
+use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, StepTold, TemporalRunner};
 use kinegraph_runs::record::Record;
 use kinegraph_runs::{RunId, Start, StartReply};
 use kinegraph_starting::{CheckedGraphs, start};
@@ -175,7 +175,7 @@ pub(crate) struct Rig {
     /// The queues: the server's, `kinegraph`, and none of a namespace's own.
     pub(crate) queues: Queues,
     /// Where each run's program tells each step that it makes, where the test watches.
-    pub(crate) watcher: Option<UnboundedSender<Stepped>>,
+    pub(crate) watcher: Option<UnboundedSender<StepTold>>,
 }
 
 /// Runs `test` over a store that loses no write: [`carried_over`] of [`Stored::default`].

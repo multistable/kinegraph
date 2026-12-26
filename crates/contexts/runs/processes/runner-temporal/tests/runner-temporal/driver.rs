@@ -11,7 +11,7 @@ use std::time::Duration;
 use futures_util::future::{BoxFuture, join};
 use kinegraph_graphs::Name;
 use kinegraph_runner::{Case, Driver, Ran, Unfinished};
-use kinegraph_runner_temporal::{Queues, Stepped, encoded};
+use kinegraph_runner_temporal::{Queues, StepTold, encoded};
 use kinegraph_runs::{Command, RunId, Settled, Settlement};
 use serde_json::Value;
 use temporalio_client::Client;
@@ -108,13 +108,13 @@ pub(crate) fn issued(told: BTreeMap<NonZeroU64, Vec<Command>>) -> Vec<Command> {
 
 /// Returns the commands that each step of `run` that `steps` told was issued for, by the step's number: a step told again, as where Temporal carried the program on from its history, is taken once, as it was first told.
 pub(crate) fn by_step(
-    mut steps: UnboundedReceiver<Stepped>,
+    mut steps: UnboundedReceiver<StepTold>,
     run: &RunId,
 ) -> BTreeMap<NonZeroU64, Vec<Command>> {
     let mut by_step: BTreeMap<NonZeroU64, Vec<Command>> = BTreeMap::new();
-    while let Ok(stepped) = steps.try_recv() {
-        if stepped.run == *run {
-            by_step.entry(stepped.step).or_insert(stepped.commands);
+    while let Ok(told) = steps.try_recv() {
+        if told.run == *run {
+            by_step.entry(told.step).or_insert(told.commands);
         }
     }
     by_step

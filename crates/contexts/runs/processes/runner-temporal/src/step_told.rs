@@ -8,7 +8,7 @@ use runs::{Command, RunId};
 
 /// One step of a run's program, as it told its watcher once it issued the step's commands. Where Temporal carries the program on from its history, it makes its steps again and tells each again, under the same number.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Stepped {
+pub struct StepTold {
     /// The run's space.
     pub space: Space,
     /// The run's id.

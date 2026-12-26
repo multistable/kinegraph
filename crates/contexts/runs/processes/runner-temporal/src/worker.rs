@@ -16,7 +16,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use crate::Queues;
 use crate::program::{Load, Program};
 use crate::server::Served;
-use crate::stepped::Stepped;
+use crate::step_told::StepTold;
 
 /// The server's own worker of Temporal's, with what keeps the deployments and the map of checked graphs, from which it loads each graph that a program asks for.
 pub struct ServerWorker<D> {
@@ -73,7 +73,7 @@ where
         store: Arc<S>,
         deployments: Arc<D>,
         graphs: Arc<CheckedGraphs>,
-        watcher: UnboundedSender<Stepped>,
+        watcher: UnboundedSender<StepTold>,
     ) -> Result<Self, WorkerRefused>
     where
         S: KeptRuns + KeptStarts + Send + Sync + 'static,
@@ -90,7 +90,7 @@ where
         store: Arc<S>,
         deployments: Arc<D>,
         graphs: Arc<CheckedGraphs>,
-        watcher: Option<UnboundedSender<Stepped>>,
+        watcher: Option<UnboundedSender<StepTold>>,
     ) -> Result<Self, WorkerRefused>
     where
         S: KeptRuns + KeptStarts + Send + Sync + 'static,

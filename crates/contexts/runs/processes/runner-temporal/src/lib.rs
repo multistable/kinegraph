@@ -3,7 +3,7 @@
 //!
 //! **The program** ([`PROGRAM`]) takes the object `{"space", "run"}` as its argument. It asks first for the reading of the run's written start ([`START_READ`]), which answers with the start, its instant, the revision's digest and what the runner saw of it, once the revision's graph is in the server's map of checked graphs. The program reads the graph from the map by the run's space and its revision's digest, and no graph crosses Temporal: a program that is carried on by a worker whose map does not hold the graph asks the server to load it, and fails its task, with no command in it, and Temporal hands the task again. Each step is the machine's, its first at the start's instant and each after it at the program's time as Temporal gives it as the program takes the occurrence; the program issues the step's commands in their order, and then, where the step changed the record, the record's write ([`RECORD_WRITE`]), which carries each part that changed after the last write known to be made, and which Temporal tries again until it is answered. It takes each occurrence in the order in which Temporal's library ends what it waits on. Once a step asks `finish`, it ends after its last write is answered; a write that the store answers as of a run that it keeps no more as live ends it at once. What it cannot take, an argument, a reading or an outcome that it cannot read, or an occurrence that the machine refuses, fails its task, with no command in it: Temporal hands the task again, and the run waits for a build that takes it.
 //!
-//! **The server's worker** ([`ServerWorker`]) takes the server's queue, carries each run's program and the server's two activities over the server's store, and loads each graph that a program asks for. **The runner** ([`TemporalRunner`]) starts a written run's program, with Temporal's policies that refuse a second program of its id, live or ended, so that a start carried out twice counts once.
+//! **The server's worker** ([`ServerWorker`]) takes the server's queue, carries each run's program and the server's two activities over the server's store, and loads each graph that a program asks for. **The watcher** of a run's program is where the program tells each step that it makes, as a [`StepTold`]: its number and the commands that it issued for it, in their order; a worker made by [`ServerWorker::watched`] gives its programs one, and a test's driver watches. **The runner** ([`TemporalRunner`]) starts a written run's program, with Temporal's policies that refuse a second program of its id, live or ended, so that a start carried out twice counts once.
 //!
 //! **The ids.** A run's program's id is the space's name, `/` and the run's id ([`ProgramId`]). An activity's id is made from a key of the machine's, as the SHA-256 of its text in lower-case hexadecimal, as [`runs::hashed`] writes it ([`ActivityId::of_key`]); a write of the record's, from the step's number and the digits of the digest of the step's commands in their order, as [`check::digest`] gives it ([`ActivityId::record_write`]), so that a build that would issue a step's commands otherwise than a history holds makes another id (E1); and a write's or a reading's of a snapshot's piece, from the snapshot's number and the piece's ([`ActivityId::piece_write`], [`ActivityId::piece_read`]).
 //!
@@ -23,7 +23,7 @@ mod outcomes;
 mod program;
 mod runner;
 mod server;
-mod stepped;
+mod step_told;
 mod tries;
 mod untaken;
 mod values;
@@ -37,7 +37,7 @@ pub use outcomes::{ApplicationFailure, Outcome, Timeout, settled, taken};
 pub use program::PROGRAM;
 pub use runner::TemporalRunner;
 pub use server::{RECORD_WRITE, START_READ};
-pub use stepped::Stepped;
+pub use step_told::StepTold;
 pub use values::{Encoded, JSON_PLAIN, Unread, encoded, one_value, value_of};
 pub use worker::{ServerWorker, Stopped, WorkerRefused};
 
