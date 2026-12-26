@@ -71,6 +71,43 @@ fn a_production_server_with_no_credential_does_not_start() {
     assert_eq!(ran.status.code(), Some(6));
 }
 
+/// A server whose settings name the Temporal runner does not start, before it takes its store: this build serves runs with the local runner alone.
+///
+/// Scenario: `serve` is started in a folder of its own, with `KINEGRAPH_RUNNER_KIND=temporal` and an address of Temporal by their variables, and no other setting, so that its store would be `.kinegraph/dev.db` in that folder.
+///
+/// Expected behavior:
+/// - nothing on standard error, and exit 6, `invalid_input`;
+/// - standard output is the line of `settings_refused`, of one setting, `runner.kind` from the variable, with the change that serves runs with the local runner;
+/// - the folder holds no `.kinegraph`: no store was made.
+#[test]
+fn serve_refuses_the_temporal_runner_in_this_build() {
+    let at = folder("temporal-runner");
+
+    let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+        .args(["serve", "--listen", "127.0.0.1:0"])
+        .current_dir(&at)
+        .env_clear()
+        .env("KINEGRAPH_RUNNER_KIND", "temporal")
+        .env("KINEGRAPH_RUNNER_TEMPORAL_ADDRESS", "127.0.0.1:7233")
+        .output()
+        .unwrap();
+
+    assert_eq!(String::from_utf8_lossy(&ran.stderr), "");
+    assert_eq!(
+        (&line(&ran)["reason"], &line(&ran)["details"]),
+        (
+            &json!("settings_refused"),
+            &json!({"count": 1, "settings": [{
+                "setting": "runner.kind",
+                "layer": "variable",
+                "change": "Set `runner.kind` to `local`, or leave it unsaid: this build serves runs with the local runner alone.",
+            }]})
+        )
+    );
+    assert_eq!(ran.status.code(), Some(6));
+    assert!(!at.join(".kinegraph").exists());
+}
+
 /// Settings with several faults are refused with every one of them, in one line; a settings file that is not there is refused with its path.
 ///
 /// Scenario: `serve` is given a file with a key that no setting names and a credential with a role that is none of the four, `--listen` with no port, and `KINEGRAPH_ADDRESS` with a path; then a file that is not there.
