@@ -269,7 +269,13 @@ fn what_a_host_meets_on_a_store_that_it_took_is_refused_with_its_own_path() {
     let file = served(&store, &MOVES, Mode::Development, PATIENT).unwrap();
     let memory = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
 
-    let faults = || [Fault::NotADatabase, Fault::Busy, Fault::Newer { found: 9, moves: 2 }];
+    let faults = || {
+        [
+            Fault::NotADatabase,
+            Fault::Busy,
+            Fault::Newer { found: 9, moves: 2 },
+        ]
+    };
     let refused = [&file, &memory].map(|opened| faults().map(|fault| opened.refusal(fault)));
 
     let not_a_store = |path: String| StoreRefusal::Refused(StoreRefused::NotAStore { path });
@@ -278,7 +284,11 @@ fn what_a_host_meets_on_a_store_that_it_took_is_refused_with_its_own_path() {
     assert_eq!(
         refused,
         [
-            [not_a_store(path.display().to_string()), in_use.clone(), newer.clone()],
+            [
+                not_a_store(path.display().to_string()),
+                in_use.clone(),
+                newer.clone()
+            ],
             [not_a_store(":memory:".to_owned()), in_use, newer],
         ]
     );

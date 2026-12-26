@@ -219,10 +219,16 @@ fn migrate_writes_no_runner_of_its_own_and_its_move_names_the_local_runner_where
     assert!(first.status.success(), "{first:?}");
     assert_eq!(after_first, None);
     assert!(second.status.success(), "{second:?}");
-    assert!(result(&second).contains(r#""result":{"left":3,"found":3}"#), "{second:?}");
+    assert!(
+        result(&second).contains(r#""result":{"left":3,"found":3}"#),
+        "{second:?}"
+    );
     assert_eq!(runner(&data), Some("temporal".to_owned()));
     assert!(third.status.success(), "{third:?}");
-    assert!(result(&third).contains(r#""result":{"left":3,"found":2}"#), "{third:?}");
+    assert!(
+        result(&third).contains(r#""result":{"left":3,"found":2}"#),
+        "{third:?}"
+    );
     assert_eq!(runner(&older_data), Some("local".to_owned()));
 }
 
