@@ -50,7 +50,7 @@ use releases::{Deploy, StatedWorkflow};
 #[cfg(test)]
 use requests::{Calls, Judge};
 #[cfg(test)]
-use runner::{Case, cases};
+use runner::{Case, case};
 #[cfg(test)]
 use runner_local::LocalRunner;
 #[cfg(test)]
@@ -206,10 +206,7 @@ fn moved(move_of: &str) -> Connection {
 /// Returns the runner port's case `thin_big`: the thin workflow, with an order of 500 cents.
 #[cfg(test)]
 fn thin() -> Case {
-    cases()
-        .into_iter()
-        .find(|case| case.name == "thin_big")
-        .unwrap()
+    case("thin_big").unwrap()
 }
 
 /// Returns the body of a deployment of the thin workflow, with the manifest of its refund.

@@ -6,10 +6,9 @@
 use std::fs;
 use std::path::Path;
 
-use runner::cases;
 use serde_json::{Value, json};
 
-use crate::running::{Answer, DEVELOPMENT, Running, declared, posted, take, thin};
+use crate::running::{Answer, DEVELOPMENT, Running, declared, posted, take, thin, thin_big};
 use crate::settings::LISTED;
 use crate::shared::folder;
 use crate::starting::migrated_in;
@@ -55,10 +54,7 @@ sha256 = "02327a1cf70ce8cdad8bfe205e275d0e8970460b5f4ac8c50c1e2c77734755cc"
 
 /// Returns the body of a deployment of the thin workflow, with the manifest of its refund that the runner port's cases hold.
 fn thin_deployment() -> Value {
-    let case = (cases().into_iter())
-        .find(|case| case.name == "thin_big")
-        .unwrap();
-    let manifests: Vec<Value> = (case.manifests.iter())
+    let manifests: Vec<Value> = (thin_big().manifests.iter())
         .map(|text| serde_json::from_str(text).unwrap())
         .collect();
     json!({"workflows": [{"document": thin(&json!({}))}], "manifests": manifests})

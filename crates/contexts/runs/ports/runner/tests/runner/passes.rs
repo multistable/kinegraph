@@ -2,7 +2,7 @@
 //! The machine's own steps pass the suite, whatever the run's id, and the driver numbers its record from the start's write (record §1).
 
 use at_once::at_once;
-use kinegraph_runner::{Driver, cases, observed, suite};
+use kinegraph_runner::{Driver, case, cases, observed, suite};
 
 use crate::machine::Machine;
 
@@ -26,9 +26,7 @@ fn the_machine_s_own_steps_pass_the_suite() {
 /// - the run's own fields, `pause` and `pause`'s token, which the timer's step changed or added, are changed at 3; `start`, `shape`, `route` and `refund`, which the switch skipped, and the tokens of the first three, at 2, by the run's first step.
 #[test]
 fn the_driver_numbers_its_record_from_the_start_s_write() {
-    let case = (cases().into_iter())
-        .find(|case| case.name == "thin_small")
-        .unwrap();
+    let case = case("thin_small").unwrap();
     let ran = at_once(Machine::new("r1").drive(&case)).unwrap().unwrap();
     let record = &ran.record;
     let mut changed = vec![("run".to_owned(), record.run.changed.get())];

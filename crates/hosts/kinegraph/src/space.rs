@@ -101,7 +101,6 @@ mod tests {
     use hyper::Response;
     use hyper::body::Bytes;
     use principals::Principal;
-    use runner::cases;
     use serde_json::{Value, json};
 
     use super::{InSpace as Answered, Served};
@@ -158,8 +157,7 @@ mod tests {
             .unwrap();
         runtime.block_on(async {
             let served = in_memory(1);
-            let thin = cases().into_iter().find(|case| case.name == "thin_big");
-            let thin = thin.unwrap();
+            let thin = runner::case("thin_big").unwrap();
             let manifests: Vec<Value> = (thin.manifests.iter())
                 .map(|text| serde_json::from_str(text).unwrap())
                 .collect();

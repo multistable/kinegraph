@@ -33,6 +33,12 @@ pub fn cases() -> Vec<Case> {
     ]
 }
 
+/// Returns the suite's case named `name`, or none where no case has that name.
+#[must_use]
+pub fn case(name: &str) -> Option<Case> {
+    cases().into_iter().find(|case| case.name == name)
+}
+
 /// An order of 500 cents, whose refund succeeds at its first attempt: the run completes.
 fn thin_big() -> Case {
     Case {

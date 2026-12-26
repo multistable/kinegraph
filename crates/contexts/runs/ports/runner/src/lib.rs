@@ -18,7 +18,7 @@ use runs::RunId;
 pub use clock::Clock;
 pub use suite::{
     Broken, Case, Clause, CommandSeen, Driver, FiringSeen, Observed, PhaseSeen, Ran, RunSeen,
-    TokenSeen, Unfinished, cases, graph_of, observed, suite,
+    TokenSeen, Unfinished, case, cases, graph_of, observed, suite,
 };
 
 /// A runner: what carries out the machine's commands and keeps its occurrences (foundations §5), here the local runner or the Temporal runner.

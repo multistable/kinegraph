@@ -226,7 +226,7 @@ pub(crate) fn workflow_of(case: &Case) -> String {
 /// Returns the runners' case named `name`.
 #[cfg(test)]
 pub(crate) fn case(name: &str) -> Case {
-    cases().into_iter().find(|case| case.name == name).unwrap()
+    kinegraph_runner::case(name).unwrap()
 }
 
 /// Runs `test` to its end on a runtime of one thread, on which each runner's task is spawned; what is still spawned is dropped with the runtime.
