@@ -110,7 +110,7 @@ impl Activity {
 
     /// Returns the attempt's `timeout_seconds`, which both of the activity's limits are.
     fn timeout(&self) -> Duration {
-        Duration::from_secs(u64::from(self.attempt.timeout_seconds.get()))
+        self.attempt.timeout()
     }
 }
 
