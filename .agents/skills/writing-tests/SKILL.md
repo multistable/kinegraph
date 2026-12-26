@@ -68,6 +68,6 @@ Put `target/tools/bin` first on your `PATH` for the last two. Run one heavy comm
 ```sh
 cargo xtask verify --member crates  # every check of the member, its tests among them
 cargo test --package kinegraph-listen stops  # the tests of one crate whose names hold a word
-uv run --directory python --locked pytest kinegraph/tests/test_describe.py  # one file's tests in Python
+uv run --directory python --locked pytest kinegraph/tests/formats/test_describe.py  # one file's tests in Python
 pnpm --dir typescript/kinegraph run test tests/describe.test.ts  # one file's tests in TypeScript
 ```

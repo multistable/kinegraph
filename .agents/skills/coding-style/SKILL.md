@@ -36,7 +36,7 @@ What is not known is typed as unknown, and the code narrows it before use.
 ## A part imports only what is below it, in one listed order
 
 - **In Rust:** the order of `crates/map.toml`, from the top down. Held by a reader.
-- **In Python:** the order of `[tool.importlinter]` in `python/pyproject.toml`. Held by the check `imports`.
+- **In Python:** the order of `[tool.importlinter]` in `python/pyproject.toml`: a list of the package's four folders, and one inside each. Held by the check `imports`.
 - **In TypeScript:** the same order as the map's. Held by a reader. Another package is read through its `exports` alone, as `typescript/kinegraph/package.json` names them. Held by `tsc/TS2307` for a path by the package's name; a relative path that leaves the package is held by a reader.
 
 ## The six contexts have one name each, in every language
@@ -44,7 +44,7 @@ What is not known is typed as unknown, and the code narrows it before use.
 The names are those that `crates/map.toml` lists, and what belongs to a context is named for it.
 
 - **In Rust:** `crates/contexts/<context>/`. Held by a reader. That the program's description names the map's six: held by `the_answer_and_the_map_agree`.
-- **In Python:** `kinegraph.<context>`. Held by the check `imports`, which refuses a module that its order does not list.
+- **In Python:** `kinegraph.formats.<context>`, a folder of `kinegraph/formats/`. One there that names no context is refused by the check `map`, and a folder or a module at the package's top that the order does not list by the check `imports`.
 - **In TypeScript:** `kinegraph/<context>`. Held by a reader.
 
 ## Alternatives are a closed set, and a new case breaks the build
@@ -100,7 +100,7 @@ Only a program's `main` writes to a stream. What needs the time takes a value th
 Change its source, run its generator, and commit what it writes.
 
 - **In Rust:** `contracts/schemas/`, `contracts/reasons.json` and `contracts/rules.json`, written from the types of the crates of `crates/formats` by `cargo run --package kinegraph-output --example schemas`. Held by the check `schemas`.
-- **In Python:** the models of `python/kinegraph/src/kinegraph/`, each of which names its generator at its head. Held by the checks that `python/AGENTS.md` lists.
+- **In Python:** the models of `python/kinegraph/src/kinegraph/formats/`, each of which names its generator at its head. Held by the checks that `python/AGENTS.md` lists.
 - **In TypeScript:** `typescript/kinegraph/src/describe.ts`, which names its generator at its head. Held by the check `types`.
 
 ## One configuration for each tool, and one lock for each project
