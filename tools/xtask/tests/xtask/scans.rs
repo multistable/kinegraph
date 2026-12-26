@@ -148,7 +148,10 @@ fn reads(command: &str) -> Vec<String> {
         let at = words.iter().position(|word| *word == flag)?;
         Some(words[at + 1].to_owned())
     };
-    let (_, lock) = LOCKS.iter().find(|(tool, _)| *tool == words[0]).unwrap();
+    let (_, lock) = LOCKS
+        .iter()
+        .find(|(tool, _)| words.first() == Some(tool))
+        .unwrap_or_else(|| panic!("no lock file is known for the tool of `{command}`"));
     let folder = after("--dir").or_else(|| after("--directory"));
     let lock = folder.map_or_else(|| (*lock).to_owned(), |folder| format!("{folder}/{lock}"));
     [Some(lock), after("--config")]

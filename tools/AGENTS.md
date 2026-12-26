@@ -17,7 +17,7 @@
 - **A rule of our own is one file for each language,** `tools/xtask/rules/<rule>.<language>.yml`, and its message ends with a line `help:` that says the mend. A rule that cannot be written for a language says at its head what holds it there. Held by a reader.
 - **No file spells ast-grep's comment that passes over a line,** a guide included: describe it, as this sentence does. ast-grep reads it on a first line before an empty one as for the whole file, which no rule can refuse, so a search of the tree refuses its words outside `tools/xtask/rules` and `tools/xtask/planted`. Held by `each_planted_fault_is_refused_by_its_own_rule_alone`.
 - **A pinned tool is the archive that its pin names,** by an address that holds the version, and the SHA-256 of its bytes. Held by `an_archive_that_is_not_the_pinned_one_is_not_unpacked` and `an_address_is_of_its_version`.
-- **No release younger than 14 days is taken,** as a bad one is most often withdrawn in its first days. A younger one is taken where it mends an advisory of the version before it, as the line above it says. Held by the setting `exclude-newer` in `python/pyproject.toml`, and the setting `minimumReleaseAge` in `typescript/kinegraph/pnpm-workspace.yaml` and `ui/pnpm-workspace.yaml`. For a crate and a pin: held by a reader.
+- **No release younger than 14 days is taken,** as a bad one is most often withdrawn in its first days. A younger one is taken where it mends an advisory of the version before it, and the line above it says which. Held by the setting `exclude-newer` in `python/pyproject.toml`, and the setting `minimumReleaseAge` in `typescript/kinegraph/pnpm-workspace.yaml` and `ui/pnpm-workspace.yaml`. For a crate and a pin: held by a reader.
 - **A dependency is locked:** its lock file is committed, the checks run with `--locked` and a member's `prepare` with `--frozen-lockfile`, as `members.toml` shows. A crate's dependency is taken with `default-features = false`, and names the features it needs. Held by a reader.
 - **Copied code names the project and commit it is from,** at the head of its file, and `tools/xtask/ORIGIN.md` lists the tool's. Held by a reader.
 - **`cargo xtask doctor --install` puts in place what a checkout needs, and leaves a person's own:** each pinned tool in `target/tools`, and git's use of the hooks of `tools/hooks` where it runs no others, a setting of the repository that its linked worktrees share. Held by `the_checks_run_the_pinned_tool` and `the_hooks_of_a_person_stay`.
@@ -61,7 +61,8 @@ Says **run** of CI, as GitHub Actions does, or of one command of the tool, and *
 ## Commands
 
 ```sh
-cargo xtask doctor  # says what the checkout lacks: a pinned tool, or git's use of the push hook, which --install puts in place
+cargo xtask doctor  # says what the checkout lacks: a pinned tool, or git's use of the push hook
+cargo xtask doctor --install  # puts both in place
 cargo xtask verify --member crates  # the checks that judge the tool
 cargo xtask verify --format json  # each finding as one JSON object, for a program
 cargo test --package xtask  # the tool's tests alone
