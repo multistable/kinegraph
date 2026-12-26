@@ -134,7 +134,7 @@ async fn ended<A: KeptRuns + KeptStarts>(
     waits(adapter, &[&starts.other_a], clause).await
 }
 
-/// Keeps `a-z`, `ab` and `d` in `space`, and holds that `a` in `other` is read back as its own start while `a` in `space` is not, and that the four wait in one list: `a-z`, `ab` and `a` in `other`, taken at one instant, by their spaces and then their runs' ids byte by byte, and `d`, taken later, after them, to [`Clause::Spaces`].
+/// Keeps `ab`, `a-z` and `d` in `space`, in that order, which is not their runs' ids' order, so that an adapter that lists them in the order in which it keeps them breaks the clause; and holds that `a` in `other` is read back as its own start while `a` in `space` is not, and that the four wait in one list: `a-z`, `ab` and `a` in `other`, taken at one instant, by their spaces and then their runs' ids byte by byte, and `d`, taken later, after them, to [`Clause::Spaces`].
 async fn spaces<A: KeptRuns + KeptStarts>(
     adapter: &A,
     space: &Space,
