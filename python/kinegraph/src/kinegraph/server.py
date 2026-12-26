@@ -74,10 +74,11 @@ ASKING_SECONDS = 60.0
 
 A client asks a refused call again only while the try that would follow its wait would start
 before this many seconds have passed since the call's first refusal, of any class, and then raises
-what the call last met. They count from the first refusal and not from the first try, so that the
-time for which a server holds a read is not taken from them. The number, as the waits of one to
-thirty seconds, is the library's own, and no page states it. A caller that wants less cancels the
-call, as any `await` is cancelled, and one that wants more calls again.
+what the call last met. So the hold of a call's first try is not taken from them, and the time of
+every later try, its hold too, is. The one try that follows a problem of the class
+`unauthenticated` is asked at once whatever they say, as the client's laws state. The number, as
+the waits of one to thirty seconds, is the library's own, and no page states it. A caller that
+wants less cancels the call, as any `await` is cancelled, and one that wants more calls again.
 """
 
 # The longest credential that a server reads, in bytes (principals §2).

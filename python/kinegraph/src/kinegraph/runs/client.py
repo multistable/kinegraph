@@ -17,8 +17,8 @@ Laws:
   carries a key, since a start sent again with its key gets the same run (starts §3), and one
   with none would make another;
 - any call is asked once more, at once, after a problem of the class `unauthenticated`, whenever
-  that problem comes, with its credential read again, and that try is not counted against the
-  asking seconds: a request that the check of its credential refuses was not done, and one made
+  that problem comes, with its credential read again, and that try is asked whatever the asking
+  seconds say: a request that the check of its credential refuses was not done, and one made
   after it is judged as though it had not been made (API §8); the second try differs from the
   first only where a file holds another credential by then;
 - a call is asked again only within its asking seconds, as `kinegraph.server.ASKING_SECONDS`
