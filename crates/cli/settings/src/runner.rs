@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::net::Ipv6Addr;
 use std::path::PathBuf;
 
-use runs::ServerRunner;
+use runs::{SPACE_IN_A_QUEUE, ServerRunner};
 
 use crate::address::{is_name, is_port};
 use crate::file::as_written;
@@ -27,9 +27,6 @@ const NAMESPACE: &str = "default";
 
 /// The server's queue unless it is given another.
 const QUEUE: &str = "kinegraph";
-
-/// What a queue's name of `runner.temporal.queues` writes for the job's space.
-const SPACE: &str = "{space}";
 
 /// The runner that serves the server's runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -375,7 +372,7 @@ fn queued(
 
 /// Returns whether `name` is a queue's name of `runner.temporal.queues`: a text of one character or more that holds no `{` or `}` once each `{space}` is taken out of it.
 fn is_queue(name: &str) -> bool {
-    !name.is_empty() && !name.replace(SPACE, "").contains(['{', '}'])
+    !name.is_empty() && !name.replace(SPACE_IN_A_QUEUE, "").contains(['{', '}'])
 }
 
 /// Returns the refusal of `runner.temporal.queues`, which the file alone writes, that needs `change`.
