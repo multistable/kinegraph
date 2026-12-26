@@ -6,11 +6,9 @@ use std::time::Duration;
 use kinegraph_runs::record::Status;
 
 use kinegraph_runner::{Runner, case};
-use log::Level;
 use serde_json::json;
 
 use crate::kept_texts::kept;
-use crate::said::{listen, said_with};
 use crate::shop;
 use crate::stored::Stored;
 use crate::temporal::{carried, carried_over, expected, graphs};
@@ -247,41 +245,6 @@ fn two_timers_that_end_in_one_task_are_taken_in_the_order_handed() {
             tokens.position(|token| token.node.0 == node).unwrap()
         };
         assert!(place("early") < place("late"), "{:?}", record.tokens);
-    });
-}
-
-/// A revision's graph that is not given for a cause other than a call not served is said once, at the reading's first try, and the run goes on once the graph is given.
-///
-/// Scenario: the case `thin_small` is started, and the next two readings of revisions answer that what is kept cannot be read back; a worker whose map holds no graph then carries the run, with time skipped.
-///
-/// Expected behavior:
-/// - one line says that the run's graph is not given, at `error`;
-/// - the run ends, and its record gives what the runners' suite expects of the case.
-///
-/// It breaks where the line is said at each try of the reading.
-#[test]
-fn a_graph_that_is_not_given_is_said_once() {
-    listen();
-    carried(LIMIT, |rig| async move {
-        let case = case("thin_small").unwrap();
-        rig.deploy(&case);
-        let run = rig.start(&case, &graphs()).await;
-        rig.deployments.fail(2);
-        rig.serving(
-            &graphs(),
-            Box::pin(async {
-                rig.skip_time(&run).await;
-                rig.ended(&run).await;
-            }),
-        )
-        .await;
-        let said = said_with(&run.0);
-        let not_given = said
-            .iter()
-            .filter(|(_, line)| line.contains("is not given"));
-        let levels: Vec<Level> = not_given.map(|(level, _)| *level).collect();
-        assert_eq!(levels, [Level::Error], "{said:?}");
-        assert_eq!(rig.observed(&run).await, expected(&case));
     });
 }
 

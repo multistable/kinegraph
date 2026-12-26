@@ -41,6 +41,8 @@ mod keeping_starts;
 )]
 mod kept_texts;
 #[cfg(test)]
+mod lines;
+#[cfg(test)]
 mod outcomes;
 #[cfg(test)]
 #[path = "../../../../ports/kept-runs/tests/kept-runs/keeping.rs"]

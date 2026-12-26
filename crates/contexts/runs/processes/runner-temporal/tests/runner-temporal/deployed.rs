@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What keeps the deployments in the tests of the program: releases' adapter in memory, through which each call goes but the readings of revisions that a test asks to fail, each answered as what cannot be read back.
+//! What keeps the deployments in the tests of the program: releases' adapter in memory, through which each call goes but the readings of revisions that a test asks to fail, each answered with the fault that the test gives.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::future::{Future, ready};
 use std::num::{NonZeroU8, NonZeroU32};
 use std::sync::{Mutex, PoisonError};
@@ -20,8 +20,8 @@ use crate::keeping_deployments::Keeping;
 pub(crate) struct Deployed {
     /// The adapter that keeps them.
     kept: Keeping,
-    /// How many readings of revisions are still to fail.
-    to_fail: Mutex<u32>,
+    /// The faults with which the next readings of revisions are answered, one each, in their order.
+    faults: Mutex<VecDeque<NotRead>>,
 }
 
 impl Deployed {
@@ -30,9 +30,10 @@ impl Deployed {
         self.kept.deploy(space, revisions);
     }
 
-    /// Answers the next `readings` readings of revisions as what cannot be read back.
-    pub(crate) fn fail(&self, readings: u32) {
-        *self.to_fail.lock().unwrap_or_else(PoisonError::into_inner) = readings;
+    /// Answers the next readings of revisions with `faults`, one each, in their order.
+    pub(crate) fn fail(&self, faults: &[NotRead]) {
+        let mut kept = self.faults.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.extend(faults.iter().copied());
     }
 }
 
@@ -46,10 +47,9 @@ impl KeptDeployments for Deployed {
         space: &Space,
         asked: &BTreeSet<(WorkflowName, Digest)>,
     ) -> impl Future<Output = Result<Vec<Kept>, NotRead>> + Send {
-        let mut to_fail = self.to_fail.lock().unwrap_or_else(PoisonError::into_inner);
-        if *to_fail > 0 {
-            *to_fail -= 1;
-            return ready(Err(NotRead::Unreadable));
+        let fault = (self.faults.lock().unwrap_or_else(PoisonError::into_inner)).pop_front();
+        if let Some(fault) = fault {
+            return ready(Err(fault));
         }
         ready(at_once(self.kept.revisions(space, asked)).unwrap())
     }

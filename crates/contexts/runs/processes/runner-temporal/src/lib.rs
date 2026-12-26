@@ -23,6 +23,7 @@ mod outcomes;
 mod program;
 mod runner;
 mod server;
+mod tries;
 mod untaken;
 mod values;
 mod violated;
