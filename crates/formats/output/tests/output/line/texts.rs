@@ -8,7 +8,7 @@ use kinegraph_output::{
 use serde_json::{Map, Value, json};
 
 use crate::line::aids::describe;
-use crate::problems::{NOT_YET, gone, written as problem};
+use crate::problems::{NOT_YET, gone, texts_of_at_most_four_characters, written as problem};
 use crate::schemas::validator_at;
 
 /// The page that states the line, as the repository holds it.
@@ -275,17 +275,7 @@ fn a_known_reason_with_another_code_or_answers_is_refused() {
 /// - each line that is not read is refused as malformed.
 #[test]
 fn a_reasons_name_is_read_exactly_where_the_lines_schema_takes_it() {
-    let mut texts = vec![String::new()];
-    let mut longer = vec![String::new()];
-    for _ in 0..4 {
-        longer = longer
-            .iter()
-            .flat_map(|text| {
-                ['a', 'z', '_', 'A', '1', '-', 'é'].map(|next| format!("{text}{next}"))
-            })
-            .collect();
-        texts.extend(longer.iter().cloned());
-    }
+    let texts = texts_of_at_most_four_characters();
     let value: Value = serde_json::from_str(&refusal("chek").text().unwrap()).unwrap();
 
     let schema = validator_at("contracts/schemas/line.v1.json").unwrap();
