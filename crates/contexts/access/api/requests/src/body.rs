@@ -60,16 +60,9 @@ pub(crate) fn object(bytes: &[u8]) -> Result<Map<String, Value>, MalformedDetail
     }
 }
 
-/// Returns what a body that nests deeper than its bound is found as, by its first byte that is no space: an object, an array, or no JSON.
+/// Returns what a body that nests deeper than its bound is found as, as `nesting::opens` reads its first byte that is no space: an object, an array, or no JSON.
 fn opened(bytes: &[u8]) -> MalformedFound {
-    let first = bytes
-        .iter()
-        .find(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
-    match first {
-        Some(b'{') => MalformedFound::Kind(Found::Object),
-        Some(b'[') => MalformedFound::Kind(Found::Array),
-        Some(_) | None => MalformedFound::NotJson,
-    }
+    nesting::opens(bytes).map_or(MalformedFound::NotJson, MalformedFound::Kind)
 }
 
 /// Returns the details of a body that is not taken as a whole.

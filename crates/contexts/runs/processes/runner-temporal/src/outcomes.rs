@@ -219,16 +219,9 @@ fn named_twice(before: &[Step], data: &[u8]) -> (Pointer, Found) {
     }
 }
 
-/// Returns the kind of value that `data`, one JSON text that nests deeper than a value read may, is found as, by its first byte that is no space, as a request's body that nests too deep is read: an object where it opens with `{`, and an array where it opens with `[`. Any other first byte, or none, gives `missing`, which such a text never meets: a value nests only within an object or an array, so a text that nests too deep opens with one of the two.
+/// Returns the kind of value that `data`, one JSON text that nests deeper than a value read may, is found as, as `nesting::opens` reads it, as a request's body that nests too deep is read: an object or an array. Bytes that open as neither give `missing`, which such a text never meets: a value nests only within an object or an array, so a text that nests too deep opens with one of the two.
 fn nested(data: &[u8]) -> Found {
-    let first = data
-        .iter()
-        .find(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
-    match first {
-        Some(b'{') => Found::Object,
-        Some(b'[') => Found::Array,
-        Some(_) | None => Found::Missing,
-    }
+    nesting::opens(data).unwrap_or(Found::Missing)
 }
 
 /// Returns what was expected where `unread` was met, as a violation's `expected` says it.

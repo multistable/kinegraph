@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! How deep bytes nest: the bracket or the brace that opens the first level past the bound, levels closed by either, what stands inside a text in double quotes, and bytes nested far past any bound; and how a JSON text is read within the bound (`read.rs`).
+//! How deep bytes nest: the bracket or the brace that opens the first level past the bound, levels closed by either, what stands inside a text in double quotes, and bytes nested far past any bound; how a JSON text is read within the bound (`read.rs`); what bytes open as (`opens.rs`); and the first key that a JSON text names twice in one object (`twice.rs`).
 
+mod opens;
 mod read;
 mod twice;
 

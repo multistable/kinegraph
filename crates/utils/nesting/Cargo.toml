@@ -14,7 +14,7 @@ workspace = true
 
 # serde and serde_json read a JSON text within `DEEPEST`, with serde_json's own bound on depth
 # switched off (`unbounded_depth`); `pointer` and `found` say where a key named twice stands and
-# the kind of its value.
+# the kind of its value, and `found` what bytes open as.
 [dependencies]
 found.workspace = true
 pointer.workspace = true
