@@ -96,7 +96,7 @@ pub struct Serving<S, D, C> {
 pub struct Stop(Arc<watch::Sender<bool>>);
 
 impl Stop {
-    /// Stops the serving: it tries to connect no more, its worker takes nothing more, and it ends within [`DRAINED`].
+    /// Stops the serving: it tries to connect no more, its worker takes nothing more, and it ends within 9 seconds on the server's clock.
     pub fn stop(&self) {
         self.0.send_replace(true);
     }

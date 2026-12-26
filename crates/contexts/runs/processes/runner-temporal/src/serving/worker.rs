@@ -60,7 +60,7 @@ impl<D> ServerWorker<D>
 where
     D: KeptDeployments + Send + Sync + 'static,
 {
-    /// Returns the worker of `runtime` that takes, through `client`, the server's queue of `queues`, where each run's program and the server's activities are, over `store`, `deployments` and `graphs`, the jobs going to the queues of `queues`; each write of a record that it makes is told to `waiters`. Once stopped, it has [`GRACEFUL`](super::GRACEFUL) before Temporal's library cancels each activity that it still carries.
+    /// Returns the worker of `runtime` that takes, through `client`, the server's queue of `queues`, where each run's program and the server's activities are, over `store`, `deployments` and `graphs`, the jobs going to the queues of `queues`; each write of a record that it makes is told to `waiters`. Once stopped, it has 8 seconds before Temporal's library cancels each activity that it still carries.
     ///
     /// # Errors
     ///
