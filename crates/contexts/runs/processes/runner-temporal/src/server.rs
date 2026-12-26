@@ -15,7 +15,7 @@ use kept_starts::{KeptStarts, Written};
 use runs::RunId;
 use runs::record::{PartKind, PartText, Record, RecordWrite as Write};
 use serde_json::{Map, Value, json};
-use starting::{CheckedGraphs, not_given};
+use starting::{CheckedGraphs, Waiters, not_given};
 use temporalio_common::ActivityDefinition;
 use temporalio_common::data_converters::RawValue;
 use temporalio_common::error::ApplicationFailure;
@@ -33,7 +33,7 @@ pub const START_READ: &str = "kinegraph.start_read";
 /// The type of the activity that writes a run's record: `kinegraph.record_write`.
 pub const RECORD_WRITE: &str = "kinegraph.record_write";
 
-/// What the server's two activities are made of: what keeps the runs, which reads a start back and writes a record, what keeps the deployments, and the map of checked graphs, which the program reads a graph from.
+/// What the server's two activities are made of: what keeps the runs, which reads a start back and writes a record, what keeps the deployments, the map of checked graphs, which the program reads a graph from, and the waiters of held `read`s, which each write of a record wakes.
 pub(crate) struct Served<S, D> {
     /// What keeps the runs.
     pub(crate) store: Arc<S>,
@@ -41,6 +41,8 @@ pub(crate) struct Served<S, D> {
     pub(crate) deployments: Arc<D>,
     /// The map of checked graphs.
     pub(crate) graphs: Arc<CheckedGraphs>,
+    /// The held `read`s, each told of a write of its run's record that this server made.
+    pub(crate) waiters: Arc<Waiters>,
 }
 
 /// The reading of a written start, as an activity of Temporal's.
@@ -197,7 +199,7 @@ where
         })
     }
 
-    /// Writes the record's write that `input` holds, `{"space", "run", "number", "ends", "parts"}`, and answers `{"kept": true}` where it was made, or where it changes nothing, and `{"kept": false}` where the store keeps no run of the name or the run ended before it; a write that cannot be read, or a store that did not serve the write or cannot read back what the write reads, fails the try, which Temporal tries again, with what it says of it ([`Failed`]).
+    /// Writes the record's write that `input` holds, `{"space", "run", "number", "ends", "parts"}`, and answers `{"kept": true}` where it was made, or where it changes nothing, once it has told the waiters of held `read`s of the write, and `{"kept": false}` where the store keeps no run of the name or the run ended before it; a write that cannot be read, or a store that did not serve the write or cannot read back what the write reads, fails the try, which Temporal tries again, with what it says of it ([`Failed`]).
     async fn record_write(&self, input: &RawValue) -> Result<RawValue, Failed> {
         let (space, run) = named(input)?;
         let unread = || {
@@ -218,7 +220,10 @@ where
             )
         };
         match self.store.write(&space, &run, &write).await {
-            Ok(()) => answer(&json!({"kept": true}), &space, &run),
+            Ok(()) => {
+                self.waiters.written(&space, &run, write.number);
+                answer(&json!({"kept": true}), &space, &run)
+            }
             Err(NotKept::NoRun | NotKept::Ended) => answer(&json!({"kept": false}), &space, &run),
             Err(NotKept::Unavailable) => Err(Failed::Again {
                 line: line("the store did not serve it"),

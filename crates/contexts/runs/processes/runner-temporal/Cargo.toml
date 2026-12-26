@@ -21,14 +21,17 @@ workspace = true
 # first key that an object of a value names twice, and whether a text opens as an object or an
 # array, and `pointer` the steps to it; and `serde_json` a value, and a command, a job, a start
 # and a record's write as JSON. `machine` makes a run's steps and its record; `runner` is the
-# port that the runner implements; `kept-runs` and `kept-starts` the ports through which the
-# server's activities write a run's record and read its start back; `kept-deployments` the port
-# that keeps the revisions, and `deploying` why a revision's graph is not given; `starting` the
-# map of checked graphs, and the words in which a revision's graph that is not given is said;
-# `tokio` the queue of the graphs that a program asks to be loaded, and `futures-util` the boxed
-# future of each of the server's activities and the worker's choice between serving and loading;
-# `log` the server's lines; and Temporal's five crates the program, its activities, the server's
-# worker of Temporal's and the client that starts a program.
+# port that the runner implements, and the server's clock that the serving waits on; `kept-runs`
+# and `kept-starts` the ports through which the server's activities write a run's record and read
+# its start back, and through which the look lists the starts of pending runs; `kept-deployments`
+# the port that keeps the revisions, and `deploying` why a revision's graph is not given;
+# `starting` the map of checked graphs, the waiters of held `read`s, and the words in which a
+# revision's graph that is not given is said; `tokio` the queue of the graphs that a program asks
+# to be loaded and the serving's stop, and `futures-util` the boxed future of each of the
+# server's activities and the worker's choice between serving and loading, and the serving's
+# among its tries, its worker, its look and its stop; `log` the server's lines; and Temporal's
+# five crates the program, its activities, the server's worker of Temporal's and the client that
+# connects and starts a program.
 [dependencies]
 access.workspace = true
 canonical.workspace = true
@@ -52,16 +55,18 @@ temporalio-common.workspace = true
 temporalio-macros.workspace = true
 temporalio-sdk.workspace = true
 temporalio-workflow.workspace = true
-# `sync`: the queue of the graphs that a program asks to be loaded.
+# `sync`: the queue of the graphs that a program asks to be loaded, and the serving's stop.
 tokio = { workspace = true, features = ["sync"] }
 
-# The tests run the server's worker of Temporal's on tokio's runtime of many threads, which
-# Temporal's worker asks for (`rt-multi-thread`), against Temporal's development server, which
-# `temporal` starts for each test, over the ports' adapters in memory, each included by its
-# path: those of `kept-runs` and `kept-starts`, which `at-once` answers, and releases' adapter
-# of the deployments, with the texts that its tests keep, which keep a revision through
-# `deployments` and list what `releases` names. A run's start is taken at the server's clock,
-# `runs-clock`.
+# The serving's tests run on tokio's runtime of one thread, as a host serves; the others, and
+# the runners' suite, run the server's worker of Temporal's on its runtime of many threads
+# (`rt-multi-thread`), beside a worker of their own. Each runs against Temporal's development
+# server, which `temporal` starts for each test, over the ports' adapters in memory, each
+# included by its path: those of `kept-runs` and `kept-starts`, which `at-once` answers, and
+# releases' adapter of the deployments, with the texts that its tests keep, which keep a
+# revision through `deployments` and list what `releases` names. A run's start is taken at the
+# server's clock, `runs-clock`, or at one that the test moves, `moved.rs` of the runner port's
+# tests.
 [dev-dependencies]
 at-once.workspace = true
 deployments.workspace = true

@@ -11,11 +11,11 @@ use std::time::Duration;
 
 use futures_util::future::join;
 use kinegraph_graphs::Digest;
-use kinegraph_runner::{Case, Clock, Observed, Ran, observed};
+use kinegraph_runner::{Case, Clock, Observed, Ran, Runner, observed};
 use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, StepTold, TemporalRunner};
 use kinegraph_runs::record::Record;
 use kinegraph_runs::{RunId, Start, StartReply};
-use kinegraph_starting::{CheckedGraphs, start};
+use kinegraph_starting::{CheckedGraphs, Waiters, start};
 use runs_clock::SystemClock;
 use temporalio_client::tonic::Request;
 use temporalio_client::{
@@ -59,6 +59,12 @@ const NAMESPACE: &str = "default";
 /// The name of the principal that starts each run.
 const PRINCIPAL: &str = "ci-bot";
 
+/// Returns a port of `127.0.0.1` that is free as it is chosen.
+pub(crate) fn free_port() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.local_addr().unwrap().port()
+}
+
 /// A development server of Temporal's, started for one test and stopped once it is dropped.
 pub(crate) struct DevServer {
     /// Its process.
@@ -72,13 +78,13 @@ pub(crate) struct DevServer {
 impl DevServer {
     /// Starts a server in memory, on a free port of `127.0.0.1`, with no web interface, with time skipped where an execution asks for it, with no setting of `TEMPORAL_*` read from the environment, and with an empty file of the tests' own as the environment file of Temporal's command-line tool, so that no person's own file of it is read. It writes its process's id to the tests' own folder of `target`, as `temporal-<id>`, which is removed once the server has been stopped: a file left behind names a server that its test did not stop.
     pub(crate) fn start() -> Self {
+        Self::at(free_port())
+    }
+
+    /// Starts a server as [`DevServer::start`] does, on the port `port` of `127.0.0.1`.
+    pub(crate) fn at(port: u16) -> Self {
         let empty = format!("{}/empty-env.yaml", env!("CARGO_TARGET_TMPDIR"));
         std::fs::write(&empty, "").unwrap();
-        let port = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
         let mut command = Command::new(TEMPORAL);
         command.args(["server", "start-dev", "--ip", "127.0.0.1", "--port"]);
         command.arg(port.to_string());
@@ -124,8 +130,18 @@ impl DevServer {
         panic!("each development server ended before it answered: {ended:?}");
     }
 
+    /// Returns the port of its front end.
+    pub(crate) const fn port(&self) -> u16 {
+        self.port
+    }
+
+    /// Returns where its front end is reached: `127.0.0.1`, a colon and its port.
+    pub(crate) fn address(&self) -> String {
+        format!("127.0.0.1:{}", self.port)
+    }
+
     /// Returns a client of the server's namespace `default`, once the server answers one, which it does within [`READY`], or how the server's process ended where it ended first.
-    async fn answered(&self) -> Result<Client, ExitStatus> {
+    pub(crate) async fn answered(&self) -> Result<Client, ExitStatus> {
         let target = Url::parse(&format!("http://127.0.0.1:{}", self.port)).unwrap();
         let connecting = async {
             loop {
@@ -176,6 +192,8 @@ pub(crate) struct Rig {
     pub(crate) queues: Queues,
     /// Where each run's program tells each step that it makes, where the test watches.
     pub(crate) watcher: Option<UnboundedSender<StepTold>>,
+    /// The held `read`s, which each write of a record wakes.
+    pub(crate) waiters: Arc<Waiters>,
 }
 
 /// Runs `test` over a store that loses no write: [`carried_over`] of [`Stored::default`].
@@ -202,6 +220,7 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
                 deployments: Arc::new(Deployed::default()),
                 queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),
                 watcher: None,
+                waiters: Arc::default(),
             };
             test(rig).await;
         };
@@ -228,18 +247,29 @@ impl Rig {
         let client = self.client.clone();
         let store = Arc::clone(&self.store);
         let deployments = Arc::clone(&self.deployments);
-        let graphs = Arc::clone(graphs);
-        let worker = match self.watcher.clone() {
-            Some(watcher) => ServerWorker::watched(
+        let (graphs, waiters) = (Arc::clone(graphs), Arc::clone(&self.waiters));
+        let queues = &self.queues;
+        let worker = if let Some(watcher) = self.watcher.clone() {
+            ServerWorker::watched(
                 &runtime,
                 client,
-                &self.queues,
+                queues,
                 store,
                 deployments,
                 graphs,
+                waiters,
                 watcher,
-            ),
-            None => ServerWorker::new(&runtime, client, &self.queues, store, deployments, graphs),
+            )
+        } else {
+            ServerWorker::new(
+                &runtime,
+                client,
+                queues,
+                store,
+                deployments,
+                graphs,
+                waiters,
+            )
         }
         .unwrap();
         let stop = worker.stopper();
@@ -276,6 +306,19 @@ impl Rig {
         graphs: &CheckedGraphs,
         clock: &impl Clock,
     ) -> RunId {
+        self.start_with(document, event, graphs, clock, &self.runner())
+            .await
+    }
+
+    /// Starts a run of the workflow that `document` names in `shop`, with the event `event`, as [`Rig::start`] does, at `clock`'s time, carried out by `runner`, and returns its id.
+    pub(crate) async fn start_with(
+        &self,
+        document: &str,
+        event: &serde_json::Value,
+        graphs: &CheckedGraphs,
+        clock: &impl Clock,
+        runner: &impl Runner,
+    ) -> RunId {
         let document: serde_json::Value = serde_json::from_str(document).unwrap();
         let body = Start {
             workflow: serde_json::from_value(document["name"].clone()).unwrap(),
@@ -284,13 +327,12 @@ impl Rig {
             labels: None,
             trigger: None,
         };
-        let runner = self.runner();
         let (deployments, space) = (&*self.deployments, shop());
         let started = start(
             &*self.store,
             deployments,
             graphs,
-            &runner,
+            runner,
             clock,
             &space,
             PRINCIPAL,
@@ -401,7 +443,7 @@ impl Rig {
 
     /// Returns the Temporal runner over the rig's client and the server's queue.
     pub(crate) fn runner(&self) -> TemporalRunner {
-        TemporalRunner::new(self.client.clone(), self.queues.server().to_owned())
+        TemporalRunner::over(self.client.clone(), self.queues.server().to_owned())
     }
 
     /// Returns the id of Temporal's run of the execution that the program's id of `run` names now.

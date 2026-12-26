@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What keeps the runs and their starts in the tests of the program: the adapter in memory of `ports/kept-starts`, through which each call goes but the readings of a start or of a record that a test asks to fail, each answered with the fault that the test gives, and the first try of each write of the record, where a test asks for it to be lost, which goes to the adapter in memory of `ports/kept-runs` that keeps with `Fault::Unavailable`; the number of each try of a write that reached it, in their order, with whether it was made; and the number of the last write that was made, on which a test waits.
+//! What keeps the runs and their starts in the tests of the program: the adapter in memory of `ports/kept-starts`, through which each call goes but the readings of a start or of a record that a test asks to fail, each answered with the fault that the test gives, the readings of a start while a test holds them, and the lists of the starts of pending runs that a test asks to fail, whose count a test waits on, and the first try of each write of the record, where a test asks for it to be lost, which goes to the adapter in memory of `ports/kept-runs` that keeps with `Fault::Unavailable`; the number of each try of a write that reached it, in their order, with whether it was made; and the number of the last write that was made, on which a test waits.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::future::{Future, ready};
 use std::num::NonZeroU64;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use at_once::at_once;
@@ -54,6 +55,12 @@ pub(crate) struct Stored {
     tried: Mutex<Vec<(u64, bool)>>,
     /// The number of the last write that was made.
     made: watch::Sender<u64>,
+    /// Whether each reading of a written start is answered as one that the store did not serve, until a test lets them go.
+    held: AtomicBool,
+    /// The faults with which the next lists of the starts of pending runs are answered, one each, in their order.
+    listed: Mutex<VecDeque<NotRead>>,
+    /// How many lists of the starts of pending runs were asked for.
+    looks: watch::Sender<u64>,
 }
 
 impl Default for Stored {
@@ -74,7 +81,32 @@ impl Stored {
             lost: Mutex::default(),
             tried: Mutex::default(),
             made: watch::channel(0).0,
+            held: AtomicBool::new(false),
+            listed: Mutex::default(),
+            looks: watch::channel(0).0,
         }
+    }
+
+    /// Answers each reading of a written start, from now on, as one that the store did not serve, until [`Stored::let_starts_go`].
+    pub(crate) fn hold_starts(&self) {
+        self.held.store(true, Ordering::SeqCst);
+    }
+
+    /// Answers each reading of a written start, from now on, with what is kept.
+    pub(crate) fn let_starts_go(&self) {
+        self.held.store(false, Ordering::SeqCst);
+    }
+
+    /// Answers the next lists of the starts of pending runs with `faults`, one each, in their order.
+    pub(crate) fn fail_lists(&self, faults: &[NotRead]) {
+        let mut listed = self.listed.lock().unwrap_or_else(PoisonError::into_inner);
+        listed.extend(faults.iter().copied());
+    }
+
+    /// Waits until the starts of pending runs were asked for `looks` times or more: once a look is the next after another, the other's starts were each carried out.
+    pub(crate) async fn looked(&self, looks: u64) {
+        let mut looked = self.looks.subscribe();
+        looked.wait_for(|looked| *looked >= looks).await.unwrap();
     }
 
     /// Answers the next readings of a written start with `faults`, one each, in their order.
@@ -178,10 +210,18 @@ impl KeptStarts for Stored {
         if let Some(fault) = fault {
             return ready(Err(fault));
         }
+        if self.held.load(Ordering::SeqCst) {
+            return ready(Err(NotRead::Unavailable));
+        }
         ready(at_once(self.kept.written(space, run)).unwrap())
     }
 
     fn pending(&self) -> impl Future<Output = Result<Vec<Pending>, NotRead>> + Send {
-        ready(at_once(self.kept.pending()).unwrap())
+        self.looks.send_modify(|looks| *looks += 1);
+        let fault = (self.listed.lock().unwrap_or_else(PoisonError::into_inner)).pop_front();
+        match fault {
+            Some(fault) => ready(Err(fault)),
+            None => ready(at_once(self.kept.pending()).unwrap()),
+        }
     }
 }

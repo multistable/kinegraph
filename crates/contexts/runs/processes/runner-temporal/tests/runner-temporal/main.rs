@@ -49,6 +49,9 @@ mod kept_texts;
 #[cfg(test)]
 mod lines;
 #[cfg(test)]
+#[path = "../../../../ports/runner/tests/runner/moved.rs"]
+mod moved;
+#[cfg(test)]
 mod outcomes;
 #[cfg(test)]
 #[path = "../../../../ports/kept-runs/tests/kept-runs/keeping.rs"]
@@ -56,6 +59,8 @@ mod records;
 #[cfg(test)]
 #[path = "../../../../application/starting/tests/starting/said.rs"]
 mod said;
+#[cfg(test)]
+mod serving;
 #[cfg(test)]
 mod stored;
 #[cfg(test)]
