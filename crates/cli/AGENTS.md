@@ -1,4 +1,4 @@
-`crates/cli/` is the row `cli`: the program's leaves, and the typed client of its HTTP API ([`crates/map.toml`](../map.toml)). The hubs above it hold for it too. Its words are its pages': a setting's, a layer's and a mode's are the [settings page](../../docs/spec/settings.md)'s, and a leaf's the [command line page](../../docs/spec/cli.md)'s.
+`crates/cli/` is the row `cli`: the program's leaves, and the client of its HTTP API ([`crates/map.toml`](../map.toml)). The hubs above it hold for it too. Its words are its pages': a setting's, a layer's and a mode's are the [settings page](../../docs/spec/settings.md)'s, and a leaf's the [command line page](../../docs/spec/cli.md)'s.
 
 ## Rules
 
@@ -24,7 +24,7 @@
 
 Owns:
 
-- **client**: the server, the space and the credential that a leaf that asks a server is told, once for an invocation, through which it makes its one call (`crates/cli/client`).
+- **client**, of a leaf: the server, the space and the credential that a leaf that asks a server is told, once for an invocation, through which it makes its one call (`crates/cli/client`). The plain sense, any caller of a server, is the [API page](../../docs/spec/api.md)'s.
 - **unread**, of a row of a page's table of words: of a form that the runtime's reader of the pages does not know, which `unread` names by its page and the row, as it names a page with no table of words. `settings::Unread` is another thing: why a settings file is not read.
 
 Reads from the [command line page](../../docs/spec/cli.md):
