@@ -27,6 +27,6 @@
 
 ## Language
 
-A checked graph is `Graph`, the pages' **graph**; a node's **shape** is `Shape`. A **lock file** the check took is `LockFile`; a **manifest**, alone or in one, `Manifest`. A field of a document is **unread** where its value is of no form that the page gives it: the check has a finding of it, and no judgment of structure reads it. Not another hub's unread.
+A checked graph is `Graph`, the pages' **graph**; a node's **shape** is `Shape`. A **lock file** the check took is `LockFile`; a **manifest**, alone or in one, `Manifest`. A field of a document is **unread** where the check took no value of it: its value is of no form that the page gives it, or, of a node's `kind`, it names a kind that kinegraph does not carry, that this build does not check, or whose manifest the lock file does not hold. What the check works out of a field, as a node's ports of its kind, is unread with it. The check has a finding of each unread field, and a judgment of structure that reads it is not made. Not another hub's unread.
 
 Reads from below: `crates/utils/pointer`, `crates/utils/nesting`, `crates/utils/number`, `crates/mechanisms/canonical`, `crates/mechanisms/jsonata`, `crates/mechanisms/predicate`, `crates/mechanisms/validator`; its format, `crates/formats/graphs`; and the format of access, `crates/formats/access`.
