@@ -54,12 +54,12 @@ impl Runner for Unstarted {
 
 /// The look starts the program of a start that no server carried out, once; a look whose list the store did not serve says so at each look, one that the store cannot read back says so once, and the next look lists again, `LOOKED_AGAIN` after a look ends.
 ///
-/// Scenario: on one thread, the case `thin_small` is started in `shop` through runs' start with a runner that carries out no run, and each reading of its start is held unserved, so that its program, once started, stays live; the serving is made over the development server. The first list of the starts of pending runs is not served, and the next two cannot be read back. The serving looks at once, and then at each move of the clock 5 minutes on, until the store has been asked for the list six times; the readings are then let go, the server skips time for the program, and the program ends.
+/// Scenario: on one thread, the case `thin_small` is started in `shop` through runs' start with a runner that carries out no run, and each reading of its start is held unserved, so that its program, once started, stays live; the serving is made over the development server. The first list of the starts of pending runs is not served, and the next two cannot be read back. The serving looks at once, and then at each move of the clock 5 minutes on, until the store has been asked for the list seven times; the readings are then let go, the server skips time for the program, and the program ends.
 ///
 /// Expected behavior:
 /// - the first look says at `warn` that the list is not served, and that the next look lists again; the second and the third say once, at `error`, that the list cannot be read back;
 /// - the second list is asked for 5 minutes after the first, on the server's clock;
-/// - the fourth look starts the run's program, and the fifth, which meets that program live, starts none: the execution that the run's id names after the fifth look is the one that ends by the program's end. The case of a program that has ended is `a_start_carried_out_twice_counts_once`'s;
+/// - the fourth look starts the run's program, and the fifth and the sixth, which meet that program live, start none: the execution that the run's id names after the fifth look is the one that it names at the seventh list, and the one that ends by the program's end. The case of a program that has ended is `a_start_carried_out_twice_counts_once`'s;
 /// - the serving ends at its stop, with no error.
 ///
 /// It breaks where a look carries out none of the starts that it lists; where a look whose list was not served says nothing; where a list that cannot be read back is said at each look, or at `warn`; where the next look comes an hour after a look; and where Temporal is asked to end a live program of the run's id as another is asked for. Since it serves on one thread, it breaks too where the look holds its thread while it waits, in place of waiting on the clock: the test then does not end within its limit.
@@ -89,7 +89,8 @@ fn a_start_that_no_server_carried_out_is_started_by_the_look_once() {
             rig.store.looked(1).await;
             looks_until(&clock, &rig.store, 5).await;
             let started = rig.execution(&run).await;
-            looks_until(&clock, &rig.store, 6).await;
+            looks_until(&clock, &rig.store, 7).await;
+            assert_eq!(rig.execution(&run).await, started);
             rig.store.let_starts_go();
             rig.skip_time(&run).await;
             rig.ended(&run).await;
