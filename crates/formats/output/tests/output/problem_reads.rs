@@ -299,21 +299,32 @@ fn a_status_in_front_of_a_server_with_no_problem_is_in_front_and_any_other_is_un
     }
 }
 
-/// A body that nests past the deepest that is read is no problem, nor the call's reply.
+/// A body that nests past the deepest that is read is no problem, nor the call's reply, and one that nests as deep as the deepest is read.
 ///
-/// Scenario: a body of lists nested one level past `nesting::DEEPEST` is read under 503, 400 and 200.
+/// Scenario: the problem of `unavailable`, its `details` holding lists nested so that the whole body nests exactly `nesting::DEEPEST` deep, is read under 503; then with one level more, under 503 and 400. A list nested `DEEPEST` deep is read as a call's reply of any JSON value under 200, and then one level deeper.
 ///
 /// Expected behavior:
-/// - under 503 it is in front;
-/// - under 400 and under 200 it is unread.
+/// - the problem as deep as the deepest is the problem; one level more is in front under 503, and unread under 400;
+/// - the reply as deep as the deepest is the reply; one level more is unread.
 #[test]
 fn a_body_nested_past_the_deepest_is_no_problem() {
-    let deep = format!(
-        "{}{}",
-        "[".repeat(nesting::DEEPEST + 1),
-        "]".repeat(nesting::DEEPEST + 1)
-    );
-    assert_eq!(Read::of(503, deep.as_bytes()), ReplyRead::InFront);
-    assert_eq!(Read::of(400, deep.as_bytes()), ReplyRead::Unread);
-    assert_eq!(Read::of(200, deep.as_bytes()), ReplyRead::Unread);
+    let lists = |levels: usize| format!("{}{}", "[".repeat(levels), "]".repeat(levels));
+    let problem = |levels: usize| {
+        let mut problem = written(Reason::Unavailable).unwrap();
+        problem["details"] = json!({"a": "LISTS"});
+        problem
+            .to_string()
+            .replace("\"LISTS\"", &lists(levels))
+            .into_bytes()
+    };
+    let deepest = problem(nesting::DEEPEST - 2);
+    let past = problem(nesting::DEEPEST - 1);
+    assert_eq!(nesting::past(&deepest, nesting::DEEPEST), None);
+
+    assert!(matches!(Read::of(503, &deepest), ReplyRead::Problem(_)));
+    assert_eq!(Read::of(503, &past), ReplyRead::InFront);
+    assert_eq!(Read::of(400, &past), ReplyRead::Unread);
+    let reply = |levels: usize| ReplyRead::<Value>::of(200, lists(levels).as_bytes());
+    assert!(matches!(reply(nesting::DEEPEST), ReplyRead::Reply(_)));
+    assert_eq!(reply(nesting::DEEPEST + 1), ReplyRead::Unread);
 }
