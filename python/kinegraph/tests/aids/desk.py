@@ -46,8 +46,12 @@ BEAT = Beat(protocol=1, key="k1", attempt=1)
 # What every refusal of the test server sends beside its problem.
 PROBLEM = ("Content-Type", "application/problem+json")
 
-# The variable of the environment that names the file which holds a worker's credential.
+# The variable of the environment that names the file which holds a worker's or a client's
+# credential.
 CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
+
+# The first wait before a refused call is asked again, at the tests' quick pace.
+FIRST_WAIT = 0.01
 
 # The longest that the test server holds a reply for what its test waits on, in seconds, unless its
 # test gives another through `Desk.holding_at_most`, after which it writes the reply and fails the
