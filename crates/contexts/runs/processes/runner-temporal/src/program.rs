@@ -272,11 +272,13 @@ impl Carried {
         );
         let at_issue = self.now()?;
         let mut ends = false;
-        let mut told = Vec::with_capacity(step.commands.len());
+        let mut told = (self.watcher.as_ref()).map(|_| Vec::with_capacity(step.commands.len()));
         for command in &step.commands {
-            told.push(command.clone());
             match issued(command, &self.space, &self.run, &self.queues) {
-                Issued::Activity(activity) => self.job(&activity, command, at_issue),
+                Issued::Activity(activity) => {
+                    self.job(&activity, command, at_issue);
+                    kept_told(&mut told, command);
+                }
                 Issued::Timer { key, at } => {
                     let ctx = self.ctx.clone();
                     self.open.push(Box::pin(async move {
@@ -287,11 +289,17 @@ impl Carried {
                             TimerResult::Cancelled => Arrived::Untaken(Untaken::TimerCancelled),
                         }
                     }));
+                    kept_told(&mut told, command);
                 }
-                Issued::End => ends = true,
+                Issued::End => {
+                    ends = true;
+                    kept_told(&mut told, command);
+                }
             }
         }
-        self.tell(told);
+        if let Some(told) = told {
+            self.tell(told);
+        }
         if after.number != self.record.number {
             let step_number = NonZeroU64::new(self.steps).unwrap_or(NonZeroU64::MIN);
             let id = ActivityId::record_write(step_number, &step.commands);
@@ -387,6 +395,13 @@ impl Carried {
     fn now(&self) -> Result<Instant, Untaken> {
         let time = self.ctx.workflow_time();
         time.map(Instant::of).ok_or(Untaken::NoTime)
+    }
+}
+
+/// Keeps `command`, which its arm of the issue loop has just issued, among what the step's watcher is told, where the program has one (`told`), so the watcher is told the commands in the order in which the loop issued them.
+fn kept_told(told: &mut Option<Vec<Command>>, command: &Command) {
+    if let Some(told) = told {
+        told.push(command.clone());
     }
 }
 
