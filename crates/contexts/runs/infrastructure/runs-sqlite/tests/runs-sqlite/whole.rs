@@ -54,7 +54,7 @@ pub(crate) fn every_row(path: &Path) -> Vec<(String, Vec<String>)> {
 /// Makes `call` over an adapter of a connection of its own to the database at `path`, which SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until the call is made whole; holds that each that SQLite stopped answered `unavailable` and left every table as it was; and returns the answer of the call made whole.
 ///
 /// SQLite asks the progress handler once more as a commit's statement returns, after the commit is made, so a stop asked for then would answer a commit that was made as interrupted, which no stop of the call itself does: that one ask, the first after SQLite's commit hook, is let pass, and every other may stop the call.
-fn stopped_at_each_instruction<T: PartialEq + Debug>(
+pub(crate) fn stopped_at_each_instruction<T: PartialEq + Debug>(
     path: &Path,
     call: impl Fn(&Tables) -> T,
     unavailable: &T,

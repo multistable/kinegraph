@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a start or a write then keeps nothing: each call, a start's reading back and the list of the starts that wait among them, where SQLite interrupts it, and the list where it interrupts the reading of its rows; a start and a write, where another connection holds the write lock past the busy time, or where SQLite refuses one of its statements after others. A start and a write answer so too where the adapter refuses them itself: a number past 2⁶³ − 1, which SQLite's whole numbers do not reach, and a start whose run's id is kept already in its space.
+//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a start or a write then keeps nothing: each call, a start's reading back and the list of the starts that wait among them, where SQLite interrupts it, and those two where SQLite stops them at any of their instructions; a start and a write, where another connection holds the write lock past the busy time, or where SQLite refuses one of its statements after others. A start and a write answer so too where the adapter refuses them itself: a number past 2⁶³ − 1, which SQLite's whole numbers do not reach, and a start whose run's id is kept already in its space.
 
 use std::num::NonZeroU64;
 
@@ -12,6 +12,7 @@ use runs::RunId;
 use crate::files::{connection, database};
 use crate::made::{key, numbered, orders, part, shop, start, write};
 use crate::shared::{HASTY, PATIENT};
+use crate::whole::stopped_at_each_instruction;
 
 /// Returns the run `a`.
 fn a() -> RunId {
@@ -62,28 +63,39 @@ fn each_call_that_sqlite_interrupts_is_unavailable() {
     );
 }
 
-/// The list of the starts that wait answers that it is unavailable where SQLite interrupts it while it reads the rows.
+/// Each reading back of the starts, stopped by SQLite at any of the instructions that SQLite runs for it, answers that it is unavailable, and once it is not stopped gives what it gives unstopped.
 ///
-/// Scenario: on a database in which twenty runs were started, an adapter is given a connection that has read the tables' schema, and then a progress handler that asks SQLite to interrupt each statement at its hundredth instruction, which preparing the list's statement does not reach and reading its rows does; it is asked the starts that wait.
+/// Scenario: on a database in a file, the runs `a`, `b` and `c` are started. What the start of `a` was kept with, and the starts that wait, are each asked unstopped; then each is asked again through an adapter whose connection SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until it is not answered as unavailable.
 ///
 /// Expected behavior:
-/// - it answers that it is unavailable.
+/// - unstopped, the start of `a` is read back, and the list of the starts that wait holds the three;
+/// - each call that SQLite stopped, at its transaction, at a statement's preparation, at a row or at its commit, answers that it is unavailable;
+/// - each then gives what it gave unstopped.
 #[test]
-fn the_starts_that_wait_interrupted_at_their_rows_are_unavailable() {
-    let path = database("interrupted-at-the-rows");
+fn each_reading_back_of_the_starts_stopped_at_any_of_its_instructions_is_unavailable() {
+    let path = database("stopped-starts");
     let tables = Tables::new(connection(&path, PATIENT));
-    for run in 0..20 {
-        at_once(tables.start(&shop(), &start(&format!("r{run}"), None)))
+    for run in ["a", "b", "c"] {
+        at_once(tables.start(&shop(), &start(run, None)))
             .unwrap()
             .unwrap();
     }
-    let mut own = connection(&path, PATIENT);
-    own.prepare("SELECT at FROM runs_started").unwrap();
-    own.progress_handler(100, Some(|| true)).unwrap();
+    let written = |own: &Tables| at_once(own.written(&shop(), &a()));
+    let waiting = |own: &Tables| at_once(own.waiting());
 
+    let unstopped = (written(&tables), waiting(&tables));
+    let stopped = (
+        stopped_at_each_instruction(&path, written, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_instruction(&path, waiting, &Some(Err(NotRead::Unavailable))),
+    );
+    assert_eq!(stopped, unstopped);
+    let (start_of_a, listed) = unstopped;
     assert_eq!(
-        at_once(Tables::new(own).waiting()),
-        Some(Err(NotRead::Unavailable))
+        (
+            matches!(start_of_a, Some(Ok(Some(_)))),
+            listed.map(|listed| listed.map(|listed| listed.len()))
+        ),
+        (true, Some(Ok(3)))
     );
 }
 
