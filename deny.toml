@@ -1,11 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # What the Rust workspace may depend on, which cargo-deny holds. The check `dependencies`
-# of `members.toml` runs it, for the lists below. The advisories need a database that
-# changes by itself, so they are no check of a change.
+# of `members.toml` runs it, for the licences, the bans and the sources. The advisories
+# need a database that changes by itself, so that check does not read them. The workflow
+# `daily.yml` does, each day and on each push to `main`, and the job `scans` of `ci.yml`
+# on a pull request that changes a lock file or this file.
 
 [graph]
 # With every feature, so that no optional dependency escapes.
 all-features = true
+
+[advisories]
+# An advisory is passed by only by its number, with why. An entry that no crate
+# answers to any more fails the reading, so the list stays true.
+unused-ignored-advisory = "deny"
+ignore = [
+    # Informational, no vulnerability. Temporal's Rust SDK brings chrono in, through
+    # `prost-wkt`, `prost-wkt-types` and its own `temporalio-common-wasm`, and no release
+    # of them is without it.
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; Temporal's Rust SDK alone brings it in, and no release of the SDK is without it" },
+]
 
 [licenses]
 # The project is Apache-2.0. A licence is allowed where a dependency in fact carries it
