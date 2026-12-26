@@ -6,9 +6,10 @@
 # Each list runs from top to bottom, and a crate imports downward only: to a lower
 # row, or in its own row to another crate of it; in `contexts`, to a lower context,
 # or in its own context to its own layer or a lower one. The same order holds the
-# Python package's modules and the TypeScript folders, each a context by its name.
-# The exceptions, the entries below the lists, are what the order cannot show;
-# `imports-alone` holds even within a row, so a pack imports no pack.
+# folders of the Python package's models, `kinegraph/formats/<context>`, and the
+# TypeScript folders, each a context by its name. The exceptions, the entries below
+# the lists, are what the order cannot show; `imports-alone` holds even within a
+# row, so a pack imports no pack.
 #
 # `cargo xtask map` reads this file, and holds the workspace, the Python order and the
 # TypeScript folders to it.
@@ -33,9 +34,9 @@ strangers = [["intake", "rehearsals"]]
 # no mechanism. A crate of `cli` imports its own row, `formats` and `utils`: a
 # leaf that asks a server reaches it through the row's client, so it can do
 # nothing that another client could not. Python and TypeScript take no such
-# line. The Python package holds no part of the engine: its context modules are
-# the published language's models and the library's own reader of a secret. In
-# TypeScript no kind's work is written.
+# line. The Python package holds no part of the engine: its folders named for a
+# context hold the published language's models, and the order of its own parts is
+# `python/pyproject.toml`'s. In TypeScript no kind's work is written.
 [imports-alone]
 packs = ["sdk", "formats"]
 mechanisms = ["utils"]

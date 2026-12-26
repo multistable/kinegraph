@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What a problem writes, against its reason and against the schema that the crate writes for it.
+//! What a problem writes, against its reason and against the schema that the crate writes for it; and the texts that hold the readers of a problem and of the line to the form of a reason's name.
 
 use std::num::NonZeroU32;
 
@@ -23,6 +23,22 @@ pub(crate) const SCHEMA: &str = "contracts/schemas/problem.v1.json";
 
 /// The reason that the registry lists and of which no code can make a problem yet: `answer_refused` waits for its route.
 pub(crate) const NOT_YET: [Reason; 1] = [Reason::AnswerRefused];
+
+/// Returns every text of at most four characters, each of `a`, `z`, `_`, `A`, `1`, `-` and `é`, the empty text among them, 2,801 in all: the texts by which the problem's reader and the line's reader are each held to the schema's form of a reason's name.
+pub(crate) fn texts_of_at_most_four_characters() -> Vec<String> {
+    let mut texts = vec![String::new()];
+    let mut longer = vec![String::new()];
+    for _ in 0..4 {
+        longer = longer
+            .iter()
+            .flat_map(|text| {
+                ['a', 'z', '_', 'A', '1', '-', 'é'].map(|next| format!("{text}{next}"))
+            })
+            .collect();
+        texts.extend(longer.iter().cloned());
+    }
+    texts
+}
 
 /// Returns the problem of a reason that a later version could add, `gone`, with no details: the schema takes it and names it in no clause.
 pub(crate) fn gone() -> Value {

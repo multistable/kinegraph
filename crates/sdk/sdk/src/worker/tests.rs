@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of the worker's loop, the twins of the Python package's `tests/worker/`, which stand beside the loop since they shorten its pace, which is the library's own; and what they share: the shop's kinds, the jobs that the test server hands out, the calls that it was asked, and the lines that the worker said.
+//! The tests of the worker's loop, the twins of the Python package's `tests/sdk/worker/`, which stand beside the loop since they shorten its pace, which is the library's own; and what they share: the shop's kinds, the jobs that the test server hands out, the calls that it was asked, and the lines that the worker said.
 //!
 //! The test server and what is given beside it are the files of the crate's other tests, `tests/sdk/aids/`, read here too, so that there is one of each. A worker here runs on a runtime of one thread, the test's own, so that the lines that it says are the test's. How a program runs its worker, with its arguments and its signals, is in `tests/sdk/worker.rs`, against the example program.
 

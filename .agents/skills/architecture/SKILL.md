@@ -64,7 +64,7 @@ Inside a context, code stands in one of six layers, from the top: `api`, `proces
 
 ## 4. The members beside the workspace
 
-The repository's members are listed in [`members.toml`](../../../members.toml): what each holds, what it publishes, what it reads, and the checks it owes. A member reads another only through what that one publishes, as that file lists: `python` and `typescript` read `crates`, which publishes `contracts/` and the files beside it, and `ui` reads `typescript`. The six context names stand on a crate's folder, a module of the Python package, a folder of each TypeScript package and a page of the specification. A folder of the Python package or of a TypeScript package that names no context is refused. Held by the check `map`; what a member reads, by a reader.
+The repository's members are listed in [`members.toml`](../../../members.toml): what each holds, what it publishes, what it reads, and the checks it owes. A member reads another only through what that one publishes, as that file lists: `python` and `typescript` read `crates`, which publishes `contracts/` and the files beside it, and `ui` reads `typescript`. The six context names stand on a crate's folder, a folder of the Python package's models, `kinegraph/formats/`, a folder of each TypeScript package and a page of the specification. A folder of `kinegraph/formats/` or of a TypeScript package that names no context is refused: held by the check `map`. A folder or a module at the Python package's top that its order does not list is refused: held by the check `imports`. What a member reads: held by a reader.
 
 ## Before you finish
 
