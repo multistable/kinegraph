@@ -152,6 +152,8 @@ The check refuses the same of a node's item that names one of the three (manifes
 
 ## 8. Laws
 
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
+
 | | Law | Held by |
 |---|---|---|
 | P1 | **A request goes where it was checked.** No request of these kinds reaches an address that is not public: not by a name that resolves to one, not by a name that resolves otherwise when the request is sent, and not by a redirect | cases over the worker, with a resolver and a receiver that each case holds |

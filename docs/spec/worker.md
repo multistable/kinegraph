@@ -131,7 +131,7 @@ Never said, with what is said instead:
 
 **Why the engine sets the beat and the limit.** A worker that chose its own limit would have to tell the engine, and the engine would have to keep a limit for each worker. Two numbers that are the same everywhere need no telling.
 
-**Why a result that does not pass is told to the worker.** The attempt has failed either way, and the machine decides what follows. The worker's own log is where the author of the kind looks first, and the violation there says which field was wrong.
+**Why a result that does not pass is told to the worker, over HTTP.** The attempt has failed either way, and the machine decides what follows. The worker's own log is where the author of the kind looks first, and the violation there says which field was wrong. Under the Temporal runner no reply goes back to a worker, and the attempt's `failure` shows the violation ([Temporal runner](temporal.md) §5).
 
 **Why a secret travels as a name and a position.** A value that passed through the engine would be in its state, in its records and in whatever reads them. A name can be kept anywhere, and the value is read only where the work is done. The position stands beside the configuration and not inside it because what is inside may have come from anyone: a mark in the data that asked for a secret could be written by whoever sent the data. The position decides which field a secret fills, and nothing more. Where a kind's code then sends it is the code's, and a document that gives such a kind an address from a run's data sends the secret to that address.
 

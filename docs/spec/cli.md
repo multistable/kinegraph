@@ -402,7 +402,7 @@ Writing a row changes nothing that a leaf does. Where the file cannot be opened 
 
 ## 14. Laws
 
-Each law names what holds it.
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
 
 | # | Law | Held by |
 |---|---|---|

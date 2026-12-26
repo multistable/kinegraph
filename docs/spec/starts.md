@@ -136,7 +136,7 @@ Beside what the document page and the kinds page refuse, the check refuses an `o
 
 ## 6. Laws
 
-Where a law has a holder in this build, its cell names it after "so far", and the change that builds another names it in this table.
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
 
 | | Law | Held by |
 |---|---|---|

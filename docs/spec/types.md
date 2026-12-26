@@ -242,7 +242,7 @@ The rules for the engine's code are those of the repository's [coding style](../
 
 ## 4. Laws
 
-The foundations state the laws of a run. Two of them are this page's to explain: a payload passes its schema (L6), and fit follows direction (L18). The laws below are this page's own. Where a law has a holder in this build, its cell names it after "so far", and the change that builds another names it in this table.
+The foundations state the laws of a run. Two of them are this page's to explain: a payload passes its schema (L6), and fit follows direction (L18). The laws below are this page's own, and each names what holds it as [foundations](foundations.md) §4 says a cell does.
 
 | | Law | Held by |
 |---|---|---|
