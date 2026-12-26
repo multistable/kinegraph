@@ -5,7 +5,7 @@
 
 use std::net::Ipv6Addr;
 
-/// Where a server in development listens (settings §2), written once for [`DEVELOPMENT`] and for a caller's sentence that names it, which `concat!` takes as it is.
+/// Where a server in development listens (settings §2), written once for [`DEVELOPMENT`], for [`Address::FORM`] and for a caller's sentence that names it, which `concat!` takes as it is.
 #[macro_export]
 macro_rules! development {
     () => {
@@ -34,6 +34,13 @@ pub struct Address {
 }
 
 impl Address {
+    /// How an address is written, as a sentence that a caller's refusal of one or a description of where to ask says: the form that [`Address::parse`] reads, with the development address as its example.
+    pub const FORM: &str = concat!(
+        "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as `",
+        development!(),
+        "`"
+    );
+
     /// Returns the address that `text` writes, or none where it writes none.
     ///
     /// # Examples

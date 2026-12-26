@@ -19,11 +19,13 @@ workspace = true
 # schemas the leaves' results name, and the bounds of a held read; `access` the
 # permissions that the calls need and the form of a space's name, which `schemars` states
 # in the leaves' parameters as `access::Space`'s schema states it. `serde_json` holds the
-# arguments and the body of each call.
+# arguments and the body of each call. `exchange` says how a server's address is written,
+# and the development server, which each example asks.
 [dependencies]
 access.workspace = true
 cli-client.workspace = true
 cli-runtime.workspace = true
+exchange.workspace = true
 output.workspace = true
 runs.workspace = true
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }

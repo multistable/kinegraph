@@ -248,6 +248,18 @@ fn chained(error: &dyn Error) -> String {
     said
 }
 
+/// Returns the path of a call in a space (API §1): `/v1/spaces/`, the space's name as [`quoted`] writes it, the context's name and the call's name, each a segment, as the caller names them.
+///
+/// # Examples
+///
+/// ```
+/// assert_eq!(kinegraph_exchange::call_path("a/b", "runs", "start"), "/v1/spaces/a%2Fb/runs/start");
+/// ```
+#[must_use]
+pub fn call_path(space: &str, context: &str, call: &str) -> String {
+    format!("/v1/spaces/{}/{context}/{call}", quoted(space))
+}
+
 /// Returns a space's name as one segment of a call's path (API §1): each byte but a letter, a digit and `-._~` written as `%` and its two hexadecimal digits.
 ///
 /// # Examples
