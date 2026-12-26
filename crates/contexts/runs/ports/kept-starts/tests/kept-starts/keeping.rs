@@ -227,7 +227,7 @@ impl KeptStarts for Keeping {
 }
 
 impl Keeping {
-    /// Returns how `one` and `two` of the starts of pending runs are ordered: by their instants, then their spaces, then their runs' ids, or as its fault orders them.
+    /// Returns how `one` and `two` of the starts of pending runs are ordered: by [`Pending::order`], or as its fault orders them.
     fn ordered(&self, one: &Pending, two: &Pending) -> Ordering {
         let hyphenless = |run: &RunId| run.0.replace('-', "");
         if self.has(Fault::ByRun) {
@@ -250,7 +250,7 @@ impl Keeping {
             };
             skipped(one).cmp(&skipped(two))
         } else {
-            (one.at, &one.space, &one.run).cmp(&(two.at, &two.space, &two.run))
+            one.order().cmp(&two.order())
         }
     }
 }

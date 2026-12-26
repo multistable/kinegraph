@@ -29,7 +29,7 @@ pub trait KeptStarts {
         run: &RunId,
     ) -> impl Future<Output = Result<Option<Written>, NotRead>> + Send;
 
-    /// Returns each start, of every space, whose run is pending: whose run's record is numbered 1, which no write has passed; in the order of the instants at which they were taken, compared as instants, then of their spaces, then of their runs' ids, the two compared byte by byte.
+    /// Returns each start, of every space, whose run is pending: whose run's record is numbered 1, which no write has passed; in the order of [`Pending::order`].
     ///
     /// # Errors
     ///
@@ -57,4 +57,12 @@ pub struct Pending {
     pub run: RunId,
     /// The instant at which the start was taken.
     pub at: Instant,
+}
+
+impl Pending {
+    /// Returns the start's place in the order of the port's list: the instant at which it was taken, compared as an instant, then its space, then its run's id, the two compared byte by byte.
+    #[must_use]
+    pub fn order(&self) -> (Instant, &Space, &str) {
+        (self.at, &self.space, &self.run.0)
+    }
 }
