@@ -109,3 +109,22 @@ fn a_record_kept_nowhere_is_said_once() {
         assert_eq!(levels, [Level::Warn, Level::Error]);
     });
 }
+
+/// A revision's graph that is not given because what keeps the deployments did not serve the call is said at `warn` at each try, and never at `error`.
+///
+/// Scenario: the case `thin_small` is started; the next three readings of a revision are not served; a worker whose map holds no graph then carries the run, with time skipped.
+///
+/// Expected behavior:
+/// - of the four tries of the start's reading, the lines that say that the run's graph is not given are three, each at `warn`;
+/// - the run ends, and its record gives what the runners' suite expects of the case.
+///
+/// It breaks where what a later try may mend is not said.
+#[test]
+fn a_graph_whose_call_is_not_served_is_said_at_each_try() {
+    listen();
+    carried(LIMIT, |rig| async move {
+        let fail = |rig: &Rig| rig.deployments.fail(&[NotGiven::Unavailable; 3]);
+        let levels = levels(rig, fail, "is not given").await;
+        assert_eq!(levels, [Level::Warn; 3]);
+    });
+}
