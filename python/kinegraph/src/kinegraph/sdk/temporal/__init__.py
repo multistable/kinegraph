@@ -89,6 +89,8 @@ class Worker:
                 a `take` asks for, or what it is told would refuse a server of the Temporal
                 runner (settings §4), or a queue's name needs a space and it is told none or
                 no space's name.
+            RuntimeError: Where Temporal's library cannot connect to Temporal, as that library
+                raises it, with its own message.
 
         """
         carried = kinds(self._handlers)
