@@ -274,4 +274,17 @@ mod tests {
             assert!(matches!(keyed(bytes), Err(Met::NoHeader)), "{bytes:?}");
         }
     }
+
+    /// An API key that holds a space and a tab, which a request's header may hold, is handed over as it is.
+    ///
+    /// Scenario: the key read from a file of `a b\tc\r\n`.
+    ///
+    /// Expected behavior:
+    /// - a key with a space and a tab is handed over as it is, `a b\tc`.
+    ///
+    /// It breaks where the key may hold no space or tab.
+    #[test]
+    fn a_key_that_holds_a_space_and_a_tab_is_handed_over_as_it_is() {
+        assert_eq!(keyed(b"a b\tc\r\n").ok().as_deref(), Some("a b\tc"));
+    }
 }
