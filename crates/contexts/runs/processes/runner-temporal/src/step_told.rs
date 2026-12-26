@@ -6,7 +6,7 @@ use std::num::NonZeroU64;
 use access::Space;
 use runs::{Command, RunId};
 
-/// One step of a run's program, as it told its watcher once it issued the step's commands. Where Temporal carries the program on from its history, it makes its steps again and tells each again, under the same number.
+/// One step of a run's program, as it told its watcher once it issued the step's commands, which may be told of a task that then fails, so that Temporal never got its commands. Where Temporal carries the program on from its history, it makes its steps again and tells each again, under the same number.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StepTold {
     /// The run's space.
