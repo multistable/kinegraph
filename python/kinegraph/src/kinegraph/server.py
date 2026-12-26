@@ -33,8 +33,8 @@ Laws:
   nothing, from a second, doubling to thirty, as `waited` says for the worker and the client alike;
   whether it is asked again is its caller's to say: `kinegraph.serving` says the worker's, and
   `kinegraph.runs` a client's;
-- a client asks a call again only while `ASKING_SECONDS` have not passed since its first try; a
-  worker asks with no such bound.
+- a client asks a call again only within its asking seconds, as `ASKING_SECONDS` says; a worker
+  asks with no such bound.
 """
 
 import asyncio
@@ -70,11 +70,14 @@ _FIRST_WAIT = 1.0
 _LAST_WAIT = 30.0
 
 ASKING_SECONDS = 60.0
-"""How long a client asks a refused call again, in seconds from the call's first try.
+"""How long a client asks a refused call again: its asking seconds, from the call's first refusal.
 
-A client asks again only while a try made after its wait would still start before this has passed,
-and then raises what the call last met. A caller that wants less cancels the call, as any `await`
-is cancelled, and one that wants more calls again.
+A client asks a refused call again only while the try that would follow its wait would start
+before this many seconds have passed since the call's first refusal, of any class, and then raises
+what the call last met. They count from the first refusal and not from the first try, so that the
+time for which a server holds a read is not taken from them. The number, as the waits of one to
+thirty seconds, is the library's own, and no page states it. A caller that wants less cancels the
+call, as any `await` is cancelled, and one that wants more calls again.
 """
 
 # The longest credential that a server reads, in bytes (principals §2).

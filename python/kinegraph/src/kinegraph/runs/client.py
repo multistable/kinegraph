@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """A client of the runs of one space: it starts a run by name, reads its record, and waits on it.
 
-A client is told its server, its space and its credential as a worker is (`kinegraph.server`), and
-holds the credential's source, never the credential: it reads it for each call. Each call is
-asynchronous, and a caller that wants it to end sooner cancels it, as any `await` is cancelled.
+A client is told its server, its space and its credential as a worker is (`kinegraph.server`). It
+holds the credential's source: the credential's own text, for `KINEGRAPH_CREDENTIAL`, and the
+file's name, for `KINEGRAPH_CREDENTIAL_FILE`. It reads the source again for each call, so that a
+credential that a file holds by then is presented at the next. Each call is asynchronous, and a
+caller that wants it to end sooner cancels it, as any `await` is cancelled.
 
 Laws:
 - a refused call raises the exception of its reason, or of its class where the client knows none
@@ -11,12 +13,14 @@ Laws:
 - a call is asked again with the bytes of its first try (API §8): a `read`, and each read of a
   `wait`, after no reply or a problem of the class `transient`; a `start` so only where it
   carries a key, since a start sent again with its key gets the same run (starts §3), and one
-  with none would make another; and any call once after a problem of the class
-  `unauthenticated`, with the credential read again: a request that the check of its credential
-  refuses was not done, and one made after it is judged as though it had not been made (API §8);
-- a call is asked again only while a try asked after its wait would start before `ASKING_SECONDS`
-  have passed since its first, waiting as `kinegraph.server.waited` says, and then the refusal
-  that it last met is raised; in a `wait`, they count for each read from that read's first try;
+  with none would make another;
+- any call is asked once more, at once, after a problem of the class `unauthenticated`, whenever
+  that problem comes, with its credential read again, and that try is not counted against the
+  asking seconds: a request that the check of its credential refuses was not done, and one made
+  after it is judged as though it had not been made (API §8); the second try differs from the
+  first only where a file holds another credential by then;
+- a call is asked again only within its asking seconds, as `kinegraph.server.ASKING_SECONDS`
+  says, waiting as `kinegraph.server.waited` says; in a `wait`, each read has its own;
 - `wait` is made of held reads (API §6): once a whole read, then each read the update after the
   number held, held for as long as `read` takes, until a reply shows that the run has ended, by
   its `ended_at` (record §2, §3), whatever its status; then the record is read whole once more,
@@ -101,7 +105,9 @@ class Runs:
         """Returns the record of a run as read after the run ended, whole.
 
         It follows the run by held reads until a reply shows its `ended_at`, and then reads the
-        record whole once more.
+        record whole once more. Behind something that ends a request sooner than `read` holds it,
+        a held read meets `server_unreachable` each time, and `wait` raises it once that read's
+        asking seconds have passed.
 
         Raises:
             Refusal: The exception of what a read met, as the laws of the module say.
@@ -128,13 +134,15 @@ class Runs:
 
         """
         loop = asyncio.get_running_loop()
-        first = loop.time()
+        first: float | None = None
         refusals = 0
         read_again = True
         while True:
             outcome = await self._told.call(Context.runs, name, content, reply, wait_seconds=hold)
             if isinstance(outcome, Answered):
                 return outcome.reply
+            if first is None:
+                first = loop.time()
             if outcome.code is Class.unauthenticated and read_again:
                 read_again = False
                 continue
