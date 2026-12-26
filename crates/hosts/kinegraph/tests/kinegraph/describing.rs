@@ -243,10 +243,7 @@ fn the_bare_program_lists_its_first_words_in_their_groups() {
             {"first_words": [word("describe")]},
         ]})
     );
-    assert_eq!(
-        commands(&listed),
-        ["kinegraph runs", "kinegraph describe"]
-    );
+    assert_eq!(commands(&listed), ["kinegraph runs", "kinegraph describe"]);
     assert_eq!(line(&["--verbose"]), (listed, exit));
 }
 
