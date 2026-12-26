@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::kept_texts::kept;
 use crate::shop;
-use crate::stored::Stored;
+use crate::stored::{Losing, Stored};
 use crate::temporal::{carried, carried_over, expected, graphs};
 
 /// The longest that a test of the program runs, its server's start counted.
@@ -121,42 +121,44 @@ fn a_run_is_carried_on_by_a_worker_whose_map_holds_no_graph() {
     });
 }
 
-/// A write of the record that the store does not serve is made again by Temporal, and the run ends with the record of a run whose every write was served (record law R2).
+/// Each write of the record whose first try the store does not serve is made again by Temporal, and the run's record at its end holds what the state held (record law R2), for a runner whose writes can be lost.
 ///
-/// Scenario: the store loses the first write of the record that reaches it, as the adapter in memory of `ports/kept-runs` answers with `Fault::Unavailable`; the case `thin_small` is carried with time skipped, and then a second run of it, whose every write is served.
+/// Scenario: the store loses the first try of each write of the record that reaches it, as the adapter in memory of `ports/kept-runs` answers with `Fault::Unavailable`; the case `two_waits` is carried with time skipped.
 ///
 /// Expected behavior:
-/// - each run's record gives what the runners' suite expects of the case, and the two are numbered alike;
-/// - the write numbered 2 reached the store three times: the first run's, lost and made again, and the second run's.
+/// - the run's record gives what the runners' suite expects of the case;
+/// - each write from the second, the first after the start's, to the record's number reached the store twice: its first try lost, and then a try that was made.
 ///
-/// It breaks where the record's write answers as made a write that it did not make: the next write carries only what changed after it, and what the store keeps of the run cannot be read back as a record, its first step's parts missing.
+/// It breaks where the record's write answers as made a write that it did not make: no write is tried again, each next one carries only what changed after the last, and the run's record holds nothing of the steps, as the start wrote it.
 #[test]
-fn a_write_that_the_store_does_not_serve_is_made_again() {
-    carried_over(Stored::losing(1), LIMIT, |rig| async move {
-        let case = case("thin_small").unwrap();
-        rig.deploy(&case);
-        let graphs = graphs();
-        rig.serving(
-            &graphs,
-            Box::pin(async {
-                let lost = rig.start(&case, &graphs).await;
-                rig.skip_time(&lost).await;
-                rig.ended(&lost).await;
-                let served = rig.start(&case, &graphs).await;
-                rig.skip_time(&served).await;
-                rig.ended(&served).await;
-                assert_eq!(rig.observed(&lost).await, expected(&case));
-                assert_eq!(rig.observed(&served).await, expected(&case));
+fn each_write_whose_first_try_is_lost_is_made_again() {
+    carried_over(
+        Stored::losing(Losing::FirstTries),
+        LIMIT,
+        |rig| async move {
+            let case = case("two_waits").unwrap();
+            rig.deploy(&case);
+            let graphs = graphs();
+            let body = async {
+                let run = rig.start(&case, &graphs).await;
+                rig.skip_time(&run).await;
+                rig.ended(&run).await;
+                run
+            };
+            let run = rig.serving(&graphs, Box::pin(body)).await;
+            assert_eq!(rig.observed(&run).await, expected(&case));
+            let tried = rig.store.tried();
+            for number in 2..=rig.record(&run).await.number.get() {
+                let of_it = tried.iter().filter(|(of, _)| *of == number);
+                let made: Vec<bool> = of_it.map(|(_, made)| *made).collect();
                 assert_eq!(
-                    rig.record(&lost).await.number,
-                    rig.record(&served).await.number
+                    made,
+                    [false, true],
+                    "the write numbered {number}: {tried:?}"
                 );
-                let tried = rig.store.tried();
-                assert_eq!(tried.iter().filter(|&&number| number == 2).count(), 3);
-            }),
-        )
-        .await;
-    });
+            }
+        },
+    );
 }
 
 /// A start carried out twice counts once: Temporal refuses a second program of the run's id, live or ended, and the runner answers that the run is carried out.

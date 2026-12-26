@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What keeps the runs and their starts in the tests of the program: the adapter in memory of `ports/kept-starts`, through which each call goes but the readings of a start or of a record that a test asks to fail, each answered with the fault that the test gives, and the writes of the record that a test asks to be lost, each of which goes to the adapter in memory of `ports/kept-runs` that keeps with `Fault::Unavailable`; the number of each write that reached it, in their order; and the number of the last write that was made, on which a test waits.
+//! What keeps the runs and their starts in the tests of the program: the adapter in memory of `ports/kept-starts`, through which each call goes but the readings of a start or of a record that a test asks to fail, each answered with the fault that the test gives, and the first try of each write of the record, where a test asks for it to be lost, which goes to the adapter in memory of `ports/kept-runs` that keeps with `Fault::Unavailable`; the number of each try of a write that reached it, in their order, with whether it was made; and the number of the last write that was made, on which a test waits.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::future::{Future, ready};
 use std::num::NonZeroU64;
 use std::sync::{Mutex, PoisonError};
@@ -27,6 +27,15 @@ pub(crate) enum Unkept {
     Nowhere,
 }
 
+/// Which tries of the record's writes that reach it are lost.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Losing {
+    /// None.
+    Nothing,
+    /// The first try of each write, by its number.
+    FirstTries,
+}
+
 /// What keeps the runs and their starts, as the crate's head says.
 pub(crate) struct Stored {
     /// The adapter that keeps them.
@@ -37,29 +46,32 @@ pub(crate) struct Stored {
     starts: Mutex<VecDeque<NotRead>>,
     /// What the next readings of a record are answered with, one each, in their order.
     records: Mutex<VecDeque<Unkept>>,
-    /// How many writes are still to be lost.
-    to_lose: Mutex<u32>,
-    /// The number of each write that reached it, in their order.
-    tried: Mutex<Vec<u64>>,
+    /// Which tries of the record's writes are lost.
+    losing: Losing,
+    /// The number of each write of which a try was lost.
+    lost: Mutex<BTreeSet<u64>>,
+    /// The number of each try of a write that reached it, in their order, with whether it was made.
+    tried: Mutex<Vec<(u64, bool)>>,
     /// The number of the last write that was made.
     made: watch::Sender<u64>,
 }
 
 impl Default for Stored {
     fn default() -> Self {
-        Self::losing(0)
+        Self::losing(Losing::Nothing)
     }
 }
 
 impl Stored {
-    /// Returns an empty one that loses the first `writes` writes of the record that reach it.
-    pub(crate) fn losing(writes: u32) -> Self {
+    /// Returns an empty one that loses the tries of the record's writes that `losing` says.
+    pub(crate) fn losing(losing: Losing) -> Self {
         Self {
             kept: Starts::default(),
             refusing: Records::with(Fault::Unavailable),
             starts: Mutex::default(),
             records: Mutex::default(),
-            to_lose: Mutex::new(writes),
+            losing,
+            lost: Mutex::default(),
             tried: Mutex::default(),
             made: watch::channel(0).0,
         }
@@ -77,8 +89,8 @@ impl Stored {
         kept.extend(answers.iter().copied());
     }
 
-    /// Returns the number of each write that reached it, in their order, those that it lost among them.
-    pub(crate) fn tried(&self) -> Vec<u64> {
+    /// Returns the number of each try of a write that reached it, in their order, with whether it was made.
+    pub(crate) fn tried(&self) -> Vec<(u64, bool)> {
         self.tried
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -91,12 +103,15 @@ impl Stored {
         made.wait_for(|made| *made >= number).await.unwrap();
     }
 
-    /// Returns whether the write that reaches it now is one to lose, and counts it lost.
-    fn loses(&self) -> bool {
-        let mut to_lose = self.to_lose.lock().unwrap_or_else(PoisonError::into_inner);
-        let loses = *to_lose > 0;
-        *to_lose = to_lose.saturating_sub(1);
-        loses
+    /// Returns whether the try of the write numbered `number` that reaches it now is one to lose, and counts it lost.
+    fn loses(&self, number: u64) -> bool {
+        match self.losing {
+            Losing::Nothing => false,
+            Losing::FirstTries => {
+                let mut lost = self.lost.lock().unwrap_or_else(PoisonError::into_inner);
+                lost.insert(number)
+            }
+        }
     }
 }
 
@@ -139,11 +154,13 @@ impl KeptRuns for Stored {
         write: &RecordWrite,
     ) -> impl Future<Output = Result<(), NotKept>> + Send {
         let number = write.number.get();
-        (self.tried.lock().unwrap_or_else(PoisonError::into_inner)).push(number);
-        if self.loses() {
-            return ready(at_once(self.refusing.write(space, run, write)).unwrap());
-        }
-        let written = at_once(self.kept.write(space, run, write)).unwrap();
+        let written = if self.loses(number) {
+            at_once(self.refusing.write(space, run, write)).unwrap()
+        } else {
+            at_once(self.kept.write(space, run, write)).unwrap()
+        };
+        let tried = (number, written.is_ok());
+        (self.tried.lock().unwrap_or_else(PoisonError::into_inner)).push(tried);
         if written.is_ok() {
             self.made.send_modify(|made| *made = (*made).max(number));
         }
