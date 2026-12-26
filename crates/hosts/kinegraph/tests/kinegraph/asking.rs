@@ -296,7 +296,7 @@ fn a_servers_problem_is_carried_whole() {
 
 /// A server that no one listens for is `server_unreachable`, `connection_failed`, and exits 7.
 ///
-/// Scenario: `runs read` asks a port of this machine that no one listens on.
+/// Scenario: `runs read` asks a port of this machine that no one listens on, the listener that found it free let go before the program asks.
 ///
 /// Expected behavior:
 /// - its line is `server_unreachable`, whose `why` is `connection_failed` and whose `server` the address as it was parsed, and it exits 7.
