@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The server's routes: those that ask no credential (API §2), which the host answers itself, and every other, which access's judge judges in API §3's order before its call answers it.
 //!
-//! The open routes take `GET` alone: `/livez`, whether the server lives; `/readyz`, whether to send it calls; `/v1/describe`, what the program says of itself; `/v1/reasons` and `/v1/reasons/{reason}`, why a request can be refused; and the files of the web page, its index at `/`. Every other request is the judge's, `HEAD` among them, which names no call: it is judged over the table of the calls that the program serves, and refused with a problem (API §4) where it fails a step.
+//! The open routes take `GET` alone: `/livez`, whether the server lives; `/readyz`, whether to send it calls; `/v1/describe`, what the program says of itself; `/v1/reasons` and `/v1/reasons/{reason}`, why a request can be refused; and the files of the web page, its index at `/`. Every other request is the judge's, `HEAD` among them, which names no call: it is judged over the table of the calls that the program serves, and refused with a problem (API §4) where it fails a step. A call in a space that it admits is answered by its route, as `space` says.
+//!
+//! `/readyz` fails while the server drains, and where it does not reach its store (API §2): it asks releases' tables for the spaces in which something was deployed, and the store is reached where it answers, with what it holds or with what it cannot read back, and not where it did not serve the read. Only an adapter can make its store stop, so each adapter holds its own `Unavailable` in its own tests; the route's part is what it does with the port's answer. Held by `readyz_is_answered_by_the_phase_and_then_by_one_read_of_the_spaces`, over a stand-in of the port for each of its three answers, and, over HTTP, by `readyz_is_unavailable_from_the_signal_to_stop_until_the_server_ends`, which holds the phase.
 
 use std::net::SocketAddr;
-use std::sync::Arc;
 
+use deployed_spaces::{DeployedSpaces, NotRead};
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
 use hyper::header::{CONTENT_TYPE, HeaderName, HeaderValue};
@@ -13,12 +15,16 @@ use hyper::{Method, Request, Response};
 use listen::{Answers, Cut, Phase, Phases, read_off};
 use output::{Reason, ReasonItem, Reasons, Refusal};
 use principals::{Gate, Mode, OwnAddresses};
-use releases_sqlite::Tables;
+use release_calls::DEPLOY;
 use requests::{Admitted, Calls, Judge, Judged, WHOAMI, answer_whoami, json, problem};
+use run_calls::{READ, START};
+use serde_json::Map;
 use settings::Settings;
 use ui_files::File;
+use worker_calls::{BEAT, SETTLE, TAKE};
 
 use crate::serve::BOUNDS;
+use crate::space::{InSpace, Served};
 
 /// What a request of `GET` names among the routes that ask no credential.
 #[derive(Clone, Copy)]
@@ -57,9 +63,16 @@ impl Open {
     }
 }
 
-/// A call in a space that the program serves, by what answers it: none yet.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum InSpace {}
+/// Returns the answer of `/readyz` in `phase`, over `deployed`, what says in which spaces something was deployed: `unavailable` while the server drains, and otherwise as the one read of the spaces goes. The store is reached where it answers, with what it holds or with what it cannot read back, and not where it did not serve the read.
+async fn ready(phase: Phase, deployed: &impl DeployedSpaces) -> Response<Full<Bytes>> {
+    match phase {
+        Phase::Draining => problem(Refusal::Unavailable),
+        Phase::Serving => match deployed.spaces().await {
+            Ok(_) | Err(NotRead::Unreadable) => json(&Map::new()),
+            Err(NotRead::Unavailable) => problem(Refusal::Unavailable),
+        },
+    }
+}
 
 /// A call outside every space that the program serves, by what answers it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,7 +83,17 @@ enum Outside {
 
 /// Returns the calls that the program serves.
 fn calls() -> Calls<InSpace, Outside> {
-    Calls::new([], [(WHOAMI, Outside::Whoami)])
+    Calls::new(
+        [
+            (START, InSpace::Start),
+            (READ, InSpace::Read),
+            (TAKE, InSpace::Take),
+            (BEAT, InSpace::Beat),
+            (SETTLE, InSpace::Settle),
+            (DEPLOY, InSpace::Deploy),
+        ],
+        [(WHOAMI, Outside::Whoami)],
+    )
 }
 
 /// What answers each call of the server.
@@ -81,34 +104,26 @@ pub(crate) struct Routes {
     phases: Phases,
     /// What judges every request but those of the open routes.
     judge: Judge<InSpace, Outside>,
-    /// What says in which spaces something was deployed: releases' tables in the store, which the runner reads too.
-    deployed: Arc<Tables>,
+    /// What the calls in a space are answered over.
+    served: Served,
 }
 
 impl Routes {
-    /// Returns the routes of a server in `phases` whose gate is `gate`, which answers `described` where it is asked what the program says of itself, and reads from `deployed` the spaces in which something was deployed.
-    pub(crate) fn new(
-        described: String,
-        phases: Phases,
-        gate: Gate,
-        deployed: Arc<Tables>,
-    ) -> Self {
+    /// Returns the routes of a server in `phases` whose gate is `gate`, which answers `described` where it is asked what the program says of itself, and the calls in a space over `served`.
+    pub(crate) fn new(described: String, phases: Phases, gate: Gate, served: Served) -> Self {
         Self {
             described: described.into(),
             phases,
             judge: Judge::new(calls(), gate, BOUNDS),
-            deployed,
+            served,
         }
     }
 
     /// Returns the answer of the open route `open`.
-    fn open(&self, open: Open) -> Response<Full<Bytes>> {
+    async fn open(&self, open: Open) -> Response<Full<Bytes>> {
         match open {
-            Open::Live => json(&serde_json::Map::new()),
-            Open::Ready => match self.phases.now() {
-                Phase::Serving => json(&serde_json::Map::new()),
-                Phase::Draining => problem(Refusal::Unavailable),
-            },
+            Open::Live => json(&Map::new()),
+            Open::Ready => ready(self.phases.now(), &*self.served.releases).await,
             Open::Describe => {
                 let answer = Response::new(Full::new(self.described.clone()));
                 with(answer, CONTENT_TYPE, "application/json")
@@ -130,7 +145,7 @@ impl Answers for Routes {
         let (head, body) = request.into_parts();
         if let Some(open) = Open::of(&head.method, head.uri.path()) {
             read_off(&head, body, &BOUNDS).await?;
-            return Ok(self.open(open));
+            return Ok(self.open(open).await);
         }
         Ok(match self.judge.judge(&head, body).await? {
             Judged::Refused(refusal) => problem(refusal),
@@ -138,13 +153,17 @@ impl Answers for Routes {
                 answered: Outside::Whoami,
                 principal,
                 body,
-            }) => answer_whoami(&principal, &body, &*self.deployed).await,
+            }) => answer_whoami(&principal, &body, &*self.served.releases).await,
             Judged::Admitted(Admitted::InSpace {
                 answered,
-                principal: _,
-                space: _,
-                body: _,
-            }) => match answered {},
+                principal,
+                space,
+                body,
+            }) => {
+                (self.served)
+                    .answer(answered, &principal, &space, &body)
+                    .await
+            }
         })
     }
 }
@@ -179,26 +198,131 @@ fn with(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    use std::collections::BTreeSet;
     use std::ffi::OsString;
     use std::net::SocketAddr;
+    use std::sync::atomic::Ordering;
 
-    use access::Permission;
-    use output::Context;
+    use access::{Permission, Space};
+    use deployed_spaces::NotRead;
+    use http_body_util::BodyExt as _;
+    use listen::Phase;
+    use output::{Context, Problem, Refusal};
     use principals::{Authorization, NoPrincipal, Principal};
     use requests::{InSpace, Method, Outside};
+    use serde_json::{Value, json};
     use settings::{Given, Settings, read};
 
-    use super::{calls, gate};
+    use super::{calls, gate, ready};
+    use crate::answering::Answering;
+    use crate::names::PAGES;
+    use crate::serve::BOUNDS;
     use crate::tables::{quoted, table};
+    use crate::walked::IN_SPACE;
 
-    /// The page that states the calls, as the repository holds it.
-    const API: &str = include_str!("../../../../docs/spec/api.md");
+    /// Returns the status and the body, read as JSON, of `/readyz` answered in `phase` over `deployed`, and how often `deployed` was asked.
+    fn readied(phase: Phase, deployed: &Answering) -> (u16, Value, usize) {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let answer = ready(phase, deployed).await;
+            let status = answer.status().as_u16();
+            let bytes = answer.into_body().collect().await.unwrap().to_bytes();
+            let body = serde_json::from_slice(&bytes).unwrap();
+            (status, body, deployed.asked.load(Ordering::Relaxed))
+        })
+    }
+
+    /// `/readyz` is answered by the phase first, and then by one read of the spaces in which something was deployed: while the server drains it is `unavailable` and nothing is read; while it serves, the store is reached where the one read is answered, with the spaces or with what cannot be read back, and not where it was not served (API §2).
+    ///
+    /// Scenario: `/readyz` is answered in the phase `Serving` over the port's own stand-in, `Answering`, given the spaces, then `Unreadable`, then `Unavailable`; and in the phase `Draining` over one given the spaces.
+    ///
+    /// Expected behavior:
+    /// - in `Serving`, the first two are 200 with an empty object, and the third is 503, the problem `unavailable` whole, as the reasons give it; each asked the port once;
+    /// - in `Draining`, it is 503 `unavailable`, and the port was asked no time.
+    #[test]
+    fn readyz_is_answered_by_the_phase_and_then_by_one_read_of_the_spaces() {
+        let shop: Space = "shop".parse().unwrap();
+        let unavailable = serde_json::to_value(Problem::from(Refusal::Unavailable)).unwrap();
+        let rows = [
+            (
+                Phase::Serving,
+                Ok(BTreeSet::from([shop.clone()])),
+                (200, json!({}), 1),
+            ),
+            (
+                Phase::Serving,
+                Err(NotRead::Unreadable),
+                (200, json!({}), 1),
+            ),
+            (
+                Phase::Serving,
+                Err(NotRead::Unavailable),
+                (503, unavailable.clone(), 1),
+            ),
+            (
+                Phase::Draining,
+                Ok(BTreeSet::from([shop])),
+                (503, unavailable, 0),
+            ),
+        ];
+        for (phase, read, expected) in rows {
+            let answered = readied(phase, &Answering::new(read.clone()));
+
+            assert_eq!(answered, expected, "{phase:?} {read:?}");
+        }
+    }
+
+    /// Every call that the program serves takes no more than the listener reads off a refused request, so that a refused call of any route is read whole and answered, not reset (API §1, §3).
+    ///
+    /// Scenario: the bound of each call of the program's table, in a space and outside every space, is compared with the listener's bound of a body.
+    ///
+    /// Expected behavior:
+    /// - no call's bound is past `BOUNDS.body`.
+    #[test]
+    fn no_call_takes_more_than_is_read_off_a_refused_request() {
+        let calls = calls();
+        let bounds = (calls.in_space().map(|call| (call.route.call, call.body)))
+            .chain(calls.outside().map(|call| (call.route.path, call.body)));
+
+        let past: Vec<_> = bounds.filter(|(_, body)| *body > BOUNDS.body).collect();
+
+        assert_eq!(past, Vec::new());
+    }
+
+    /// The calls in a space that the program's tests walk are exactly those of the program's table, so that a call added to the table is walked by every test that says "each call".
+    ///
+    /// Scenario: the routes of the program's calls in a space, each as its context and its call, are compared with the tests' list, `walked::IN_SPACE`.
+    ///
+    /// Expected behavior:
+    /// - the two are the same routes, in the same order.
+    #[test]
+    fn the_tests_walk_each_call_in_a_space_of_the_program() {
+        let routes: Vec<String> = (calls().in_space())
+            .map(|call| format!("{}/{}", call.route.context.name(), call.route.call))
+            .collect();
+
+        assert_eq!(
+            routes,
+            IN_SPACE
+                .iter()
+                .map(|&route| route.to_owned())
+                .collect::<Vec<_>>()
+        );
+    }
+
+    /// Returns the page that states the calls, as the program holds it among the pages.
+    fn api() -> &'static str {
+        let page = PAGES.iter().find(|(file, _)| *file == "api.md");
+        page.map_or("", |(_, text)| *text)
+    }
 
     /// Returns the rows of the table of calls of `context`'s section of API §7, each as its first cell's quoted text and its permission, `none` where it needs none; none where it has no such section.
     fn calls_of(context: Context) -> Vec<(String, String)> {
         let heading = format!(" {}", context.name());
-        let Some((_, from)) = API.split_once("\n## 7. The calls") else {
+        let Some((_, from)) = api().split_once("\n## 7. The calls") else {
             return Vec::new();
         };
         let Some(section) = from.split("\n### ").find(|section| {
@@ -248,11 +372,11 @@ mod tests {
 
     /// Each call that the program serves is a row of the API page's tables of calls, with the page's permission.
     ///
-    /// Scenario: each call that the program serves is looked for in the tables of API §7: a call in a space in its context's section, by its name or its route, and one outside every space by its route; then calls planted beside them are: `whoami` by `GET`, `whoami` needing `read`, and runs' `start` needing `read`, none of which the page states, and runs' `start` needing `start`, which it does.
+    /// Scenario: each call that the program serves is looked for in the tables of API §7: a call in a space in its context's section, by its name or its route, and one outside every space by its route; then calls planted beside them are: `whoami` by `GET`, `whoami` needing `read`, runs' `start` needing `read` and the worker's `take` needing `read`, none of which the page states, and runs' `start` needing `start` and `take` needing `work`, which it does.
     ///
     /// Expected behavior:
     /// - each of the program's calls is found, with the page's permission;
-    /// - the three planted calls that the page does not state are not found, and runs' `start` needing `start` is.
+    /// - the four planted calls that the page does not state are not found, and runs' `start` needing `start` and `take` needing `work` are.
     #[test]
     fn each_call_of_the_program_is_a_row_of_the_page() {
         let calls = calls();
@@ -262,6 +386,7 @@ mod tests {
         for call in calls.outside() {
             assert!(outside_on_page(&call.route), "{call:?}");
         }
+        assert!(calls.in_space().count() > 0);
         assert!(calls.outside().count() > 0);
 
         let whoami = Outside {
@@ -293,10 +418,21 @@ mod tests {
             ..start
         };
         assert!(!in_space_on_page(&read));
+        let take = InSpace {
+            call: "take",
+            permission: Permission::Work,
+            ..start
+        };
+        assert!(in_space_on_page(&take));
+        let reading = InSpace {
+            permission: Permission::Read,
+            ..take
+        };
+        assert!(!in_space_on_page(&reading));
     }
 
     /// Returns the settings of a start that is given the variables `variables` alone, beside a store in memory, whose settings ask for no folder.
-    fn settings(variables: &[(&str, &str)]) -> Settings {
+    pub(crate) fn settings(variables: &[(&str, &str)]) -> Settings {
         let memory = [("KINEGRAPH_STORE_KIND", "memory")];
         let variables = |name: &str| {
             (memory.iter().chain(variables))
