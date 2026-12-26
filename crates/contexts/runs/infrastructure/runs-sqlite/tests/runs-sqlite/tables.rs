@@ -40,7 +40,7 @@ fn made() -> Connection {
 /// - each name starts `runs_`, or, of an index that SQLite makes for a key, `sqlite_autoindex_runs_`;
 /// - each belongs to a table whose name starts `runs_`, and there are the nine tables.
 #[test]
-fn every_name_that_runs_move_makes_is_runs_own() {
+fn every_name_that_runs_moves_make_is_runs_own() {
     let connection = made();
     let mut statement = connection
         .prepare("SELECT name, tbl_name, type FROM sqlite_schema ORDER BY name")
