@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What runs asks of a runner (foundations §5): to carry out a run whose start was written, and the suite that each runner's tests run, by which two runners give the same run (foundations §3, L13); and [`Clock`], through which runs reads the server's clock and waits on it, with its suite and a clock that the test moves.
 //!
-//! A start is written before it is carried out: with its `started`, in one transaction of the server's store, under either runner (local §2, Temporal runner §2). [`Runner::carry_out`] is what follows the write. The local runner and the Temporal runner each implement it, from `processes`, and the host hands runs' application the one that its settings name.
+//! A start is written before it is carried out: with its `started`, in one transaction of the server's store, under either runner (local §2, Temporal runner §2). [`Runner::carry_out`] is what follows the write. The local runner implements it, from `processes`, and the host hands it to runs' application. `processes/runner-temporal` holds the Temporal runner's own values, and implements none of it.
 //!
 //! A start that is not carried out at once is carried out still. Under the local runner its `started` was recorded with the start, and what is recorded is taken (local §2); under the Temporal runner, the runner's look at its runs carries it out (Temporal runner §2, §8). So the start's caller is answered `started` once the start is written, whatever [`Runner::carry_out`] returns.
 //!
@@ -21,7 +21,7 @@ pub use suite::{
     TokenSeen, Unfinished, case, cases, graph_of, observed, suite,
 };
 
-/// A runner: what carries out the machine's commands and keeps its occurrences (foundations §5), here the local runner or the Temporal runner.
+/// A runner: what carries out the machine's commands and keeps its occurrences (foundations §5): the local runner.
 pub trait Runner {
     /// Carries out the run `run` of `space`, whose start was written whole, with its `started`: under the local runner, its `started` is taken; under the Temporal runner, the run's program is started, and Temporal refuses a second with its id (Temporal runner §2). A run that is carried out twice counts once.
     ///
