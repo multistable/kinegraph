@@ -14,10 +14,10 @@ use crate::given::{folder, read_named, refused, settings, written};
 
 /// A key that names nothing that this server reads is refused, with its tables' keys before it, and so is each key of a table that holds no setting, whole; a setting written as one quoted key with a dot is refused as such; each is named as TOML writes it. A setting that this server does not read yet is refused as one that it does not read.
 ///
-/// Scenario: a file writes `moed`, a quoted key `"access.credentials"`, quoted keys `"a b"`, `"a\"b"`, `"a\\b"` and `"a\u0007b"`, tables `stor` and `runner`, each with `kind`, and a table `access` with `identity_provider` and `identity_providers`, beside a `mode` that is taken.
+/// Scenario: a file writes `moed`, a quoted key `"access.credentials"`, quoted keys `"a b"`, `"a\"b"`, `"a\\b"` and `"a\u0007b"`, tables `stor`, with `kind`, and `record`, with `keep_days`, and a table `access` with `identity_provider` and `identity_providers`, beside a `mode` that is taken.
 ///
 /// Expected behavior:
-/// - ten refusals of the file, in its order: `moed`, to be removed; `"access.credentials"`, to be written with no quotes; `"a b"`, `"a\"b"`, `"a\\b"` and `"a\u0007b"`, quoted and escaped as TOML writes them, `stor`, `runner`, `access.identity_provider` and `access.identity_providers`, to be removed.
+/// - ten refusals of the file, in its order: `moed`, to be removed; `"access.credentials"`, to be written with no quotes; `"a b"`, `"a\"b"`, `"a\\b"` and `"a\u0007b"`, quoted and escaped as TOML writes them, `stor`, `record`, `access.identity_provider` and `access.identity_providers`, to be removed.
 #[test]
 fn a_key_that_no_setting_names_is_refused() {
     let file = r#"
@@ -32,8 +32,8 @@ moed = "production"
 [stor]
 kind = "memory"
 
-[runner]
-kind = "local"
+[record]
+keep_days = 30
 
 [access]
 identity_provider = []
@@ -61,7 +61,7 @@ identity_providers = []
             removed(r#""a\\b""#),
             removed(r#""a\u0007b""#),
             removed("stor"),
-            removed("runner"),
+            removed("record"),
             removed("access.identity_provider"),
             removed("access.identity_providers"),
         ]

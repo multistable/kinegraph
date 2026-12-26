@@ -11,6 +11,7 @@ use principals::Listed;
 use crate::file::{Unread, Written, written};
 use crate::layer::Read;
 use crate::rules::{Ruled, check};
+use crate::runner::{Runner, runner};
 use crate::store::{Kind, Stated, Store, store};
 use crate::table::{ADDRESS, CREDENTIALS, LISTEN, MODE, STORE_DATA, STORE_KIND, Setting};
 use crate::takes::Takes;
@@ -78,6 +79,8 @@ pub struct Settings {
     address: Option<Read<Address>>,
     /// Where the store is kept, as `store.kind` and `store.data` say.
     store: Store,
+    /// The runner that serves the runs, as the settings of `runner` say, with the layer of `runner.kind`.
+    runner: Read<Runner>,
     /// `access.credentials`.
     credentials: Read<Listed>,
 }
@@ -105,6 +108,18 @@ impl Settings {
     #[must_use]
     pub const fn store(&self) -> &Store {
         &self.store
+    }
+
+    /// Returns the runner that serves the server's runs.
+    #[must_use]
+    pub const fn runner(&self) -> &Runner {
+        &self.runner.value
+    }
+
+    /// Returns the layer that `runner.kind` came from: `default` where the runner is local by default.
+    #[must_use]
+    pub const fn runner_layer(&self) -> Layer {
+        self.runner.layer
     }
 
     /// Returns the listed credentials, in the order that the file lists them.
@@ -181,6 +196,7 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
     let address = reading.given(&ADDRESS);
     let kind = reading.given_or(&STORE_KIND, (!production).then_some(Kind::Sqlite));
     let data = reading.given_or(&STORE_DATA, (!production).then(|| PathBuf::from(DATA)));
+    let told = reading.runner(mode.as_ref().ok().map(|mode| mode.value));
     let credentials = reading.credentials();
     let Reading { mut refusals, .. } = reading;
     let ruled = Ruled {
@@ -195,8 +211,9 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
         data: data.as_ref().ok(),
     };
     let store = store(&stated, given.folder, &mut refusals);
-    match (mode, listen, address, store, credentials) {
-        (Ok(mode), Ok(listen), Ok(address), Some(store), Ok(credentials))
+    let runner = runner(&told, given.folder, &mut refusals);
+    match (mode, listen, address, store, runner, credentials) {
+        (Ok(mode), Ok(listen), Ok(address), Some(store), Some(runner), Ok(credentials))
             if refusals.is_empty() =>
         {
             Ok(Settings {
@@ -204,6 +221,7 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
                 listen,
                 address,
                 store,
+                runner,
                 credentials,
             })
         }
@@ -212,16 +230,16 @@ pub fn read(given: &Given<'_>) -> Result<Settings, NotRead> {
 }
 
 /// That a layer's value of a setting was refused, and the refusal put among the start's.
-struct Refused;
+pub(crate) struct Refused;
 
 /// A start's reading of its settings: what it was given, what the file writes that is not read yet, and what it has refused.
-struct Reading<'r, 'g> {
+pub(crate) struct Reading<'r, 'g> {
     /// What the start was given.
     given: &'r Given<'g>,
     /// What the file writes.
-    written: Written,
+    pub(crate) written: Written,
     /// What the start has refused so far.
-    refusals: Vec<SettingRefusal>,
+    pub(crate) refusals: Vec<SettingRefusal>,
 }
 
 impl Reading<'_, '_> {
@@ -230,7 +248,10 @@ impl Reading<'_, '_> {
     /// # Errors
     ///
     /// [`Refused`] where any of them gives one that it does not take, each such refusal put among the start's.
-    fn given<T: Takes>(&mut self, setting: &Setting) -> Result<Option<Read<T>>, Refused> {
+    pub(crate) fn given<T: Takes>(
+        &mut self,
+        setting: &Setting,
+    ) -> Result<Option<Read<T>>, Refused> {
         let file = (self.written.take(setting.name)).map(|value| (Layer::File, T::written(&value)));
         let option = (setting.option).and_then(|option| {
             let given = self.given.options.iter();
