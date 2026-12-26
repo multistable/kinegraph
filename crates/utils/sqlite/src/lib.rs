@@ -23,7 +23,7 @@ mod unreadable;
 
 pub use rusqlite::{Connection, Error, ErrorCode, OptionalExtension, Transaction, params};
 
-pub use crate::fault::Fault;
+pub use crate::fault::{Fault, fault};
 pub use crate::moving::{Moved, forward, version, version_of};
 pub use crate::opening::{make, memory, open, version_in};
 pub use crate::shared::SharedMemory;

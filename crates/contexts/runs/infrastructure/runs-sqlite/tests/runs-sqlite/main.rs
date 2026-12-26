@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The adapter's tests, over databases in memory and in files under cargo's own temporary folder: the three ports' suites, a start made in one transaction, a run's end, each write of the local runner's own port whole and two at once, what it answers where the database does not, what it reads back that the suites do not hold, and its tables.
+//! The adapter's tests, over databases in memory and in files under cargo's own temporary folder: the three ports' suites, the store's runner, a start made in one transaction, a run's end, each write of the local runner's own port whole and two at once, what it answers where the database does not, what it reads back that the suites do not hold, and its tables.
 
 extern crate sqlite as kinegraph_sqlite;
 
@@ -19,6 +19,8 @@ mod order;
 #[cfg(test)]
 #[path = "../../../../../../utils/sqlite/tests/sqlite/racing.rs"]
 mod racing;
+#[cfg(test)]
+mod runner;
 #[cfg(test)]
 #[path = "../../../../../../utils/sqlite/tests/sqlite/files.rs"]
 mod shared;

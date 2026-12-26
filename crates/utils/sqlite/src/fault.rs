@@ -59,7 +59,10 @@ pub enum Fault {
 /// Returns the fault that `error` is, where SQLite failed on a file that is there, or on a database in memory, outside a move, or in a move for a cause that [`unmoved`] does not take.
 ///
 /// SQLite's failure to remove a file is [`Fault::Refused`], though it says it as a failed reading or writing: the file that it removes is a journal beside the database, as one that a stopped writer left, which the system lets no one remove where the database's folder may not be written.
-pub(crate) fn fault(error: &Error) -> Fault {
+///
+/// A caller outside this crate is given it for an error of a transaction of its own that it answers as an opening's fault is answered, with SQLite's words where no other case names the error: [`Fault::Busy`] where the lock was not had within the busy time, [`Fault::NotADatabase`] where a page is damaged, [`Fault::Refused`] where the system refuses a reading or a writing, and [`Fault::Failed`] for any other, among them a table that is not there and a value of another type than the caller reads.
+#[must_use]
+pub fn fault(error: &Error) -> Fault {
     let code = error.sqlite_error_code();
     let removing = error.sqlite_error().map(|error| error.extended_code.get())
         == Some(ffi::SQLITE_IOERR_DELETE);

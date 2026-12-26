@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The store that a server serves as it starts, by the table of versions §3, row by row, in each mode, over a build of two moves or fewer; and a further connection to it, which reaches the same database, in a file or in memory.
+//! The store that a server serves as it starts, by the table of versions §3, row by row, in each mode, over a build of two moves or fewer; a further connection to it, which reaches the same database, in a file or in memory; and the refusal of what a host meets on it, with its own path.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,7 +8,7 @@ use std::time::Duration;
 use kinegraph_store::{Opened, StoreRefusal, migrate, served};
 use output::StoreRefused;
 use settings::{Mode, Store};
-use sqlite::{Connection, forward, make, open, version};
+use sqlite::{Connection, Fault, forward, make, open, version};
 
 use crate::journals::{hot, journaled, listing, tables};
 use crate::shared::{PATIENT, folder};
@@ -253,6 +253,33 @@ fn a_further_connection_to_a_file_s_store_reads_what_the_first_wrote() {
             "{mode:?}"
         );
     }
+}
+
+/// What a host meets on a store that it took is refused with the store's own path: the file of a `sqlite` store, and SQLite's name of a database in memory for a `memory` store, of the build whose moves served it.
+///
+/// Scenario: a `sqlite` store and a `memory` store are each served in development by the two moves, and each is asked the refusal of a damaged page, and of a lock held past the busy time.
+///
+/// Expected behavior:
+/// - the `sqlite` store's damaged page is `not_a_store` with its file's path, and the `memory` store's with `:memory:`;
+/// - each lock is `in_use`.
+#[test]
+fn what_a_host_meets_on_a_store_that_it_took_is_refused_with_its_own_path() {
+    let (path, store) = store("refused-own");
+    let file = served(&store, &MOVES, Mode::Development, PATIENT).unwrap();
+    let memory = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
+
+    let refused = [&file, &memory]
+        .map(|opened| [Fault::NotADatabase, Fault::Busy].map(|fault| opened.refusal(fault)));
+
+    let not_a_store = |path: String| StoreRefusal::Refused(StoreRefused::NotAStore { path });
+    let in_use = StoreRefusal::Refused(StoreRefused::InUse);
+    assert_eq!(
+        refused,
+        [
+            [not_a_store(path.display().to_string()), in_use.clone()],
+            [not_a_store(":memory:".to_owned()), in_use],
+        ]
+    );
 }
 
 /// A store whose connection does not keep a setting that it is given is not admitted, with that setting.

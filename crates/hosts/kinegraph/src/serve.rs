@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The server: it takes its store, listens, says where, goes on from its store with the runs that it holds, and serves until a signal stops it, saying that it is there after each 15 seconds in which nothing else was written (command line §1).
 //!
-//! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken: in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; a store that it refuses is left as it was.
+//! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken: in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; then it writes its runner, the local runner, into a store that names none, and refuses a store that the other runner has served (local §1); a store that it refuses is left as it was.
 //!
 //! It starts in two steps, so that `ready`, which says where it listens, is written only once it does, and once it has taken the signals that stop it: a stop that is sent on `ready` is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once, unless it drains already. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
 //!
@@ -19,9 +19,11 @@ use std::task::Poll;
 use std::time::Duration;
 
 use listen::{Bounds, Holds, Phases, Stop};
-use output::{ListenRefused, ListenWhy, ProgramRefusal, Readied, ServeReady};
+use output::{ListenRefused, ListenWhy, ProgramRefusal, Readied, ServeReady, StoreRefused};
 use runner_local::{LocalRunner, Task};
+use runs::ServerRunner;
 use runs_clock::SystemClock;
+use runs_sqlite::Whose;
 use settings::Settings;
 use starting::{CHECKED_GRAPHS, CheckedGraphs, Waiters};
 use tokio::net::TcpListener;
@@ -139,18 +141,27 @@ fn unlistened(address: SocketAddr, error: io::Error) -> Unserved {
     }))
 }
 
-/// Returns releases' tables and runs' in the store that `settings` name, which a server in their mode serves as it starts (versions §3): reached, and made and moved where it is older or not there and the server is in development; runs' through a further connection to it.
+/// Returns releases' tables and runs' in the store that `settings` name, which a server in their mode serves as it starts (versions §3): reached, and made and moved where it is older or not there and the server is in development; runs' through a further connection to it, over which the server writes its runner, the local runner, where the store names none, and finds whether the other runner has served the store (local §1).
+///
+/// The runner is read once the store is at the version that the server serves, since a move makes its table: so a store newer than the next, which the server cannot read, is refused as `version`, whatever runner it names.
 ///
 /// # Errors
 ///
-/// The program's refusal of the store's reason, made from what [`store::served`] or [`store::Opened::further`] gives.
+/// The program's refusal of the store's reason, made from what [`store::served`] or [`store::Opened::further`] gives, or [`store::Opened::refusal`] of what SQLite met as the runner was written; and `store_refused` with `other_runner` where the store is the other runner's.
 pub(crate) fn store(settings: &Settings) -> Result<Kept, ProgramRefusal> {
     let opened = store::served(settings.store(), MOVES, settings.mode(), store::BUSY)
         .map_err(ProgramRefusal::from)?;
-    let runs = opened.further().map_err(ProgramRefusal::from)?;
+    let runs = runs_sqlite::Tables::new(opened.further().map_err(ProgramRefusal::from)?);
+    match runs.runner_written(ServerRunner::Local) {
+        Ok(Whose::This) => {}
+        Ok(Whose::Other) => {
+            return Err(ProgramRefusal::StoreRefused(StoreRefused::OtherRunner));
+        }
+        Err(fault) => return Err(ProgramRefusal::from(opened.refusal(fault))),
+    }
     Ok(Kept {
         releases: releases_sqlite::Tables::new(opened.connection),
-        runs: runs_sqlite::Tables::new(runs),
+        runs,
     })
 }
 

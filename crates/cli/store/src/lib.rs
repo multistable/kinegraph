@@ -77,6 +77,21 @@ impl Opened {
             }
         }
     }
+
+    /// Returns the refusal of the store that was opened, of the build whose moves opened it, for `fault`, which a host met on it through a connection that it opened, as in a transaction of its own: the refusal that [`refusal`] gives with the store's own path, the file of a `sqlite` store, or, for a `memory` store, the name that SQLite gives a database in memory.
+    #[must_use]
+    pub fn refusal(&self, fault: Fault) -> StoreRefusal {
+        let Reach {
+            kept,
+            busy: _,
+            server_version,
+        } = &self.reach;
+        let path = match kept {
+            Kept::File(path) => path.as_path(),
+            Kept::Memory(_) => Path::new(IN_MEMORY),
+        };
+        refusal(fault, path, *server_version)
+    }
 }
 
 /// What reaches a store that was opened again: where it is kept, how long a connection to it waits for a lock that another holds, and the version of the build, which a refusal names.
