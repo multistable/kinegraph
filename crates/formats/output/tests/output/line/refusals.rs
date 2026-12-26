@@ -380,10 +380,10 @@ fn a_reply_unread_holds_its_status_where_one_was_read() {
 
 /// A finding that the line of `document_refused` holds keeps its form: its place in a file whole or not at all, its line and its column each from 1 to 4,294,967,295, and its rule written as a rule's name.
 ///
-/// Scenario: the line of a document refused for one finding is given, in that finding, a place in a file at line and column 4,294,967,295; then it is planted with one fault at a time in that finding, and validated against `contracts/schemas/line.v1.json`: `file` alone; `file` and `line` with no `column`; the place at line 4,294,967,296, and at column 0; no `rule`; and `rule` as `"Not-A-Name"`.
+/// Scenario: the line of a document refused for one finding is given, in that finding, a place in a file at line and column 1, and at line and column 4,294,967,295; then it is planted with one fault at a time in that finding, each one member away from a value that passes, and validated against `contracts/schemas/line.v1.json`: `file` alone; the place at the most with no `column`, and at line 4,294,967,296; the place at the least at column 0; no `rule`; and `rule` as `"Not-A-Name"`.
 ///
 /// Expected behavior:
-/// - the line as it is written has no complaint, and none with its place at the most;
+/// - the line as it is written has no complaint, and none with its place at the least or at the most;
 /// - each planted line has a complaint.
 #[test]
 fn a_finding_that_a_line_holds_keeps_its_form() {
@@ -398,10 +398,12 @@ fn a_finding_that_a_line_holds_keeps_its_form() {
         count: 1,
         findings: vec![finding],
     }));
-    let (most, planted) = planted_findings(&line, "/error/details/findings/0");
+    let (placed, planted) = planted_findings(&line, "/error/details/findings/0");
 
     assert_eq!(complaints_at(schema, &line), Ok(Vec::new()));
-    assert_eq!(complaints_at(schema, &most), Ok(Vec::new()));
+    for line in placed {
+        assert_eq!(complaints_at(schema, &line), Ok(Vec::new()), "{line}");
+    }
     for line in planted {
         assert_ne!(complaints_at(schema, &line), Ok(Vec::new()), "{line}");
     }

@@ -158,23 +158,24 @@ pub(crate) fn is_later_word(schema: &Value) -> bool {
     })
 }
 
-/// Returns `value` with the finding at `at` placed at line and column 4,294,967,295 in a file, which the schemas take; and the six values of `value` planted with one fault each in that finding: `file` alone; `file` and `line` with no `column`; the place at line 4,294,967,296, and at column 0; no `rule`; and `rule` as `"Not-A-Name"`.
-pub(crate) fn planted_findings(value: &Value, at: &str) -> (Value, [Value; 6]) {
-    let placed = with(value, at, "file", Some(json!("refund.json")));
-    let line = |line: u64, column: u64| {
-        let lined = with(&placed, at, "line", Some(json!(line)));
+/// Returns `value` with the finding at `at` placed in a file at line and column 1, and at line and column 4,294,967,295, which the schemas take; and the six values planted with one fault each in that finding, each one member away from a value that passes: `file` alone, from `value`; the place at the most with no `column`, and at line 4,294,967,296; the place at the least at column 0; and, from `value`, no `rule`, and `rule` as `"Not-A-Name"`.
+pub(crate) fn planted_findings(value: &Value, at: &str) -> ([Value; 2], [Value; 6]) {
+    let placed = |line: u64, column: u64| {
+        let filed = with(value, at, "file", Some(json!("refund.json")));
+        let lined = with(&filed, at, "line", Some(json!(line)));
         with(&lined, at, "column", Some(json!(column)))
     };
     let most = u64::from(u32::MAX);
+    let [least, most_placed] = [placed(1, 1), placed(most, most)];
     let planted = [
-        placed.clone(),
-        with(&placed, at, "line", Some(json!(3))),
-        line(most + 1, 1),
-        line(1, 0),
+        with(value, at, "file", Some(json!("refund.json"))),
+        with(&most_placed, at, "column", None),
+        with(&most_placed, at, "line", Some(json!(most + 1))),
+        with(&least, at, "column", Some(json!(0))),
         with(value, at, "rule", None),
         with(value, at, "rule", Some(json!("Not-A-Name"))),
     ];
-    (line(most, most), planted)
+    ([least, most_placed], planted)
 }
 
 /// Returns the name of the definition that `value` refers to, where it is a reference to one of its file's definitions: `#/$defs/` and the name.
