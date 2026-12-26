@@ -102,7 +102,7 @@ impl Object {
     }
 }
 
-/// Writes `result`, a leaf's whole result, as one JSON value to the file that `named` names, and returns what the line's `result` holds in its place: the file as the system resolves it, whole, how many bytes it holds, and their digest (command line §10 item 5). A write that stops leaves the file cut short, and the line says so where the system does.
+/// Writes `result`, a leaf's whole result, as one JSON value to the file that `named` names, and returns what the line's `result` holds in its place: the file as the system resolves it, whole, how many bytes it holds, and their SHA-256 (command line §10 item 5). A write that stops leaves the file cut short, and the line says so where the system does.
 ///
 /// # Errors
 ///

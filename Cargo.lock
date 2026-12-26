@@ -1847,6 +1847,7 @@ dependencies = [
  "kinegraph-graphs",
  "kinegraph-kept-live-runs",
  "kinegraph-kept-runs",
+ "kinegraph-kept-starts",
  "kinegraph-nesting",
  "kinegraph-runs",
  "kinegraph-sqlite",

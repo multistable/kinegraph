@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-runs-sqlite"
-description = "runs' tables in a SQLite database: the move that makes them, and the adapter of the port that keeps the runs of each space, a start with its key and a run's record as the texts of its parts, and of the local runner's own port, which keeps what a live run goes on from."
+description = "runs' tables in a SQLite database: the move that makes them, and the adapter of the port that keeps the runs of each space, a start with its key and a run's record as the texts of its parts, of the local runner's own port, which keeps what a live run goes on from, and of the port by which the Temporal runner reads back the starts that were written and the starts that wait for a program."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,10 +12,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# `kept-runs` and `kept-live-runs` are the ports that it adapts; `access` gives a space's
-# name, `graphs` a workflow's name and a digest, and `runs` a run's id, a start's key, its
-# `started`, an instant, and a record's parts and its write, and, for the live runs, an
-# occurrence, an attempt and its key, a settlement, a timer's key and a take's `MaxJobs`.
+# `kept-runs`, `kept-live-runs` and `kept-starts` are the ports that it adapts; `access` gives
+# a space's name, `graphs` a workflow's name and a digest, and `runs` a run's id, a start's
+# key, its `started`, an instant, and a record's parts and its write, and, for the live runs,
+# an occurrence, an attempt and its key, a settlement, a timer's key and a take's `MaxJobs`.
 # `serde_json` writes the `started`, an occurrence and an attempt in the format's own form, and
 # `nesting` reads each back within its bound. `sqlite` is the one crate that names SQLite's
 # library, through which it reads SQLite.
@@ -24,6 +24,7 @@ access.workspace = true
 graphs.workspace = true
 kept-live-runs.workspace = true
 kept-runs.workspace = true
+kept-starts.workspace = true
 nesting.workspace = true
 runs.workspace = true
 serde_json.workspace = true

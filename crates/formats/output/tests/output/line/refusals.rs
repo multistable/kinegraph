@@ -3,6 +3,7 @@
 
 use std::num::NonZeroU32;
 
+use graphs::{Finding, Rule};
 use kinegraph_output::{
     Code, CredentialSource, CredentialUnusable, CredentialWhy, DocumentRefused, FileRefused,
     FileUnreadable, InvalidArgument, InvalidVariable, InvalidWord, Layer, LeafTimedOut,
@@ -15,7 +16,7 @@ use serde_json::{Value, json};
 
 use crate::doctor::checks::not_ready;
 use crate::line::readers::refusal;
-use crate::schemas::{complaints_at, with};
+use crate::schemas::{complaints_at, planted_findings, with};
 use crate::tables::quoted;
 
 /// The page that states the program's reasons, as the repository holds it.
@@ -374,5 +375,36 @@ fn a_reply_unread_holds_its_status_where_one_was_read() {
     for status in [json!("x"), Value::Null] {
         let planted = with(&none, "/error/details", "status", Some(status));
         assert_ne!(complaints_at(schema, &planted), Ok(Vec::new()), "{planted}");
+    }
+}
+
+/// A finding that the line of `document_refused` holds keeps its form: its place in a file whole or not at all, its line and its column each from 1 to 4,294,967,295, and its rule written as a rule's name.
+///
+/// Scenario: the line of a document refused for one finding is given, in that finding, a place in a file at line and column 1, and at line and column 4,294,967,295; then it is planted with one fault at a time in that finding, each one member away from a value that passes, and validated against `contracts/schemas/line.v1.json`: `file` alone; the place at the most with no `column`, and at line 4,294,967,296; the place at the least at column 0; no `rule`; and `rule` as `"Not-A-Name"`.
+///
+/// Expected behavior:
+/// - the line as it is written has no complaint, and none with its place at the least or at the most;
+/// - each planted line has a complaint.
+#[test]
+fn a_finding_that_a_line_holds_keeps_its_form() {
+    let schema = "contracts/schemas/line.v1.json";
+    let finding = Finding {
+        at: "/nodes/0/kind".parse().unwrap(),
+        location: None,
+        rule: Rule::NoManifest,
+        message: "The kind `shop.refnud@1` is not in the lock file.".to_owned(),
+    };
+    let line = refusal(&ProgramRefusal::DocumentRefused(DocumentRefused {
+        count: 1,
+        findings: vec![finding],
+    }));
+    let (placed, planted) = planted_findings(&line, "/error/details/findings/0");
+
+    assert_eq!(complaints_at(schema, &line), Ok(Vec::new()));
+    for line in placed {
+        assert_eq!(complaints_at(schema, &line), Ok(Vec::new()), "{line}");
+    }
+    for line in planted {
+        assert_ne!(complaints_at(schema, &line), Ok(Vec::new()), "{line}");
     }
 }
