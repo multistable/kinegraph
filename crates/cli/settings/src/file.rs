@@ -88,18 +88,22 @@ pub(crate) fn written(
     Ok(written)
 }
 
-/// Returns why the file at `path`, whose text is `text`, is no TOML: where it stops being TOML, as `error` says.
+/// Returns why the file at `path`, whose text is `text`, is no TOML: where it stops being TOML, as `error` says, its line and its column each counted from 1, the column in code points (types §3), a line ending, as the check's parser ends one, at a line feed, at a carriage return and the line feed after it, or at a carriage return alone.
 fn not_toml(path: String, text: &str, error: &toml::de::Error) -> Unread {
     let offset = error.span().map_or(0, |span| span.start);
     let before = text.get(..offset).unwrap_or_default();
-    let line = before.matches('\n').count() + 1;
-    let column = before
-        .rsplit('\n')
-        .next()
-        .unwrap_or_default()
-        .chars()
-        .count()
-        + 1;
+    let (mut line, mut column) = (1, 1);
+    for (index, character) in before.char_indices() {
+        match character {
+            // The line feed after it ends the line.
+            '\r' if text.as_bytes().get(index + 1) == Some(&b'\n') => {}
+            '\n' | '\r' => {
+                line += 1;
+                column = 1;
+            }
+            _ => column += 1,
+        }
+    }
     Unread::Unreadable(FileUnreadable::NotToml {
         path,
         line: counted(line),

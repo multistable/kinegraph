@@ -16,10 +16,8 @@ fn later_words() -> [Value; 2] {
 }
 
 /// Returns the least that `set` states, itself or, where it is a reference, the definition of `definitions` that it refers to; 0 where it states none.
-fn least(set: &Map<String, Value>, definitions: &Map<String, Value>) -> Value {
-    let referred = (set.get("$ref").and_then(Value::as_str))
-        .and_then(|reference| reference.strip_prefix("#/$defs/"))
-        .and_then(|name| definitions.get(name));
+fn least(set: &Value, definitions: &Map<String, Value>) -> Value {
+    let referred = super::referred_name(set).and_then(|name| definitions.get(name));
     (set.get("minimum")
         .or_else(|| referred.and_then(|referred| referred.get("minimum"))))
     .cloned()
@@ -27,11 +25,7 @@ fn least(set: &Map<String, Value>, definitions: &Map<String, Value>) -> Value {
 }
 
 /// Returns whether `later` is the later word that the opening gives beside `set`: the text's of [`later_words`], or its whole number's with the least that `set` states, through `definitions` where it is a reference, in the place of 0.
-fn is_later_word(
-    later: &Value,
-    set: &Map<String, Value>,
-    definitions: &Map<String, Value>,
-) -> bool {
+fn is_later_word(later: &Value, set: &Value, definitions: &Map<String, Value>) -> bool {
     let [text, mut number] = later_words();
     if let Value::Object(number) = &mut number {
         number.insert("minimum".to_owned(), least(set, definitions));
@@ -66,8 +60,8 @@ fn undone(schema: &Value, definitions: &Map<String, Value>) -> Value {
                 .collect();
             let cases = object.get("anyOf").and_then(Value::as_array);
             let set = cases.and_then(|cases| match cases.as_slice() {
-                [Value::Object(set), later] if is_later_word(later, set, definitions) => {
-                    Some(set.clone())
+                [set @ Value::Object(fields), later] if is_later_word(later, set, definitions) => {
+                    Some(fields.clone())
                 }
                 _ => None,
             });
