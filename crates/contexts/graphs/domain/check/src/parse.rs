@@ -72,13 +72,8 @@ impl Parsed {
     /// `at`; an index is one as RFC 6901 writes it, with no sign and no leading 0.
     #[must_use]
     pub fn location(&self, at: &Pointer) -> Option<Location> {
-        let file = self.file.as_ref()?;
         let (line, column) = self.written(at)?;
-        Some(Location {
-            file: file.clone(),
-            line: counted(line),
-            column: counted(column),
-        })
+        located(self.file.as_deref(), line, column)
     }
 
     /// Returns the line and the column at which the text writes the value at `at`, whether or

@@ -3,7 +3,9 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::schemas::{CALLS, complaints, is_later_case, is_later_word, schema_at, with};
+use crate::schemas::{
+    CALLS, complaints, is_later_case, is_later_word, referred_name, schema_at, with,
+};
 
 /// The files of a reply, a line or an event but those of [`CALLS`], none of which holds what a client sends (API §1).
 const REPLIES: [(&str, &[&str]); 10] = [
@@ -50,9 +52,8 @@ fn is_set(schema: &Value) -> bool {
 /// Returns the definition of `definitions` that `case` refers to where it is a bare reference, with no members of its own, or `case` itself.
 fn resolved<'a>(case: &'a Value, definitions: Option<&'a Map<String, Value>>) -> &'a Value {
     let name = (case.get("properties").is_none())
-        .then(|| case.get("$ref").and_then(Value::as_str))
-        .flatten()
-        .and_then(|to| to.strip_prefix("#/$defs/"));
+        .then(|| referred_name(case))
+        .flatten();
     name.and_then(|name| definitions?.get(name)).unwrap_or(case)
 }
 
@@ -100,15 +101,13 @@ fn faults(
             if let Some([first, later]) = cases.map(Vec::as_slice)
                 && is_later_word(later)
             {
-                let referred = (first.get("$ref").and_then(Value::as_str))
-                    .and_then(|to| to.strip_prefix("#/$defs/"));
+                let referred = referred_name(first);
                 if referred.is_some_and(|name| CLOSED.contains(&name)) {
                     found.push(format!("{at}: a closed set read open"));
                 }
                 return found;
             }
-            let referred = (object.get("$ref").and_then(Value::as_str))
-                .and_then(|to| to.strip_prefix("#/$defs/"));
+            let referred = referred_name(schema);
             if referred.is_some_and(|name| sets.iter().any(|set| set == name)) {
                 found.push(format!("{at}: a set read closed"));
             }

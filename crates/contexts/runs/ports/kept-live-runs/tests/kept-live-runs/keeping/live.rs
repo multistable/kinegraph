@@ -81,10 +81,7 @@ impl KeptLiveRuns for Keeping {
         step: &StepWrite,
     ) -> impl Future<Output = Result<(), NotStepped>> + Send {
         if let Some(not) = self.unserved(Call::Writes) {
-            return ready(Err(match not {
-                NotRead::Unavailable => NotStepped::Unavailable,
-                NotRead::Unreadable => NotStepped::Unreadable,
-            }));
+            return ready(Err(not.into()));
         }
         let mut kept = self.kept.lock().unwrap();
         let Kept { records, runs, .. } = &mut *kept;
@@ -110,10 +107,7 @@ impl KeptLiveRuns for Keeping {
         now: Instant,
     ) -> impl Future<Output = Result<NonZeroU64, NotSettled>> + Send {
         if let Some(not) = self.unserved(Call::Writes) {
-            return ready(Err(match not {
-                NotRead::Unavailable => NotSettled::Unavailable,
-                NotRead::Unreadable => NotSettled::Unreadable,
-            }));
+            return ready(Err(not.into()));
         }
         let mut kept = self.kept.lock().unwrap();
         let Kept { runs, counters, .. } = &mut *kept;
@@ -139,10 +133,7 @@ impl KeptLiveRuns for Keeping {
         now: Instant,
     ) -> impl Future<Output = Result<NonZeroU64, NotFired>> + Send {
         if let Some(not) = self.unserved(Call::Writes) {
-            return ready(Err(match not {
-                NotRead::Unavailable => NotFired::Unavailable,
-                NotRead::Unreadable => NotFired::Unreadable,
-            }));
+            return ready(Err(not.into()));
         }
         let mut kept = self.kept.lock().unwrap();
         let Kept { runs, counters, .. } = &mut *kept;
@@ -284,10 +275,7 @@ impl KeptLiveRuns for Keeping {
         hand_out: &HandOut,
     ) -> impl Future<Output = Result<(), NotHandedOut>> + Send {
         if let Some(not) = self.unserved(Call::Writes) {
-            return ready(Err(match not {
-                NotRead::Unavailable => NotHandedOut::Unavailable,
-                NotRead::Unreadable => NotHandedOut::Unreadable,
-            }));
+            return ready(Err(not.into()));
         }
         let mut kept = self.kept.lock().unwrap();
         let Kept { records, runs, .. } = &mut *kept;
@@ -311,10 +299,7 @@ impl KeptLiveRuns for Keeping {
         at: Instant,
     ) -> impl Future<Output = Result<(), NotBeaten>> + Send {
         if let Some(not) = self.unserved(Call::Writes) {
-            return ready(Err(match not {
-                NotRead::Unavailable => NotBeaten::Unavailable,
-                NotRead::Unreadable => NotBeaten::Unreadable,
-            }));
+            return ready(Err(not.into()));
         }
         let mut kept = self.kept.lock().unwrap();
         let any_space = self.has(Fault::BeatAnySpace);

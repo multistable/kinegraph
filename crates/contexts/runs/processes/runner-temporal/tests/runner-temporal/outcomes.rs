@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use graphs::ErrorType;
 use kinegraph_runner_temporal::{
-    ApplicationFailure, Encoded, Outcome, Timeout, Unread, settled, taken,
+    ApplicationFailure, Encoded, Outcome, Timeout, Unread, read, taken,
 };
 use runs::{Error, Failure, LimitFailure, MOST_AGREED, Settled, Settlement};
 use serde_json::json;
@@ -54,35 +54,24 @@ enum Retryable {
     No,
 }
 
-/// Each limit of Temporal's that ran out gives the failure that the engine makes, of its error type: `SCHEDULE_TO_START` gives `attempt.no_worker`, `START_TO_CLOSE` gives `attempt.timed_out`, and `HEARTBEAT` gives `attempt.lost`.
+/// Each limit of Temporal's that ran out is the failure past a limit that the engine makes: `SCHEDULE_TO_START` is `NoWorker`, `START_TO_CLOSE` is `TimedOut`, and `HEARTBEAT` is `Lost`.
 ///
 /// Scenario: how an attempt settled is taken of an activity ended by each of the three limits.
 ///
 /// Expected behavior:
-/// - each names the failure past a limit of its row's error type;
-/// - each settles as that failure, made by the engine as `LimitFailure` makes it.
+/// - each names its row's failure past a limit;
+/// - each settles as that failure, as `LimitFailure` makes it.
 #[test]
-fn each_timeout_gives_the_engine_s_failure_of_its_error_type() {
+fn each_timeout_is_the_failure_past_its_limit() {
     let rows = [
-        (
-            Timeout::ScheduleToStart,
-            LimitFailure::NoWorker,
-            "attempt.no_worker",
-        ),
-        (
-            Timeout::StartToClose,
-            LimitFailure::TimedOut,
-            "attempt.timed_out",
-        ),
-        (Timeout::Heartbeat, LimitFailure::Lost, "attempt.lost"),
+        (Timeout::ScheduleToStart, LimitFailure::NoWorker),
+        (Timeout::StartToClose, LimitFailure::TimedOut),
+        (Timeout::Heartbeat, LimitFailure::Lost),
     ];
-    for (timeout, failure, error_type) in rows {
-        assert_eq!(timeout.failure(), failure, "{error_type}");
-        let Ok(Settled::Made(made)) = settled(&Outcome::TimedOut(timeout)) else {
-            panic!("{error_type} is a failure that the engine made");
-        };
-        assert_eq!(made.failure().error.error_type.0, error_type);
-        assert_eq!(Some(made), failure.made(), "{error_type}");
+    for (timeout, failure) in rows {
+        assert_eq!(timeout.failure(), failure, "{timeout:?}");
+        let taken = read(&Outcome::TimedOut(timeout));
+        assert_eq!(taken, Ok(Settled::Made(failure.made())), "{timeout:?}");
     }
 }
 
@@ -100,7 +89,7 @@ fn a_completed_activity_gives_the_worker_s_result() {
         (" [1, 2.5] ", json!([1, 2.5])),
     ];
     for (text, result) in rows {
-        let taken = settled(&Outcome::Completed(vec![plain(text)]));
+        let taken = read(&Outcome::Completed(vec![plain(text)]));
         assert_eq!(
             taken,
             Ok(Settled::Given(Settlement::Result(result))),
@@ -151,14 +140,14 @@ fn an_application_failure_gives_the_worker_s_failure() {
         ),
     ];
     for (failure, given) in rows {
-        let taken = settled(&Outcome::Failed(failure.clone()));
+        let taken = read(&Outcome::Failed(failure.clone()));
         assert_eq!(taken, Ok(given), "{failure:?}");
     }
 }
 
 /// An outcome that cannot be read as a value or as a failure is unread, with its case.
 ///
-/// Scenario: how an attempt settled is taken of a result that nests 300 lists deep, of a failure whose one detail nests 300 objects deep, of a result that is not plain JSON, of one that is not JSON, of one of no value and of one of two, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, and of one whose delay is a nanosecond past 2^53 − 1 seconds.
+/// Scenario: how an attempt settled is taken of a result that nests 300 lists deep, of a failure whose one detail nests 300 objects deep, of a result that is not plain JSON, of one that is not JSON, of one of no value and of one of two, of a failure whose one detail is not plain JSON, is not JSON, or is a list, of a failure with two details, of one whose type is not written as an error type, of one whose delay is a nanosecond past 2^53 − 1 seconds, and of a result and a failure's one detail that each name a key twice in an object.
 ///
 /// Expected behavior:
 /// - each is unread, with its row's case.
@@ -182,6 +171,7 @@ fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
         (with_details(vec![plain("{")]), Unread::NotJson),
         (with_details(vec![plain("[1]")]), Unread::DetailNotAnObject),
         (with_details(two), Unread::DetailsPastOne),
+        (not_a_type(), Unread::NotAnErrorType),
         (
             Outcome::Failed(ApplicationFailure {
                 next_retry_delay: Some(past),
@@ -189,10 +179,34 @@ fn an_outcome_that_cannot_be_read_is_unread_with_its_case() {
             }),
             Unread::WaitPastTheMost,
         ),
+        (
+            Outcome::Completed(vec![twice_list()]),
+            Unread::KeyNamedTwice,
+        ),
+        (with_details(vec![twice_object()]), Unread::KeyNamedTwice),
     ];
     for (outcome, unread) in rows {
-        assert_eq!(settled(&outcome), Err(unread), "{outcome:?}");
+        assert_eq!(read(&outcome), Err(unread), "{outcome:?}");
     }
+}
+
+/// Returns a failure whose type, `Shop.Busy`, is not written as an error type is: its parts are not lower-case.
+fn not_a_type() -> Outcome {
+    Outcome::Failed(ApplicationFailure {
+        failure_type: "Shop.Busy".to_owned(),
+        non_retryable: true,
+        ..busy()
+    })
+}
+
+/// Returns a value whose member `a` is a list whose one object names `k` twice, the second a text.
+fn twice_list() -> Encoded {
+    plain(r#"{"a": [{"k": 1, "k": "x"}]}"#)
+}
+
+/// Returns a value whose member `o` is an object that names `k` twice, the second null.
+fn twice_object() -> Encoded {
+    plain(r#"{"o": {"k": 1, "k": null}}"#)
 }
 
 /// Returns a value that nests 300 lists deep, deeper than a value read may.
@@ -205,8 +219,23 @@ fn deep_object() -> Encoded {
     plain(&format!(" {}1{}", r#"{"a":"#.repeat(300), "}".repeat(300)))
 }
 
+/// A row of [`unreadable`]: an outcome, the engine's error type of its attempt, and its violation's place, what it expected there and the kind of value found there.
+type Row = (
+    Outcome,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+/// What a violation expects of a value that nests too deep.
+const NOT_TOO_DEEP: &str = "a value that nests no deeper than a value read may";
+
+/// What a violation expects of a key that an object names twice.
+const NAMED_ONCE: &str = "a key that its object names once";
+
 /// Returns a result and a failure's one detail that nest too deep, as rows of [`unreadable`]: the result found as an array, the detail as an object.
-fn too_deep() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
+fn too_deep() -> Vec<Row> {
     let failed = ApplicationFailure {
         details: vec![deep_object()],
         non_retryable: true,
@@ -217,22 +246,69 @@ fn too_deep() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
             Outcome::Completed(vec![deep_array()]),
             "result.violated",
             "",
+            NOT_TOO_DEEP,
             "array",
         ),
         (
             Outcome::Failed(failed),
             "failure.violated",
-            "/error/details",
+            "/details",
+            NOT_TOO_DEEP,
             "object",
         ),
     ]
 }
 
-/// Returns each outcome that cannot be read, with the engine's error type of its attempt, the place of its violation and the kind of value found there, the failures among them marked as not to be tried again.
-fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
+/// Returns a result and a failure's one detail that name a key twice, as rows of [`unreadable`]: each at the key, found as the value at its second naming.
+fn named_twice() -> Vec<Row> {
+    let failed = ApplicationFailure {
+        details: vec![twice_object()],
+        non_retryable: true,
+        ..busy()
+    };
+    vec![
+        (
+            Outcome::Completed(vec![twice_list()]),
+            "result.violated",
+            "/a/0/k",
+            NAMED_ONCE,
+            "string",
+        ),
+        (
+            Outcome::Failed(failed),
+            "failure.violated",
+            "/details/o/k",
+            NAMED_ONCE,
+            "null",
+        ),
+    ]
+}
+
+/// Returns the results that cannot be read but for their depth and their keys, as rows of [`unreadable`]: one that is not plain JSON, one that is not JSON, and none or two values, each of the whole result and found as missing.
+fn unread_results() -> Vec<Row> {
+    let whole = |values: Vec<Encoded>, expected| {
+        (
+            Outcome::Completed(values),
+            "result.violated",
+            "",
+            expected,
+            "missing",
+        )
+    };
+    vec![
+        whole(
+            vec![encoded_as(BINARY, "1")],
+            "a value encoded as json/plain",
+        ),
+        whole(vec![plain("{")], "one JSON text"),
+        whole(Vec::new(), "one value"),
+        whole(vec![plain("{}"), plain("{}")], "one value"),
+    ]
+}
+
+/// Returns each outcome that cannot be read, with the engine's error type of its attempt, the place of its violation, what it expected there and the kind of value found there, the failures among them marked as not to be tried again.
+fn unreadable() -> Vec<Row> {
     let past = Duration::from_secs(MOST_AGREED) + Duration::from_nanos(1);
-    let binary = encoded_as(BINARY, "1");
-    let two = vec![plain("{}"), plain("{}")];
     let failed = |failure: ApplicationFailure| {
         Outcome::Failed(ApplicationFailure {
             non_retryable: true,
@@ -241,54 +317,42 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
     };
     let detailed = |details: Vec<Encoded>| ApplicationFailure { details, ..busy() };
     let mut rows = too_deep();
+    rows.extend(unread_results());
     rows.extend([
         (
-            Outcome::Completed(vec![binary.clone()]),
-            "result.violated",
-            "",
-            "missing",
-        ),
-        (
-            Outcome::Completed(vec![plain("{")]),
-            "result.violated",
-            "",
-            "missing",
-        ),
-        (
-            Outcome::Completed(Vec::new()),
-            "result.violated",
-            "",
-            "missing",
-        ),
-        (
-            Outcome::Completed(two.clone()),
-            "result.violated",
-            "",
-            "missing",
-        ),
-        (
-            failed(detailed(vec![binary])),
+            failed(detailed(vec![encoded_as(BINARY, "1")])),
             "failure.violated",
-            "/error/details",
+            "/details",
+            "a value encoded as json/plain",
             "missing",
         ),
         (
             failed(detailed(vec![plain("{")])),
             "failure.violated",
-            "/error/details",
+            "/details",
+            "one JSON text",
             "missing",
         ),
         (
             failed(detailed(vec![plain("[1]")])),
             "failure.violated",
-            "/error/details",
+            "/details",
+            "an object",
             "array",
         ),
         (
-            failed(detailed(two)),
+            failed(detailed(vec![plain("{}"), plain("{}")])),
             "failure.violated",
-            "/error/details",
+            "/details",
+            "one detail, or none",
             "array",
+        ),
+        (
+            not_a_type(),
+            "failure.violated",
+            "/type",
+            "an error type",
+            "string",
         ),
         (
             failed(ApplicationFailure {
@@ -297,22 +361,24 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
             }),
             "failure.violated",
             "/retry_after_seconds",
+            "a wait of at most 9007199254740991 seconds",
             "number",
         ),
     ]);
+    rows.extend(named_twice());
     rows
 }
 
-/// An outcome that cannot be read fails its attempt as the engine fails it: a result as `result.violated`, of the whole result, found as an object or an array where it nests too deep and else missing; a failure as `failure.violated`, at its details or at its wait, which says of another attempt what the failure said.
+/// An outcome that cannot be read fails its attempt as the engine fails it: a result as `result.violated`, at a key that it names twice, found as the value at its second naming, and else of the whole result, found as an object or an array where it nests too deep and else missing; a failure as `failure.violated`, counted from the failure as it is written, at `/type`, at `/details`, at a key that its detail names twice under `/details`, or at `/retry_after_seconds`, which says of another attempt what the failure said.
 ///
 /// Scenario: how an attempt settled is taken, through `taken`, of each outcome of `an_outcome_that_cannot_be_read_is_unread_with_its_case`, the failures among them marked as not to be tried again.
 ///
 /// Expected behavior:
-/// - each is a failure that the engine made, of its row's type, with a violation at its row's place and of its row's kind of value found, saying that it cannot be read;
+/// - each is a failure that the engine made, of its row's type, with a violation at its row's place, expecting what its row says and of its row's kind of value found, saying that it cannot be read;
 /// - a `result.violated` allows another attempt, and a `failure.violated` does not, as the failure said.
 #[test]
 fn an_outcome_that_cannot_be_read_fails_its_attempt_as_violated() {
-    for (outcome, error_type, at, found) in unreadable() {
+    for (outcome, error_type, at, expected, found) in unreadable() {
         let Settled::Made(made) = taken(&outcome) else {
             panic!("not made: {outcome:?}");
         };
@@ -320,8 +386,12 @@ fn an_outcome_that_cannot_be_read_fails_its_attempt_as_violated() {
         assert_eq!(failure.error.error_type.0, error_type, "{outcome:?}");
         let details = failure.error.details.clone().unwrap();
         assert_eq!(
-            (details["at"].as_str(), details["found"].as_str()),
-            (Some(at), Some(found)),
+            (
+                details["at"].as_str(),
+                details["expected"].as_str(),
+                details["found"].as_str()
+            ),
+            (Some(at), Some(expected), Some(found)),
             "{outcome:?}"
         );
         assert!(

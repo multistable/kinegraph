@@ -51,7 +51,7 @@ impl KeptLiveRuns for Tables {
         ready(
             self.connection()
                 .and_then(|mut connection| writing::stepped(&mut connection, space, step))
-                .unwrap_or_else(|not_read| Err(not_stepped(not_read))),
+                .unwrap_or_else(|not_read| Err(not_read.into())),
         )
     }
 
@@ -68,7 +68,7 @@ impl KeptLiveRuns for Tables {
                 .and_then(|mut connection| {
                     writing::settled(&mut connection, space, run, (key, settled), now)
                 })
-                .unwrap_or_else(|not_read| Err(not_settled(not_read))),
+                .unwrap_or_else(|not_read| Err(not_read.into())),
         )
     }
 
@@ -82,7 +82,7 @@ impl KeptLiveRuns for Tables {
         ready(
             self.connection()
                 .and_then(|mut connection| writing::fired(&mut connection, space, run, key, now))
-                .unwrap_or_else(|not_read| Err(not_fired(not_read))),
+                .unwrap_or_else(|not_read| Err(not_read.into())),
         )
     }
 
@@ -125,7 +125,7 @@ impl KeptLiveRuns for Tables {
         ready(
             self.connection()
                 .and_then(|mut connection| writing::handed(&mut connection, space, hand_out))
-                .unwrap_or_else(|not_read| Err(not_handed_out(not_read))),
+                .unwrap_or_else(|not_read| Err(not_read.into())),
         )
     }
 
@@ -138,7 +138,7 @@ impl KeptLiveRuns for Tables {
         ready(
             self.connection()
                 .and_then(|mut connection| writing::beaten(&mut connection, space, key, at))
-                .unwrap_or_else(|not_read| Err(not_beaten(not_read))),
+                .unwrap_or_else(|not_read| Err(not_read.into())),
         )
     }
 
@@ -147,45 +147,5 @@ impl KeptLiveRuns for Tables {
             self.connection()
                 .and_then(|mut connection| reading::limits(&mut connection, until)),
         )
-    }
-}
-
-/// Returns why a step is not kept, where what it reads was not read as `not_read` says.
-const fn not_stepped(not_read: NotRead) -> NotStepped {
-    match not_read {
-        NotRead::Unavailable => NotStepped::Unavailable,
-        NotRead::Unreadable => NotStepped::Unreadable,
-    }
-}
-
-/// Returns why a settlement is not recorded, where what it reads was not read as `not_read` says.
-const fn not_settled(not_read: NotRead) -> NotSettled {
-    match not_read {
-        NotRead::Unavailable => NotSettled::Unavailable,
-        NotRead::Unreadable => NotSettled::Unreadable,
-    }
-}
-
-/// Returns why a timer's firing is not recorded, where what it reads was not read as `not_read` says.
-const fn not_fired(not_read: NotRead) -> NotFired {
-    match not_read {
-        NotRead::Unavailable => NotFired::Unavailable,
-        NotRead::Unreadable => NotFired::Unreadable,
-    }
-}
-
-/// Returns why an attempt is not handed out, where what it reads was not read as `not_read` says.
-const fn not_handed_out(not_read: NotRead) -> NotHandedOut {
-    match not_read {
-        NotRead::Unavailable => NotHandedOut::Unavailable,
-        NotRead::Unreadable => NotHandedOut::Unreadable,
-    }
-}
-
-/// Returns why a beat is not kept, where what it reads was not read as `not_read` says.
-const fn not_beaten(not_read: NotRead) -> NotBeaten {
-    match not_read {
-        NotRead::Unavailable => NotBeaten::Unavailable,
-        NotRead::Unreadable => NotBeaten::Unreadable,
     }
 }

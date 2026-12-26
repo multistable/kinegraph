@@ -16,7 +16,7 @@ use std::num::NonZeroU64;
 
 use check::Graph;
 use graphs::{Digest, WorkflowName};
-use runs::record::{self, Record};
+use runs::record::{Changing, Record};
 use runs::{Instant, Labels, Occurrence, StartKey, Started};
 
 use crate::Step;
@@ -83,37 +83,8 @@ pub fn record_at_start(revision: &Digest, started: &Started, now: Instant, seen:
     }
 }
 
-/// A part of a record (record §7), which says the number of the write that last changed it.
-trait Part: PartialEq + Sized {
-    /// Returns the number of the write that last changed the part.
-    fn changed(&self) -> NonZeroU64;
-
-    /// Returns the part, saying that the write numbered `changed` last changed it.
-    fn changed_at(self, changed: NonZeroU64) -> Self;
-}
-
-impl Part for record::Run {
-    fn changed(&self) -> NonZeroU64 {
-        self.changed
-    }
-
-    fn changed_at(self, changed: NonZeroU64) -> Self {
-        Self { changed, ..self }
-    }
-}
-
-impl Part for record::Firing {
-    fn changed(&self) -> NonZeroU64 {
-        self.changed
-    }
-
-    fn changed_at(self, changed: NonZeroU64) -> Self {
-        Self { changed, ..self }
-    }
-}
-
 /// Returns `part`, worked out at the write numbered `next`, as the record holds it: with the number that it had where it is the same as it stood before, as `before`, and else changed at `next`.
-fn stamped<P: Part>(part: P, before: Option<&P>, next: NonZeroU64) -> P {
+fn stamped<P: Changing + PartialEq>(part: P, before: Option<&P>, next: NonZeroU64) -> P {
     let Some(before) = before else {
         return part.changed_at(next);
     };

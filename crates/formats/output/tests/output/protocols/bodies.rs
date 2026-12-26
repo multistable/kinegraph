@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::worker_schema::{WORKER, reads, takes};
 use crate::planting::as_list;
-use crate::schemas::{schema_at, with};
+use crate::schemas::{referred_name, schema_at, with};
 use crate::values::written;
 use crate::version_texts::{ones, others};
 use crate::worker::planted_bodies;
@@ -35,16 +35,11 @@ fn closed(
     at: &str,
 ) -> Vec<(String, String)> {
     let mut found = Vec::new();
-    if let Some(name) = node["$ref"]
-        .as_str()
-        .and_then(|to| to.strip_prefix("#/$defs/"))
-    {
+    if let Some(name) = referred_name(node) {
         found.extend(closed(definitions, &definitions[name], name, value, at));
     }
     for case in node["anyOf"].as_array().into_iter().flatten() {
-        let name = case["$ref"]
-            .as_str()
-            .and_then(|to| to.strip_prefix("#/$defs/"));
+        let name = referred_name(case);
         if name.is_some_and(|name| takes(name, value)) {
             found.extend(closed(definitions, case, named, value, at));
         }

@@ -210,7 +210,7 @@ fn a_read_that_does_not_end_is_ended_by_the_leafs_time() {
     drop(held);
 }
 
-/// `--out` writes the whole result to its file, and the line holds the file, its bytes and their digest in its place.
+/// `--out` writes the whole result to its file, and the line holds the file, its bytes and their SHA-256 in its place.
 ///
 /// Scenario: a result is written to `record.json`, a path relative to the folder that the program was started in; then to a file in a folder whose own name is 150 characters long; then to a file in a folder that is not there.
 ///

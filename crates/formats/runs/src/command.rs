@@ -6,6 +6,7 @@
 //! A command's reader is the one that serde derives: a whole-number member written with a zero fraction, such as an `attempt` of `2.0`, is refused, where types §2.6 would take it as the whole number, since only the machine writes a command, and it writes each whole number with no fraction.
 
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -63,6 +64,34 @@ pub struct Attempt {
     pub timeout_seconds: NonZeroU32,
     /// The instant before which the attempt must not start.
     pub not_before: Instant,
+}
+
+impl Attempt {
+    /// Returns how long the attempt may take: its `timeout_seconds`, as a duration.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// use kinegraph_runs::Attempt;
+    /// use serde_json::json;
+    ///
+    /// let of = |seconds: u32| -> Attempt {
+    ///     let attempt = json!({
+    ///         "key": "k", "job": "j", "attempt": 1, "node": "refund", "tag": "[]",
+    ///         "kind": "shop.refund", "version": "1", "config": {}, "secrets": [],
+    ///         "timeout_seconds": seconds, "not_before": "2026-12-24T09:00:00Z",
+    ///     });
+    ///     serde_json::from_value(attempt).unwrap()
+    /// };
+    /// assert_eq!(of(1).timeout(), Duration::from_secs(1));
+    /// assert_eq!(of(u32::MAX).timeout(), Duration::from_secs(4_294_967_295));
+    /// ```
+    #[must_use]
+    pub fn timeout(&self) -> Duration {
+        Duration::from_secs(u64::from(self.timeout_seconds.get()))
+    }
 }
 
 /// How a run ended, as `finish` says it: one of the three statuses that the machine ends a run with (foundations §2.3). A runner writes the others.

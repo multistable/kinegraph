@@ -97,6 +97,18 @@ _ADDRESS = (
 # How a space's name is written, said in each refusal of one.
 _SPACE = "a space's name, of text that UTF-8 writes"
 
+SERVER_UNREACHABLE = "No reply came from the server."
+"""The title that this library gives `server_unreachable`, one of the program's own reasons
+(command line §5), in its own words."""
+
+SERVER_UNVERIFIED = "The server's certificate is not verified by this machine's certificates."
+"""The title that this library gives `server_unverified`, one of the program's own reasons
+(command line §5), in its own words."""
+
+REPLY_UNREAD = "The server's reply is neither what the call answers nor a problem."
+"""The title that this library gives `reply_unread`, one of the program's own reasons
+(command line §5), in its own words."""
+
 Made = Literal["worker", "client"]
 """What is told its server: a worker, or a client of the runs."""
 
@@ -348,7 +360,7 @@ class Server:
         return Met(
             code=Class.transient,
             reason="server_unreachable",
-            message="No reply came from the server.",
+            message=SERVER_UNREACHABLE,
             details={"server": self.address, "why": why},
             fix="Make the same request again once the server answers.",
             retry_after_seconds=wait,
@@ -359,7 +371,7 @@ class Server:
         return Met(
             code=Class.refused,
             reason="server_unverified",
-            message="The server's certificate is not verified by this machine's certificates.",
+            message=SERVER_UNVERIFIED,
             details={"server": self.address},
             fix=(
                 "Where Python finds none of the system's certificates, set SSL_CERT_FILE to a "
@@ -389,7 +401,7 @@ def unread(status: int | None) -> Met:
     return Met(
         code=Class.generic,
         reason="reply_unread",
-        message="The server's reply is neither what the call answers nor a problem.",
+        message=REPLY_UNREAD,
         details={} if status is None else {"status": status},
         fix="Ask whoever runs the server, or what stands in front of it, why it answers so.",
     )

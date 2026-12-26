@@ -81,7 +81,7 @@ impl Kit {
         let refunded = thin_big
             .settlement(&Name("refund".to_owned()), NonZeroU32::MIN)?
             .clone();
-        let no_worker = Limit::Wait.made()?;
+        let no_worker = Limit::Wait.failure().made();
         Some(Self {
             thin: Walked {
                 graph: thin_big.graph()?,

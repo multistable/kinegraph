@@ -1514,6 +1514,8 @@ dependencies = [
 name = "kinegraph-nesting"
 version = "0.1.0-alpha.0"
 dependencies = [
+ "kinegraph-found",
+ "kinegraph-pointer",
  "serde",
  "serde_json",
 ]
@@ -1790,6 +1792,8 @@ dependencies = [
  "kinegraph-kept-runs",
  "kinegraph-kept-starts",
  "kinegraph-machine",
+ "kinegraph-nesting",
+ "kinegraph-pointer",
  "kinegraph-releases",
  "kinegraph-runner",
  "kinegraph-runs",

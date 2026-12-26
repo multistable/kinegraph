@@ -6,13 +6,10 @@ use std::future::{Future, ready};
 use std::num::NonZeroU32;
 
 use access::Space;
-use graphs::EngineErrorType;
 use kinegraph_runner::{Case, Driver, Ran, Unfinished};
 use machine::{Seen, apply, judge_start, record_after, record_at_start};
 use runs::record::{Phase, Record, Status};
-use runs::{
-    Attempt, Command, Error, Failure, Instant, Made, Occurrence, RunId, Settled, Settlement,
-};
+use runs::{Attempt, Command, Instant, LimitFailure, Occurrence, RunId, Settled, Settlement};
 use serde_json::{Value, json};
 
 /// A driver over the machine's steps, for the run `run`, with the fault that `plant` names.
@@ -150,18 +147,9 @@ impl Machine {
         };
         let settled = case.settlement(&attempt.node, place).ok_or(Unfinished)?;
         Ok(match (self.plant, settled) {
-            (Plant::Made, Settled::Given(Settlement::Failure(_))) => Settled::Made(
-                Made::new(Failure {
-                    error: Error {
-                        error_type: EngineErrorType::AttemptLost.error_type(),
-                        message: "No beat came.".to_owned(),
-                        details: None,
-                    },
-                    retryable: true,
-                    retry_after_seconds: None,
-                })
-                .map_err(|_| Unfinished)?,
-            ),
+            (Plant::Made, Settled::Given(Settlement::Failure(_))) => {
+                Settled::Made(LimitFailure::Lost.made())
+            }
             (Plant::LastSucceeds, Settled::Given(Settlement::Failure(_)))
                 if attempt.attempt.get() == 3 =>
             {
