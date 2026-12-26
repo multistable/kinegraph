@@ -15,7 +15,7 @@
 //!
 //! A run's [`record`] is what a reader is shown of the run (record §2), one type for each part that this build writes, each with its schema; a [`StartRefusal`] says which step of a start's judging refused it (starts §2), and a [`StartKey`] is a start's key, a text of at least one character, which a record names. A record is read back from the texts of its parts by [`Record::from_parts`](record::Record::from_parts), and a refusal is written and never read. A start's key, and a run's [`Labels`], each by its [`LabelName`] (starts §1), are read as well as written, as a server reads a start's body. Of record §2, these are not written yet, and each comes with what first writes it: a run's `caller`, `stop` and `expires_at`, the statuses that a runner writes, with `written_by` of `runner`, a firing's `asked`, `turns`, `turn_totals` and `called_run`, messages and receipts (§2.5), what a process asked for (§2.7), the summaries of turns (§2.8), and what is open of a called run, an approval, a held firing and a process.
 //!
-//! The root holds [`ServerRunner`], a server's runner, the local runner or the Temporal runner, by its word.
+//! The root holds [`ServerRunner`], a server's runner, the local runner or the Temporal runner, by its word; [`ServerTemporal`], with [`TemporalTls`], what a server's settings say of the Temporal runner, which the settings give and the Temporal runner is made from; and [`SPACE_IN_A_QUEUE`], what a queue's name writes for a job's space.
 //!
 //! Of the four error types that a library or a provider makes (errors §4), each of the three for which errors §3.1 states details has them as a type: a [`Violation`] for `given.violated`, and a [`SecretNotFound`] and a [`ConnectionNotFound`] for the two that say what was not found. Each gives its schema, and [`attempt_error_details`] gives, for each error of an attempt, the schema of the details that errors §3.1 states for its type. The worker's contract states the details of `given.violated` and of `secret.not_found`, whose failures a worker's library writes, so that a library in another language can write their details from the contract; no library writes the failure of `connection.not_found` yet, and its details come into the contract with the first that does. The three failures that the engine makes of an attempt past one of its limits are [`LimitFailure`]'s, with [`LOST_AFTER`], the 90 seconds with no beat after which an attempt is lost (worker §4).
 //!
@@ -33,6 +33,9 @@
 //! };
 //! assert_eq!(violation.at.as_str(), "/cents");
 //! ```
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Deserializer};
 
@@ -81,6 +84,9 @@ pub const VALUE_MOST_BYTES: usize = 1_048_576;
 /// The deepest that a value nests, an object or a list being one deeper than the deepest value that it holds (bounds §1).
 pub const VALUE_DEEPEST: usize = 128;
 
+/// What a queue's name writes for a job's space, which stands for the space's name where the job is issued (settings §2, Temporal runner §5): one name gives every space a queue of its own.
+pub const SPACE_IN_A_QUEUE: &str = "{space}";
+
 /// A server's runner: the local runner or the Temporal runner. The rehearsal is a runner too (foundations §5), and no server's.
 ///
 /// Each is written by its word, `local` or `temporal`, as settings §2 says them. [`ServerRunner::name`] gives the word, and [`ServerRunner::named`] reads a word back through it, so that the two agree.
@@ -120,6 +126,30 @@ impl ServerRunner {
     pub fn named(word: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|runner| runner.name() == word)
     }
+}
+
+/// What a server's settings say of the Temporal runner, under `runner.temporal` (settings §2): where Temporal is reached, the Temporal namespace, how TLS is spoken, the server's queue and the queues of each namespace of kinds. The settings give it, and the Temporal runner is made from it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerTemporal {
+    /// Where Temporal is reached: a host and a port, as `runner.temporal.address` writes them.
+    pub address: String,
+    /// The Temporal namespace that the server works in.
+    pub namespace: String,
+    /// How the server speaks TLS to Temporal, or none where `runner.temporal.tls` is `false`.
+    pub tls: Option<TemporalTls>,
+    /// The server's queue.
+    pub queue: String,
+    /// The queue's name of each namespace of kinds that `runner.temporal.queues` names, by the namespace, [`SPACE_IN_A_QUEUE`] in it as it is written.
+    pub queues: BTreeMap<String, String>,
+}
+
+/// How the server speaks TLS to Temporal, verifying its certificate and its name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TemporalTls {
+    /// The file of certificates against which Temporal's is verified, in place of the system's own, read from the folder that the program was started in where `runner.temporal.ca` is relative.
+    pub ca: Option<PathBuf>,
+    /// The file that holds the API key that proves the server to Temporal, read as `ca` is.
+    pub api_key_file: Option<PathBuf>,
 }
 
 /// Reads a member that is there as its value, so that null is refused where the member's type refuses it and is the value null where it takes one; a member that is left out is none, by the field's `default`. For `#[serde(default, deserialize_with = "…")]`: of a client's or a worker's body, as a member that is left out is never written as null (API §1), of an error's details, which errors §1 leaves out where there are none, and of a result, an event or a payload that may be null, which is told from none (types §2.6).

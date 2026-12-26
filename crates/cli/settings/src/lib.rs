@@ -19,6 +19,8 @@ pub use address::Address;
 pub use file::Unread;
 pub use output::{FileRefused, FileUnreadable, Layer, NoFile, SettingRefusal};
 pub use read::{Given, Mode, NotRead, Settings, read};
-pub use runner::{Runner, Temporal, Tls};
+pub use runner::Runner;
+/// Exported again, since [`Runner`] holds them.
+pub use runs::{ServerTemporal, TemporalTls};
 pub use store::Store;
 pub use table::{names, options};

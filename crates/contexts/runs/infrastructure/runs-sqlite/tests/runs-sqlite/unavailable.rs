@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a start or a write then keeps nothing: each call, a start's reading back and the list of the starts that wait among them, where SQLite interrupts it, and those two where SQLite stops them at any of their instructions; a start and a write, where another connection holds the write lock past the busy time, or where SQLite refuses one of its statements after others. A start and a write answer so too where the adapter refuses them itself: a number past 2⁶³ − 1, which SQLite's whole numbers do not reach, and a start whose run's id is kept already in its space.
+//! A call answers that it is unavailable where it is not served for any cause but what the database holds, and a start or a write then keeps nothing: each call, a start's reading back and the list of the starts of pending runs among them, where SQLite interrupts it, and those two where SQLite stops them at any of their instructions; a start and a write, where another connection holds the write lock past the busy time, or where SQLite refuses one of its statements after others. A start and a write answer so too where the adapter refuses them itself: a number past 2⁶³ − 1, which SQLite's whole numbers do not reach, and a start whose run's id is kept already in its space.
 
 use std::num::NonZeroU64;
 
@@ -29,7 +29,7 @@ fn as_started() -> KeptParts {
 
 /// Each call that SQLite interrupts answers that it is unavailable.
 ///
-/// Scenario: on a database in which the run `a` was started with the key `order-42`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first instruction; it is asked the run that the key names, the record of `a`, to keep a start of `b`, to write `a`, what the start of `a` was kept with, and the starts that wait.
+/// Scenario: on a database in which the run `a` was started with the key `order-42`, an adapter is given a connection whose progress handler asks SQLite to interrupt each statement at its first instruction; it is asked the run that the key names, the record of `a`, to keep a start of `b`, to write `a`, what the start of `a` was kept with, and the starts of pending runs.
 ///
 /// Expected behavior:
 /// - each of the four reads answers that it is unavailable, and the start and the write so too.
@@ -50,7 +50,7 @@ fn each_call_that_sqlite_interrupts_is_unavailable() {
             at_once(tables.start(&shop(), &start("b", None))),
             at_once(tables.write(&shop(), &a(), &write(2, vec![]))),
             at_once(tables.written(&shop(), &a())),
-            at_once(tables.waiting()),
+            at_once(tables.pending()),
         ),
         (
             Some(Err(NotRead::Unavailable)),
@@ -65,10 +65,10 @@ fn each_call_that_sqlite_interrupts_is_unavailable() {
 
 /// Each reading back of the starts, stopped by SQLite at any of the instructions that SQLite runs for it, answers that it is unavailable, and once it is not stopped gives what it gives unstopped.
 ///
-/// Scenario: on a database in a file, the runs `a`, `b` and `c` are started. What the start of `a` was kept with, and the starts that wait, are each asked unstopped; then each is asked again through an adapter whose connection SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until it is not answered as unavailable.
+/// Scenario: on a database in a file, the runs `a`, `b` and `c` are started. What the start of `a` was kept with, and the starts of pending runs, are each asked unstopped; then each is asked again through an adapter whose connection SQLite stops at the first instruction that it runs for the call, then at the second, and so on, until it is not answered as unavailable.
 ///
 /// Expected behavior:
-/// - unstopped, the start of `a` is read back, and the list of the starts that wait holds the three;
+/// - unstopped, the start of `a` is read back, and the list of the starts of pending runs holds the three;
 /// - each call that SQLite stopped, at its transaction, at a statement's preparation, at a row or at its commit, answers that it is unavailable;
 /// - each then gives what it gave unstopped.
 #[test]
@@ -81,12 +81,12 @@ fn each_reading_back_of_the_starts_stopped_at_any_of_its_instructions_is_unavail
             .unwrap();
     }
     let written = |own: &Tables| at_once(own.written(&shop(), &a()));
-    let waiting = |own: &Tables| at_once(own.waiting());
+    let pending = |own: &Tables| at_once(own.pending());
 
-    let unstopped = (written(&tables), waiting(&tables));
+    let unstopped = (written(&tables), pending(&tables));
     let stopped = (
         stopped_at_each_instruction(&path, written, &Some(Err(NotRead::Unavailable))),
-        stopped_at_each_instruction(&path, waiting, &Some(Err(NotRead::Unavailable))),
+        stopped_at_each_instruction(&path, pending, &Some(Err(NotRead::Unavailable))),
     );
     assert_eq!(stopped, unstopped);
     let (start_of_a, listed) = unstopped;

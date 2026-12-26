@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! [`Clock`], through which runs reads the server's clock (local §2, §6) for the instant of a start and of each occurrence and waits on it for an instant to come, and the suite that each clock's tests run, [`suite`], by a [`Driver`] of their own, held to two clauses. The suite calls *the wall* what the server's clock shows as its driver reads it from outside the clock that it judges.
+//! [`Clock`], through which runs reads the server's clock (local §2, §6) for the instant of a start, and under the local runner of each occurrence, and waits on it for an instant to come, and the suite that each clock's tests run, [`suite`], by a [`Driver`] of their own, held to two clauses. The suite calls *the wall* what the server's clock shows as its driver reads it from outside the clock that it judges.
 //!
 //! [`Clause::Now`] bites for a clock that reads the wall alone: for a clock that a test moves, the wall is where the test moved it, so the clause holds of it by its making. [`Clause::Until`] bites for both.
 
@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use runs::Instant;
 
-/// That through which runs reads the server's clock for the instant of a start and of each occurrence (local §2), and waits on it for an instant to come (local §2, §6): one value, which the host gives; a test gives a clock that it moves.
+/// That through which runs reads the server's clock for the instant of a start, and under the local runner of each occurrence (local §2), and waits on it for an instant to come (local §2, §6): one value, which the host gives; a test gives a clock that it moves.
 pub trait Clock {
     /// Returns the instant that the server's clock shows now, an instant as types §2.6 writes one. It is a date and a time of day, and no count from the program's start, so the time while no server ran counts (local §6); it may go back, as a server's clock may.
     fn now(&self) -> Instant;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The server's own worker of Temporal's (Temporal runner §2, §8): on the server's queue, it carries each run's program and the server's two activities, and puts in the map of checked graphs each graph that a program asks for; a watched worker's programs each tell its watcher each step that they make, the commands that they issued for it in the order issued, which the runners' suite holds a runner to (foundations §3, L13).
 
+use std::fmt;
 use std::num::NonZeroU64;
 use std::pin::pin;
 use std::sync::Arc;
@@ -11,9 +12,9 @@ use kept_deployments::KeptDeployments;
 use kept_runs::KeptRuns;
 use kept_starts::KeptStarts;
 use runs::{Command, RunId};
-use starting::CheckedGraphs;
+use starting::{CheckedGraphs, Waiters};
 use temporalio_client::Client;
-use temporalio_sdk::{Runtime, Worker, WorkerOptions};
+use temporalio_sdk::{Runtime, Worker, WorkerOptions, WorkerRunError};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::Queues;
@@ -45,19 +46,50 @@ pub struct StepTold {
     pub commands: Vec<Command>,
 }
 
+/// What a worker of the server's serves over: its store, what keeps the deployments, the map of checked graphs and the waiters of held `read`s.
+type Over<S, D> = (Arc<S>, Arc<D>, Arc<CheckedGraphs>, Arc<Waiters>);
+
 /// Temporal's library did not make the worker: its options, as this build gives them, or its connection, are refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorkerRefused;
 
-/// The worker stopped otherwise than by its stop: Temporal's library ended it with an error.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Stopped;
+/// The serving, or the server's worker, ended otherwise than by its stop: the worker was never made, or Temporal's library ended it with an error, which it holds and says.
+#[derive(Debug)]
+pub struct Stopped(Why);
+
+/// Why the serving or the worker ended otherwise than by its stop.
+#[derive(Debug)]
+enum Why {
+    /// The server's worker was never made.
+    NotMade,
+    /// Temporal's library ended the server's worker with the error that it gave.
+    Ended(WorkerRunError),
+}
+
+impl Stopped {
+    /// The serving ended before the server's worker was made.
+    pub(crate) const NOT_MADE: Self = Self(Why::NotMade);
+}
+
+impl fmt::Display for Stopped {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.0 {
+            Why::NotMade => formatter.write_str("the server's worker of Temporal's was not made"),
+            Why::Ended(error) => {
+                write!(
+                    formatter,
+                    "Temporal's library ended the server's worker: {error}"
+                )
+            }
+        }
+    }
+}
 
 impl<D> ServerWorker<D>
 where
     D: KeptDeployments + Send + Sync + 'static,
 {
-    /// Returns the worker of `runtime` that takes, through `client`, the server's queue of `queues`, where each run's program and the server's activities are, over `store`, `deployments` and `graphs`, the jobs going to the queues of `queues`.
+    /// Returns the worker of `runtime` that takes, through `client`, the server's queue of `queues`, where each run's program and the server's activities are, over `store`, `deployments` and `graphs`, the jobs going to the queues of `queues`; each write of a record that it makes is told to `waiters`. Once stopped, it has 8 seconds before Temporal's library cancels each activity that it still carries.
     ///
     /// # Errors
     ///
@@ -69,11 +101,13 @@ where
         store: Arc<S>,
         deployments: Arc<D>,
         graphs: Arc<CheckedGraphs>,
+        waiters: Arc<Waiters>,
     ) -> Result<Self, WorkerRefused>
     where
         S: KeptRuns + KeptStarts + Send + Sync + 'static,
     {
-        Self::made(runtime, client, queues, store, deployments, graphs, None)
+        let over = (store, deployments, graphs, waiters);
+        Self::made(runtime, client, queues, over, None)
     }
 
     /// Returns the worker that [`ServerWorker::new`] returns, whose programs each tell `watcher` each step that it makes.
@@ -81,6 +115,10 @@ where
     /// # Errors
     ///
     /// [`WorkerRefused`] where Temporal's library refuses the worker.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each port is its own argument, as `new` takes them, beside the watcher"
+    )]
     pub fn watched<S>(
         runtime: &Runtime,
         client: Client,
@@ -88,37 +126,39 @@ where
         store: Arc<S>,
         deployments: Arc<D>,
         graphs: Arc<CheckedGraphs>,
+        waiters: Arc<Waiters>,
         watcher: UnboundedSender<StepTold>,
     ) -> Result<Self, WorkerRefused>
     where
         S: KeptRuns + KeptStarts + Send + Sync + 'static,
     {
-        let watcher = Some(watcher);
-        Self::made(runtime, client, queues, store, deployments, graphs, watcher)
+        let over = (store, deployments, graphs, waiters);
+        Self::made(runtime, client, queues, over, Some(watcher))
     }
 
-    /// Returns the worker that [`ServerWorker::new`] returns, whose programs each tell `watcher` each step that it makes where it is given.
+    /// Returns the worker that [`ServerWorker::new`] returns over `over`, its store, deployments, map of checked graphs and waiters, whose programs each tell `watcher` each step that it makes where it is given.
     fn made<S>(
         runtime: &Runtime,
         client: Client,
         queues: &Queues,
-        store: Arc<S>,
-        deployments: Arc<D>,
-        graphs: Arc<CheckedGraphs>,
+        over: Over<S, D>,
         watcher: Option<UnboundedSender<StepTold>>,
     ) -> Result<Self, WorkerRefused>
     where
         S: KeptRuns + KeptStarts + Send + Sync + 'static,
     {
+        let (store, deployments, graphs, waiters) = over;
         let (asks, loads) = unbounded_channel();
         let served = Served {
             store,
             deployments: Arc::clone(&deployments),
             graphs: Arc::clone(&graphs),
+            waiters,
         };
         let held = Arc::clone(&graphs);
         let jobs = queues.clone();
         let options = WorkerOptions::new(queues.server().to_owned())
+            .graceful_shutdown_period(super::GRACEFUL)
             .register_activities(served)
             .register_workflow_with_factory(move || {
                 Program::new(
@@ -148,7 +188,7 @@ where
     ///
     /// # Errors
     ///
-    /// [`Stopped`] where Temporal's library ended the worker with an error.
+    /// [`Stopped`] where Temporal's library ended the worker with an error, which it holds.
     pub async fn serve(self) -> Result<(), Stopped> {
         let Self {
             mut worker,
@@ -159,8 +199,10 @@ where
         let serving = pin!(worker.run());
         let loading = pin!(load(loads, deployments, graphs));
         match select(serving, loading).await {
-            Either::Left((ran, _)) => ran.map_err(|_| Stopped),
-            Either::Right(((), serving)) => serving.await.map_err(|_| Stopped),
+            Either::Left((ran, _)) => ran.map_err(|error| Stopped(Why::Ended(error))),
+            Either::Right(((), serving)) => {
+                serving.await.map_err(|error| Stopped(Why::Ended(error)))
+            }
         }
     }
 }

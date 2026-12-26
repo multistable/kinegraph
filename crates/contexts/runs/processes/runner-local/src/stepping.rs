@@ -81,7 +81,7 @@ where
             &next.occurrence,
             next.at,
             &step,
-            &seen(&record),
+            &Seen::of(&record),
         );
         let Some(write) = StepWrite::new(next.number, &step.commands, &record, &after) else {
             self.befall(&run, Befell::Aside(Case::Unmade));
@@ -214,15 +214,5 @@ where
             state,
             untaken,
         })
-    }
-}
-
-/// Returns what the runner saw of the run whose record is `record`, as its start wrote it (record §1).
-fn seen(record: &Record) -> Seen {
-    Seen {
-        workflow: record.run.workflow.clone(),
-        key: record.run.key.clone(),
-        started_by: record.run.started_by.clone(),
-        labels: record.run.labels.clone(),
     }
 }

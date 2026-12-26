@@ -84,7 +84,7 @@ fn each_command_is_issued_as_its_row_says() {
     assert_eq!(issued_of(&rows[2].0), Issued::End);
 }
 
-/// An activity has its attempt's options: its id from the attempt's key, its type the kind as a node writes it, its queue that of its kind's namespace, both of its limits the attempt's `timeout_seconds`, the instant before which it must not start, a heartbeat at most 90 seconds apart, and one attempt of Temporal's.
+/// An activity has its attempt's options: its id from the attempt's key, its type the kind as a node writes it, its queue that of its kind's namespace, both of its limits the attempt's `timeout_seconds`, the instant before which it must not start, a heartbeat at most 90 seconds apart, and one attempt of Temporal's as its constant.
 ///
 /// Scenario: what is issued is made of an attempt at the refund of the kind `shop.refund`, version 1, of 30 seconds, not to start before 09:30.
 ///
@@ -92,7 +92,8 @@ fn each_command_is_issued_as_its_row_says() {
 /// - its id is the SHA-256 of `refund/main/1`, its type `shop.refund@1`, and its queue `shop-shop`;
 /// - it may wait 30 seconds for a worker, and run 30 seconds once one starts it;
 /// - it must not start before 09:30;
-/// - a heartbeat comes at most `LOST_AFTER`, the 90 seconds with no beat, apart, and Temporal tries it once.
+/// - a heartbeat comes at most `LOST_AFTER`, the 90 seconds with no beat, apart;
+/// - `Activity::MAXIMUM_ATTEMPTS` is 1.
 #[test]
 fn an_activity_has_its_attempt_s_options() {
     let refund = Command::Run(attempt_of("shop.refund"));
