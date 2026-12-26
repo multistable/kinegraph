@@ -59,7 +59,7 @@ impl Runner for Unstarted {
 /// - the second look starts the run's program, and the third, while its run is still pending, starts none: Temporal holds one program of the run's id, which ended by its end;
 /// - the serving ends at its stop, with no error.
 ///
-/// It breaks where a look carries out none of the starts that it lists, where a look whose list was not served says nothing, and where Temporal is asked to end a live program of the run's id as another is asked for, or to start a second after it: the run's program then does not end by its end. Since it serves on one thread, it breaks too where the serving holds its thread while it waits, in place of waiting on the clock.
+/// It breaks where a look carries out none of the starts that it lists, where a look whose list was not served says nothing, and where Temporal is asked to end a live program of the run's id as another is asked for, or that and to start a second after it: the program that the test skips time for is then no longer found, or does not end. Since it serves on one thread, it breaks too where the look holds its thread while it waits, in place of waiting on the clock: the test then does not end within its limit.
 #[test]
 fn a_start_that_no_server_carried_out_is_started_by_the_look_once() {
     listen();
