@@ -250,7 +250,7 @@ pub(crate) fn instant(text: &str) -> Instant {
     text.parse().unwrap()
 }
 
-/// What a runner and its task give can be sent between threads and lives as long as the program, over adapters that can be shared, so that a host spawns the task on a runtime of many threads and a route awaits a call of its own.
+/// What a runner and its task give can be sent between threads and lives as long as the program, over adapters that can be shared, so that a host can spawn the task, which tokio's `spawn` asks of it on a runtime of any kind, and a route that awaits a call of the runner gives what the listener can spawn.
 ///
 /// Scenario: a runner's task's `go_on`, and the runner's `carry_out`, `take`, `beat`, `settle` and `idle`, are each handed to a function that takes a value that can be sent and lives as long as the program.
 ///

@@ -56,7 +56,7 @@ pub struct Opened {
 }
 
 impl Opened {
-    /// Returns a further connection to the store that was opened, of either kind, for another context's adapter: a store is one database, and each context's adapter keeps its own connection to it. A `sqlite` store's file is opened again, with the same settings and busy time; a `memory` store is one database in memory that the connections of this process share, which lives while one of its connections is open, so the further connection reaches what this one reaches. A server's adapters each run a call's transaction to its end before the thread goes on, so on the server's one thread no connection waits on another.
+    /// Returns a further connection to the store that was opened, of either kind, for another context's adapter: a store is one database, and each context's adapter keeps its own connection to it. A `sqlite` store's file is opened again, with the same settings and busy time; a `memory` store is one database in memory that the connections of this process share, which lives while one of its connections is open, so the further connection reaches what this one reaches. A server's connections never wait on each other, for the reason that the doc of the server's runtime gives (`Listening` in `crates/hosts/kinegraph/src/serve.rs`).
     ///
     /// # Errors
     ///

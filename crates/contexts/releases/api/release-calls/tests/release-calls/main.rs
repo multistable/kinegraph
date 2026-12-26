@@ -90,7 +90,7 @@ async fn sent(kept: &impl KeptDeployments, role: Role, body: Vec<u8>) -> Replied
     .await
 }
 
-/// What `answer_deploy` gives is a future that can be sent to another thread, so that a host serves it on a runtime of many threads.
+/// What `answer_deploy` gives is a future that can be sent to another thread, so that the listener, which spawns the answer of each connection as a task, can answer with it.
 ///
 /// Scenario: a `deploy` over releases' tables is handed to a function that takes a value that can be sent.
 ///

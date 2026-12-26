@@ -295,7 +295,7 @@ async fn sent(server: &Server, call: &str, role: Role, body: &str) -> Replied {
     .await
 }
 
-/// What `answer_take`, `answer_beat` and `answer_settle` give is a future that can be sent to another thread, so that a host serves each on a runtime of many threads.
+/// What `answer_take`, `answer_beat` and `answer_settle` give is a future that can be sent to another thread, so that the listener, which spawns the answer of each connection as a task, can answer with each.
 ///
 /// Scenario: a `take` that waits, a `beat` and a `settle`, each over a server's runner and its count of requests held open, are handed to a function that takes a value that can be sent.
 ///
