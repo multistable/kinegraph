@@ -46,6 +46,8 @@ Withholding finds a value as it was given, of four characters or more. It does n
 
 A worker makes three calls. Each names the space, and carries the protocol's version, which is `1`. The engine refuses a version that it does not speak, with the versions that it does. Its `protocol` is judged once the body is found to be a JSON object, before any other member of it (API §3): where it is a whole number from 2 to 4,294,967,295, a version that the engine does not speak, the body is refused for that, whatever its other members are.
 
+Wherever this page speaks of a reply, or says how a call is answered, the call is one of these three, which a worker makes over HTTP (§5). A worker for the Temporal runner makes none of them and is sent no reply: the [Temporal runner](temporal.md) page says what stands in place of each (§5).
+
 | Call | What the worker says | What the engine replies |
 |---|---|---|
 | `take` | the kinds and versions that it carries, how many jobs it will take, and how long it will wait for one; and its name and its build, which the engine shows beside what the worker took and reads for nothing else | the jobs, which may be none |
