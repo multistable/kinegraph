@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A worker for the Temporal runner: the kinds that a program carries, from Temporal's queues.
+
+A program carries its kinds in one `Worker` of this package, as it would in `kinegraph.Worker`,
+and calls `run()`. Started with `--manifests` as its last argument, it writes the same lock file
+and ends (manifest §5). Otherwise it is a worker for the Temporal runner (worker §5): it is told
+Temporal as `kinegraph.temporal.told` says, asks on the queue of each namespace of its kinds, and
+does each job that Temporal's library hands it as `kinegraph.temporal.activity` says. It is built
+with Temporal's library, which the extra `kinegraph[temporal]` installs; the rest of the package
+neither needs nor loads it.
+
+Laws:
+- one `run` is one attempt of Temporal's, and a kind's code is the same as over HTTP: what it is
+  handed and what it gives back are the same, field for field (worker §5);
+- a job of a kind that it does not carry, and one that it cannot read, is said in its log, given
+  nothing back and sent no heartbeat, and the worker goes on: its attempt ends as one that nobody
+  settles ends, lost or past its deadline (worker §4, temporal §5);
+- the heartbeat of an attempt is sent at the pace at which a worker over HTTP beats;
+- a stopped worker takes nothing more, cancels the work of its attempts, waits for each to end,
+  and gives nothing back for any, as a worker that dies gives nothing back;
+- a cancel of Temporal's own, asked for or of an attempt that Temporal has already ended, ends
+  the work and settles nothing, and is answered as Temporal's library answers it, which changes
+  nothing of the attempt (temporal §5);
+- work that ends cancelled where nobody asked for it fails its attempt as `attempt.crashed`
+  (errors §3.1), as over HTTP;
+- each attempt finds its secrets under the folder that `KINEGRAPH_SECRETS` named at the start,
+  and each of their values, where it stands as it was given, is withheld from what crosses
+  (worker §2);
+- what Temporal's library writes in its log of a failure is the attempt's run, node and tag's
+  SHA-256 alone (security §4).
+
+Temporal's library validates nothing of what crosses: the runner alone does (temporal §5).
+"""
+
+try:
+    import temporalio.client
+    import temporalio.worker
+except ModuleNotFoundError as missing:
+    if missing.name is not None and missing.name.split(".")[0] == "temporalio":
+        why = "`kinegraph.temporal` needs Temporal's library: install `kinegraph[temporal]`."
+        raise ModuleNotFoundError(why, name=missing.name) from missing
+    raise
+
+import asyncio
+import os
+import signal
+import sys
+from collections.abc import Sequence
+from typing import Unpack
+
+from kinegraph.carried import Carried, kinds, manifests, secrets, unstarted
+from kinegraph.temporal.activity import carrying, options
+from kinegraph.temporal.told import Named, Told
+
+__all__ = ["Worker"]
+
+
+class Worker:
+    """The kinds that one program carries, and how it is run for the Temporal runner.
+
+    A program makes one of its kinds' handlers, each an `Effect`, and calls `run()`:
+
+        Worker([refund, fee], address="127.0.0.1:7233").run()
+    """
+
+    def __init__(
+        self, handlers: Sequence[Carried], *, max_jobs: int = 1, **named: Unpack[Named]
+    ) -> None:
+        """Holds the kinds, what the code names of what the worker is told, and its slots.
+
+        `address`, `temporal_namespace`, `tls`, `ca` and `api_key_file` win over their variables
+        of settings §2. `queues` maps a namespace of kinds to the name of its queue, where it is
+        not the namespace's own, `{space}` in it standing for the space's name; a namespace that
+        the worker does not carry says nothing. `space` wins over `KINEGRAPH_SPACE`, and either is
+        read only where a queue's name holds `{space}`. `max_jobs` is how many attempts the
+        worker holds at once on each of its queues.
+        """
+        self._handlers = handlers
+        self._named = named
+        self._max_jobs = max_jobs
+
+    def run(self) -> None:
+        """Writes the kinds' lock file, or serves the Temporal runner until a signal stops it.
+
+        Raises:
+            SystemExit: Where two handlers are of one kind and version, before anything else,
+                with the reason; or, after `--manifests`, with status 0.
+            NotStarted: Where it carries no kind, or `max_jobs` is not within the bounds that
+                a `take` asks for, or what it is told would refuse a server of the Temporal
+                runner (settings §4), or a queue's name needs a space and it is told none or
+                no space's name.
+
+        """
+        carried = kinds(self._handlers)
+        if sys.argv[1:][-1:] == ["--manifests"]:
+            manifests(carried)
+        unstarted(carried, self._max_jobs)
+        namespaces = {handler.kind.partition(".")[0] for handler in carried}
+        told = Told.read(self._named, namespaces, os.environ)
+        asyncio.run(_served(told, carried, self._max_jobs))
+
+
+async def _served(told: Told, carried: Sequence[Carried], max_jobs: int) -> None:
+    """Serves each queue until a signal stops the worker, or Temporal's worker of one ends.
+
+    A stop shuts each of Temporal's workers down, which cancels the work of its attempts at
+    once, and waits for each to end.
+    """
+    client = await temporalio.client.Client.connect(
+        told.address, namespace=told.temporal_namespace, api_key=told.api_key, tls=told.tls
+    )
+    attempted = carrying(carried, secrets())
+    workers = [
+        temporalio.worker.Worker(client, **options(queue, attempted, max_jobs))
+        for queue in told.queues
+    ]
+    loop = asyncio.get_running_loop()
+    stopped = asyncio.Event()
+    for stop in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(stop, stopped.set)
+    running = [asyncio.create_task(worker.run()) for worker in workers]
+    stopping = asyncio.create_task(stopped.wait())
+    try:
+        await asyncio.wait({*running, stopping}, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for stop in (signal.SIGINT, signal.SIGTERM):
+            loop.remove_signal_handler(stop)
+        stopping.cancel()
+        await asyncio.gather(*(worker.shutdown() for worker in workers))
+    for ended in await asyncio.gather(*running, return_exceptions=True):
+        if isinstance(ended, BaseException):
+            raise ended

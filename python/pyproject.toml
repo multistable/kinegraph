@@ -317,7 +317,7 @@ containers = ["kinegraph"]
 exhaustive = true
 layers = [
     "worker",
-    "serving",
+    "serving | temporal",
     "carried",
     "handlers",
     "manifested",

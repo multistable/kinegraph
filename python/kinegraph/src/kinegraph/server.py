@@ -172,8 +172,11 @@ class Met:
     """The wait that the reply's `Retry-After` header gives in seconds, where it gives one."""
 
 
-class _UnusableError(Exception):
-    """What was read is no credential, for the reason that the message says."""
+class UnusableError(Exception):
+    """What was read is no credential, for the reason that the message says (command line §5).
+
+    The message says why after the name of what was read, as `credential_unusable`'s `why` does.
+    """
 
 
 class Server:
@@ -192,7 +195,7 @@ class Server:
         self._netloc = address.netloc
         self._tls = ssl.create_default_context() if address.scheme == "https" else None
         self._source = credential
-        self._last = None if credential is None else _credential(credential)
+        self._last = None if credential is None else credential_of(credential)
 
     @classmethod
     def told(
@@ -245,7 +248,7 @@ class Server:
         source = given if named is None else Path(named)
         try:
             return cls(address, space, source)
-        except _UnusableError as error:
+        except UnusableError as error:
             what, fix, said = "KINEGRAPH_CREDENTIAL", "set it to the credential alone", "variable"
             if isinstance(source, Path):
                 what = "the file that KINEGRAPH_CREDENTIAL_FILE names"
@@ -259,8 +262,8 @@ class Server:
         """Returns the credential to present: read again, or the one read last where it is none."""
         if self._source is None:
             return None
-        with contextlib.suppress(_UnusableError):
-            self._last = _credential(self._source)
+        with contextlib.suppress(UnusableError):
+            self._last = credential_of(self._source)
         return self._last
 
     async def call(
@@ -437,7 +440,7 @@ def _address(text: str) -> SplitResult | None:
     return address
 
 
-def _credential(source: str | Path) -> str:
+def credential_of(source: str | Path) -> str:
     """Returns the credential that a variable or a file holds, or refuses what is none.
 
     The white space around it is left out. What is left is no credential where it is empty, not
@@ -450,26 +453,26 @@ def _credential(source: str | Path) -> str:
             text = source.read_bytes().decode(errors="surrogateescape")
         except OSError as error:
             why = f"cannot be read: {error.strerror or error}"
-            raise _UnusableError(why) from error
+            raise UnusableError(why) from error
     else:
         text = source
     credential = text.strip()
     if not credential:
         why = "holds no credential: it is empty"
-        raise _UnusableError(why)
+        raise UnusableError(why)
     written = _utf8(credential)
     if written is None:
         why = "holds text that is not UTF-8"
-        raise _UnusableError(why)
+        raise UnusableError(why)
     if len(written) > _CREDENTIAL_BYTES:
         why = "holds no credential: it is longer than 8 KiB"
-        raise _UnusableError(why)
+        raise UnusableError(why)
     if any(character.isspace() for character in credential):
         why = "holds no credential: it holds white space inside"
-        raise _UnusableError(why)
+        raise UnusableError(why)
     if any(unicodedata.category(character) == "Cc" for character in credential):
         why = "holds no credential: it holds a control character"
-        raise _UnusableError(why)
+        raise UnusableError(why)
     return credential
 
 
