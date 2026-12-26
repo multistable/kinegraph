@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a double is as a JSON number (types §2.6): whole where it has no fraction and its
 //! magnitude is at most 2^53, else the double, and none where it is not finite; and what whole
-//! number a JSON number is, and how a field is read so.
+//! number a JSON number is, and how a field is read so; and what a count from 1 is as a
+//! published number held in 32 bits.
 
 mod reading;
 
-use kinegraph_number::{EXACT_UP_TO, exact_whole, json};
+use kinegraph_number::{EXACT_UP_TO, counted, exact_whole, json};
 
 /// Returns how `double` is written as a JSON number, none where it is none.
 fn written(double: f64) -> Option<String> {
@@ -68,4 +69,23 @@ fn a_double_that_is_not_finite_is_no_json_number() {
         assert_eq!(exact_whole(double), None, "{double}");
         assert_eq!(json(double), None, "{double}");
     }
+}
+
+/// A count from 1 is written as itself, and one past the most of 32 bits, or 0, which no count from 1 is, as that most (types §2.6).
+///
+/// Scenario: the counts 0, 1, 4,294,967,295, 4,294,967,296 and the most of a `usize` are each written as a published number held in 32 bits.
+///
+/// Expected behavior:
+/// - 0 is 4,294,967,295;
+/// - 1 is 1;
+/// - 4,294,967,295 is itself;
+/// - 4,294,967,296 is 4,294,967,295;
+/// - the most of a `usize` is 4,294,967,295.
+#[test]
+fn a_count_past_the_most_or_of_0_is_written_as_the_most() {
+    let most = usize::try_from(u32::MAX).unwrap();
+
+    let written = [0, 1, most, most + 1, usize::MAX].map(|count| counted(count).get());
+
+    assert_eq!(written, [u32::MAX, 1, u32::MAX, u32::MAX, u32::MAX]);
 }

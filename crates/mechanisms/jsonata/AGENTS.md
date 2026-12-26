@@ -30,7 +30,7 @@ Owns, in `JSONata`'s sense:
 - **read**, of an expression: as types §2.2 has one. Here it is keys and indexes from the whole of the value, or from within each item that other keys and indexes reach.
 - **gives**: what an expression gives, by the rows of types §2.4. Here each row is one case of a closed set.
 - **function**: one of `JSONata`'s functions, which an expression names with `$` and `jsonata-core` evaluates, or a regular expression. No value of JSON is one.
-- **unread**, of a text: `JSONata` reads no expression in it, with its code and where it stopped, where it says them. Not a schema's unread.
+- **unread**, of a text: `JSONata` reads no expression in it, with its code and where it stopped, where it says them. Not another hub's unread.
 - **signature**: what one of `JSONata`'s functions takes and gives, in `JSONata`'s notation, such as `<s-nn?:s>`.
 - **parameter**: one place of a signature: the types that it accepts, and its marks, `?` optional, `-` context and `+` one or more.
 - **type**: what a value is to a signature: one of `JSONata`'s seven, or missing. Not a schema's `type`.

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the types write: the JSON of a file, with what is not given left out.
 
+use std::num::NonZeroU32;
+
 use kinegraph_graphs::{Finding, Location, LockFile, One, Rule};
 use pointer::Pointer;
 use serde_json::{Value, json};
@@ -279,8 +281,8 @@ fn a_finding_writes_where_it_is_and_what_is_wrong() {
     let unplaced = written(&finding);
     finding.location = Some(Location {
         file: "flows/refund.json".to_owned(),
-        line: 3,
-        column: 7,
+        line: NonZeroU32::new(3).unwrap(),
+        column: NonZeroU32::new(7).unwrap(),
     });
 
     assert_eq!(

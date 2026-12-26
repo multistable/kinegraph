@@ -4,7 +4,7 @@
 use graphs::{Finding, Location, Rule};
 use pointer::Pointer;
 
-use crate::parsing::{FILE, finding, refused};
+use crate::parsing::{FILE, finding, nonzero, refused};
 
 /// Returns the sentence of a key named a second time, `written` as JSON writes it.
 fn again(written: &str) -> String {
@@ -76,8 +76,8 @@ fn a_finding_s_pointer_escapes_its_key() {
         at,
         location: Some(Location {
             file: FILE.to_owned(),
-            line: 1,
-            column: 11,
+            line: nonzero(1),
+            column: nonzero(11),
         }),
         rule: Rule::StatedTwice,
         message: again("\"~/\""),

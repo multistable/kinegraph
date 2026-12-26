@@ -5,7 +5,7 @@
 //!
 //! It starts in two steps, so that `ready`, which says where it listens, is written only once it does, and once it has taken the signals that stop it: a stop that is sent on `ready` is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once, unless it drains already. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
 //!
-//! It goes on with runs through the local runner (local §1): one [`LocalRunner`] and its task, spawned on the server's runtime as it starts, which goes on with each live run of the store (local §6), over runs' tables and releases' in the store, each through a connection of its own, a map of checked graphs, the waiters of a held `read`, and the server's clock, read from the system's time. Once nothing is served, the runner is dropped, and the task with the runtime, at a point where the task gives the thread back. That point is always between two of its writes, each one transaction that the store keeps whole or not at all (local §3), so a server that starts next goes on from the store (local §6). A server takes no sole use of its store, so nothing refuses a second server over the same file, and each would go on with its runs.
+//! It goes on with runs through the local runner (local §1): one [`LocalRunner`] and its task, spawned on the server's runtime as it starts, which goes on with each live run of the store (local §6), over runs' tables and releases' in the store, each through a connection of its own, a map of checked graphs, the waiters of a held `read`, and the server's clock, read from the system's time. The routes are handed the same tables, map, waiters and clock, and a clone of the runner, so that what a call writes is what the runner goes on from, and what a step makes wakes the call that waits for it; and one count of the requests held open, [`HELD`] at once. Once nothing is served, the runner is dropped, and the task with the runtime, at a point where the task gives the thread back. That point is always between two of its writes, each one transaction that the store keeps whole or not at all (local §3), so a server that starts next goes on from the store (local §6). A server takes no sole use of its store, so nothing refuses a second server over the same file, and each would go on with its runs.
 //!
 //! The two steps and the race of the signals are those of the program of <https://github.com/multistable/munus> at 8c0eb0e6115935a207ba2dc3b6b13d6971b142ca.
 
@@ -18,9 +18,9 @@ use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 
-use listen::{Bounds, Phases, Stop};
+use listen::{Bounds, Holds, Phases, Stop};
 use output::{ListenRefused, ListenWhy, ProgramRefusal, Readied, ServeReady};
-use runner_local::LocalRunner;
+use runner_local::{LocalRunner, Task};
 use runs_clock::SystemClock;
 use settings::Settings;
 use starting::{CHECKED_GRAPHS, CheckedGraphs, Waiters};
@@ -32,23 +32,27 @@ use tokio::time::{Instant, MissedTickBehavior, interval_at};
 use crate::describe;
 use crate::migrate::MOVES;
 use crate::route::{Routes, gate};
+use crate::space::Served;
 
 /// The bounds that the server holds its callers to, each chosen so:
 ///
 /// - `head`, 16 KiB: twice the least that the listener takes. A browser sends 1 or 2 KiB, and the rest is room for what a proxy on the way adds.
 /// - `head_time`, 10 s: a head takes milliseconds. A browser also opens connections ahead of need and sends nothing on them, and this is what frees their slots.
-/// - `body`, 2 MiB: the most that a call takes (API §1). This much is read off a refused call, or one of a route that takes no body, so that its caller reads the answer, and not a reset.
-/// - `body_time`, 10 s: as for a head.
-/// - `connections`, 128: each call takes one, and a page needs three or four. It stays below 256, the number of files that macOS lets a program open by default.
+/// - `body`, 16 MiB: the most that any call takes, `deploy`'s, and what is read off a refused request, or off one of a route that takes no body, so that its caller reads the answer, and not a reset, whatever route its request named. Each call's own bound stays its `Call`'s (API §1): 2 MiB, and 16 MiB for `deploy`.
+/// - `body_time`, 10 s: as for a head. It covers `deploy`'s 16 MiB too, so a caller that sends that much sends it within 10 s.
+/// - `connections`, 128 beside the [`HELD`] requests held open: each call takes one, and a page needs three or four, so the requests held open take none of the 128 on which a server answers at once (API §6). The listener counts them as one number, whatever each connection does, so where fewer than `HELD` are held open it answers on more than 128 at once, where API §6 has a connection past those 128 wait. Where the system lets the server open fewer files than that, as macOS's default of 256 does, an `accept` past that limit is refused, and the listener rests for 100 ms and accepts again.
 /// - `drain_time`, 10 s: as long as a head may take, so that a caller taken at the last moment has the time that any other has.
 pub(crate) const BOUNDS: Bounds = Bounds {
     head: 16_384,
     head_time: Duration::from_secs(10),
-    body: requests::BODY,
+    body: release_calls::DEPLOYMENT_BODY,
     body_time: Duration::from_secs(10),
-    connections: 128,
+    connections: 128 + HELD,
     drain_time: Duration::from_secs(10),
 };
+
+/// How many requests the server holds open at once, held requests of `read` and `take` together: API §6's bound, settings §2's default of `held`.
+pub(crate) const HELD: usize = 500;
 
 /// How long a server stopped by `SIGTERM` serves on while `/readyz` fails, so that whoever sends it calls learns to stop. With the bound on a drain's time, a stop ends within 15 s, half of what Kubernetes gives by default.
 const SERVING_ON: Duration = Duration::from_secs(5);
@@ -77,9 +81,9 @@ pub(crate) struct Listening {
 /// What the server keeps in its store: each context's tables, through a connection of its own to the one database.
 pub(crate) struct Kept {
     /// releases' tables.
-    releases: releases_sqlite::Tables,
+    pub(crate) releases: releases_sqlite::Tables,
     /// runs' tables.
-    runs: runs_sqlite::Tables,
+    pub(crate) runs: runs_sqlite::Tables,
 }
 
 /// Why a server does not listen.
@@ -148,6 +152,35 @@ pub(crate) fn store(settings: &Settings) -> Result<Kept, ProgramRefusal> {
     })
 }
 
+/// The runner's task over runs' tables and releases' in the store, the map of checked graphs and the server's clock.
+pub(crate) type Going = Task<runs_sqlite::Tables, releases_sqlite::Tables, SystemClock>;
+
+/// Returns what the calls in a space are answered over `store`, with `held` requests held open at once, and the runner's task, which goes on with the runs of `store` over the same tables, map of checked graphs, waiters and clock once it is spawned.
+pub(crate) fn served(store: Kept, held: usize) -> (Served, Going) {
+    let releases = Arc::new(store.releases);
+    let runs = Arc::new(store.runs);
+    let graphs = Arc::new(CheckedGraphs::new(CHECKED_GRAPHS));
+    let waiters = Arc::new(Waiters::default());
+    let clock = Arc::new(SystemClock);
+    let (runner, task) = LocalRunner::new(
+        Arc::clone(&runs),
+        Arc::clone(&releases),
+        Arc::clone(&graphs),
+        Arc::clone(&waiters),
+        Arc::clone(&clock),
+    );
+    let served = Served {
+        releases,
+        runs,
+        graphs,
+        waiters,
+        clock,
+        runner,
+        holds: Holds::new(held),
+    };
+    (served, task)
+}
+
 impl Listening {
     /// Listens where `settings` say, with the routes that read from `store`, takes the signals that stop the server, and spawns the runner's task over `store` on its runtime.
     ///
@@ -166,26 +199,15 @@ impl Listening {
             .block_on(TcpListener::bind(address))
             .map_err(|error| unlistened(address, error))?;
         let address = listener.local_addr().map_err(unrun)?;
-        let releases = Arc::new(store.releases);
-        let routes = Routes::new(
-            described,
-            phases.clone(),
-            gate(settings, address),
-            Arc::clone(&releases),
-        );
+        let (served, task) = served(store, HELD);
+        let runner = served.runner.clone();
+        let routes = Routes::new(described, phases.clone(), gate(settings, address), served);
         let signals = {
             let _entered = runtime.enter();
             let interrupt = signal(SignalKind::interrupt()).map_err(unrun)?;
             let terminate = signal(SignalKind::terminate()).map_err(unrun)?;
             (interrupt, terminate)
         };
-        let (runner, task) = LocalRunner::new(
-            Arc::new(store.runs),
-            releases,
-            Arc::new(CheckedGraphs::new(CHECKED_GRAPHS)),
-            Arc::new(Waiters::default()),
-            Arc::new(SystemClock),
-        );
         runtime.spawn(task.go_on());
         Ok(Self {
             runtime,

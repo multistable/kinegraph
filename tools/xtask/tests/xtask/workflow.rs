@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What CI does beside judging: what it keeps for later runs, how it asks a registry, what a red job says, and how long a run took.
 
-use crate::tree::{Said, Tree};
+use crate::tree::{Said, Tree, read};
 
 /// Returns the text of a file of this repository, by its path under `.github/`.
 pub(crate) fn held(path: &str) -> String {
-    let github = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github");
-    std::fs::read_to_string(github.join(path)).unwrap()
+    read(&format!(".github/{path}"))
 }
 
 /// Returns the steps of the job `job`, each as its lines stand.

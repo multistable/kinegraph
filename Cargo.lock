@@ -610,6 +610,7 @@ dependencies = [
  "kinegraph-at-once",
  "kinegraph-check",
  "kinegraph-cli-runtime",
+ "kinegraph-deployed-spaces",
  "kinegraph-deployments",
  "kinegraph-graphs",
  "kinegraph-kept-deployments",
@@ -617,17 +618,23 @@ dependencies = [
  "kinegraph-listen",
  "kinegraph-output",
  "kinegraph-principals",
+ "kinegraph-release-calls",
  "kinegraph-releases-sqlite",
  "kinegraph-requests",
+ "kinegraph-run-calls",
  "kinegraph-runner",
  "kinegraph-runner-local",
  "kinegraph-runs",
  "kinegraph-runs-clock",
  "kinegraph-runs-sqlite",
+ "kinegraph-sdk",
  "kinegraph-settings",
  "kinegraph-starting",
  "kinegraph-store",
  "kinegraph-ui-files",
+ "kinegraph-worker-calls",
+ "schemars",
+ "serde",
  "serde_json",
  "tokio",
 ]
@@ -680,6 +687,7 @@ name = "kinegraph-cli-runtime"
 version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-graphs",
+ "kinegraph-number",
  "kinegraph-output",
  "serde_json",
 ]
@@ -1180,6 +1188,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-cli-runtime",
+ "kinegraph-number",
  "kinegraph-output",
  "kinegraph-principals",
  "sha2",

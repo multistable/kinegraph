@@ -22,17 +22,25 @@ workspace = true
 # gives the body of an answer that is bytes and no text, as a file of the web page may
 # be. Of tokio, beside the workspace's `net`, `rt` and `time`, for what it runs on:
 # `signal`, for what stops the server. `graphs` lists the rules that a finding names,
-# whose names `describe` answers.
+# whose names `describe` answers. The calls in a space are answered by their routes:
+# runs' `start` and `read` (`run-calls`), the worker's `take`, `beat` and `settle`
+# (`worker-calls`) and releases' `deploy` (`release-calls`); `/readyz` asks releases'
+# tables for the spaces in which something was deployed, through `deployed-spaces`;
+# `access` names the space that each is handed, and the tests' permissions and roles.
 [dependencies]
+access.workspace = true
 cli-runtime.workspace = true
+deployed-spaces.workspace = true
 graphs.workspace = true
 http-body-util = { version = "0.1.5", default-features = false }
 hyper = { version = "1.12.0", default-features = false, features = ["http1", "server"] }
 listen.workspace = true
 output.workspace = true
 principals.workspace = true
+release-calls.workspace = true
 releases-sqlite.workspace = true
 requests.workspace = true
+run-calls.workspace = true
 runner-local.workspace = true
 runs-clock.workspace = true
 runs-sqlite.workspace = true
@@ -42,10 +50,9 @@ starting.workspace = true
 store.workspace = true
 tokio = { workspace = true, features = ["signal"] }
 ui-files.workspace = true
+worker-calls.workspace = true
 
 [dev-dependencies]
-# The tests name a permission, a role and a space of `access`.
-access.workspace = true
 # `at-once` and `kept-deployments` keep a deployment in a store, with no runtime,
 # before a server starts over it: its revision through `check` and `deployments`,
 # by the texts that the deployments' tests keep, included by their path; `runner`
@@ -63,6 +70,12 @@ kept-deployments.workspace = true
 kept-runs.workspace = true
 runner.workspace = true
 runs.workspace = true
+# The proof over HTTP works its run with a worker of the Rust library, `sdk`, whose kind
+# states what it takes and gives by types that derive their schemas and their reading
+# (`schemars` and `serde`, as the library takes them).
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
+sdk.workspace = true
+serde = { version = "1.0.228", default-features = false, features = ["derive", "std"] }
 # tokio's `test-util` lets a test stop the clock, so that the heartbeat's period
 # passes at once.
 tokio = { workspace = true, features = ["test-util"] }
