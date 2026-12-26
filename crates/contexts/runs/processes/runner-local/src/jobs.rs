@@ -9,7 +9,7 @@ use kept_live_runs::{HandOut, KeptLiveRuns, NotHandedOut, ReadyAttempt, deadline
 use kept_runs::KeptRuns;
 use runner::{Clock, Unavailable};
 use runs::record::Worker;
-use runs::{Attempt, Instant, Job, MaxJobs, RunId, TakeReply, WaitSeconds, Work};
+use runs::{Attempt, Instant, Job, MaxJobs, RunId, TakeReply, WaitSeconds};
 use tokio::task::yield_now;
 
 use crate::handle::Taking;
@@ -182,23 +182,8 @@ fn wait(taking: &Taking) -> Duration {
 
 /// Returns the job that a worker is handed for `attempt`, an attempt of the run `run` of `space` handed out at `now` under `trace` (worker §2): the attempt as the step that asked for it wrote it, which names no connection, and a deadline at its hand-out's instant and its `timeout_seconds` after it, as the store counts it ([`deadline`]) (worker §4).
 fn job(space: &Space, run: &RunId, attempt: &Attempt, now: Instant, trace: String) -> Job {
-    Job {
-        key: attempt.job.clone(),
-        attempt: attempt.attempt,
-        space: space.clone(),
-        work: Work::Effect {
-            kind: attempt.kind.clone(),
-            version: attempt.version.clone(),
-            run: run.clone(),
-            node: attempt.node.clone(),
-            tag: attempt.tag.clone(),
-            config: attempt.config.clone(),
-            connection: None,
-            secrets: attempt.secrets.clone(),
-        },
-        deadline: deadline(now, attempt.timeout_seconds),
-        trace,
-    }
+    let deadline = deadline(now, attempt.timeout_seconds);
+    Job::handed_out(space, run, attempt, deadline, trace)
 }
 
 /// Returns a trace made for one hand-out, as version `00` of the W3C's Trace Context writes it in `traceparent`: a trace's id of 16 random bytes and a parent's id of 8, each in lower-case hexadecimal, and the flags `00`, since this build records no span of the runner's own. None where the system gives no random bytes, or gives an id that is all zero, which the Trace Context refuses.
