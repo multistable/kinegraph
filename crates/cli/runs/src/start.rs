@@ -6,16 +6,16 @@
 use std::num::NonZeroU32;
 
 use access::Permission;
-use cli_client::{Met, Object, Options, reply_unread, timed_out, within};
-use cli_runtime::{Place, shell_word};
+use cli_client::{Client, Files, Met, Object, Passed, reply_unread};
+use cli_runtime::shell_word;
 use output::{
-    Asks, Context, Effect, Lasting, Leaf as Fields, LeafDescription, Line, NextAction, PROGRAM,
-    ProgramReason, Reason, ResultSchema,
+    Asks, Context, Effect, Lasting, Leaf as Fields, NextAction, PROGRAM, ProgramReason, Reason,
+    ResultSchema,
 };
 use runs::StartReply;
 use serde_json::{Map, Value, json};
 
-use crate::{ASKED, parameters, refused, template, text};
+use crate::{ASKED, parameters, template, text};
 
 /// The leaf's path.
 pub(crate) const PATH: &str = "runs start";
@@ -96,59 +96,39 @@ pub(crate) fn judged(member: &str, value: &str, input: &mut bool) -> Result<Valu
     }
 }
 
-/// Runs the leaf with `args`, as `asking` gives it to ask, and returns its line.
-pub(crate) fn ran(
-    leaf: &LeafDescription,
-    args: &Map<String, Value>,
-    mut asking: cli_client::Asking<'_>,
-) -> Result<Line, cli_client::Fault> {
-    let (mut options, mut objects, mut body) = (Options::default(), Vec::new(), Map::new());
-    for (member, value) in args {
-        let judged = options.take(member, text(value)).unwrap_or_else(|| {
-            if member == "event" || member == "labels" {
-                Object::of(member, text(value)).map(|object| objects.push((member, object)))
-            } else {
-                body.insert(member.clone(), value.clone());
-                Ok(())
-            }
-        });
-        if let Err(refusal) = judged {
-            return refused(leaf, args, &Place::default(), &Met::Program(refusal));
-        }
+/// Returns what the leaf passes back when it runs with `words`, its arguments but `--server` and `--space`, through `client`, with the caller's `files`, from which the objects that `--event` and `--labels` name are read: the reply, whole and as it is cut, and the next action that reads the run that it names; or what it met.
+///
+/// # Errors
+///
+/// What reading an object or the call met, and `reply_unread` of a reply that names no run.
+pub(crate) async fn ran(
+    words: &Map<String, Value>,
+    client: &Client,
+    files: &mut Files<'_>,
+) -> Result<Passed, Box<Met>> {
+    let program = |refusal| Box::new(Met::Program(refusal));
+    let mut body = Map::new();
+    for (member, value) in words {
+        let value = if member == "event" || member == "labels" {
+            let object = Object::of(member, text(value)).map_err(program)?;
+            Value::Object(object.read(member, files).map_err(program)?)
+        } else {
+            value.clone()
+        };
+        body.insert(member.clone(), value);
     }
-    let client = match cli_client::Client::told(asking.judged, options, asking.variables) {
-        Ok(client) => client,
-        Err(untold) => return refused(leaf, args, &untold.place, &Met::Program(untold.refusal)),
-    };
-    let files = &mut asking.files;
-    let work = async {
-        for (member, object) in objects {
-            let read =
-                (object.read(member, files)).map_err(|refusal| Box::new(Met::Program(refusal)))?;
-            body.insert(member.clone(), Value::Object(read));
-        }
-        client.call(Context::Runs, "start", &body, 0).await
-    };
-    let place = client.place();
-    let reply = match within(TIMEOUT, work)? {
-        None => return refused(leaf, args, place, &Met::Program(timed_out(TIMEOUT))),
-        Some(Err(met)) => return refused(leaf, args, place, &met),
-        Some(Ok(reply)) => reply,
-    };
+    let reply = client.call(Context::Runs, "start", &body, 0).await?;
     let Some(run) = reply.get("run").and_then(Value::as_str) else {
-        return refused(leaf, args, place, &reply_unread(Some(200)));
+        return Err(reply_unread(Some(200)));
     };
     let read = NextAction {
         command: format!("{PROGRAM} runs read {}{}", shell_word(run), client.asking()),
         description: "Read the run's record.".to_owned(),
     };
-    let result = Value::Object(reply.clone());
-    Ok(cli_runtime::passed_line(
-        leaf,
-        args,
-        place,
-        &result,
-        Value::clone,
-        vec![read],
-    ))
+    let result = Value::Object(reply);
+    Ok(Passed {
+        cut: result.clone(),
+        result,
+        next_actions: vec![read],
+    })
 }

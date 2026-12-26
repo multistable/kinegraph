@@ -15,7 +15,7 @@ use output::{
     CredentialSource, CredentialUnusable, CredentialWhy, InvalidArgument, InvalidVariable, Named,
     ProgramRefusal, ServerAsked, Source as Given, SpaceAsked,
 };
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 /// How an address is written, said in each refusal of one.
 const ADDRESS: &str = concat!(
@@ -106,6 +106,26 @@ pub struct Options {
 }
 
 impl Options {
+    /// Returns the options that `args`, a leaf's arguments, give, and the rest of the arguments, which are the leaf's own.
+    ///
+    /// # Errors
+    ///
+    /// `invalid_argument` of `--server` where it writes no address, which a reader that judged the words' forms refused before.
+    pub fn taken(args: &Map<String, Value>) -> Result<(Self, Map<String, Value>), ProgramRefusal> {
+        let mut options = Self::default();
+        let mut rest = Map::new();
+        for (member, value) in args {
+            let text = value.as_str().unwrap_or_default();
+            match options.take(member, text) {
+                Some(taken) => taken?,
+                None => {
+                    rest.insert(member.clone(), value.clone());
+                }
+            }
+        }
+        Ok((options, rest))
+    }
+
     /// Takes `value`, the value of the leaf's argument of `member`, where `member` is `server` or `space`, and returns whether it is one of the two: `None` where it is neither.
     ///
     /// # Errors

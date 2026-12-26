@@ -1,25 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `runs read <run>`: the call `read` (API §7.1, record §4), of a run's whole record, or of its update after a number, held for a change where `--wait-seconds` asks it (API §6), and the reply, the record or the update, as its result.
 //!
-//! The record holds what the run carried, so the result is untrusted (command line §11). A record whose line would be past its bound, or nest past the deepest that is read, is given cut to what fits a line, a `CutRecord`: its `number`, of `run` the fields that hold no content, its id, its workflow, its revision, its status, when it started and when it ended, and, in place of each list of the record, a count of its items under `counts`, with `result_cut`; `--out` writes the whole record to a file in its place (command line §10). Its result's schema is `ReadResult`, which the reply whole and the cut record each pass. Its line's `args` hold `after` and `wait_seconds` as the numbers that they write, as its parameters state them.
+//! The record holds what the run carried, so the result is untrusted (command line §11). A record whose line would be past its bound, or nest past the deepest that is read, is given cut to what fits a line, a `CutRecord`: its `number`, of `run` the fields that hold no content, its id, its workflow, its revision, its status, when it started and when it ended, and, in place of each list of the record, a count of its items under `counts`, with `result_cut`; the program writes the whole record to the file that `--out` names, in its place (command line §10). Its result's schema is `ReadResult`, which the reply whole and the cut record each pass. Its line's `args` hold `after` and `wait_seconds` as the numbers that they write, as its parameters state them.
 //!
 //! Where the run has not ended, the next action reads what changes in the record after its number, held for a minute: in every reply but one that holds the run's own fields of a run that has ended, so an update that leaves them out, as one in which they did not change does, is read on too, by the id that the leaf asked about, which the server found. A caller who asks with `--after` about a run that has already ended is answered with nothing new and no `run`, and is given that next action again: `runs wait` is the leaf that waits for a run to end.
 
 use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::RangeInclusive;
-use std::path::PathBuf;
 
 use access::Permission;
-use cli_client::{Met, Options, reply_unread, timed_out, within, written_out};
-use cli_runtime::{Place, shell_word};
+use cli_client::{Client, Met, Passed, reply_unread};
+use cli_runtime::shell_word;
 use output::{
-    Asks, Context, CutRecord, CutRun, Effect, Lasting, Leaf as Fields, LeafDescription, Line,
-    NextAction, PROGRAM, ProgramReason, ProgramRefusal, ReadResult, ResultSchema,
+    Asks, Context, CutRecord, CutRun, Effect, Lasting, Leaf as Fields, NextAction, PROGRAM,
+    ProgramReason, ReadResult, ResultSchema,
 };
 use runs::{MOST_AGREED, WaitSeconds};
 use serde_json::{Map, Value, json};
 
-use crate::{ASKED, parameters, refused, template, text};
+use crate::{ASKED, parameters, template, text};
 
 /// The leaf's path.
 pub(crate) const PATH: &str = "runs read";
@@ -90,108 +89,31 @@ pub(crate) fn judged(member: &str, value: &str) -> Result<Value, String> {
     number.map(Value::from).map_err(str::to_owned)
 }
 
-/// What the leaf's words ask: where it asks, the call's body, the file to write the record to, and how long the read is held.
-struct Asked {
-    /// The server and the space that the words give.
-    options: Options,
-    /// The call's body, with `after` and `wait_seconds` as numbers.
-    body: Map<String, Value>,
-    /// The file to write the whole record to, where `--out` gives one.
-    out: Option<PathBuf>,
-    /// How long the read is held, in whole seconds.
-    wait: u32,
-}
-
-/// Returns what the leaf's words ask, their values judged as the reader read them.
+/// Returns what the leaf passes back when it runs with `words`, its arguments but `--server`, `--space` and `--out`, which are the call's body, through `client`: the reply whole, the record cut to what fits a line, and its next actions; or what it met.
 ///
 /// # Errors
 ///
-/// `invalid_argument` of `--server` where it writes no address, which the reader judged before.
-fn asked(args: &Map<String, Value>) -> Result<Asked, ProgramRefusal> {
-    let mut asked = Asked {
-        options: Options::default(),
-        body: Map::new(),
-        out: None,
-        wait: 0,
-    };
-    for (member, value) in args {
-        if let Some(judged) = asked.options.take(member, text(value)) {
-            judged?;
-            continue;
-        }
-        match member.as_str() {
-            "out" => asked.out = Some(PathBuf::from(text(value))),
-            "wait_seconds" => {
-                asked.wait = (value
-                    .as_u64()
-                    .and_then(|seconds| u32::try_from(seconds).ok()))
-                .unwrap_or_default();
-                asked.body.insert(member.clone(), value.clone());
-            }
-            _ => {
-                asked.body.insert(member.clone(), value.clone());
-            }
-        }
-    }
-    Ok(asked)
-}
-
-/// Runs the leaf with `args`, as `asking` gives it to ask, and returns its line.
-pub(crate) fn ran(
-    leaf: &LeafDescription,
-    args: &Map<String, Value>,
-    asking: cli_client::Asking<'_>,
-) -> Result<Line, cli_client::Fault> {
-    let Asked {
-        options,
-        body,
-        out,
-        wait,
-    } = match asked(args) {
-        Ok(asked) => asked,
-        Err(refusal) => return refused(leaf, args, &Place::default(), &Met::Program(refusal)),
-    };
-    let client = match cli_client::Client::told(asking.judged, options, asking.variables) {
-        Ok(client) => client,
-        Err(untold) => return refused(leaf, args, &untold.place, &Met::Program(untold.refusal)),
-    };
-    let place = client.place();
-    let work = client.call(Context::Runs, "read", &body, wait);
-    let reply = match within(TIMEOUT, work)? {
-        None => return refused(leaf, args, place, &Met::Program(timed_out(TIMEOUT))),
-        Some(Err(met)) => return refused(leaf, args, place, &met),
-        Some(Ok(reply)) => reply,
-    };
+/// What the call met, and `reply_unread` of a reply that holds no record's number.
+pub(crate) async fn ran(words: &Map<String, Value>, client: &Client) -> Result<Passed, Box<Met>> {
+    let wait = (words.get("wait_seconds").and_then(Value::as_u64))
+        .and_then(|seconds| u32::try_from(seconds).ok())
+        .unwrap_or_default();
+    let reply = client.call(Context::Runs, "read", words, wait).await?;
     let Some(number) = (reply.get("number").and_then(Value::as_u64)).and_then(NonZeroU64::new)
     else {
-        return refused(leaf, args, place, &reply_unread(Some(200)));
+        return Err(reply_unread(Some(200)));
     };
-    let asked = args.get("run").map_or_default(text);
-    let next_actions = (held(&reply, number.get(), asked, &client).into_iter())
+    let asked = words.get("run").map_or_default(text);
+    let next_actions = (held(&reply, number.get(), asked, client).into_iter())
         .chain([cli_runtime::describe_leaf(PATH)])
         .collect();
     let result = Value::Object(reply);
     let cut = cut(&result, number);
-    match out {
-        Some(named) => match written_out(&named, &result, asking.files.folder) {
-            Ok(out) => Ok(cli_runtime::out_line(
-                leaf,
-                args,
-                place,
-                &out,
-                next_actions,
-            )?),
-            Err(refusal) => refused(leaf, args, place, &Met::Program(refusal)),
-        },
-        None => Ok(cli_runtime::passed_line(
-            leaf,
-            args,
-            place,
-            &result,
-            |_| cut,
-            next_actions,
-        )),
-    }
+    Ok(Passed {
+        result,
+        cut,
+        next_actions,
+    })
 }
 
 /// Returns the next action that reads what changes in a record after `number`, held for a minute, where its run has not ended: of the run that the reply names, or else of `asked`, the run that the leaf asked about, which the server found, since it answered with a reply (command line §10 item 6). Where the reply holds the run's own fields and the run has ended, there is none.
@@ -199,7 +121,7 @@ fn held(
     reply: &Map<String, Value>,
     number: u64,
     asked: &str,
-    client: &cli_client::Client,
+    client: &Client,
 ) -> Option<NextAction> {
     let run = match reply.get("run") {
         Some(run) if run.get("ended_at").is_some() => return None,
