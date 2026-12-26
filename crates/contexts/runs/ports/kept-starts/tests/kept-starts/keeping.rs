@@ -11,7 +11,7 @@ use access::Space;
 use at_once::at_once;
 use graphs::WorkflowName;
 use kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
-use kinegraph_kept_starts::{KeptStarts, Waiting, Written};
+use kinegraph_kept_starts::{KeptStarts, Pending, Written};
 use runs::record::RecordWrite;
 use runs::{RunId, StartKey};
 
@@ -28,21 +28,21 @@ pub(crate) enum Fault {
     NeverWritten,
     /// It reads a start back by its run's id, in whichever space keeps it.
     AnySpace,
-    /// It lists as waiting every start whose run has not ended, whatever its record's number.
+    /// It lists as pending every start whose run has not ended, whatever its record's number.
     WhileLive,
-    /// It lists the starts that wait in the order of their runs' ids.
+    /// It lists the starts of pending runs in the order of their runs' ids.
     ByRun,
     /// It reads a start back after the write that ended its run.
     AfterTheEnd,
-    /// It lists, of the starts that wait, those of the space of the first start that it kept alone.
+    /// It lists, of the starts of pending runs, those of the space of the first start that it kept alone.
     FirstSpaceAlone,
-    /// It lists the starts that wait in the order of their instants' texts, not of the instants.
+    /// It lists the starts of pending runs in the order of their instants' texts, not of the instants.
     ByText,
-    /// It judges whether a start waits by the least record's number of a start of its run's id, in whichever space keeps it.
+    /// It judges whether a start's run is pending by the least record's number of a start of its run's id, in whichever space keeps it.
     RecordById,
-    /// It lists the starts that wait at one instant in the order of their runs' ids, then of their spaces.
+    /// It lists the starts of pending runs taken at one instant in the order of their runs' ids, then of their spaces.
     RunBeforeSpace,
-    /// It lists the starts that wait in the order of their spaces, then of their instants.
+    /// It lists the starts of pending runs in the order of their spaces, then of their instants.
     SpaceFirst,
     /// It compares runs' ids with each `-` left out.
     SkipsHyphens,
@@ -200,9 +200,9 @@ impl KeptStarts for Keeping {
         }))
     }
 
-    fn waiting(&self) -> impl Future<Output = Result<Vec<Waiting>, NotRead>> + Send {
+    fn pending(&self) -> impl Future<Output = Result<Vec<Pending>, NotRead>> + Send {
         ready(self.reading(|kept| {
-            let mut waiting = Vec::new();
+            let mut pending = Vec::new();
             for ((space, run), start) in &kept.starts {
                 let number = if self.has(Fault::RecordById) {
                     let same_id = kept.starts.iter().filter(|((_, id), _)| id == run);
@@ -213,38 +213,38 @@ impl KeptStarts for Keeping {
                 let first = number == NonZeroU64::MIN || self.has(Fault::WhileLive);
                 let shown = kept.first.as_ref() == Some(space) || !self.has(Fault::FirstSpaceAlone);
                 if first && shown && !start.ended {
-                    waiting.push(Waiting {
+                    pending.push(Pending {
                         space: space.clone(),
                         run: run.clone(),
                         at: start.written.at,
                     });
                 }
             }
-            waiting.sort_by(|one, two| self.ordered(one, two));
-            waiting
+            pending.sort_by(|one, two| self.ordered(one, two));
+            pending
         }))
     }
 }
 
 impl Keeping {
-    /// Returns how `one` and `two` of the starts that wait are ordered: by their instants, then their spaces, then their runs' ids, or as its fault orders them.
-    fn ordered(&self, one: &Waiting, two: &Waiting) -> Ordering {
+    /// Returns how `one` and `two` of the starts of pending runs are ordered: by their instants, then their spaces, then their runs' ids, or as its fault orders them.
+    fn ordered(&self, one: &Pending, two: &Pending) -> Ordering {
         let hyphenless = |run: &RunId| run.0.replace('-', "");
         if self.has(Fault::ByRun) {
             one.run.cmp(&two.run)
         } else if self.has(Fault::ByText) {
             let text =
-                |start: &Waiting| (start.at.to_string(), start.space.clone(), start.run.clone());
+                |start: &Pending| (start.at.to_string(), start.space.clone(), start.run.clone());
             text(one).cmp(&text(two))
         } else if self.has(Fault::RunBeforeSpace) {
             (one.at, &one.run, &one.space).cmp(&(two.at, &two.run, &two.space))
         } else if self.has(Fault::SpaceFirst) {
             (&one.space, one.at, &one.run).cmp(&(&two.space, two.at, &two.run))
         } else if self.has(Fault::SkipsHyphens) {
-            let skipped = |start: &Waiting| (start.at, start.space.clone(), hyphenless(&start.run));
+            let skipped = |start: &Pending| (start.at, start.space.clone(), hyphenless(&start.run));
             skipped(one).cmp(&skipped(two))
         } else if self.has(Fault::SpaceSkipsHyphens) {
-            let skipped = |start: &Waiting| {
+            let skipped = |start: &Pending| {
                 let space = start.space.as_str().replace('-', "");
                 (start.at, space, start.run.clone())
             };

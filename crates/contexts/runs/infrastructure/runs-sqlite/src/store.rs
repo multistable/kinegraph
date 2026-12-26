@@ -26,7 +26,7 @@ use runs::{Instant, Occurrence, RunId};
 use sqlite::{Error, OptionalExtension, Transaction, params, unreadable};
 
 pub(crate) use self::keeping::{start, whole, write};
-pub(crate) use self::reading::{counted, ended_of, named, parts, start_written, starts_waiting};
+pub(crate) use self::reading::{counted, ended_of, named, parts, pending_starts, start_written};
 
 use self::keeping::{numbered, parts_kept};
 use self::reading::held;

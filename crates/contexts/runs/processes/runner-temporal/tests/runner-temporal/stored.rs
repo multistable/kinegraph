@@ -10,7 +10,7 @@ use at_once::at_once;
 use kinegraph_access::Space;
 use kinegraph_graphs::WorkflowName;
 use kinegraph_kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
-use kinegraph_kept_starts::{KeptStarts, Waiting, Written};
+use kinegraph_kept_starts::{KeptStarts, Pending, Written};
 use kinegraph_runs::record::RecordWrite;
 use kinegraph_runs::{RunId, StartKey};
 use tokio::sync::watch;
@@ -181,7 +181,7 @@ impl KeptStarts for Stored {
         ready(at_once(self.kept.written(space, run)).unwrap())
     }
 
-    fn waiting(&self) -> impl Future<Output = Result<Vec<Waiting>, NotRead>> + Send {
-        ready(at_once(self.kept.waiting()).unwrap())
+    fn pending(&self) -> impl Future<Output = Result<Vec<Pending>, NotRead>> + Send {
+        ready(at_once(self.kept.pending()).unwrap())
     }
 }

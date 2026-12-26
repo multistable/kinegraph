@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the module reads: the run that a key names, a record whole or after a number, a record's number and ended mark, what a start was kept with, and the starts that wait for a program, each row read as the port's type, or answered as [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept.
+//! What the module reads: the run that a key names, a record whole or after a number, a record's number and ended mark, what a start was kept with, and the starts of pending runs, each row read as the port's type, or answered as [`NotRead::Unreadable`] where what the database holds cannot be read back as it was kept.
 
 use std::num::NonZeroU64;
 
 use access::Space;
 use graphs::WorkflowName;
 use kept_runs::{KeptParts, NotRead};
-use kept_starts::{Waiting, Written};
+use kept_starts::{Pending, Written};
 use runs::record::{PartKind, PartText};
 use runs::{Occurrence, RunId, StartKey};
 use sqlite::{Connection, Error, OptionalExtension, params, read};
@@ -126,7 +126,7 @@ pub(crate) fn start_written(
 /// Returns each start, of every space, whose run's record is numbered 1, in the order of the instants at which they were taken, compared as instants, then of their spaces, then of their runs' ids, the two compared byte by byte: one statement.
 ///
 /// The statement reads `runs_started`, which holds a row for each run that has not ended and no other, as its outer loop, and each row's record by its key: SQLite never reorders the tables of a `LEFT JOIN`, and this one stays a `LEFT JOIN` since its `WHERE` keeps a start whose record is not there, so its left table stays outer and no record of a run that ended is read. It reads each start whose record is not there or is numbered 1 or below, so that a start with no record, or with a number that no write makes, is answered as [`NotRead::Unreadable`] and not left out; the one number it reads that counts is 1. An instant is kept as the format writes it, which is not of one width, so its text does not compare as the instant does: the rows are read whole and sorted by their instants here.
-pub(crate) fn starts_waiting(connection: &Connection) -> Result<Vec<Waiting>, NotRead> {
+pub(crate) fn pending_starts(connection: &Connection) -> Result<Vec<Pending>, NotRead> {
     let mut statement = connection
         .prepare(
             "SELECT runs_started.space, runs_started.run, runs_started.at, runs_records.number \
@@ -142,20 +142,20 @@ pub(crate) fn starts_waiting(connection: &Connection) -> Result<Vec<Waiting>, No
         .map_err(|error| failed(&error))?
         .collect::<Result<Vec<(String, String, String, Option<i64>)>, Error>>()
         .map_err(|error| failed(&error))?;
-    let mut waiting = (rows.into_iter())
+    let mut pending = (rows.into_iter())
         .map(|(space, run, at, number)| {
             counted(number.ok_or(NotRead::Unreadable)?)?;
-            Ok(Waiting {
+            Ok(Pending {
                 space: space.parse().map_err(|_| NotRead::Unreadable)?,
                 run: RunId(run),
                 at: at.parse().map_err(|_| NotRead::Unreadable)?,
             })
         })
-        .collect::<Result<Vec<Waiting>, NotRead>>()?;
-    waiting.sort_by(|one, other| {
+        .collect::<Result<Vec<Pending>, NotRead>>()?;
+    pending.sort_by(|one, other| {
         (one.at, &one.space, &one.run.0).cmp(&(other.at, &other.space, &other.run.0))
     });
-    Ok(waiting)
+    Ok(pending)
 }
 
 /// Returns the number of the record of `run` in `space`, and whether a write ended the run, or none where no run of that id is kept there.
