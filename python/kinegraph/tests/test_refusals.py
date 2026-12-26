@@ -20,17 +20,24 @@ from kinegraph.refusals import (
     raised,
     reason_of,
 )
-from kinegraph.server import Met
+from kinegraph.server import REPLY_UNREAD, SERVER_UNREACHABLE, SERVER_UNVERIFIED, Met
 
 # The reasons that a server gives, with the class of each.
 REASONS = Path(__file__).parents[3] / "contracts/reasons.json"
 
-# The program's own reasons, which a call meets where no problem came (command line §5).
+# The program's own reasons, which a call meets where no problem came (command line §5), each
+# with its class and its title.
 OWN = {
-    "server_unreachable": Class.transient,
-    "server_unverified": Class.refused,
-    "reply_unread": Class.generic,
+    "server_unreachable": (Class.transient, SERVER_UNREACHABLE),
+    "server_unverified": (Class.refused, SERVER_UNVERIFIED),
+    "reply_unread": (Class.generic, REPLY_UNREAD),
 }
+
+
+def said(exception: type[Refusal]) -> str:
+    """Returns what an exception's docstring says after its first line, its white space joined."""
+    _, _, after = (exception.__doc__ or "").partition("\n\n")
+    return " ".join(after.split())
 
 
 def met(code: Class, reason: str, **details: JsonValue) -> Met:
@@ -51,27 +58,34 @@ def test_each_reason_has_its_exception_under_its_class_and_no_exception_stands_w
     """The exceptions of the reasons are the reasons of `contracts/reasons.json`, both ways.
 
     Scenario: each exception under a class's is read with the reason that its name gives, and so
-    is each class's own; the reasons of `contracts/reasons.json` are read with their classes,
-    beside the program's own three.
+    is each class's own; the reasons of `contracts/reasons.json` are read with their classes and
+    their titles, beside the program's own three and the titles that `kinegraph.server` gives them.
 
     Expected behavior:
     - the six classes' exceptions are the six classes of the problem, each named as its code;
     - each reason that is not a class's name has an exception of its own, under its class's;
     - a reason that has a class's name, such as `not_found`, is of that class;
-    - no exception stands for a reason that neither the file nor the program gives.
+    - no exception stands for a reason that neither the file nor the program gives;
+    - the docstring of each reason's exception says, after its first line, its reason's title and
+      nothing else.
     """
     stated = json.loads(REASONS.read_text("utf-8"))["items"]
-    given = {item["reason"]: Class(item["code"]) for item in stated} | OWN
+    given = {item["reason"]: (Class(item["code"]), item["title"]) for item in stated} | OWN
     classes = {reason_of(exception): exception.code for exception in CLASSES}
     of_reasons = {
-        reason_of(exception): exception.code
+        reason_of(exception): exception
         for of_class in CLASSES
         for exception in of_class.__subclasses__()
     }
 
     assert classes == {code.value: code for code in Class}
-    assert of_reasons == {reason: code for reason, code in given.items() if reason not in classes}
-    assert all(given[reason] is code for reason, code in classes.items() if reason in given)
+    assert {reason: exception.code for reason, exception in of_reasons.items()} == {
+        reason: code for reason, (code, _) in given.items() if reason not in classes
+    }
+    assert all(given[reason][0] is code for reason, code in classes.items() if reason in given)
+    assert {reason: said(exception) for reason, exception in of_reasons.items()} == {
+        reason: title for reason, (_, title) in given.items() if reason not in classes
+    }
 
 
 def test_the_runs_give_each_exception_of_a_refusal_beside_the_client_and_its_replies() -> None:
