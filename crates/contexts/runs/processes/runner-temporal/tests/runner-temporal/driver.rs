@@ -68,10 +68,10 @@ async fn drive_on(client: Client, case: &Case) -> Result<Ran, Unfinished> {
     };
     rig.deploy(case);
     let graphs = graphs();
-    let desk = Arc::new(Desk::of(case));
+    let worker = Arc::new(CaseWorker::of(case));
     let runtime = Runtime::from_current_tokio(RuntimeOptions::default()).map_err(|_| Unfinished)?;
     let options = WorkerOptions::new(SHOP.to_owned())
-        .register_activity::<Refund>(Arc::clone(&desk))
+        .register_activity::<Refund>(Arc::clone(&worker))
         .build();
     let mut jobs = Worker::new(&runtime, rig.client.clone(), options).map_err(|_| Unfinished)?;
     let stop = jobs.shutdown_handle();
@@ -88,7 +88,7 @@ async fn drive_on(client: Client, case: &Case) -> Result<Ran, Unfinished> {
         settled.ok().and(run)
     });
     let run = Box::pin(carried).await.ok_or(Unfinished)?;
-    if desk.unsettled.load(Ordering::SeqCst) {
+    if worker.unsettled.load(Ordering::SeqCst) {
         return Err(Unfinished);
     }
     let record = rig.record(&run).await;
@@ -119,16 +119,16 @@ pub(crate) fn by_step(
     by_step
 }
 
-/// What settles each attempt of a case's `refund` as the case says, and keeps whether one was asked for that the case does not settle.
-struct Desk {
+/// The test's own worker of Temporal's, which settles each attempt at a case's `refund` as the case says, and keeps whether one was asked for that the case does not settle.
+struct CaseWorker {
     /// The case.
     case: Case,
     /// Whether an attempt was asked for that the case does not settle.
     unsettled: AtomicBool,
 }
 
-impl Desk {
-    /// Returns what settles the attempts of `case`.
+impl CaseWorker {
+    /// Returns the worker that settles the attempts of `case`.
     fn of(case: &Case) -> Self {
         Self {
             case: case.clone(),
@@ -177,7 +177,7 @@ impl Desk {
     }
 }
 
-/// An attempt at `refund`'s work, as an activity of Temporal's, which [`Desk`] settles.
+/// An attempt at `refund`'s work, as an activity of Temporal's, which [`CaseWorker`] settles.
 struct Refund(PhantomData<()>);
 
 impl ActivityDefinition for Refund {
@@ -190,7 +190,7 @@ impl ActivityDefinition for Refund {
 }
 
 impl ExecutableActivity for Refund {
-    type Implementer = Desk;
+    type Implementer = CaseWorker;
     const REQUIRES_INSTANCE: bool = true;
 
     fn definition() -> Self {
@@ -198,24 +198,24 @@ impl ExecutableActivity for Refund {
     }
 
     fn execute(
-        receiver: Option<Arc<Desk>>,
+        receiver: Option<Arc<CaseWorker>>,
         _: ActivityContext,
         input: RawValue,
     ) -> BoxFuture<'static, Result<RawValue, ActivityError>> {
         Box::pin(async move {
-            let desk = receiver.ok_or_else(|| {
+            let worker = receiver.ok_or_else(|| {
                 ActivityError::Application(Box::new(
-                    ApplicationFailure::builder("no desk".to_owned())
+                    ApplicationFailure::builder("no case worker".to_owned())
                         .non_retryable(true)
                         .build(),
                 ))
             })?;
-            desk.settle(&input)
+            worker.settle(&input)
         })
     }
 }
 
-impl ActivityImplementer for Desk {
+impl ActivityImplementer for CaseWorker {
     fn register_all(self: Arc<Self>, definitions: &mut ActivityDefinitions) {
         definitions.register_activity::<Refund>(self);
     }
