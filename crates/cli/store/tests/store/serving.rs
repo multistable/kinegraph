@@ -257,27 +257,29 @@ fn a_further_connection_to_a_file_s_store_reads_what_the_first_wrote() {
 
 /// What a host meets on a store that it took is refused with the store's own path: the file of a `sqlite` store, and SQLite's name of a database in memory for a `memory` store, of the build whose moves served it.
 ///
-/// Scenario: a `sqlite` store and a `memory` store are each served in development by the two moves, and each is asked the refusal of a damaged page, and of a lock held past the busy time.
+/// Scenario: a `sqlite` store and a `memory` store are each served in development by the two moves, and each is asked the refusal of a damaged page, of a lock held past the busy time, and of a version past the moves, 9.
 ///
 /// Expected behavior:
 /// - the `sqlite` store's damaged page is `not_a_store` with its file's path, and the `memory` store's with `:memory:`;
-/// - each lock is `in_use`.
+/// - each lock is `in_use`;
+/// - each version is `version`, the build at 2 and the store at 9.
 #[test]
 fn what_a_host_meets_on_a_store_that_it_took_is_refused_with_its_own_path() {
     let (path, store) = store("refused-own");
     let file = served(&store, &MOVES, Mode::Development, PATIENT).unwrap();
     let memory = served(&Store::Memory, &MOVES, Mode::Development, PATIENT).unwrap();
 
-    let refused = [&file, &memory]
-        .map(|opened| [Fault::NotADatabase, Fault::Busy].map(|fault| opened.refusal(fault)));
+    let faults = || [Fault::NotADatabase, Fault::Busy, Fault::Newer { found: 9, moves: 2 }];
+    let refused = [&file, &memory].map(|opened| faults().map(|fault| opened.refusal(fault)));
 
     let not_a_store = |path: String| StoreRefusal::Refused(StoreRefused::NotAStore { path });
     let in_use = StoreRefusal::Refused(StoreRefused::InUse);
+    let newer = unserved(2, Some(9));
     assert_eq!(
         refused,
         [
-            [not_a_store(path.display().to_string()), in_use.clone()],
-            [not_a_store(":memory:".to_owned()), in_use],
+            [not_a_store(path.display().to_string()), in_use.clone(), newer.clone()],
+            [not_a_store(":memory:".to_owned()), in_use, newer],
         ]
     );
 }
