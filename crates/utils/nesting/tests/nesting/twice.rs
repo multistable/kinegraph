@@ -7,12 +7,13 @@ use pointer::Pointer;
 
 /// The first key named twice is found where its second naming stands, in an object inside a list inside an object, with the kind of the value there; keys are compared as they read unescaped.
 ///
-/// Scenario: texts whose object `o` holds the list `l`, whose second item names `c` twice, the second naming a list; that name `a` at the top and then `\u0061`, an object; and that name `r` around an object that names `q` twice.
+/// Scenario: texts whose object `o` holds the list `l`, whose second item names `c` twice, the second naming a list; that name `a` at the top and then `\u0061`, an object; that name `r` around an object that names `q` twice; and that name `a` twice, the second naming an object that names `b` twice.
 ///
 /// Expected behavior:
 /// - the first is found at `/o/l/1/c` as an array;
 /// - the second at `/a` as an object;
-/// - the third at `/p/q` as a number, the inner key, whose second naming comes first in the text.
+/// - the third at `/p/q` as a number, the inner key, whose second naming comes first in the text;
+/// - the fourth at `/a` as an object, the outer key, whose second naming comes before the inner one's.
 #[test]
 fn the_first_key_named_twice_is_found_where_it_stands() {
     let rows = [
@@ -27,6 +28,7 @@ fn the_first_key_named_twice_is_found_where_it_stands() {
             "/p/q",
             Found::Number,
         ),
+        (r#"{"a": 1, "a": {"b": 1, "b": 2}}"#, "/a", Found::Object),
     ];
     for (text, at, found) in rows {
         let Some(Twice {
