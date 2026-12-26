@@ -5,7 +5,8 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use graphs::ErrorType;
-use kept_live_runs::{NotRead, NotSettled};
+use kept_live_runs::NotSettled;
+use kept_runs::NotRead;
 use kinegraph_runner_local::NotAnswered;
 use log::Level;
 use runs::{Error, Failure, Found, Job, JobKey, Pointer, RunId, Settle, SettleReply, Settlement};

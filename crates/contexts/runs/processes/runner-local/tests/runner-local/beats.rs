@@ -2,7 +2,8 @@
 //! What a worker's `beat` is answered (local §4; worker §3, §4): `go_on` while the attempt is the worker's, its instant written; `unknown` where the store holds no such attempt of the space, or the attempt was never handed out; `stop` once the attempt has ended, at any instant after; unavailable where the store did not serve the call and while the limits that came are not read, whatever the cause; and unreadable where the store cannot read back what it holds of the attempt.
 
 use access::Space;
-use kept_live_runs::{NotBeaten, NotRead};
+use kept_live_runs::NotBeaten;
+use kept_runs::NotRead;
 use kinegraph_runner::Unavailable;
 use kinegraph_runner_local::NotAnswered;
 use log::Level;
