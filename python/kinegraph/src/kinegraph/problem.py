@@ -173,7 +173,7 @@ class DeploymentRefusalLater(Model):
 
     reasons: Annotated[list[JsonValue], Field(min_length=1)]
     stage: str
-    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
+    """A word that a later build adds as a case of the union, and that none of its cases holds (versions §2)."""
 
 
 class Finding(Model):
@@ -224,7 +224,7 @@ class DeploymentAloneReasonLater(Model):
     """Of a case that a later build adds: the members that every case holds."""
 
     reason: str
-    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
+    """A word that a later build adds as a case of the union, and that none of its cases holds (versions §2)."""
     workflows: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]]
 
 
@@ -287,7 +287,7 @@ class DeploymentTogetherReasonLater(Model):
     """Of a case that a later build adds: the members that every case holds."""
 
     reason: str
-    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
+    """A word that a later build adds as a case of the union, and that none of its cases holds (versions §2)."""
     workflows: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]]
 
 
@@ -435,7 +435,7 @@ class DeploymentGivenReasonLater(Model):
     """Of a case that a later build adds: the members that every case holds."""
 
     reason: str
-    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
+    """A word that a later build adds as a case of the union, and that none of its cases holds (versions §2)."""
     workflows: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]]
 
 

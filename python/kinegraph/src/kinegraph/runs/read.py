@@ -141,7 +141,7 @@ class OpenLater(Model):
     """Of a case that a later build adds: the members that every case holds."""
 
     open: str
-    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
+    """A word that a later build adds as a case of the union, and that none of its cases holds (versions §2)."""
     node: Annotated[str, Field(pattern="^[A-Za-z0-9_-]+$")]
     """A name in a document: letters, digits, `_` and `-`, as a node's id is written (document §2). A port, a message edge and a receive are named so too."""
     tag: str
@@ -507,7 +507,7 @@ class RunLater(Model):
     changed: Annotated[int, Field(ge=1, le=9007199254740991)]
     """The record's number at the write that last changed these fields."""
     status: str
-    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
+    """A word that a later build adds as a case of the union, and that none of its cases holds (versions §2)."""
     ended_at: Annotated[
         str | None,
         Field(
@@ -712,7 +712,7 @@ class FiringLater(Model):
     changed: Annotated[int, Field(ge=1, le=9007199254740991)]
     """The record's number at the write that last changed the firing."""
     phase: str
-    """A word that a later build adds as a case of the sum, and that none of its cases holds (versions §2)."""
+    """A word that a later build adds as a case of the union, and that none of its cases holds (versions §2)."""
 
 
 class Record(Model):
