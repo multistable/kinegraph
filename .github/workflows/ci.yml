@@ -5,7 +5,8 @@
 # the web page once, gives it to the job that builds the program, loads it from that
 # program in a browser, packs the same program as a wheel and as an image, and runs
 # the image in a cluster of the job's own. The job `scans` reads the workflows, the
-# licences and the commits. The last job, `ci-ok`, answers for them all.
+# licences and the commits, and the advisories where a pull request changes a lock file
+# or `deny.toml`. The last job, `ci-ok`, answers for them all.
 # It reads the repository and no secret, and publishes nothing.
 #
 # The steps that pack the wheel and push the image are munus's, from its
@@ -191,6 +192,26 @@ jobs:
             exit 1
           fi
           rm -f "$found"
+      # The four commands are `daily.yml`'s, which reads the advisories each day. Here they
+      # are read where the change itself may bring one in: it changes a lock file, or the
+      # list of the advisories that are passed by. Each lock file is read, whatever another
+      # found, as there, and the step fails where any reading did.
+      - name: Read the advisories, where the change moves a lock file
+        id: advisories
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --quiet "$BASE" HEAD -- Cargo.lock ui/pnpm-lock.yaml typescript/kinegraph/pnpm-lock.yaml python/uv.lock deny.toml; then
+            echo "The change moves no lock file, nor deny.toml: the advisories are daily.yml's."
+            exit 0
+          fi
+          status=0
+          cargo-deny --locked --config deny.toml check advisories || status=1
+          pnpm --dir ui audit || status=1
+          pnpm --dir typescript/kinegraph audit || status=1
+          uv --directory python audit --frozen --preview-features audit-command || status=1
+          exit "$status"
       - name: Say what to read
         if: failure()
         env:
@@ -201,6 +222,7 @@ jobs:
           workflows: Each annotation names the audit, and https://docs.zizmor.sh/audits/ says of each what to do.
           licences: Its log names each file. One that can carry a comment states its licence there, and `REUSE.toml` states the others'. Where reuse was not installed, its pins are in `tools/xtask/reuse.txt`.
           secrets: Its log names the rule and the commit, and no secret; `git show <commit>` shows where it stands. Revoke a real one first, since a push is public, and then take it out of the branch's commits. Where the canary was missed, the scan itself is at fault.
+          advisories: Its log names each crate or package and its advisory, of every lock file. Take a release that mends it. Where none does, the advisory's page says what to do: a crate's advisory is passed by in `deny.toml`, by its number and with why, and no such list is kept for a package of `ui`, `typescript/kinegraph` or `python`, whose dependency is replaced or taken out. Where `daily.yml` is red on `main` for the same advisory, the change did not bring it in.
           READ
 
   bundle:
