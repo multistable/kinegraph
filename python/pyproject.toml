@@ -27,7 +27,7 @@ dev = [
     # through `kinegraph/tests/aids/schemas.py`.
     "jsonschema>=4.26.0",
     # For what it depends on: the package itself is read from its source.
-    "kinegraph",
+    "kinegraph[temporal]",
     "pyright[nodejs]>=1.1.414",
     "pytest>=9.2.0",
     "pytest-timeout>=2.4.0",
