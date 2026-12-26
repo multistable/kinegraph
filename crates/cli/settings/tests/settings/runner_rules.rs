@@ -229,6 +229,44 @@ fn a_refused_mode_says_nothing_of_tls() {
     assert_eq!(named(read), [("mode".to_owned(), Layer::Option)]);
 }
 
+/// A `tls` that a layer gives is judged whatever `mode` is, since it stands over both modes' defaults (settings §1): where `mode` is refused, its rules are judged still.
+///
+/// Scenario: `--mode prod`, which is no mode, with the Temporal runner and its address, `tls = false` by the file, and `api_key_file` by its variable naming a file that is there.
+///
+/// Expected behavior:
+/// - two refusals: `mode` from the option, then `api_key_file` from the variable, with the change that removes it or sets `tls`.
+#[test]
+fn a_given_tls_is_judged_where_mode_is_refused() {
+    let key = folder().join(written(b"key"));
+
+    let refusals = refused(settings(
+        Some("[runner.temporal]\ntls = false"),
+        &[("--mode", "prod")],
+        &[
+            TEMPORAL[0],
+            TEMPORAL[1],
+            (
+                "KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE",
+                key.to_str().unwrap(),
+            ),
+        ],
+    ));
+
+    assert_eq!(refusals.len(), 2, "{refusals:?}");
+    assert_eq!(
+        (&refusals[0].0, refusals[0].1),
+        (&"mode".to_owned(), Layer::Option)
+    );
+    assert_eq!(
+        refusals[1],
+        (
+            "runner.temporal.api_key_file".to_owned(),
+            Layer::Variable,
+            "Remove `runner.temporal.api_key_file`, or set `runner.temporal.tls` to `true`: the API key is sent to Temporal over TLS alone, which this server does not speak to Temporal.".to_owned()
+        )
+    );
+}
+
 /// Each key of `runner.temporal.queues` is a namespace of kinds, and each queue's name a text that holds no `{` or `}` but in `{space}`; each fault is refused, in the file's order, naming the key and never the queue's name.
 ///
 /// Scenario: the Temporal runner, with a file whose queues are `shop`, `both` and `a_2`, which are taken, beside the keys `Shop`, `1shop`, `"shop.refunds"` and `""`, each with a taken name; and the names `{spaces}`, `a{b`, `a}`, `{space`, `{{space}}`, `""` and `1`, under keys that are taken.
