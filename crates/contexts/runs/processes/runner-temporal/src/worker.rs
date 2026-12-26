@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The server's own worker of Temporal's (Temporal runner §2, §8): on the server's queue, it carries each run's program and the server's two activities, and puts in the map of checked graphs each graph that a program asks for.
+//! The server's own worker of Temporal's (Temporal runner §2, §8): on the server's queue, it carries each run's program and the server's two activities, and puts in the map of checked graphs each graph that a program asks for; a watched worker's programs each tell its watcher each step that they make, the commands that they issued for it in the order issued, which the runners' suite holds a runner to (foundations §3, L13).
 
+use std::num::NonZeroU64;
 use std::pin::pin;
 use std::sync::Arc;
 
+use access::Space;
 use futures_util::future::{Either, select};
 use kept_deployments::KeptDeployments;
 use kept_runs::KeptRuns;
 use kept_starts::KeptStarts;
+use runs::{Command, RunId};
 use starting::CheckedGraphs;
 use temporalio_client::Client;
 use temporalio_sdk::{Runtime, Worker, WorkerOptions};
@@ -16,7 +19,6 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use crate::Queues;
 use crate::program::{Load, Program};
 use crate::server::Served;
-use crate::step_told::StepTold;
 
 /// The server's own worker of Temporal's, with what keeps the deployments and the map of checked graphs, from which it loads each graph that a program asks for.
 pub struct ServerWorker<D> {
@@ -28,6 +30,19 @@ pub struct ServerWorker<D> {
     deployments: Arc<D>,
     /// The map of checked graphs.
     graphs: Arc<CheckedGraphs>,
+}
+
+/// One step of a run's program, as it told its watcher once it issued the step's commands, which may be told of a task that then fails, so that Temporal never got its commands. Where Temporal carries the program on from its history, it makes its steps again and tells each again, under the same number.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StepTold {
+    /// The run's space.
+    pub space: Space,
+    /// The run's id.
+    pub run: RunId,
+    /// The step's number in the run, counted from 1.
+    pub step: NonZeroU64,
+    /// The step's commands, in the order in which the program issued them.
+    pub commands: Vec<Command>,
 }
 
 /// Temporal's library did not make the worker: its options, as this build gives them, or its connection, are refused.
