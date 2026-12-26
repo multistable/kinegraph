@@ -10,7 +10,7 @@ use std::process::Command;
 use runner::cases;
 use serde_json::{Value, json};
 
-use crate::running::{DEVELOPMENT, Running, posted, thin};
+use crate::running::{DEVELOPMENT, PATIENCE, Running, posted, take, thin, within};
 use crate::shared::folder;
 
 /// Returns the one line that the program writes when run with `words` in the folder `at`, with no variable but `variables`, and its exit.
@@ -118,6 +118,58 @@ fn runs_start_starts_a_run_and_its_next_action_reads_it() {
         (&again["result"]["verdict"], &again["result"]["run"]),
         (&json!("duplicate"), &json!(run))
     );
+}
+
+/// `runs read` gives the next action that reads what changes next for as long as the run has not ended, an update that leaves out the run's own fields among its replies, and none once it has.
+///
+/// Scenario: a run of the thin workflow is started and read whole; it is read again with `--after` its number, which nothing changed after, so the update holds no `run`; a worker then takes its job and settles it, and the run is read, whole, once it has completed.
+///
+/// Expected behavior:
+/// - the update holds no `run`, and its first next action reads the run that the leaf asked about after the same number, held for 60 seconds, of the same server and space;
+/// - the record of the completed run has no such next action: its one next action describes `runs read`.
+#[test]
+fn runs_read_reads_on_until_the_run_has_ended() {
+    let (_running, address, at) = deployed("asking-reads-on");
+    let server = format!("http://{address}");
+    let asked = ["--server", server.as_str(), "--space", "shop"];
+    let (started, _) = ran(
+        &at,
+        &[
+            &["runs", "start", "thin", "--event", r#"{"cents": 500}"#][..],
+            &asked,
+        ]
+        .concat(),
+        &[],
+    );
+    let run = started["result"]["run"].as_str().unwrap().to_owned();
+    let (whole, _) = ran(&at, &[&["runs", "read", &run][..], &asked].concat(), &[]);
+    let number = whole["result"]["number"].to_string();
+
+    let (update, _) = ran(
+        &at,
+        &[&["runs", "read", &run, "--after", &number][..], &asked].concat(),
+        &[],
+    );
+    let taken = posted(address, "runs/take", "", take(5).to_string().as_bytes()).json();
+    let job = &taken["jobs"][0];
+    let settle = json!({"protocol": 1, "key": job["key"], "attempt": job["attempt"], "result": {"refund_id": "r1"}});
+    let settled = posted(address, "runs/settle", "", settle.to_string().as_bytes());
+    let mut ended = Value::Null;
+    let completed = within(PATIENCE, || {
+        (ended, _) = ran(&at, &[&["runs", "read", &run][..], &asked].concat(), &[]);
+        ended["result"]["run"]["status"] == "completed"
+    });
+
+    assert_eq!(update["result"].get("run"), None, "{update}");
+    assert_eq!(
+        commands(&update)[0],
+        format!(
+            "kinegraph runs read {run} --after {number} --wait-seconds 60 --server {server} --space shop"
+        )
+    );
+    assert_eq!(settled.status, 200);
+    assert!(completed, "{ended}");
+    assert_eq!(commands(&ended), ["kinegraph describe runs read"]);
 }
 
 /// A server's problem is carried whole, by its code and its exit.

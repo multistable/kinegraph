@@ -2,6 +2,8 @@
 //! `runs read <run>`: the call `read` (API §7.1, record §4), of a run's whole record, or of its update after a number, held for a change where `--wait-seconds` asks it (API §6), and the reply, the record or the update, as its result.
 //!
 //! The record holds what the run carried, so the result is untrusted (command line §11). A record whose line would be past its bound, or nest past the deepest that is read, is given cut to what fits a line, a `CutRecord`: its `number`, of `run` the fields that hold no content, its id, its workflow, its revision, its status, when it started and when it ended, and, in place of each list of the record, a count of its items under `counts`, with `result_cut`; `--out` writes the whole record to a file in its place (command line §10). Its result's schema is `ReadResult`, which the reply whole and the cut record each pass. Its line's `args` hold `after` and `wait_seconds` as the numbers that they write, as its parameters state them.
+//!
+//! Where the run has not ended, the next action reads what changes in the record after its number, held for a minute: in every reply but one that holds the run's own fields of a run that has ended, so an update that leaves them out, as one in which they did not change does, is read on too, by the id that the leaf asked about, which the server found. A caller who asks with `--after` about a run that has already ended is answered with nothing new and no `run`, and is given that next action again: `runs wait` is the leaf that waits for a run to end.
 
 use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::RangeInclusive;
@@ -162,7 +164,8 @@ pub(crate) fn ran(
     else {
         return refused(leaf, args, place, &reply_unread(Some(200)));
     };
-    let next_actions = (held(&reply, number.get(), &client).into_iter())
+    let asked = args.get("run").map(text).unwrap_or_default();
+    let next_actions = (held(&reply, number.get(), asked, &client).into_iter())
         .chain([cli_runtime::describe_leaf(PATH)])
         .collect();
     let result = Value::Object(reply);
@@ -189,17 +192,18 @@ pub(crate) fn ran(
     }
 }
 
-/// Returns the next action that reads what changes in a record after `number`, held for a minute, where its run has not ended.
+/// Returns the next action that reads what changes in a record after `number`, held for a minute, where its run has not ended: of the run that the reply names, or else of `asked`, the run that the leaf asked about, which the server found, since it answered with a reply (command line §10 item 6). Where the reply holds the run's own fields and the run has ended, there is none.
 fn held(
     reply: &Map<String, Value>,
     number: u64,
+    asked: &str,
     client: &cli_client::Client,
 ) -> Option<NextAction> {
-    let run = reply
-        .get("run")
-        .filter(|run| run.get("ended_at").is_none())
-        .and_then(|run| run.get("run"))
-        .and_then(Value::as_str)?;
+    let run = match reply.get("run") {
+        Some(run) if run.get("ended_at").is_some() => return None,
+        Some(run) => run.get("run").and_then(Value::as_str).unwrap_or(asked),
+        None => asked,
+    };
     Some(NextAction {
         command: format!(
             "{PROGRAM} {PATH} {} --after {number} --wait-seconds {}{}",
