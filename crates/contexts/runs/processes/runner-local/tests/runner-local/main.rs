@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The local runner's tests, each on a runtime of one thread on which the runner's task is spawned: over runs' tables in SQLite, in memory, through a wrapper that counts their calls, plants an answer at a call, ends the server by force at a write and notes each write kept (`kept.rs`), each method named, and each plant refused at a method that does not give it (`plants.rs`); over releases' adapter in memory of the deployments, in which each of the runners' cases is live, and the texts that its tests keep, each included by its path; with starting's map of checked graphs, its waiters and its `start`, as the host hands them; and with the runner port's clock that the test moves, which stands still until a test moves it. A run is started by starting's `start`, and its jobs are handed out and settled through the runner, as a worker takes and settles them (`driver.rs`).
+//! The local runner's tests, each on a runtime of one thread on which the runner's task is spawned: over runs' tables in SQLite, in memory, through a wrapper that counts their calls, plants an answer at a call, ends the server by force at a write and notes each write kept (`kept.rs`), each method named, and each plant refused at a method that does not give it (`plants.rs`); over releases' adapter in memory of the deployments, in which each of the runners' cases is live, and the texts that its tests keep, each included by its path; with starting's map of checked graphs, its waiters and its `start`, as the host hands them; with the runner port's clock that the test moves, which stands still until a test moves it; and with the lines that the runner says, by starting's `said.rs`, included by its path. A run is started by starting's `start`, and its jobs are handed out and settled through the runner, as a worker takes and settles them (`driver.rs`).
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
@@ -226,7 +226,7 @@ pub(crate) fn workflow_of(case: &Case) -> String {
 /// Returns the runners' case named `name`.
 #[cfg(test)]
 pub(crate) fn case(name: &str) -> Case {
-    cases().into_iter().find(|case| case.name == name).unwrap()
+    kinegraph_runner::case(name).unwrap()
 }
 
 /// Runs `test` to its end on a runtime of one thread, on which each runner's task is spawned; what is still spawned is dropped with the runtime.
@@ -250,7 +250,7 @@ pub(crate) fn instant(text: &str) -> Instant {
     text.parse().unwrap()
 }
 
-/// What a runner and its task give can be sent between threads and lives as long as the program, over adapters that can be shared, so that a host spawns the task on a runtime of many threads and a route awaits a call of its own.
+/// What a runner and its task give can be sent between threads and lives as long as the program, over adapters that can be shared, so that a host can spawn the task, which tokio's `spawn` asks of it on a runtime of any kind, and a route that awaits a call of the runner gives what the listener can spawn.
 ///
 /// Scenario: a runner's task's `go_on`, and the runner's `carry_out`, `take`, `beat`, `settle` and `idle`, are each handed to a function that takes a value that can be sent and lives as long as the program.
 ///

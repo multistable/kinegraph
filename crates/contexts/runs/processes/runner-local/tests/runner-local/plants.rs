@@ -4,9 +4,8 @@
 use std::num::NonZeroU64;
 
 use graphs::Digest;
-use kept_live_runs::{
-    NotBeaten, NotFired, NotHandedOut, NotRead, NotSettled, NotStepped, StepWrite, Write,
-};
+use kept_live_runs::{NotBeaten, NotFired, NotHandedOut, NotSettled, NotStepped, StepWrite, Write};
+use kept_runs::NotRead;
 use runs::{Command, RunId};
 
 /// A method of the two ports that the wrapper adapts.

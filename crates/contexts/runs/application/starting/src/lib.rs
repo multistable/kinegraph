@@ -7,7 +7,6 @@
 //!
 //! [`CheckedGraphs`] holds the graphs of the revisions that were checked, by space and digest, and [`CheckedGraphs::graph`] says what a read of it checks. [`Waiters`] holds the held `read`s that wait, and [`Waiters::written`] is told of a write of a record, and wakes the held `read`s of that run past their `after`.
 
-mod first;
 mod graphs;
 mod read;
 mod start;

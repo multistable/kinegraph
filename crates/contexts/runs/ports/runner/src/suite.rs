@@ -17,7 +17,7 @@ use runs::record::Record;
 use runs::{Command, RunId};
 
 pub use case::{Case, graph_of};
-pub use cases::cases;
+pub use cases::{case, cases};
 pub use observed::{CommandSeen, FiringSeen, Observed, PhaseSeen, RunSeen, TokenSeen, observed};
 
 /// A clause of the suite, in the order in which [`suite`] holds a runner to them.
