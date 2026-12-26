@@ -86,7 +86,7 @@ What the worker page says of an attempt (§4) is kept by Temporal's own limits:
 
 | The worker page says | Under Temporal |
 |---|---|
-| an attempt is handed out | Temporal's history holds that a worker started the activity |
+| an attempt is handed out | Temporal keeps that a worker started the activity |
 | a worker beats at least every 30 seconds, and an attempt with no beat for 90 seconds is lost | the worker's library sends the activity's heartbeat. Temporal ends an activity with none for 90 seconds, and the runner settles the attempt as `attempt.lost` |
 | an attempt ends by its deadline | Temporal ends an activity that has run for the attempt's `timeout_seconds` (worker §4), and the runner settles the attempt as `attempt.timed_out` |
 | an attempt that no worker is handed waits that long | Temporal ends an activity that no worker started in the attempt's `timeout_seconds` (worker §4), and the runner settles the attempt as `attempt.no_worker` |
@@ -117,7 +117,7 @@ The work of a mounted process (manifest §1) is a program of Temporal's that its
 | `kinegraph.message` | the run's program | `id`, `name`, `payload` | a message of the process's own that was admitted (machine §5.8) |
 | `kinegraph.stop_emitting` | the run's program | `port` | the port is at its cap (machine §5.7) |
 
-The program is written with kinegraph's library for Temporal (worker §5), which sends the two signals and waits for Temporal's word that each is in the history of the run's program before it sends the next, so that the run's program is handed them in the order in which the program made them (§3). It says `kinegraph.ended` however the author's code ends: with nothing where the code returned, and with the `failure` where it ended in an error, whether the code gave the failure or the library caught the error, which it gives as `attempt.crashed` ([errors](errors.md) §3.1). What the program returns to Temporal is read by no one.
+The program is written with kinegraph's library for Temporal (worker §5), which sends the two signals and waits for Temporal's word that Temporal has each for the run's program before it sends the next, so that the run's program is handed them in the order in which the program made them (§3). It says `kinegraph.ended` however the author's code ends: with nothing where the code returned, and with the `failure` where it ended in an error, whether the code gave the failure or the library caught the error, which it gives as `attempt.crashed` ([errors](errors.md) §3.1). What the program returns to Temporal is read by no one.
 
 **It ends in one of three ways,** as the worker page says (§5). It says `kinegraph.ended`. Or the runner settles its attempt as `attempt.timed_out` at the deadline, by a timer of the run's own, which each execution sets again (§7), and cancels the program. Or the machine's `cancel` ends it: the runner asks Temporal to cancel the program by its id, and a program that has ended already is not there to cancel. A process that closes by an emission is cancelled so (machine §6), and its `kinegraph.ended`, if it comes, finds the firing closed and changes nothing (machine §5.3).
 
@@ -188,7 +188,6 @@ These add to the words of the pages that this one builds on. Temporal's own word
 | **Temporal namespace** | the part of a Temporal server that a kinegraph server works in. It is always said whole: a *namespace* is the part of a kind's name that says whose it is |
 | **the server's queue** | the queue on which the server's own workers of Temporal's take a run's program, what the program asks of the store, which is the record's writes, a call's starts and the writes and readings of a snapshot's pieces, and the work of kinegraph's own kinds |
 | **task**, of Temporal's | what Temporal's library takes of a program's history at one time, whether Temporal hands it the history or it reads a kept one again: what the history holds since the last task that was completed, or since the program's start. A task that failed or ran out of time is not counted, and what it held is taken with the next. Temporal calls it a workflow task |
-| **recorded**, of an occurrence | handed to the run's program by Temporal's library (§3) |
 | **continue as new** | to end one execution and start the next from a snapshot |
 | **piece**, of a snapshot | at most 1,048,576 bytes of what is written of a snapshot, in their order |
 | **worker deployment** | Temporal's name for the builds of one server's workers of Temporal's, taken together. It is always said whole: a *deployment* is what puts a space's revisions live |

@@ -27,7 +27,7 @@ Owns, each in one sense that two mechanisms share:
 **pattern** has two senses and **unread** three, each owned by its mechanism's hub; the row's **refusal** names the text's and the pattern's unread among its causes:
 
 - **pattern**: a predicate's, bounded (bounds §2), owned by the hub of `crates/mechanisms/predicate`; and a schema's, unbounded (bounds §4), owned by that of `crates/mechanisms/validator`.
-- **unread**: of a schema, owned by the hub of `crates/mechanisms/validator`; of a `JSONata` text, owned by that of `crates/mechanisms/jsonata`; and of a predicate's pattern, owned by that of `crates/mechanisms/predicate`.
+- **unread**: of a schema, owned by the hub of `crates/mechanisms/validator`; of a text, owned by that of `crates/mechanisms/jsonata`; and of a predicate's pattern, owned by that of `crates/mechanisms/predicate`.
 
 Never says:
 

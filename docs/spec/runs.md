@@ -58,7 +58,6 @@ Owns, each word with the page that defines it:
 | **ended**, of an attempt | [worker](worker.md) |
 | **withheld**, of a secret's value | [worker](worker.md) |
 | **recorded**, of an occurrence under the local runner | [local runner](local.md) |
-| **recorded**, of an occurrence under the Temporal runner | [Temporal runner](temporal.md) |
 | **taken**, of an occurrence under the local runner | [local runner](local.md) |
 | **sole use**, of a store | [local runner](local.md) |
 | **program**, of Temporal's | [Temporal runner](temporal.md) |
