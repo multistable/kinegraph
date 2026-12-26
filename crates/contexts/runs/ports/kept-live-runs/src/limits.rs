@@ -6,10 +6,7 @@ use std::time::Duration;
 
 use graphs::EngineErrorType;
 use runs::record::Worker;
-use runs::{Attempt, Error, Failure, Instant, Made};
-
-/// How long an attempt that a worker was handed may go with no beat: "An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from its latest beat, is *lost*" (worker §4).
-pub const LOST_AFTER: Duration = Duration::from_secs(90);
+use runs::{Attempt, Instant, LOST_AFTER, LimitFailure, Made};
 
 /// A limit of an attempt, past which the engine settles it as failed (worker §4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,36 +20,26 @@ pub enum Limit {
 }
 
 impl Limit {
-    /// Returns the engine's error type with which an attempt past this limit is settled (errors §3.1): `attempt.no_worker`, `attempt.lost` and `attempt.timed_out`.
+    /// Returns the failure that the engine makes of an attempt past this limit (worker §4, errors §3.1): `attempt.no_worker` past its wait, `attempt.lost` past its 90 seconds with no beat, and `attempt.timed_out` past its deadline.
     #[must_use]
-    pub const fn error_type(self) -> EngineErrorType {
+    pub const fn failure(self) -> LimitFailure {
         match self {
-            Self::Wait => EngineErrorType::AttemptNoWorker,
-            Self::Lost => EngineErrorType::AttemptLost,
-            Self::Deadline => EngineErrorType::AttemptTimedOut,
+            Self::Wait => LimitFailure::NoWorker,
+            Self::Lost => LimitFailure::Lost,
+            Self::Deadline => LimitFailure::TimedOut,
         }
     }
 
-    /// Returns the failure that the engine makes of an attempt past this limit (errors §3.1): its [`Limit::error_type`], a message with no value in it, no details, and another attempt allowed, as the type's row says.
-    ///
-    /// None where [`Made::new`], the one maker of a [`Made`], refuses that failure, which it does for none of the three limits: held by `each_limit_gives_the_engine_s_failure_of_its_error_type`.
+    /// Returns the engine's error type with which an attempt past this limit is settled (errors §3.1): that of its [`Limit::failure`].
+    #[must_use]
+    pub const fn error_type(self) -> EngineErrorType {
+        self.failure().error_type()
+    }
+
+    /// Returns the failure that the engine makes of an attempt past this limit, as [`LimitFailure::made`] gives it: none where [`Made::new`] refuses it, which it does for none of the three.
     #[must_use]
     pub fn made(self) -> Option<Made> {
-        let message = match self {
-            Self::Wait => "No worker was handed the attempt in its `timeout_seconds`.".to_owned(),
-            Self::Lost => format!("No beat came for {} seconds.", LOST_AFTER.as_secs()),
-            Self::Deadline => "The attempt had not ended by its deadline.".to_owned(),
-        };
-        Made::new(Failure {
-            error: Error {
-                error_type: self.error_type().error_type(),
-                message,
-                details: None,
-            },
-            retryable: true,
-            retry_after_seconds: None,
-        })
-        .ok()
+        self.failure().made()
     }
 }
 

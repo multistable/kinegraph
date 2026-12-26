@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A failure that the engine made of an attempt (machine §2, errors §3.1): which error types it may hold, with which details, the violation that it gives, and what it says of another attempt; and that it is read through the one function that builds it.
+//! A failure that the engine made of an attempt (machine §2, errors §3.1): which error types it may hold, with which details, the violation that it gives, and what it says of another attempt; that it is read through the one function that builds it; and the three that the engine makes of an attempt past one of its limits.
 
 use std::time::Duration;
 
 use graphs::{EngineErrorType, ErrorType};
-use kinegraph_runs::{Error, Failure, Found, Made, NotMade, Pointer, Violation};
+use kinegraph_runs::{
+    Error, Failure, Found, LOST_AFTER, LimitFailure, Made, NotMade, Pointer, Violation,
+};
 use serde_json::{Map, Value, json};
 
 use crate::literals::read;
@@ -226,4 +228,51 @@ fn a_made_failure_is_read_only_through_what_builds_it() {
         ),
         None
     );
+}
+
+/// Each failure past a limit is the engine's, of its error type, with its message, no details, and another attempt allowed.
+///
+/// Scenario: the failures that the engine makes of an attempt that no worker was handed, that went 90 seconds with no beat, and that had not ended by its deadline.
+///
+/// Expected behavior:
+/// - they are of `attempt.no_worker`, `attempt.lost` and `attempt.timed_out`;
+/// - each has its message, the 90 seconds' written from [`LOST_AFTER`], no details, `retryable` true and no wait;
+/// - [`LOST_AFTER`] is 90 seconds.
+#[test]
+fn each_failure_past_a_limit_is_the_engine_s_of_its_error_type() {
+    let rows = [
+        (
+            LimitFailure::NoWorker,
+            "attempt.no_worker",
+            "No worker was handed the attempt in its `timeout_seconds`.",
+        ),
+        (
+            LimitFailure::Lost,
+            "attempt.lost",
+            "No beat came for 90 seconds.",
+        ),
+        (
+            LimitFailure::TimedOut,
+            "attempt.timed_out",
+            "The attempt had not ended by its deadline.",
+        ),
+    ];
+    for (limit, error_type, message) in rows {
+        let error_type = ErrorType(error_type.to_owned());
+        assert_eq!(limit.error_type().error_type(), error_type);
+        let expected = Failure {
+            error: Error {
+                error_type,
+                message: message.to_owned(),
+                details: None,
+            },
+            retryable: true,
+            retry_after_seconds: None,
+        };
+        assert_eq!(
+            limit.made().map(|made| made.failure().clone()),
+            Some(expected)
+        );
+    }
+    assert_eq!(LOST_AFTER, Duration::from_secs(90));
 }

@@ -1,68 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The writes that a live run's step and hand-out carry into the store: the record's, which is the next after the record that it was made from and names its run, and each command's.
 //!
-//! What makes a write the next, and of which run, is checked here, once, where it is made. An adapter reads a [`NextWrite`], a [`StepWrite`] and a [`HandOut`] and cannot make one, so it never holds the check again; it holds only that the store still keeps the record that the write was made from.
+//! What makes a write the next, and of which run, is checked once, where a [`NextWrite`] is made; what makes a step's writes the step's, and a hand-out's its attempt's, is checked here, once, where each is made. An adapter reads a [`NextWrite`], a [`StepWrite`] and a [`HandOut`] and cannot make one, so it never holds the check again; it holds only that the store still keeps the record that the write was made from.
 
 use std::num::NonZeroU64;
 
 use std::num::NonZeroU32;
 
+use kept_runs::NextWrite;
 use machine::{attempt_key, finish_key, job_key, record_handed_out};
-use runs::record::{Firing, Open, Record, RecordWrite, Status, Worker};
+use runs::record::{Firing, Open, Record, Status, Worker};
 use runs::{Attempt, AttemptKey, Command, Ended, Instant, JobKey, RunId, TimerKey};
 
 use crate::FirstLimit;
-
-/// A write of a live run's record that is the next after the record that it was made from (record §1, §7): it names the run of both records; its number is the record's and it holds no part, or its number is the record's plus one and it holds a part, and every part that it holds was changed at that number; and a write that ends the run holds a part, since a run's end changes its own fields.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NextWrite {
-    /// The run whose record it is.
-    run: RunId,
-    /// The number of the record that the write was made from.
-    from: NonZeroU64,
-    /// The write.
-    record: RecordWrite,
-}
-
-impl NextWrite {
-    /// Returns the write of `after` that is the next after `before`, the record that it was made from: each part of `after` changed after `before`'s number, as [`RecordWrite::of`] makes it; none where the two are records of two runs, or the write is not the next.
-    #[must_use]
-    pub fn after(before: &Record, after: &Record) -> Option<Self> {
-        let from = before.number;
-        let record = RecordWrite::of(after, Some(from));
-        let unchanged = record.number == from && record.parts.is_empty();
-        let next = from.checked_add(1).is_some_and(|next| {
-            record.number == next
-                && !record.parts.is_empty()
-                && (record.parts.iter()).all(|part| part.changed == next)
-        });
-        let ends_whole = !record.ends || !record.parts.is_empty();
-        let one_run = before.run.run == after.run.run;
-        (one_run && (unchanged || next) && ends_whole).then(|| Self {
-            run: after.run.run.clone(),
-            from,
-            record,
-        })
-    }
-
-    /// Returns the run whose record it is.
-    #[must_use]
-    pub const fn run(&self) -> &RunId {
-        &self.run
-    }
-
-    /// Returns the number of the record that the write was made from.
-    #[must_use]
-    pub const fn made_from(&self) -> NonZeroU64 {
-        self.from
-    }
-
-    /// Returns the write.
-    #[must_use]
-    pub const fn record(&self) -> &RecordWrite {
-        &self.record
-    }
-}
 
 /// One step of a live run, as the store keeps it (local §3): the occurrence that it takes, what each of its commands writes, and the record's write, which names the run. Each attempt and each timer that it writes is open in the record after it, as it writes it, and each that the record after it holds open and the record before it did not is one that it writes: the writes are the step's. Its record's write ends the run exactly where it asks `finish`, alone, with the run's own key and the ending that the record holds.
 #[derive(Clone, Debug, PartialEq)]
@@ -116,7 +66,7 @@ impl StepWrite {
             Command::Run(_) | Command::SetTimer { key: _, at: _ } => false,
         });
         // A `finish` beside a record that does not end the run is refused above, since no ending is a status of a live run.
-        let alone = !record.record.ends || (finish && commands.len() == 1);
+        let alone = !record.record().ends || (finish && commands.len() == 1);
         (alone && opened_by(&writes, before, after)).then_some(Self {
             taken,
             writes,
@@ -296,8 +246,8 @@ impl HandOut {
     ) -> Option<(Self, Record)> {
         let after = record_handed_out(before, &attempt.key, worker, at);
         let record = NextWrite::after(before, &after)?;
-        let changes = record.record.number != record.from;
-        (changes && !record.record.ends).then(|| {
+        let changes = record.record().number != record.made_from();
+        (changes && !record.record().ends).then(|| {
             let hand_out = Self {
                 attempt: attempt.key.clone(),
                 at,

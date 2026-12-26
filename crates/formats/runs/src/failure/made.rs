@@ -2,15 +2,68 @@
 //! A failure that the engine made of an attempt (machine §2): one of the six errors of errors §3.1 with which the engine or a runner fails an attempt, with what its row says of another attempt, and the violation that it holds where its row states one.
 //!
 //! The engine settles an attempt as failed where no beat came for it, where it passed its deadline, and where no worker was handed it in its `timeout_seconds` (worker §4); a runner settles as failed, with `attempt.no_runner`, the attempt at the work of a process that is mounted under another (local runner §3); and the engine fails one whose result or failure did not pass with `result.violated` or `failure.violated` (errors §3.1, §4). Such a failure is taken as it stands, and never judged as a worker's is (errors §4), so none exists that errors §3.1 does not state: a [`Made`] is built only by [`Made::new`], and read only through it; its violation is read by [`Made::violation`] alone.
+//!
+//! The three that the engine makes of an attempt past one of its limits are [`LimitFailure`]'s, each written once with its message: `attempt.no_worker`, `attempt.lost` and `attempt.timed_out`; and [`LOST_AFTER`] is the 90 seconds with no beat after which an attempt is lost, which the message of `attempt.lost` reads.
 
 use std::fmt;
+use std::time::Duration;
 
 use graphs::{AnotherAttempt, EngineErrorType};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
-use crate::{Failure, Violation, attempt_error_details};
+use crate::{Error, Failure, Violation, attempt_error_details};
+
+/// How long an attempt that a worker was handed may go with no beat: "An attempt with no beat for 90 seconds, counted from the instant at which it was handed out and then from its latest beat, is *lost*" (worker §4).
+pub const LOST_AFTER: Duration = Duration::from_secs(90);
+
+/// One of the three failures that the engine makes of an attempt past one of its limits (worker §4, errors §3.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LimitFailure {
+    /// No worker was handed the attempt in its `timeout_seconds`: `attempt.no_worker`.
+    NoWorker,
+    /// No beat came for [`LOST_AFTER`]: `attempt.lost`.
+    Lost,
+    /// The attempt had not ended by its deadline: `attempt.timed_out`.
+    TimedOut,
+}
+
+impl LimitFailure {
+    /// Returns the engine's error type of the failure (errors §3.1): `attempt.no_worker`, `attempt.lost` and `attempt.timed_out`.
+    #[must_use]
+    pub const fn error_type(self) -> EngineErrorType {
+        match self {
+            Self::NoWorker => EngineErrorType::AttemptNoWorker,
+            Self::Lost => EngineErrorType::AttemptLost,
+            Self::TimedOut => EngineErrorType::AttemptTimedOut,
+        }
+    }
+
+    /// Returns the failure that the engine makes (errors §3.1): its [`LimitFailure::error_type`], a message with no value in it, no details, and another attempt allowed, as the type's row says.
+    ///
+    /// None where [`Made::new`], the one maker of a [`Made`], refuses that failure, which it does for none of the three: held by `each_failure_past_a_limit_is_the_engine_s_of_its_error_type`.
+    #[must_use]
+    pub fn made(self) -> Option<Made> {
+        let message = match self {
+            Self::NoWorker => {
+                "No worker was handed the attempt in its `timeout_seconds`.".to_owned()
+            }
+            Self::Lost => format!("No beat came for {} seconds.", LOST_AFTER.as_secs()),
+            Self::TimedOut => "The attempt had not ended by its deadline.".to_owned(),
+        };
+        Made::new(Failure {
+            error: Error {
+                error_type: self.error_type().error_type(),
+                message,
+                details: None,
+            },
+            retryable: true,
+            retry_after_seconds: None,
+        })
+        .ok()
+    }
+}
 
 /// A failure that the engine made of an attempt: its error type is one that such a failure may name ([`EngineErrorType::in_a_made_failure`]), its details are those that its row states, and it says of another attempt what its row says.
 ///
