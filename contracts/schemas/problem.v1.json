@@ -1291,13 +1291,13 @@
           "type": "integer",
           "description": "The line, from 1.",
           "minimum": 1,
-          "maximum": 9007199254740991
+          "maximum": 4294967295
         },
         "column": {
           "type": "integer",
           "description": "The column, from 1, in code points.",
           "minimum": 1,
-          "maximum": 9007199254740991
+          "maximum": 4294967295
         },
         "rule": {
           "type": "string",

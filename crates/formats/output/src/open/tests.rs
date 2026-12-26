@@ -6,12 +6,37 @@ use serde_json::{Map, Value, json};
 use super::{LATER_CASE, LATER_STATES, later_word, opened, words};
 use crate::generated::replies;
 
-/// Returns the two later words: a text's and a whole number's.
+/// Returns the two later words: a text's and a whole number's, the number's of a set that states no least.
 fn later_words() -> [Value; 2] {
+    let stated = json!({});
     [
-        later_word(&[(json!("word"), None)]),
-        later_word(&[(json!(1), None)]),
+        later_word(&stated, &[(json!("word"), None)]),
+        later_word(&stated, &[(json!(1), None)]),
     ]
+}
+
+/// Returns the least that `set` states, itself or, where it is a reference, the definition of `definitions` that it refers to; 0 where it states none.
+fn least(set: &Map<String, Value>, definitions: &Map<String, Value>) -> Value {
+    let referred = (set.get("$ref").and_then(Value::as_str))
+        .and_then(|reference| reference.strip_prefix("#/$defs/"))
+        .and_then(|name| definitions.get(name));
+    (set.get("minimum")
+        .or_else(|| referred.and_then(|referred| referred.get("minimum"))))
+    .cloned()
+    .unwrap_or_else(|| json!(0))
+}
+
+/// Returns whether `later` is the later word that the opening gives beside `set`: the text's of [`later_words`], or its whole number's with the least that `set` states, through `definitions` where it is a reference, in the place of 0.
+fn is_later_word(
+    later: &Value,
+    set: &Map<String, Value>,
+    definitions: &Map<String, Value>,
+) -> bool {
+    let [text, mut number] = later_words();
+    if let Value::Object(number) = &mut number {
+        number.insert("minimum".to_owned(), least(set, definitions));
+    }
+    *later == text || *later == number
 }
 
 /// Returns whether `schema` is the later case that the opening gives a sum under a tag, by its description: that of every such case, or that of a sum of [`LATER_STATES`].
@@ -27,17 +52,23 @@ fn is_later_case(schema: &Value) -> bool {
         .is_some_and(|said| said.starts_with("Of a case that a later build adds"))
 }
 
-/// Returns `schema` with its opening undone: each set of words that a reader reads as this build's words alone, with the description that the opening said of both, and each sum without its later case.
-fn undone(schema: &Value) -> Value {
+/// Returns `schema` with its opening undone: each set of words that a reader reads as this build's words alone, with the description that the opening said of both, and each sum without its later case. `definitions` are those of the file that `schema` stands in, through which a set that is a reference states its least.
+fn undone(schema: &Value, definitions: &Map<String, Value>) -> Value {
     match schema {
-        Value::Array(items) => Value::Array(items.iter().map(undone).collect()),
+        Value::Array(items) => Value::Array(
+            (items.iter())
+                .map(|item| undone(item, definitions))
+                .collect(),
+        ),
         Value::Object(object) => {
             let mut object: Map<String, Value> = (object.iter())
-                .map(|(keyword, member)| (keyword.clone(), undone(member)))
+                .map(|(keyword, member)| (keyword.clone(), undone(member, definitions)))
                 .collect();
             let cases = object.get("anyOf").and_then(Value::as_array);
             let set = cases.and_then(|cases| match cases.as_slice() {
-                [Value::Object(set), later] if later_words().contains(later) => Some(set.clone()),
+                [Value::Object(set), later] if is_later_word(later, set, definitions) => {
+                    Some(set.clone())
+                }
                 _ => None,
             });
             if let Some(mut set) = set {
@@ -72,9 +103,29 @@ fn as_any_of(schema: &Value) -> Value {
     }
 }
 
+/// Returns the definitions of `schema`, a file's schema, none where it states none.
+fn definitions(schema: &Value) -> Map<String, Value> {
+    (schema.get("$defs").and_then(Value::as_object))
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Returns whether `schema` is a later word that the opening gives, of any least: the text's of [`later_words`], or its whole number's, whatever its `minimum`, which [`is_later_word`] holds to its set's beside the set.
+fn is_a_later_word(schema: &Value) -> bool {
+    let unbounded = |word: &Value| {
+        let mut word = word.clone();
+        if let Value::Object(word) = &mut word {
+            word.remove("minimum");
+        }
+        word
+    };
+    let [text, number] = later_words();
+    *schema == text || unbounded(schema) == unbounded(&number)
+}
+
 /// Returns how many later words and later cases `schema` holds, the opening's and those that its types state.
 fn laters(schema: &Value) -> usize {
-    let here = usize::from(later_words().contains(schema) || is_later_case(schema));
+    let here = usize::from(is_a_later_word(schema) || is_later_case(schema));
     let inside: usize = match schema {
         Value::Array(items) => items.iter().map(laters).sum(),
         Value::Object(object) => object.values().map(laters).sum(),
@@ -98,7 +149,7 @@ fn a_reply_s_file_with_its_opening_undone_is_the_schema_that_its_types_give() {
         let none = reply.path.ends_with("reasons.v1.json");
 
         assert_eq!(
-            as_any_of(&undone(&open)),
+            as_any_of(&undone(&open, &definitions(&open))),
             as_any_of(&given),
             "{}",
             reply.path

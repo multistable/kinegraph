@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! A finding: one thing that the check finds wrong, as it reports one, and where a file writes it (types §3).
 
+use std::num::NonZeroU32;
+
 use pointer::Pointer;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -30,15 +32,15 @@ pub struct Finding {
     pub message: String,
 }
 
-/// Where a file writes something: the file's name, and its line and its column, each counted from 1, the column in code points.
+/// Where a file writes something: the file's name, and its line and its column, each counted from 1, the column in code points, and each held in 32 bits, as every line and column that the program publishes is (types §2.6).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Location {
     /// The file's name, as the check was given it.
     pub file: String,
+    // Each of the line and the column is written as `kinegraph_number::counted` writes a count
+    // from 1; the docs below are their published descriptions, which name no function.
     /// The line, from 1.
-    #[schemars(range(min = 1))]
-    pub line: usize,
+    pub line: NonZeroU32,
     /// The column, from 1, in code points.
-    #[schemars(range(min = 1))]
-    pub column: usize,
+    pub column: NonZeroU32,
 }

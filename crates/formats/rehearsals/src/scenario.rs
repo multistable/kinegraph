@@ -107,7 +107,7 @@ pub enum Answer {
 pub struct Emission {
     /// The port that the firing emits on. For a process, one of the node's ports, `failed` among them, where the payload is an error (errors §1). For a call, `completed`, where the payload is the called run's output; `failed`, where it is the called run's error; or the name of an emit that the call has a port for.
     pub port: Name,
-    /// What the firing emits there. It is an empty object where left out.
+    /// What the firing emits there, which must pass the port's schema and a value's bound (bounds §1); on a call's `completed` and its emits it is held to no schema, and on its `failed` to the form of an error (scenario §2, errors §1). It is an empty object where left out.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(default, deserialize_with = "runs::present")]
     pub payload: Option<Value>,

@@ -323,8 +323,9 @@ impl UnchangedRetry {
 /// The details of `reply_unread`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ReplyUnread {
-    /// The reply's status.
-    pub status: u32,
+    /// The reply's status, where it was read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<u32>,
 }
 
 /// The details of `document_refused`.

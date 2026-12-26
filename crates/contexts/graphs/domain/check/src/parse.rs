@@ -11,6 +11,7 @@ use graphs::{Finding, Location, Rule};
 use jsonc_parser::ast::{Array, Object, Value as Tree};
 use jsonc_parser::common::Ranged;
 use jsonc_parser::{CollectOptions, ParseOptions};
+use number::counted;
 use pointer::{Pointer, Step, array_index};
 use serde_json::{Map, Value};
 
@@ -75,8 +76,8 @@ impl Parsed {
         let (line, column) = self.written(at)?;
         Some(Location {
             file: file.clone(),
-            line,
-            column,
+            line: counted(line),
+            column: counted(column),
         })
     }
 
@@ -152,12 +153,12 @@ pub fn parse(text: &str, file: Option<&str>) -> Result<Parsed, Vec<Finding>> {
     })
 }
 
-/// Returns where a file writes something, where the text is a file's.
+/// Returns where a file writes something, where the text is a file's, its line and its column each as [`counted`] writes a count.
 fn located(file: Option<&str>, line: usize, column: usize) -> Option<Location> {
     file.map(|file| Location {
         file: file.to_owned(),
-        line,
-        column,
+        line: counted(line),
+        column: counted(column),
     })
 }
 

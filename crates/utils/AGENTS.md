@@ -19,7 +19,7 @@
 - `crates/utils/json-strategies`: the values that properties over JSON are checked over: values of every form (null, booleans, finite doubles, whole numbers of 64 bits, texts, lists and objects), nested three deep; pairs made equal by construction; pairs of two types that look alike; and a value changed at one position.
 - `crates/utils/listen`: the HTTP listener that holds every caller to its bounds, and how many requests a server holds open.
 - `crates/utils/nesting`: how deep JSON's bytes nest: the bracket or the brace that opens the first level past a bound, counted outside texts in double quotes; `DEEPEST`, the bound on how deep what is read may nest; and `read_json`, which reads a JSON text within it.
-- [`crates/utils/number`](number/AGENTS.md): what a double is as a JSON number, and what whole number a JSON number is, by types §2.6; and `MOST_AGREED`, the most of a published number not held in 32 bits, which a reader or a writer reads there, never a number of its own.
+- [`crates/utils/number`](number/AGENTS.md): what a double is as a JSON number, what whole number a JSON number is, and what a count from 1 is in 32 bits, by types §2.6; and `MOST_AGREED`, the most of a published number not held in 32 bits, which a reader or a writer reads there, never a number of its own.
 - `crates/utils/own-members`: what makes each case of a schema's `oneOf` refuse a member that another case states and it does not.
 - `crates/utils/pointer`: a JSON Pointer, as RFC 6901 writes one: built from keys and indexes, read from its text (or leniently, as a JSON Schema package writes a reference's target), and read back as its steps.
 - [`crates/utils/sqlite`](sqlite/AGENTS.md): the one crate that names SQLite's library: a database opened on a file or in memory with its settings read back, its version, the moves that take it forward, and its two transactions.
@@ -36,7 +36,7 @@ Owns, each in RFC 6901's sense:
 Owns, in JSON's sense:
 
 - **found**: the kind of value at a position: one of JSON's six, or `missing` where no value stands. Its words are the names that JSON Schema gives the six types.
-- **unread**, of a JSON text: why `read_json` reads no value of it: too deep, where it nests past `DEEPEST`, or not read, where it is no JSON, holds more than one value, or holds no value of what was asked for. Not a schema's unread, nor a JSONata text's.
+- **unread**, of a JSON text: why `read_json` reads no value of it: too deep, where it nests past `DEEPEST`, or not read, where it is no JSON, holds more than one value, or holds no value of what was asked for. Not another hub's unread.
 
 Owns, in JSON Schema's sense:
 
