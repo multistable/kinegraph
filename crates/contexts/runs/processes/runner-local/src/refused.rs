@@ -3,7 +3,8 @@
 
 use deploying::NotChecked;
 use graphs::Digest;
-use kept_live_runs::{NotRead, NotStepped};
+use kept_live_runs::NotStepped;
+use kept_runs::NotRead;
 use runner::Clock;
 use starting::rule_names;
 

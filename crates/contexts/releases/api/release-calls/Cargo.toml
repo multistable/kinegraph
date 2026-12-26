@@ -33,12 +33,13 @@ serde_json.workspace = true
 validator.workspace = true
 
 # The tests deploy over releases' tables in SQLite in memory (`releases-sqlite`, `sqlite`),
-# in which a test plants by SQL what cannot be read back, and over a port of their own that
-# serves nothing, whose calls name a kept revision (`deployments`), a workflow's name and a
-# digest (`graphs`); `at-once` runs the use case and reads a reply's body; and access's judge
-# is run on tokio's runtime within the listener's bounds (`listen`), in production mode over
-# two listed credentials (`principals`), each found by its SHA-256 (`sha2`), the reply read and
-# the request sent by `requests`' file of replies, which the tests include by its path.
+# in which a test plants by SQL what cannot be read back, and over the port's adapter in
+# memory with the fault that serves nothing, included by its path, whose calls name a kept
+# revision (`deployments`), a workflow's name and a digest (`graphs`); `at-once` runs the
+# use case and the reading of a reply's body, and the included adapter names it; and access's
+# judge is run on tokio's runtime within the listener's bounds (`listen`), in production mode
+# over two listed credentials (`principals`), each found by its SHA-256 (`sha2`), the reply
+# read and the request sent by `requests`' file of replies, which the tests include by its path.
 [dev-dependencies]
 at-once.workspace = true
 deployments.workspace = true

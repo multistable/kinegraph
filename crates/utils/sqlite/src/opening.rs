@@ -104,21 +104,26 @@ pub fn memory() -> Result<Connection, Fault> {
 
 /// Gives a connection to a file its busy time, the write-ahead log, `synchronous = FULL` and `foreign_keys = ON`, in that order, and reads each back.
 fn settle(connection: &Connection, busy: Duration) -> Result<(), Fault> {
-    let milliseconds = i32::try_from(busy.as_millis()).unwrap_or(i32::MAX);
-    connection
-        .pragma_update(None, "busy_timeout", milliseconds)
-        .map_err(|error| fault(&error))?;
+    busy_time(connection, busy)?;
     held("journal_mode", &journal(connection)?, "wal")?;
     connection
         .pragma_update(None, "synchronous", "FULL")
         .map_err(|error| fault(&error))?;
     held("synchronous", &value(connection, "synchronous")?, "2")?;
+    keys(connection)
+}
+
+/// Gives a connection its busy time, `busy` to the whole millisecond below it and at most 2^31 − 1 of them, and reads it back.
+pub(crate) fn busy_time(connection: &Connection, busy: Duration) -> Result<(), Fault> {
+    let milliseconds = i32::try_from(busy.as_millis()).unwrap_or(i32::MAX);
+    connection
+        .pragma_update(None, "busy_timeout", milliseconds)
+        .map_err(|error| fault(&error))?;
     held(
         "busy_timeout",
         &value(connection, "busy_timeout")?,
         &milliseconds.to_string(),
-    )?;
-    keys(connection)
+    )
 }
 
 /// Asks for the write-ahead log, and returns the journal that the database then has.
@@ -169,7 +174,7 @@ pub(crate) fn foreign_keys(connection: &Connection, keys: &Keys) -> Result<(), F
 }
 
 /// Returns the value of the whole-number setting `setting`, as its digits.
-pub(crate) fn value(connection: &Connection, setting: &str) -> Result<String, Fault> {
+fn value(connection: &Connection, setting: &str) -> Result<String, Fault> {
     connection
         .pragma_query_value(None, setting, |row| row.get::<_, i64>(0))
         .map(|value| value.to_string())

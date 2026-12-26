@@ -111,7 +111,7 @@ fn with(before: &Server, fault: Fault) -> Server {
         deployments,
         ..before.again()
     };
-    let unreadable = kept_live_runs::NotRead::Unreadable;
+    let unreadable = kept_runs::NotRead::Unreadable;
     match fault {
         Fault::Unreadable => server
             .store

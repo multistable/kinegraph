@@ -15,8 +15,9 @@ use access::Space;
 use graphs::KindAndVersion;
 use kept_live_runs::{
     HandOut, KeptAttempt, KeptLiveRuns, Limits, LiveRun, NotBeaten, NotFired, NotHandedOut,
-    NotRead, NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
+    NotSettled, NotStepped, Occurrences, ReadyAttempts, StepWrite, Timers,
 };
+use kept_runs::NotRead;
 use runs::{AttemptKey, Instant, MaxJobs, RunId, Settled, TimerKey};
 
 use crate::Tables;

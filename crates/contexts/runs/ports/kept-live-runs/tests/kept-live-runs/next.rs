@@ -16,9 +16,7 @@ use crate::stepped::{FirstStep, at, completed, first_step, numbered, seen, thin}
 /// Returns the step that takes the settlement of `run`'s first attempt that the runners' case `thin_retried` gives, a failure that is retried, a second after [`at`], and the record after it, in which the job is still open and its newest attempt is the retry.
 fn retried(graph: &Graph, run: &FirstStep) -> (Step, Record) {
     let ours = asked(&run.step);
-    let case = (runner::cases().into_iter())
-        .find(|case| case.name == "thin_retried")
-        .unwrap();
+    let case = runner::case("thin_retried").unwrap();
     let settlement = case.settlement(&ours.node, NonZeroU32::MIN).unwrap();
     let settled = Occurrence::AttemptSettled {
         key: ours.key,

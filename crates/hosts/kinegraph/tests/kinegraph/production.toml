@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # A server in production that keeps a SQLite store and lists one credential: the
-# tests' own, for the space `north`, whose text is in `settings.rs`.
+# tests' own, for the space `north`, whose text is in `settings.rs`. The tests of the
+# calls in a space (`in_space.rs`) take it as their settings too, with two credentials
+# of `shop` after it.
 mode = "production"
 
 [store]

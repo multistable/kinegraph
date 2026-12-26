@@ -56,8 +56,7 @@ use serde_json::{Value, json};
 /// Returns the runners' suite's case named `name`; the tests name only cases that it has.
 #[cfg(test)]
 fn case(name: &str) -> runner::Case {
-    let found = runner::cases().into_iter().find(|case| case.name == name);
-    found.unwrap_or_else(|| panic!("the runners' suite has no case named {name}"))
+    runner::case(name).unwrap_or_else(|| panic!("the runners' suite has no case named {name}"))
 }
 
 /// Returns the stand-in's answer that settles an attempt as `settled` does (scenario §2): its output where it succeeded, and its failure as its `error` where it failed, one that the engine made among them, which the rehearsal takes as made by its type.

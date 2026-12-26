@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags};
 
-use crate::fault::{Fault, fault, held};
-use crate::opening::{keys, value};
+use crate::fault::{Fault, fault};
+use crate::opening::{busy_time, keys};
 
 /// How many databases in memory this process has named, so that each takes a number that no other has.
 static NAMED: AtomicU64 = AtomicU64::new(0);
@@ -47,15 +47,7 @@ impl SharedMemory {
             | OpenFlags::SQLITE_OPEN_NO_MUTEX;
         let connection = Connection::open_with_flags_and_vfs(&self.name, flags, c"memdb")
             .map_err(|error| fault(&error))?;
-        let milliseconds = i32::try_from(busy.as_millis()).unwrap_or(i32::MAX);
-        connection
-            .pragma_update(None, "busy_timeout", milliseconds)
-            .map_err(|error| fault(&error))?;
-        held(
-            "busy_timeout",
-            &value(&connection, "busy_timeout")?,
-            &milliseconds.to_string(),
-        )?;
+        busy_time(&connection, busy)?;
         keys(&connection)?;
         Ok(connection)
     }

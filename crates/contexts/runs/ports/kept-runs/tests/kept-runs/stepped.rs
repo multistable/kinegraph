@@ -15,10 +15,7 @@ pub(crate) fn at() -> Instant {
 
 /// Returns the graph of the runners' thin workflow.
 pub(crate) fn thin() -> Graph {
-    let case = (runner::cases().into_iter())
-        .find(|case| case.name == "thin_big")
-        .unwrap();
-    case.graph().unwrap()
+    runner::case("thin_big").unwrap().graph().unwrap()
 }
 
 /// A run of the thin workflow of an order of 500 cents, as its start wrote its record, and as its first step left it.

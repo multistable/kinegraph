@@ -2,8 +2,8 @@
 //! The limits of the attempts that workers are handed (worker §4, local §4): the engine settles as failed each attempt that no worker ended by its first limit, as the store reads it, and the task waits for the next one.
 
 use kept_deployments::KeptDeployments;
-use kept_live_runs::{KeptLiveRuns, NotRead, NotSettled};
-use kept_runs::KeptRuns;
+use kept_live_runs::{KeptLiveRuns, NotSettled};
+use kept_runs::{KeptRuns, NotRead};
 use runner::Clock;
 use runs::{Instant, Occurrence, Settled};
 use tokio::task::yield_now;
