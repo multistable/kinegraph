@@ -22,7 +22,7 @@ pub enum Clause {
     Absent,
     /// The starts whose runs' records are the ones written with them wait, of every space, in the order of the instants at which they were taken, compared as instants and not as their texts; a start waits no longer once a write numbered past its record's is kept, and is read back still; and a start of a run whose id another space keeps, written past its first record, waits by its own record.
     Waiting,
-    /// After the write that ends its run, a start is read as none, and does not wait.
+    /// After the write that ends its run, a start is read as none, and does not wait; and a start of the other space waits on.
     Ended,
     /// The starts that wait at one instant are in the order of their spaces, then of their runs' ids, each compared byte by byte, and a later start comes after them, whatever its space; and a run is read back in its space alone: one of the same id in another space is another run.
     Spaces,
