@@ -57,7 +57,7 @@ pub use calls::{
 pub use command::{Attempt, Command, Ended};
 pub use edition::Edition;
 pub use error::{ConnectionNotFound, Error, SecretNotFound, SecretWhat, attempt_error_details};
-pub use failure::{Failure, LOST_AFTER, LimitFailure, Made, NotMade};
+pub use failure::{Failure, LOST_AFTER, LimitFailure, MOST_RETRY_AFTER, Made, NotMade};
 pub use found::Found;
 pub use instant::{GivenInstant, Instant, NotAnInstant, duration_of};
 pub use keys::{AttemptKey, FinishKey, JobKey, RunId, StartKey, Tag, TimerKey, hashed};
