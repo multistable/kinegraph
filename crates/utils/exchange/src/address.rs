@@ -18,6 +18,8 @@ pub struct Address {
     port: u16,
     /// The host and the port as the address writes them, which the `Host` header names.
     authority: String,
+    /// The address as it was parsed, written again.
+    rewritten: String,
 }
 
 impl Address {
@@ -79,12 +81,21 @@ impl Address {
             }
             port
         };
+        let scheme = if secure { "https" } else { "http" };
+        let bracketed = host
+            .parse::<Ipv6Addr>()
+            .map_or_else(|_| host.clone(), |ip| format!("[{ip}]"));
+        let rewritten = port.map_or_else(
+            || format!("{scheme}://{bracketed}"),
+            |port| format!("{scheme}://{bracketed}:{port}"),
+        );
         Some(Self {
             written: text.to_owned(),
             secure,
             host,
             port: port.unwrap_or(if secure { 443 } else { 80 }),
             authority: authority.to_owned(),
+            rewritten,
         })
     }
 
@@ -92,6 +103,23 @@ impl Address {
     #[must_use]
     pub fn written(&self) -> &str {
         &self.written
+    }
+
+    /// Returns the address as it was parsed, written again: its scheme and its host in small letters, an IPv6 host in its shortest form, and its port where one is written, with no `/` after it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use kinegraph_exchange::Address;
+    ///
+    /// let address = Address::parse("HTTPS://Example.ORG:0443/").unwrap();
+    /// assert_eq!(address.rewritten(), "https://example.org:443");
+    /// let local = Address::parse("http://[0:0:0:0:0:0:0:1]").unwrap();
+    /// assert_eq!(local.rewritten(), "http://[::1]");
+    /// ```
+    #[must_use]
+    pub fn rewritten(&self) -> &str {
+        &self.rewritten
     }
 
     /// Returns whether the address is `https://`, so that a connection to it is over TLS.

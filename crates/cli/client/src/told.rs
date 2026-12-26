@@ -9,7 +9,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use cli_runtime::Place;
-use exchange::{Address, Endpoint, Source, Unusable, credential};
+use exchange::{Address, Peer, Source, Unusable, credential};
 use output::{
     CredentialSource, CredentialUnusable, CredentialWhy, InvalidArgument, InvalidVariable, Named,
     ProgramRefusal, ServerAsked, Source as Given, SpaceAsked,
@@ -149,7 +149,7 @@ fn server_option(value: &str) -> Result<Address, ProgramRefusal> {
 /// The server that a leaf asks, about its space, with the credential that it presents: told once for an invocation.
 pub struct Client {
     /// The server's address, with what verifies it where it is `https://`.
-    pub(crate) endpoint: Endpoint,
+    pub(crate) peer: Peer,
     /// The space that the leaf asks about, as it was told.
     pub(crate) space: String,
     /// The credential to present, where one is given.
@@ -203,7 +203,7 @@ impl Client {
         };
         let mut place = Place {
             server: Some(ServerAsked {
-                value: address.written().to_owned(),
+                value: address.rewritten().to_owned(),
                 source,
             }),
             space: None,
@@ -235,7 +235,7 @@ impl Client {
             None => None,
         };
         Ok(Self {
-            endpoint: Endpoint::new(address, variables),
+            peer: Peer::new(address, variables),
             space,
             credential,
             place,
@@ -251,7 +251,7 @@ impl Client {
     /// Returns the words that a next action that asks the same server about the same space ends with: `--server` and the address as it was parsed, and `--space` and the space where its name is of principals §1's form, each as one shell word (command line §6).
     #[must_use]
     pub fn asking(&self) -> String {
-        let server = cli_runtime::shell_word(self.endpoint.address().written());
+        let server = cli_runtime::shell_word(self.peer.address().rewritten());
         if self.space.parse::<access::Space>().is_ok() {
             let space = cli_runtime::shell_word(&self.space);
             format!(" --server {server} --space {space}")
@@ -271,8 +271,8 @@ fn unusable(source: &Source, why: &Unusable) -> ProgramRefusal {
         Unusable::Unreadable(_) | Unusable::NotUtf8 => CredentialWhy::Unreadable,
         Unusable::Empty => CredentialWhy::Empty,
         Unusable::TooLong => CredentialWhy::TooLong,
-        Unusable::SpaceInside => CredentialWhy::WhiteSpace,
-        Unusable::Control => CredentialWhy::ControlCharacter,
+        Unusable::WhiteSpace => CredentialWhy::WhiteSpace,
+        Unusable::ControlCharacter => CredentialWhy::ControlCharacter,
     };
     ProgramRefusal::CredentialUnusable(CredentialUnusable { source, why })
 }

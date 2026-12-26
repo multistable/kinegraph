@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use exchange::Failed;
+use exchange::Unreplied;
 use output::{
     Context, LeafError, ProblemRead, ProgramReason, ProgramRefusal, Reason, Refused, ReplyRead,
     ReplyUnread, ServerUnreachable, ServerUnverified, UnreachableWhy,
@@ -49,7 +49,11 @@ const ANY_CALL: [Reason; 11] = [
 #[must_use]
 pub fn reasons(own: &[ProgramReason], answered: &[Reason]) -> Vec<LeafError> {
     let program = ASKING.iter().chain(own).copied().map(LeafError::Program);
-    let server = ANY_CALL.iter().chain(answered).copied().map(LeafError::Server);
+    let server = ANY_CALL
+        .iter()
+        .chain(answered)
+        .copied()
+        .map(LeafError::Server);
     program.chain(server).collect()
 }
 
@@ -94,10 +98,8 @@ impl Client {
         );
         let patience = u64::from(wait_seconds) + REPLY_SECONDS;
         let body = Value::Object(body.clone()).to_string().into_bytes();
-        let exchanged = self
-            .endpoint
-            .exchanged(&path, body, self.credential.as_deref());
-        let server = || self.endpoint.address().written().to_owned();
+        let exchanged = self.peer.exchanged(&path, body, self.credential.as_deref());
+        let server = || self.peer.address().rewritten().to_owned();
         let unreachable = |why| {
             Box::new(Met::Program(ProgramRefusal::ServerUnreachable(
                 ServerUnreachable {
@@ -108,15 +110,15 @@ impl Client {
         };
         let replied = match tokio::time::timeout(Duration::from_secs(patience), exchanged).await {
             Err(_) => return Err(unreachable(UnreachableWhy::NoReply)),
-            Ok(Err(Failed::Connection(_))) => {
+            Ok(Err(Unreplied::Connection(_))) => {
                 return Err(unreachable(UnreachableWhy::ConnectionFailed));
             }
-            Ok(Err(Failed::Unverified)) => {
+            Ok(Err(Unreplied::Unverified)) => {
                 let unverified = ServerUnverified { server: server() };
                 let refusal = ProgramRefusal::ServerUnverified(unverified);
                 return Err(Box::new(Met::Program(refusal)));
             }
-            Ok(Err(Failed::NotHttp)) => return Err(unread(None)),
+            Ok(Err(Unreplied::NotHttp)) => return Err(unread(None)),
             Ok(Ok(replied)) => replied,
         };
         match ReplyRead::of(replied.status, &replied.body) {

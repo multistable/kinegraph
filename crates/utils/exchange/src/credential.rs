@@ -40,7 +40,7 @@ impl fmt::Debug for Source {
 
 /// Why what a variable or a file holds is no credential. It holds nothing of what was read.
 ///
-/// `Empty`, `TooLong`, `WhiteSpace` and `ControlCharacter` are named as command line §5 names the causes of `credential_unusable`.
+/// `Empty`, `TooLong`, `WhiteSpace` and `ControlCharacter` are named as command line §5 names the causes of `credential_unusable`; the page gives `NotUtf8` and `Unreadable` one word, `unreadable`.
 #[derive(Debug)]
 pub enum Unusable {
     /// It holds nothing but white space.
