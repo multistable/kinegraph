@@ -134,7 +134,8 @@ pub fn line(
         cli_runtime::refused_line(description, Some(args), place, Refused::from(met))
     };
     let Lasting::Finishes {
-        timeout_seconds, ..
+        result: _,
+        timeout_seconds,
     } = description.leaf().lasting
     else {
         return Err(Fault::Stays);

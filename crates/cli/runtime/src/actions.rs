@@ -12,7 +12,7 @@ pub(crate) fn first_example(leaf: &LeafDescription) -> Option<NextAction> {
     let leaf = leaf.leaf();
     let path = &leaf.path;
     let description = match leaf.asks {
-        Asks::Server { .. } => {
+        Asks::Server { permissions: _ } => {
             format!("Run the first example of `{path}`, which asks the server in development.")
         }
         Asks::NoServer => format!("Run the first example of `{path}`."),

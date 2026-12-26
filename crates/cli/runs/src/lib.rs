@@ -9,6 +9,7 @@ mod read;
 mod start;
 
 use cli_client::{Client, Files, Met, Passed};
+use cli_runtime::Expected;
 use output::{LeafDescription, NotALeaf, PROGRAM};
 use serde_json::{Map, Value, json};
 
@@ -87,7 +88,7 @@ impl Forms {
     /// # Errors
     ///
     /// What the value is to be, where it is not of its form.
-    pub fn judged(&mut self, leaf: Leaf, member: &str, value: &str) -> Result<Value, String> {
+    pub fn judged(&mut self, leaf: Leaf, member: &str, value: &str) -> Result<Value, Expected> {
         if let Some(judged) = cli_client::form(member, value) {
             return judged;
         }

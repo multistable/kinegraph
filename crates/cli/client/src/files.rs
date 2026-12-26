@@ -7,6 +7,7 @@ use std::ffi::OsString;
 use std::io::{ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 
+use cli_runtime::Expected;
 use output::{FileRefused, FileUnreadable, InvalidArgument, NoFile, Out, ProgramRefusal};
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
@@ -65,12 +66,12 @@ impl Object {
     /// # Errors
     ///
     /// What such an option is to be, where `value` is neither.
-    pub fn form(value: &str) -> Result<Value, String> {
+    pub fn form(value: &str) -> Result<Value, Expected> {
         let written = value.starts_with('@') || object(value).is_some();
         if written {
             Ok(Value::String(value.to_owned()))
         } else {
-            Err(OBJECT.to_owned())
+            Err(Expected(OBJECT.to_owned()))
         }
     }
 
@@ -78,7 +79,7 @@ impl Object {
     ///
     /// # Errors
     ///
-    /// `no_file`, `read_refused` or `file_unreadable` of a file that cannot be read as text, and `invalid_argument` of the option where what is read is no JSON object or is past [`BOUND`].
+    /// `no_file`, `read_refused` or `file_unreadable` of a file that cannot be read as text, and `invalid_argument` of the option where what is read is no JSON object or holds more than 2,097,152 bytes.
     pub async fn read(
         self,
         member: &str,

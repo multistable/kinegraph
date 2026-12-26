@@ -118,7 +118,11 @@ impl Switches {
 }
 
 /// What judges the form of a leaf's value as its word is read: given the leaf, the member of its argument and the value as it is written, it returns the value as the leaf's arguments hold it, such as the number that a number's digits write, or what it is to be, which the refusal says.
-pub type Forms<'f> = dyn FnMut(&LeafDescription, &str, &str) -> Result<Value, String> + 'f;
+pub type Forms<'f> = dyn FnMut(&LeafDescription, &str, &str) -> Result<Value, Expected> + 'f;
+
+/// What a value that does not fit its form is to be, which its refusal, `invalid_argument`, says as `expected`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Expected(pub String);
 
 /// Returns what `words`, those after the program's name, ask of `tree`, each value as it is written.
 ///
@@ -316,7 +320,8 @@ fn leaf_words(
                 Takes::Nothing => inline.map_or(Ok(Value::Bool(true)), |_| Err(SWITCH.into())),
                 Takes::Value | Takes::List => {
                     match inline.or_else(|| words.next_if(|next| !is_option(next))) {
-                        Some(value) => forms(leaf, &option.member, value).map_err(Cow::Owned),
+                        Some(value) => forms(leaf, &option.member, value)
+                            .map_err(|Expected(expected)| Cow::Owned(expected)),
                         None if words.peek().is_some() => Err(DASHED.into()),
                         None => Err(VALUE.into()),
                     }
@@ -378,7 +383,7 @@ impl<'g> Gathered<'g> {
                 Ok(value) => {
                     (self.args).insert(argument.member.clone(), value);
                 }
-                Err(expected) => self.unfit(&argument.member, &expected),
+                Err(Expected(expected)) => self.unfit(&argument.member, &expected),
             },
             None => self.unfit(&cut(word), NO_WORD),
         }

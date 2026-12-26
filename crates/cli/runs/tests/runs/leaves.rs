@@ -6,6 +6,7 @@ use std::num::NonZeroU32;
 use std::time::Duration;
 
 use cli_client::{Files, Leaf as _, Met};
+use cli_runtime::Expected;
 use kinegraph_cli_runs::{Forms, Leaf};
 use output::{
     Lasting, Leaf as Fields, LeafDescription, ProgramRefusal, ServerUnreachable, UnreachableWhy,
@@ -18,7 +19,8 @@ use crate::aids::{Answering, client, line_of, members};
 fn timed(leaf: Leaf, seconds: NonZeroU32) -> LeafDescription {
     let mut fields: Fields = leaf.description().unwrap().leaf().clone();
     if let Lasting::Finishes {
-        timeout_seconds, ..
+        result: _,
+        timeout_seconds,
     } = &mut fields.lasting
     {
         *timeout_seconds = seconds;
@@ -43,7 +45,9 @@ fn wait_seconds_is_judged_within_the_bound_of_a_held_read() {
         judged,
         [
             Ok(json!(60)),
-            Err("a whole number of seconds, from 0 to 60".to_owned())
+            Err(Expected(
+                "a whole number of seconds, from 0 to 60".to_owned()
+            ))
         ]
     );
 }

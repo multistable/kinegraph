@@ -38,7 +38,7 @@ pub(crate) fn form(
     leaf: &LeafDescription,
     member: &str,
     value: &str,
-) -> Result<Value, String> {
+) -> Result<Value, cli_runtime::Expected> {
     match Leaf::of(&leaf.leaf().path) {
         Some(Leaf::Runs(leaf)) => runs.judged(leaf, member, value),
         Some(Leaf::Serve | Leaf::Migrate | Leaf::Describe) | None => {

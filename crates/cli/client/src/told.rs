@@ -10,7 +10,7 @@ use std::net::Ipv6Addr;
 use std::path::PathBuf;
 
 use access::Space;
-use cli_runtime::Place;
+use cli_runtime::{Expected, Place};
 use exchange::{Address, DEVELOPMENT, Peer, Source, Unusable, credential};
 use output::{
     CredentialSource, CredentialUnusable, CredentialWhy, InvalidArgument, InvalidVariable, Named,
@@ -146,19 +146,19 @@ impl Options {
 ///
 /// What `--server` is to be, where `value` writes no address, or `--space`, where it writes no space's name.
 #[must_use]
-pub fn form(member: &str, value: &str) -> Option<Result<Value, String>> {
+pub fn form(member: &str, value: &str) -> Option<Result<Value, Expected>> {
     let text = || Value::String(value.to_owned());
     match member {
         "server" => Some(
             Address::parse(value)
                 .map(|_| text())
-                .ok_or_else(|| ADDRESS.to_owned()),
+                .ok_or_else(|| Expected(ADDRESS.to_owned())),
         ),
         "space" => Some(
             value
                 .parse::<Space>()
                 .map(|_| text())
-                .map_err(|_| SPACE.to_owned()),
+                .map_err(|_| Expected(SPACE.to_owned())),
         ),
         _ => None,
     }

@@ -14,11 +14,12 @@ workspace = true
 
 # `cli-client` gives each leaf the client that the program makes, through which it makes
 # its one call, and reads the caller's files; `cli-runtime` gives the words of a next
-# action. `output` states a leaf's description and the program's reasons and the API's;
-# `runs` the two replies whose schemas the leaves' results name, and the bounds of a held
-# read; `access` the permissions that the calls need and the form of a space's name, which
-# `schemars` states in the leaves' parameters as `access::Space`'s schema states it.
-# `serde_json` holds the arguments and the body of each call.
+# action, and what a value that does not fit its form is to be. `output` states a leaf's
+# description and the program's reasons and the API's; `runs` the two replies whose
+# schemas the leaves' results name, and the bounds of a held read; `access` the
+# permissions that the calls need and the form of a space's name, which `schemars` states
+# in the leaves' parameters as `access::Space`'s schema states it. `serde_json` holds the
+# arguments and the body of each call.
 [dependencies]
 access.workspace = true
 cli-client.workspace = true

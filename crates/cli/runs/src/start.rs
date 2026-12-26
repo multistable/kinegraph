@@ -7,7 +7,7 @@ use std::num::NonZeroU32;
 
 use access::Permission;
 use cli_client::{Client, Files, Met, Object, Passed, reply_unread};
-use cli_runtime::shell_word;
+use cli_runtime::{Expected, shell_word};
 use output::{
     Asks, Context, Effect, Lasting, Leaf as Fields, NextAction, PROGRAM, ProgramReason, Reason,
     ResultSchema,
@@ -82,11 +82,11 @@ const INPUT_ONCE: &str =
 /// # Errors
 ///
 /// What an option that takes an object is to be, where `value` is neither, or names standard input a second time.
-pub(crate) fn judged(member: &str, value: &str, input: &mut bool) -> Result<Value, String> {
+pub(crate) fn judged(member: &str, value: &str, input: &mut bool) -> Result<Value, Expected> {
     match member {
         "event" | "labels" if value == "@-" => {
             if *input {
-                return Err(INPUT_ONCE.to_owned());
+                return Err(Expected(INPUT_ONCE.to_owned()));
             }
             *input = true;
             Ok(Value::String(value.to_owned()))

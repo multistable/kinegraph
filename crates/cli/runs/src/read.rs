@@ -10,7 +10,7 @@ use std::ops::RangeInclusive;
 
 use access::Permission;
 use cli_client::{Client, Met, Passed, reply_unread};
-use cli_runtime::shell_word;
+use cli_runtime::{Expected, shell_word};
 use output::{
     Asks, Context, CutRecord, CutRun, Effect, Lasting, Leaf as Fields, NextAction, PROGRAM,
     ProgramReason, ReadResult, ResultSchema,
@@ -79,14 +79,16 @@ pub(crate) fn described() -> Fields {
 /// # Errors
 ///
 /// What `--after` or `--wait-seconds` is to be, where `value` writes no such number.
-pub(crate) fn judged(member: &str, value: &str) -> Result<Value, String> {
+pub(crate) fn judged(member: &str, value: &str) -> Result<Value, Expected> {
     let most = u64::from(WaitSeconds::MOST.seconds());
     let number = match member {
         "after" => whole(value, 1..=MOST_AGREED).ok_or(AFTER),
         "wait_seconds" => whole(value, 0..=most).ok_or(WAIT),
         _ => return Ok(Value::String(value.to_owned())),
     };
-    number.map(Value::from).map_err(str::to_owned)
+    number
+        .map(Value::from)
+        .map_err(|expected| Expected(expected.to_owned()))
 }
 
 /// Returns what the leaf passes back when it runs with `words`, its arguments but `--server`, `--space` and `--out`, which are the call's body, through `client`: the reply whole, the record cut to what fits a line, and its next actions; or what it met.
