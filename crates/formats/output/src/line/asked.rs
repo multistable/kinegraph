@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a line says beside its result or its refusal: the server and the space that the leaf asked, each with the place that gave it, and the next actions (command line §2, §6).
 //!
-//! A space is never given by a default (command line §6), so the place that names one is a [`Named`], which has no default; a server's may be, so its place is a [`Source`]. A space is the text that the leaf was told, of principals §1's form or not: the command line refuses only a space that is not given (`no_space`), and leaves a name of another form to the server, so a line holds what it was told, cut as a text that the caller gave is (command line §10 item 3), by the program that makes the line. That each is the set that its row of §2 gives is held by `each_place_is_the_one_that_section_2_gives`. The page does not call either set closed, so a later build of version 1 may write a place more (command line §3): each keeps a word that this build does not know as its case `Later`, which a reader reads past, as the line's reason does. That case holds a [`LaterPlace`], which only the reader makes, and only of a word that is none of the places that this build writes, so a writer's place stays one of the set, and a line reads back as the line that was written.
+//! A space is never given by a default (command line §6), so the place that names one is a [`Named`], which has no default; a server's may be, so its place is a [`Source`]. That each is the set that its row of §2 gives is held by `each_place_is_the_one_that_section_2_gives`. The page does not call either set closed, so a later build of version 1 may write a place more (command line §3): each keeps a word that this build does not know as its case `Later`, which a reader reads past, as the line's reason does. That case holds a [`LaterPlace`], which only the reader makes, and only of a word that is none of the places that this build writes, so a writer's place stays one of the set, and a line reads back as the line that was written.
 
 use std::borrow::Cow;
 
+use access::Space;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -57,8 +58,8 @@ impl Source {
 /// The space that a leaf asked about, or tried to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SpaceAsked {
-    /// Its name, as the leaf was told it.
-    pub value: String,
+    /// Its name.
+    pub value: Space,
     /// The place that named it.
     pub source: Named,
 }

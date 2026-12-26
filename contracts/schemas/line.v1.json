@@ -335,8 +335,8 @@
       "type": "object",
       "properties": {
         "value": {
-          "type": "string",
-          "description": "Its name, as the leaf was told it."
+          "$ref": "#/$defs/Space",
+          "description": "Its name."
         },
         "source": {
           "anyOf": [
@@ -356,6 +356,12 @@
         "source"
       ],
       "description": "The space that a leaf asked about, or tried to."
+    },
+    "Space": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "description": "The name of a space: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1)."
     },
     "Named": {
       "type": "string",

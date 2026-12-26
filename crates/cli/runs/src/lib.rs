@@ -111,7 +111,7 @@ fn template(path: &str, words: &str) -> String {
     format!("{PROGRAM} {path} {words} [--server <server>] [--space <space>]")
 }
 
-/// Returns the schema of a leaf's `args`: `properties`, then `server` and `space`, with `required` among them, and no other member.
+/// Returns the schema of a leaf's `args`: `properties`, then `server` and `space`, the space's form the one that `access::Space` states, with `required` among them, and no other member.
 fn parameters(properties: Value, required: &[&str]) -> Map<String, Value> {
     let mut properties = match properties {
         Value::Object(properties) => properties,
@@ -123,9 +123,16 @@ fn parameters(properties: Value, required: &[&str]) -> Map<String, Value> {
         "server".to_owned(),
         json!({"type": "string", "description": "The server's address: `http://` or `https://`, a host, and a port where it is not the scheme's own."}),
     );
+    let space = schemars::schema_for!(access::Space);
+    let form = |keyword: &str| space.get(keyword).cloned().unwrap_or_default();
     properties.insert(
         "space".to_owned(),
-        json!({"type": "string", "description": "The space's name (principals §1)."}),
+        json!({
+            "type": "string",
+            "pattern": form("pattern"),
+            "maxLength": form("maxLength"),
+            "description": "The space's name: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most (principals §1).",
+        }),
     );
     let schema = json!({
         "type": "object",

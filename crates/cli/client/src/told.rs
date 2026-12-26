@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a leaf that asks a server is told, judged in the command line's order (command line §5, §6): the three variables of §6's table before `--help`, then `--server` among the leaf's own words, then the space, then the credential.
 //!
-//! An option wins over its variable, and a variable whose option is given is not read. A variable is read as the bytes that the system holds. `KINEGRAPH_SERVER` is refused where it writes no address, `KINEGRAPH_SPACE` where UTF-8 does not write it, and the two variables of the credential where both are given, each as `invalid_variable`, in the order of §6's table. A space is the text that the leaf is told, of principals §1's form or not, since the command line refuses only a space that is not given, and leaves a name of another form to the server. The credential is read once for an invocation, and one that is none is refused as `credential_unusable`.
+//! An option wins over its variable, and a variable whose option is given is not read. A variable is read as the bytes that the system holds. `KINEGRAPH_SERVER` is refused where it writes no address, `KINEGRAPH_SPACE` where it writes no space's name, and the two variables of the credential where both are given, each as `invalid_variable`, in the order of §6's table. `--space` is refused where it writes no space's name, of principals §1's form, as `invalid_argument`, and a space that is not given as `no_space`. The credential is read once for an invocation, and one that is none is refused as `credential_unusable`.
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -9,6 +9,7 @@ use std::fmt;
 use std::net::Ipv6Addr;
 use std::path::PathBuf;
 
+use access::Space;
 use cli_runtime::Place;
 use exchange::{Address, DEVELOPMENT, Peer, Source, Unusable, credential};
 use output::{
@@ -24,8 +25,8 @@ const ADDRESS: &str = concat!(
     "`"
 );
 
-/// How a space's name is written, said in the refusal of one that UTF-8 does not write.
-const SPACE: &str = "a space's name, of text that UTF-8 writes";
+/// How a space's name is written, said in each refusal of one (principals §1).
+const SPACE: &str = "a space's name: groups of lower-case letters and digits, joined by single hyphens or underscores, 63 characters at most";
 
 /// The variable of the server's address.
 const SERVER_VARIABLE: &str = "KINEGRAPH_SERVER";
@@ -42,7 +43,7 @@ pub struct Variables {
     /// The server that `KINEGRAPH_SERVER` names.
     server: Option<Address>,
     /// The space that `KINEGRAPH_SPACE` names.
-    space: Option<String>,
+    space: Option<Space>,
     /// Where the credential is read.
     credential: Option<Source>,
 }
@@ -72,11 +73,10 @@ impl Variables {
             None => None,
         };
         let space = match read(SPACE_VARIABLE).filter(|_| !gives("space")) {
-            Some(text) => Some(
-                (text.to_str())
-                    .map(str::to_owned)
-                    .ok_or_else(|| invalid(SPACE_VARIABLE, SPACE))?,
-            ),
+            Some(text) => {
+                let space = text.to_str().and_then(|text| text.parse::<Space>().ok());
+                Some(space.ok_or_else(|| invalid(SPACE_VARIABLE, SPACE))?)
+            }
             None => None,
         };
         let credential = match (read(CREDENTIAL), read(CREDENTIAL_FILE)) {
@@ -101,8 +101,8 @@ impl Variables {
 pub struct Options {
     /// The server that `--server` names.
     pub server: Option<Address>,
-    /// The space that `--space` names, as it is written.
-    pub space: Option<String>,
+    /// The space that `--space` names.
+    pub space: Option<Space>,
 }
 
 impl Options {
@@ -110,7 +110,7 @@ impl Options {
     ///
     /// # Errors
     ///
-    /// `invalid_argument` of `--server` where it writes no address, which a reader that judged the words' forms refused before.
+    /// `invalid_argument` of `--server` where it writes no address, or of `--space` where it writes no space's name, which a reader that judged the words' forms refused before.
     pub fn taken(args: &Map<String, Value>) -> Result<(Self, Map<String, Value>), ProgramRefusal> {
         let mut options = Self::default();
         let mut rest = Map::new();
@@ -130,14 +130,11 @@ impl Options {
     ///
     /// # Errors
     ///
-    /// `invalid_argument` of `--server` where it writes no address.
+    /// `invalid_argument` of `--server` where it writes no address, or of `--space` where it writes no space's name.
     pub fn take(&mut self, member: &str, value: &str) -> Option<Result<(), ProgramRefusal>> {
         match member {
             "server" => Some(server_option(value).map(|address| self.server = Some(address))),
-            "space" => {
-                self.space = Some(value.to_owned());
-                Some(Ok(()))
-            }
+            "space" => Some(space_option(value).map(|space| self.space = Some(space))),
             _ => None,
         }
     }
@@ -147,7 +144,7 @@ impl Options {
 ///
 /// # Errors
 ///
-/// What `--server` is to be, where `value` writes no address.
+/// What `--server` is to be, where `value` writes no address, or `--space`, where it writes no space's name.
 #[must_use]
 pub fn form(member: &str, value: &str) -> Option<Result<Value, String>> {
     let text = || Value::String(value.to_owned());
@@ -157,9 +154,29 @@ pub fn form(member: &str, value: &str) -> Option<Result<Value, String>> {
                 .map(|_| text())
                 .ok_or_else(|| ADDRESS.to_owned()),
         ),
-        "space" => Some(Ok(text())),
+        "space" => Some(
+            value
+                .parse::<Space>()
+                .map(|_| text())
+                .map_err(|_| SPACE.to_owned()),
+        ),
         _ => None,
     }
+}
+
+/// Returns the space that `--space` names, where `value` writes a space's name.
+///
+/// # Errors
+///
+/// `invalid_argument` of `--space`, saying how a space's name is written.
+fn space_option(value: &str) -> Result<Space, ProgramRefusal> {
+    value.parse().map_err(|_| {
+        ProgramRefusal::InvalidArgument(InvalidArgument {
+            argument: "--space".to_owned(),
+            expected: SPACE.to_owned(),
+            valid: None,
+        })
+    })
 }
 
 /// Returns the address that `--server` gives, as `value` writes it.
@@ -181,8 +198,8 @@ fn server_option(value: &str) -> Result<Address, ProgramRefusal> {
 pub struct Client {
     /// The server's address, with what verifies it where it is `https://`.
     pub(crate) peer: Peer,
-    /// The space that the leaf asks about, as it was told.
-    pub(crate) space: String,
+    /// The space that the leaf asks about.
+    pub(crate) space: Space,
     /// The credential to present, where one is given.
     pub(crate) credential: Option<String>,
     /// Where the leaf asks, as its line says it.
@@ -247,12 +264,8 @@ impl Client {
                 return Err(Box::new(Untold { place, refusal }));
             }
         };
-        if space.is_empty() {
-            let refusal = ProgramRefusal::NoSpace;
-            return Err(Box::new(Untold { place, refusal }));
-        }
         place.space = Some(SpaceAsked {
-            value: cli_runtime::cut(&space),
+            value: space.clone(),
             source: named,
         });
         let credential = match &judged.credential {
@@ -279,16 +292,12 @@ impl Client {
         &self.place
     }
 
-    /// Returns the words that a next action that asks the same server about the same space ends with: `--server` and the address as it was parsed, and `--space` and the space where its name is of principals §1's form, each as one shell word (command line §6).
+    /// Returns the words that a next action that asks the same server about the same space ends with: `--server` and the address as it was parsed, and `--space` and the space, each as one shell word (command line §6).
     #[must_use]
     pub fn asking(&self) -> String {
         let server = cli_runtime::shell_word(&rewritten(self.peer.address()));
-        if self.space.parse::<access::Space>().is_ok() {
-            let space = cli_runtime::shell_word(&self.space);
-            format!(" --server {server} --space {space}")
-        } else {
-            format!(" --server {server}")
-        }
+        let space = cli_runtime::shell_word(self.space.as_str());
+        format!(" --server {server} --space {space}")
     }
 }
 

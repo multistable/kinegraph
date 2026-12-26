@@ -712,6 +712,7 @@ dependencies = [
  "kinegraph-cli-runtime",
  "kinegraph-output",
  "kinegraph-runs",
+ "schemars",
  "serde_json",
 ]
 

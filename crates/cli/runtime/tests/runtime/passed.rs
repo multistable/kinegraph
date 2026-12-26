@@ -18,7 +18,7 @@ fn place() -> Place {
             source: Source::Default,
         }),
         space: Some(SpaceAsked {
-            value: "shop".to_owned(),
+            value: "shop".parse().unwrap(),
             source: Named::Option,
         }),
     }

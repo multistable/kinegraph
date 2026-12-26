@@ -92,7 +92,7 @@ impl Client {
     ) -> Result<Map<String, Value>, Box<Met>> {
         let path = format!(
             "/v1/spaces/{}/{}/{name}",
-            exchange::quoted(&self.space),
+            exchange::quoted(self.space.as_str()),
             context.name()
         );
         let patience = u64::from(wait_seconds) + REPLY_SECONDS;

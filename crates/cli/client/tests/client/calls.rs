@@ -21,11 +21,11 @@ fn take() -> Map<String, Value> {
 
 /// A call is one `POST` of its body at its context's and its name's address in the space, and is answered with the reply as JSON.
 ///
-/// Scenario: a leaf in the space `a/b`, with a credential, takes, and is answered with a reply that holds a member that no schema states.
+/// Scenario: a leaf in the space `shop-2_a`, with a credential, takes, and is answered with a reply that holds a member that no schema states.
 ///
 /// Expected behavior:
 /// - the reply is the object as it came, the member that no schema states among it;
-/// - the call is asked once, at `/v1/spaces/a%2Fb/runs/take`, with the body, the credential as a bearer's, and no `Origin` header.
+/// - the call is asked once, at `/v1/spaces/shop-2_a/runs/take`, with the body, the credential as a bearer's, and no `Origin` header.
 #[tokio::test]
 async fn a_call_is_one_post_of_its_body_answered_with_its_reply_as_json() {
     let desk = Desk::serving(None);
@@ -33,7 +33,7 @@ async fn a_call_is_one_post_of_its_body_answered_with_its_reply_as_json() {
     desk.reply(answered(200, &reply, &[]).unjudged());
     let client = client(
         &desk.address,
-        "a/b",
+        "shop-2_a",
         &told(&[("KINEGRAPH_CREDENTIAL", "s3cr3t")]),
     );
 
@@ -42,7 +42,7 @@ async fn a_call_is_one_post_of_its_body_answered_with_its_reply_as_json() {
     assert_eq!(answered, Ok(reply.as_object().unwrap().clone()));
     let asked = desk.asked();
     assert_eq!(asked.len(), 1);
-    assert_eq!(asked[0].path, "/v1/spaces/a%2Fb/runs/take");
+    assert_eq!(asked[0].path, "/v1/spaces/shop-2_a/runs/take");
     assert_eq!(asked[0].body, Value::Object(take()));
     assert_eq!(
         asked[0].headers.get("authorization").map(String::as_str),

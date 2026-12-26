@@ -24,4 +24,6 @@ cli-client.workspace = true
 cli-runtime.workspace = true
 output.workspace = true
 runs.workspace = true
+# The form of a space's name that the leaves' parameters state, as `access::Space`'s schema states it.
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "preserve_order", "std"] }
 serde_json.workspace = true
