@@ -222,7 +222,7 @@ fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
         assert_eq!(beat(&runner, &job, attempt).await, Ok(BeatVerdict::GoOn));
         let answer = runner.settle(&shop(), &body).await;
         assert_eq!(answer, Ok(SettleReply::Accepted));
-        assert_eq!(said_unreadable(), 1);
+        assert_eq!(said_unreadable_limits(), 1);
         assert_eq!(server.store.calls(Method::Limits), 4);
         let unreadable = Plant::Unread(NotRead::Unreadable);
         server.store.plant(Method::Limits, 5, unreadable);
@@ -231,14 +231,14 @@ fn a_worker_s_calls_are_unavailable_while_the_limits_cannot_be_read_back() {
         let reply = runner.take(&shop(), &take(None)).await;
         assert_eq!(reply, Err(Unavailable));
     });
-    assert_eq!(said_unreadable(), 2);
+    assert_eq!(said_unreadable_limits(), 2);
     let unread = "the limits of the attempts of the store are not read (Unreadable)";
     let warned = (said_with(unread).into_iter()).filter(|(level, _)| *level == Level::Warn);
     assert_eq!(warned.count(), 0);
 }
 
 /// Returns how many lines the server said at `error` that the store cannot read back what it holds of the limits.
-fn said_unreadable() -> usize {
+fn said_unreadable_limits() -> usize {
     (said_with("what it holds of the limits").into_iter())
         .filter(|(level, _)| *level == Level::Error)
         .count()
