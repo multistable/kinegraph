@@ -21,7 +21,7 @@ use worker_calls::{answer_beat, answer_settle, answer_take};
 
 /// A call in a space that the program serves, by what answers it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum InSpace {
+pub(crate) enum AnsweredInSpace {
     /// runs' `start`.
     Start,
     /// runs' `read`.
@@ -58,14 +58,14 @@ impl Served {
     /// Returns the answer of `call`, a call in `space` that the judge admitted, of `principal` with `body`, by its route.
     pub(crate) async fn answer(
         &self,
-        call: InSpace,
+        call: AnsweredInSpace,
         principal: &Principal,
         space: &Space,
         body: &Map<String, Value>,
     ) -> Response<Full<Bytes>> {
         let served = self;
         match call {
-            InSpace::Start => {
+            AnsweredInSpace::Start => {
                 answer_start(
                     principal,
                     space,
@@ -78,14 +78,14 @@ impl Served {
                 )
                 .await
             }
-            InSpace::Read => {
+            AnsweredInSpace::Read => {
                 let (runs, clock) = (&*served.runs, &*served.clock);
                 answer_read(space, body, runs, &served.waiters, clock, &served.holds).await
             }
-            InSpace::Take => answer_take(space, body, &served.runner, &served.holds).await,
-            InSpace::Beat => answer_beat(space, body, &served.runner).await,
-            InSpace::Settle => answer_settle(space, body, &served.runner).await,
-            InSpace::Deploy => answer_deploy(space, body, &*served.releases).await,
+            AnsweredInSpace::Take => answer_take(space, body, &served.runner, &served.holds).await,
+            AnsweredInSpace::Beat => answer_beat(space, body, &served.runner).await,
+            AnsweredInSpace::Settle => answer_settle(space, body, &served.runner).await,
+            AnsweredInSpace::Deploy => answer_deploy(space, body, &*served.releases).await,
         }
     }
 }
@@ -103,7 +103,7 @@ mod tests {
     use principals::Principal;
     use serde_json::{Value, json};
 
-    use super::{InSpace as Answered, Served};
+    use super::{AnsweredInSpace, Served};
     use crate::route::tests::settings;
     use crate::serve::{served, store};
 
@@ -124,7 +124,7 @@ mod tests {
     }
 
     /// Returns what the call `call` in `shop`, of the development identity with `body`, is answered by `served`.
-    async fn asked(served: &Served, call: Answered, body: &Value) -> (u16, Value, String) {
+    async fn asked(served: &Served, call: AnsweredInSpace, body: &Value) -> (u16, Value, String) {
         let shop: Space = "shop".parse().unwrap();
         let body = body.as_object().unwrap();
         read_back(
@@ -165,11 +165,11 @@ mod tests {
             let deploy = json!({"workflows": [{"document": document}], "manifests": manifests});
             let start = json!({"workflow": "thin", "event": thin.event});
 
-            let (deployed, deployment, _) = asked(&served, Answered::Deploy, &deploy).await;
-            let (_, started, _) = asked(&served, Answered::Start, &start).await;
+            let (deployed, deployment, _) = asked(&served, AnsweredInSpace::Deploy, &deploy).await;
+            let (_, started, _) = asked(&served, AnsweredInSpace::Start, &start).await;
             let _idle = served.runner.idle().await.unwrap();
             let run = &started["run"];
-            let (_, record, _) = asked(&served, Answered::Read, &json!({"run": run})).await;
+            let (_, record, _) = asked(&served, AnsweredInSpace::Read, &json!({"run": run})).await;
             let take = json!({
                 "protocol": 1,
                 "name": "refunds-1",
@@ -180,19 +180,31 @@ mod tests {
             });
             let shop: Space = "shop".parse().unwrap();
             let dev = Principal::development();
-            let mut taking =
-                Box::pin(served.answer(Answered::Take, &dev, &shop, take.as_object().unwrap()));
+            let mut taking = Box::pin(served.answer(
+                AnsweredInSpace::Take,
+                &dev,
+                &shop,
+                take.as_object().unwrap(),
+            ));
             let held = polled(taking.as_mut()).is_pending();
             let waits = json!({"run": run, "after": record["number"], "wait_seconds": 60});
-            let mut reading =
-                pin!(served.answer(Answered::Read, &dev, &shop, waits.as_object().unwrap(),));
+            let mut reading = pin!(served.answer(
+                AnsweredInSpace::Read,
+                &dev,
+                &shop,
+                waits.as_object().unwrap(),
+            ));
             let Poll::Ready(refused) = polled(reading.as_mut()) else {
                 panic!("a read that waits past the requests held open is answered at once");
             };
             let refused = read_back(refused).await;
             drop(taking);
-            let mut again =
-                pin!(served.answer(Answered::Read, &dev, &shop, waits.as_object().unwrap(),));
+            let mut again = pin!(served.answer(
+                AnsweredInSpace::Read,
+                &dev,
+                &shop,
+                waits.as_object().unwrap(),
+            ));
 
             assert_eq!((deployed, &deployment["number"]), (200, &json!(1)));
             assert_eq!(started["verdict"], "started");
