@@ -7,6 +7,7 @@ is sent, and to none, where each connection is recorded. What comes back from a 
 """
 
 import asyncio
+import contextlib
 import shutil
 import socket
 import ssl
@@ -184,3 +185,51 @@ def test_a_call_to_a_server_that_does_not_read_ends_within_its_bound(
     assert isinstance(refused, Met)
     assert refused.reason == "server_unreachable"
     assert refused.details["why"] == "no reply came within 0.2 seconds"
+
+
+def test_a_call_that_its_caller_gives_up_closes_its_connection() -> None:
+    """A call that its caller gives up closes its connection, while the program goes on.
+
+    Scenario: a server takes the connection of a settle of a text of 16 MB and reads nothing of
+    it, so that the call is still writing its body; once the server holds the connection, the test
+    gives the call up, a fifth of a second later; then, while the event loop still runs, the server
+    reads the connection to its end. Each wait is bounded, ten seconds at most, so that the test
+    ends however the call goes.
+
+    Expected behavior:
+    - the server takes the call's connection, and the call is still writing when it is given up;
+    - the server then reads part of the body and the connection's end, within ten seconds, where a
+      connection that wrote what it holds before it closed would write the whole body.
+    """
+    size = 16_000_000
+    settle = SettleResult(protocol=1, key="k1", attempt=1, result="x" * size)
+
+    async def given_up() -> tuple[bool, bool]:
+        loop = asyncio.get_running_loop()
+        with socket.create_server(("127.0.0.1", 0)) as mute:
+            mute.settimeout(0)
+            told = Server.told(f"http://127.0.0.1:{mute.getsockname()[1]}", "shop", {})
+            call = asyncio.ensure_future(
+                told.call(Context.runs, "settle", written(settle), SettleReplyAccepted)
+            )
+            async with asyncio.timeout(10):
+                taken, _ = await loop.sock_accept(mute)
+            with taken:
+                await asyncio.sleep(0.2)
+                writing = not call.done()
+                call.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await call
+                read = 0
+                try:
+                    async with asyncio.timeout(10):
+                        while chunk := await loop.sock_recv(taken, 64 * 1024):
+                            read += len(chunk)
+                except ConnectionResetError:
+                    pass
+                return writing, read < size
+
+    writing, ended = asyncio.run(given_up())
+
+    assert writing
+    assert ended

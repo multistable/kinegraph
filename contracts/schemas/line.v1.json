@@ -2082,7 +2082,7 @@
         {
           "type": "string",
           "const": "unreadable",
-          "description": "The file cannot be read."
+          "description": "The file cannot be read, or what is to hold the credential is not UTF-8."
         },
         {
           "type": "string",

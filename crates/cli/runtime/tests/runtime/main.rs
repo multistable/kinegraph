@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The tests of the runtime: the reader of an invocation's words, what the tree answers itself, what `describe` answers for a name of each kind, what a leaf that ran says, and the one writer of the line and of events, over a tree planted for them and on the streams of `streams`.
+//! The tests of the runtime: the reader of an invocation's words, what the tree answers itself, what `describe` answers for a name of each kind, what a leaf that ran says, and one that asks a server, and the one writer of the line and of events, over a tree planted for them and on the streams of `streams`.
 
 #[cfg(test)]
 mod answering;
 #[cfg(test)]
 mod naming;
+#[cfg(test)]
+mod passed;
 #[cfg(test)]
 mod planted;
 #[cfg(test)]
