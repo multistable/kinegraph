@@ -71,7 +71,7 @@ pub(crate) struct DevServer {
 impl DevServer {
     /// Starts a server in memory, on a free port of `127.0.0.1`, with no web interface, with time skipped where an execution asks for it, with no setting of `TEMPORAL_*` read from the environment, and with an empty file of the tests' own as the environment file of Temporal's command-line tool, so that no person's own file of it is read. It writes its process's id to the tests' own folder of `target`, as `temporal-<id>`, which is removed once the server has been stopped: a file left behind names a server that its test did not stop.
     pub(crate) fn start() -> Self {
-        let empty = format!("{}/temporal-empty.yaml", env!("CARGO_TARGET_TMPDIR"));
+        let empty = format!("{}/empty-env.yaml", env!("CARGO_TARGET_TMPDIR"));
         std::fs::write(&empty, "").unwrap();
         let port = TcpListener::bind("127.0.0.1:0")
             .unwrap()
