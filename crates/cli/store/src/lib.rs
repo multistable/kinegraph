@@ -65,17 +65,13 @@ impl Opened {
         let Reach {
             kept,
             busy,
-            server_version,
+            server_version: _,
         } = &self.reach;
         match kept {
-            Kept::File(path) => {
-                open(path, *busy).map_err(|fault| refusal(fault, path, *server_version))
-            }
-            Kept::Memory(shared) => {
-                let refused = |fault| refusal(fault, Path::new(IN_MEMORY), *server_version);
-                shared.open(*busy).map_err(refused)
-            }
+            Kept::File(path) => open(path, *busy),
+            Kept::Memory(shared) => shared.open(*busy),
         }
+        .map_err(|fault| self.refusal(fault))
     }
 
     /// Returns the refusal of the store that was opened, of the build whose moves opened it, for `fault`, which a host met on it through a connection that it opened, as in a transaction of its own: the refusal that [`refusal`] gives with the store's own path, the file of a `sqlite` store, or, for a `memory` store, the name that SQLite gives a database in memory.
