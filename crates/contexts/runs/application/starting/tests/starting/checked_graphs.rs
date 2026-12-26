@@ -124,3 +124,33 @@ fn the_map_gives_a_graph_that_it_holds_by_its_space_and_digest_and_reads_nothing
     assert!(server.graphs.held_graph(&shop(), &other).is_none());
     assert_eq!(texts_read(&server), 1);
 }
+
+/// A graph that the map gives is then its most recently read, so it is kept in the place of one read less recently.
+///
+/// Scenario: in `shop`, `orders`, `refunds` and `cherries` are live, over a map that keeps two graphs; `orders` and then `refunds` are started; the map is asked for `orders`' graph; then `cherries`, `orders` and `refunds` are started.
+///
+/// Expected behavior:
+/// - the map gives `orders`' graph;
+/// - the texts are read at the starts of `orders`, `refunds`, `cherries` and then `refunds` again, and not at `orders`' second start: `cherries`' graph took the place of `refunds`', read less recently once the map gave `orders`'.
+#[test]
+fn a_graph_that_the_map_gives_is_then_its_most_recently_read() {
+    let server = Server {
+        graphs: CheckedGraphs::new(NonZeroUsize::new(2).unwrap()),
+        ..Server::default()
+    };
+    let revisions = ["cherries", "orders", "refunds"]
+        .map(|name| kept(name, &document(name, &json!(1)).to_string(), &[]));
+    server.deployments.deploy(&shop(), &revisions);
+    let start = |workflow: &str| {
+        server
+            .start(&shop(), json!({"workflow": workflow}))
+            .unwrap();
+        texts_read(&server)
+    };
+    let before = [start("orders"), start("refunds")];
+    let held = server.graphs.held_graph(&shop(), &revisions[1].digest);
+    let after = [start("cherries"), start("orders"), start("refunds")];
+
+    assert!(held.is_some());
+    assert_eq!((before, after), ([1, 2], [3, 3, 4]));
+}
