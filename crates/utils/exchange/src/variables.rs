@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The variables that tell a caller its server, its space and its credential, by the names that command line §6 gives them, and the source of the credential that two of them give, which are never given together.
+//! The variables that tell a caller its server, its space and its credential, by the names that command line §6 gives them, and the source of the credential that two of them give, which are not to be given together: where both are, [`Source::of`] gives [`BothGiven`] in place of a source.
 
 use std::ffi::OsStr;
 use std::path::PathBuf;
