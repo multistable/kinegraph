@@ -29,6 +29,7 @@ use crate::ended::outcome_of;
 use crate::open::Open;
 use crate::server::{RECORD_WRITE, START_READ, written};
 use crate::untaken::Untaken;
+use crate::worker::StepTold;
 use crate::{Activity, ActivityId, Issued, Queues, issued, taken};
 
 /// The type of the program that carries a run: `kinegraph.run`.
@@ -51,7 +52,7 @@ pub(crate) struct Load {
     pub(crate) revision: Digest,
 }
 
-/// The program `kinegraph.run`, made by the server's worker of Temporal's for each execution that it carries: the map of checked graphs, the queue of the loads that it asks for, and the queues of the jobs.
+/// The program `kinegraph.run`, made by the server's worker of Temporal's for each execution that it carries: the map of checked graphs, the queue of the loads that it asks for, the queues of the jobs, and the watcher of its steps, where it has one.
 #[workflow]
 pub(crate) struct Program {
     /// The server's map of checked graphs.
@@ -60,6 +61,8 @@ pub(crate) struct Program {
     loads: UnboundedSender<Load>,
     /// The queues on which the jobs go.
     queues: Queues,
+    /// Where it tells each step that it makes, where it is watched.
+    watcher: Option<UnboundedSender<StepTold>>,
 }
 
 #[workflow_methods(factory_only)]
@@ -75,16 +78,18 @@ impl Program {
 }
 
 impl Program {
-    /// Returns the program over the map `graphs`, asking for its loads on `loads`, with its jobs on `queues`.
+    /// Returns the program over the map `graphs`, asking for its loads on `loads`, with its jobs on `queues`, telling each step to `watcher` where it is given.
     pub(crate) const fn new(
         graphs: Arc<CheckedGraphs>,
         loads: UnboundedSender<Load>,
         queues: Queues,
+        watcher: Option<UnboundedSender<StepTold>>,
     ) -> Self {
         Self {
             graphs,
             loads,
             queues,
+            watcher,
         }
     }
 }
@@ -129,6 +134,8 @@ struct Carried {
     seen: Seen,
     /// The queues on which the jobs go.
     queues: Queues,
+    /// Where it tells each step that it makes, where it is watched.
+    watcher: Option<UnboundedSender<StepTold>>,
     /// The run's state, none before its first step.
     state: Option<State>,
     /// The run's record after its last step.
@@ -167,9 +174,15 @@ async fn carry(ctx: WorkflowContext<Program>, given: &RawValue) -> WorkflowResul
     let Some(begun) = Begun::read(written) else {
         return untaken(&ctx, Untaken::StartUnread).await;
     };
-    let (graphs, loads, queues) = ctx.state(|program| {
+    let (graphs, loads, queues, watcher) = ctx.state(|program| {
         let graphs = Arc::clone(&program.graphs);
-        (graphs, program.loads.clone(), program.queues.clone())
+        let watcher = program.watcher.clone();
+        (
+            graphs,
+            program.loads.clone(),
+            program.queues.clone(),
+            watcher,
+        )
     });
     let Some(graph) = graphs.held_graph(&space, &begun.revision) else {
         return loading(&ctx, &loads, &space, &run, &begun).await;
@@ -183,6 +196,7 @@ async fn carry(ctx: WorkflowContext<Program>, given: &RawValue) -> WorkflowResul
         revision: begun.revision,
         seen: begun.seen,
         queues,
+        watcher,
         state: None,
         made: record.number,
         record,
@@ -258,9 +272,13 @@ impl Carried {
         );
         let at_issue = self.now()?;
         let mut ends = false;
+        let mut told = (self.watcher.as_ref()).map(|_| Vec::with_capacity(step.commands.len()));
         for command in &step.commands {
             match issued(command, &self.space, &self.run, &self.queues) {
-                Issued::Activity(activity) => self.job(&activity, command, at_issue),
+                Issued::Activity(activity) => {
+                    self.job(&activity, command, at_issue);
+                    kept_told(&mut told, command);
+                }
                 Issued::Timer { key, at } => {
                     let ctx = self.ctx.clone();
                     self.open.push(Box::pin(async move {
@@ -271,9 +289,16 @@ impl Carried {
                             TimerResult::Cancelled => Arrived::Untaken(Untaken::TimerCancelled),
                         }
                     }));
+                    kept_told(&mut told, command);
                 }
-                Issued::End => ends = true,
+                Issued::End => {
+                    ends = true;
+                    kept_told(&mut told, command);
+                }
             }
+        }
+        if let Some(told) = told {
+            self.tell(told);
         }
         if after.number != self.record.number {
             let step_number = NonZeroU64::new(self.steps).unwrap_or(NonZeroU64::MIN);
@@ -283,6 +308,21 @@ impl Carried {
         self.record = after;
         self.state = Some(step.state);
         Ok(ends)
+    }
+
+    /// Tells the watcher, where the program has one, the step just made, whose commands were issued as `commands` are.
+    fn tell(&self, commands: Vec<Command>) {
+        let (Some(watcher), Some(step)) = (&self.watcher, NonZeroU64::new(self.steps)) else {
+            return;
+        };
+        let told = StepTold {
+            space: self.space.clone(),
+            run: self.run.clone(),
+            step,
+            commands,
+        };
+        // A watcher that has gone changes nothing of the run.
+        let _ = watcher.send(told);
     }
 
     /// Asks for `write`, a write of the record, by the record's write activity under `id`, which Temporal tries again until it is answered.
@@ -355,6 +395,13 @@ impl Carried {
     fn now(&self) -> Result<Instant, Untaken> {
         let time = self.ctx.workflow_time();
         time.map(Instant::of).ok_or(Untaken::NoTime)
+    }
+}
+
+/// Keeps `command`, which its arm of the issue loop has just issued, among what the step's watcher is told, where the program has one (`told`), so the watcher is told the commands in the order in which the loop issued them.
+fn kept_told(told: &mut Option<Vec<Command>>, command: &Command) {
+    if let Some(told) = told {
+        told.push(command.clone());
     }
 }
 

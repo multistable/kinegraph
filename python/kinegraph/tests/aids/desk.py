@@ -15,7 +15,8 @@ with a call that its test gave no reply for, whose connection it drops, as the R
 does. Each file of the server's tests serves it. Beside it stand a beat asked of a server, a
 server's problem and the header sent beside it, the problem `unavailable` that more than one file
 sends, the two replies that more than one file gives it, a `beat`'s `go_on` and a `settle`'s
-`accepted`, and the variable that names a credential's file.
+`accepted`, the variable that names a credential's file, and `FIRST_WAIT`, the first wait of the
+tests' quick pace.
 """
 
 import asyncio
@@ -46,8 +47,12 @@ BEAT = Beat(protocol=1, key="k1", attempt=1)
 # What every refusal of the test server sends beside its problem.
 PROBLEM = ("Content-Type", "application/problem+json")
 
-# The variable of the environment that names the file which holds a worker's credential.
+# The variable of the environment that names the file which holds a worker's or a client's
+# credential.
 CREDENTIAL_FILE = "KINEGRAPH_CREDENTIAL_FILE"
+
+# The first wait before a refused call is asked again, at the tests' quick pace.
+FIRST_WAIT = 0.01
 
 # The longest that the test server holds a reply for what its test waits on, in seconds, unless its
 # test gives another through `Desk.holding_at_most`, after which it writes the reply and fails the

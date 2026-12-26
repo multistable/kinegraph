@@ -47,6 +47,62 @@ pub(crate) const STORE_DATA: Setting = Setting {
     option: None,
 };
 
+/// `runner.kind`: which runner serves the server's runs.
+pub(crate) const RUNNER_KIND: Setting = Setting {
+    name: "runner.kind",
+    variable: Some("KINEGRAPH_RUNNER_KIND"),
+    option: None,
+};
+
+/// `runner.temporal.address`: where Temporal is reached.
+pub(crate) const RUNNER_ADDRESS: Setting = Setting {
+    name: "runner.temporal.address",
+    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_ADDRESS"),
+    option: None,
+};
+
+/// `runner.temporal.namespace`: the Temporal namespace that the server works in.
+pub(crate) const RUNNER_NAMESPACE: Setting = Setting {
+    name: "runner.temporal.namespace",
+    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_NAMESPACE"),
+    option: None,
+};
+
+/// `runner.temporal.tls`: whether the server speaks TLS to Temporal.
+pub(crate) const RUNNER_TLS: Setting = Setting {
+    name: "runner.temporal.tls",
+    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_TLS"),
+    option: None,
+};
+
+/// `runner.temporal.ca`: the certificates against which Temporal's is verified.
+pub(crate) const RUNNER_CA: Setting = Setting {
+    name: "runner.temporal.ca",
+    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_CA"),
+    option: None,
+};
+
+/// `runner.temporal.api_key_file`: the file that holds the API key that proves the server to Temporal.
+pub(crate) const RUNNER_API_KEY_FILE: Setting = Setting {
+    name: "runner.temporal.api_key_file",
+    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_API_KEY_FILE"),
+    option: None,
+};
+
+/// `runner.temporal.queue`: the server's queue.
+pub(crate) const RUNNER_QUEUE: Setting = Setting {
+    name: "runner.temporal.queue",
+    variable: Some("KINEGRAPH_RUNNER_TEMPORAL_QUEUE"),
+    option: None,
+};
+
+/// `runner.temporal.queues`: the queue of each namespace's jobs.
+pub(crate) const RUNNER_QUEUES: Setting = Setting {
+    name: "runner.temporal.queues",
+    variable: None,
+    option: None,
+};
+
 /// `access.credentials`: the listed credentials.
 pub(crate) const CREDENTIALS: Setting = Setting {
     name: "access.credentials",
@@ -55,12 +111,20 @@ pub(crate) const CREDENTIALS: Setting = Setting {
 };
 
 /// Every setting that a start reads, in the order of settings §2.
-pub(crate) const SETTINGS: [&Setting; 6] = [
+pub(crate) const SETTINGS: [&Setting; 14] = [
     &MODE,
     &LISTEN,
     &ADDRESS,
     &STORE_KIND,
     &STORE_DATA,
+    &RUNNER_KIND,
+    &RUNNER_ADDRESS,
+    &RUNNER_NAMESPACE,
+    &RUNNER_TLS,
+    &RUNNER_CA,
+    &RUNNER_API_KEY_FILE,
+    &RUNNER_QUEUE,
+    &RUNNER_QUEUES,
     &CREDENTIALS,
 ];
 
@@ -82,7 +146,25 @@ pub fn options() -> impl Iterator<Item = &'static str> {
 ///
 /// ```
 /// let names: Vec<&str> = kinegraph_settings::names().collect();
-/// assert_eq!(names, ["mode", "listen", "address", "store.kind", "store.data", "access.credentials"]);
+/// assert_eq!(
+///     names,
+///     [
+///         "mode",
+///         "listen",
+///         "address",
+///         "store.kind",
+///         "store.data",
+///         "runner.kind",
+///         "runner.temporal.address",
+///         "runner.temporal.namespace",
+///         "runner.temporal.tls",
+///         "runner.temporal.ca",
+///         "runner.temporal.api_key_file",
+///         "runner.temporal.queue",
+///         "runner.temporal.queues",
+///         "access.credentials",
+///     ]
+/// );
 /// ```
 pub fn names() -> impl Iterator<Item = &'static str> {
     SETTINGS.iter().map(|setting| setting.name)

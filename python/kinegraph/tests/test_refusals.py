@@ -20,7 +20,7 @@ from kinegraph.refusals import (
     raised,
     reason_of,
 )
-from kinegraph.server import Met
+from kinegraph.server import REPLY_UNREAD, SERVER_UNREACHABLE, SERVER_UNVERIFIED, Met
 
 # The reasons that a server gives, with the class of each.
 REASONS = Path(__file__).parents[3] / "contracts/reasons.json"
@@ -31,6 +31,19 @@ OWN = {
     "server_unverified": Class.refused,
     "reply_unread": Class.generic,
 }
+
+# The title that this library gives each of the program's own reasons.
+OWN_TITLES = {
+    "server_unreachable": SERVER_UNREACHABLE,
+    "server_unverified": SERVER_UNVERIFIED,
+    "reply_unread": REPLY_UNREAD,
+}
+
+
+def docstring(exception: type[Refusal]) -> tuple[str, str]:
+    """Returns an exception's docstring as its first line and the rest, its white space joined."""
+    first, _, after = (exception.__doc__ or "").partition("\n\n")
+    return first, " ".join(after.split())
 
 
 def met(code: Class, reason: str, **details: JsonValue) -> Met:
@@ -72,6 +85,39 @@ def test_each_reason_has_its_exception_under_its_class_and_no_exception_stands_w
     assert classes == {code.value: code for code in Class}
     assert of_reasons == {reason: code for reason, code in given.items() if reason not in classes}
     assert all(given[reason] is code for reason, code in classes.items() if reason in given)
+
+
+def test_each_reason_s_exception_names_its_reason_and_says_its_title() -> None:
+    """A reason's exception's docstring names the reason, then says its title word for word.
+
+    Scenario: the docstring of each exception under a class's is read as its first line and what
+    follows it, its white space joined, beside the reason that the exception's name gives, the
+    titles of `contracts/reasons.json`, and those that `kinegraph.server` gives the program's own
+    three.
+
+    Expected behavior:
+    - the first line of a reason of `contracts/reasons.json` is "The reason `<name>`.", and what
+      follows it is that reason's title in the file and nothing else;
+    - the first line of one of the program's own three is "The program's own reason `<name>`.",
+      and what follows it is the title that `kinegraph.server` gives it and nothing else.
+    """
+    stated = json.loads(REASONS.read_text("utf-8"))["items"]
+    classes = {reason_of(exception) for exception in CLASSES}
+    expected = {
+        item["reason"]: (f"The reason `{item['reason']}`.", item["title"])
+        for item in stated
+        if item["reason"] not in classes
+    } | {
+        reason: (f"The program's own reason `{reason}`.", title)
+        for reason, title in OWN_TITLES.items()
+    }
+    said = {
+        reason_of(exception): docstring(exception)
+        for of_class in CLASSES
+        for exception in of_class.__subclasses__()
+    }
+
+    assert said == expected
 
 
 def test_the_runs_give_each_exception_of_a_refusal_beside_the_client_and_its_replies() -> None:

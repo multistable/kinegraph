@@ -13,6 +13,15 @@ pub(crate) const SQLITE: [(&str, &str); 2] = [
     ("KINEGRAPH_STORE_DATA", "production.db"),
 ];
 
+/// One listed credential, as the file writes it, which a server in production is given, since one that lists none is refused (settings §4).
+pub(crate) const CREDENTIAL: &str = r#"
+[[access.credentials]]
+name = "ci"
+role = "operator"
+space = "north"
+sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+"#;
+
 /// How many files the tests have written so far, so that each has a name of its own.
 static WRITTEN: AtomicUsize = AtomicUsize::new(0);
 
@@ -53,6 +62,16 @@ pub(crate) fn read_named(
     options: &[(&str, &str)],
     variables: &[(&str, &str)],
 ) -> Result<Settings, NotRead> {
+    read_in(&|| Some(folder()), config, options, variables)
+}
+
+/// Returns the settings of a start whose `--config` names `config`, with the options `options` and the variables `variables`, the folder that the program was started in being what `folder` gives.
+pub(crate) fn read_in(
+    folder: &dyn Fn() -> Option<PathBuf>,
+    config: Option<&Path>,
+    options: &[(&str, &str)],
+    variables: &[(&str, &str)],
+) -> Result<Settings, NotRead> {
     let variables = |name: &str| {
         (variables.iter())
             .find(|(variable, _)| *variable == name)
@@ -62,7 +81,7 @@ pub(crate) fn read_named(
         config,
         options,
         variables: &variables,
-        folder: &|| Some(folder()),
+        folder,
     };
     read(&given)
 }

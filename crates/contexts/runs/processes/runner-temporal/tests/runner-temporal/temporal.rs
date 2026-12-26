@@ -12,7 +12,7 @@ use std::time::Duration;
 use futures_util::future::join;
 use kinegraph_graphs::Digest;
 use kinegraph_runner::{Case, Clock, Observed, Ran, observed};
-use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, TemporalRunner};
+use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, StepTold, TemporalRunner};
 use kinegraph_runs::record::Record;
 use kinegraph_runs::{RunId, Start, StartReply};
 use kinegraph_starting::{CheckedGraphs, start};
@@ -31,6 +31,7 @@ use temporalio_common::protos::temporal::api::workflowservice::v1::{
 };
 use temporalio_sdk::Runtime;
 use temporalio_sdk::runtime::RuntimeOptions;
+use tokio::sync::mpsc::UnboundedSender;
 
 use crate::deployed::Deployed;
 use crate::kept_texts::kept;
@@ -173,6 +174,8 @@ pub(crate) struct Rig {
     pub(crate) deployments: Arc<Deployed>,
     /// The queues: the server's, `kinegraph`, and none of a namespace's own.
     pub(crate) queues: Queues,
+    /// Where each run's program tells each step that it makes, where the test watches.
+    pub(crate) watcher: Option<UnboundedSender<StepTold>>,
 }
 
 /// Runs `test` over a store that loses no write: [`carried_over`] of [`Stored::default`].
@@ -198,6 +201,7 @@ pub(crate) fn carried_over<F: Future<Output = ()>>(
                 store: Arc::new(store),
                 deployments: Arc::new(Deployed::default()),
                 queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),
+                watcher: None,
             };
             test(rig).await;
         };
@@ -221,14 +225,22 @@ impl Rig {
         body: impl Future<Output = T>,
     ) -> T {
         let runtime = Runtime::from_current_tokio(RuntimeOptions::default()).unwrap();
-        let worker = ServerWorker::new(
-            &runtime,
-            self.client.clone(),
-            &self.queues,
-            Arc::clone(&self.store),
-            Arc::clone(&self.deployments),
-            Arc::clone(graphs),
-        )
+        let client = self.client.clone();
+        let store = Arc::clone(&self.store);
+        let deployments = Arc::clone(&self.deployments);
+        let graphs = Arc::clone(graphs);
+        let worker = match self.watcher.clone() {
+            Some(watcher) => ServerWorker::watched(
+                &runtime,
+                client,
+                &self.queues,
+                store,
+                deployments,
+                graphs,
+                watcher,
+            ),
+            None => ServerWorker::new(&runtime, client, &self.queues, store, deployments, graphs),
+        }
         .unwrap();
         let stop = worker.stopper();
         let watched = async {
@@ -317,14 +329,27 @@ impl Rig {
             .unwrap();
     }
 
-    /// Waits until the program of `run` has ended, and fails where it did not end by its end.
+    /// Waits until the program of `run` has ended, and fails where it did not end by its end, saying what Temporal answered of its result.
     pub(crate) async fn ended(&self, run: &RunId) {
+        if let Err(answered) = self.end(run).await {
+            panic!("the program did not end by its end: Temporal answered {answered}");
+        }
+    }
+
+    /// Waits until the program of `run` has ended, and returns whether it ended by its end.
+    pub(crate) async fn ended_by_its_end(&self, run: &RunId) -> bool {
+        self.end(run).await.is_ok()
+    }
+
+    /// Waits until the program of `run` has ended, and returns what Temporal answered of its result where it did not end by its end.
+    async fn end(&self, run: &RunId) -> Result<(), String> {
         let id = ProgramId::of(&shop(), run).as_str().to_owned();
         let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
-        handle
-            .get_result(WorkflowGetResultOptions::default())
+        let result = handle.get_result(WorkflowGetResultOptions::default());
+        result
             .await
-            .unwrap();
+            .map(|_| ())
+            .map_err(|answered| format!("{answered:?}"))
     }
 
     /// Asks Temporal, through the rig's client, that the program of `run` be cancelled.

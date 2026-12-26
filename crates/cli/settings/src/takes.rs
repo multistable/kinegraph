@@ -4,6 +4,8 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
+use runs::ServerRunner;
+
 use crate::Mode;
 
 /// The value of a setting that may be given as a text.
@@ -45,5 +47,38 @@ impl Takes for PathBuf {
 
     fn text(text: &str) -> Option<Self> {
         (!text.is_empty()).then(|| Self::from(text))
+    }
+}
+
+impl Takes for String {
+    const TAKES: &'static str = "a text of one character or more";
+
+    fn text(text: &str) -> Option<Self> {
+        (!text.is_empty()).then(|| text.to_owned())
+    }
+}
+
+impl Takes for bool {
+    const TAKES: &'static str = "`true` or `false`";
+
+    fn text(text: &str) -> Option<Self> {
+        match text {
+            "true" => Some(true),
+            "false" => Some(false),
+            _ => None,
+        }
+    }
+
+    /// Returns the boolean that the file writes: `true` or `false`, and not a text, since the file is read strictly.
+    fn written(value: &toml::Value) -> Option<Self> {
+        value.as_bool()
+    }
+}
+
+impl Takes for ServerRunner {
+    const TAKES: &'static str = "`local` or `temporal`";
+
+    fn text(text: &str) -> Option<Self> {
+        Self::named(text)
     }
 }

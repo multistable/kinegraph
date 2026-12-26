@@ -48,7 +48,7 @@ impl Takes for Address {
 }
 
 /// Returns whether `host` is a host's name: labels of letters, digits and `-`, joined by dots, none empty and none opening or ending with `-`. An IPv4 address is one.
-fn is_name(host: &str) -> bool {
+pub(crate) fn is_name(host: &str) -> bool {
     let label = |label: &str| {
         (1..=LONGEST_LABEL).contains(&label.len())
             && label
@@ -61,7 +61,7 @@ fn is_name(host: &str) -> bool {
 }
 
 /// Returns whether `port` is a port written as a browser writes it, in digits with no leading zero, and is not `own`, the scheme's own, which a browser leaves out.
-fn is_port(port: &str, own: u16) -> bool {
+pub(crate) fn is_port(port: &str, own: u16) -> bool {
     !port.starts_with('0')
         && port.bytes().all(|byte| byte.is_ascii_digit())
         && port.parse::<u16>().is_ok_and(|port| port != own)

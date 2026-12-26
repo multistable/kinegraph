@@ -1843,6 +1843,7 @@ dependencies = [
  "kinegraph-graphs",
  "kinegraph-kept-live-runs",
  "kinegraph-kept-runs",
+ "kinegraph-kept-starts",
  "kinegraph-nesting",
  "kinegraph-runs",
  "kinegraph-sqlite",
@@ -1878,9 +1879,11 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-cli-runtime",
+ "kinegraph-graphs",
  "kinegraph-number",
  "kinegraph-output",
  "kinegraph-principals",
+ "kinegraph-runs",
  "sha2",
  "toml",
 ]

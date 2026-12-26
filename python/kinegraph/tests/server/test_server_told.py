@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What a worker is told: its server, its space and its credential, and the refusals of a start.
+"""What a worker or a client is told: its server, space and credential, and a start's refusals.
 
 How a call is made with them is in `test_server.py`.
 """

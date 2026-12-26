@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Settings that name the Temporal runner and where Temporal is reached, and
+# nothing else.
+[runner]
+kind = "temporal"
+
+[runner.temporal]
+address = "127.0.0.1:7233"
