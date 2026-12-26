@@ -206,7 +206,7 @@ fn a_made_failure_says_of_another_attempt_what_its_row_says() {
     );
 }
 
-/// A failure that the engine made is written as the failure that it holds, and read only through what builds it.
+/// A failure that the engine made is written as the failure that it holds, and read through the one function that judges it.
 ///
 /// Scenario: a made `attempt.no_worker`, written; what it wrote, read back; and the same failure saying that no other attempt may follow, read.
 ///
@@ -214,7 +214,7 @@ fn a_made_failure_says_of_another_attempt_what_its_row_says() {
 /// - it is written as its failure, and reads back as itself;
 /// - the second is refused.
 #[test]
-fn a_made_failure_is_read_only_through_what_builds_it() {
+fn a_made_failure_is_read_through_the_one_function_that_judges_it() {
     let made = Made::new(failure("attempt.no_worker", None, Again::May)).unwrap();
     let written = serde_json::to_value(&made).unwrap();
     assert_eq!(
