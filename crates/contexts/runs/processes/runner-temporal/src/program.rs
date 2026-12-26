@@ -10,26 +10,23 @@ use check::Graph;
 use graphs::{Digest, WorkflowName};
 use machine::{Seen, apply, record_after, record_at_start};
 use runs::record::{Record, RecordWrite};
-use runs::{Attempt, Command, Instant, Occurrence, RunId, Started, State, duration_of};
+use runs::{Attempt, Command, Instant, Occurrence, RunId, State, duration_of};
 use serde_json::{Value, json};
 use starting::CheckedGraphs;
 use temporalio_common::RetryPolicy;
 use temporalio_common::UntypedActivity;
 use temporalio_common::data_converters::RawValue;
-use temporalio_common::protos::temporal::api::enums::v1::TimeoutType;
-use temporalio_common::protos::temporal::api::failure::v1::failure::FailureInfo;
 use temporalio_macros::{workflow, workflow_methods};
-use temporalio_sdk::error::ActivityExecutionError;
 use temporalio_sdk::{ActivityOptions, TimerResult, WorkflowContext, WorkflowResult};
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::crossing::{encoded_of, raw, read};
+use crate::begun::Begun;
+use crate::crossing::{raw, read};
+use crate::ended::outcome_of;
 use crate::open::Open;
 use crate::server::{RECORD_WRITE, START_READ, written};
-use crate::{
-    Activity, ActivityId, ApplicationFailure, Encoded, Issued, Outcome, Queues, Timeout, issued,
-    settled,
-};
+use crate::untaken::Untaken;
+use crate::{Activity, ActivityId, Issued, Queues, issued, settled};
 
 /// The type of the program that carries a run: `kinegraph.run`.
 pub const PROGRAM: &str = "kinegraph.run";
@@ -89,66 +86,6 @@ impl Program {
     }
 }
 
-/// What a run's program goes on from, as the reading of its written start answers: the start, the instant at which it was taken, the revision's digest, and what the runner saw of it, which its record holds (record §1).
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Begun {
-    /// The start that it was judged to.
-    started: Started,
-    /// The instant at which the start was taken.
-    at: Instant,
-    /// The revision's digest.
-    revision: Digest,
-    /// What the runner saw of the start.
-    seen: Seen,
-}
-
-impl Begun {
-    /// Returns what the program goes on from, of the start `started` taken at `at` of the revision `revision`, whose record is `record`.
-    pub(crate) fn new(started: Started, at: Instant, revision: Digest, record: &Record) -> Self {
-        let seen = Seen {
-            workflow: record.run.workflow.clone(),
-            key: record.run.key.clone(),
-            started_by: record.run.started_by.clone(),
-            labels: record.run.labels.clone(),
-        };
-        Self {
-            started,
-            at,
-            revision,
-            seen,
-        }
-    }
-
-    /// Returns it as it crosses Temporal: `{"started", "at", "revision", "workflow", "key", "started_by", "labels"}`.
-    pub(crate) fn written(&self) -> Value {
-        json!({
-            "started": self.started,
-            "at": self.at,
-            "revision": self.revision,
-            "workflow": self.seen.workflow,
-            "key": self.seen.key,
-            "started_by": self.seen.started_by,
-            "labels": self.seen.labels,
-        })
-    }
-
-    /// Returns what `value` holds, as [`Begun::written`] writes it; none where it holds no such object.
-    fn read(value: &Value) -> Option<Self> {
-        let member = |name: &str| value.get(name).cloned().unwrap_or(Value::Null);
-        Some(Self {
-            started: serde_json::from_value(member("started")).ok()?,
-            at: serde_json::from_value(member("at")).ok()?,
-            revision: serde_json::from_value(member("revision")).ok()?,
-            seen: Seen {
-                workflow: serde_json::from_value(member("workflow")).ok()?,
-                key: serde_json::from_value(member("key")).ok()?,
-                started_by: serde_json::from_value(member("started_by")).ok()?,
-                labels: serde_json::from_value(member("labels")).ok()?,
-            },
-        })
-    }
-}
-
 /// Returns the argument of the program of the run `run` of `space`, and of the server's activities for it: `{"space", "run"}`.
 pub(crate) fn argument(space: &Space, run: &RunId) -> Value {
     json!({"space": space.as_str(), "run": run.0})
@@ -164,13 +101,13 @@ pub(crate) fn named(value: &Value) -> Option<(Space, RunId)> {
 /// What ends of what the program asked for.
 enum Arrived {
     /// An occurrence of the run's: an attempt that settled, or a timer that fired.
-    Occurrence(Occurrence),
+    Occurrence(Box<Occurrence>),
     /// A write of the record, of the number given, was answered as made.
     Written(NonZeroU64),
     /// A write of the record was answered as of a run that the store keeps no more as live: no run of its id, or one whose end was written.
     NotLive,
     /// What ended cannot be taken, for the reason given.
-    Untaken(String),
+    Untaken(Untaken),
 }
 
 /// A run that its program carries.
@@ -207,7 +144,7 @@ struct Carried {
 async fn carry(ctx: WorkflowContext<Program>, given: &RawValue) -> WorkflowResult<RawValue> {
     let named = read(given).ok().as_ref().and_then(named);
     let Some((space, run)) = named else {
-        return untaken(&ctx, "its argument names no run".to_owned()).await;
+        return untaken(&ctx, Untaken::NoRunNamed).await;
     };
     let reading = ctx.execute_activity(
         UntypedActivity::new(START_READ),
@@ -219,13 +156,13 @@ async fn carry(ctx: WorkflowContext<Program>, given: &RawValue) -> WorkflowResul
         Err(_) => None,
     };
     let Some(answer) = answer else {
-        return untaken(&ctx, "its start's reading cannot be read".to_owned()).await;
+        return untaken(&ctx, Untaken::StartUnread).await;
     };
     let Some(written) = answer.get("written").filter(|written| !written.is_null()) else {
         return Ok(ended());
     };
     let Some(begun) = Begun::read(written) else {
-        return untaken(&ctx, "its start's reading cannot be read".to_owned()).await;
+        return untaken(&ctx, Untaken::StartUnread).await;
     };
     let (graphs, loads, queues) = ctx.state(|program| {
         let graphs = Arc::clone(&program.graphs);
@@ -265,18 +202,19 @@ impl Carried {
     /// # Errors
     ///
     /// Why an occurrence cannot be taken.
-    async fn go_on(&mut self, first: Occurrence, now: Instant) -> Result<(), String> {
+    async fn go_on(&mut self, first: Occurrence, now: Instant) -> Result<(), Untaken> {
         let mut ends = self.take(&first, now)?;
         while !ends {
             match self.open.next().await {
                 Some(Arrived::Occurrence(occurrence)) => {
+                    let occurrence = *occurrence;
                     let now = self.now()?;
                     ends = self.take(&occurrence, now)?;
                 }
                 Some(Arrived::Written(number)) => self.written(number),
                 Some(Arrived::NotLive) => return Ok(()),
                 Some(Arrived::Untaken(why)) => return Err(why),
-                None => return Err("nothing is open for it".to_owned()),
+                None => return Err(Untaken::NothingOpen),
             }
         }
         while self.writing > 0 {
@@ -285,7 +223,7 @@ impl Carried {
                 Some(Arrived::NotLive) => return Ok(()),
                 Some(Arrived::Occurrence(_)) => {}
                 Some(Arrived::Untaken(why)) => return Err(why),
-                None => return Err("a write of its record is lost".to_owned()),
+                None => return Err(Untaken::WriteLost),
             }
         }
         Ok(())
@@ -302,10 +240,10 @@ impl Carried {
     /// # Errors
     ///
     /// Where the machine refuses the occurrence.
-    fn take(&mut self, occurrence: &Occurrence, now: Instant) -> Result<bool, String> {
+    fn take(&mut self, occurrence: &Occurrence, now: Instant) -> Result<bool, Untaken> {
         let state = self.state.as_ref();
         let step = apply(&self.graph, &self.revision, state, occurrence, now)
-            .map_err(|_| "the machine refuses its occurrence".to_owned())?;
+            .map_err(|_| Untaken::Refused)?;
         self.steps = self.steps.saturating_add(1);
         let after = record_after(
             &self.record,
@@ -324,11 +262,9 @@ impl Carried {
                     self.open.push(Box::pin(async move {
                         match ctx.timer(until(at, now)).await {
                             TimerResult::Fired => {
-                                Arrived::Occurrence(Occurrence::TimerFired { key })
+                                Arrived::Occurrence(Box::new(Occurrence::TimerFired { key }))
                             }
-                            TimerResult::Cancelled => {
-                                Arrived::Untaken("a timer of its is cancelled".to_owned())
-                            }
+                            TimerResult::Cancelled => Arrived::Untaken(Untaken::TimerCancelled),
                         }
                     }));
                 }
@@ -359,7 +295,7 @@ impl Carried {
             match answer.and_then(|answer| answer.get("kept")?.as_bool()) {
                 Some(true) => Arrived::Written(number),
                 Some(false) => Arrived::NotLive,
-                None => Arrived::Untaken("a write of its record cannot be read".to_owned()),
+                None => Arrived::Untaken(Untaken::WriteUnread),
             }
         }));
     }
@@ -391,21 +327,21 @@ impl Carried {
                 ctx.timer(until(not_before, now)).await;
             }
             let Some(argument) = argument else {
-                return Arrived::Untaken("a job's argument cannot be written".to_owned());
+                return Arrived::Untaken(Untaken::JobUnwritten);
             };
             let ended = ctx.execute_activity(UntypedActivity::new(type_name), argument, options);
             let Some(outcome) = outcome_of(ended.await) else {
-                return Arrived::Untaken("an activity's end cannot be read".to_owned());
+                return Arrived::Untaken(Untaken::EndUnread);
             };
             let Ok(settlement) = settled(&outcome) else {
-                return Arrived::Untaken("an activity's outcome cannot be read".to_owned());
+                return Arrived::Untaken(Untaken::OutcomeUnread);
             };
             let settlement = match settlement {
                 runs::Settled::Given(given) => machine::settled(&graph, &attempt, given),
                 made @ runs::Settled::Made(_) => made,
             };
             let key = attempt.key.clone();
-            Arrived::Occurrence(Occurrence::AttemptSettled { key, settlement })
+            Arrived::Occurrence(Box::new(Occurrence::AttemptSettled { key, settlement }))
         }));
     }
 
@@ -414,64 +350,9 @@ impl Carried {
     /// # Errors
     ///
     /// Where Temporal gives none.
-    fn now(&self) -> Result<Instant, String> {
+    fn now(&self) -> Result<Instant, Untaken> {
         let time = self.ctx.workflow_time();
-        time.map(Instant::of)
-            .ok_or_else(|| "Temporal gives no time for it".to_owned())
-    }
-}
-
-/// Returns how Temporal's library ended an activity, `ended`, as the runner's own plain value; none where it ended otherwise than by its result, an application failure, or one of the three limits.
-fn outcome_of(ended: Result<RawValue, ActivityExecutionError>) -> Option<Outcome> {
-    let error = match ended {
-        Ok(result) => return Some(Outcome::Completed(one_of(&result))),
-        Err(ActivityExecutionError::Failed(error)) => error,
-        Err(_) => return None,
-    };
-    let cause = error.failure().cause.as_deref()?;
-    match cause.failure_info.as_ref()? {
-        FailureInfo::ApplicationFailureInfo(info) => {
-            let details = info.details.as_ref().map(|details| {
-                let payloads = details.payloads.iter();
-                payloads.map(encoded_of).collect::<Vec<_>>()
-            });
-            let delay = info.next_retry_delay;
-            Some(Outcome::Failed(ApplicationFailure {
-                failure_type: info.r#type.clone(),
-                message: cause.message.clone(),
-                details: details.unwrap_or_default(),
-                non_retryable: info.non_retryable,
-                next_retry_delay: delay.and_then(|delay| Duration::try_from(delay).ok()),
-            }))
-        }
-        FailureInfo::TimeoutFailureInfo(info) => {
-            let timeout = match TimeoutType::try_from(info.timeout_type).ok()? {
-                TimeoutType::ScheduleToStart => Timeout::ScheduleToStart,
-                TimeoutType::StartToClose => Timeout::StartToClose,
-                TimeoutType::Heartbeat => Timeout::Heartbeat,
-                TimeoutType::Unspecified | TimeoutType::ScheduleToClose => return None,
-            };
-            Some(Outcome::TimedOut(timeout))
-        }
-        FailureInfo::CanceledFailureInfo(_)
-        | FailureInfo::TerminatedFailureInfo(_)
-        | FailureInfo::ServerFailureInfo(_)
-        | FailureInfo::ResetWorkflowFailureInfo(_)
-        | FailureInfo::ActivityFailureInfo(_)
-        | FailureInfo::ChildWorkflowExecutionFailureInfo(_)
-        | FailureInfo::NexusOperationExecutionFailureInfo(_)
-        | FailureInfo::NexusHandlerFailureInfo(_) => None,
-    }
-}
-
-/// Returns the one value of an activity's result, `result`, as the runner's own plain value; where it holds no payload or more than one, a value of no encoding, which is read as not plain JSON.
-fn one_of(result: &RawValue) -> Encoded {
-    match result.payloads.as_slice() {
-        [one] => encoded_of(one),
-        [] | [_, _, ..] => Encoded {
-            encoding: Vec::new(),
-            data: Vec::new(),
-        },
+        time.map(Instant::of).ok_or(Untaken::NoTime)
     }
 }
 
@@ -552,8 +433,9 @@ async fn loading(
 }
 
 /// Fails the program's task, with no command in it, for the reason `why`, which the server says at `error`: Temporal hands the task again, and the run waits for a build that takes it.
-async fn untaken(ctx: &WorkflowContext<Program>, why: String) -> WorkflowResult<RawValue> {
+async fn untaken(ctx: &WorkflowContext<Program>, why: Untaken) -> WorkflowResult<RawValue> {
+    let why = why.says();
     log::error!("the program {} does not go on: {why}", ctx.workflow_id());
-    ctx.force_task_fail(why);
+    ctx.force_task_fail(why.to_owned());
     std::future::pending().await
 }

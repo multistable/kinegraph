@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::future::join;
+use kinegraph_graphs::Digest;
 use kinegraph_runner::{Case, Observed, Ran, cases, observed};
 use kinegraph_runner_temporal::{ProgramId, Queues, ServerWorker, TemporalRunner};
 use kinegraph_runs::record::Record;
@@ -17,7 +18,8 @@ use kinegraph_starting::{CheckedGraphs, start};
 use runs_clock::SystemClock;
 use temporalio_client::tonic::Request;
 use temporalio_client::{
-    Client, ClientOptions, Connection, ConnectionOptions, Url, WorkflowGetResultOptions,
+    Client, ClientOptions, Connection, ConnectionOptions, Url, WorkflowDescribeOptions,
+    WorkflowGetResultOptions,
 };
 use temporalio_common::UntypedWorkflow;
 use temporalio_common::protos::temporal::api::common::v1::{TimeSkippingConfig, WorkflowExecution};
@@ -27,9 +29,9 @@ use temporalio_sdk::Runtime;
 use temporalio_sdk::runtime::RuntimeOptions;
 
 use crate::keeping_deployments::Keeping as Deployments;
-use crate::keeping_starts::Keeping as Store;
 use crate::kept_texts::kept;
 use crate::shop;
+use crate::stored::Stored;
 
 /// The pinned `temporal`, as `cargo xtask doctor --install` puts it in the checkout's `target/tools`.
 const TEMPORAL: &str = concat!(
@@ -119,15 +121,24 @@ pub(crate) struct Rig {
     /// A client of the server.
     pub(crate) client: Client,
     /// What keeps the runs and their starts.
-    pub(crate) store: Arc<Store>,
+    pub(crate) store: Arc<Stored>,
     /// What keeps the deployments.
     pub(crate) deployments: Arc<Deployments>,
     /// The queues: the server's, `kinegraph`, and none of a namespace's own.
     pub(crate) queues: Queues,
 }
 
-/// Runs `test` on tokio's runtime of many threads, with a development server of its own, which is stopped once the test ends, and fails where the test has not ended within `limit`, its server's start counted.
+/// Runs `test` over a store that loses no write: [`carried_over`] of [`Stored::default`].
 pub(crate) fn carried<F: Future<Output = ()>>(limit: Duration, test: impl FnOnce(Rig) -> F) {
+    carried_over(Stored::default(), limit, test);
+}
+
+/// Runs `test` on tokio's runtime of many threads, over `store`, with a development server of its own, which is stopped once the test ends, and fails where the test has not ended within `limit`, its server's start counted.
+pub(crate) fn carried_over<F: Future<Output = ()>>(
+    store: Stored,
+    limit: Duration,
+    test: impl FnOnce(Rig) -> F,
+) {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -137,7 +148,7 @@ pub(crate) fn carried<F: Future<Output = ()>>(limit: Duration, test: impl FnOnce
         let tested = async {
             let rig = Rig {
                 client: server.client().await,
-                store: Arc::new(Store::default()),
+                store: Arc::new(store),
                 deployments: Arc::new(Deployments::default()),
                 queues: Queues::new("kinegraph".to_owned(), BTreeMap::new()),
             };
@@ -198,7 +209,7 @@ impl Rig {
             labels: None,
             trigger: None,
         };
-        let runner = TemporalRunner::new(self.client.clone(), self.queues.server().to_owned());
+        let runner = self.runner();
         let (deployments, space) = (&*self.deployments, shop());
         let started = start(
             &*self.store,
@@ -259,6 +270,28 @@ impl Rig {
         let parts = kinegraph_kept_runs::KeptRuns::parts(&*self.store, &space, run, None);
         let parts = parts.await.unwrap().unwrap();
         Record::from_parts(parts.number, &parts.parts).unwrap()
+    }
+
+    /// Returns the Temporal runner over the rig's client and the server's queue.
+    pub(crate) fn runner(&self) -> TemporalRunner {
+        TemporalRunner::new(self.client.clone(), self.queues.server().to_owned())
+    }
+
+    /// Returns the id of Temporal's run of the execution that the program's id of `run` names now.
+    pub(crate) async fn execution(&self, run: &RunId) -> String {
+        let id = ProgramId::of(&shop(), run).as_str().to_owned();
+        let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
+        let described = handle
+            .describe(WorkflowDescribeOptions::default())
+            .await
+            .unwrap();
+        let info = described.raw_description.workflow_execution_info.unwrap();
+        info.execution.unwrap().run_id
+    }
+
+    /// Returns the digest of the revision of `run`, as its record holds it.
+    pub(crate) async fn revision(&self, run: &RunId) -> Digest {
+        self.record(run).await.run.revision
     }
 
     /// Returns what the runners' suite compares of the record of `run`, and of no command.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The Temporal runner's own values, with no Temporal server and no runtime: the ids that it gives Temporal (`ids.rs`), what it issues for each command of a step (`issued.rs`), what it takes of Temporal's outcome of an activity (`outcomes.rs`), and a value as it crosses Temporal (`values.rs`). Each mapping is held by a table, a row for each of its cases.
 //!
-//! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, its client, the ports' adapters in memory, each included by its path, and the server's own worker.
+//! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, its client, the ports' adapters in memory, each included by its path, behind `stored.rs`, which can lose a write of the record, and the server's own worker.
 
 extern crate access as kinegraph_access;
 extern crate deployments as kinegraph_deployments;
@@ -42,8 +42,9 @@ mod kept_texts;
 mod outcomes;
 #[cfg(test)]
 #[path = "../../../../ports/kept-runs/tests/kept-runs/keeping.rs"]
-#[expect(dead_code, reason = "these tests keep records with none of its faults")]
 mod records;
+#[cfg(test)]
+mod stored;
 #[cfg(test)]
 mod temporal;
 #[cfg(test)]

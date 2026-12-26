@@ -23,8 +23,8 @@ use temporalio_sdk::activities::{
     ActivityContext, ActivityDefinitions, ActivityError, ActivityImplementer, ExecutableActivity,
 };
 
+use crate::begun::Begun;
 use crate::crossing::{raw, read};
-use crate::program::Begun;
 
 /// The type of the activity that reads a written start back: `kinegraph.start_read`.
 pub const START_READ: &str = "kinegraph.start_read";

@@ -48,7 +48,11 @@ impl Runner for TemporalRunner {
             .start_workflow(UntypedWorkflow::new(PROGRAM), input, options)
             .await;
         match started {
-            Ok(_) | Err(WorkflowStartError::AlreadyStarted { .. }) => Ok(()),
+            Ok(_)
+            | Err(WorkflowStartError::AlreadyStarted {
+                run_id: _,
+                source: _,
+            }) => Ok(()),
             Err(not_started) => {
                 log::warn!(
                     "the program of the run {} of the space {} is not started: {not_started}",
