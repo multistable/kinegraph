@@ -16,10 +16,10 @@ pub struct Address {
     host: String,
     /// The port, the scheme's own where none is written.
     port: u16,
+    /// Whether the address writes its port.
+    writes_port: bool,
     /// The host and the port as the address writes them, which the `Host` header names.
     authority: String,
-    /// The address as it was parsed, written again.
-    rewritten: String,
 }
 
 impl Address {
@@ -81,21 +81,13 @@ impl Address {
             }
             port
         };
-        let scheme = if secure { "https" } else { "http" };
-        let bracketed = host
-            .parse::<Ipv6Addr>()
-            .map_or_else(|_| host.clone(), |ip| format!("[{ip}]"));
-        let rewritten = port.map_or_else(
-            || format!("{scheme}://{bracketed}"),
-            |port| format!("{scheme}://{bracketed}:{port}"),
-        );
         Some(Self {
             written: text.to_owned(),
             secure,
             host,
             port: port.unwrap_or(if secure { 443 } else { 80 }),
+            writes_port: port.is_some(),
             authority: authority.to_owned(),
-            rewritten,
         })
     }
 
@@ -105,21 +97,24 @@ impl Address {
         &self.written
     }
 
-    /// Returns the address as it was parsed, written again: its scheme and its host in small letters, an IPv6 host in its shortest form, and its port where one is written, with no `/` after it.
+    /// Returns the scheme, as it was parsed: `http` or `https`.
     ///
     /// # Examples
     ///
     /// ```
     /// use kinegraph_exchange::Address;
     ///
-    /// let address = Address::parse("HTTPS://Example.ORG:0443/").unwrap();
-    /// assert_eq!(address.rewritten(), "https://example.org:443");
-    /// let local = Address::parse("http://[0:0:0:0:0:0:0:1]").unwrap();
-    /// assert_eq!(local.rewritten(), "http://[::1]");
+    /// let address = Address::parse("HTTPS://Example.ORG:0443/").ok_or("an address")?;
+    /// assert_eq!(address.scheme(), "https");
+    /// assert_eq!(address.host(), "example.org");
+    /// assert_eq!((address.port(), address.writes_port()), (443, true));
+    /// let local = Address::parse("http://[::1]").ok_or("an address")?;
+    /// assert_eq!((local.host(), local.port(), local.writes_port()), ("::1", 80, false));
+    /// # Ok::<(), &str>(())
     /// ```
     #[must_use]
-    pub fn rewritten(&self) -> &str {
-        &self.rewritten
+    pub const fn scheme(&self) -> &'static str {
+        if self.secure { "https" } else { "http" }
     }
 
     /// Returns whether the address is `https://`, so that a connection to it is over TLS.
@@ -128,14 +123,22 @@ impl Address {
         self.secure
     }
 
-    /// Returns the host, an IPv6 address without its brackets.
-    pub(crate) fn host(&self) -> &str {
+    /// Returns the host as it was parsed: a name in small letters, an IPv4 address, or an IPv6 address as it was written, without its brackets.
+    #[must_use]
+    pub fn host(&self) -> &str {
         &self.host
     }
 
-    /// Returns the port, the scheme's own where none is written.
-    pub(crate) const fn port(&self) -> u16 {
+    /// Returns the port: the one that the address writes, or the scheme's own where it writes none.
+    #[must_use]
+    pub const fn port(&self) -> u16 {
         self.port
+    }
+
+    /// Returns whether the address writes its port; where it does not, the port is the scheme's own.
+    #[must_use]
+    pub const fn writes_port(&self) -> bool {
+        self.writes_port
     }
 
     /// Returns the host and the port as the address writes them, which the `Host` header names.

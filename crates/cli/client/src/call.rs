@@ -98,7 +98,7 @@ impl Client {
         let patience = u64::from(wait_seconds) + REPLY_SECONDS;
         let body = Value::Object(body.clone()).to_string().into_bytes();
         let exchanged = self.peer.exchanged(&path, body, self.credential.as_deref());
-        let server = || self.peer.address().rewritten().to_owned();
+        let server = || crate::told::rewritten(self.peer.address());
         let unreachable = |why| {
             Box::new(Met::Program(ProgramRefusal::ServerUnreachable(
                 ServerUnreachable {

@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
+use std::net::Ipv6Addr;
 use std::path::PathBuf;
 
 use cli_runtime::Place;
@@ -203,7 +204,7 @@ impl Client {
         };
         let mut place = Place {
             server: Some(ServerAsked {
-                value: address.rewritten().to_owned(),
+                value: rewritten(&address),
                 source,
             }),
             space: None,
@@ -251,13 +252,27 @@ impl Client {
     /// Returns the words that a next action that asks the same server about the same space ends with: `--server` and the address as it was parsed, and `--space` and the space where its name is of principals §1's form, each as one shell word (command line §6).
     #[must_use]
     pub fn asking(&self) -> String {
-        let server = cli_runtime::shell_word(self.peer.address().rewritten());
+        let server = cli_runtime::shell_word(&rewritten(self.peer.address()));
         if self.space.parse::<access::Space>().is_ok() {
             let space = cli_runtime::shell_word(&self.space);
             format!(" --server {server} --space {space}")
         } else {
             format!(" --server {server}")
         }
+    }
+}
+
+/// Returns `address` as it was parsed, written again (command line §2, §6): its scheme and its host in small letters, an IPv6 host in its shortest form, and its port where one is written, with no `/` after it.
+pub(crate) fn rewritten(address: &Address) -> String {
+    let host = address.host();
+    let host = host
+        .parse::<Ipv6Addr>()
+        .map_or_else(|_| host.to_owned(), |ip| format!("[{ip}]"));
+    let scheme = address.scheme();
+    if address.writes_port() {
+        format!("{scheme}://{host}:{}", address.port())
+    } else {
+        format!("{scheme}://{host}")
     }
 }
 

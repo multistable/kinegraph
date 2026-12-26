@@ -116,6 +116,40 @@ fn a_server_is_the_options_then_the_variables_then_the_development_one() {
     );
 }
 
+/// A server is written again as it was parsed: its scheme and its host in small letters, an IPv6 host in its shortest form, and its port where one is written, with no `/` after it.
+///
+/// Scenario: a leaf is told `HTTPS://Example.ORG:0443/`, then `http://[0:0:0:0:0:0:0:1]`, then `http://[::FFFF:7F00:1]:80`.
+///
+/// Expected behavior:
+/// - the first is written `https://example.org:443`, its port written though it is the scheme's own;
+/// - the second `http://[::1]`, with no port;
+/// - the third `http://[::ffff:127.0.0.1]:80`.
+#[test]
+fn a_server_is_written_again_as_it_was_parsed() {
+    let written = [
+        "HTTPS://Example.ORG:0443/",
+        "http://[0:0:0:0:0:0:0:1]",
+        "http://[::FFFF:7F00:1]:80",
+    ]
+    .map(|server| {
+        client(server, "shop", &told(&[]))
+            .place()
+            .server
+            .clone()
+            .unwrap()
+            .value
+    });
+
+    assert_eq!(
+        written,
+        [
+            "https://example.org:443",
+            "http://[::1]",
+            "http://[::ffff:127.0.0.1]:80"
+        ]
+    );
+}
+
 /// A leaf told no space, or an empty one, is refused as `no_space`, with the server that it was to ask in its line.
 ///
 /// Scenario: a leaf is told no space, then `--space` with an empty value.
