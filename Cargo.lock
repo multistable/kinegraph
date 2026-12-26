@@ -695,6 +695,7 @@ dependencies = [
  "kinegraph-exchange",
  "kinegraph-graphs",
  "kinegraph-output",
+ "kinegraph-runs",
  "rustls",
  "serde_json",
  "sha2",

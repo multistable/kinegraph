@@ -35,4 +35,4 @@ mod told;
 pub use call::{Met, reasons, reply_unread};
 pub use files::{Files, Object, written_out};
 pub use leaf::{Asking, Fault, timed_out, within};
-pub use told::{Client, DEVELOPMENT, Options, Untold, Variables};
+pub use told::{Client, Options, Untold, Variables};

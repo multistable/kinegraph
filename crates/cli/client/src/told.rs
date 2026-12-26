@@ -10,26 +10,16 @@ use std::net::Ipv6Addr;
 use std::path::PathBuf;
 
 use cli_runtime::Place;
-use exchange::{Address, Peer, Source, Unusable, credential};
+use exchange::{Address, DEVELOPMENT, Peer, Source, Unusable, credential};
 use output::{
     CredentialSource, CredentialUnusable, CredentialWhy, InvalidArgument, InvalidVariable, Named,
     ProgramRefusal, ServerAsked, Source as Given, SpaceAsked,
 };
 
-/// Where a server in development listens, written once for [`DEVELOPMENT`] and for the example of [`ADDRESS`].
-macro_rules! development {
-    () => {
-        "http://127.0.0.1:5463"
-    };
-}
-
-/// Where a server in development listens, and so where a leaf that is told none asks (command line §6).
-pub const DEVELOPMENT: &str = development!();
-
 /// How an address is written, said in each refusal of one.
 const ADDRESS: &str = concat!(
     "`http://` or `https://`, a host, and a port where it is not the scheme's own, such as `",
-    development!(),
+    exchange::development!(),
     "`"
 );
 

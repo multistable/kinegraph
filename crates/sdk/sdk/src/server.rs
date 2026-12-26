@@ -41,12 +41,12 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use exchange::{Address, Peer, Replied, Source, Unreplied, credential};
+use exchange::{Address, DEVELOPMENT, Peer, Replied, Source, Unreplied, credential, quoted};
 use output::{Context, ReplyRead};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use told::{ADDRESS, DEVELOPMENT, SPACE, unusable_said};
+use told::{ADDRESS, SPACE, unusable_said};
 
 /// How long a reply is waited for, in seconds, beyond the time that the call asks the server to hold it (command line §6).
 const REPLY_SECONDS: u64 = 60;
@@ -287,18 +287,4 @@ fn unusable(source: &Source, why: &str) -> NotStarted {
         Unstarted::CredentialUnusable,
         &[("source", from), ("why", why)],
     )
-}
-
-/// Returns a space's name as one segment of a path: each byte but a letter, a digit and `-._~` written as `%` and its two hexadecimal digits.
-fn quoted(space: &str) -> String {
-    space
-        .bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
-                char::from(byte).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect()
 }

@@ -32,10 +32,12 @@ tokio.workspace = true
 
 # The tests serve the planted replies of the library's test server, `desk.rs`, included
 # by its path, which judges each call by `worker.v1.json` with `jsonschema` and serves
-# over `rustls`; `hyper` names a reply's status there. tokio's `macros` gives the
-# runtime that a test makes.
+# over `rustls`; `hyper` names a reply's status there, and `runs` an instant in what the
+# library's tests share, `given.rs`, included so too. tokio's `macros` gives the runtime
+# that a test makes.
 [dev-dependencies]
 hyper.workspace = true
 jsonschema = { version = "0.65.0", default-features = false }
+runs.workspace = true
 rustls.workspace = true
 tokio = { workspace = true, features = ["macros"] }

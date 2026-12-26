@@ -5,7 +5,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt as _;
 
-use kinegraph_cli_client::{Client, DEVELOPMENT, Options, Untold, Variables};
+use exchange::DEVELOPMENT;
+use kinegraph_cli_client::{Client, Options, Untold, Variables};
 use output::{
     CredentialSource, CredentialUnusable, CredentialWhy, InvalidVariable, Named, ProgramRefusal,
     ServerAsked, Source, SpaceAsked,

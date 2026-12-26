@@ -5,6 +5,17 @@
 
 use std::net::Ipv6Addr;
 
+/// Where a server in development listens (settings §2), written once for [`DEVELOPMENT`] and for a caller's sentence that names it, which `concat!` takes as it is.
+#[macro_export]
+macro_rules! development {
+    () => {
+        "http://127.0.0.1:5463"
+    };
+}
+
+/// Where a server in development listens, and so where a caller that is told no server asks (command line §6).
+pub const DEVELOPMENT: &str = development!();
+
 /// A server's address: as it is written, and where a connection to it goes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Address {

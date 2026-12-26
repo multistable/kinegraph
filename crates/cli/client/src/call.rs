@@ -92,7 +92,7 @@ impl Client {
     ) -> Result<Map<String, Value>, Box<Met>> {
         let path = format!(
             "/v1/spaces/{}/{}/{name}",
-            quoted(&self.space),
+            exchange::quoted(&self.space),
             context.name()
         );
         let patience = u64::from(wait_seconds) + REPLY_SECONDS;
@@ -136,18 +136,4 @@ pub fn reply_unread(status: Option<u16>) -> Box<Met> {
     Box::new(Met::Program(ProgramRefusal::ReplyUnread(ReplyUnread {
         status,
     })))
-}
-
-/// Returns a space's name as one segment of a path: each byte but a letter, a digit and `-._~` written as `%` and its two hexadecimal digits.
-fn quoted(space: &str) -> String {
-    space
-        .bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
-                char::from(byte).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect()
 }
