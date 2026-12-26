@@ -9,7 +9,7 @@
 //!
 //! Each takes a transaction and neither commits it nor rolls it back: the one that began it does. One that writes is to be begun with `sqlite::write`, so that what it reads stays as it read it until it commits.
 //!
-//! [`run_ended`] makes the one call from this module into the other: a run's end touches the tables of both, which is why one crate gives both ports over one connection. An occurrence, such as a `started` or a settlement, and an attempt hold values that may nest as deep as a value may (bounds §1), with their own object above them, so this module and the other each read them by `nesting::read_json`; a text that nests deeper, or holds more than one value, is unreadable.
+//! [`run_ended`] makes the one call from this module into the other: a run's end touches the tables of both, which is why one crate gives the port that keeps the runs and the local runner's own port over one connection. An occurrence, such as a `started` or a settlement, and an attempt hold values that may nest as deep as a value may (bounds §1), with their own object above them, so this module and the other each read them by `nesting::read_json`; a text that nests deeper, or holds more than one value, is unreadable.
 
 mod keeping;
 mod reading;
