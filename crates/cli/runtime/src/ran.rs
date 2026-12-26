@@ -14,7 +14,7 @@ use output::{
 };
 use serde_json::{Map, Value};
 
-use crate::actions::{describe_leaf, describe_program, once};
+use crate::actions::{describe_leaf, describe_program, first_example, once};
 use crate::cut::carried;
 use crate::fit::first_fitting;
 use crate::words;
@@ -175,12 +175,7 @@ pub fn refused_line(
             ProgramReason::InvalidArgument | ProgramReason::UnknownOption
         ))
     );
-    let example = (leaf.leaf().examples.first())
-        .filter(|_| of_words)
-        .map(|example| NextAction {
-            command: example.clone(),
-            description: format!("Run the first example of `{path}`."),
-        });
+    let example = first_example(leaf).filter(|_| of_words);
     let next_actions = once(
         example
             .into_iter()

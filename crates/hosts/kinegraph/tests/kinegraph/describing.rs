@@ -44,6 +44,36 @@ fn commands(line: &Value) -> Vec<&str> {
         .collect()
 }
 
+/// Each example of a leaf that asks a server names the server, the development one, beside its space, so that an example taken as it is written, in a description or as a next action, asks that server and no other.
+///
+/// Scenario: each example of each leaf of runs is read from its description; then `runs start refunds --event [1]` is run, which its words refuse.
+///
+/// Expected behavior:
+/// - each of the six examples holds `--server http://127.0.0.1:5463` and `--space`;
+/// - the refusal's first next action is the leaf's first example, whose description says that it asks the server in development.
+#[test]
+fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
+    let examples: Vec<String> = (cli_runs::Leaf::ALL.into_iter())
+        .flat_map(|leaf| leaf.description().unwrap().leaf().examples.clone())
+        .collect();
+    let (refused, _) = line(&["runs", "start", "refunds", "--event", "[1]"]);
+
+    assert_eq!(examples.len(), 6);
+    for example in &examples {
+        assert!(
+            example.contains(" --server http://127.0.0.1:5463 "),
+            "{example}"
+        );
+        assert!(example.contains(" --space "), "{example}");
+    }
+    let first = &refused["next_actions"][0];
+    assert_eq!(first["command"], json!(examples[0]));
+    assert_eq!(
+        first["description"],
+        "Run the first example of `runs start`, which asks the server in development."
+    );
+}
+
 /// `describe` prints its line, whose result holds the program's name, its version, its licence and its contexts under `program`, as the server answers them.
 ///
 /// Scenario: the program is run with the word `describe`.

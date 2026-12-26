@@ -94,6 +94,9 @@ fn text(value: &Value) -> &str {
     value.as_str().unwrap_or_default()
 }
 
+/// The words with which each example of a leaf of runs ends: the development server, which `--server` names, so that an example taken as it is written asks that server and no other, and the space `shop` (command line §6).
+const ASKED: &str = " --server http://127.0.0.1:5463 --space shop";
+
 /// Returns a leaf's template: the program's name, `path` and `words`, then `--server` and `--space`, which every leaf that asks a server about a space takes.
 fn template(path: &str, words: &str) -> String {
     format!("{PROGRAM} {path} {words} [--server <server>] [--space <space>]")

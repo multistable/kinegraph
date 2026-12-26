@@ -15,7 +15,7 @@ use output::{
 use runs::StartReply;
 use serde_json::{Map, Value, json};
 
-use crate::{parameters, refused, template, text};
+use crate::{ASKED, parameters, refused, template, text};
 
 /// The leaf's path.
 pub(crate) const PATH: &str = "runs start";
@@ -47,11 +47,11 @@ pub(crate) fn described() -> Fields {
         ),
         parameters: parameters(properties, &["workflow"]),
         examples: vec![
-            format!("{PROGRAM} {PATH} refunds --space shop"),
+            format!("{PROGRAM} {PATH} refunds{ASKED}"),
             format!(
-                "{PROGRAM} {PATH} refunds --event '{{\"order\":\"A-1\",\"cents\":500}}' --key order-a-1 --space shop"
+                "{PROGRAM} {PATH} refunds --event '{{\"order\":\"A-1\",\"cents\":500}}' --key order-a-1{ASKED}"
             ),
-            format!("{PROGRAM} {PATH} refunds --event @event.json --space shop"),
+            format!("{PROGRAM} {PATH} refunds --event @event.json{ASKED}"),
         ],
         effect: Effect::Write,
         untrusted: false,

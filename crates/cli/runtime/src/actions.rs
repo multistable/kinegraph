@@ -3,9 +3,26 @@
 //!
 //! A next action runs as it is written (command line §2), so a word of it that the tree does not state, a word of a name that the pages give, is written as one shell word by [`shell_words`]: bare where it holds only the letters and digits of ASCII and `_ . @ : / % + , -`, and otherwise in single quotes, with each `'` in it written as `'\''`. `sh`, `bash` and `zsh` each read such a word back as it was.
 
-use output::{NextAction, PROGRAM};
+use output::{Asks, LeafDescription, NextAction, PROGRAM};
 
 use crate::described::DESCRIBE;
+
+/// Returns the next action that runs `leaf`'s first example, as it is written, where it has one: an example of a leaf that asks a server names the development server, so its description says that it asks that server (command line §6).
+pub(crate) fn first_example(leaf: &LeafDescription) -> Option<NextAction> {
+    let leaf = leaf.leaf();
+    let path = &leaf.path;
+    let description = match leaf.asks {
+        Asks::Server { .. } => {
+            format!("Run the first example of `{path}`, which asks the server in development.")
+        }
+        Asks::NoServer => format!("Run the first example of `{path}`."),
+    };
+    let example = leaf.examples.first()?;
+    Some(NextAction {
+        command: example.clone(),
+        description,
+    })
+}
 
 /// Returns `actions`, a line's next actions in their order, with each command once, where it first stands.
 pub(crate) fn once(actions: impl IntoIterator<Item = NextAction>) -> Vec<NextAction> {

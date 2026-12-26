@@ -20,7 +20,7 @@ use output::{
 use runs::{MOST_AGREED, WaitSeconds};
 use serde_json::{Map, Value, json};
 
-use crate::{parameters, refused, template, text};
+use crate::{ASKED, parameters, refused, template, text};
 
 /// The leaf's path.
 pub(crate) const PATH: &str = "runs read";
@@ -55,12 +55,12 @@ pub(crate) fn described() -> Fields {
         ),
         parameters: parameters(properties, &["run"]),
         examples: vec![
-            format!("{PROGRAM} {PATH} 0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d --space shop"),
+            format!("{PROGRAM} {PATH} 0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d{ASKED}"),
             format!(
-                "{PROGRAM} {PATH} 0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d --after 3 --wait-seconds 60 --space shop"
+                "{PROGRAM} {PATH} 0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d --after 3 --wait-seconds 60{ASKED}"
             ),
             format!(
-                "{PROGRAM} {PATH} 0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d --out record.json --space shop"
+                "{PROGRAM} {PATH} 0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d --out record.json{ASKED}"
             ),
         ],
         effect: Effect::Read,
