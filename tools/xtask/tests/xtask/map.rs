@@ -138,7 +138,9 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
     workspace(&tree);
     let pyproject = |models: &str| {
         let top = "[[tool.importlinter.contracts]]\ntype = \"layers\"\ncontainers = [\"kinegraph\"]\nlayers = [\"sdk | client\", \"server\", \"formats\"]\n";
-        let formats = format!("[[tool.importlinter.contracts]]\ntype = \"layers\"\ncontainers = [\"kinegraph.formats\"]\nlayers = [\"(intake) | (rehearsals)\", {models}, \"(graphs)\", \"(access)\", \"describe\"]\n");
+        let formats = format!(
+            "[[tool.importlinter.contracts]]\ntype = \"layers\"\ncontainers = [\"kinegraph.formats\"]\nlayers = [\"(intake) | (rehearsals)\", {models}, \"(graphs)\", \"(access)\", \"describe\"]\n"
+        );
         format!("[tool.importlinter]\nroot_package = \"kinegraph\"\n{top}{formats}")
     };
     tree.write(
@@ -146,8 +148,14 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         &pyproject("\"(releases)\", \"(runs)\""),
     );
     tree.write("python/kinegraph/src/kinegraph/formats/describe.py", "");
-    tree.write("python/kinegraph/src/kinegraph/formats/runs/__init__.py", "");
-    tree.write("python/kinegraph/src/kinegraph/formats/misc/__init__.py", "");
+    tree.write(
+        "python/kinegraph/src/kinegraph/formats/runs/__init__.py",
+        "",
+    );
+    tree.write(
+        "python/kinegraph/src/kinegraph/formats/misc/__init__.py",
+        "",
+    );
     tree.write(
         "ui/app/src/runs/list.ts",
         "import { text } from \"../graphs/text.ts\";\nimport { page } from '../shell/page.tsx';\n",
@@ -255,11 +263,7 @@ fn the_map_refuses_what_imports_against_it_and_allows_the_rest() {
         &pyproject("\"(runs)\", \"(releases)\""),
     );
     let said = tree.xtask("map :!*/src/planted/*");
-    assert!(
-        !said.out.contains("python/pyproject.toml"),
-        "{}",
-        said.out
-    );
+    assert!(!said.out.contains("python/pyproject.toml"), "{}", said.out);
     tree.write(
         "docs/spec/contexts.md",
         "# Contexts\n## 2. The map\nNo block.\n",
