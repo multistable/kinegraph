@@ -329,20 +329,27 @@ impl Rig {
             .unwrap();
     }
 
-    /// Waits until the program of `run` has ended, and fails where it did not end by its end.
+    /// Waits until the program of `run` has ended, and fails where it did not end by its end, saying what Temporal answered of its result.
     pub(crate) async fn ended(&self, run: &RunId) {
-        assert!(
-            self.ended_by_its_end(run).await,
-            "the program did not end by its end"
-        );
+        if let Err(answered) = self.end(run).await {
+            panic!("the program did not end by its end: Temporal answered {answered}");
+        }
     }
 
     /// Waits until the program of `run` has ended, and returns whether it ended by its end.
     pub(crate) async fn ended_by_its_end(&self, run: &RunId) -> bool {
+        self.end(run).await.is_ok()
+    }
+
+    /// Waits until the program of `run` has ended, and returns what Temporal answered of its result where it did not end by its end.
+    async fn end(&self, run: &RunId) -> Result<(), String> {
         let id = ProgramId::of(&shop(), run).as_str().to_owned();
         let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);
         let result = handle.get_result(WorkflowGetResultOptions::default());
-        result.await.is_ok()
+        result
+            .await
+            .map(|_| ())
+            .map_err(|answered| format!("{answered:?}"))
     }
 
     /// Asks Temporal, through the rig's client, that the program of `run` be cancelled.
