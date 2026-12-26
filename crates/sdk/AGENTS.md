@@ -19,7 +19,7 @@
 
 ## Map
 
-- `crates/sdk/sdk`: `kinegraph-sdk`, the library: `effect` and the kind that it makes, the marks of what a position takes, the failures that a kind states and that a handler gives back, the job, the library's part of an attempt, with its secrets and what it withholds, the worker that carries a program's kinds, gives their lock file and serves them, and the server that a worker is told and calls. Its `Job`, `kinegraph_sdk::Job`, is the job that a handler is handed; `runs::Job` is a job as `take` hands it out.
+- `crates/sdk/sdk`: `kinegraph-sdk`, the library: `effect` and the kind that it makes, the marks of what a position takes, the failures that a kind states and that a handler gives back, the job, the library's part of an attempt, with its secrets and what it withholds, the worker that carries a program's kinds, gives their lock file and serves them, and the server that a worker is told and calls, through `kinegraph-exchange`. Its `Job`, `kinegraph_sdk::Job`, is the job that a handler is handed; `runs::Job` is a job as `take` hands it out.
 - [`crates/sdk/sdk/src/worker/`](sdk/src/worker/AGENTS.md): the worker, with `src/worker.rs` above it, whose rules and words its hub says.
 
 ## Language
