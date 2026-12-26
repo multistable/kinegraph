@@ -28,7 +28,7 @@ async def received(reader: asyncio.StreamReader) -> tuple[int, http.client.HTTPM
     """Returns a reply's status, headers and body, read whole, as HTTP/1.1 writes them.
 
     The head is bounded, as a line is; the body is read whole, as no page bounds the reply of a
-    server that the worker trusts, and the call's bound ends one that never ends.
+    server that its caller trusts, and its caller's bound ends one that never ends.
     """
     try:
         first = await reader.readline()
@@ -56,6 +56,9 @@ async def received(reader: asyncio.StreamReader) -> tuple[int, http.client.HTTPM
             content = await reader.readexactly(int(length))
         else:
             content = await reader.read()
+    except asyncio.IncompleteReadError as error:
+        why = "the connection closed within the reply's body"
+        raise NoReplyError(why) from error
     except (http.client.HTTPException, ValueError) as error:
         raise UnreadError(status) from error
     return status, headers, content

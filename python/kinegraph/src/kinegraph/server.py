@@ -310,7 +310,7 @@ class Server:
             return self._unverified()
         except TimeoutError:
             return self._unreachable(f"no reply came within {patience:g} seconds")
-        except (OSError, asyncio.IncompleteReadError, NoReplyError) as error:
+        except (OSError, NoReplyError) as error:
             return self._unreachable(f"the connection failed: {error}")
         except UnreadError as error:
             return unread(error.status)
