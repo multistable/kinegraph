@@ -727,6 +727,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinegraph-exchange"
+version = "0.1.0-alpha.0"
+dependencies = [
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "rustls",
+ "rustls-native-certs",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
 name = "kinegraph-found"
 version = "0.1.0-alpha.0"
 dependencies = [
@@ -1172,12 +1185,11 @@ dependencies = [
 name = "kinegraph-sdk"
 version = "0.1.0-alpha.0"
 dependencies = [
- "http-body-util",
  "hyper",
- "hyper-util",
  "jsonschema",
  "kinegraph-access",
  "kinegraph-check",
+ "kinegraph-exchange",
  "kinegraph-graphs",
  "kinegraph-json-strategies",
  "kinegraph-output",
@@ -1185,13 +1197,11 @@ dependencies = [
  "log",
  "proptest",
  "rustls",
- "rustls-native-certs",
  "schemars",
  "serde",
  "serde_json",
  "serde_path_to_error",
  "tokio",
- "tokio-rustls",
 ]
 
 [[package]]

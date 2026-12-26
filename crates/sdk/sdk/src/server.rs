@@ -3,7 +3,7 @@
 //!
 //! A worker is told its server, its space and its credential as a leaf of the command line is (worker §5, command line §6). What the code that starts it names wins over a variable, which is then not read, and the credential comes from its variable or its file alone. What it is told is judged where it starts, and a worker that a leaf's refusal would stop does not start: [`NotStarted`] says why, by the command line's own reason (command line §5). A space that the code names is a Rust text, so UTF-8 writes it; a variable is read as the bytes that the system holds, and one that UTF-8 does not write is refused.
 //!
-//! A call is a `POST` of one JSON body at the call's address (API §1), with the credential in the `Authorization` header and no `Origin` header (API §3), over a connection of its own that closes after the reply. It is answered with the call's reply, read by its type, or with a refusal as a leaf says one: a server's problem whole, or the program's own reason where no problem came (command line §5). What to do with a refusal is the caller's to say, by its class.
+//! A call is a `POST` of one JSON body at the call's address (API §1), with the credential in the `Authorization` header and no `Origin` header (API §3), over a connection of its own that closes after the reply: one exchange of `kinegraph_exchange`, which says how a connection is made, secured and read. It is answered with the call's reply, read by its type, or with a refusal as a leaf says one: a server's problem whole, or the program's own reason where no problem came (command line §5), as `output::ReplyRead` reads a reply. What to do with a refusal is the caller's to say, by its class.
 //!
 //! A call runs on the runtime of the program that makes it, which tokio's sockets and time must be enabled on, as `enable_all` enables them: the library makes no runtime of its own.
 //!
@@ -27,9 +27,8 @@
 //! - Python's `call` takes the bytes that `written` wrote, once for every try of a call, so that a call asked again sends the bytes of its first (API §8), where [`Server::call`] takes the value and writes it at each try, as `serde_json` writes one value alike each time;
 //! - the waits before a refused call is asked again stand in Python's `kinegraph.server`, which its worker and its client share, beside `ASKING_SECONDS`, the asking seconds that its client alone counts; here they stand in the worker's loop, as the library has no client: so Python's `test_a_refused_call_waits_its_retry_after_or_from_a_second_doubling_to_thirty` has no twin, and `a_worker_beats_within_its_page_and_waits_as_its_module_says` reads the waits here, where its Python twin reads the beat's bound alone;
 //! - a host's name that the IDNA codec cannot write, as one with an empty label or a label past 63 characters, is refused by Python's as it connects, as `server_unreachable`, before any lookup, where here the name goes as it is to the system's resolver, whose answer is the system's and may ask the network: so `test_a_host_that_its_codec_cannot_write_is_no_reply` has no twin;
-//! - `serde_json` reads a reply and a problem that nest as deep as what is read may (`runs::read_json`, bounds §1), where Python's reader, pydantic's, refuses one that nests past 200, as `reply_unread`, or as `server_unreachable` beside a status that something in front of a server answers: that bound is pydantic's own, and no call that the package makes can move it. No reply of a server of this build nests past 132, a `take` whose job's configuration stands four levels down.
+//! - `serde_json` reads a reply and a problem that nest as deep as what is read may (`output::ReplyRead`, bounds §1), where Python's reader, pydantic's, refuses one that nests past 200, as `reply_unread`, or as `server_unreachable` beside a status that something in front of a server answers: that bound is pydantic's own, and no call that the package makes can move it. No reply of a server of this build nests past 132, a `take` whose job's configuration stands four levels down.
 
-mod exchange;
 mod refusal;
 mod told;
 
@@ -39,33 +38,25 @@ use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use hyper::StatusCode;
-use hyper::header::RETRY_AFTER;
-use output::{Context, ProblemRead};
-use rustls::ClientConfig;
+use exchange::{Address, Peer, Replied, Source, Unreplied, credential};
+use output::{Context, ReplyRead};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use exchange::{Asked, Replied, configured, exchanged};
-use told::{ADDRESS, Address, DEVELOPMENT, SPACE, Source, address, credential};
+use told::{ADDRESS, DEVELOPMENT, SPACE, unusable_said};
 
 /// How long a reply is waited for, in seconds, beyond the time that the call asks the server to hold it (command line §6).
 const REPLY_SECONDS: u64 = 60;
 
-/// What something in front of a server answers, with no problem, where the server cannot be reached for now (command line §5, `server_unreachable`).
-const IN_FRONT: [u16; 4] = [429, 502, 503, 504];
-
 /// The server that a worker asks, in its one space, with the credential that it presents.
 pub struct Server {
-    /// The server's address, judged.
-    address: Address,
+    /// The server's address, judged, with what verifies it where it is `https://`.
+    peer: Peer,
     /// The space whose jobs the worker takes.
     space: String,
-    /// The TLS configuration, where the address is `https://`.
-    tls: Option<Result<Arc<ClientConfig>, rustls::Error>>,
     /// Where the credential is read, where there is one.
     source: Option<Source>,
     /// The credential read last that is one.
@@ -77,7 +68,7 @@ impl fmt::Debug for Server {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("Server")
-            .field("address", &self.address.written)
+            .field("address", &self.address())
             .field("space", &self.space)
             .finish_non_exhaustive()
     }
@@ -99,7 +90,7 @@ impl Server {
         let read = |name: &str| variables.get(OsStr::new(name));
         let variable = read("KINEGRAPH_SERVER");
         if let (None, Some(variable)) = (server, variable)
-            && variable.to_str().and_then(address).is_none()
+            && variable.to_str().and_then(Address::parse).is_none()
         {
             return Err(NotStarted::new(
                 format!(
@@ -140,7 +131,7 @@ impl Server {
         let asked = server
             .or_else(|| variable.and_then(|variable| variable.to_str()))
             .unwrap_or(DEVELOPMENT);
-        let Some(judged) = address(asked) else {
+        let Some(judged) = Address::parse(asked) else {
             return Err(NotStarted::new(
                 format!("the server that the code names is no server's address: name {ADDRESS}"),
                 Unstarted::InvalidArgument,
@@ -163,14 +154,12 @@ impl Server {
         let last = match &source {
             None => None,
             Some(source) => {
-                Some(credential(source).map_err(|why| unusable(source, &why.to_string()))?)
+                Some(presented(source).map_err(|why| unusable(source, &unusable_said(&why)))?)
             }
         };
-        let tls = judged.secure.then(|| configured(variables));
         Ok(Self {
-            address: judged,
+            peer: Peer::new(judged, variables),
             space: space.to_owned(),
-            tls,
             source,
             last: Mutex::new(last),
         })
@@ -179,7 +168,7 @@ impl Server {
     /// Returns the server's address, as it was told.
     #[must_use]
     pub fn address(&self) -> &str {
-        &self.address.written
+        self.peer.address().written()
     }
 
     /// Returns the space whose jobs the worker takes.
@@ -195,7 +184,7 @@ impl Server {
     pub fn credential(&self) -> Option<String> {
         let source = self.source.as_ref()?;
         let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Ok(read) = credential(source) {
+        if let Ok(read) = presented(source) {
             *last = Some(read);
         }
         last.clone()
@@ -215,49 +204,48 @@ impl Server {
         body: &Value,
         wait_seconds: u32,
     ) -> Result<Answered<R>, Refused> {
-        let asked = Asked {
-            address: &self.address,
-            path: format!(
-                "/v1/spaces/{}/{}/{name}",
-                quoted(&self.space),
-                context.name()
-            ),
-            body: body.to_string().into_bytes(),
-            credential: self.credential(),
-        };
+        let path = format!(
+            "/v1/spaces/{}/{}/{name}",
+            quoted(&self.space),
+            context.name()
+        );
+        let credential = self.credential();
         let patience = u64::from(wait_seconds) + REPLY_SECONDS;
-        let replied = tokio::time::timeout(
-            Duration::from_secs(patience),
-            exchanged(asked, self.tls.as_ref()),
-        )
-        .await
-        .unwrap_or_else(|_| {
-            Err(Refused::unreachable(
-                &self.address.written,
-                &format!("no reply came within {patience} seconds"),
-                None,
-            ))
-        })?;
+        let exchanged =
+            self.peer
+                .exchanged(&path, body.to_string().into_bytes(), credential.as_deref());
+        let replied = tokio::time::timeout(Duration::from_secs(patience), exchanged)
+            .await
+            .map_err(|_| {
+                Refused::unreachable(
+                    self.address(),
+                    &format!("no reply came within {patience} seconds"),
+                    None,
+                )
+            })?
+            .map_err(|unreplied| self.unreplied(unreplied))?;
         self.read(&replied)
     }
 
-    /// Returns the call's reply that a reply holds, or the refusal that it says, each read as deep as anything that is read may nest (bounds §1), by `runs::read_json`.
-    fn read<R: DeserializeOwned>(&self, replied: &Replied) -> Result<Answered<R>, Refused> {
-        let status = replied.status.as_u16();
-        if replied.status == StatusCode::OK {
-            return runs::read_json(&replied.body)
-                .map(|reply| Answered { reply })
-                .map_err(|_| Refused::unread(Some(status)));
+    /// Returns the refusal of an exchange that gave no reply.
+    fn unreplied(&self, unreplied: Unreplied) -> Refused {
+        match unreplied {
+            Unreplied::Connection(why) => Refused::unreachable(
+                self.address(),
+                &format!("the connection failed: {why}"),
+                None,
+            ),
+            Unreplied::Unverified => Refused::unverified(self.address()),
+            Unreplied::NotHttp => Refused::unread(None),
         }
-        let wait = replied
-            .headers
-            .get(RETRY_AFTER)
-            .and_then(|value| value.to_str().ok())
-            .map(str::trim)
-            .filter(|value| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit()))
-            .and_then(|value| value.parse().ok());
-        match runs::read_json::<ProblemRead>(&replied.body) {
-            Ok(problem) => Err(Refused::new(
+    }
+
+    /// Returns the call's reply that a reply holds, or the refusal that it says.
+    fn read<R: DeserializeOwned>(&self, replied: &Replied) -> Result<Answered<R>, Refused> {
+        let (status, wait) = (replied.status, replied.retry_after_seconds);
+        match ReplyRead::of(status, &replied.body) {
+            ReplyRead::Reply(reply) => Ok(Answered { reply }),
+            ReplyRead::Problem(problem) => Err(Refused::new(
                 problem.class(),
                 problem.reason_name(),
                 problem.title(),
@@ -265,14 +253,19 @@ impl Server {
                 problem.fix(),
                 wait,
             )),
-            Err(_) if IN_FRONT.contains(&status) => Err(Refused::unreachable(
-                &self.address.written,
+            ReplyRead::InFront => Err(Refused::unreachable(
+                self.address(),
                 &format!("status {status}, with no problem"),
                 wait,
             )),
-            Err(_) => Err(Refused::unread(Some(status))),
+            ReplyRead::Unread => Err(Refused::unread(Some(status))),
         }
     }
+}
+
+/// Returns the credential that `source` holds, of at most as many bytes as a server reads, or why what it holds is none.
+fn presented(source: &Source) -> Result<String, exchange::Unusable> {
+    credential(source, access::LONGEST_CREDENTIAL)
 }
 
 /// Returns the refusal of a start whose credential is none, saying where it was read and why.

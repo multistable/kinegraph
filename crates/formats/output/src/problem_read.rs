@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A problem as a client reads it: the seven members of a reply that refuses, as the problem's schema states each one (API §4).
+//! A problem as a client reads it: the seven members of a reply that refuses, as the problem's schema states each one (API §4); and a reply to a call, which may be one.
 //!
 //! A [`ProblemRead`] is a type apart from [`Problem`]. A problem is made from a refusal alone, so that its status, its class and its details are its reason's (API §10, H2); a problem that is read is made from what a server wrote, and may name a reason that this build does not know, which a client takes by its class (API §9). So it holds the reason as its name, and [`ProblemRead::reason`] says which reason of this build it is, if any. It states no schema of its own: the schema is [`Problem`]'s.
 //!
-//! Each member is held as the schema states it: `type` the address of a reason's name, `status` from [`Reason::LEAST_STATUS`] to [`Reason::MOST_STATUS`], `code` one of the six classes, `reason` a reason's name, and `details` an object. A member that it does not know is read past. A `status` written with a zero fraction, such as `410.0`, is read as the whole number, as the schema takes it (types §2.6). The reader differs from the schema in one way: it takes a form that the schema refuses: a reader that serde derives takes an object written as the list of its members in their order too, so a problem written as the list of its seven members is read; no server writes one. A problem of a reason that this build knows is refused where its class is not that reason's, and one that names a reason of the program's own is refused, since the line that carries a problem holds its reason's code and `answers` (command line §5), and no line could carry either: a leaf meets such a reply as `reply_unread`. That a reason of this build has its own status, address and details is not held.
+//! Each member is held as the schema states it: `type` the address of a reason's name, `status` from [`Reason::LEAST_STATUS`] to [`Reason::MOST_STATUS`], `code` one of the six classes, `reason` a reason's name, and `details` an object. A member that it does not know is read past. A `status` written with a zero fraction, such as `410.0`, is read as the whole number, as the schema takes it (types §2.6). The reader differs from the schema in one way: it takes a form that the schema refuses: a reader that serde derives takes an object written as the list of its members in their order too, so a problem written as the list of its seven members is read; no server writes one. A problem of a reason that this build knows is refused where its class is not that reason's, and one that names a reason of the program's own is refused, since the line that carries a problem holds its reason's code and `answers` (command line §5), and no line could carry either: such a reply is no problem, and is read as a reply with no problem is, by its status, as the paragraph below says. That a reason of this build has its own status, address and details is not held.
+//!
+//! A [`ReplyRead`] is what a client reads a reply to a call as (command line §5). A reply of status 200 is the call's reply, read by its type. Any other is the server's problem where its body is one, carried whole; where it is not, a status of 429, 502, 503 or 504 is what something in front of the server answers where the server cannot be reached for now, `server_unreachable`, and any other is `reply_unread`, as is a reply of status 200 that its type does not read. Each is read as deep as anything that is read may nest (bounds §1), by `nesting::read_json`.
 
-use serde::de::Error as _;
+use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 
@@ -168,4 +170,46 @@ impl<'de> Deserialize<'de> for ProblemRead {
 pub(crate) fn is_a_reasons_name(text: &str) -> bool {
     text.split('_')
         .all(|word| !word.is_empty() && word.bytes().all(|byte| byte.is_ascii_lowercase()))
+}
+
+/// What something in front of a server answers, with no problem, where the server cannot be reached for now (command line §5, `server_unreachable`).
+const IN_FRONT: [u16; 4] = [429, 502, 503, 504];
+
+/// A server's reply to a call, as a client reads it.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_output::ReplyRead;
+/// use serde_json::Value;
+///
+/// assert!(matches!(ReplyRead::<Value>::of(200, b"{}"), ReplyRead::Reply(_)));
+/// assert!(matches!(ReplyRead::<Value>::of(503, b"<html>"), ReplyRead::InFront));
+/// assert!(matches!(ReplyRead::<Value>::of(500, b"<html>"), ReplyRead::Unread));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReplyRead<R> {
+    /// The call's reply, read as its type.
+    Reply(R),
+    /// The server's problem, carried whole.
+    Problem(ProblemRead),
+    /// A status that something in front of a server answers, with no problem: `server_unreachable`.
+    InFront,
+    /// Neither the call's reply nor a problem: `reply_unread`.
+    Unread,
+}
+
+impl<R: DeserializeOwned> ReplyRead<R> {
+    /// Returns what a reply of `status` whose body is `body` is.
+    #[must_use]
+    pub fn of(status: u16, body: &[u8]) -> Self {
+        if status == 200 {
+            return nesting::read_json(body).map_or(Self::Unread, Self::Reply);
+        }
+        match nesting::read_json::<ProblemRead>(body) {
+            Ok(problem) => Self::Problem(problem),
+            Err(_) if IN_FRONT.contains(&status) => Self::InFront,
+            Err(_) => Self::Unread,
+        }
+    }
 }
