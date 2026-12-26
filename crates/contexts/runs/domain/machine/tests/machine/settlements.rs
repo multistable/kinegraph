@@ -44,14 +44,14 @@ pub(crate) enum Again {
     MayNot,
 }
 
-/// Returns a failure of `error_type`, with `details` where they are an object, that says of another attempt what `again` says.
-pub(crate) fn failure(error_type: &str, details: &Value, again: Again) -> Settlement {
+/// Returns a failure of `error_type`, with the message `It failed.` and `details` where they are an object, that says of another attempt what `again` says.
+pub(crate) fn failure(error_type: &str, details: &Value, again: Again) -> Failure {
     let (retryable, retry_after_seconds) = match again {
         Again::May => (true, None),
         Again::After(wait) => (true, Some(wait)),
         Again::MayNot => (false, None),
     };
-    Settlement::Failure(Failure {
+    Failure {
         error: Error {
             error_type: ErrorType(error_type.to_owned()),
             message: "It failed.".to_owned(),
@@ -59,7 +59,12 @@ pub(crate) fn failure(error_type: &str, details: &Value, again: Again) -> Settle
         },
         retryable,
         retry_after_seconds,
-    })
+    }
+}
+
+/// Returns the settlement of an attempt whose work failed with [`failure`] of `error_type`, `details` and `again`.
+pub(crate) fn settlement(error_type: &str, details: &Value, again: Again) -> Settlement {
+    Settlement::Failure(failure(error_type, details, again))
 }
 
 /// Returns the taken id of the settlement of the attempt numbered `number` at `refund`'s job.
@@ -137,7 +142,7 @@ fn another_attempt_follows_a_failure_that_allows_one_after_its_wait() {
     let graph = refunds(&json!({}));
     let state = begun(&graph);
     let hour = |hours: u64| now().later_by(Duration::from_hours(hours));
-    let busy = |again| failure("shop.busy", &Value::Null, again);
+    let busy = |again| settlement("shop.busy", &Value::Null, again);
     let first = step_at(
         &graph,
         Some(&state),
@@ -224,9 +229,9 @@ fn what_a_failed_attempt_says_decides_another_attempt() {
             .collect::<Vec<_>>()
     };
     let after = |millis: u64| vec![(2, now().later_by(Duration::from_millis(millis)))];
-    let lost = |again| failure("shop.lost", &Value::Null, again);
+    let lost = |again| settlement("shop.lost", &Value::Null, again);
     assert_eq!(
-        tried_again(failure("shop.busy", &Value::Null, Again::MayNot)),
+        tried_again(settlement("shop.busy", &Value::Null, Again::MayNot)),
         vec![]
     );
     assert_eq!(tried_again(Settlement::Result(json!([]))), after(1_500));
@@ -250,22 +255,16 @@ fn what_a_failed_attempt_says_decides_another_attempt() {
 fn a_made_failure_fails_the_attempt_as_it_stands() {
     let graph = refunds(&json!({"retry": {"attempts": 2}}));
     let state = begun(&graph);
-    let by_the_engine = |error_type: &str, details: Option<Map<String, Value>>, retryable| {
-        Settled::Made(
-            Made::new(Failure {
-                error: Error {
-                    error_type: ErrorType(error_type.to_owned()),
-                    message: "It failed.".to_owned(),
-                    details,
-                },
-                retryable,
-                retry_after_seconds: None,
-            })
-            .unwrap(),
+    let by_the_engine = |error_type: &str, details: &Value, again| {
+        Settled::Made(Made::new(failure(error_type, details, again)).unwrap())
+    };
+    let lost = |number| {
+        attempt_settled_as(
+            "refund",
+            number,
+            by_the_engine("attempt.lost", &Value::Null, Again::May),
         )
     };
-    let lost =
-        |number| attempt_settled_as("refund", number, by_the_engine("attempt.lost", None, true));
     let first = step(&graph, Some(&state), &lost(1)).unwrap();
     assert_eq!(
         (runs(&first).iter())
@@ -290,7 +289,11 @@ fn a_made_failure_fails_the_attempt_as_it_stands() {
         &attempt_settled_as(
             "refund",
             1,
-            by_the_engine("failure.violated", Some(violation.clone()), false),
+            by_the_engine(
+                "failure.violated",
+                &Value::Object(violation.clone()),
+                Again::MayNot,
+            ),
         ),
     )
     .unwrap();
@@ -305,7 +308,7 @@ fn a_made_failure_fails_the_attempt_as_it_stands() {
         &attempt_settled(
             "refund",
             1,
-            failure("attempt.lost", &Value::Null, Again::MayNot),
+            settlement("attempt.lost", &Value::Null, Again::MayNot),
         ),
     )
     .unwrap();
@@ -332,16 +335,8 @@ fn a_made_failure_waits_as_long_as_it_names() {
         found: Found::Array,
     }
     .details();
-    let made = Made::new(Failure {
-        error: Error {
-            error_type: ErrorType("failure.violated".to_owned()),
-            message: "It failed.".to_owned(),
-            details: Some(violation),
-        },
-        retryable: true,
-        retry_after_seconds: Some(Duration::from_secs(90)),
-    })
-    .unwrap();
+    let wait = Again::After(Duration::from_secs(90));
+    let made = Made::new(failure("failure.violated", &Value::Object(violation), wait)).unwrap();
     let next = step(
         &graph,
         Some(&begun(&graph)),
@@ -378,7 +373,11 @@ fn a_retry_s_wait_is_rounded_to_the_nearest_nanosecond_and_saturates() {
         let stepped = step(
             &graph,
             Some(&state),
-            &attempt_settled("refund", 1, failure("shop.busy", &Value::Null, Again::May)),
+            &attempt_settled(
+                "refund",
+                1,
+                settlement("shop.busy", &Value::Null, Again::May),
+            ),
         )
         .unwrap();
         assert_eq!(
@@ -404,7 +403,7 @@ fn a_retry_s_wait_that_is_no_number_is_no_wait() {
     }));
     let mut state = begun(&graph);
     for attempt in 1..=21 {
-        let busy = failure("shop.busy", &Value::Null, Again::May);
+        let busy = settlement("shop.busy", &Value::Null, Again::May);
         let stepped = step(
             &graph,
             Some(&state),
@@ -433,7 +432,7 @@ fn a_retry_s_wait_that_is_no_number_is_no_wait() {
 fn a_settlement_that_names_no_newest_attempt_changes_nothing() {
     let graph = refunds(&json!({}));
     let state = begun(&graph);
-    let busy = failure("shop.busy", &Value::Null, Again::May);
+    let busy = settlement("shop.busy", &Value::Null, Again::May);
     let retried = step(
         &graph,
         Some(&state),
@@ -476,7 +475,7 @@ fn a_retry_s_wait_is_pinned_to_its_nanoseconds() {
     let mut state = begun(&graph);
     let mut asked = Vec::new();
     for number in 1..=6 {
-        let busy = failure("shop.busy", &Value::Null, Again::May);
+        let busy = settlement("shop.busy", &Value::Null, Again::May);
         let stepped = step(
             &graph,
             Some(&state),
