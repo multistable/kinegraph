@@ -195,7 +195,7 @@ With no `after`, the reply is the whole record. With `after`, it is the update: 
 
 **`delete`.** The record is removed as the record page says (§5). Of a live run it is `run_live`.
 
-**The worker's three calls** are the worker page's (§3), and `protocol` is the version that it states. `kinds` holds each kind and its version as a node writes them, such as `shop.refund@1`, and `namespaces` each namespace that the worker takes by (providers §4). A worker is *seen* while the server holds a `take` of its name open, and for 90 seconds after its last call. Of each that is seen, `workers` says the `name`, the `build`, the `kinds` and the `namespaces` of its last `take`, and `seen_at`, the instant of its last call. Under a runner that hands out jobs through queues of its own (worker §5), no worker makes these calls, and what the list then holds is that runner's to say ([Temporal runner](temporal.md) §9).
+**The worker's three calls** are the worker page's (§3), and `protocol` is the version that it states. `kinds` holds each kind and its version as a node writes them, such as `shop.refund@1`, and `namespaces` each namespace that the worker takes by (providers §4). A worker is *seen* while the server holds a `take` of its name open, and for 90 seconds after its last call. Of each that is seen, `workers` says the `name`, the `build`, the `kinds` and the `namespaces` of its last `take`, and `seen_at`, the instant of its last call. Under a runner that hands out jobs through queues of its own (worker §5), no worker makes these calls: a server of such a runner serves none of the three, and a request for one names no route there (`unknown_route`, §3). What the list then holds is that runner's to say ([Temporal runner](temporal.md) §9).
 
 ### 7.2 releases
 
@@ -292,7 +292,7 @@ From the first release on, `/v1` changes by adding alone: a call, a member that 
 
 ## 10. Laws
 
-Where a law has a holder in this build, its cell names it after "so far", and the change that builds another names it in this table.
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
 
 | | Law | Held by |
 |---|---|---|

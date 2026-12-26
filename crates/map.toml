@@ -29,17 +29,17 @@ ui = ["shell"]
 strangers = [["intake", "rehearsals"]]
 
 # A row that imports these rows alone. A pack is built as anyone's pack is. A
-# crate of `sdk` imports the published language alone: no context, no mechanism,
-# and of the plumbing only what a format's crate exports again. A crate of `cli`
-# imports its own row, `formats` and `utils`: a leaf that asks a server reaches
-# it through the row's client, so it can do nothing that another client could
-# not. Python and TypeScript take no such line. The Python package holds no part
-# of the engine: its context modules are the published language's models and the
-# library's own reader of a secret. In TypeScript no kind's work is written.
+# crate of `sdk` imports the published language and the plumbing: no context and
+# no mechanism. A crate of `cli` imports its own row, `formats` and `utils`: a
+# leaf that asks a server reaches it through the row's client, so it can do
+# nothing that another client could not. Python and TypeScript take no such
+# line. The Python package holds no part of the engine: its context modules are
+# the published language's models and the library's own reader of a secret. In
+# TypeScript no kind's work is written.
 [imports-alone]
 packs = ["sdk", "formats"]
 mechanisms = ["utils"]
-sdk = ["formats"]
+sdk = ["formats", "utils"]
 cli = ["cli", "formats", "utils"]
 
 # A crate of `cli` that also imports contexts, beside what the row's line allows:
@@ -64,7 +64,7 @@ infrastructure = ["hosts"]
 says = "The programs: each composes, and holds no logic."
 
 [row.cli]
-says = "The program's leaves, and the typed client of its HTTP API."
+says = "The program's leaves, and the client of its HTTP API."
 
 [row.packs]
 says = "Sets of kinds, built on `sdk` and `formats` alone, as anyone's pack is."

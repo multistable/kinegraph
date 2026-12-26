@@ -34,8 +34,8 @@ A run's *content* is its input, its payloads, the configurations of its firings 
 
 | Where | What lies there | Until |
 |---|---|---|
-| the store | the record, in which every payload is whole (record §4); the start; and its key, in each delivery that started or found it (starts §4.3) | the record's time is up, or the record is deleted (record §5) |
-| the store, while the run is live | what the run's runner keeps of it there to go on from: its last snapshot, with the pieces of one that is being written under the Temporal runner, and under the local runner its occurrences since ([local runner](local.md) §1, [Temporal runner](temporal.md) §1) | the run has ended |
+| the store | the record, in which every payload is whole (record §4); the start, but for its `started`, which the next row holds; and its key, in each delivery that started or found it (starts §4.3) | the record's time is up, or the record is deleted (record §5) |
+| the store, while the run is live | what the run's runner keeps of it there to go on from: its last snapshot; under the Temporal runner also the pieces of one that is being written and the start's `started` ([Temporal runner](temporal.md) §1, §8); and under the local runner its occurrences since, the `started` among them until a snapshot passes it ([local runner](local.md) §1, §5) | the run has ended |
 | Temporal, under the Temporal runner | every occurrence, and what each job was given and gave back, in the histories of the run's programs ([Temporal runner](temporal.md) §1) | the run has ended, and then the time is up for which the Temporal namespace keeps a program that has ended. Whoever runs the Temporal namespace sets that time |
 | a worker | what its jobs hold, while it does them | the worker is done with them. What it writes down of them is its author's matter |
 
@@ -94,7 +94,7 @@ Where several servers serve, each answers for itself. A metric's name is no part
 
 ## 7. Laws
 
-Each law names what holds it.
+Each law names what holds it, as [foundations](foundations.md) §4 says a cell does.
 
 | # | Law | Held by |
 |---|---|---|

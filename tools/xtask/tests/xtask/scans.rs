@@ -76,6 +76,7 @@ fn a_dependency_is_held_to_the_policy() {
     let found: BTreeSet<String> = found.collect();
     let expected = [
         "cargo-deny/banned rusqlite 1.0.0",
+        "cargo-deny/license-not-encountered 0BSD",
         "cargo-deny/license-not-encountered BSD-3-Clause",
         "cargo-deny/license-not-encountered ISC",
         "cargo-deny/license-not-encountered MIT-0",

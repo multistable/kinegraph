@@ -11,6 +11,8 @@ all-features = true
 # The project is Apache-2.0. A licence is allowed where a dependency in fact carries it
 # and it asks for no more than its notice. A crate of several is met by one of them.
 allow = [
+    # enum-iterator and its derive, under Temporal's core.
+    "0BSD",
     "Apache-2.0",
     # subtle, under rustls, which the SDK reaches its server with.
     "BSD-3-Clause",
@@ -44,8 +46,14 @@ deny = [
     { crate = "rusqlite", wrappers = ["kinegraph-sqlite"], reason = "SQLite's library is named by `kinegraph-sqlite` alone" },
     { crate = "libsqlite3-sys", wrappers = ["rusqlite"], reason = "SQLite's library is named by `kinegraph-sqlite` alone, through `rusqlite`" },
     { crate = "tokio-postgres", reason = "No crate may name Postgres's library yet; the change that adds its adapter names it here as the wrapper" },
-    { crate = "temporalio-client", reason = "No crate may name Temporal's library yet; the change that adds its runner or the SDK's adapter names it here as the wrapper" },
-    { crate = "temporalio-sdk", reason = "No crate may name Temporal's library yet; the change that adds its runner or the SDK's adapter names it here as the wrapper" },
+    { crate = "temporalio-sdk", wrappers = ["kinegraph-runner-temporal"], reason = "Temporal's library is named by `kinegraph-runner-temporal` alone" },
+    { crate = "temporalio-client", wrappers = ["kinegraph-runner-temporal", "temporalio-sdk", "temporalio-sdk-core"], reason = "Temporal's client is named by `kinegraph-runner-temporal` alone, and through Temporal's library" },
+    { crate = "temporalio-workflow", wrappers = ["kinegraph-runner-temporal", "temporalio-sdk"], reason = "Temporal's library is named by `kinegraph-runner-temporal` alone, and through `temporalio-sdk`" },
+    { crate = "temporalio-macros", wrappers = ["kinegraph-runner-temporal", "temporalio-sdk", "temporalio-sdk-core", "temporalio-workflow"], reason = "Temporal's library is named by `kinegraph-runner-temporal` alone, and through Temporal's own crates" },
+    { crate = "temporalio-common", wrappers = ["kinegraph-runner-temporal", "temporalio-sdk", "temporalio-client", "temporalio-sdk-core"], reason = "Temporal's library is named by `kinegraph-runner-temporal` alone, and through Temporal's own crates" },
+    { crate = "temporalio-sdk-core", wrappers = ["temporalio-sdk"], reason = "Temporal's core is named through `temporalio-sdk` alone" },
+    { crate = "temporalio-common-wasm", wrappers = ["temporalio-common", "temporalio-workflow"], reason = "Temporal's library is named through Temporal's own crates alone" },
+    { crate = "temporalio-protos", wrappers = ["temporalio-common", "temporalio-common-wasm"], reason = "Temporal's protocol is named through Temporal's own crates alone" },
 ]
 
 [sources]

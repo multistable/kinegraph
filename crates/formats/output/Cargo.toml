@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-output"
-description = "What the program says of itself and of each leaf, and prints as its line and its events, the problem that answers every refusal and the reasons that it names, the program's own refusals, doctor's checks, and the files by which other languages read the published language."
+description = "What the program says of itself and of each leaf, and prints as its line and its events, the problem that answers every refusal and the reasons that it names, what a client reads a reply to a call as, the program's own refusals, doctor's checks, and the files by which other languages read the published language."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,7 +13,7 @@ publish.workspace = true
 workspace = true
 
 # found says the kind of value that `malformed` found, as a violation says it;
-# nesting reads a line within its bound; own-members makes each case of
+# nesting reads a line, and a reply to a call, within its bound; own-members makes each case of
 # what `describe` gives refuse the members of the others, in the leaf's schema,
 # and each case of a check of `doctor` too, in the type's schema, which the
 # published files read past;

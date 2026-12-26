@@ -5,8 +5,9 @@
 //!
 //! A word that opens with `--` is an option, and every other word is positional. The longest path of the tree that the first positional words spell names the leaf, and no search is longer than the tree's longest path. Before the path, and where no leaf is named, only `--human`, `--help`, `--verbose` and `--version` may stand, each a switch. After it, the words are the leaf's own: its options, by [`parameters`](crate::parameters)' rule, and its positional arguments in the order of its template, with `--human`, `--help` and `--verbose`, which every leaf takes. An option that takes a value takes the next word only where that word does not open with `--`, so a value that does is given after `=`. Positional words that, all of them, spell the first words of paths and no leaf ask for the listing of the leaves under them, and none for the listing of the first words.
 //!
-//! The words are refused for the first of these that holds: `invalid_word`, `unknown_leaf`, `unknown_option`. Then `--help` is answered, and nothing more is judged; then a leaf's arguments are judged, as `invalid_argument`, in the order of the words: a switch given a value, wherever it stands, an option given no value, or a second where it takes one, and a positional word that the leaf takes no argument for; and where every word fits, the first argument that the leaf needs and was not given, in the order of `required` in its `parameters`. A value is passed on as it is written, and its leaf judges it.
+//! The words are refused for the first of these that holds: `invalid_word`, `unknown_leaf`, `unknown_option`. Then `--help` is answered, and nothing more is judged; then a leaf's arguments are judged, as `invalid_argument`, in the order of the words: a switch given a value, wherever it stands, an option given no value, or a second where it takes one, and a positional word that the leaf takes no argument for; and where every word fits, the first argument that the leaf needs and was not given, in the order of `required` in its `parameters`. [`read_judged`] judges each value as its word is read, by the form that the caller gives for its leaf's member, so that a value that does not fit is refused in its place among the words, as `invalid_argument` with what the form says it is to be; what a word names and is read later, a file's content or standard input, is the leaf's to judge after the words. [`read`] judges no form, and passes each value on as it is written.
 
+use std::borrow::Cow;
 use std::ffi::OsString;
 
 use output::{LeafDescription, PROGRAM};
@@ -27,13 +28,15 @@ pub(crate) const VERBOSE: &str = "--verbose";
 /// The switch that asks for the program's version (command line §5).
 const VERSION: &str = "--version";
 
-/// An invocation as it was read: what its words ask for, and its switches.
+/// An invocation as it was read: what its words ask for, its switches, and the options of its leaf that it gives.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Invocation<'t> {
     /// What the words ask for.
     asked: Asked<'t>,
     /// The switches given.
     switches: Switches,
+    /// The members of the options of the leaf that its words give, each once, in the order that they are first given, whether or not each value fits.
+    given: Vec<String>,
 }
 
 /// What the words ask for.
@@ -88,6 +91,12 @@ impl<'t> Invocation<'t> {
     pub const fn verbose(&self) -> bool {
         self.switches.verbose
     }
+
+    /// Returns whether the words give the option of the leaf whose member is `member`, whether or not its value fits, and with `--help` too: an option wins over its variable, so a caller that judges a variable before `--help` reads none whose option is given (command line §5, §6).
+    #[must_use]
+    pub fn gives(&self, member: &str) -> bool {
+        self.given.iter().any(|given| given == member)
+    }
 }
 
 impl Switches {
@@ -108,15 +117,37 @@ impl Switches {
     }
 }
 
-/// Returns what `words`, those after the program's name, ask of `tree`.
+/// What judges the form of a leaf's value as its word is read: given the leaf, the member of its argument and the value as it is written, it returns the value as the leaf's arguments hold it, such as the number that a number's digits write, or what it is to be, which the refusal says.
+pub type Forms<'f> = dyn FnMut(&LeafDescription, &str, &str) -> Result<Value, Expected> + 'f;
+
+/// What a value that does not fit its form is to be, which its refusal, `invalid_argument`, says as `expected`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Expected(pub String);
+
+/// Returns what `words`, those after the program's name, ask of `tree`, each value as it is written.
 ///
 /// # Errors
 ///
 /// [`Misread`], with `invalid_word`, `unknown_leaf` or `unknown_option`, the first that holds.
 pub fn read<'t>(tree: &'t Tree, words: &[OsString]) -> Result<Invocation<'t>, Misread> {
+    read_judged(tree, words, &mut |_, _, value| {
+        Ok(Value::String(value.to_owned()))
+    })
+}
+
+/// Returns what `words`, those after the program's name, ask of `tree`, each value judged by `forms` as its word is read.
+///
+/// # Errors
+///
+/// [`Misread`], with `invalid_word`, `unknown_leaf` or `unknown_option`, the first that holds.
+pub fn read_judged<'t>(
+    tree: &'t Tree,
+    words: &[OsString],
+    forms: &mut Forms<'_>,
+) -> Result<Invocation<'t>, Misread> {
     let words = texts(words)?;
     match named(tree, &words) {
-        Some((leaf, end)) => of_leaf(leaf, &words, end),
+        Some((leaf, end)) => of_leaf(leaf, &words, end, forms),
         None => of_none(tree, &words),
     }
 }
@@ -193,7 +224,11 @@ fn of_none<'t>(tree: &'t Tree, words: &[&str]) -> Result<Invocation<'t>, Misread
         None if version => Asked::Version,
         None => Asked::Listing(given),
     };
-    Ok(Invocation { asked, switches })
+    Ok(Invocation {
+        asked,
+        switches,
+        given: Vec::new(),
+    })
 }
 
 /// Returns the line's `command` of the leaf of `path`: the program's name and the path.
@@ -201,11 +236,12 @@ pub(crate) fn command(path: &str) -> String {
     format!("{PROGRAM} {path}")
 }
 
-/// Reads `words`, whose word at `end` ends `leaf`'s path: `--help` of it, or a run with its arguments, or a refusal.
+/// Reads `words`, whose word at `end` ends `leaf`'s path, each value judged by `forms`: `--help` of it, or a run with its arguments, or a refusal.
 fn of_leaf<'t>(
     leaf: &'t LeafDescription,
     words: &[&str],
     end: usize,
+    forms: &mut Forms<'_>,
 ) -> Result<Invocation<'t>, Misread> {
     let path = leaf.leaf().path.as_str();
     let command = command(path);
@@ -224,21 +260,23 @@ fn of_leaf<'t>(
         }
     }
     let after = words.get(end + 1..).unwrap_or_default();
-    let (args, switches) = leaf_words(leaf, &command, after, switches, misfit)?;
+    let (args, switches, given) = leaf_words(leaf, &command, after, (switches, misfit), forms)?;
     if switches.help {
         let path = path.split(' ').map(str::to_owned).collect();
         return Ok(Invocation {
             asked: Asked::Help(path),
             switches,
+            given,
         });
     }
     Ok(Invocation {
         asked: Asked::Run { leaf, args },
         switches,
+        given,
     })
 }
 
-/// Reads `words`, those after `leaf`'s path: its options and its positional arguments, with the switches added to `switches`, after `misfit`, the refusal of a word before the path, where one does not fit.
+/// Reads `words`, those after `leaf`'s path: its options and its positional arguments, each value judged by `forms`, with the switches added to those before the path, after the refusal of a word before the path, where one does not fit; and the members of the options that they give.
 ///
 /// # Errors
 ///
@@ -247,10 +285,11 @@ fn leaf_words(
     leaf: &LeafDescription,
     command: &str,
     words: &[&str],
-    mut switches: Switches,
-    misfit: Option<Misread>,
-) -> Result<(Args, Switches), Misread> {
+    (mut switches, misfit): (Switches, Option<Misread>),
+    forms: &mut Forms<'_>,
+) -> Result<(Args, Switches, Vec<String>), Misread> {
     let options = options(leaf);
+    let mut given: Vec<String> = Vec::new();
     let arguments = positionals(leaf);
     let mut gathered = Gathered {
         leaf,
@@ -264,37 +303,43 @@ fn leaf_words(
     let mut words = words.iter().copied().peekable();
     while let Some(word) = words.next() {
         if !is_option(word) {
-            gathered.positional(word);
+            gathered.positional(word, forms);
             continue;
         }
         let (name, inline) = split(word);
-        let unfit = if let Some(with) = switches.with(name) {
+        let unfit: Option<Cow<'_, str>> = if let Some(with) = switches.with(name) {
             if inline.is_none() {
                 switches = with;
             }
-            inline.map(|_| SWITCH)
-        } else if let Some((_, option)) = options.iter().find(|(given, _)| given == name) {
+            inline.map(|_| SWITCH.into())
+        } else if let Some((_, option)) = options.iter().find(|(word, _)| word == name) {
+            if !given.contains(&option.member) {
+                given.push(option.member.clone());
+            }
             let value = match option.takes {
-                Takes::Nothing => inline.map_or(Ok(Value::Bool(true)), |_| Err(SWITCH)),
+                Takes::Nothing => inline.map_or(Ok(Value::Bool(true)), |_| Err(SWITCH.into())),
                 Takes::Value | Takes::List => {
                     match inline.or_else(|| words.next_if(|next| !is_option(next))) {
-                        Some(value) => Ok(Value::String(value.to_owned())),
-                        None if words.peek().is_some() => Err(DASHED),
-                        None => Err(VALUE),
+                        Some(value) => forms(leaf, &option.member, value)
+                            .map_err(|Expected(expected)| Cow::Owned(expected)),
+                        None if words.peek().is_some() => Err(DASHED.into()),
+                        None => Err(VALUE.into()),
                     }
                 }
             };
             let added =
                 value.map(|value| add(&mut gathered.args, &option.member, option.takes, value));
-            added.and_then(|fits| fits.then_some(()).ok_or(ONCE)).err()
+            added
+                .and_then(|fits| fits.then_some(()).ok_or(ONCE.into()))
+                .err()
         } else {
             return Err(unknown_option(Some(leaf), command.to_owned(), name));
         };
         if let Some(expected) = unfit {
-            gathered.unfit(name, expected);
+            gathered.unfit(name, &expected);
         }
     }
-    Ok((gathered.bound(), switches))
+    Ok((gathered.bound(), switches, given))
 }
 
 /// What a leaf's words give as they are read, in their order.
@@ -324,8 +369,8 @@ impl<'g> Gathered<'g> {
         });
     }
 
-    /// Binds `word` to the next positional argument, or keeps its refusal where the leaf takes none more.
-    fn positional(&mut self, word: &'g str) {
+    /// Binds `word` to the next positional argument, its value judged by `forms`, or keeps its refusal where the leaf takes none more or the value does not fit.
+    fn positional(&mut self, word: &'g str, forms: &mut Forms<'_>) {
         if let Some((_, taken)) = self.rest.as_mut() {
             taken.push(word);
             return;
@@ -334,9 +379,12 @@ impl<'g> Gathered<'g> {
         self.next += 1;
         match argument {
             Some(argument) if argument.rest => self.rest = Some((&argument.member, vec![word])),
-            Some(argument) => {
-                (self.args).insert(argument.member.clone(), Value::String(word.to_owned()));
-            }
+            Some(argument) => match forms(self.leaf, &argument.member, word) {
+                Ok(value) => {
+                    (self.args).insert(argument.member.clone(), value);
+                }
+                Err(Expected(expected)) => self.unfit(&argument.member, &expected),
+            },
             None => self.unfit(&cut(word), NO_WORD),
         }
     }

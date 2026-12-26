@@ -303,7 +303,7 @@ fn a_signal_stops_a_worker_whose_beat_waits_to_be_asked_again() {
     lines();
 
     let ended = ran(async {
-        let ended = worker.serve(&told(&[]), stop).await;
+        let ended = Box::pin(worker.serve(&told(&[]), stop)).await;
         // Read before the runtime is dropped, which would drop the work that it still held.
         let dropped = done().1.len();
         (ended, dropped)

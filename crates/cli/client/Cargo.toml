@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "kinegraph-cli-client"
+description = "The client of a leaf that asks a server: the variables of command line §6, judged before `--help`; the server, the space and the credential that a leaf is told, judged in the command line's order; one call of the API, answered with its reply as JSON or with a refusal as a leaf says one; and the reasons that any call in a space may answer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# `exchange` makes the one exchange of a call, and says how an address is written and
+# what a credential is; `access` gives the longest credential that a server reads and
+# the form of a space's name, which a next action names. `output` states the program's
+# reasons and the API's, the contexts, a server's problem and the reading of a reply;
+# `cli-runtime` the place of a line and the cut of a text that the caller gave.
+# `nesting` reads an option's object as deep as anything read nests, and `serde_json`
+# reads a reply and holds what is read as JSON; `sha2` gives the hash of
+# the file that `--out` writes and `graphs` its digits, and `tokio` runs a leaf's work and
+# bounds its time.
+[dependencies]
+access.workspace = true
+cli-runtime.workspace = true
+exchange.workspace = true
+graphs.workspace = true
+nesting.workspace = true
+output.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+
+# The tests serve the planted replies of the library's test server, `desk.rs`, included
+# by its path, which judges each call by `worker.v1.json` with `jsonschema` and serves
+# over `rustls`; `hyper` names a reply's status there, and `runs` an instant in what the
+# library's tests share, `given.rs`, included so too. tokio's `macros` gives the runtime
+# that a test makes, and `test-util` stops its clock.
+[dev-dependencies]
+hyper.workspace = true
+jsonschema = { version = "0.65.0", default-features = false }
+runs.workspace = true
+rustls.workspace = true
+tokio = { workspace = true, features = ["macros", "test-util"] }
