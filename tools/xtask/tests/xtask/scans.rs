@@ -157,6 +157,32 @@ fn reads(command: &str) -> Vec<String> {
         .collect()
 }
 
+/// Returns the commands of the step's script `script`, each without what follows its `||`.
+fn commands(script: &str) -> Vec<&str> {
+    let (_, commands) = script.split_once("status=0\n").unwrap();
+    commands
+        .lines()
+        .map(str::trim)
+        .take_while(|command| !command.starts_with("exit "))
+        .map(|command| {
+            command
+                .split_once(" || ")
+                .map_or(command, |(alone, _)| alone)
+        })
+        .collect()
+}
+
+/// Returns the command of each step of the job `advisories` of `daily`, the text of `daily.yml`, that runs one line, in their order.
+fn each_day(daily: &str) -> Vec<&str> {
+    let job = steps(daily, "advisories");
+    job.iter()
+        .filter_map(|step| {
+            let (_, run) = step.split_once("\n        run: ")?;
+            run.lines().next().filter(|run| *run != "|")
+        })
+        .collect()
+}
+
 /// Writes each of `files` in `tree` and commits them, tagged `base`; then commits a change to each alone over `base`, tagged `moved-<its place in files>`.
 fn moved(tree: &Tree, files: &[&str]) {
     let mut script = String::from(
@@ -177,9 +203,10 @@ fn moved(tree: &Tree, files: &[&str]) {
 
 /// The advisories are read on a pull request that moves a file that their commands read, each command whatever another found, and on no other.
 ///
-/// Scenario: in a repository of the test's own, with a stand-in for each command of the job's own step that says it ran, the step reads a change to each file that a command reads, its lock file or the policy given to cargo-deny; a change to another file, against its base and then against a base that is no commit; and a change to a lock file where each command fails in turn.
+/// Scenario: the step's commands are laid beside those of the job `advisories` of `daily.yml`; then, in a repository of the test's own, with a stand-in for each command of the job's own step that says it ran, the step reads a change to each file that a command reads, its lock file or the policy given to cargo-deny; a change to another file, against its base and then against a base that is no commit; and a change to a lock file where each command fails in turn.
 ///
 /// Expected behavior:
+/// - the step's commands are that job's, word for word and in its order;
 /// - a change to each of those files, which the step compares with its base, runs every command, and the step ends well;
 /// - a change to another file prints the step's one line, runs none, and the step ends well;
 /// - a base that is no commit runs every command;
@@ -187,25 +214,21 @@ fn moved(tree: &Tree, files: &[&str]) {
 #[test]
 fn the_advisories_are_read_where_a_change_moves_what_they_read() {
     let workflow = held("workflows/ci.yml");
-    let steps = steps(&workflow, "scans");
-    let step = steps
+    let scans = steps(&workflow, "scans");
+    let step = scans
         .iter()
         .find(|step| step.contains("\n        id: advisories\n"))
         .unwrap();
     let (_, script) = step.split_once("run: |\n").unwrap();
     let (_, line) = script.split_once("echo \"").unwrap();
     let (line, _) = line.split_once("\"\n").unwrap();
-    let (_, commands) = script.split_once("status=0\n").unwrap();
-    let commands: Vec<&str> = commands
-        .lines()
-        .map(str::trim)
-        .take_while(|command| !command.starts_with("exit "))
-        .map(|command| {
-            command
-                .split_once(" || ")
-                .map_or(command, |(alone, _)| alone)
-        })
-        .collect();
+    let commands = commands(script);
+    let daily = held("workflows/daily.yml");
+    let each_day = each_day(&daily);
+    assert_eq!(
+        commands, each_day,
+        "the step's commands are not daily.yml's"
+    );
     let paths: BTreeSet<String> = commands.iter().flat_map(|command| reads(command)).collect();
 
     let tree = Tree::new("advisories", "");
