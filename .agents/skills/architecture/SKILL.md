@@ -31,7 +31,7 @@ Ask, in this order:
 3. **Is it what another program reads of ours?** `formats`, in the crate of the context that owns the words.
 4. **Does it only wire the others together?** `hosts`, or `cli` for a leaf.
 
-Four rows import less than the order allows: a pack imports `sdk` and `formats` alone, a mechanism imports `utils` alone, a crate of `sdk` imports `formats` alone, and a crate of `cli` imports its own row, `formats` and `utils` alone, but for the crates that `crates/map.toml` names with the contexts that each imports. Held by the check `map`.
+Four rows import less than the order allows: a pack imports `sdk` and `formats` alone, a mechanism imports `utils` alone, a crate of `sdk` imports `formats` and `utils` alone, and a crate of `cli` imports its own row, `formats` and `utils` alone, but for the crates that `crates/map.toml` names with the contexts that each imports. Held by the check `map`.
 
 ## 2. The context
 
