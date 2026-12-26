@@ -3,7 +3,7 @@
 //!
 //! A leaf's words are judged in their order: `--server` is an address, an object an option's JSON text or a file, and a number a whole one within its call's bound, each as `invalid_argument`; then what it is told, `no_space` and `credential_unusable`; then, as it runs, within its time, the files that its options name, and its call. A member that the call judges, a workflow's name, a key, a trigger or a run's id, is passed on as it is written, and the server refuses it as its call does. The call's reply is the leaf's result, as the JSON object that came, member for member (command line §6), and a problem its refusal, carried whole (command line §5).
 //!
-//! Each next action asks the server that the leaf asked, about its space (command line §6). After `runs start`, it reads the run that the reply names; after `runs read`, where the record's run has not ended, it reads the record's next change, held for 60 seconds at most, and then describes the leaf. A record whose line would be past its bound (command line §10) is given in part: its number, the run's fields that hold no content, and a count of each list in place of the list, with `result_cut`; and `--out` writes it whole to a file.
+//! Each next action asks the server that the leaf asked, about its space (command line §6). After `runs start`, it reads the run that the reply names; after `runs read`, where the record's run has not ended, it reads the record's next change, held for 60 seconds at most, and then describes the leaf. A record whose line would be past its bound (command line §10) is cut to what fits a line: its number, the run's fields that hold no content, and a count of each list in place of the list, with `result_cut`; and `--out` writes it whole to a file.
 
 mod read;
 mod start;

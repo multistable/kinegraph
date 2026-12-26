@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What `describe` gives against the tables of command line §7, and against the schema that the crate writes for a leaf; and each leaf's result against the schema that it names.
 
-use std::collections::BTreeSet;
-use std::num::NonZeroU32;
+use std::collections::{BTreeMap, BTreeSet};
+use std::num::{NonZeroU32, NonZeroU64};
 
 use access::Whoami;
 use kinegraph_output::{
-    Asks, Described, Effect, EventName, FirstWord, Group, Lasting, Leaf, LeafDescription,
-    LeafError, LeafResult, Listing, Migrated, NoneFailed, NotALeaf, Program, ProgramReason, Reason,
-    ResultSchema, Version, generated,
+    Asks, CutRecord, CutRun, Described, Effect, EventName, FirstWord, Group, Lasting, Leaf,
+    LeafDescription, LeafError, LeafResult, Listing, Migrated, NoneFailed, NotALeaf, Program,
+    ProgramReason, ReadResult, Reason, ResultSchema, Version, generated,
 };
 use serde_json::{Map, Value, json};
 
@@ -444,11 +444,12 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, and the replies of `start` and `read` that `runs start` and `runs read` give name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `start`'s reply with each verdict, and `read`'s of a whole record and of an update in which nothing changed.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
 /// - each value passes its schema;
+/// - a cut record with no `counts`, or with a count that is a text, does not pass what `runs read` names;
 /// - `whoami`'s reply does not pass the schema that `doctor`'s checks name, so the names are not judged by a schema that takes anything.
 #[test]
 fn each_leaf_result_names_a_published_schema() {
@@ -481,7 +482,11 @@ fn each_leaf_result_names_a_published_schema() {
     ]
     .into_iter()
     .chain(crate::client_values::start_replies().iter().map(named))
-    .chain(crate::client_values::read_replies().iter().map(named))
+    .chain(
+        (crate::client_values::read_replies().into_iter())
+            .map(|reply| named(&ReadResult::Whole(Box::new(reply)))),
+    )
+    .chain(cut_records().iter().map(named))
     .collect::<Vec<_>>();
 
     for (name, value) in &results {
@@ -492,4 +497,39 @@ fn each_leaf_result_names_a_published_schema() {
         complaints_of_named(NoneFailed::SCHEMA, &reply),
         Ok(Vec::new())
     );
+    for unlike in [
+        json!({"number": 3}),
+        json!({"number": 3, "counts": {"firings": "2"}}),
+    ] {
+        assert_ne!(
+            complaints_of_named(ReadResult::SCHEMA, &unlike),
+            Ok(Vec::new()),
+            "{unlike}"
+        );
+    }
+}
+
+/// Returns what `runs read` gives of two records cut to what fits a line: of a run that has ended, and of an update that holds no run.
+fn cut_records() -> [ReadResult; 2] {
+    let counts = BTreeMap::from([("firings".to_owned(), 2), ("tokens".to_owned(), 0)]);
+    let ended = CutRun {
+        run: serde_json::from_value(json!("0194b0a8-6c1e-7cc2-9b44-5a1f0f6b2e3d")).unwrap(),
+        workflow: serde_json::from_value(json!("refunds")).unwrap(),
+        revision: format!("sha256:{}", "0".repeat(64)).parse().unwrap(),
+        status: "completed".to_owned(),
+        started_at: "2026-12-25T09:00:00Z".parse().unwrap(),
+        ended_at: Some("2026-12-25T09:01:00Z".parse().unwrap()),
+    };
+    [
+        ReadResult::Cut(CutRecord {
+            number: NonZeroU64::new(7).unwrap(),
+            run: Some(ended),
+            counts: counts.clone(),
+        }),
+        ReadResult::Cut(CutRecord {
+            number: NonZeroU64::new(8).unwrap(),
+            run: None,
+            counts,
+        }),
+    ]
 }

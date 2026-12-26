@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What a leaf gives as its `result`, and the name of the schema that states it (command line §6, §7); and what the program gives where no leaf runs: its version, and the listing (command line §5, §7).
 //!
-//! A leaf that makes one call gives the call's reply as its result, member for member, so a reply's type is a leaf's result. [`LeafResult`] is implemented here alone, for the program's own results and for each reply type that a leaf gives: this crate already imports each context's crate of the published language, so an implementation in that crate would close a cycle. A reply type stays where it is, and this crate names it as a leaf's result. Each name is a reference as a schema's `$ref` writes one: the file among the published schemas, and after it `#/$defs/<Name>` where the result is a definition in that file. That each names a published schema that the type's value passes is held by `each_leaf_result_names_a_published_schema`.
+//! A leaf that makes one call gives the call's reply as its result, member for member, so a reply's type is a leaf's result. [`LeafResult`] is implemented here alone, for the program's own results and for each reply type that a leaf gives: this crate already imports each context's crate of the published language, so an implementation in that crate would close a cycle. A reply type stays where it is, and this crate names it as a leaf's result; where a leaf gives a reply in part, the part's type is here, beside the either-or of the two that the leaf names. Each name is a reference as a schema's `$ref` writes one: the file among the published schemas, and after it `#/$defs/<Name>` where the result is a definition in that file. That each names a published schema that the type's value passes is held by `each_leaf_result_names_a_published_schema`.
+
+use std::collections::BTreeMap;
+use std::num::NonZeroU64;
 
 use access::Whoami;
-use runs::{ReadReply, StartReply};
+use graphs::{Digest, WorkflowName};
+use runs::{Instant, ReadReply, RunId, StartReply};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -27,9 +31,48 @@ impl LeafResult for StartReply {
     const SCHEMA: &'static str = "start.v1.json#/$defs/StartReply";
 }
 
-/// What `runs read` gives: the reply of the call `read` (API §7.1).
-impl LeafResult for ReadReply {
-    const SCHEMA: &'static str = "read.v1.json#/$defs/ReadReply";
+/// What `runs read` gives: the reply of the call `read` (API §7.1), whole where its line fits, and otherwise the record cut to what fits a line (command line §8, §10 item 5). The two are told apart by their members: a cut record holds `counts`, and no list.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum ReadResult {
+    /// The reply whole.
+    Whole(Box<ReadReply>),
+    /// The record cut to what fits a line.
+    Cut(CutRecord),
+}
+
+impl LeafResult for ReadResult {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/ReadResult";
+}
+
+/// A run's record cut to what fits a line (command line §8, §10): its number; of its run, where the record holds it, the fields that hold no content of the run's; and how many items each of its lists holds. The whole record is had with `--out`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct CutRecord {
+    /// The record's number.
+    pub number: NonZeroU64,
+    /// Of the run's own fields, those that hold no content of the run's, where the record holds the run's own fields.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub run: Option<CutRun>,
+    /// How many items each of the record's lists holds, by the list's name.
+    pub counts: BTreeMap<String, u64>,
+}
+
+/// The fields of a run that hold no content of the run's, as a cut record keeps them (record §2.1).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct CutRun {
+    /// The run's id.
+    pub run: RunId,
+    /// The workflow's name.
+    pub workflow: WorkflowName,
+    /// The digest of the revision that the run started from (deployments §1).
+    pub revision: Digest,
+    /// Where the run stands, as the record's `status` writes it: a word of record §2.1, or one that a later build adds (versions §2).
+    pub status: String,
+    /// The instant at which the run started.
+    pub started_at: Instant,
+    /// The instant at which the run ended, where it has ended.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<Instant>,
 }
 
 /// What `describe` gives: the program, or one leaf (command line §7).

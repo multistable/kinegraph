@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `runs read <run>`: the call `read` (API §7.1, record §4), of a run's whole record, or of its update after a number, held for a change where `--wait-seconds` asks it (API §6), and the reply, the record or the update, as its result.
 //!
-//! The record holds what the run carried, so the result is untrusted (command line §11). A record whose line would be past its bound is given in part: its `number`, of `run` the fields that hold no content, its id, its workflow, its revision, its status, when it started and when it ended, and, in place of each list of the record, a count of its items under `counts`, with `result_cut`; `--out` writes the whole record to a file in its place (command line §10). Its line's `args` hold `after` and `wait_seconds` as the numbers that they write, as its parameters state them.
+//! The record holds what the run carried, so the result is untrusted (command line §11). A record whose line would be past its bound, or nest past the deepest that is read, is given cut to what fits a line, a `CutRecord`: its `number`, of `run` the fields that hold no content, its id, its workflow, its revision, its status, when it started and when it ended, and, in place of each list of the record, a count of its items under `counts`, with `result_cut`; `--out` writes the whole record to a file in its place (command line §10). Its result's schema is `ReadResult`, which the reply whole and the cut record each pass. Its line's `args` hold `after` and `wait_seconds` as the numbers that they write, as its parameters state them.
 
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, NonZeroU64};
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
@@ -11,10 +11,11 @@ use access::Permission;
 use cli_client::{Met, Options, reply_unread, timed_out, within, written_out};
 use cli_runtime::{Place, shell_word};
 use output::{
-    Asks, Context, Effect, InvalidArgument, Lasting, Leaf as Fields, LeafDescription, Line,
-    NextAction, PROGRAM, ProgramReason, ProgramRefusal, ResultSchema,
+    Asks, Context, CutRecord, CutRun, Effect, InvalidArgument, Lasting, Leaf as Fields,
+    LeafDescription, Line, NextAction, PROGRAM, ProgramReason, ProgramRefusal, ReadResult,
+    ResultSchema,
 };
-use runs::{MOST_AGREED, ReadReply, WaitSeconds};
+use runs::{MOST_AGREED, WaitSeconds};
 use serde_json::{Map, Value, json};
 
 use crate::{parameters, refused, template, text};
@@ -27,16 +28,6 @@ const TIMEOUT: NonZeroU32 = match NonZeroU32::new(150) {
     Some(seconds) => seconds,
     None => NonZeroU32::MIN,
 };
-
-/// The fields of a record's `run` that hold no content of the run's, which a part of the record keeps.
-const KEPT: [&str; 6] = [
-    "run",
-    "workflow",
-    "revision",
-    "status",
-    "started_at",
-    "ended_at",
-];
 
 /// What `--after` is to be.
 const AFTER: &str = "a whole number of the record, from 1";
@@ -76,7 +67,7 @@ pub(crate) fn described() -> Fields {
             permissions: vec![Permission::Read],
         },
         lasting: Lasting::Finishes {
-            result: ResultSchema::of::<ReadReply>(),
+            result: ResultSchema::of::<ReadResult>(),
             timeout_seconds: TIMEOUT,
         },
         errors: cli_client::reasons(&[ProgramReason::WriteRefused], &[]),
@@ -167,13 +158,15 @@ pub(crate) fn ran(
         Some(Err(met)) => return refused(leaf, args, place, &met),
         Some(Ok(reply)) => reply,
     };
-    let Some(number) = reply.get("number").and_then(Value::as_u64) else {
+    let Some(number) = (reply.get("number").and_then(Value::as_u64)).and_then(NonZeroU64::new)
+    else {
         return refused(leaf, args, place, &reply_unread(Some(200)));
     };
-    let next_actions = (held(&reply, number, &client).into_iter())
+    let next_actions = (held(&reply, number.get(), &client).into_iter())
         .chain([cli_runtime::describe_leaf(PATH)])
         .collect();
     let result = Value::Object(reply);
+    let cut = cut(&result, number);
     match out {
         Some(named) => match written_out(&named, &result, asking.files.folder) {
             Ok(out) => Ok(cli_runtime::out_line(
@@ -190,7 +183,7 @@ pub(crate) fn ran(
             args,
             place,
             &result,
-            part,
+            |_| cut,
             next_actions,
         )),
     }
@@ -241,28 +234,32 @@ fn whole(
     })
 }
 
-/// Returns the part of a record that fits a line: its number, of its run the fields that hold no content, and a count of each of its lists.
-fn part(record: &Value) -> Value {
-    let mut part = Map::new();
-    if let Some(number) = record.get("number") {
-        part.insert("number".to_owned(), number.clone());
-    }
-    if let Some(run) = record.get("run") {
-        let kept: Map<String, Value> = (KEPT.iter())
-            .filter_map(|field| {
-                run.get(*field)
-                    .map(|value| ((*field).to_owned(), value.clone()))
-            })
-            .collect();
-        part.insert("run".to_owned(), Value::Object(kept));
-    }
-    let counts: Map<String, Value> = (record.as_object().into_iter().flatten())
+/// Returns the record numbered `number` cut to what fits a line: its number, of its run the fields that hold no content of the run's, and a count of each of its lists.
+fn cut(record: &Value, number: NonZeroU64) -> Value {
+    let run = record.get("run").and_then(|run| {
+        let field = |name: &str| run.get(name).cloned();
+        Some(CutRun {
+            run: serde_json::from_value(field("run")?).ok()?,
+            workflow: serde_json::from_value(field("workflow")?).ok()?,
+            revision: serde_json::from_value(field("revision")?).ok()?,
+            status: run.get("status")?.as_str()?.to_owned(),
+            started_at: serde_json::from_value(field("started_at")?).ok()?,
+            ended_at: field("ended_at").and_then(|ended| serde_json::from_value(ended).ok()),
+        })
+    });
+    let counts = (record.as_object().into_iter().flatten())
         .filter_map(|(member, value)| {
-            value
-                .as_array()
-                .map(|items| (member.clone(), items.len().into()))
+            let items = value.as_array()?;
+            Some((
+                member.clone(),
+                u64::try_from(items.len()).unwrap_or(u64::MAX),
+            ))
         })
         .collect();
-    part.insert("counts".to_owned(), Value::Object(counts));
-    Value::Object(part)
+    let cut = CutRecord {
+        number,
+        run,
+        counts,
+    };
+    serde_json::to_value(cut).unwrap_or_default()
 }

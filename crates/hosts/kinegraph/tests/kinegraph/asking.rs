@@ -50,6 +50,17 @@ fn deployed(name: &str) -> (Running, SocketAddr, std::path::PathBuf) {
     (running, address, at)
 }
 
+/// The published results of the program's own leaves, among them what `runs read` gives.
+const RESULTS: &str = include_str!("../../../../../contracts/schemas/results.v1.json");
+
+/// Returns whether `value` passes what `runs read` names as its result's schema, `results.v1.json#/$defs/ReadResult`.
+fn is_read_result(value: &Value) -> bool {
+    let mut schema: Value = serde_json::from_str(RESULTS).unwrap();
+    schema["$ref"] = json!("#/$defs/ReadResult");
+    schema.as_object_mut().unwrap().remove("anyOf");
+    jsonschema::validator_for(&schema).unwrap().is_valid(value)
+}
+
 /// Returns the commands of the next actions of `line`.
 fn commands(line: &Value) -> Vec<String> {
     (line["next_actions"].as_array().unwrap().iter())
@@ -256,6 +267,7 @@ fn what_a_leaf_is_told_is_judged_in_its_order() {
 /// Expected behavior:
 /// - the read is cut: `result_cut`, and a result that holds the record's number, of its run the fields that hold no content, and a count of each of its lists, and no event;
 /// - `--out` writes the whole record, the text among it, and the line names the file with its bytes;
+/// - the cut and the whole record each pass the schema that `runs read` names;
 /// - each line's next actions describe `runs read`.
 #[test]
 fn a_record_past_the_bound_is_given_in_part_and_whole_by_out() {
@@ -286,8 +298,10 @@ fn a_record_past_the_bound_is_given_in_part_and_whole_by_out() {
             .is_some_and(|counts| !counts.is_empty())
     );
     assert!(!part.to_string().contains("nnnnnnnnnn"));
+    assert!(is_read_result(part), "{part}");
     assert_eq!(out_exit, Some(0));
     let whole = std::fs::read(at.join("record.json")).unwrap();
+    assert!(is_read_result(&serde_json::from_slice(&whole).unwrap()));
     assert!(String::from_utf8_lossy(&whole).contains(&"n".repeat(10_000)));
     assert_eq!(out["result"]["bytes"], json!(whole.len()));
     for line in [&cut, &out] {

@@ -290,6 +290,8 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `access whoami` | `whoami` | r |
 | `access acts` | `acts` | r |
 
+**A record past the bound** (§10) is given by `runs read` as its `number`; of its `run`, the fields that hold no content of the run's, which are its id, its workflow, its revision, its status and the instants at which it started and ended; and `counts`, how many items each of its lists holds. The whole record is had with `--out`: no next action asks for it, since only the caller can name the file (§10).
+
 *Whoever runs a server, on its machine.*
 
 | Leaf | What it does | What it works on | Effect |

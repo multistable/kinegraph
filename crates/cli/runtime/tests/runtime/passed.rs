@@ -36,15 +36,16 @@ fn commands(said: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// A result passed through is its line whole, where it fits, and past the bound of a line its part, with `result_cut` and the descriptions of the leaf and of the program.
+/// A result passed through is its line whole, where it fits, and, past the bound of a line or nested deeper than anything read, its cut, with `result_cut` and the descriptions of the leaf and of the program.
 ///
-/// Scenario: `runs start` passes through a result of a few bytes, with a next action of its own; then one that holds a text of 10,000 characters, whose part is its `run` alone.
+/// Scenario: `runs start` passes through a result of a few bytes, with a next action of its own; then one that holds a text of 10,000 characters, whose cut is its `run` alone; then one that nests 256 deep, as deep as anything read, so that its line would nest one deeper.
 ///
 /// Expected behavior:
 /// - the first line holds the result as it came, the server and the space that the leaf asked, and the leaf's own next action;
-/// - the second holds the part, `result_cut`, and next actions `kinegraph describe runs start` then `kinegraph describe`.
+/// - the second holds the cut, `result_cut`, and next actions `kinegraph describe runs start` then `kinegraph describe`;
+/// - the third is made, and holds the cut and `result_cut` too.
 #[test]
-fn a_passed_result_is_whole_where_it_fits_and_its_part_past_the_bound() {
+fn a_passed_result_is_whole_where_it_fits_and_cut_past_the_bound() {
     let start = TREE.leaf("runs start").unwrap();
     let read = NextAction {
         command: "kinegraph runs read r1".to_owned(),
@@ -52,24 +53,23 @@ fn a_passed_result_is_whole_where_it_fits_and_its_part_past_the_bound() {
     };
     let small = json!({"verdict": "started", "run": "r1", "later": true});
     let big = json!({"run": "r1", "note": "n".repeat(10_000)});
-    let part = |result: &Value| json!({"run": result["run"]});
+    let deep = (0..254).fold(json!([]), |inner, _| json!([inner]));
+    let deep = json!({"run": "r1", "input": deep});
+    let cut = |result: &Value| json!({"run": result["run"]});
+    let passed = |result: &Value, next_actions| {
+        said(&passed_line(
+            start,
+            &Map::new(),
+            &place(),
+            result,
+            cut,
+            next_actions,
+        ))
+    };
 
-    let whole = said(&passed_line(
-        start,
-        &Map::new(),
-        &place(),
-        &small,
-        part,
-        vec![read],
-    ));
-    let cut = said(&passed_line(
-        start,
-        &Map::new(),
-        &place(),
-        &big,
-        part,
-        vec![],
-    ));
+    let whole = passed(&small, vec![read]);
+    let past = passed(&big, vec![]);
+    let deepest = passed(&deep, vec![]);
 
     assert_eq!(whole["result"], small);
     assert_eq!(
@@ -81,12 +81,14 @@ fn a_passed_result_is_whole_where_it_fits_and_its_part_past_the_bound() {
     );
     assert_eq!(commands(&whole), ["kinegraph runs read r1"]);
     assert_eq!(whole.get("result_cut"), None);
+    for cut in [&past, &deepest] {
+        assert_eq!(
+            (&cut["result"], &cut["result_cut"]),
+            (&json!({"run": "r1"}), &json!(true))
+        );
+    }
     assert_eq!(
-        (&cut["result"], &cut["result_cut"]),
-        (&json!({"run": "r1"}), &json!(true))
-    );
-    assert_eq!(
-        commands(&cut),
+        commands(&past),
         ["kinegraph describe runs start", "kinegraph describe"]
     );
 }
