@@ -157,7 +157,7 @@ An id that is made at random is replaced by the order in which it was first seen
 
 ## 4. Laws
 
-A law is a sentence that must be true of every run. The last column says what holds each law, and every page's table of laws is written as this one is. A cell says first what kind of thing holds its law. In a cell with no "so far", a type or a test that the cell names is the holder, built whole. In a cell with "so far", what is named after it is what is built, and it holds as much of the law as the cell says of it; the rest of the holder is to come. A cell that names no type and no test has its holder to come. The change that builds a holder, or more of one, names it in the law's cell.
+A law is a sentence that must be true of every run. The last column says what holds each law, and the cells of every page's table of laws are written as this one's are. A cell says first what kind of thing holds its law. In a cell with no "so far", a type or a test that the cell names is the holder, built whole. In a cell with "so far", what is named after it is what is built, and it holds as much of the law as the cell says of it; the rest of the holder is to come. A cell that names no type and no test has its holder to come. The change that builds a holder, or more of one, names it in the law's cell.
 
 | | Law | Its holder |
 |---|---|---|
