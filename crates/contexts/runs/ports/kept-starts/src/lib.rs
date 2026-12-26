@@ -3,7 +3,7 @@
 //!
 //! It reads what `KeptRuns` keeps of a start and no call of that port reads back, and keeps nothing of its own. A start waits from the write that keeps it, which numbers the run's record 1, until a write numbered past it: the write after the run's first step. The write that ends the run takes the start's `started` and its instant away, so a run that ended is read as none, and waits for nothing.
 //!
-//! An adapter of this port is an adapter of `KeptRuns` too, over the same store. Each adapter passes [`suite`], which it is handed empty and as an adapter of both ports. An adapter holds in its own tests what [`suite`] cannot: its [`NotRead::Unavailable`] and its [`NotRead::Unreadable`], since only it can make its store stop or plant in it what it cannot read.
+//! An adapter of this port is an adapter of `KeptRuns` too, over the same store. Each adapter passes [`suite`], which it is handed empty and as an adapter of both ports. What [`suite`] cannot hold, an adapter's [`NotRead::Unavailable`] and its [`NotRead::Unreadable`], is held by a reader: only an adapter of a store can make its store stop or plant in it what it cannot read, and no adapter of a store gives the port.
 
 mod suite;
 

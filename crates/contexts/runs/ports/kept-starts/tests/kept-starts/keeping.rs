@@ -46,6 +46,8 @@ pub(crate) enum Fault {
     SpaceFirst,
     /// It compares runs' ids with each `-` left out.
     SkipsHyphens,
+    /// It compares spaces' names with each `-` left out.
+    SpaceSkipsHyphens,
 }
 
 /// What it keeps of a start beside the records' adapter.
@@ -240,6 +242,12 @@ impl Keeping {
             (&one.space, one.at, &one.run).cmp(&(&two.space, two.at, &two.run))
         } else if self.has(Fault::SkipsHyphens) {
             let skipped = |start: &Waiting| (start.at, start.space.clone(), hyphenless(&start.run));
+            skipped(one).cmp(&skipped(two))
+        } else if self.has(Fault::SpaceSkipsHyphens) {
+            let skipped = |start: &Waiting| {
+                let space = start.space.as_str().replace('-', "");
+                (start.at, space, start.run.clone())
+            };
             skipped(one).cmp(&skipped(two))
         } else {
             (one.at, &one.space, &one.run).cmp(&(two.at, &two.space, &two.run))
