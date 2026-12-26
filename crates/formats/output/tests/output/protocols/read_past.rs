@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Every file of a protocol reads past what a later build adds: no object in it refuses a member, whether another case holds it or none does, but in the definitions that it leaves: a call's body, which the server reads and refuses a member more of, a sum whose cases are told apart by what each refuses, and a case of another sum that refuses what tells it apart (API §1, §9; scenario §6; command line §3; versions §2).
+//! Every file of a protocol reads past what a later build adds: no object in it refuses a member, whether another case holds it or none does, but in the definitions that it leaves: a call's body, which the server reads and refuses a member more of, a sum whose cases are told apart by what each refuses, and a case of another sum that refuses what tells it apart (API §1, §9; scenario §6; command line §3; versions §2). The results of the program's own leaves state the reply of `read` as the call's file states it.
 
 use kinegraph_output::{ProgramRefusal, Reason, ScenarioRefused};
 use serde_json::{Value, json};
@@ -7,11 +7,11 @@ use serde_json::{Value, json};
 use crate::line::readers::refusal;
 use crate::problems::written as problem;
 use crate::record_values;
-use crate::schemas::{CALLS, complaints_at, complaints_of_at, schema_at, with};
+use crate::schemas::{CALLS, complaints_at, complaints_of_at, referred_name, schema_at, with};
 use crate::values::written;
 
-/// The files of a protocol beside the calls of [`CALLS`]: `doctor`'s result, a leaf's description, the line, a problem, a record's parts and what a rehearsal gives, none of which holds a call's body; each with the definitions that it leaves, those of the leaf's file whose refusals tell their cases apart.
-const PROTOCOLS: [(&str, &[&str]); 6] = [
+/// The files of a protocol beside the calls of [`CALLS`]: `doctor`'s result, a leaf's description, the line, a problem, a record's parts, what a rehearsal gives and the results of the program's own leaves, none of which holds a call's body; each with the definitions that it leaves, those of the leaf's file and the listing of the results' file, whose refusals tell their cases apart.
+const PROTOCOLS: [(&str, &[&str]); 7] = [
     ("contracts/schemas/doctor.v1.json", &[]),
     (
         "contracts/schemas/leaf.v1.json",
@@ -21,6 +21,7 @@ const PROTOCOLS: [(&str, &[&str]); 6] = [
     ("contracts/schemas/problem.v1.json", &[]),
     ("contracts/schemas/record.v1.json", &[]),
     ("contracts/schemas/rehearsal.v1.json", &[]),
+    ("contracts/schemas/results.v1.json", &["Listing"]),
 ];
 
 /// Returns the pointer of each member, from `at` down, that `schema` states refused: a member of `properties` stated `false`, and `additionalProperties` or `unevaluatedProperties` stated `false` by an object whose keys no pattern states.
@@ -111,4 +112,53 @@ fn a_case_takes_a_key_that_another_case_states() {
         complaints_of_at(PROTOCOLS[5].0, "ScenarioRefusal", &unreadable),
         Ok(Vec::new())
     );
+}
+
+/// Returns the names of the definitions of `schema` that the definition `name` reaches, itself among them, in the order of their names; none where `schema` has no definition of that name.
+fn reached(schema: &Value, name: &str) -> Vec<String> {
+    let mut found = std::collections::BTreeSet::new();
+    let mut next = vec![name.to_owned()];
+    while let Some(name) = next.pop() {
+        let Some(definition) = schema.pointer(&format!("/$defs/{name}")) else {
+            continue;
+        };
+        if !found.insert(name) {
+            continue;
+        }
+        let mut values = vec![definition];
+        while let Some(value) = values.pop() {
+            if let Some(referred) = referred_name(value) {
+                next.push(referred.to_owned());
+            }
+            match value {
+                Value::Object(object) => values.extend(object.values()),
+                Value::Array(items) => values.extend(items),
+                Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+            }
+        }
+    }
+    found.into_iter().collect()
+}
+
+/// The results of the program's own leaves state the reply of `read` as the call's file states it: what `runs read` gives whole is the call's reply (command line §8), so a reader of the one takes what a reader of the other takes.
+///
+/// Scenario: in the schema of runs' call `read` and in that of the results, the definitions that `ReadReply`, the reply of `read`, reaches are found by its name, and each is compared with the one of its name in the other file.
+///
+/// Expected behavior:
+/// - each file holds `ReadReply`, and the two reach the same definitions, among them `Failure`, `Firing`, `Open` and `Run`;
+/// - each of them is the same in the two files.
+#[test]
+fn the_results_state_a_runs_record_as_the_calls_file_does() {
+    let call = schema_at("contracts/schemas/read.v1.json").unwrap();
+    let results = schema_at("contracts/schemas/results.v1.json").unwrap();
+    let reached_by_call = reached(&call, "ReadReply");
+
+    assert_eq!(reached(&results, "ReadReply"), reached_by_call);
+    for name in ["Failure", "Firing", "Open", "ReadReply", "Run"] {
+        assert!(reached_by_call.iter().any(|one| one == name), "{name}");
+    }
+    for name in &reached_by_call {
+        let at = format!("/$defs/{name}");
+        assert_eq!(results.pointer(&at), call.pointer(&at), "{name}");
+    }
 }

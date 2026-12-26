@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The line as it is printed and read: its escapes and its bounds against command line §10, its version against §3, and a result of `null` told from none.
+//! The line as it is printed and read: its escapes and its bounds against command line §10, its version against §3, a reason's name against §2, and a result of `null` told from none.
 
 use kinegraph_output::{
-    Line, NotALine, ProblemRead, ProgramRefusal, Ran, Reason, Refused, Said, UnknownLeaf, Unwritten,
+    Line, LineReason, NotALine, ProblemRead, ProgramRefusal, Ran, Reason, Refused, Said,
+    UnknownLeaf, Unwritten,
 };
 use serde_json::{Map, Value, json};
 
 use crate::line::aids::describe;
-use crate::problems::{NOT_YET, gone, written as problem};
+use crate::problems::{NOT_YET, gone, texts_of_at_most_four_characters, written as problem};
+use crate::schemas::validator_at;
 
 /// The page that states the line, as the repository holds it.
 const CLI: &str = include_str!("../../../../../../docs/spec/cli.md");
@@ -260,6 +262,35 @@ fn a_known_reason_with_another_code_or_answers_is_refused() {
             "{member}"
         );
         assert!(Line::read(&planted(&later, member, to)).is_ok(), "{member}");
+    }
+}
+
+/// A reason's name is read exactly where the line's schema takes it: a text that is no reason's name is no reason that a reader does not know, and the line that holds it is not of the form of §2.
+///
+/// Scenario: every text of at most four characters, each of `a`, `z`, `_`, `A`, `1`, `-` and `é`, is put as the reason of a written refusal of `unknown_leaf`, and the line is read and judged by `contracts/schemas/line.v1.json`.
+///
+/// Expected behavior:
+/// - no text is a reason that this build knows, so none is refused for its code or its `answers`;
+/// - each line is read exactly where the schema has no complaint of it;
+/// - each line that is not read is refused as malformed.
+#[test]
+fn a_reasons_name_is_read_exactly_where_the_lines_schema_takes_it() {
+    let texts = texts_of_at_most_four_characters();
+    let value: Value = serde_json::from_str(&refusal("chek").text().unwrap()).unwrap();
+
+    let schema = validator_at("contracts/schemas/line.v1.json").unwrap();
+    for text in texts {
+        assert!(
+            matches!(LineReason::named(&text), LineReason::Later(_)),
+            "{text}"
+        );
+        let mut line = value.clone();
+        line["error"]["reason"] = json!(text);
+        let read = Line::read(&line.to_string());
+        assert_eq!(read.is_ok(), schema.is_valid(&line), "{line}");
+        if let Err(not_read) = read {
+            assert_eq!(not_read, NotALine::Malformed, "{line}");
+        }
     }
 }
 

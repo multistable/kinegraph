@@ -3,7 +3,7 @@
 //!
 //! The version is read stricter than any other whole number of a line, in its plain spelling alone, "a whole number in its plain spelling, with no sign, fraction or exponent" (command line §3, item 1), so a line of `1.0` is of a version that it does not know. An error's `attempts` is read as the whole number where it is written with a zero fraction (types §2.6).
 //!
-//! It is read by `nesting::read_json`, within its bound (bounds §1). A reason that this build does not know is kept by its name (command line §3, item 4). A line that is not of the form of §2 is refused: a result with an `error` or a `fix`, a refusal with a `result` or no next action, a code that is none of its set. A place of `server` or of `space` that this build does not know is read and kept by its word.
+//! It is read by `nesting::read_json`, within its bound (bounds §1). A reason's name that this build does not know is kept by its name (command line §3, item 4). A line that is not of the form of §2 is refused: a result with an `error` or a `fix`, a refusal with a `result` or no next action, a code that is none of its set, a reason that is no reason's name. A place of `server` or of `space` that this build does not know is read and kept by its word.
 
 use std::num::NonZeroU32;
 
@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::line::asked::{NextAction, ServerAsked, SpaceAsked};
 use crate::line::said::{LineError, LineReason, Ran, Refused, Said};
+use crate::problem::is_a_reasons_name;
 use crate::{Answers, Code, Line};
 
 /// Why a text is not read as a line.
@@ -131,7 +132,7 @@ impl Wire {
 }
 
 impl WireError {
-    /// Returns the `error` that was read, or none where its reason is one that this build knows and its code or who answers it is not the reason's.
+    /// Returns the `error` that was read, or none where its reason is no reason's name, or is one that this build knows and its code or who answers it is not the reason's.
     fn error(self) -> Option<LineError> {
         let Self {
             code,
@@ -142,6 +143,9 @@ impl WireError {
             details_cut,
             attempts,
         } = self;
+        if !is_a_reasons_name(&reason) {
+            return None;
+        }
         let reason = LineReason::named(&reason);
         match reason.fixed() {
             Some((fixed, answered)) if fixed != code || Some(answered) != answers => return None,

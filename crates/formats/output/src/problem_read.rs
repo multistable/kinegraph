@@ -11,6 +11,7 @@ use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 
+use crate::problem::is_a_reasons_name;
 use crate::{Class, ProgramReason, Reason};
 
 #[cfg(doc)]
@@ -164,12 +165,6 @@ impl<'de> Deserialize<'de> for ProblemRead {
             fix: read.fix,
         })
     }
-}
-
-/// Returns whether the text is a reason's name, as [`REASON_PATTERN`](crate::problem::REASON_PATTERN) writes one: words of `a` to `z`, each joined to the next by one underscore.
-pub(crate) fn is_a_reasons_name(text: &str) -> bool {
-    text.split('_')
-        .all(|word| !word.is_empty() && word.bytes().all(|byte| byte.is_ascii_lowercase()))
 }
 
 /// What something in front of a server answers, with no problem, where the server cannot be reached for now (command line §5, `server_unreachable`).

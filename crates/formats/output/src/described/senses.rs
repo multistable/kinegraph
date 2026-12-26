@@ -8,8 +8,9 @@ use std::borrow::Cow;
 use graphs::{LOWER_WORDS_PATTERN, Rule};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
+use crate::open::add_later_member_case;
 use crate::problem::REASON_PATTERN;
 use crate::{Answers, Code, EventName, ProgramReason, ReasonItem};
 
@@ -32,21 +33,11 @@ pub enum Sense {
 
 /// Adds to the senses the case of one that a later build gives: an object of one member, named for none of this build's kinds.
 fn sense_later(schema: &mut Schema) {
-    let Some(Value::Array(cases)) = schema.get_mut("oneOf") else {
-        return;
-    };
-    let kinds: Map<String, Value> = (cases.iter())
-        .filter_map(|case| case.pointer("/required/0").and_then(Value::as_str))
-        .map(|kind| (kind.to_owned(), Value::Bool(false)))
-        .collect();
-    cases.push(json!({
-        "type": "object",
-        "title": "SenseLater",
-        "description": "Of a case that a later build adds: a sense of another kind, under the one member that names that kind (command line §7).",
-        "properties": kinds,
-        "minProperties": 1,
-        "maxProperties": 1,
-    }));
+    add_later_member_case(
+        schema,
+        "Sense",
+        "Of a case that a later build adds: a sense of another kind, under the one member that names that kind (command line §7).",
+    );
 }
 
 /// The sense of a reason: the API's, as `GET /v1/reasons/{reason}` answers it, or the program's own, which holds no `status`. `status` tells the two apart.

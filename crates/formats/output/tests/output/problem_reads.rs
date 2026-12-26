@@ -4,7 +4,7 @@
 use kinegraph_output::{Class, ProblemRead, Reason, ReplyRead};
 use serde_json::{Value, json};
 
-use crate::problems::{NOT_YET, SCHEMA, gone_since, written};
+use crate::problems::{NOT_YET, SCHEMA, gone_since, texts_of_at_most_four_characters, written};
 use crate::schemas::{complaints_at, validator_at};
 
 /// Returns `value` read as a problem, or none where it is refused.
@@ -137,17 +137,7 @@ fn a_status_at_either_end_of_its_range_is_read() {
 /// - each problem is read exactly where the schema has no complaint of it.
 #[test]
 fn a_reasons_name_is_read_exactly_where_the_schema_takes_it() {
-    let mut texts = vec![String::new()];
-    let mut longer = vec![String::new()];
-    for _ in 0..4 {
-        longer = longer
-            .iter()
-            .flat_map(|text| {
-                ['a', 'z', '_', 'A', '1', '-', 'é'].map(|next| format!("{text}{next}"))
-            })
-            .collect();
-        texts.extend(longer.iter().cloned());
-    }
+    let texts = texts_of_at_most_four_characters();
 
     let schema = validator_at(SCHEMA).unwrap();
     for text in texts {
