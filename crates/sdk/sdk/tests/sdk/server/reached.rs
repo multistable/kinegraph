@@ -4,9 +4,8 @@
 //! The certificate of a server over TLS is made for each test by `openssl`, as `desk.rs` says, and no system holds it.
 
 use std::ffi::OsString;
-use std::io::Read as _;
+use std::io::{ErrorKind, Read as _};
 use std::net::TcpListener;
-use std::sync::mpsc;
 use std::time::Duration;
 
 use kinegraph_sdk::{Class, Context, Server};
@@ -227,14 +226,15 @@ fn a_call_to_a_server_that_does_not_read_ends_within_its_bound() {
 
 /// A call that its caller gives up closes its connection, while the program goes on.
 ///
-/// Scenario: a server takes the connection of a settle of a text of 16 MB and reads nothing of it, so that the call is still writing its body; the test's own bound, of half a second, gives the call up; then, while the runtime still runs, the server reads the connection to its end, waiting ten seconds at most for each part.
+/// Scenario: a server takes the connection of a settle of a text of 16 MB and reads nothing of it, so that the call is still writing its body; once the server holds the connection, the test gives the call up, a fifth of a second later; then, while the runtime still runs, the server reads the connection to its end. Each wait is bounded, ten seconds at most, so that the test ends however the call goes.
 ///
 /// Expected behavior:
-/// - the call is given up;
-/// - the server reads part of the body and then the connection's end, within its bound, where a connection kept open after its call would write the whole body and wait for a reply.
+/// - the server takes the call's connection, and the call is still writing when it is given up;
+/// - the server then reads part of the body and the connection's end, within ten seconds, where a connection kept open after its call would write the whole body and wait for a reply.
 #[test]
 fn a_call_that_its_caller_gives_up_closes_its_connection() {
     let mute = TcpListener::bind("127.0.0.1:0").unwrap();
+    mute.set_nonblocking(true).unwrap();
     let server = Server::told(
         Some(&format!("http://{}", mute.local_addr().unwrap())),
         Some("shop"),
@@ -243,41 +243,54 @@ fn a_call_that_its_caller_gives_up_closes_its_connection() {
     .unwrap();
     let settle =
         json!({"protocol": 1, "key": "k1", "attempt": 1, "result": "x".repeat(16_000_000)});
-    let (given_up, read_on) = mpsc::channel::<()>();
-    let (ended, read) = mpsc::channel();
-    let reader = std::thread::spawn(move || {
-        let (mut stream, _) = mute.accept().unwrap();
-        let _ = read_on.recv();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
-            .unwrap();
-        let mut bytes = Vec::new();
-        let whole = stream.read_to_end(&mut bytes).is_ok();
-        let _ = ended.send(whole && bytes.len() < 16_000_000);
-    });
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap();
+    let step = Duration::from_millis(10);
 
-    let (gave_up, closed) = runtime.block_on(async {
-        let call = server.call::<BeatReplyRead>(Context::Runs, "settle", &settle, 0);
-        let gave_up = tokio::time::timeout(Duration::from_millis(500), call)
-            .await
-            .is_err();
-        let _ = given_up.send(());
-        let mut closed = None;
-        for _ in 0..2_000 {
-            if let Ok(seen) = read.try_recv() {
-                closed = Some(seen);
+    let (given_up, ended) = runtime.block_on(async {
+        let mut call = Box::pin(server.call::<BeatReplyRead>(Context::Runs, "settle", &settle, 0));
+        let mut taken = None;
+        for _ in 0..1_000 {
+            if tokio::time::timeout(step, &mut call).await.is_ok() {
                 break;
             }
-            tokio::time::sleep(Duration::from_millis(10)).await;
+            if let Ok((stream, _)) = mute.accept() {
+                taken = Some(stream);
+                break;
+            }
         }
-        (gave_up, closed)
+        let given_up = taken.is_some()
+            && tokio::time::timeout(Duration::from_millis(200), &mut call)
+                .await
+                .is_err();
+        drop(call);
+        let mut ended = false;
+        if let Some(mut stream) = taken {
+            stream.set_nonblocking(true).unwrap();
+            let mut bytes = vec![0; 64 * 1024];
+            let mut read = 0;
+            for _ in 0..1_000 {
+                match stream.read(&mut bytes) {
+                    Ok(0) => {
+                        ended = read < 16_000_000;
+                        break;
+                    }
+                    Ok(more) => read += more,
+                    Err(error) if error.kind() == ErrorKind::WouldBlock => {
+                        tokio::time::sleep(step).await;
+                    }
+                    Err(error) => {
+                        ended = error.kind() == ErrorKind::ConnectionReset;
+                        break;
+                    }
+                }
+            }
+        }
+        (given_up, ended)
     });
 
-    reader.join().unwrap();
-    assert!(gave_up);
-    assert_eq!(closed, Some(true));
+    assert!(given_up);
+    assert!(ended);
 }
