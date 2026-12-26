@@ -73,13 +73,24 @@ pub(crate) fn described() -> Fields {
     }
 }
 
-/// Returns the value of the leaf's argument of `member` that `value` gives, as the reader judges it: `--event` and `--labels` each an object's JSON text or an `@` form, and any other as it is written.
+/// What an option that names standard input is to be, where an option before it named it.
+const INPUT_ONCE: &str =
+    "a JSON object or the path of a file, since standard input, `@-`, is given to one option alone";
+
+/// Returns the value of the leaf's argument of `member` that `value` gives, as the reader judges it: `--event` and `--labels` each an object's JSON text or an `@` form, `@-` where no option before it named standard input, which `input` says and is set by; and any other as it is written.
 ///
 /// # Errors
 ///
-/// What an option that takes an object is to be, where `value` is neither.
-pub(crate) fn judged(member: &str, value: &str) -> Result<Value, String> {
+/// What an option that takes an object is to be, where `value` is neither, or names standard input a second time.
+pub(crate) fn judged(member: &str, value: &str, input: &mut bool) -> Result<Value, String> {
     match member {
+        "event" | "labels" if value == "@-" => {
+            if *input {
+                return Err(INPUT_ONCE.to_owned());
+            }
+            *input = true;
+            Ok(Value::String(value.to_owned()))
+        }
         "event" | "labels" => Object::form(value),
         _ => Ok(Value::String(value.to_owned())),
     }

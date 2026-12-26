@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The leaves of runs that ask a server, in the order of command line §8: `runs start <workflow>`, which makes the call `start`, and `runs read <run>`, which makes the call `read` (API §7.1). Each is one call, and takes the call's members by their own names (command line §8), with `--server` and `--space` (command line §6); `runs read` takes `--out` too.
 //!
-//! A leaf's words are judged in their order, each value by its form as the reader reads its word ([`Leaf::judged`]): `--server` is an address, an object an option's JSON text or a file, and a number a whole one within its call's bound, each as `invalid_argument`; then what it is told, `no_space` and `credential_unusable`; then, as it runs, within its time, the files that its options name, and its call. A member that the call judges, a workflow's name, a key, a trigger or a run's id, is passed on as it is written, and the server refuses it as its call does. The call's reply is the leaf's result, as the JSON object that came, member for member (command line §6), and a problem its refusal, carried whole (command line §5).
+//! A leaf's words are judged in their order, each value by its form as the reader reads its word ([`Forms`]): `--server` is an address, an object an option's JSON text or a file, standard input given to one option alone, and a number a whole one within its call's bound, each as `invalid_argument`; then what it is told, `no_space` and `credential_unusable`; then, as it runs, within its time, the files that its options name, and its call. A member that the call judges, a workflow's name, a key, a trigger or a run's id, is passed on as it is written, and the server refuses it as its call does. The call's reply is the leaf's result, as the JSON object that came, member for member (command line §6), and a problem its refusal, carried whole (command line §5).
 //!
 //! Each next action asks the server that the leaf asked, about its space (command line §6). After `runs start`, it reads the run that the reply names; after `runs read`, where the record's run has not ended, it reads the record's next change, held for 60 seconds at most, and then describes the leaf. A record whose line would be past its bound (command line §10) is cut to what fits a line: its number, the run's fields that hold no content, and a count of each list in place of the list, with `result_cut`; and `--out` writes it whole to a file.
 
@@ -56,21 +56,6 @@ impl Leaf {
         })
     }
 
-    /// Returns the value of the leaf's argument of `member` that `value`, as its word is written, gives, judged by its form as the reader reads the word, so that the leaf's words are judged in their order (command line §5): `--server` an address, an object an option's JSON text or an `@` form, and a number a whole one within its call's bound, which the arguments hold as the number; any other value as it is written.
-    ///
-    /// # Errors
-    ///
-    /// What the value is to be, where it is not of its form.
-    pub fn judged(self, member: &str, value: &str) -> Result<Value, String> {
-        if let Some(judged) = cli_client::form(member, value) {
-            return judged;
-        }
-        match self {
-            Self::Start => start::judged(member, value),
-            Self::Read => read::judged(member, value),
-        }
-    }
-
     /// Runs the leaf, described by `description`, with `args`, as `asking` gives it to ask, and returns its line: its result, or its refusal.
     ///
     /// # Errors
@@ -85,6 +70,30 @@ impl Leaf {
         match self {
             Self::Start => start::ran(description, args, asking),
             Self::Read => read::ran(description, args, asking),
+        }
+    }
+}
+
+/// What judges the values of a leaf of runs by their forms as the reader reads their words, over one invocation's words, so that the leaf's words are judged in their order (command line §5): `--server` an address, an object an option's JSON text or an `@` form, standard input given to one option alone, and a number a whole one within its call's bound, which the arguments hold as the number; any other value as it is written.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Forms {
+    /// Whether an option of the words read so far names standard input, `@-`.
+    input: bool,
+}
+
+impl Forms {
+    /// Returns the value of `leaf`'s argument of `member` that `value`, as its word is written, gives.
+    ///
+    /// # Errors
+    ///
+    /// What the value is to be, where it is not of its form.
+    pub fn judged(&mut self, leaf: Leaf, member: &str, value: &str) -> Result<Value, String> {
+        if let Some(judged) = cli_client::form(member, value) {
+            return judged;
+        }
+        match leaf {
+            Leaf::Start => start::judged(member, value, &mut self.input),
+            Leaf::Read => read::judged(member, value),
         }
     }
 }

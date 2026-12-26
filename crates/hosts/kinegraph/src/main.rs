@@ -57,7 +57,11 @@ fn main() -> std::io::Result<ExitCode> {
         Ok(tree) => tree,
         Err(fault) => return faulted(&mut stderr, fault),
     };
-    let invocation = match cli_runtime::read_judged(&tree, &words, &mut leaves::form) {
+    let mut runs = cli_runs::Forms::default();
+    let mut forms = |leaf: &LeafDescription, member: &str, value: &str| {
+        leaves::form(&mut runs, leaf, member, value)
+    };
+    let invocation = match cli_runtime::read_judged(&tree, &words, &mut forms) {
         Ok(invocation) => invocation,
         Err(misread) => return printed(misread.line(), &mut stdout, &mut stderr),
     };

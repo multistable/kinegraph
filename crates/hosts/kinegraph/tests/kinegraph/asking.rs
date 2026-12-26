@@ -319,7 +319,8 @@ fn what_a_leaf_is_told_is_judged_in_its_order() {
 /// Expected behavior:
 /// - `runs read r1 --after 0 --wait-seconds` is refused as `invalid_argument` of `--after`, and `runs read r1 --wait-seconds --after 0` of `--wait-seconds`;
 /// - `runs start wf --event [1] --key` of `--event`, and `runs start wf --key --event [1]` of `--key`;
-/// - `runs read --after x --space s` of `--after`, not of `run`; `runs read r1 --after x extra --space s` of `--after`, not of `extra`; and `runs start --server nope --space s` of `--server`, not of `workflow`.
+/// - `runs read --after x --space s` of `--after`, not of `run`; `runs read r1 --after x extra --space s` of `--after`, not of `extra`; and `runs start --server nope --space s` of `--server`, not of `workflow`;
+/// - `runs start wf --event @- --labels @- --key` of `--labels`, which names standard input a second time.
 #[test]
 fn a_leafs_words_are_judged_in_their_order() {
     let at = folder("asking-words");
@@ -331,6 +332,7 @@ fn a_leafs_words_are_judged_in_their_order() {
         "runs read --after x --space s",
         "runs read r1 --after x extra --space s",
         "runs start --server nope --space s",
+        "runs start wf --event @- --labels @- --key",
     ]
     .map(|words| {
         let words: Vec<&str> = words.split(' ').collect();
@@ -355,7 +357,8 @@ fn a_leafs_words_are_judged_in_their_order() {
             "--key",
             "--after",
             "--after",
-            "--server"
+            "--server",
+            "--labels"
         ]
     );
 }
