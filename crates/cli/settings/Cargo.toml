@@ -29,5 +29,8 @@ principals.workspace = true
 runs.workspace = true
 toml = { version = "1.2.2", default-features = false, features = ["parse", "preserve_order", "serde", "std"] }
 
+# The tests hash a listed credential with `sha2`, and hold where a server in development
+# listens to where `exchange` asks one that is told no server.
 [dev-dependencies]
+exchange.workspace = true
 sha2.workspace = true
