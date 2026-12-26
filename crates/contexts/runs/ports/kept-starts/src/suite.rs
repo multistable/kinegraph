@@ -35,17 +35,17 @@ pub enum Broken {
     Unavailable(Clause),
     /// It answered that what it keeps cannot be read, though the suite kept only what can be.
     Unreadable(Clause),
-    /// What it gave is not equal to what the clause says (foundations §3); or a text of the suite's own is not the name, the digest or the instant that it is to be, which the suite finds before it asks the adapter anything.
+    /// What it gave is not equal to what the clause says (foundations §3); or a text of the suite's own is not the name, the digest or the instant that it is to be, or the two spaces that it is handed are named otherwise than [`suite`] asks, which the suite finds before it asks the adapter anything.
     Unequal(Clause),
 }
 
 /// Holds an adapter of both ports to each clause, in order, and returns why it does not pass at the first clause where it does not.
 ///
-/// The adapter is handed empty, and `space` and `other` are two spaces of it, of which the suite takes as its first the one whose name comes first byte by byte, whichever order they are handed in. It keeps five starts in the first space and one in the other, of a run whose id the first keeps too, taken at noon, half a second after it, one o'clock and two o'clock of one day; and writes four records' writes in the first space, two of which end their runs.
+/// The adapter is handed empty, and `space` and `other` are two spaces of it, named so that their order byte by byte is not their order with each `-` left out, such as `team-b` and `teama`, so that an adapter that orders spaces otherwise than byte by byte is told apart: the suite refuses two others before it asks the adapter anything. Of the two, it takes as its first the one whose name comes first byte by byte, whichever order they are handed in. It keeps five starts in the first space and one in the other, of a run whose id the first keeps too, taken at noon, half a second after it, one o'clock and two o'clock of one day; and writes four records' writes in the first space, two of which end their runs.
 ///
 /// # Errors
 ///
-/// Returns [`Broken`] at the first clause that the adapter breaks, or [`Broken::Unequal`] at [`Clause::Written`] where the suite cannot make its own names, digests or instants from its texts.
+/// Returns [`Broken`] at the first clause that the adapter breaks, or [`Broken::Unequal`] at [`Clause::Written`] where `space` and `other` are named otherwise, or where the suite cannot make its own names, digests or instants from its texts.
 pub async fn suite<A: KeptRuns + KeptStarts>(
     adapter: &A,
     space: &Space,
@@ -56,6 +56,10 @@ pub async fn suite<A: KeptRuns + KeptStarts>(
     } else {
         (other, space)
     };
+    let hyphenless = |space: &Space| space.as_str().replace('-', "");
+    if hyphenless(space) <= hyphenless(other) {
+        return Err(Broken::Unequal(Clause::Written));
+    }
     let Some(starts) = Starts::new(space, other) else {
         return Err(Broken::Unequal(Clause::Written));
     };
