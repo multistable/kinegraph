@@ -219,8 +219,23 @@ fn deep_object() -> Encoded {
     plain(&format!(" {}1{}", r#"{"a":"#.repeat(300), "}".repeat(300)))
 }
 
+/// A row of [`unreadable`]: an outcome, the engine's error type of its attempt, and its violation's place, what it expected there and the kind of value found there.
+type Row = (
+    Outcome,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+/// What a violation expects of a value that nests too deep.
+const NOT_TOO_DEEP: &str = "a value that nests no deeper than a value read may";
+
+/// What a violation expects of a key that an object names twice.
+const NAMED_ONCE: &str = "a key that its object names once";
+
 /// Returns a result and a failure's one detail that nest too deep, as rows of [`unreadable`]: the result found as an array, the detail as an object.
-fn too_deep() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
+fn too_deep() -> Vec<Row> {
     let failed = ApplicationFailure {
         details: vec![deep_object()],
         non_retryable: true,
@@ -231,19 +246,21 @@ fn too_deep() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
             Outcome::Completed(vec![deep_array()]),
             "result.violated",
             "",
+            NOT_TOO_DEEP,
             "array",
         ),
         (
             Outcome::Failed(failed),
             "failure.violated",
             "/details",
+            NOT_TOO_DEEP,
             "object",
         ),
     ]
 }
 
 /// Returns a result and a failure's one detail that name a key twice, as rows of [`unreadable`]: each at the key, found as the value at its second naming.
-fn named_twice() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
+fn named_twice() -> Vec<Row> {
     let failed = ApplicationFailure {
         details: vec![twice_object()],
         non_retryable: true,
@@ -254,22 +271,44 @@ fn named_twice() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
             Outcome::Completed(vec![twice_list()]),
             "result.violated",
             "/a/0/k",
+            NAMED_ONCE,
             "string",
         ),
         (
             Outcome::Failed(failed),
             "failure.violated",
             "/details/o/k",
+            NAMED_ONCE,
             "null",
         ),
     ]
 }
 
-/// Returns each outcome that cannot be read, with the engine's error type of its attempt, the place of its violation and the kind of value found there, the failures among them marked as not to be tried again.
-fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
+/// Returns the results that cannot be read but for their depth and their keys, as rows of [`unreadable`]: one that is not plain JSON, one that is not JSON, and none or two values, each of the whole result and found as missing.
+fn unread_results() -> Vec<Row> {
+    let whole = |values: Vec<Encoded>, expected| {
+        (
+            Outcome::Completed(values),
+            "result.violated",
+            "",
+            expected,
+            "missing",
+        )
+    };
+    vec![
+        whole(
+            vec![encoded_as(BINARY, "1")],
+            "a value encoded as json/plain",
+        ),
+        whole(vec![plain("{")], "one JSON text"),
+        whole(Vec::new(), "one value"),
+        whole(vec![plain("{}"), plain("{}")], "one value"),
+    ]
+}
+
+/// Returns each outcome that cannot be read, with the engine's error type of its attempt, the place of its violation, what it expected there and the kind of value found there, the failures among them marked as not to be tried again.
+fn unreadable() -> Vec<Row> {
     let past = Duration::from_secs(MOST_AGREED) + Duration::from_nanos(1);
-    let binary = encoded_as(BINARY, "1");
-    let two = vec![plain("{}"), plain("{}")];
     let failed = |failure: ApplicationFailure| {
         Outcome::Failed(ApplicationFailure {
             non_retryable: true,
@@ -278,56 +317,43 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
     };
     let detailed = |details: Vec<Encoded>| ApplicationFailure { details, ..busy() };
     let mut rows = too_deep();
+    rows.extend(unread_results());
     rows.extend([
         (
-            Outcome::Completed(vec![binary.clone()]),
-            "result.violated",
-            "",
-            "missing",
-        ),
-        (
-            Outcome::Completed(vec![plain("{")]),
-            "result.violated",
-            "",
-            "missing",
-        ),
-        (
-            Outcome::Completed(Vec::new()),
-            "result.violated",
-            "",
-            "missing",
-        ),
-        (
-            Outcome::Completed(two.clone()),
-            "result.violated",
-            "",
-            "missing",
-        ),
-        (
-            failed(detailed(vec![binary])),
+            failed(detailed(vec![encoded_as(BINARY, "1")])),
             "failure.violated",
             "/details",
+            "a value encoded as json/plain",
             "missing",
         ),
         (
             failed(detailed(vec![plain("{")])),
             "failure.violated",
             "/details",
+            "one JSON text",
             "missing",
         ),
         (
             failed(detailed(vec![plain("[1]")])),
             "failure.violated",
             "/details",
+            "an object",
             "array",
         ),
         (
-            failed(detailed(two)),
+            failed(detailed(vec![plain("{}"), plain("{}")])),
             "failure.violated",
             "/details",
+            "one detail, or none",
             "array",
         ),
-        (not_a_type(), "failure.violated", "/type", "string"),
+        (
+            not_a_type(),
+            "failure.violated",
+            "/type",
+            "an error type",
+            "string",
+        ),
         (
             failed(ApplicationFailure {
                 next_retry_delay: Some(past),
@@ -335,6 +361,7 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
             }),
             "failure.violated",
             "/retry_after_seconds",
+            "a wait of at most 9007199254740991 seconds",
             "number",
         ),
     ]);
@@ -347,11 +374,11 @@ fn unreadable() -> Vec<(Outcome, &'static str, &'static str, &'static str)> {
 /// Scenario: how an attempt settled is taken, through `taken`, of each outcome of `an_outcome_that_cannot_be_read_is_unread_with_its_case`, the failures among them marked as not to be tried again.
 ///
 /// Expected behavior:
-/// - each is a failure that the engine made, of its row's type, with a violation at its row's place and of its row's kind of value found, saying that it cannot be read;
+/// - each is a failure that the engine made, of its row's type, with a violation at its row's place, expecting what its row says and of its row's kind of value found, saying that it cannot be read;
 /// - a `result.violated` allows another attempt, and a `failure.violated` does not, as the failure said.
 #[test]
 fn an_outcome_that_cannot_be_read_fails_its_attempt_as_violated() {
-    for (outcome, error_type, at, found) in unreadable() {
+    for (outcome, error_type, at, expected, found) in unreadable() {
         let Settled::Made(made) = taken(&outcome) else {
             panic!("not made: {outcome:?}");
         };
@@ -359,8 +386,12 @@ fn an_outcome_that_cannot_be_read_fails_its_attempt_as_violated() {
         assert_eq!(failure.error.error_type.0, error_type, "{outcome:?}");
         let details = failure.error.details.clone().unwrap();
         assert_eq!(
-            (details["at"].as_str(), details["found"].as_str()),
-            (Some(at), Some(found)),
+            (
+                details["at"].as_str(),
+                details["expected"].as_str(),
+                details["found"].as_str()
+            ),
+            (Some(at), Some(expected), Some(found)),
             "{outcome:?}"
         );
         assert!(
