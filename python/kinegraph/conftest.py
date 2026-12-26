@@ -10,8 +10,7 @@ from collections.abc import Iterator
 import pytest
 from desk import FIRST_WAIT, Desk, serving
 
-from kinegraph import server
-from kinegraph import serving as loop
+from kinegraph import carried, server
 
 
 @pytest.fixture
@@ -28,7 +27,7 @@ def quick(monkeypatch: pytest.MonkeyPatch) -> None:
     fiftieth of a second before they ask a refused call again, and a worker starts with no
     argument.
     """
-    monkeypatch.setattr(loop, "_BEAT_SECONDS", 0.05)
+    monkeypatch.setattr(carried, "BEAT_SECONDS", 0.05)
     monkeypatch.setattr(server, "_FIRST_WAIT", FIRST_WAIT)
     monkeypatch.setattr(server, "_LAST_WAIT", 0.02)
     monkeypatch.setattr("sys.argv", ["worker"])

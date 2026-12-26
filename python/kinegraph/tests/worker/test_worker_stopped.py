@@ -34,11 +34,11 @@ PROGRAM = '''
 import asyncio
 import sys
 
-from kinegraph import Job, Worker, effect, serving
+from kinegraph import Job, Worker, carried, effect
 from kinegraph import server
 from shop import EXAMPLES, Order, Slip
 
-serving._BEAT_SECONDS = 0.05
+carried.BEAT_SECONDS = 0.05
 server._FIRST_WAIT = 1.0
 
 

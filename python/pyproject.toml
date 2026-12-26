@@ -318,6 +318,7 @@ exhaustive = true
 layers = [
     "worker",
     "serving",
+    "carried",
     "handlers",
     "manifested",
     "placed",

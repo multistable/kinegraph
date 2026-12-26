@@ -56,14 +56,13 @@ it for 90 seconds loses them all (worker §4).
 """
 
 import asyncio
-import itertools
 import os
 import sys
 from collections.abc import Sequence
 
-from kinegraph.graphs import manifest
-from kinegraph.server import NotStarted, Server
-from kinegraph.serving import FEWEST_JOBS, MOST_JOBS, Carried, NotServed, Serving
+from kinegraph.carried import Carried, kinds, manifests, unstarted
+from kinegraph.server import Server
+from kinegraph.serving import NotServed, Serving
 
 __all__ = ["NotServed", "Worker"]
 
@@ -125,40 +124,9 @@ class Worker:
                 attempt alone.
 
         """
-        carried = _carried(self._handlers)
+        carried = kinds(self._handlers)
         if sys.argv[1:][-1:] == ["--manifests"]:
-            kinds: list[manifest.Effect | manifest.Process | manifest.Trigger] = [
-                manifest.Effect.model_validate_json(handler.manifest()) for handler in carried
-            ]
-            line = manifest.LockFile(lock=1, kinds=kinds).written()
-            sys.stdout.flush()
-            sys.stdout.buffer.write(line.encode() + b"\n")
-            sys.stdout.buffer.flush()
-            raise SystemExit(0)
-        if not carried:
-            why = "the worker carries no kind: give it one kind at least"
-            details = {"argument": "handlers", "expected": "one kind at least"}
-            raise NotStarted(why, reason="invalid_argument", details=details)
-        if not FEWEST_JOBS <= self._max_jobs <= MOST_JOBS:
-            expected = f"a whole number from {FEWEST_JOBS} to {MOST_JOBS}"
-            why = f"`max_jobs` is {self._max_jobs}: name {expected}"
-            details = {"argument": "max_jobs", "expected": expected}
-            raise NotStarted(why, reason="invalid_argument", details=details)
+            manifests(carried)
+        unstarted(carried, self._max_jobs)
         told = Server.told(self._server, self._space, os.environ)
         asyncio.run(Serving(told, carried, self._max_jobs).served())
-
-
-def _carried(handlers: Sequence[Carried]) -> list[Carried]:
-    """Returns the kinds sorted by kind and then by version, or ends the program where two are one.
-
-    The program ends with the reason, which Python says on standard error.
-    """
-    carried = sorted(handlers, key=lambda handler: (handler.kind, handler.version))
-    for first, second in itertools.pairwise(carried):
-        if (first.kind, first.version) == (second.kind, second.version):
-            why = (
-                f"`{first.kind}@{first.version}` is carried by two handlers: a worker carries one "
-                "handler for each kind and version, and its lock file one manifest for each"
-            )
-            raise SystemExit(why)
-    return carried

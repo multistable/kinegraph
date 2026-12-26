@@ -6,22 +6,20 @@ package's own but `NotServed`, which `kinegraph.worker` gives.
 """
 
 import asyncio
-import hashlib
 import logging
-import os
 import signal
 import socket
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
 from http import HTTPStatus
-from pathlib import Path
-from typing import Annotated, Protocol, TypeAlias, assert_never, get_args
+from typing import Annotated, TypeAlias, assert_never, get_args
 
 from pydantic import Discriminator, JsonValue, Tag, TypeAdapter, ValidationError
 
+from kinegraph import carried as kinds
+from kinegraph.carried import Carried, named, not_carried
 from kinegraph.describe import Context
-from kinegraph.handlers import crashed
 from kinegraph.model import Model, bounds
 from kinegraph.problem import Class
 from kinegraph.runs.calls import (
@@ -43,9 +41,6 @@ from kinegraph.server import Answered, Met, ReplyT, Server, unread, waited, writ
 # What the worker says of a wait and of an attempt that it ends.
 _LOG = logging.getLogger(__name__)
 
-
-# How often a worker beats for an attempt, in seconds; worker §4 asks for every 30 at least.
-_BEAT_SECONDS = 10.0
 
 # How long a `take` asks the server to hold it, in seconds: the most that its model takes
 # (worker §5).
@@ -104,36 +99,6 @@ _SETTLED: TypeAdapter[_SettleReply] = TypeAdapter(
 # Why the work of an attempt is cancelled where the worker stops.
 _STOPPED = "the worker stopped"
 
-# The message of an attempt whose work ended cancelled where the worker did not cancel it.
-_UNASKED = "The kind's code ended cancelled, which the worker did not ask for."
-
-# The fewest and the most attempts that a worker holds at once: what `take` may ask for.
-FEWEST_JOBS, MOST_JOBS = bounds(Take, "max_jobs")
-
-
-class Carried(Protocol):
-    """A kind that a worker carries, as `effect` makes one: its name, version, manifest and work."""
-
-    @property
-    def kind(self) -> str:
-        """The kind's name, as a document writes it before the `@`."""
-        ...
-
-    @property
-    def version(self) -> str:
-        """The kind's version, as a document writes it after the `@`."""
-        ...
-
-    def manifest(self) -> str:
-        """Returns the kind's manifest, as JSON text."""
-        ...
-
-    async def attempt(
-        self, handed: EffectJob, *, secrets: Path | None = None
-    ) -> dict[str, JsonValue]:
-        """Does one attempt with the folder of secrets, and gives its body or raises `NotInForm`."""
-        ...
-
 
 class NotServed(Exception):  # noqa: N818 -- named as the package names a refusal, `NotStarted`
     """The refusal of a `take` that asking again does not mend, which a worker's `run()` ends with.
@@ -171,10 +136,7 @@ class Serving:
     def __init__(self, told: Server, carried: Sequence[Carried], max_jobs: int) -> None:
         """Holds what the worker was told, the kinds that it carries, its slots and its secrets."""
         self._told = told
-        named = os.environ.get("KINEGRAPH_SECRETS")
-        folder = Path(named) if named else None
-        # The folder that the program runs in is read for a relative path alone, as in Rust's twin.
-        self._secrets = folder if folder is None or folder.is_absolute() else Path.cwd() / folder
+        self._secrets = kinds.secrets()
         self._carried = {(handler.kind, handler.version): handler for handler in carried}
         self._take = Take(
             protocol=1,
@@ -248,11 +210,7 @@ class Serving:
         """
         handler = self._carried.get((job.kind, job.version))
         if handler is None:
-            _LOG.warning(
-                "the job of the attempt at %s is of a kind that the worker does not carry: it "
-                "settles nothing, and its attempt ends as lost",
-                _named(job),
-            )
+            not_carried(named(job))
             return
         # Set by the attempt's own `finally`, which says why its work is cancelled where it is.
         ended_itself = asyncio.Event()
@@ -273,7 +231,7 @@ class Serving:
         """
         self._held.discard(task)
         if task.cancelled() and not ended_itself.is_set():
-            _LOG.warning("the work of the attempt at %s is cancelled: %s", _named(job), _STOPPED)
+            _LOG.warning("the work of the attempt at %s is cancelled: %s", named(job), _STOPPED)
         if not task.cancelled() and (error := task.exception()) is not None:
             self._failure = self._failure or error
             self._ended.set()
@@ -291,17 +249,9 @@ class Serving:
         try:
             async with asyncio.timeout(left):
                 ended = await self._beaten(job, work)
-                if ended is None and work.cancelled():
-                    _LOG.warning(
-                        "the work of the attempt at %s ended cancelled, which the worker did not "
-                        "ask for: the attempt fails as `attempt.crashed`",
-                        _named(job),
-                    )
-                    await self._settled(job, crashed(job, _UNASKED))
-                    return
                 if ended is None:
                     try:
-                        body = work.result()
+                        body = kinds.ended(job, work)
                     except NotInForm as unformed:
                         raise NotServed(unread(HTTPStatus.OK.value)) from unformed
                     await self._settled(job, body)
@@ -313,7 +263,7 @@ class Serving:
             ended_itself.set()
             if not work.done():
                 work.cancel()
-                _LOG.warning("the work of the attempt at %s is cancelled: %s", _named(job), why)
+                _LOG.warning("the work of the attempt at %s is cancelled: %s", named(job), why)
                 await asyncio.wait({work})
 
     async def _beaten(self, job: EffectJob, work: asyncio.Task[dict[str, JsonValue]]) -> str | None:
@@ -324,7 +274,7 @@ class Serving:
         """
         beat = Beat(protocol=1, key=job.key, attempt=job.attempt)
         while True:
-            done, _ = await asyncio.wait({work}, timeout=_BEAT_SECONDS)
+            done, _ = await asyncio.wait({work}, timeout=kinds.BEAT_SECONDS)
             if done:
                 return None
             try:
@@ -332,7 +282,7 @@ class Serving:
             except NotServed as refused:
                 why = f"its beat was {_refused_as(refused)}"
                 if work.done():
-                    _LOG.warning("the attempt at %s settles nothing: %s", _named(job), why)
+                    _LOG.warning("the attempt at %s settles nothing: %s", named(job), why)
                 return why
             # A verdict is this build's or a later one's text, so no closed set is matched here.
             verdict = answered.verdict
@@ -354,7 +304,7 @@ class Serving:
         except NotServed as refused:
             _LOG.warning(
                 "the settlement of the attempt at %s was %s: nothing more is done for the attempt",
-                _named(job),
+                named(job),
                 _refused_as(refused),
             )
             return
@@ -365,7 +315,7 @@ class Serving:
             _LOG.warning(
                 "the settlement of the attempt at %s did not pass, and the attempt failed: %s "
                 "expected, and %s found",
-                _named(job),
+                named(job),
                 violation.expected,
                 violation.found,
             )
@@ -451,13 +401,3 @@ def _deadline(job: EffectJob) -> datetime:
         return datetime.fromisoformat(job.deadline).astimezone(UTC)
     except ValueError as unread_instant:
         raise NotServed(unread(HTTPStatus.OK.value)) from unread_instant
-
-
-def _named(job: EffectJob) -> str:
-    """Returns how a line names an attempt: its run, its node and its tag's SHA-256 (security §4).
-
-    A job's key holds its tag, and a tag may hold an id from outside the run, so no line writes
-    either as it is, nor anything else of the job.
-    """
-    tag = hashlib.sha256(job.tag.encode()).hexdigest()
-    return f"run `{job.run}`, node `{job.node}`, tag {tag}"

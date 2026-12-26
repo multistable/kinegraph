@@ -227,7 +227,7 @@ def test_a_worker_of_two_slots_takes_two_jobs_and_does_them_at_once(desk: Desk) 
 def test_a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled(
     desk: Desk, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A job of a kind that the worker does not carry is left to end as lost, and said.
+    """A job of a kind that the worker does not carry is given nothing back for, and said.
 
     Scenario: a worker that carries `shop.order@1` is handed a job of `shop.other@1`, of
     another kind, and one of `shop.order@2`, of another version.
@@ -245,7 +245,7 @@ def test_a_job_of_a_kind_that_the_worker_does_not_carry_is_said_and_not_settled(
     assert [record.getMessage() for record in caplog.records] == [
         (
             f"the job of the attempt at {NAMED} is of a kind that the worker does not carry: it "
-            "settles nothing, and its attempt ends as lost"
+            "gives nothing back for the attempt"
         )
     ] * 2
 
