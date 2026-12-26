@@ -125,23 +125,26 @@ pub(crate) fn start_written(
 
 /// Returns each start, of every space, whose run's record is numbered 1, in the order of the instants at which they were taken, compared as instants, then of their spaces, then of their runs' ids, the two compared byte by byte: one statement.
 ///
-/// The statement reads `runs_started`, which holds a row for each run that has not ended and no other, as its outer loop, and each row's record by its key: `CROSS JOIN` keeps the left table outer in SQLite, so no record of a run that ended is read. An instant is kept as the format writes it, which is not of one width, so its text does not compare as the instant does: the rows are read whole and sorted by their instants here.
+/// The statement reads `runs_started`, which holds a row for each run that has not ended and no other, as its outer loop, and each row's record by its key: SQLite never reorders the tables of a `LEFT JOIN`, so its left table stays outer and no record of a run that ended is read. It reads each start whose record is not there or is numbered 1 or below, so that a start with no record, or with a number that no write makes, is answered as [`NotRead::Unreadable`] and not left out; the one number it reads that counts is 1. An instant is kept as the format writes it, which is not of one width, so its text does not compare as the instant does: the rows are read whole and sorted by their instants here.
 pub(crate) fn starts_waiting(connection: &Connection) -> Result<Vec<Waiting>, NotRead> {
     let mut statement = connection
         .prepare(
-            "SELECT runs_started.space, runs_started.run, runs_started.at \
-             FROM runs_started CROSS JOIN runs_records \
+            "SELECT runs_started.space, runs_started.run, runs_started.at, runs_records.number \
+             FROM runs_started LEFT JOIN runs_records \
              ON runs_records.space = runs_started.space AND runs_records.run = runs_started.run \
-             WHERE runs_records.number = 1",
+             WHERE runs_records.number IS NULL OR runs_records.number <= 1",
         )
         .map_err(|error| failed(&error))?;
     let rows = statement
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
         .map_err(|error| failed(&error))?
-        .collect::<Result<Vec<(String, String, String)>, Error>>()
+        .collect::<Result<Vec<(String, String, String, Option<i64>)>, Error>>()
         .map_err(|error| failed(&error))?;
     let mut waiting = (rows.into_iter())
-        .map(|(space, run, at)| {
+        .map(|(space, run, at, number)| {
+            counted(number.ok_or(NotRead::Unreadable)?)?;
             Ok(Waiting {
                 space: space.parse().map_err(|_| NotRead::Unreadable)?,
                 run: RunId(run),
