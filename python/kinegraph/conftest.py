@@ -8,8 +8,7 @@ may.
 from collections.abc import Iterator
 
 import pytest
-from desk import Desk, serving
-from jobs import FIRST_WAIT
+from desk import FIRST_WAIT, Desk, serving
 
 from kinegraph import server
 from kinegraph import serving as loop

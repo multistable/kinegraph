@@ -3,9 +3,9 @@
 
 The calls are made to the test server of `desk.py`. How a server is reached, its port, the
 certificate and the name that verify it, and its reading, is in `test_server_reached.py`, what
-a worker is told in `test_server_told.py`, how a reply is read past what it does not know in
-`test_server_read.py`, and how the test server judges what it is asked and what it answers in
-`test_server_desk.py`.
+a worker or a client is told in `test_server_told.py`, how a reply is read past what it does not
+know in `test_server_read.py`, and how the test server judges what it is asked and what it answers
+in `test_server_desk.py`.
 """
 
 import dataclasses
