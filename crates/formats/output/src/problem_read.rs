@@ -5,7 +5,7 @@
 //!
 //! Each member is held as the schema states it: `type` the address of a reason's name, `status` from [`Reason::LEAST_STATUS`] to [`Reason::MOST_STATUS`], `code` one of the six classes, `reason` a reason's name, and `details` an object. A member that it does not know is read past. A `status` written with a zero fraction, such as `410.0`, is read as the whole number, as the schema takes it (types §2.6). The reader differs from the schema in one way: it takes a form that the schema refuses: a reader that serde derives takes an object written as the list of its members in their order too, so a problem written as the list of its seven members is read; no server writes one. A problem of a reason that this build knows is refused where its class is not that reason's, and one that names a reason of the program's own is refused, since the line that carries a problem holds its reason's code and `answers` (command line §5), and no line could carry either: such a reply is no problem, and is read as a reply with no problem is, by its status, as the paragraph below says. That a reason of this build has its own status, address and details is not held.
 //!
-//! A [`ReplyRead`] is what a client reads a reply to a call as (command line §5). A reply of status 200 is the call's reply, read by its type. Any other is the server's problem where its body is one, carried whole; where it is not, a status of 429, 502, 503 or 504 is what something in front of the server answers where the server cannot be reached for now, `server_unreachable`, and any other is `reply_unread`, as is a reply of status 200 that its type does not read. Each is read as deep as anything that is read may nest (bounds §1), by `nesting::read_json`. A client waits for a reply [`REPLY_SECONDS`] beyond the time for which its call asks the server to hold it (command line §6).
+//! A [`ReplyRead`] is what a client reads a reply to a call as (command line §5). A reply of status 200 is the call's reply, read by its type. Any other is the server's problem where its body is one, carried whole; where it is not, a status of 429, 502, 503 or 504 is what something in front of the server answers where the server cannot be reached for now, `server_unreachable`, and any other is `reply_unread`, as is a reply of status 200 that its type does not read. Each is read as deep as anything that is read may nest (bounds §1), by `nesting::read_json`. A client waits for a reply [`REPLY_SECONDS`] beyond the time for which its call asks the server to hold it (command line §6), [`seconds_waited`] in all.
 
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
@@ -177,6 +177,21 @@ const IN_FRONT: [u16; 4] = [429, 502, 503, 504];
 
 /// How long a reply to a call is waited for, in whole seconds, beyond the time for which the call asks the server to hold it (command line §6): a client that has no reply by then is given none, as `server_unreachable`.
 pub const REPLY_SECONDS: u64 = 60;
+
+/// Returns how long, in whole seconds, a client waits for the reply to a call that asks the server to hold it for `wait_seconds`: the hold, and [`REPLY_SECONDS`] beyond it (command line §6).
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_output::seconds_waited;
+///
+/// assert_eq!(seconds_waited(0), 60);
+/// assert_eq!(seconds_waited(60), 120);
+/// ```
+#[must_use]
+pub const fn seconds_waited(wait_seconds: u32) -> u64 {
+    wait_seconds as u64 + REPLY_SECONDS
+}
 
 /// A server's reply to a call, as a client reads it.
 ///

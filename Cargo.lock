@@ -1324,6 +1324,7 @@ dependencies = [
  "kinegraph-access",
  "kinegraph-cli-client",
  "kinegraph-cli-runtime",
+ "kinegraph-exchange",
  "kinegraph-output",
  "kinegraph-runs",
  "schemars",
@@ -1882,6 +1883,7 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "kinegraph-access",
  "kinegraph-cli-runtime",
+ "kinegraph-exchange",
  "kinegraph-graphs",
  "kinegraph-number",
  "kinegraph-output",
