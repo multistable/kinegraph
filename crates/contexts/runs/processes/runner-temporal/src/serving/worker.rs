@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The server's own worker of Temporal's (Temporal runner §2, §8): on the server's queue, it carries each run's program and the server's two activities, and puts in the map of checked graphs each graph that a program asks for; a watched worker's programs each tell its watcher each step that they make, the commands that they issued for it in the order issued, which the runners' suite holds a runner to (foundations §3, L13).
 
+use std::fmt;
 use std::num::NonZeroU64;
 use std::pin::pin;
 use std::sync::Arc;
@@ -13,7 +14,7 @@ use kept_starts::KeptStarts;
 use runs::{Command, RunId};
 use starting::{CheckedGraphs, Waiters};
 use temporalio_client::Client;
-use temporalio_sdk::{Runtime, Worker, WorkerOptions};
+use temporalio_sdk::{Runtime, Worker, WorkerOptions, WorkerRunError};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::Queues;
@@ -52,9 +53,37 @@ type Over<S, D> = (Arc<S>, Arc<D>, Arc<CheckedGraphs>, Arc<Waiters>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorkerRefused;
 
-/// The worker stopped otherwise than by its stop: Temporal's library ended it with an error.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Stopped;
+/// The serving, or the server's worker, ended otherwise than by its stop: the worker was never made, or Temporal's library ended it with an error, which it holds and says.
+#[derive(Debug)]
+pub struct Stopped(Why);
+
+/// Why the serving or the worker ended otherwise than by its stop.
+#[derive(Debug)]
+enum Why {
+    /// The server's worker was never made.
+    NotMade,
+    /// Temporal's library ended the server's worker with the error that it gave.
+    Ended(WorkerRunError),
+}
+
+impl Stopped {
+    /// The serving ended before the server's worker was made.
+    pub(crate) const NOT_MADE: Self = Self(Why::NotMade);
+}
+
+impl fmt::Display for Stopped {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.0 {
+            Why::NotMade => formatter.write_str("the server's worker of Temporal's was not made"),
+            Why::Ended(error) => {
+                write!(
+                    formatter,
+                    "Temporal's library ended the server's worker: {error}"
+                )
+            }
+        }
+    }
+}
 
 impl<D> ServerWorker<D>
 where
@@ -159,7 +188,7 @@ where
     ///
     /// # Errors
     ///
-    /// [`Stopped`] where Temporal's library ended the worker with an error.
+    /// [`Stopped`] where Temporal's library ended the worker with an error, which it holds.
     pub async fn serve(self) -> Result<(), Stopped> {
         let Self {
             mut worker,
@@ -170,8 +199,10 @@ where
         let serving = pin!(worker.run());
         let loading = pin!(load(loads, deployments, graphs));
         match select(serving, loading).await {
-            Either::Left((ran, _)) => ran.map_err(|_| Stopped),
-            Either::Right(((), serving)) => serving.await.map_err(|_| Stopped),
+            Either::Left((ran, _)) => ran.map_err(|error| Stopped(Why::Ended(error))),
+            Either::Right(((), serving)) => {
+                serving.await.map_err(|error| Stopped(Why::Ended(error)))
+            }
         }
     }
 }

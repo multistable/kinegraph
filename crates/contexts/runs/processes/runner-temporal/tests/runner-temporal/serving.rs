@@ -5,18 +5,19 @@ use std::collections::BTreeMap;
 use std::future::{Future, ready};
 use std::pin::pin;
 use std::sync::Arc;
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use access::Space;
 use futures_util::future::{join, select};
 use kinegraph_kept_runs::NotRead;
 use kinegraph_runner::{Clock, Runner, Unavailable, case};
-use kinegraph_runner_temporal::{ProgramId, Reached, Serving, TemporalRunner};
-use kinegraph_runs::{Read, RunId};
-use kinegraph_starting::{CheckedGraphs, read};
+use kinegraph_runner_temporal::{NotAnAddress, Serving, TemporalRunner};
+use kinegraph_runs::{Read, RunId, ServerTemporal};
+use kinegraph_starting::{CheckedGraphs, Waiters, read};
 use log::Level;
 use serde_json::{Value, json};
-use temporalio_client::{Client, WorkflowCountOptions};
+use temporalio_client::Client;
 
 use crate::deployed::Deployed;
 use crate::moved::MovedClock;
@@ -50,16 +51,17 @@ impl Runner for Unstarted {
     }
 }
 
-/// The look starts the program of a start that no server carried out, once, and a look whose list the store did not serve says so, and the next look lists again.
+/// The look starts the program of a start that no server carried out, once; a look whose list the store did not serve says so at each look, one that the store cannot read back says so once, and the next look lists again, `LOOKED_AGAIN` after a look ends.
 ///
-/// Scenario: on one thread, the case `thin_small` is started in `shop` through runs' start with a runner that carries out no run, and each reading of its start is held unserved; the serving is made over the development server, and the first list of the starts of pending runs is not served. The serving looks at once, and then at each move of the clock 5 minutes on, until the store has been asked for the list four times; the readings are then let go, the server skips time for the program, and the program ends.
+/// Scenario: on one thread, the case `thin_small` is started in `shop` through runs' start with a runner that carries out no run, and each reading of its start is held unserved, so that its program, once started, stays live; the serving is made over the development server. The first list of the starts of pending runs is not served, and the next two cannot be read back. The serving looks at once, and then at each move of the clock 5 minutes on, until the store has been asked for the list six times; the readings are then let go, the server skips time for the program, and the program ends.
 ///
 /// Expected behavior:
-/// - the first look says at `warn` that the list is not served, and that the next look lists again;
-/// - the second look starts the run's program, and the third, while its run is still pending, starts none: Temporal holds one program of the run's id, which ended by its end;
+/// - the first look says at `warn` that the list is not served, and that the next look lists again; the second and the third say once, at `error`, that the list cannot be read back;
+/// - the second list is asked for 5 minutes after the first, on the server's clock;
+/// - the fourth look starts the run's program, and the fifth, which meets that program live, starts none: the execution that the run's id names after the fifth look is the one that ends by the program's end. The case of a program that has ended is `a_start_carried_out_twice_counts_once`'s;
 /// - the serving ends at its stop, with no error.
 ///
-/// It breaks where a look carries out none of the starts that it lists, where a look whose list was not served says nothing, and where Temporal is asked to end a live program of the run's id as another is asked for, or that and to start a second after it: the program that the test skips time for is then no longer found, or does not end. Since it serves on one thread, it breaks too where the look holds its thread while it waits, in place of waiting on the clock: the test then does not end within its limit.
+/// It breaks where a look carries out none of the starts that it lists; where a look whose list was not served says nothing; where a list that cannot be read back is said at each look, or at `warn`; where the next look comes an hour after a look; and where Temporal is asked to end a live program of the run's id as another is asked for. Since it serves on one thread, it breaks too where the look holds its thread while it waits, in place of waiting on the clock: the test then does not end within its limit.
 #[test]
 fn a_start_that_no_server_carried_out_is_started_by_the_look_once() {
     listen();
@@ -73,23 +75,46 @@ fn a_start_that_no_server_carried_out_is_started_by_the_look_once() {
         let (document, event) = (case.document, &case.event);
         let run = (rig.start_with(document, event, &graphs, &*clock, &Unstarted)).await;
         rig.store.hold_starts();
-        rig.store.fail_lists(&[NotRead::Unavailable]);
-        let (_, serving) = made(&rig, server.address(), &graphs, &clock);
+        rig.store.time_lists_by(&clock);
+        let lists = [
+            NotRead::Unavailable,
+            NotRead::Unreadable,
+            NotRead::Unreadable,
+        ];
+        rig.store.fail_lists(&lists);
+        let (_, serving) = made(&rig, server.address(), &graphs, &clock).unwrap();
         let stop = serving.stop();
         let looked = async {
             rig.store.looked(1).await;
-            looks_until(&clock, &rig.store, 4).await;
+            looks_until(&clock, &rig.store, 5).await;
+            let started = rig.execution(&run).await;
+            looks_until(&clock, &rig.store, 6).await;
             rig.store.let_starts_go();
             rig.skip_time(&run).await;
             rig.ended(&run).await;
             stop.stop();
+            started
         };
-        let (outcome, ()) = Box::pin(join(serving.serve(), looked)).await;
+        let (outcome, started) = Box::pin(join(serving.serve(), looked)).await;
         outcome.unwrap();
-        let said = said_with("the starts of pending runs are not listed");
-        let warned = (said.iter()).filter(|(level, _)| *level == Level::Warn);
-        assert_eq!(warned.count(), 1, "{said:?}");
-        assert_eq!(programs(&rig.client, &run).await, 1);
+        let said = |text, level| {
+            let said = said_with(text);
+            let at = (said.iter()).filter(|(said, _)| *said == level).count();
+            (at, said)
+        };
+        let (warned, lines) = said(
+            "the starts of pending runs are not listed: the store did not serve",
+            Level::Warn,
+        );
+        assert_eq!(warned, 1, "{lines:?}");
+        let (errors, lines) = said(
+            "the starts of pending runs are not listed: the store cannot read back",
+            Level::Error,
+        );
+        assert_eq!((errors, lines.len()), (1, 1), "{lines:?}");
+        let listed = rig.store.listed_at();
+        assert_eq!(listed[1], listed[0].later_by(LOOKED_AGAIN));
+        assert_eq!(rig.execution(&run).await, started);
     });
 }
 
@@ -98,7 +123,8 @@ fn a_start_that_no_server_carried_out_is_started_by_the_look_once() {
 /// Scenario: on one thread, the case `thin_small` is started in `shop` with a runner that carries out no run; a `read` of its run after 1, held for 30 seconds on a clock that never moves, is begun; and the serving is made over the development server, and looks at once.
 ///
 /// Expected behavior:
-/// - the held `read` is answered with the record numbered 2, which the run's first step wrote.
+/// - the held `read` is answered with the record numbered 2, which the run's first step wrote;
+/// - the serving ends at its stop, with no error.
 ///
 /// It breaks where the write of the record tells the waiters nothing: the `read` then waits on a clock that never moves, and the test does not end within its limit.
 #[test]
@@ -114,7 +140,7 @@ fn a_held_read_is_answered_at_a_write_of_its_run_s_record() {
         let run = (rig.start_with(document, event, &graphs, &*clock, &Unstarted)).await;
         let body: Read =
             serde_json::from_value(json!({"run": run, "after": 1, "wait_seconds": 30})).unwrap();
-        let (_, serving) = made(&rig, server.address(), &graphs, &clock);
+        let (_, serving) = made(&rig, server.address(), &graphs, &clock).unwrap();
         let stop = serving.stop();
         let held = async {
             let reply = read(&*rig.store, &rig.waiters, &*clock, &shop(), &body).await;
@@ -130,7 +156,7 @@ fn a_held_read_is_answered_at_a_write_of_its_run_s_record() {
 
 /// A start taken while Temporal is away is kept, and runs once Temporal is back: the serving tries again, on the server's clock, until it connects, and its look then carries the start out.
 ///
-/// Scenario: on one thread, a development server is started and stopped, and the serving is made over its address, where nothing answers now; the runner is asked to carry a run out, and the case `thin_small` is started in `shop` through runs' start and that runner. A development server is then started at that address, and the clock is moved a minute on, again and again, until the run's first step is written; the server skips time for the program, and the program ends.
+/// Scenario: on one thread, a development server is started and stopped, and the serving is made over its address, where nothing answers now; the runner is asked to carry a run out, and the case `thin_small` is started in `shop` through runs' start and that runner. A development server is then started at that address, started again there where one ends before it answers, and the clock is moved a minute on, again and again, until the run's first step is written; the server skips time for the program, and the program ends.
 ///
 /// Expected behavior:
 /// - the runner answers that it is unavailable, and the start is answered and kept as a start of a pending run;
@@ -150,7 +176,7 @@ fn a_start_taken_while_temporal_is_away_runs_once_temporal_is_back() {
         rig.deploy(&case);
         let graphs = graphs();
         let clock = Arc::new(MovedClock::new(instant(AT)));
-        let (runner, serving) = made(&rig, address.clone(), &graphs, &clock);
+        let (runner, serving) = made(&rig, address.clone(), &graphs, &clock).unwrap();
         let stop = serving.stop();
         let away = async {
             let unknown = RunId("0193f0a1-7c2e-7d4a-9b1e-2f6c8d0e4a51".to_owned());
@@ -159,8 +185,7 @@ fn a_start_taken_while_temporal_is_away_runs_once_temporal_is_back() {
             let run = (rig.start_with(document, event, &graphs, &*clock, &runner)).await;
             let pending = kinegraph_kept_starts::KeptStarts::pending(&*rig.store).await;
             assert!(pending.unwrap().iter().any(|start| start.run == run));
-            let back = DevServer::at(port);
-            back.answered().await.unwrap();
+            let (back, _) = DevServer::answering_at(port).await;
             moving(&clock, Duration::from_mins(1), rig.store.made(2)).await;
             rig.skip_time(&run).await;
             rig.ended(&run).await;
@@ -175,6 +200,67 @@ fn a_start_taken_while_temporal_is_away_runs_once_temporal_is_back() {
             "{said:?}"
         );
     });
+}
+
+/// The maker refuses an address of which no URL can be written, and connects to nothing.
+///
+/// Scenario: the runner and its serving are made over `127.0.0.1:99999`, whose port is past the most, with no server.
+///
+/// Expected behavior:
+/// - the maker answers that it is no address.
+///
+/// It breaks where the maker writes another URL in place of one that it cannot write.
+#[test]
+fn an_address_of_which_no_url_can_be_written_is_refused() {
+    let (store, deployments) = (Arc::new(Stored::default()), Arc::new(Deployed::default()));
+    let clock = Arc::new(MovedClock::new(instant(AT)));
+    let waiters = Arc::default();
+    let made = made_over(
+        &store,
+        &deployments,
+        &waiters,
+        "127.0.0.1:99999".to_owned(),
+        &graphs(),
+        &clock,
+    );
+    assert!(matches!(made, Err(NotAnAddress)));
+}
+
+/// A serving that is polled outside a runtime of tokio's says so at `error`, with the Temporal namespace, and ends, before it tries to connect.
+///
+/// Scenario: the serving, made over `127.0.0.1:1` with no server, is polled once, by no runtime.
+///
+/// Expected behavior:
+/// - the poll ends the serving with an error;
+/// - the serving says at `error`, once, that it ends in the Temporal namespace `default`, since it is polled outside a runtime of tokio's.
+///
+/// It breaks where the serving tries to connect before it reads the runtime: Temporal's library then panics, or the poll does not end.
+#[test]
+fn a_serving_polled_outside_a_runtime_of_tokio_s_says_so_and_ends() {
+    listen();
+    let (store, deployments) = (Arc::new(Stored::default()), Arc::new(Deployed::default()));
+    let clock = Arc::new(MovedClock::new(instant(AT)));
+    let waiters = Arc::default();
+    let (_, serving) = made_over(
+        &store,
+        &deployments,
+        &waiters,
+        "127.0.0.1:1".to_owned(),
+        &graphs(),
+        &clock,
+    )
+    .unwrap();
+    let mut serve = pin!(serving.serve());
+    let polled = serve.as_mut().poll(&mut Context::from_waker(Waker::noop()));
+    assert!(matches!(polled, Poll::Ready(Err(_))));
+    let said = said_with("the serving in the Temporal namespace default ends");
+    assert_eq!(said.len(), 1, "{said:?}");
+    let (level, line) = &said[0];
+    assert_eq!(*level, Level::Error);
+    assert!(
+        line.ends_with("since it is polled outside a runtime of tokio's"),
+        "{line}"
+    );
 }
 
 /// Runs `test` on tokio's runtime of one thread, and fails where it has not ended within [`LIMIT`].
@@ -198,27 +284,42 @@ fn rig(client: Client) -> Rig {
     }
 }
 
-/// Returns the runner and its serving, made from plain values: Temporal at `address`, with no TLS, in the namespace `default`, the server's queue `kinegraph`, over the rig's store, deployments and waiters, `graphs` and `clock`.
+/// Returns the runner and its serving, made as [`made_over`] makes them over the rig's store, deployments and waiters.
 fn made(
     rig: &Rig,
     address: String,
     graphs: &Arc<CheckedGraphs>,
     clock: &Arc<MovedClock>,
-) -> (TemporalRunner, Serving<Stored, Deployed, MovedClock>) {
-    let reached = Reached {
+) -> Result<(TemporalRunner, Serving<Stored, Deployed, MovedClock>), NotAnAddress> {
+    made_over(
+        &rig.store,
+        &rig.deployments,
+        &rig.waiters,
+        address,
+        graphs,
+        clock,
+    )
+}
+
+/// Returns the runner and its serving, made from plain values: Temporal at `address`, with no TLS, in the Temporal namespace `default`, the server's queue `kinegraph`, over `store`, `deployments`, `waiters`, `graphs` and `clock`; or the maker's refusal.
+fn made_over(
+    store: &Arc<Stored>,
+    deployments: &Arc<Deployed>,
+    waiters: &Arc<Waiters>,
+    address: String,
+    graphs: &Arc<CheckedGraphs>,
+    clock: &Arc<MovedClock>,
+) -> Result<(TemporalRunner, Serving<Stored, Deployed, MovedClock>), NotAnAddress> {
+    let temporal = ServerTemporal {
         address,
         namespace: "default".to_owned(),
         tls: None,
         queue: "kinegraph".to_owned(),
         queues: BTreeMap::new(),
     };
-    let (store, deployments) = (Arc::clone(&rig.store), Arc::clone(&rig.deployments));
-    let (waiters, graphs, clock) = (
-        Arc::clone(&rig.waiters),
-        Arc::clone(graphs),
-        Arc::clone(clock),
-    );
-    TemporalRunner::new(reached, store, deployments, graphs, waiters, clock).unwrap()
+    let (store, deployments) = (Arc::clone(store), Arc::clone(deployments));
+    let (waiters, graphs, clock) = (Arc::clone(waiters), Arc::clone(graphs), Arc::clone(clock));
+    TemporalRunner::new(temporal, store, deployments, graphs, waiters, clock)
 }
 
 /// Moves `clock` on by a look's 5 minutes, again and again, until `store` has been asked for the starts of pending runs `looks` times.
@@ -235,18 +336,4 @@ async fn moving(clock: &MovedClock, by: Duration, until: impl Future<Output = ()
         }
     };
     select(pin!(until), pin!(moves)).await;
-}
-
-/// Returns how many programs Temporal holds of the id of `run`, once one of them is seen to have ended by its end: Temporal's lists are written a little after what they list.
-async fn programs(client: &Client, run: &RunId) -> usize {
-    let id = ProgramId::of(&shop(), run);
-    let query = |more: &str| format!("WorkflowId = '{}'{more}", id.as_str());
-    let count = async |query: String| {
-        let counted = client.count_workflows(query, WorkflowCountOptions::default());
-        counted.await.unwrap().count()
-    };
-    while count(query(" AND ExecutionStatus = 'Completed'")).await == 0 {
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    count(query("")).await
 }

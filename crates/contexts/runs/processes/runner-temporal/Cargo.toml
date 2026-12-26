@@ -16,22 +16,23 @@ workspace = true
 # type; `runs` a step's commands, the job that a worker is handed, how an attempt settled, the
 # engine's failures of an attempt past a limit with the 90 seconds with no beat, the most that a
 # failure's wait may be, a run's start and record, and a key as it is written where it is not to
-# be read, and the mark of a job's space in a queue's name; `check` the digest of a step's
-# commands, and a run's checked graph; `canonical` the canonical form of a value; `nesting` the
-# first key that an object of a value names twice, and whether a text opens as an object or an
-# array, and `pointer` the steps to it; and `serde_json` a value, and a command, a job, a start
-# and a record's write as JSON. `machine` makes a run's steps and its record; `runner` is the
-# port that the runner implements, and the server's clock that the serving waits on; `kept-runs`
-# and `kept-starts` the ports through which the server's activities write a run's record and read
-# its start back, and through which the look lists the starts of pending runs; `kept-deployments`
-# the port that keeps the revisions, and `deploying` why a revision's graph is not given;
-# `starting` the map of checked graphs, the waiters of held `read`s, and the words in which a
-# revision's graph that is not given is said; `tokio` the queue of the graphs that a program asks
-# to be loaded and the serving's stop, and `futures-util` the boxed future of each of the
-# server's activities and the worker's choice between serving and loading, and the serving's
-# among its tries, its worker, its look and its stop; `log` the server's lines; and Temporal's
-# five crates the program, its activities, the server's worker of Temporal's and the client that
-# connects and starts a program.
+# be read, the mark of a job's space in a queue's name, and what a server's settings say of the
+# Temporal runner, from which the runner is made; `check` the digest of a step's commands, and a
+# run's checked graph; `canonical` the canonical form of a value; `nesting` the first key that an
+# object of a value names twice, and whether a text opens as an object or an array, and `pointer`
+# the steps to that key; and `serde_json` a value, and a command, a job, a start and a record's
+# write as JSON. `machine` makes a run's steps and its record; `runner` is the port that the
+# runner implements, and the server's clock that the serving waits on; `kept-runs` and
+# `kept-starts` the ports through which the server's activities write a run's record and read its
+# start back, and through which the look lists the starts of pending runs; `kept-deployments` the
+# port that keeps the revisions, and `deploying` why a revision's graph is not given; `starting`
+# the map of checked graphs, the waiters of held `read`s, and the words in which a revision's
+# graph that is not given is said; `tokio` the queue of the graphs that a program asks to be
+# loaded and the serving's stop, and `futures-util` the boxed future of each of the server's
+# activities and the worker's choice between serving and loading, and the serving's among its
+# tries, its worker, its look and its stop; `log` the server's lines; and Temporal's five crates
+# the program, its activities, the server's worker of Temporal's and the client that connects and
+# starts a program.
 [dependencies]
 access.workspace = true
 canonical.workspace = true

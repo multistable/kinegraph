@@ -130,6 +130,19 @@ impl DevServer {
         panic!("each development server ended before it answered: {ended:?}");
     }
 
+    /// Returns a server started as [`DevServer::at`] starts one on `port`, once it answers, and a client of it, starting one again on the port where one ends before it answers, as [`DevServer::answering`] does.
+    pub(crate) async fn answering_at(port: u16) -> (Self, Client) {
+        let mut ended = Vec::new();
+        for _ in 0..STARTS {
+            let server = Self::at(port);
+            match server.answered().await {
+                Ok(client) => return (server, client),
+                Err(status) => ended.push(status),
+            }
+        }
+        panic!("each development server on the port {port} ended before it answered: {ended:?}");
+    }
+
     /// Returns the port of its front end.
     pub(crate) const fn port(&self) -> u16 {
         self.port
@@ -446,7 +459,7 @@ impl Rig {
         TemporalRunner::over(self.client.clone(), self.queues.server().to_owned())
     }
 
-    /// Returns the id of Temporal's run of the execution that the program's id of `run` names now.
+    /// Returns the id of the execution that the program's id of `run` names now.
     pub(crate) async fn execution(&self, run: &RunId) -> String {
         let id = ProgramId::of(&shop(), run).as_str().to_owned();
         let handle = self.client.get_workflow_handle::<UntypedWorkflow>(id);

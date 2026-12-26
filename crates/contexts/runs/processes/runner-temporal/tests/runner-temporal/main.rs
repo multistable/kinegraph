@@ -3,6 +3,8 @@
 //!
 //! The program, on Temporal's development server (`carried.rs`), over what `temporal.rs` hands a test: the server, its client, the ports' adapters in memory, each included by its path, behind `stored.rs`, which can lose a write of the record, and `deployed.rs`, which can fail a reading of revisions; the lines said, which starting's tests keep (`said.rs`); and the server's own worker.
 //!
+//! The runner made from plain values, and its serving, on one thread (`serving.rs`), on a clock that the test moves, which the runner port's tests keep (`moved.rs`).
+//!
 //! The runners' suite on the development server (`suite.rs`), through `driver.rs`, which runs each case on a server of its own and settles each attempt as the case says.
 
 extern crate access as kinegraph_access;

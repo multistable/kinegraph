@@ -1,22 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What keeps the runs and their starts in the tests of the program: the adapter in memory of `ports/kept-starts`, through which each call goes but the readings of a start or of a record that a test asks to fail, each answered with the fault that the test gives, the readings of a start while a test holds them, and the lists of the starts of pending runs that a test asks to fail, whose count a test waits on, and the first try of each write of the record, where a test asks for it to be lost, which goes to the adapter in memory of `ports/kept-runs` that keeps with `Fault::Unavailable`; the number of each try of a write that reached it, in their order, with whether it was made; and the number of the last write that was made, on which a test waits.
+//! What keeps the runs and their starts in the tests of the program: the adapter in memory of `ports/kept-starts`, through which each call goes but the readings of a start or of a record that a test asks to fail, each answered with the fault that the test gives, the readings of a start while a test holds them, and the lists of the starts of pending runs that a test asks to fail, whose count a test waits on and whose instants on a clock that a test gives it are kept, and the first try of each write of the record, where a test asks for it to be lost, which goes to the adapter in memory of `ports/kept-runs` that keeps with `Fault::Unavailable`; the number of each try of a write that reached it, in their order, with whether it was made; and the number of the last write that was made, on which a test waits.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::future::{Future, ready};
 use std::num::NonZeroU64;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use at_once::at_once;
 use kinegraph_access::Space;
 use kinegraph_graphs::WorkflowName;
 use kinegraph_kept_runs::{Keep, KeptParts, KeptRuns, KeptStart, NotKept, NotRead};
 use kinegraph_kept_starts::{KeptStarts, Pending, Written};
+use kinegraph_runner::Clock;
 use kinegraph_runs::record::RecordWrite;
-use kinegraph_runs::{RunId, StartKey};
+use kinegraph_runs::{Instant, RunId, StartKey};
 use tokio::sync::watch;
 
 use crate::keeping_starts::Keeping as Starts;
+use crate::moved::MovedClock;
 use crate::records::{Fault, Keeping as Records};
 
 /// What a reading of a run's record is answered with, in place of what is kept.
@@ -61,6 +63,10 @@ pub(crate) struct Stored {
     listed: Mutex<VecDeque<NotRead>>,
     /// How many lists of the starts of pending runs were asked for.
     looks: watch::Sender<u64>,
+    /// The clock on which the instant of each list is read, where a test gives one.
+    timed: OnceLock<Arc<MovedClock>>,
+    /// The instant of each list of the starts of pending runs on that clock, in their order.
+    listed_at: Mutex<Vec<Instant>>,
 }
 
 impl Default for Stored {
@@ -84,6 +90,8 @@ impl Stored {
             held: AtomicBool::new(false),
             listed: Mutex::default(),
             looks: watch::channel(0).0,
+            timed: OnceLock::new(),
+            listed_at: Mutex::default(),
         }
     }
 
@@ -101,6 +109,20 @@ impl Stored {
     pub(crate) fn fail_lists(&self, faults: &[NotRead]) {
         let mut listed = self.listed.lock().unwrap_or_else(PoisonError::into_inner);
         listed.extend(faults.iter().copied());
+    }
+
+    /// Reads the instant of each list of the starts of pending runs, from now on, on `clock`.
+    pub(crate) fn time_lists_by(&self, clock: &Arc<MovedClock>) {
+        let _ = self.timed.set(Arc::clone(clock));
+    }
+
+    /// Returns the instant of each list of the starts of pending runs that was asked for on the clock that [`Stored::time_lists_by`] gave, in their order.
+    pub(crate) fn listed_at(&self) -> Vec<Instant> {
+        (self
+            .listed_at
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner))
+        .clone()
     }
 
     /// Waits until the starts of pending runs were asked for `looks` times or more: once a look is the next after another, the other's starts were each carried out.
@@ -217,6 +239,13 @@ impl KeptStarts for Stored {
     }
 
     fn pending(&self) -> impl Future<Output = Result<Vec<Pending>, NotRead>> + Send {
+        if let Some(clock) = self.timed.get() {
+            (self
+                .listed_at
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner))
+            .push(clock.now());
+        }
         self.looks.send_modify(|looks| *looks += 1);
         let fault = (self.listed.lock().unwrap_or_else(PoisonError::into_inner)).pop_front();
         match fault {
