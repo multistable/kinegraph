@@ -5,8 +5,8 @@ use std::num::NonZeroU64;
 
 use access::Space;
 use kept_deployments::KeptDeployments;
-use kept_live_runs::{KeptLiveRuns, NotBeaten, NotFired, NotRead, NotSettled, Recorded};
-use kept_runs::KeptRuns;
+use kept_live_runs::{KeptLiveRuns, NotBeaten, NotFired, NotSettled, Recorded};
+use kept_runs::{KeptRuns, NotRead};
 use machine::attempt_key;
 use runner::Clock;
 use runs::{

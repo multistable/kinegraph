@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
-use runner::cases;
+use runner::Case;
 use serde_json::{Value, json};
 
 use crate::shared::folder;
@@ -31,12 +31,14 @@ pub(crate) const END: &str = r#"{"event":"end","ok":true,"next_actions":[]}"#;
 /// The `timeout_seconds` that the tests' thin workflow states on its `refund`: a day, so that no limit of an attempt that no worker is handed comes before a test ends.
 pub(crate) const A_DAY: u32 = 86_400;
 
+/// Returns the runner port's case `thin_big`: the thin workflow, with an order of 500 cents.
+pub(crate) fn thin_big() -> Case {
+    runner::case("thin_big").unwrap()
+}
+
 /// Returns the document of the runner port's thin workflow, its `refund` stating a `timeout_seconds` of [`A_DAY`], with each member of `with` given to the refund's own.
 pub(crate) fn thin(with: &Value) -> Value {
-    let case = (cases().into_iter())
-        .find(|case| case.name == "thin_big")
-        .unwrap();
-    let mut document: Value = serde_json::from_str(case.document).unwrap();
+    let mut document: Value = serde_json::from_str(thin_big().document).unwrap();
     let nodes = document["nodes"].as_array_mut().unwrap();
     let refund = (nodes.iter_mut())
         .find(|node| node["id"] == "refund")

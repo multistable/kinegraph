@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The shop whose kinds the tests write: the example kind of manifest §1, `shop.refund@1`, as the Python package's tests write it too, and what the tests share.
+//! The shop whose kinds the tests write: the example kind of manifest §1, `shop.refund@1`, as the Python package's tests write it too, and what the tests share. It stands once, here, and the program's tests include it by its path, naming the SDK's crate `kinegraph_sdk`.
 
 use std::future::Future;
 use std::pin::pin;

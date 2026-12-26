@@ -4,7 +4,7 @@
 use std::num::NonZeroU32;
 
 use graphs::Name;
-use kinegraph_runner::cases;
+use kinegraph_runner::case;
 
 /// An attempt takes the settlement at its place in its node's list, and past the list's end the last.
 ///
@@ -16,10 +16,7 @@ use kinegraph_runner::cases;
 /// - `shape` has none.
 #[test]
 fn an_attempt_takes_its_place_s_settlement_and_past_the_end_the_last() {
-    let case = cases()
-        .into_iter()
-        .find(|case| case.name == "thin_retried")
-        .unwrap();
+    let case = case("thin_retried").unwrap();
     let refund = Name("refund".to_owned());
     let listed = &case.settlements[&refund];
     let settlement = |attempt: u32| case.settlement(&refund, NonZeroU32::new(attempt).unwrap());
