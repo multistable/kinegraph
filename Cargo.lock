@@ -1351,6 +1351,7 @@ dependencies = [
  "kinegraph-graphs",
  "kinegraph-number",
  "kinegraph-output",
+ "kinegraph-rehearsals",
  "serde_json",
 ]
 

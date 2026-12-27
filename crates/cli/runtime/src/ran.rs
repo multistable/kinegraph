@@ -5,12 +5,12 @@
 //!
 //! A result that a leaf passed through is untrusted where the leaf's description says so (command line §11). Where its line would be past its bound, or nest deeper than anything read, the leaf's cut of it, what fits a line, stands in its place, with `result_cut`, so that a line is always made, followed by the leaf's next actions, then by the description of the leaf, then by the program's, which say how to have it whole (command line §10 item 5). A server's problem whose details would take its line past its bound keeps the first of its details, in their order, as many as fit, with `details_cut` (command line §10 item 4).
 //!
-//! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused` and `document_refused`, whose lists are those that may be long, hold their first settings or findings, in their order, as many as fit, beside the count of them all.
+//! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused`, `document_refused`, `scenario_refused` and `not_passed`, whose lists are those that may be long, hold their first settings, findings or scenarios, in their order, as many as fit, beside the counts of them all.
 
 use output::{
     DocumentRefused, Event, LeafDescription, LeafError, LeafResult, Line, LineReason, NextAction,
-    Out, ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused, Said, ServerAsked,
-    SettingsRefused, SpaceAsked, Unmade, Unwritten, written_bytes,
+    NotPassed, Out, ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused, Said,
+    ScenarioRefused, ServerAsked, SettingsRefused, SpaceAsked, Unmade, Unwritten, written_bytes,
 };
 use serde_json::{Map, Value};
 
@@ -38,7 +38,7 @@ pub fn result_line<T: LeafResult>(
     Ok(Line::of_result(command(leaf), ran, Vec::new()))
 }
 
-/// Returns the line of `refusal`, a refusal of `leaf`'s own when it ran with `args`, followed by the description of the leaf and then by the program's. Where `refusal` is `settings_refused` or `document_refused`, the line holds the first of its settings or of its findings, in their order, as many as fit within its bound, and its count stays the count of them all (command line §10 item 4).
+/// Returns the line of `refusal`, a refusal of `leaf`'s own when it ran with `args`, followed by the description of the leaf and then by the program's. Where `refusal` is `settings_refused`, `document_refused`, `scenario_refused` or `not_passed`, the line holds the first of its settings, its findings or its scenarios, in their order, as many as fit within its bound, and its counts stay those of them all (command line §10 item 4).
 ///
 /// # Errors
 ///
@@ -69,6 +69,27 @@ pub fn refusal_line(
                 })
             })
         }
+        ProgramRefusal::ScenarioRefused(refused) => {
+            let sizes = (refused.scenarios.iter())
+                .map(|scenario| written_bytes(scenario).unwrap_or(usize::MAX));
+            fitted(leaf, args, sizes, |kept| {
+                ProgramRefusal::ScenarioRefused(ScenarioRefused {
+                    count: refused.count,
+                    scenarios: refused.scenarios.iter().take(kept).cloned().collect(),
+                })
+            })
+        }
+        ProgramRefusal::NotPassed(refused) => {
+            let sizes = (refused.scenarios.iter())
+                .map(|scenario| written_bytes(scenario).unwrap_or(usize::MAX));
+            fitted(leaf, args, sizes, |kept| {
+                ProgramRefusal::NotPassed(NotPassed {
+                    passed: refused.passed,
+                    not_passed: refused.not_passed,
+                    scenarios: refused.scenarios.iter().take(kept).cloned().collect(),
+                })
+            })
+        }
         ProgramRefusal::InvalidWord(_)
         | ProgramRefusal::UnknownLeaf(_)
         | ProgramRefusal::UnknownOption(_)
@@ -89,8 +110,6 @@ pub fn refusal_line(
         | ProgramRefusal::NotReady(_)
         | ProgramRefusal::UnchangedRetry(_)
         | ProgramRefusal::ReplyUnread(_)
-        | ProgramRefusal::ScenarioRefused(_)
-        | ProgramRefusal::NotPassed(_)
         | ProgramRefusal::WriteRefused(_) => made(leaf, args, refusal),
     }
 }

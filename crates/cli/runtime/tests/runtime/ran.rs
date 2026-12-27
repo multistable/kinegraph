@@ -4,9 +4,11 @@
 use graphs::{Finding, Rule};
 use kinegraph_cli_runtime::{print_event, ready_event, refusal_line, result_line};
 use output::{
-    DocumentRefused, Event, Layer, LeafDescription, Line, Migrated, ProgramRefusal, Readied,
-    ServeReady, SettingRefusal, SettingsRefused, StoreUnreachable, written_bytes,
+    DocumentRefused, Event, Layer, LeafDescription, Line, Migrated, NotPassed, NotPassedScenario,
+    ProgramRefusal, Readied, RefusedScenario, ScenarioRefused, ServeReady, SettingRefusal,
+    SettingsRefused, StoreUnreachable, written_bytes,
 };
+use rehearsals::{ScenarioName, Unfit};
 use serde_json::{Map, Value, json};
 
 use crate::planted::TREE;
@@ -216,6 +218,74 @@ fn a_refusal_of_a_document_holds_as_many_findings_as_fit_and_the_count_of_all() 
     assert_eq!(
         details(&few),
         json!({"count": 3, "findings": serde_json::to_value(&findings[..3]).unwrap()})
+    );
+}
+
+/// A refusal of scenarios that is past a refusal's bound holds the first of its scenarios that fit, in their order, and its counts of them all: of those that do not fit, and of those that did not pass and passed.
+///
+/// Scenario: the planted `check` is refused as `scenario_refused` with 40 scenarios, each by a file of 200 characters and refused as `document_unreadable`; then as `not_passed`, of 2 that passed and 40 that did not, each by such a file and ended with no difference, each run with `path`.
+///
+/// Expected behavior:
+/// - each line is no longer than 4,096 bytes, and one more scenario would make it longer;
+/// - `scenario_refused`'s `count` is 40, and `not_passed`'s counts are 2 and 40;
+/// - each holds the first of its scenarios, in their order.
+#[test]
+fn a_refusal_of_scenarios_holds_as_many_as_fit_and_the_counts_of_all() {
+    let file = |at: usize| format!("/{at:03}{}", "s".repeat(196));
+    let refused: Vec<RefusedScenario> = (0..40)
+        .map(|at| RefusedScenario {
+            file: file(at),
+            name: Some(ScenarioName(format!("s{at}"))),
+            reasons: vec![Unfit::DocumentUnreadable {
+                at: "/document".parse().unwrap(),
+            }],
+        })
+        .collect();
+    let not_passed: Vec<NotPassedScenario> = (0..40)
+        .map(|at| NotPassedScenario::Ended {
+            file: file(at),
+            scenario: ScenarioName(format!("s{at}")),
+            differences: Vec::new(),
+        })
+        .collect();
+    let given = args(&json!({"path": ["refunds"]}));
+    let lines = [
+        ProgramRefusal::ScenarioRefused(ScenarioRefused {
+            count: 40,
+            scenarios: refused.clone(),
+        }),
+        ProgramRefusal::NotPassed(NotPassed {
+            passed: 2,
+            not_passed: 40,
+            scenarios: not_passed.clone(),
+        }),
+    ]
+    .map(|refusal| refusal_line(planted("check"), &given, &refusal).unwrap());
+    let written = [
+        serde_json::to_value(&refused).unwrap(),
+        serde_json::to_value(&not_passed).unwrap(),
+    ];
+
+    for (line, all) in lines.iter().zip(&written) {
+        let text = line.text().unwrap();
+        let said: Value = serde_json::from_str(&text).unwrap();
+        let kept = said["error"]["details"]["scenarios"].as_array().unwrap();
+        let next = serde_json::to_string(&all[kept.len()]).unwrap();
+        assert!(text.len() <= 4096, "{}", text.len());
+        assert!(text.len() + 1 + next.len() > 4096, "{}", text.len());
+        assert_eq!(&all.as_array().unwrap()[..kept.len()], &kept[..]);
+    }
+    let details = |line: &Line| {
+        let said: Value = serde_json::from_str(&line.text().unwrap()).unwrap();
+        said["error"]["details"].clone()
+    };
+    assert_eq!(details(&lines[0])["count"], 40);
+    assert_eq!(
+        (
+            details(&lines[1])["passed"].clone(),
+            details(&lines[1])["not_passed"].clone()
+        ),
+        (json!(2), json!(40))
     );
 }
 
