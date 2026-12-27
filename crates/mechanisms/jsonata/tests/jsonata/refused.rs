@@ -154,16 +154,18 @@ fn other_names_and_functions_are_parsed() {
     }
 }
 
-/// The first refusal is the one that a text is given: one too long before one unread, one unread before one too deep, and one too deep before what the text may not write, of which the first is the one that the walk meets, depth first and from left to right, each tree before the trees that it holds, and a path's names before its steps.
+/// The first refusal is the one that a text is given: one too long before one unread, one unread before one too deep, and one too deep before what the text may not write, of which the first is the one that the walk meets, depth first and from left to right, each tree before the trees that it holds, and a path's names before its steps; then a name that the first of two binds of one step binds. A `..` that is no item of a list is unread, so it comes before the depth and what the text may not write.
 ///
-/// Scenario: a text one past its length that names `$now`; an unread text that names `$now`; around lists as deep as make the whole 64 deep, and a level deeper, a sum with a call of `$now` and a function written with `function`; then a function whose body writes `??`, `$now()` on either side of `??`, a list of `$now()` and of `a ?? b`, the same with `$now()` a list deeper, `$now().a@$random`, a list of `(a ?? b)` and of a function, `$now() ~> $random()` and `$random() ~> $now()`.
+/// Scenario: a text one past its length that names `$now`; an unread text that names `$now`; around lists as deep as make the whole 64 deep, and a level deeper, a sum with a call of `$now` and a function written with `function`; then a function whose body writes `??`, `$now()` on either side of `??`, a list of `$now()` and of `a ?? b`, the same with `$now()` a list deeper, `$now().a@$random`, a list of `(a ?? b)` and of a function, `$now() ~> $random()` and `$random() ~> $now()`; then `$random() & items@$now@$y.x` and `a ?? items@$now@$y.x`, whose step binds `$now` first of two binds; a list of a function and of `a[1..2]`; and `a[1..2] + ◊` around lists as deep as make the whole 64 deep, and a level deeper.
 ///
 /// Expected behavior:
 /// - the first is refused as too long, and the second as unread;
 /// - each around the first lists is refused for the function, and each around the second as deep;
 /// - the function is refused as one written, each `??` that `$now()` stands beside as the operator, and each list that opens with `$now()` for `$now`, however deep it stands;
 /// - the path is refused for `$random`, the name that it binds, and the last list as the operator;
-/// - each `~>` is refused for the name on its left.
+/// - each `~>` is refused for the name on its left;
+/// - the first bind of two is refused for `$random` and the second for `??`, which the walk meets before `$now`;
+/// - the list of a function and the sum around each of the lists are refused as unread, with no code and no place.
 #[test]
 fn a_text_is_given_the_first_of_its_refusals() {
     let long = format!("$now() + {}", "1".repeat(BOUNDS.characters));
@@ -195,9 +197,29 @@ fn a_text_is_given_the_first_of_its_refusals() {
     assert_eq!(refusal("[$now(), a ?? b]"), Some(names("$now")));
     assert_eq!(refusal("[[$now()], a ?? b]"), Some(names("$now")));
     assert_eq!(refusal("$now().a@$random"), Some(names("$random")));
-    assert_eq!(refusal("[(a ?? b), function($x) { 1 }]"), Some(coalesces));
+    assert_eq!(
+        refusal("[(a ?? b), function($x) { 1 }]"),
+        Some(coalesces.clone())
+    );
     assert_eq!(refusal("$now() ~> $random()"), Some(names("$now")));
     assert_eq!(refusal("$random() ~> $now()"), Some(names("$random")));
+    assert_eq!(
+        refusal("$random() & items@$now@$y.x"),
+        Some(names("$random"))
+    );
+    assert_eq!(refusal("a ?? items@$now@$y.x"), Some(coalesces));
+    let unread = Refusal::Unread(Unread {
+        code: None,
+        at: None,
+    });
+    assert_eq!(
+        refusal("[function($x) { 1 }, a[1..2]]"),
+        Some(unread.clone())
+    );
+    for depth in [BOUNDS.depth - 1, BOUNDS.depth] {
+        let text = format!("a[1..2] + {}", lists(depth));
+        assert_eq!(refusal(&text), Some(unread.clone()), "{depth}");
+    }
 }
 
 /// A `:=` whose left side is no `$name` is refused as `JSONata`'s parser refuses it, with the code `S0212`, and so are `$$` and a name with `[]` on the left, which `JSONata` reads and `jsonata-core` cannot bind, before the depth and what the text may not write are judged; one whose left side is a `$name` is parsed.
