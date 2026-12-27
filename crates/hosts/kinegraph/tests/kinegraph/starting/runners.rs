@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The store's runner (local §1, temporal §1): a server of either runner writes its runner into a store that names none as it takes it, and does not start on a store that the other runner has served, which it leaves as it was, byte for byte, having opened it with no setting of its own; a store that keeps a run and names no runner was the local runner's; `migrate` makes the runner's table, whose move writes `local` into a store that keeps a run, and reads no runner and writes none of its own. A store is read and its runner planted through `kinegraph-store` and runs' adapter, as a server of either runner writes its own, and no test names SQLite's library.
+//! The store's runner (local §1, temporal §1): a server of either runner writes its runner into a store that names none as it takes it, and does not start on a store that the other runner has served, which it leaves as it was, its version, its tables and their rows, in the journal that it was in, having opened it with no setting of its own; a store that keeps a run and names no runner was the local runner's; `migrate` makes the runner's table, whose move writes `local` into a store that keeps a run, and reads no runner and writes none of its own. A store is read and its runner planted through `kinegraph-store` and runs' adapter, as a server of either runner writes its own, and no test names SQLite's library.
 
 use std::fs;
 use std::num::NonZeroU64;
@@ -165,7 +165,7 @@ fn a_server_writes_its_runner_into_a_store_that_holds_none() {
     );
 }
 
-/// A server does not start on a store that the other runner has served: it is refused as `other_runner` before the server listens, and before it opens the store with its settings or moves it, so the store holds what it held, byte for byte, in the journal that it was in.
+/// A server does not start on a store that the other runner has served: it is refused as `other_runner` before the server listens, and before it opens the store with its settings or moves it, so the store holds what it held, its version, its tables and their rows, in the journal that it was in.
 ///
 /// Scenario: in each mode, `migrate` makes the store, and the Temporal runner is written into it; then the same in development, the store put in the rollback journal once the runner is written; `serve` is started over each.
 ///
@@ -282,14 +282,14 @@ fn a_development_server_moves_an_older_store_with_a_run_and_serves_it_as_the_loc
     assert_eq!(runner(&data), Some("local".to_owned()));
 }
 
-/// A server of the Temporal runner writes its runner into a store that names none, and does not start on one that the local runner has served, nor on an older one that keeps a run, which the local runner alone wrote: each is refused as `other_runner` before it is opened with the server's settings or moved, so it holds what it held, byte for byte.
+/// A server of the Temporal runner writes its runner into a store that names none, and does not start on one that the local runner has served, nor on an older one that keeps a run, which the local runner alone wrote: each is refused as `other_runner` before it is opened with the server's settings or moved, so it keeps its version, its tables and their rows, and the journal that it was in.
 ///
 /// Scenario: in development, a server of the Temporal runner, reached where nothing listens, is started in an empty folder and stopped once it listens; in each mode, `migrate` makes the store, a server of the local runner serves it and is stopped, and, in development, the store is put in the rollback journal; then a server of the Temporal runner is started over each; and over development's store made at version 2 with a run in it, in the rollback journal.
 ///
 /// Expected behavior:
 /// - the first listens, ends when it is stopped, and its store names `temporal`;
 /// - each later start writes the line of the refusal `store_refused` with `other_runner` alone, nothing on standard error, and exits 4, `refused`;
-/// - each refused store holds the bytes that it held, and stays in the rollback journal where it was in it; the two served stores name `local`, and the older store is at version 2.
+/// - each refused store's file holds the bytes that it held, so its tables and their rows are those that it held, and each stays in the rollback journal where it was in it; the two served stores name `local`, and the older store is at version 2.
 ///
 /// It breaks where a server of the Temporal runner reads a store that keeps a run and names no runner as nobody's.
 #[test]
