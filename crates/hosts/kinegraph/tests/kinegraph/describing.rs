@@ -119,30 +119,9 @@ fn describe_prints_its_line_with_the_programs_description() {
     );
 }
 
-/// `describe <path>` and `<path> --help` print the description of the leaf, and `--help` alone the program's, each as `describe` prints it, with what each leaf does, how it lasts, its examples and the reasons that it may be refused for.
-///
-/// Scenario: the program is run with `describe check`, `check --help`, `describe test`, `test --help`, `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
-///
-/// Expected behavior:
-/// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
-/// - `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
-/// - `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
-/// - `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `serve`'s are those of its words, its settings, its store and its address; `migrate`'s the same but its address; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
-/// - `--help` alone prints the line that `describe` prints.
-#[test]
-fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
-    const STARTING: [&str; 8] = [
-        "unknown_option",
-        "invalid_argument",
-        "settings_refused",
-        "no_file",
-        "read_refused",
-        "file_unreadable",
-        "store_refused",
-        "store_unreachable",
-    ];
-    let serving: Vec<&str> = STARTING.into_iter().chain(["listen_refused"]).collect();
-    for (path, lasting, examples, errors) in [
+/// What `describe` gives of each leaf of an author in a folder, `check` and `test`: its path, how it lasts and what it gives, its examples and its reasons, in their order.
+fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 2] {
+    [
         (
             "check",
             json!({"effect": "read", "server": false, "stays": false, "timeout_seconds": 60, "result": "results.v1.json#/$defs/Checked"}),
@@ -178,6 +157,33 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
                 "not_passed",
             ],
         ),
+    ]
+}
+
+/// `describe <path>` and `<path> --help` print the description of the leaf, and `--help` alone the program's, each as `describe` prints it, with what each leaf does, how it lasts, its examples and the reasons that it may be refused for.
+///
+/// Scenario: the program is run with `describe check`, `check --help`, `describe test`, `test --help`, `describe serve`, `serve --help`, `describe migrate`, `migrate --help`, `describe describe` and `describe --help`; then with `--help` alone.
+///
+/// Expected behavior:
+/// - each line's `command` is `kinegraph describe`, its `args` the path as `name`, its result the leaf under `leaf`, the same for the two words of a leaf, and its next action describes the program; each exits 0;
+/// - `check` reads, asks no server, finishes within 60 seconds, and states `results.v1.json#/$defs/Checked` as its result; `test` the same, with `results.v1.json#/$defs/Tested`; `serve` writes, stays, and writes `ready`, `heartbeat` and `end`; `migrate` writes, and finishes within 300 seconds; `describe` reads, and finishes within 10;
+/// - `check`'s examples are `kinegraph check`, of a folder and of a file, and `test`'s the same of `test`; `serve`'s are `kinegraph serve`, `migrate`'s one that names a settings file, and `describe`'s the program's description, a leaf's and a reason's senses;
+/// - `check`'s reasons are those of its words, of its files and `document_refused`; `test`'s those of its words, of its files, `scenario_refused` and `not_passed`; `serve`'s are those of its words, its settings, its store and its address; `migrate`'s the same but its address; `describe`'s those of its words and of a name of none of the six kinds; each in that order;
+/// - `--help` alone prints the line that `describe` prints.
+#[test]
+fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
+    const STARTING: [&str; 8] = [
+        "unknown_option",
+        "invalid_argument",
+        "settings_refused",
+        "no_file",
+        "read_refused",
+        "file_unreadable",
+        "store_refused",
+        "store_unreachable",
+    ];
+    let serving: Vec<&str> = STARTING.into_iter().chain(["listen_refused"]).collect();
+    for (path, lasting, examples, errors) in authoring().into_iter().chain([
         (
             "serve",
             json!({"effect": "write", "stays": true, "events": ["ready", "heartbeat", "end"]}),
@@ -200,7 +206,7 @@ fn a_leafs_path_is_described_and_help_is_answered_as_describe_is() {
             ]),
             vec!["unknown_option", "invalid_argument", "unknown_leaf"],
         ),
-    ] {
+    ]) {
         let (described, exit) = line(&["describe", path]);
         let (helped, helped_exit) = line(&[path, "--help"]);
 
