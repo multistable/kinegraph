@@ -18,6 +18,7 @@ use principals::{Gate, Mode, OwnAddresses};
 use release_calls::DEPLOY;
 use requests::{Admitted, Calls, Judge, Judged, WHOAMI, answer_whoami, json, problem};
 use run_calls::{READ, START};
+use runs::ServerRunner;
 use serde_json::Map;
 use settings::Settings;
 use ui_files::File;
@@ -81,19 +82,22 @@ enum AnsweredOutside {
     Whoami,
 }
 
-/// Returns the calls that the program serves.
-fn calls() -> Calls<AnsweredInSpace, AnsweredOutside> {
-    Calls::new(
-        [
-            (START, AnsweredInSpace::Start),
-            (READ, AnsweredInSpace::Read),
+/// Returns the calls that a server of `runner` serves: under the local runner, each call of the program; under the Temporal runner, each but the worker's three, which no worker makes there, so that a request for one names no route (API §7.1).
+fn calls(runner: ServerRunner) -> Calls<AnsweredInSpace, AnsweredOutside> {
+    let mut in_space = vec![
+        (START, AnsweredInSpace::Start),
+        (READ, AnsweredInSpace::Read),
+    ];
+    match runner {
+        ServerRunner::Local => in_space.extend([
             (TAKE, AnsweredInSpace::Take),
             (BEAT, AnsweredInSpace::Beat),
             (SETTLE, AnsweredInSpace::Settle),
-            (DEPLOY, AnsweredInSpace::Deploy),
-        ],
-        [(WHOAMI, AnsweredOutside::Whoami)],
-    )
+        ]),
+        ServerRunner::Temporal => {}
+    }
+    in_space.push((DEPLOY, AnsweredInSpace::Deploy));
+    Calls::new(in_space, [(WHOAMI, AnsweredOutside::Whoami)])
 }
 
 /// What answers each call of the server.
@@ -114,7 +118,7 @@ impl Routes {
         Self {
             described: described.into(),
             phases,
-            judge: Judge::new(calls(), gate, BOUNDS),
+            judge: Judge::new(calls(served.runner.word()), gate, BOUNDS),
             served,
         }
     }
@@ -211,6 +215,7 @@ pub(crate) mod tests {
     use output::{Context, Problem, Refusal};
     use principals::{Authorization, NoPrincipal, Principal};
     use requests::{InSpace, Method, Outside};
+    use runs::ServerRunner;
     use serde_json::{Value, json};
     use settings::{Given, Settings, read};
 
@@ -277,32 +282,39 @@ pub(crate) mod tests {
 
     /// Every call that the program serves takes no more than the listener reads off a refused request, so that a refused call of any route is read whole and answered, not reset (API §1, §3).
     ///
-    /// Scenario: the bound of each call of the program's table, in a space and outside every space, is compared with the listener's bound of a body.
+    /// Scenario: the bound of each call of the table of a server of each runner, in a space and outside every space, is compared with the listener's bound of a body.
     ///
     /// Expected behavior:
-    /// - no call's bound is past `BOUNDS.body`.
+    /// - no call's bound is past `BOUNDS.body`, under either runner.
     #[test]
     fn no_call_takes_more_than_is_read_off_a_refused_request() {
-        let calls = calls();
-        let bounds = (calls.in_space().map(|call| (call.route.call, call.body)))
-            .chain(calls.outside().map(|call| (call.route.path, call.body)));
+        for runner in ServerRunner::ALL {
+            let calls = calls(runner);
+            let bounds = (calls.in_space().map(|call| (call.route.call, call.body)))
+                .chain(calls.outside().map(|call| (call.route.path, call.body)));
 
-        let past: Vec<_> = bounds.filter(|(_, body)| *body > BOUNDS.body).collect();
+            let past: Vec<_> = bounds.filter(|(_, body)| *body > BOUNDS.body).collect();
 
-        assert_eq!(past, Vec::new());
+            assert_eq!(past, Vec::new(), "{runner:?}");
+        }
+    }
+
+    /// Returns the routes of the calls in a space that a server of `runner` serves, each as its context and its call.
+    fn in_space_of(runner: ServerRunner) -> Vec<String> {
+        (calls(runner).in_space())
+            .map(|call| format!("{}/{}", call.route.context.name(), call.route.call))
+            .collect()
     }
 
     /// The calls in a space that the program's tests walk are exactly those of the program's table, so that a call added to the table is walked by every test that says "each call".
     ///
-    /// Scenario: the routes of the program's calls in a space, each as its context and its call, are compared with the tests' list, `walked::IN_SPACE`.
+    /// Scenario: the routes of the calls in a space of a server of the local runner, which serves each call of the program, each as its context and its call, are compared with the tests' list, `walked::IN_SPACE`.
     ///
     /// Expected behavior:
     /// - the two are the same routes, in the same order.
     #[test]
     fn the_tests_walk_each_call_in_a_space_of_the_program() {
-        let routes: Vec<String> = (calls().in_space())
-            .map(|call| format!("{}/{}", call.route.context.name(), call.route.call))
-            .collect();
+        let routes = in_space_of(ServerRunner::Local);
 
         assert_eq!(
             routes,
@@ -310,6 +322,36 @@ pub(crate) mod tests {
                 .iter()
                 .map(|&route| route.to_owned())
                 .collect::<Vec<_>>()
+        );
+    }
+
+    /// A server of the Temporal runner serves each call of the program but the worker's three, which no worker makes there, so that the judge finds no route for one (API §7.1).
+    ///
+    /// Scenario: the calls of a server of the Temporal runner, in a space and outside every space, are compared with those of a server of the local runner.
+    ///
+    /// Expected behavior:
+    /// - in a space, the Temporal runner's are runs' `start` and `read` and releases' `deploy`: the local runner's, in their order, without `take`, `beat` and `settle`;
+    /// - outside every space, the two serve the same calls.
+    #[test]
+    fn a_server_of_the_temporal_runner_serves_each_call_but_the_worker_s_three() {
+        let worker = ["runs/take", "runs/beat", "runs/settle"];
+        let outside = |runner| {
+            let calls = calls(runner);
+            let paths: Vec<&str> = calls.outside().map(|call| call.route.path).collect();
+            paths
+        };
+
+        let temporal = in_space_of(ServerRunner::Temporal);
+
+        let local = in_space_of(ServerRunner::Local);
+        let unworked: Vec<String> = (local.into_iter())
+            .filter(|route| !worker.contains(&route.as_str()))
+            .collect();
+        assert_eq!(temporal, ["runs/start", "runs/read", "releases/deploy"]);
+        assert_eq!(temporal, unworked);
+        assert_eq!(
+            outside(ServerRunner::Temporal),
+            outside(ServerRunner::Local)
         );
     }
 
@@ -372,14 +414,14 @@ pub(crate) mod tests {
 
     /// Each call that the program serves is a row of the API page's tables of calls, with the page's permission.
     ///
-    /// Scenario: each call that the program serves is looked for in the tables of API §7: a call in a space in its context's section, by its name or its route, and one outside every space by its route; then calls planted beside them are: `whoami` by `GET`, `whoami` needing `read`, runs' `start` needing `read` and the worker's `take` needing `read`, none of which the page states, and runs' `start` needing `start` and `take` needing `work`, which it does.
+    /// Scenario: each call that the program serves, as a server of the local runner serves every one, is looked for in the tables of API §7: a call in a space in its context's section, by its name or its route, and one outside every space by its route; then calls planted beside them are: `whoami` by `GET`, `whoami` needing `read`, runs' `start` needing `read` and the worker's `take` needing `read`, none of which the page states, and runs' `start` needing `start` and `take` needing `work`, which it does.
     ///
     /// Expected behavior:
     /// - each of the program's calls is found, with the page's permission;
     /// - the four planted calls that the page does not state are not found, and runs' `start` needing `start` and `take` needing `work` are.
     #[test]
     fn each_call_of_the_program_is_a_row_of_the_page() {
-        let calls = calls();
+        let calls = calls(ServerRunner::Local);
         for call in calls.in_space() {
             assert!(in_space_on_page(&call.route), "{call:?}");
         }

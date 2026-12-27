@@ -1240,6 +1240,7 @@ dependencies = [
  "kinegraph-run-calls",
  "kinegraph-runner",
  "kinegraph-runner-local",
+ "kinegraph-runner-temporal",
  "kinegraph-runs",
  "kinegraph-runs-clock",
  "kinegraph-runs-sqlite",
