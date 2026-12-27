@@ -74,8 +74,25 @@ impl Line {
 /// assert_eq!(written_bytes(&"\u{2028}"), Ok(8));
 /// ```
 pub fn written_bytes(value: &impl Serialize) -> Result<usize, Unwritten> {
+    Ok(written_json(value)?.len())
+}
+
+/// Returns `value` as JSON with each character that a line escapes written as its escape, as a line writes its texts, with no line feed and no bound: the writing that another line of the program's, such as a line of its log (security §4), shares with the line (command line §10).
+///
+/// # Errors
+///
+/// [`Unwritten::NotJson`] where `value` cannot be written as JSON.
+///
+/// # Examples
+///
+/// ```
+/// use kinegraph_output::written_json;
+///
+/// assert_eq!(written_json(&"a\u{2028}\n").as_deref(), Ok(r#""a\u2028\n""#));
+/// ```
+pub fn written_json(value: &impl Serialize) -> Result<String, Unwritten> {
     let json = serde_json::to_string(value).map_err(|_| Unwritten::NotJson)?;
-    Ok(escaped(&json).len())
+    Ok(escaped(&json))
 }
 
 /// Returns `value` as the program prints a line or an event: JSON with each character that [`is_escaped`] names written as its escape, ended by one line feed, no deeper than anything that is read and no longer than `bound`.
