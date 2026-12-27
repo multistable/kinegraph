@@ -323,7 +323,7 @@ fn editions(schema: &Value) -> Vec<Value> {
 
 /// An edition that a later build adds is a whole number from 1, as versions §2 counts editions: each file that reads an edition takes 2, which this build does not carry, and refuses 0.
 ///
-/// Scenario: the line, a read, a record's parts and what a rehearsal gives are each walked for where they read an edition, and each such schema, with its file's definitions, is given 0, 1 and 2.
+/// Scenario: a read, a record's parts and what a rehearsal gives are each walked for where they read an edition, and each such schema, with its file's definitions, is given 0, 1 and 2.
 ///
 /// Expected behavior:
 /// - each file reads an edition;
@@ -331,7 +331,6 @@ fn editions(schema: &Value) -> Vec<Value> {
 #[test]
 fn a_later_edition_is_a_number_from_1() {
     for path in [
-        "contracts/schemas/line.v1.json",
         "contracts/schemas/read.v1.json",
         "contracts/schemas/record.v1.json",
         "contracts/schemas/rehearsal.v1.json",

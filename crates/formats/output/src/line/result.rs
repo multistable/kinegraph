@@ -156,6 +156,17 @@ impl LeafResult for Checked {
     const SCHEMA: &'static str = "results.v1.json#/$defs/Checked";
 }
 
+/// What `test` gives: how many scenarios it rehearsed, each of which passed (command line §8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Tested {
+    /// How many scenarios it rehearsed, each of which passed.
+    pub passed: u32,
+}
+
+impl LeafResult for Tested {
+    const SCHEMA: &'static str = "results.v1.json#/$defs/Tested";
+}
+
 /// What `migrate` gives: the version that it left the store at, and the version that it found the store at (versions §3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Migrated {

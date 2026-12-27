@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The line's schema opens every set of words that the page does not call closed, wherever the line reaches it, and keeps closed those that it does (command line §2, §3): a line of a later build of version 1 passes, and a line that no build of version 1 writes fails. That no set stands closed but those, in this file and in every other of a reply, is held by `protocols::later`.
+//! The line's schema opens every set of words that the page does not call closed, wherever the line reaches it, and keeps closed those that it does (command line §2, §3): a line of a later build of version 1 passes, and a line that no build of version 1 writes fails. The record that a rehearsal carries, which no line holds (command line §8), is held so in the rehearsal's schema. That no set stands closed but those, in this file and in every other of a reply, is held by `protocols::later`.
 
 use kinegraph_output::{NotPassed, ProgramRefusal, Reason, ScenarioRefused};
 use serde_json::{Value, json};
@@ -13,14 +13,18 @@ use crate::values::written;
 /// Where the crate writes the schema of the line.
 const SCHEMA: &str = "contracts/schemas/line.v1.json";
 
-/// Returns a line of `not_passed` that carries the rehearsal of the test that ended, with its record.
-fn not_passed() -> Value {
+/// Where the crate writes the schema of what a rehearsal gives.
+const REHEARSAL: &str = "contracts/schemas/rehearsal.v1.json";
+
+/// Returns what the rehearsal of the test that ended gives, with its record, as it is written.
+fn ended() -> Value {
     let [ended, _, _] = values::rehearsals();
-    refusal(&ProgramRefusal::NotPassed(NotPassed {
-        passed: 0,
-        not_passed: 1,
-        scenarios: vec![ended],
-    }))
+    written(&ended)
+}
+
+/// Returns the complaints of the definition `Rehearsed` of the rehearsal's schema about `rehearsed`.
+fn of_rehearsal(rehearsed: &Value) -> Result<Vec<String>, String> {
+    complaints_of_at(REHEARSAL, "Rehearsed", rehearsed)
 }
 
 /// Returns the details of a deployment refused at `stage` for one reason that this build does not know, about `workflows`.
@@ -28,35 +32,37 @@ fn about(stage: &str, workflows: &[&str]) -> Value {
     json!({"stage": stage, "reasons": [{"reason": "later_reason", "workflows": workflows}]})
 }
 
-/// A line of a later build of version 1 passes the schema where the record that a rehearsal carries, or a carried deployment's refusal, holds a word that this build does not write: no page calls these sets closed, and a record and a deployment's refusal grow with what first writes a new word (record §2, deployments §8, versions §2).
+/// What a later build of version 1 writes passes its schema where the record that a rehearsal carries, or a carried deployment's refusal in a line, holds a word that this build does not write: no page calls these sets closed, and a record and a deployment's refusal grow with what first writes a new word (record §2, deployments §8, versions §2).
 ///
-/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record is given, one at a time, a run of the edition 2, of the status `pending`, written by `runner`, with a timer open named `sleep`, and with an `approval` open, which holds what every entry that is open holds, its `node`, `tag` and `key`; and a firing of the phase `held`. A line that carries a `deployment_refused` problem is given the stage `later`, then a reason `name_lost`, then a reason of the stage `together` that this build does not know, about no workflow, and one of the stage `alone`, about two: no page holds every reason of a stage to how many workflows this build's reasons name (API §7.2).
+/// Scenario: an ended rehearsal with its record, judged by the definition `Rehearsed` of the rehearsal's schema, is given, one at a time, a run of the edition 2, of the status `pending`, written by `runner`, with a timer open named `sleep`, and with an `approval` open, which holds what every entry that is open holds, its `node`, `tag` and `key`; and a firing of the phase `held`. A line that carries a `deployment_refused` problem is given the stage `later`, then a reason `name_lost`, then a reason of the stage `together` that this build does not know, about no workflow, and one of the stage `alone`, about two: no page holds every reason of a stage to how many workflows this build's reasons name (API §7.2).
 ///
 /// Expected behavior:
-/// - the line as this build writes it passes;
-/// - each later line passes.
+/// - the rehearsal and the line as this build writes them pass;
+/// - each later rehearsal and each later line passes.
 #[test]
 fn a_later_record_and_a_later_deployment_refusal_pass_the_schema() {
-    let line = not_passed();
-    let record = "/error/details/scenarios/0/record";
+    let rehearsed = ended();
+    let record = "/record";
     let run = format!("{record}/run");
     let mut timer = written(&record_values::running_run())["open"][1].clone();
     timer["name"] = json!("sleep");
     let approval = json!({"open": "approval", "node": "approve", "tag": "t1", "key": "k1"});
     let deployment = carried(Reason::DeploymentRefused);
 
-    let later = [
-        with(&line, &run, "edition", Some(json!(2))),
-        with(&line, &run, "status", Some(json!("pending"))),
-        with(&line, &run, "written_by", Some(json!("runner"))),
-        with(&line, &run, "open", Some(json!([timer]))),
-        with(&line, &run, "open", Some(json!([approval]))),
+    let later_rehearsals = [
+        with(&rehearsed, &run, "edition", Some(json!(2))),
+        with(&rehearsed, &run, "status", Some(json!("pending"))),
+        with(&rehearsed, &run, "written_by", Some(json!("runner"))),
+        with(&rehearsed, &run, "open", Some(json!([timer]))),
+        with(&rehearsed, &run, "open", Some(json!([approval]))),
         with(
-            &line,
+            &rehearsed,
             &format!("{record}/firings/0"),
             "phase",
             Some(json!("held")),
         ),
+    ];
+    let later = [
         with(&deployment, "/error/details", "stage", Some(json!("later"))),
         with(
             &deployment,
@@ -78,40 +84,49 @@ fn a_later_record_and_a_later_deployment_refusal_pass_the_schema() {
         ),
     ];
 
-    assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()));
+    assert_eq!(of_rehearsal(&rehearsed), Ok(Vec::new()));
+    assert_eq!(complaints_at(SCHEMA, &deployment), Ok(Vec::new()));
+    for rehearsed in later_rehearsals {
+        assert_eq!(of_rehearsal(&rehearsed), Ok(Vec::new()), "{rehearsed}");
+    }
     for line in later {
         assert_eq!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
 }
 
-/// A later line still holds what no build of version 1 leaves out: the tag of each sum that the line's schema opens, and what every case of a sum holds, so a deployment's refusal of any stage holds a reason (deployments §3), which its type states of every stage and what is open names its node; and an edition is a whole number from 1. A later stage with one reason of any form passes.
+/// A later line, and a later rehearsal, still hold what no build of version 1 leaves out: the tag of each sum that their schemas open, and what every case of a sum holds, so a deployment's refusal of any stage holds a reason (deployments §3), which its type states of every stage and what is open names its node; and an edition is a whole number from 1. A later stage with one reason of any form passes.
 ///
-/// Scenario: a line of `not_passed` that carries an ended rehearsal with its record has, one at a time, the `status` of its run taken out, the `phase` of a firing taken out, an entry `approval` open with no `node`, an edition -1, and an edition 0. A line that carries a `deployment_refused` problem has its `stage` taken out, and its `reasons` empty; and is given the stage `later` with no `reasons`, with `reasons` empty, and with one reason that this build does not know.
+/// Scenario: an ended rehearsal with its record, judged by the definition `Rehearsed` of the rehearsal's schema, has, one at a time, the `status` of its run taken out, the `phase` of a firing taken out, an entry `approval` open with no `node`, an edition -1, and an edition 0. A line that carries a `deployment_refused` problem has its `stage` taken out, and its `reasons` empty; and is given the stage `later` with no `reasons`, with `reasons` empty, and with one reason that this build does not know.
 ///
 /// Expected behavior:
-/// - each line that leaves something out, or holds an edition of -1 or of 0, fails;
+/// - each rehearsal and each line that leaves something out, or holds an edition of -1 or of 0, fails;
 /// - the later stage with one reason passes.
 #[test]
 fn a_later_line_still_holds_its_tags_and_what_every_case_holds() {
-    let line = not_passed();
-    let record = "/error/details/scenarios/0/record";
+    let rehearsed = ended();
+    let record = "/record";
     let run = format!("{record}/run");
     let deployment = carried(Reason::DeploymentRefused);
     let later = with(&deployment, "/error/details", "stage", Some(json!("later")));
     let unnamed = json!({"open": "approval", "tag": "t1", "key": "k1"});
 
+    let refused_rehearsals = [
+        with(&rehearsed, &run, "status", None),
+        with(&rehearsed, &format!("{record}/firings/0"), "phase", None),
+        with(&rehearsed, &run, "open", Some(json!([unnamed]))),
+        with(&rehearsed, &run, "edition", Some(json!(-1))),
+        with(&rehearsed, &run, "edition", Some(json!(0))),
+    ];
     let refused = [
-        with(&line, &run, "status", None),
-        with(&line, &format!("{record}/firings/0"), "phase", None),
-        with(&line, &run, "open", Some(json!([unnamed]))),
-        with(&line, &run, "edition", Some(json!(-1))),
-        with(&line, &run, "edition", Some(json!(0))),
         with(&deployment, "/error/details", "stage", None),
         with(&deployment, "/error/details", "reasons", Some(json!([]))),
         with(&later, "/error/details", "reasons", None),
         with(&later, "/error/details", "reasons", Some(json!([]))),
     ];
 
+    for rehearsed in refused_rehearsals {
+        assert_ne!(of_rehearsal(&rehearsed), Ok(Vec::new()), "{rehearsed}");
+    }
     for line in refused {
         assert_ne!(complaints_at(SCHEMA, &line), Ok(Vec::new()), "{line}");
     }
@@ -126,7 +141,7 @@ fn a_later_line_still_holds_its_tags_and_what_every_case_holds() {
 
 /// A line of a rehearsal that a later build of version 1 writes passes the schema, since scenario §6 names what this build does not write yet and does not call these sets closed: a rehearsal that stopped as `waiting`, with a record that holds a run, a refusal of a scenario for a reason that this build does not know, and a difference of an entry of `receipts`, which a later build writes with its first message edge. A difference is told apart by its `at`, so one of this build's expectations that is not in form is still refused.
 ///
-/// Scenario: a line of `not_passed` is given a scenario that stopped as `waiting`, with the record of the ended rehearsal of the test; a line of `scenario_refused` is given a scenario refused as `scenario_too_large`, with a key of its own; a difference of `/expect/receipts/0` with a `found` and one with none, a difference of `/expect/status` whose `expected` is a number, one of `/expect/tokens/0` whose `expected` is a text, and two whose `at` is no JSON Pointer, a plain text and one with the escape `~2`, are judged by the definition `Difference` of the line's schema.
+/// Scenario: a line of `not_passed` is given a scenario, by its file, that stopped as `waiting`; a line of `scenario_refused` is given a scenario, by its file, refused as `scenario_too_large`, with a key of its own; a difference of `/expect/receipts/0` with a `found` and one with none, a difference of `/expect/status` whose `expected` is a number, one of `/expect/tokens/0` whose `expected` is a text, and two whose `at` is no JSON Pointer, a plain text and one with the escape `~2`, are judged by the definition `Difference` of the line's schema.
 ///
 /// Expected behavior:
 /// - each line passes, and so does each difference of `receipts`;
@@ -142,9 +157,10 @@ fn a_later_rehearsal_passes_the_schema() {
         count: 1,
         scenarios: Vec::new(),
     }));
-    let [ended, _, _] = values::rehearsals().map(|rehearsed| written(&rehearsed));
-    let waiting = json!([{"stopped": "waiting", "scenario": "s", "record": ended["record"], "differences": []}]);
-    let too_large = json!([{"reasons": [{"reason": "scenario_too_large", "bytes": 1_048_577}]}]);
+    let file = "/srv/flows/s.scenario.json";
+    let waiting = json!([{"stopped": "waiting", "file": file, "scenario": "s", "differences": []}]);
+    let too_large =
+        json!([{"file": file, "reasons": [{"reason": "scenario_too_large", "bytes": 1_048_577}]}]);
     let receipts = json!({
         "at": "/expect/receipts/0",
         "expected": {"edge": "tell_desk", "receipt": "delivered"},

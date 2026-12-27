@@ -6,11 +6,10 @@
 use std::num::NonZeroU32;
 
 use graphs::Finding;
-use rehearsals::{Rehearsed, ScenarioRefusal};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::{Code, ProgramReason, SettingRefusal};
+use crate::{Code, NotPassedScenario, ProgramReason, RefusedScenario, SettingRefusal};
 
 /// The details of `invalid_word`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -342,8 +341,8 @@ pub struct DocumentRefused {
 pub struct ScenarioRefused {
     /// How many scenarios do not fit.
     pub count: u32,
-    /// As many as fit (command line §10).
-    pub scenarios: Vec<ScenarioRefusal>,
+    /// As many as fit (command line §10), each by its file, with its name where one was read and each thing that does not fit.
+    pub scenarios: Vec<RefusedScenario>,
 }
 
 /// The details of `not_passed`.
@@ -353,6 +352,6 @@ pub struct NotPassed {
     pub passed: u32,
     /// How many did not.
     pub not_passed: u32,
-    /// As many of those that did not pass as fit (command line §10).
-    pub scenarios: Vec<Rehearsed>,
+    /// As many of those that did not pass as fit (command line §10), each by its file, with how its rehearsal stopped and its differences.
+    pub scenarios: Vec<NotPassedScenario>,
 }
