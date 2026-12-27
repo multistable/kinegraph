@@ -199,7 +199,7 @@ fn standard_output_is_kept_as_far_as_the_bound_and_one_byte_more() {
 /// - it keeps no more lines than 4,096 bytes divided by three, each of them empty.
 #[test]
 fn empty_lines_are_kept_within_the_bound() {
-    let folder = folder("empty");
+    let folder = folder("emptylines");
 
     let given = shell(&folder, "yes '' | head -n 20000 >&2");
 
