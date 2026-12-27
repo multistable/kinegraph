@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `check` takes of the paths that it is given (command line §8): a file whatever its name, a folder's documents in the order of their names and none of a folder beneath, the folder in which the program was started where it is given none, a document that two paths give once, and every path read before anything is judged.
+//! What `check` takes of the paths that it is given (command line §8): a file whatever its name, a folder's documents in the order of their names and none of a folder beneath, the folder in which the program was started where it is given none, a document that two paths give once, and each path read in its turn, in the order given, before anything is judged.
 
 use output::{Checked, FileUnreadable, NoFile, ProgramRefusal};
 
@@ -156,4 +156,28 @@ fn a_path_where_nothing_stands_is_no_file_and_refuses_before_anything_is_judged(
     });
     assert_eq!(alone, Err(no_file.clone()));
     assert_eq!(after, Err(no_file));
+}
+
+/// Each path is read in its turn, its documents and their lock file, before the next is taken, so an earlier path that is not read refuses the invocation before a later one where nothing stands.
+///
+/// Scenario: `check` is given a file whose bytes are not UTF-8, then `missing`, where nothing stands; then a folder whose lock file's bytes are not UTF-8, then `missing`.
+///
+/// Expected behavior:
+/// - the first is refused as `file_unreadable`, `not_utf8`, of the file;
+/// - the second as `file_unreadable`, `not_utf8`, of the folder's lock file.
+#[test]
+fn an_earlier_path_that_is_not_read_refuses_before_a_later_one_where_nothing_stands() {
+    let folder = folder("aeptinrrbaloewns");
+    let bytes = written(&folder, "bytes.json", [0xff]);
+    let locked = folder.join("locked");
+    written(&locked, "refunds.workflow.json", plain("refunds"));
+    let lock = written(&locked, "kinds.lock.json", [0xff]);
+    let missing = std::path::Path::new("missing");
+
+    let file_first = checked(&[&bytes, missing], &folder);
+    let lock_first = checked(&[&locked, missing], &folder);
+
+    let unreadable = |path| ProgramRefusal::FileUnreadable(FileUnreadable::NotUtf8 { path });
+    assert_eq!(file_first, Err(unreadable(at(&bytes))));
+    assert_eq!(lock_first, Err(unreadable(at(&lock))));
 }

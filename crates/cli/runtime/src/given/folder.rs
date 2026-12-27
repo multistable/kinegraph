@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The files that a leaf takes of the paths that it is given (command line §8): a path names a file or a folder. A file is taken whatever its name. Of a folder, the files that stand in it whose names end in the leaf's own ending, `.workflow.json` for documents and `.scenario.json` for scenarios, and none of a folder beneath it, each in the order of their names, byte by byte; a folder that stands in it is no file, whatever its name. Given no path, the leaf works on the folder in which the program was started. A file that two paths give is taken once, by its path as the system resolves it, where it first comes.
 //!
-//! Every path is read before anything is judged, in the order given, and the first that is refused refuses them all: `no_file` of a path where nothing stands, with the path as the system resolves it, and of a folder that holds none of the files that the leaf takes of it, with the folder's path; `read_refused` of a path or a folder that the system refuses to read, with what it said. A relative path, or none, where the folder that the program was started in cannot be read is `no_file` of the path as it was given, `.` for none. Each path is held as a line carries a text that the caller gave, by [`cut_path`].
+//! Every path is read before anything is judged, in the order given: each file that a path gives is handed to the leaf to read before the next path is taken, so the first that is refused, in that order, refuses them all. A path is refused as `no_file` where nothing stands there, or where a path goes through a file as though it were a folder, with the path as the system resolves it, and where a folder holds none of the files that the leaf takes of it, with the folder's path; as `read_refused` where the system refuses to read it, with what it said. A relative path, or none, where the folder that the program was started in cannot be read is `no_file` of the path as it was given, `.` for none. Each path is held as a line carries a text that the caller gave, by [`cut_path`].
 
 use std::fs;
 use std::io::ErrorKind;
@@ -12,38 +12,54 @@ use output::{FileRefused, NoFile};
 use super::cut_path;
 use super::file::{NotText, resolved};
 
-/// Returns the files that a leaf takes of `paths`, in their order, each once: a file as it is, and of a folder the files in it whose names end in `ending`, in the order of their names, byte by byte; of no path, the folder that `folder` gives, the one in which the program was started, which is asked for only where a path is relative or none is given.
+/// Hands `read` each file that a leaf takes of `paths`, in their order, each once: a file as it is, and of a folder the files in it whose names end in `ending`, in the order of their names, byte by byte; of no path, the folder that `folder` gives, the one in which the program was started, which is asked for only where a path is relative or none is given. Each file of a path is handed to `read` before the next path is taken.
 ///
 /// # Errors
 ///
-/// [`NotText`] of the first path, in the order given, that is refused: `no_file` where nothing stands there, or where a folder holds none of the files that the leaf takes of it; `read_refused` where the system refuses to read it.
-pub fn taken(
+/// [`NotText`] of the first, in that order, that is refused: of a path, `no_file` where nothing stands there, or where a folder holds none of the files that the leaf takes of it, and `read_refused` where the system refuses to read it; or what `read` met.
+pub fn read_taken(
     paths: &[PathBuf],
     ending: &str,
     folder: &dyn Fn() -> Option<PathBuf>,
-) -> Result<Vec<PathBuf>, NotText> {
+    read: &mut dyn FnMut(&Path) -> Result<(), NotText>,
+) -> Result<(), NotText> {
+    let mut seen: Vec<PathBuf> = Vec::new();
     if paths.is_empty() {
         let started = folder().ok_or_else(|| {
             NotText::NoFile(NoFile {
                 path: cut_path(Path::new(".")),
             })
         })?;
-        return of_path(&started, ending);
+        return read_once(of_path(&started, ending)?, &mut seen, read);
     }
-    let mut files: Vec<PathBuf> = Vec::new();
     for named in paths {
         let Some(path) = resolved(named, folder) else {
             return Err(NotText::NoFile(NoFile {
                 path: cut_path(named),
             }));
         };
-        for file in of_path(&path, ending)? {
-            if !files.contains(&file) {
-                files.push(file);
-            }
+        read_once(of_path(&path, ending)?, &mut seen, read)?;
+    }
+    Ok(())
+}
+
+/// Hands `read` each of `files`, in their order, that is none of `seen`, the files handed before, and keeps it among them.
+///
+/// # Errors
+///
+/// What `read` met, of the first that it met it of.
+fn read_once(
+    files: Vec<PathBuf>,
+    seen: &mut Vec<PathBuf>,
+    read: &mut dyn FnMut(&Path) -> Result<(), NotText>,
+) -> Result<(), NotText> {
+    for file in files {
+        if !seen.contains(&file) {
+            read(&file)?;
+            seen.push(file);
         }
     }
-    Ok(files)
+    Ok(())
 }
 
 /// Returns what a leaf takes of `path`, as the system resolves it: itself where it is no folder, and otherwise the files in it whose names end in `ending`, in the order of their names, byte by byte.

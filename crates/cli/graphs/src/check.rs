@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! `check [<path>...]`: each document that the leaf is given, checked where it is, beside the lock file of its own folder (command line §8, document §7, manifest §5).
 //!
-//! It reads first, and judges after (command line §8): the paths, in the order given, then each document and the lock file of its folder, each folder's once; the first that is refused refuses the invocation, as `no_file`, `read_refused` or `file_unreadable`, with its path as the system resolves it (command line §5). A folder that holds no lock file has none, and its documents are checked beside none. Then the check parses each lock file once, and each document, and checks each document that it parsed beside its folder's lock file where the check took that lock file. Every finding, of a document or of a lock file, stands in `document_refused`, file by file in the order of the files' paths as text, and in one file in the check's order (types §3); each finding's `file` is its file's path as the system resolves it, carried as `no_file` carries a path.
+//! It reads first, and judges after (command line §8): each path in the order given, and of each the documents that it gives, each followed, where it is the first of its folder, by that folder's lock file, before the next path is taken; the first that is refused, in that order, refuses the invocation, as `no_file`, `read_refused` or `file_unreadable`, with its path as the system resolves it (command line §5). A folder that holds no lock file has none, and its documents are checked beside none. Then the check parses each lock file once, and each document, and checks each document that it parsed beside its folder's lock file where the check took that lock file. Every finding, of a document or of a lock file, stands in `document_refused`, file by file in the order of the files' paths as text, and in one file in the check's order (types §3); each finding's `file` is its file's path as the system resolves it, carried as `no_file` carries a path.
 
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use check::{LockFile, check, check_lock_file, parse};
-use cli_runtime::{NotText, cut_path, file_text, taken};
+use cli_runtime::{NotText, cut_path, file_text, read_taken};
 use graphs::Finding;
 use output::{
     Asks, Checked, DocumentRefused, Effect, Lasting, Leaf as Fields, LeafError, PROGRAM,
@@ -109,18 +109,19 @@ pub(crate) fn ran(
                 .map(PathBuf::from)
                 .collect()
         });
-    let files = taken(&paths, ENDING, folder).map_err(refusal)?;
     let mut locks: Vec<Lock> = Vec::new();
     let mut documents = Vec::new();
-    for file in &files {
-        let text = file_text(file).map_err(refusal)?;
+    read_taken(&paths, ENDING, folder, &mut |file| {
+        let text = file_text(file)?;
         let lock_file = lock_of(file, &mut locks)?;
         documents.push(Document {
-            path: file.clone(),
+            path: file.to_owned(),
             text,
             lock_file,
         });
-    }
+        Ok(())
+    })
+    .map_err(refusal)?;
     let findings = judged(&documents, &locks);
     if findings.is_empty() {
         return Ok(Checked {
@@ -138,7 +139,7 @@ pub(crate) fn ran(
 /// # Errors
 ///
 /// `read_refused` or `file_unreadable` of a lock file that stands there and is not read as text.
-fn lock_of(document: &Path, locks: &mut Vec<Lock>) -> Result<usize, ProgramRefusal> {
+fn lock_of(document: &Path, locks: &mut Vec<Lock>) -> Result<usize, NotText> {
     let folder = document.parent().unwrap_or(document).to_owned();
     if let Some(place) = locks.iter().position(|lock| lock.folder == folder) {
         return Ok(place);
@@ -147,9 +148,7 @@ fn lock_of(document: &Path, locks: &mut Vec<Lock>) -> Result<usize, ProgramRefus
     let text = match file_text(&path) {
         Ok(text) => Some(text),
         Err(NotText::NoFile(_)) => None,
-        Err(not_text @ (NotText::ReadRefused(_) | NotText::Unreadable(_))) => {
-            return Err(refusal(not_text));
-        }
+        Err(not_text @ (NotText::ReadRefused(_) | NotText::Unreadable(_))) => return Err(not_text),
     };
     locks.push(Lock { folder, path, text });
     Ok(locks.len().saturating_sub(1))
