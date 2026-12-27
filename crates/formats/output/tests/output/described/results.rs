@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Each leaf's result against the schema that it names, among them what `runs read` gives of a record, whole and cut.
+//! Each leaf's result against the schema that it names, among them what `runs read` gives of a record, and what `releases plan`, `releases deploy` and `releases deployment` give of a plan and of a deployment, each whole and cut.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::num::NonZeroU64;
+use std::num::{NonZeroU32, NonZeroU64};
 
 use access::Whoami;
+use graphs::{Digest, WorkflowName};
 use kinegraph_output::{
-    Checked, CutRecord, CutRun, Described, FirstWord, Group, LeafResult, Listing, Migrated,
-    NoneFailed, Program, ReadResult, Tested, Version, generated,
+    Checked, CutChanges, CutRecord, CutRun, DeployResult, DeploymentResult, Described, FirstWord,
+    Group, LeafResult, Listing, Migrated, NoneFailed, PlanResult, Program, ReadResult, Tested,
+    Version, generated,
 };
+use releases::{Change, DeployReply, Deployment, Labels};
 use serde_json::{Value, json};
 
 use crate::doctor::checks::none_failed;
@@ -37,12 +40,12 @@ fn named<T: LeafResult>(value: &T) -> (&'static str, Value) {
 
 /// Each leaf's result names a schema that is published, and its value passes it.
 ///
-/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run.
+/// Scenario: the schemas that `whoami`'s reply, `describe`'s result, `doctor`'s checks of which none failed, the program's version, the listing, `migrate`'s result, `check`'s result, `test`'s result, the reply of `start` that `runs start` gives, and what `runs read` gives name are looked up among the files that the crate generates, and a value of each is validated against its own: the listing of first words, `migrate`'s result with the version that it found and without, `check`'s of two documents, `test`'s of two scenarios that passed, `start`'s reply with each verdict, and of `runs read` the reply of a whole record and of an update in which nothing changed, each whole, then a record cut to what fits a line, of a run that has ended and of an update that holds no run; then of `releases plan` a plan of an added and a retired workflow, of `releases deploy` its deployment's reply and of `releases deployment` the deployment, each whole, and each cut to how many of its changes are of each `change`, the deployment's with its number.
 ///
 /// Expected behavior:
 /// - each name is a file that the crate writes under `contracts/schemas/`, with a definition in it where the name gives one;
 /// - each value passes its schema;
-/// - a cut record with no `counts`, or with a count that is a text, does not pass what `runs read` names;
+/// - a cut record with no `counts`, or with a count that is a text, does not pass what `runs read` names, and a cut plan or deployment with no `counts`, or with a count that is a text, does not pass what any of the three leaves of releases names;
 /// - `whoami`'s reply does not pass the schema that `doctor`'s checks name, and a count of documents that is a text does not pass what `check` names, nor a count of scenarios that is a text what `test` names, so the names are not judged by a schema that takes anything.
 #[test]
 fn each_leaf_result_names_a_published_schema() {
@@ -82,6 +85,7 @@ fn each_leaf_result_names_a_published_schema() {
             .map(|reply| named(&ReadResult::Whole(Box::new(reply)))),
     )
     .chain(cut_records().iter().map(named))
+    .chain(released())
     .collect::<Vec<_>>();
 
     for (name, value) in &results {
@@ -110,6 +114,58 @@ fn each_leaf_result_names_a_published_schema() {
             "{unlike}"
         );
     }
+    for unlike in [json!({"number": 3}), json!({"counts": {"added": "2"}})] {
+        for schema in [
+            PlanResult::SCHEMA,
+            DeployResult::SCHEMA,
+            DeploymentResult::SCHEMA,
+        ] {
+            assert_ne!(
+                complaints_of_named(schema, &unlike),
+                Ok(Vec::new()),
+                "{schema} {unlike}"
+            );
+        }
+    }
+}
+
+/// Returns what the three leaves of releases give, each by the name of its schema: a plan of an added and a retired workflow, the reply of its deployment and the deployment read back, each whole, then each cut to how many of its changes are of each `change`, the deployment's with its number.
+fn released() -> Vec<(&'static str, Value)> {
+    let workflow = |name: &str| WorkflowName::written(name).unwrap();
+    let changes = vec![
+        Change::Added {
+            workflow: workflow("refunds"),
+            revision: Digest::from_sha256([0xab; 32]),
+        },
+        Change::Retired {
+            workflow: workflow("orders"),
+        },
+    ];
+    let number = NonZeroU32::new(3).unwrap();
+    let deployment = Deployment {
+        number,
+        made_by: "development".to_owned(),
+        made_at: "2026-12-25T09:00:00Z".parse().unwrap(),
+        prune: true,
+        labels: Labels::default(),
+        evidence: Some(json!({"passed": 1}).as_object().unwrap().clone()),
+        changes: changes.clone(),
+    };
+    let counts = BTreeMap::from([("added".to_owned(), 1), ("retired".to_owned(), 1)]);
+    let cut = |number| CutChanges {
+        number,
+        counts: counts.clone(),
+    };
+    vec![
+        named(&PlanResult::Whole {
+            changes: changes.clone(),
+        }),
+        named(&PlanResult::Cut(cut(None))),
+        named(&DeployResult::Whole(DeployReply { number, changes })),
+        named(&DeployResult::Cut(cut(Some(number)))),
+        named(&DeploymentResult::Whole(Box::new(deployment))),
+        named(&DeploymentResult::Cut(cut(Some(number)))),
+    ]
 }
 
 /// Returns what `runs read` gives of two records cut to what fits a line: of a run that has ended, and of an update that holds no run.

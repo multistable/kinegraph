@@ -31,8 +31,8 @@ pub use program_reason::ProgramReason;
 pub use read::NotALine;
 pub use refusal::ProgramRefusal;
 pub use result::{
-    Checked, CutRecord, CutRun, FirstWord, Group, LeafItem, LeafResult, Listing, Migrated,
-    ReadResult, Tested, Version,
+    Checked, CutChanges, CutRecord, CutRun, DeployResult, DeploymentResult, FirstWord, Group,
+    LeafItem, LeafResult, Listing, Migrated, PlanResult, ReadResult, Tested, Version,
 };
 pub use said::{LineError, LineReason, Out, Ran, Refused, Said};
 pub use scenarios::{NotPassedScenario, RefusedScenario};

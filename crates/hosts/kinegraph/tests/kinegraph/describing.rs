@@ -82,7 +82,7 @@ fn each_example_of_a_leaf_that_asks_a_server_names_the_server() {
 /// - it prints one line that passes the line's schema, and nothing on standard error, and exits 0;
 /// - its `command` is `kinegraph describe`, and its `args` `{}`;
 /// - its `program` is exactly the four fields, in their order, and passes the committed schema of the description;
-/// - its next actions describe `check`, `test`, `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in the order of the tree.
+/// - its next actions describe `check`, `test`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in the order of the tree.
 #[test]
 fn describe_prints_its_line_with_the_programs_description() {
     let (line, exit) = line(&["describe"]);
@@ -112,6 +112,9 @@ fn describe_prints_its_line_with_the_programs_description() {
             "kinegraph describe runs start",
             "kinegraph describe runs read",
             "kinegraph describe runs wait",
+            "kinegraph describe releases plan",
+            "kinegraph describe releases deploy",
+            "kinegraph describe releases deployment",
             "kinegraph describe serve",
             "kinegraph describe migrate",
             "kinegraph describe describe"
@@ -295,7 +298,7 @@ fn a_name_of_another_kind_is_answered_with_its_senses() {
 ///
 /// Expected behavior:
 /// - each line's `command` is `kinegraph`, its `args` `{}`, and it exits 0;
-/// - its result holds four groups: `check` and `test`, of an author in a folder; `runs`, of whoever asks a server, with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
+/// - its result holds four groups: `check` and `test`, of an author in a folder; `runs` and `releases`, of whoever asks a server, each with the description of its first word; `serve` and `migrate`, of whoever runs a server; then `describe`; each leaf with the description that `describe <path>` gives it;
 /// - its next actions describe `check`, the first item, then the program;
 /// - the two lines are the same.
 #[test]
@@ -315,7 +318,10 @@ fn the_bare_program_lists_its_first_words_in_their_groups() {
         listed["result"],
         json!({"groups": [
             {"first_words": [word("check"), word("test")]},
-            {"first_words": [{"word": "runs", "description": "Start the runs of a space, and read their records."}]},
+            {"first_words": [
+                {"word": "runs", "description": "Start the runs of a space, and read their records."},
+                {"word": "releases", "description": "Plan, make and read the deployments of a space."},
+            ]},
             {"first_words": [word("serve"), word("migrate")]},
             {"first_words": [word("describe")]},
         ]})

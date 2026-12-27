@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: Apache-2.0
+//! `releases plan [<folder>]`: the call `plan` (API §7.2, deployments §6), of what the folder's documents, checked and rehearsed, or the stated revisions, would change, and the reply that holds `changes` as its result.
+//!
+//! A plan that holds `refusal` is refused as `deploy` of the same would be: `deployment_refused`, whose details are the refusal, made as the server makes that problem and carried as a server's problem is (command line §2, §8). Where the invocation gave neither `--labels` nor `--revision`, the next action makes the deployment that the plan shows, of the folder as the system resolves it, with `--prune` where it was given.
+
+use std::path::Path;
+
+use access::Permission;
+use cli_client::{ASKED, Client, Files, Met, Passed, parameters, reply_unread, template};
+use cli_runtime::shell_word;
+use output::{
+    Asks, Context, Effect, Lasting, Leaf as Fields, NextAction, PROGRAM, PlanResult, ProblemRead,
+    Reason, ResultSchema,
+};
+use serde_json::{Map, Value, json};
+
+use crate::deployment::cut;
+use crate::stated::{ANSWERED, Evidence, MEETS, TIMEOUT, properties, stated};
+
+/// The leaf's path.
+pub(crate) const PATH: &str = "releases plan";
+
+/// Returns what the leaf's description is made from.
+pub(crate) fn described() -> Fields {
+    let out = "A file to write the whole plan to, as one JSON value, in place of the result.";
+    Fields {
+        path: PATH.to_owned(),
+        description: "Plan a deployment to the space of a folder's documents, checked and rehearsed, or of stated revisions, and give the changes that it would make.".to_owned(),
+        template: template(
+            PATH,
+            "[<folder>] [--revision <revision>] [--prune] [--labels <labels>] [--out <out>]",
+        ),
+        parameters: parameters(properties(None, out), &[]),
+        examples: vec![
+            format!("{PROGRAM} {PATH} refunds{ASKED}"),
+            format!("{PROGRAM} {PATH} refunds --prune{ASKED}"),
+            format!(
+                "{PROGRAM} {PATH} --revision refunds@sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08{ASKED}"
+            ),
+        ],
+        effect: Effect::Read,
+        untrusted: false,
+        asks: Asks::Server {
+            permissions: vec![Permission::Plan],
+        },
+        lasting: Lasting::Finishes {
+            result: ResultSchema::of::<PlanResult>(),
+            timeout_seconds: TIMEOUT,
+        },
+        errors: cli_client::reasons(&MEETS, &ANSWERED),
+    }
+}
+
+/// Returns what the leaf passes back when it runs with `words`, its arguments but `--server`, `--space` and `--out`, through `client`, with the caller's `files`: the reply that holds `changes`, whole and cut, and the next action that makes the deployment that it shows; or what it met.
+///
+/// # Errors
+///
+/// What stating the deployment or the call met; `deployment_refused` of a plan that holds `refusal`; and `reply_unread` of a reply that holds neither.
+pub(crate) async fn ran(
+    words: &Map<String, Value>,
+    client: &Client,
+    files: &mut Files<'_>,
+) -> Result<Passed, Box<Met>> {
+    let stated = stated(words, files, Evidence::Rehearsed).await?;
+    let reply = client
+        .call(Context::Releases, "plan", &stated.body, 0)
+        .await?;
+    if let Some(refusal) = reply.get("refusal") {
+        return Err(refused(refusal));
+    }
+    if !reply.get("changes").is_some_and(Value::is_array) {
+        return Err(reply_unread(Some(200)));
+    }
+    let given = |member| words.contains_key(member);
+    let next_actions = match &stated.folder {
+        Some(folder) if !given("labels") && !given("revision") => {
+            let pruned = if given("prune") { " --prune" } else { "" };
+            vec![deploy(folder, pruned, client)]
+        }
+        Some(_) | None => Vec::new(),
+    };
+    let result = Value::Object(reply);
+    Ok(Passed {
+        cut: cut(&result, None),
+        result,
+        next_actions,
+    })
+}
+
+/// Returns the refusal of a plan that holds `refusal`: the problem `deployment_refused`, whose details are the refusal, as the server writes it where `deploy` of the same is refused (API §4, §7.2).
+fn refused(refusal: &Value) -> Box<Met> {
+    let reason = Reason::DeploymentRefused;
+    let problem = json!({
+        "type": reason.address(),
+        "status": reason.status(),
+        "title": reason.title(),
+        "code": reason.class(),
+        "reason": reason.name(),
+        "details": refusal,
+        "fix": reason.fix(),
+    });
+    serde_json::from_value::<ProblemRead>(problem).map_or_else(
+        |_| reply_unread(Some(200)),
+        |problem| Box::new(Met::Problem(problem)),
+    )
+}
+
+/// Returns the next action that makes the deployment that the plan shows: `releases deploy` of `folder`, as the system resolves it, then `pruned`, ` --prune` where it was given and nothing otherwise, of the server and the space that the leaf asked.
+fn deploy(folder: &Path, pruned: &str, client: &Client) -> NextAction {
+    NextAction {
+        command: format!(
+            "{PROGRAM} {} {}{pruned}{}",
+            crate::deploy::PATH,
+            shell_word(&folder.to_string_lossy()),
+            client.asking()
+        ),
+        description: "Make the deployment that the plan shows.".to_owned(),
+    }
+}

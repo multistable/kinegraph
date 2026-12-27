@@ -6,7 +6,7 @@
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use check::{LockFile, check, check_lock_file, parse};
+use check::{Graph, LockFile, Manifest, Parsed, check, check_lock_file, parse};
 use cli_runtime::{Expected, NotText, cut_path, file_text, path_judged, read_taken, same_file};
 use graphs::Finding;
 use output::{
@@ -104,6 +104,15 @@ struct Lock {
     text: Option<String>,
 }
 
+/// What `check` of one folder gives a leaf that deploys the folder: each of its documents as the check read it, in the order of the files' names, and the manifests of the kinds that those documents name, each once, as the lock file holds it (command line §8).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CheckedFolder {
+    /// Each document, as the check read it.
+    pub documents: Vec<Map<String, Value>>,
+    /// The manifests of the kinds that the documents name and that are not kinegraph's own, each once, as written: the documents' in their order, and of one document by kind and then by version.
+    pub manifests: Vec<Map<String, Value>>,
+}
+
 /// Returns what the leaf gives when it runs with `args`, a relative path read from the folder that `folder` gives: how many documents it checked, none of which the check refused.
 ///
 /// # Errors
@@ -121,9 +130,50 @@ pub(crate) fn ran(
                 .map(PathBuf::from)
                 .collect()
         });
+    let checked = checked(&paths, folder)?;
+    Ok(Checked {
+        documents: counted(checked.len()),
+    })
+}
+
+/// Returns what `check` of `folder`, a folder as the system resolves it, gives: as `check` given that folder alone reads and judges it, each document as the check read it and the manifests of the kinds that the documents name, each once.
+///
+/// # Errors
+///
+/// What `check` of the folder would be refused as: what it met as it read, then `document_refused`.
+pub fn checked_folder(folder: &Path) -> Result<CheckedFolder, ProgramRefusal> {
+    let checked = checked(&[folder.to_owned()], &|| None)?;
+    let mut manifests: Vec<&Manifest> = Vec::new();
+    for (_, graph) in &checked {
+        for manifest in graph.manifests() {
+            if !manifests.contains(&manifest) {
+                manifests.push(manifest);
+            }
+        }
+    }
+    Ok(CheckedFolder {
+        documents: (checked.iter())
+            .filter_map(|(parsed, _)| parsed.value().as_object().cloned())
+            .collect(),
+        manifests: manifests
+            .into_iter()
+            .map(|manifest| manifest.written().clone())
+            .collect(),
+    })
+}
+
+/// Returns each document of `paths`, a relative path read from the folder that `folder` gives, as the check parsed it, with its graph, in the order read, none of which the check refused.
+///
+/// # Errors
+///
+/// What it met as it read, of the first path, document or lock file that is refused; then `document_refused`, with every finding of the documents and their lock files.
+fn checked(
+    paths: &[PathBuf],
+    folder: &dyn Fn() -> Option<PathBuf>,
+) -> Result<Vec<(Parsed, Graph)>, ProgramRefusal> {
     let mut locks: Vec<Lock> = Vec::new();
     let mut documents = Vec::new();
-    read_taken(&paths, ENDING, folder, &mut |given| {
+    read_taken(paths, ENDING, folder, &mut |given| {
         let file = same_file(given);
         let text = file_text(&file)?;
         let lock_file = lock_of(&file, &mut locks)?;
@@ -135,16 +185,12 @@ pub(crate) fn ran(
         Ok(())
     })
     .map_err(NotText::refusal)?;
-    let findings = judged(&documents, &locks);
-    if findings.is_empty() {
-        return Ok(Checked {
-            documents: counted(documents.len()),
-        });
-    }
-    Err(ProgramRefusal::DocumentRefused(DocumentRefused {
-        count: counted(findings.len()),
-        findings,
-    }))
+    judged(&documents, &locks).map_err(|findings| {
+        ProgramRefusal::DocumentRefused(DocumentRefused {
+            count: counted(findings.len()),
+            findings,
+        })
+    })
 }
 
 /// Returns the place, among `locks`, of the lock file of `document`'s own folder, the folder of its path as the system resolves it, read at its path under that folder where no document before it is of that folder.
@@ -167,9 +213,14 @@ fn lock_of(document: &Path, locks: &mut Vec<Lock>) -> Result<usize, NotText> {
     Ok(locks.len().saturating_sub(1))
 }
 
-/// Returns every finding of `documents` and of their `locks`: of parsing each lock file once, and each document, then of checking each document beside its folder's lock file where the check took it; file by file, in the order of their paths as the system resolves them, as text, and in one file in the check's order. Each finding's `file` is its file's path, carried as a line carries a path.
-fn judged(documents: &[Document], locks: &[Lock]) -> Vec<Finding> {
+/// Returns each of `documents`, parsed, with the graph that the check made of it beside its folder's lock file, in their order, where the check refused none of them or of their `locks`.
+///
+/// # Errors
+///
+/// Every finding of `documents` and of their `locks`: of parsing each lock file once, and each document, then of checking each document beside its folder's lock file where the check took it; file by file, in the order of their paths as the system resolves them, as text, and in one file in the check's order. Each finding's `file` is its file's path, carried as a line carries a path.
+fn judged(documents: &[Document], locks: &[Lock]) -> Result<Vec<(Parsed, Graph)>, Vec<Finding>> {
     let mut files: Vec<(&Path, Vec<Finding>)> = Vec::new();
+    let mut graphs = Vec::new();
     let taken: Vec<Option<LockFile>> = (locks.iter())
         .map(|lock| {
             let Some(text) = &lock.text else {
@@ -189,7 +240,13 @@ fn judged(documents: &[Document], locks: &[Lock]) -> Vec<Finding> {
         let lock_file = taken.get(document.lock_file).and_then(Option::as_ref);
         let file = cut_path(&document.path);
         let found = match (parse(&document.text, Some(&file)), lock_file) {
-            (Ok(parsed), Some(lock_file)) => check(&parsed, lock_file).err().unwrap_or_default(),
+            (Ok(parsed), Some(lock_file)) => match check(&parsed, lock_file) {
+                Ok(graph) => {
+                    graphs.push((parsed, graph));
+                    Vec::new()
+                }
+                Err(found) => found,
+            },
             (Ok(_), None) => Vec::new(),
             (Err(found), _) => found,
         };
@@ -200,7 +257,12 @@ fn judged(documents: &[Document], locks: &[Lock]) -> Vec<Finding> {
             .as_encoded_bytes()
             .cmp(other.as_os_str().as_encoded_bytes())
     });
-    files.into_iter().flat_map(|(_, found)| found).collect()
+    let findings: Vec<Finding> = files.into_iter().flat_map(|(_, found)| found).collect();
+    if findings.is_empty() {
+        Ok(graphs)
+    } else {
+        Err(findings)
+    }
 }
 
 /// Returns `count` as a published count, the most that 32 bits hold where it is more.

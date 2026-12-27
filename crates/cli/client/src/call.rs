@@ -3,12 +3,13 @@
 //!
 //! A call is a `POST` of one JSON body at the call's address in the space (API §1), with the credential in the `Authorization` header and no `Origin` header (API §3): one exchange of `kinegraph_exchange`. Its reply is waited for 60 seconds beyond the time for which the call asks the server to hold it (command line §6). It is answered with the call's reply, a JSON object read as it came, so that a member of a later build passes through; or with a refusal as a leaf says one (command line §5): a server's problem, carried whole, or the program's own reason, by command line §5's own word for `why`. What the system said of a failed connection has no member in `server_unreachable`'s details, and is not kept: the runtime has no line on which to say it. The call is made once: a caller that meets `transient` runs the same invocation again, which command line §6 makes the same request.
 
+use std::fmt;
 use std::time::Duration;
 
 use exchange::Unreplied;
 use output::{
-    Context, LeafError, ProblemRead, ProgramReason, ProgramRefusal, Reason, Refused, ReplyRead,
-    ReplyUnread, ServerUnreachable, ServerUnverified, UnreachableWhy,
+    Context, LeafError, ProblemRead, ProgramReason, ProgramRefusal, Reason, ReplyRead, ReplyUnread,
+    ServerUnreachable, ServerUnverified, UnreachableWhy,
 };
 use serde_json::{Map, Value};
 
@@ -53,22 +54,37 @@ pub fn reasons(own: &[ProgramReason], answered: &[Reason]) -> Vec<LeafError> {
     program.chain(server).collect()
 }
 
-/// Why a call gave no reply of its own: a refusal as a leaf says it.
+/// Why a call, or a leaf, gave no reply of its own: a refusal as a leaf says it, or what no reason names.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Met {
     /// The program's own reason, where no problem came.
     Program(ProgramRefusal),
     /// A server's problem, carried whole.
     Problem(ProblemRead),
+    /// What no reason names, which the program says on standard error and exits 1 by, with no line: of a leaf that composes `test`, what `test` says so (command line §8).
+    Unnamed(Unnamed),
 }
 
-impl From<&Met> for Refused {
-    /// Returns the refusal that a line says of what the call met.
-    fn from(met: &Met) -> Self {
-        match met {
-            Met::Program(refusal) => Self::from(refusal),
-            Met::Problem(problem) => Self::from(problem),
+/// What a leaf met that no reason names: what the program says of it, on one line of standard error.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unnamed {
+    /// What the program says, on one line.
+    said: String,
+}
+
+impl Unnamed {
+    /// Returns what no reason names, said as `said` says it, on one line.
+    #[must_use]
+    pub fn of(said: &impl fmt::Display) -> Self {
+        Self {
+            said: said.to_string(),
         }
+    }
+}
+
+impl fmt::Display for Unnamed {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.said)
     }
 }
 

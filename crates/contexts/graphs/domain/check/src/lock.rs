@@ -222,7 +222,8 @@ impl Manifest {
     }
 
     /// Returns the manifest, as written.
-    pub(crate) fn written(&self) -> &Map<String, Value> {
+    #[must_use]
+    pub fn written(&self) -> &Map<String, Value> {
         &self.written
     }
 

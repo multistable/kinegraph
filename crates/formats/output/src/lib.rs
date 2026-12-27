@@ -34,16 +34,16 @@ pub use generated::{
     scenario_schema, start_schema, worker_schema,
 };
 pub use line::{
-    Checked, Code, CredentialSource, CredentialUnusable, CredentialWhy, CutRecord, CutRun,
-    DocumentRefused, End, Ended, Event, EventName, FileRefused, FileUnreadable, FirstWord, Group,
-    Heartbeat, InvalidArgument, InvalidVariable, InvalidWord, LaterPlace, Layer, LeafItem,
-    LeafResult, LeafTimedOut, Line, LineError, LineReason, ListenRefused, ListenWhy, Listing,
-    Migrated, Named, NextAction, NoFile, NotALine, NotPassed, NotPassedScenario, Out,
-    ProgramReason, ProgramRefusal, Ran, ReadResult, Readied, Ready, Refused, RefusedScenario,
-    ReplyUnread, RunnerRefused, Said, ScenarioRefused, ServeReady, ServerAsked, ServerUnreachable,
-    ServerUnverified, SettingRefusal, SettingsRefused, Source, SpaceAsked, Tested, UnchangedRetry,
-    Unconfirmed, UnknownLeaf, UnknownOption, Unmade, UnreachableWhy, Unwritten, Version,
-    written_bytes,
+    Checked, Code, CredentialSource, CredentialUnusable, CredentialWhy, CutChanges, CutRecord,
+    CutRun, DeployResult, DeploymentResult, DocumentRefused, End, Ended, Event, EventName,
+    FileRefused, FileUnreadable, FirstWord, Group, Heartbeat, InvalidArgument, InvalidVariable,
+    InvalidWord, LaterPlace, Layer, LeafItem, LeafResult, LeafTimedOut, Line, LineError,
+    LineReason, ListenRefused, ListenWhy, Listing, Migrated, Named, NextAction, NoFile, NotALine,
+    NotPassed, NotPassedScenario, Out, PlanResult, ProgramReason, ProgramRefusal, Ran, ReadResult,
+    Readied, Ready, Refused, RefusedScenario, ReplyUnread, RunnerRefused, Said, ScenarioRefused,
+    ServeReady, ServerAsked, ServerUnreachable, ServerUnverified, SettingRefusal, SettingsRefused,
+    Source, SpaceAsked, Tested, UnchangedRetry, Unconfirmed, UnknownLeaf, UnknownOption, Unmade,
+    UnreachableWhy, Unwritten, Version, written_bytes,
 };
 pub use problem::Problem;
 pub use problem_read::{ProblemRead, REPLY_SECONDS, ReplyRead, seconds_waited};

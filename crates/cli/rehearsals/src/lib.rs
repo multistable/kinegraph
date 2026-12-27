@@ -5,6 +5,8 @@
 //!
 //! What this build does not carry out, and a fault of the program's own, have no reason: each is said by [`NotTested`], whose words name the scenario's file, for the program to write on standard error.
 //!
+//! [`folder_tested`] does what `test` of one folder does, for a leaf that deploys the folder, but that a folder that holds no scenario is not refused (command line §8).
+//!
 //! A leaf gives its result or its refusal, and the program makes the line of it: it builds no line and prints nothing.
 
 mod test;
@@ -14,7 +16,7 @@ use std::path::PathBuf;
 use output::{LeafDescription, NotALeaf, Tested};
 use serde_json::{Map, Value};
 
-pub use test::NotTested;
+pub use test::{NotTested, folder_tested};
 
 /// A leaf of rehearsals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

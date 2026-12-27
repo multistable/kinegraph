@@ -74,6 +74,19 @@ pub fn read_taken(
     Ok(())
 }
 
+/// Hands `read` each file that a leaf takes of the folder at `path`, as [`read_taken`] takes a folder's, but none, and no refusal, where the folder holds none of them: of `releases plan` and `releases deploy`, a folder's scenarios (command line §8).
+///
+/// # Errors
+///
+/// [`NotText`] of `read_refused` where the system refuses to read the folder, or to say anything of an entry of it; or what `read` met.
+pub fn read_in_folder(
+    path: &Path,
+    ending: &str,
+    read: &mut dyn FnMut(&Path) -> Result<(), NotText>,
+) -> Result<(), NotText> {
+    read_once(files_in(path, ending)?, &mut Vec::new(), read)
+}
+
 /// Returns the path that the system resolves `path` to, through each link and `..`, by which two paths are known to give one file or one folder; or `path` itself where the system resolves it to none.
 #[must_use]
 pub fn same_file(path: &Path) -> PathBuf {
@@ -137,6 +150,21 @@ fn standing(path: &Path) -> Result<Option<fs::Metadata>, NotText> {
 ///
 /// [`NotText`] of `no_file`, with the folder's path, where it holds none, and of `read_refused` where the system refuses to read it.
 fn in_folder(path: &Path, ending: &str) -> Result<Vec<Result<PathBuf, NotText>>, NotText> {
+    let files = files_in(path, ending)?;
+    if files.is_empty() {
+        return Err(NotText::NoFile(NoFile {
+            path: cut_path(path),
+        }));
+    }
+    Ok(files)
+}
+
+/// Returns the files that stand in the folder at `path` whose names end in `ending`, as [`in_folder`] takes them, and none where it holds none.
+///
+/// # Errors
+///
+/// [`NotText`] of `read_refused` where the system refuses to read the folder.
+fn files_in(path: &Path, ending: &str) -> Result<Vec<Result<PathBuf, NotText>>, NotText> {
     let entries = fs::read_dir(path).map_err(|error| refused(path, &error))?;
     let mut files = Vec::new();
     for entry in entries {
@@ -151,11 +179,6 @@ fn in_folder(path: &Path, ending: &str) -> Result<Vec<Result<PathBuf, NotText>>,
             Ok(_) => {}
             Err(refusal) => files.push((name, Err(refusal))),
         }
-    }
-    if files.is_empty() {
-        return Err(NotText::NoFile(NoFile {
-            path: cut_path(path),
-        }));
     }
     files.sort_by(|(one, _), (other, _)| one.as_encoded_bytes().cmp(other.as_encoded_bytes()));
     Ok(files.into_iter().map(|(_, file)| file).collect())
