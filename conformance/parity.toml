@@ -1,5 +1,5 @@
 # Written by `cargo run --package replay -- write conformance` from `lists/capabilities.jsonl` and `closed.toml`, and never by hand.
-# 992 rows: 0 closed, 992 open.
+# 996 rows: 0 closed, 996 open.
 
 [[row]]
 kind = "code"
@@ -238,6 +238,11 @@ name = "sim.node.parked"
 
 [[row]]
 kind = "code"
+id = "50f15657ad"
+name = "workflow_not_found"
+
+[[row]]
+kind = "code"
 id = "53075e1407"
 name = "v4/config/skill-tool-by-hand"
 
@@ -350,6 +355,11 @@ name = "v4/agents/bad-suffix"
 kind = "code"
 id = "840527596c"
 name = "tree.decision.unknown-unit"
+
+[[row]]
+kind = "code"
+id = "85438ad37b"
+name = "workflow_inactive"
 
 [[row]]
 kind = "code"
@@ -565,6 +575,11 @@ name = "guard_subject_not_a_path"
 kind = "code"
 id = "d1d58576ad"
 name = "scenario.stub.unknown_output_key"
+
+[[row]]
+kind = "code"
+id = "d23b775010"
+name = "no_direct_source"
 
 [[row]]
 kind = "code"
@@ -3194,6 +3209,10 @@ id = "a238b9690b"
 [[row]]
 kind = "nothing"
 id = "a300852536"
+
+[[row]]
+kind = "nothing"
+id = "a354b5d70b"
 
 [[row]]
 kind = "nothing"
