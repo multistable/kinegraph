@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's tree: `runs start` and `runs read`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
+//! The program's tree: `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
 //!
 //! `serve` and `migrate` take [`CONFIG`] and each option of the settings' table ([`settings::options`]), each with one value, which their templates write in that order: the settings judge a value, so each is passed on as it is written. `describe` takes the words of a name, of the six kinds of command line §7.
 
@@ -62,9 +62,10 @@ pub(crate) enum Leaf {
 
 impl Leaf {
     /// Every leaf, in the order of the tree.
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Runs(cli_runs::Leaf::Start),
         Self::Runs(cli_runs::Leaf::Read),
+        Self::Runs(cli_runs::Leaf::Wait),
         Self::Serve,
         Self::Migrate,
         Self::Describe,
@@ -311,7 +312,7 @@ mod tests {
     /// Scenario: the program's tree is made, and each of its leaves is looked up by its path.
     ///
     /// Expected behavior:
-    /// - it is made, and holds `runs start`, `runs read`, `serve`, `migrate` and `describe`, in that order;
+    /// - it is made, and holds `runs start`, `runs read`, `runs wait`, `serve`, `migrate` and `describe`, in that order;
     /// - each path is that of a leaf that the program runs.
     #[test]
     fn each_leaf_of_the_tree_is_one_that_the_program_runs() {
@@ -323,7 +324,14 @@ mod tests {
 
         assert_eq!(
             paths,
-            ["runs start", "runs read", "serve", "migrate", "describe"]
+            [
+                "runs start",
+                "runs read",
+                "runs wait",
+                "serve",
+                "migrate",
+                "describe"
+            ]
         );
         for path in paths {
             assert_eq!(Leaf::of(path).map(Leaf::path), Some(path));

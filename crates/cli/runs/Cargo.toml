@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "kinegraph-cli-runs"
-description = "The leaves of runs that ask a server: `runs start`, which starts a run of a workflow by its name, and `runs read`, which reads a run's record, whole, in part or into a file, each with its description, its words judged and its one call."
+description = "The leaves of runs that ask a server: `runs start`, which starts a run of a workflow by its name, `runs read`, which reads a run's record, whole, in part or into a file, and `runs wait`, which waits for a run to end and gives its whole record, each with its description, its words judged and its calls."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -253,7 +253,7 @@ Never said, with what is said instead:
 
 **Why an approval's window is `window_seconds`.** `timeout_seconds` is how long one attempt may take (document §2), and an approval makes no attempt. One name for two lengths of time would have each read as the other.
 
-**Why a placeholder is a node.** A graph is most often drawn before every kind in it is written. With the node in the graph, its edges, the reads of what it gives and everything after it are checked and rehearsed now, and what the kind has to take and give is written where the kind's author will read it. A note beside the document would be held to nothing.
+**Why a placeholder is a node.** A document is most often written before every kind that it names is. With the node in the graph, its edges, the reads of what it gives and everything after it are checked and rehearsed now, and what the kind has to take and give is written where the kind's author will read it. A note beside the document would be held to nothing.
 
 **Why a placeholder has an effect's ports.** Most kinds that an author writes are effects. A node that already has `main` and `error` becomes the real one by naming its kind, and no edge or read around it changes.
 

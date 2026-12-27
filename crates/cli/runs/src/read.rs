@@ -148,8 +148,8 @@ fn whole(value: &str, bound: RangeInclusive<u64>) -> Option<u64> {
     (value.parse::<u64>().ok()).filter(|number| digits && bound.contains(number))
 }
 
-/// Returns the record numbered `number` cut to what fits a line: its number, of its run the six fields that hold no content of the run's, and a count of each of its lists.
-fn cut(record: &Value, number: NonZeroU64) -> Value {
+/// Returns the record numbered `number` cut to what fits a line: its number, of its run the six fields that hold no content of the run's, and a count of each of its lists. `runs wait` cuts its record so too.
+pub(crate) fn cut(record: &Value, number: NonZeroU64) -> Value {
     let run = record.get("run").and_then(|run| {
         let field = |name: &str| run.get(name).cloned();
         Some(CutRun {

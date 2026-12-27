@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What the Temporal runner reads back of the starts that were written, beside what [`KeptRuns`](kept_runs::KeptRuns) keeps (Temporal runner §2, §8): a start's `started`, the instant at which it was taken and its revision's digest, which the run's program goes on from; and the starts that wait for a program, which the runner's look at its runs starts.
+//! What the Temporal runner reads back of the starts that were written, beside what [`KeptRuns`](kept_runs::KeptRuns) keeps (Temporal runner §2, §8): a start's `started`, the instant at which it was taken and its revision's digest, which the run's program goes on from; and the starts of pending runs, which the runner's look at its runs starts.
 //!
-//! It reads what `KeptRuns` keeps of a start and no call of that port reads back, and keeps nothing of its own. A start waits from the write that keeps it, which numbers the run's record 1, until a write numbered past it: the write after the run's first step. The write that ends the run takes the start's `started` and its instant away, so a run that ended is read as none, and waits for nothing.
+//! It reads what `KeptRuns` keeps of a start and no call of that port reads back, and keeps nothing of its own. A start's run is pending from the write that keeps it, which numbers the run's record 1, until a write numbered past it: the write after the run's first step. The write that ends the run takes the start's `started` and its instant away, so a run that ended is read as none, and is pending no longer.
 //!
 //! An adapter of this port is an adapter of `KeptRuns` too, over the same store. Each adapter passes [`suite`], which it is handed empty and as an adapter of both ports. What [`suite`] cannot hold, an adapter's [`NotRead::Unavailable`] and its [`NotRead::Unreadable`], is held by the tests of each adapter of a store, which alone can make its store stop or plant in it what it cannot read: for runs' tables in SQLite, those of `crates/contexts/runs/infrastructure/runs-sqlite/tests/runs-sqlite/unreadable.rs` and `crates/contexts/runs/infrastructure/runs-sqlite/tests/runs-sqlite/unavailable.rs`.
 
@@ -29,12 +29,12 @@ pub trait KeptStarts {
         run: &RunId,
     ) -> impl Future<Output = Result<Option<Written>, NotRead>> + Send;
 
-    /// Returns each start, of every space, whose run's record is numbered 1, which no write has passed: in the order of the instants at which they were taken, compared as instants, then of their spaces, then of their runs' ids, the two compared byte by byte.
+    /// Returns each start, of every space, whose run is pending: whose run's record is numbered 1, which no write has passed; in the order of [`Pending::order`].
     ///
     /// # Errors
     ///
     /// [`NotRead::Unavailable`] and [`NotRead::Unreadable`] as for [`KeptStarts::written`].
-    fn waiting(&self) -> impl Future<Output = Result<Vec<Waiting>, NotRead>> + Send;
+    fn pending(&self) -> impl Future<Output = Result<Vec<Pending>, NotRead>> + Send;
 }
 
 /// What a start was kept with, as the run's program goes on from it (Temporal runner §2).
@@ -48,13 +48,21 @@ pub struct Written {
     pub revision: Digest,
 }
 
-/// A start that waits for a program (Temporal runner §8).
+/// A start whose run is `pending` (Temporal runner §8).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Waiting {
+pub struct Pending {
     /// The run's space.
     pub space: Space,
     /// The run's id.
     pub run: RunId,
     /// The instant at which the start was taken.
     pub at: Instant,
+}
+
+impl Pending {
+    /// Returns the start's place in the order of the port's list: the instant at which it was taken, compared as an instant, then its space, then its run's id, the two compared byte by byte.
+    #[must_use]
+    pub fn order(&self) -> (Instant, &Space, &str) {
+        (self.at, &self.space, &self.run.0)
+    }
 }

@@ -12,10 +12,10 @@ use graphs::{Digest, WorkflowName};
 use kept_deployments::KeptDeployments;
 use kept_runs::{KeptRuns, NotKept, NotRead};
 use kept_starts::{KeptStarts, Written};
-use runs::RunId;
 use runs::record::{PartKind, PartText, Record, RecordWrite as Write};
+use runs::{RunId, WholeNumber, whole_number};
 use serde_json::{Map, Value, json};
-use starting::{CheckedGraphs, rule_names};
+use starting::{CheckedGraphs, Waiters, not_given};
 use temporalio_common::ActivityDefinition;
 use temporalio_common::data_converters::RawValue;
 use temporalio_common::error::ApplicationFailure;
@@ -33,7 +33,7 @@ pub const START_READ: &str = "kinegraph.start_read";
 /// The type of the activity that writes a run's record: `kinegraph.record_write`.
 pub const RECORD_WRITE: &str = "kinegraph.record_write";
 
-/// What the server's two activities are made of: what keeps the runs, which reads a start back and writes a record, what keeps the deployments, and the map of checked graphs, which the program reads a graph from.
+/// What the server's two activities are made of: what keeps the runs, which reads a start back and writes a record, what keeps the deployments, the map of checked graphs, which the program reads a graph from, and the waiters of held `read`s, which each write of a record wakes.
 pub(crate) struct Served<S, D> {
     /// What keeps the runs.
     pub(crate) store: Arc<S>,
@@ -41,6 +41,8 @@ pub(crate) struct Served<S, D> {
     pub(crate) deployments: Arc<D>,
     /// The map of checked graphs.
     pub(crate) graphs: Arc<CheckedGraphs>,
+    /// The held `read`s, each told of a write of its run's record that this server made.
+    pub(crate) waiters: Arc<Waiters>,
 }
 
 /// The reading of a written start, as an activity of Temporal's.
@@ -197,7 +199,7 @@ where
         })
     }
 
-    /// Writes the record's write that `input` holds, `{"space", "run", "number", "ends", "parts"}`, and answers `{"kept": true}` where it was made, or where it changes nothing, and `{"kept": false}` where the store keeps no run of the name or the run ended before it; a write that cannot be read, or a store that did not serve the write or cannot read back what the write reads, fails the try, which Temporal tries again, with what it says of it ([`Failed`]).
+    /// Writes the record's write that `input` holds, `{"space", "run", "number", "ends", "parts"}`, and answers `{"kept": true}` where it was made, or where it changes nothing, once it has told the waiters of held `read`s of the write, and `{"kept": false}` where the store keeps no run of the name or the run ended before it; a write that cannot be read, or a store that did not serve the write or cannot read back what the write reads, fails the try, which Temporal tries again, with what it says of it ([`Failed`]).
     async fn record_write(&self, input: &RawValue) -> Result<RawValue, Failed> {
         let (space, run) = named(input)?;
         let unread = || {
@@ -218,7 +220,10 @@ where
             )
         };
         match self.store.write(&space, &run, &write).await {
-            Ok(()) => answer(&json!({"kept": true}), &space, &run),
+            Ok(()) => {
+                self.waiters.written(&space, &run, write.number);
+                answer(&json!({"kept": true}), &space, &run)
+            }
             Err(NotKept::NoRun | NotKept::Ended) => answer(&json!({"kept": false}), &space, &run),
             Err(NotKept::Unavailable) => Err(Failed::Again {
                 line: line("the store did not serve it"),
@@ -243,9 +248,17 @@ fn named(input: &RawValue) -> Result<(Space, RunId), Failed> {
     crate::program::named(&value).ok_or_else(|| unread("the argument names no run"))
 }
 
+/// Returns the count that `value` holds, a whole number above zero, read as the workspace reads a whole number (types §2.6), or none where it holds no such number.
+fn counted(value: &Value) -> Option<NonZeroU64> {
+    match whole_number(value.as_number()?)? {
+        WholeNumber::Unsigned(count) => NonZeroU64::new(count),
+        WholeNumber::Signed(_) => None,
+    }
+}
+
 /// Returns the write of a run's record that `value` holds, as the program writes it ([`written`]).
 fn write_of(value: &Value) -> Option<Write> {
-    let number = NonZeroU64::new(value.get("number")?.as_u64()?)?;
+    let number = counted(value.get("number")?)?;
     let ends = value.get("ends")?.as_bool()?;
     let mut parts = Vec::new();
     for part in value.get("parts")?.as_array()? {
@@ -254,7 +267,7 @@ fn write_of(value: &Value) -> Option<Write> {
             kind: PartKind::new(text("kind")?),
             name: text("name")?,
             place: text("place")?,
-            changed: NonZeroU64::new(part.get("changed")?.as_u64()?)?,
+            changed: counted(part.get("changed")?)?,
             text: text("text")?,
         });
     }
@@ -285,22 +298,6 @@ pub(crate) fn written(space: &Space, run: &RunId, write: &Write) -> Value {
         object.insert("parts".to_owned(), Value::Array(parts));
     }
     value
-}
-
-/// Returns what the server says of why a revision's graph is not given, `not_checked`, of `revision`, naming nothing that the run holds (security §4), as the local runner says it.
-fn not_given(revision: &Digest, not_checked: &NotChecked) -> String {
-    match not_checked {
-        NotChecked::Unavailable => "what keeps the deployments did not serve the call".to_owned(),
-        NotChecked::NotFound => "no revision is kept under its revision's digest".to_owned(),
-        NotChecked::Unreadable => {
-            "its revision cannot be read back, or its texts are not the revision that they were kept as".to_owned()
-        }
-        NotChecked::Refused(findings) => format!(
-            "this build's check refuses its revision {}, by the rules {}",
-            revision.as_str(),
-            rule_names(findings)
-        ),
-    }
 }
 
 /// Returns the failure of a try whose read of `what`, of the run `run` of `space`, the store answered with `not_read`: what a later try may mend where it did not serve the read, and what none mends where it cannot read back what it holds.

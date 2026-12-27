@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::net::Ipv6Addr;
 use std::path::PathBuf;
 
-use runs::ServerRunner;
+use runs::{SPACE_IN_A_QUEUE, ServerRunner, ServerTemporal, TemporalTls};
 
 use crate::address::{is_name, is_port};
 use crate::file::as_written;
@@ -28,40 +28,13 @@ const NAMESPACE: &str = "default";
 /// The server's queue unless it is given another.
 const QUEUE: &str = "kinegraph";
 
-/// What a queue's name of `runner.temporal.queues` writes for the job's space.
-const SPACE: &str = "{space}";
-
 /// The runner that serves the server's runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Runner {
     /// The local runner, on this one server.
     Local,
     /// The Temporal runner, with what the settings under `runner.temporal` say.
-    Temporal(Temporal),
-}
-
-/// What the settings under `runner.temporal` say of the Temporal runner.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Temporal {
-    /// Where Temporal is reached: a host and a port, as `runner.temporal.address` writes them.
-    pub address: String,
-    /// The Temporal namespace that the server works in.
-    pub namespace: String,
-    /// How the server speaks TLS to Temporal, or none where `runner.temporal.tls` is `false`.
-    pub tls: Option<Tls>,
-    /// The server's queue.
-    pub queue: String,
-    /// The queue's name of each namespace of kinds that `runner.temporal.queues` names, by the namespace, `{space}` in it as it is written.
-    pub queues: BTreeMap<String, String>,
-}
-
-/// How the server speaks TLS to Temporal, verifying its certificate and its name.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tls {
-    /// The file of certificates against which Temporal's is verified, in place of the system's own, read from the folder that the program was started in where `runner.temporal.ca` is relative.
-    pub ca: Option<PathBuf>,
-    /// The file that holds the API key that proves the server to Temporal, read as `ca` is.
-    pub api_key_file: Option<PathBuf>,
+    Temporal(ServerTemporal),
 }
 
 /// Where Temporal is reached: a host's name, an IPv4 address or an IPv6 address in brackets, a colon, and a port of 1 to 65535 in digits with no leading zero.
@@ -235,7 +208,7 @@ fn temporal(
     kind: Layer,
     folder: &dyn Fn() -> Option<PathBuf>,
     refusals: &mut Vec<SettingRefusal>,
-) -> Option<Temporal> {
+) -> Option<ServerTemporal> {
     let address = match &told.address {
         Ok(Some(address)) => Some(address.value.0.clone()),
         Ok(None) => {
@@ -257,7 +230,7 @@ fn temporal(
     };
     let namespace = told.namespace.as_ref().ok()?.value.clone();
     let queue = told.queue.as_ref().ok()?.value.clone();
-    Some(Temporal {
+    Some(ServerTemporal {
         address: address?,
         namespace,
         tls: tls?,
@@ -275,7 +248,7 @@ fn tls(
     told: &Told,
     folder: &dyn Fn() -> Option<PathBuf>,
     refusals: &mut Vec<SettingRefusal>,
-) -> Result<Option<Tls>, Refused> {
+) -> Result<Option<TemporalTls>, Refused> {
     let Ok(tls) = &told.tls else {
         return Err(Refused);
     };
@@ -290,7 +263,7 @@ fn tls(
         refusals,
     );
     let (ca, api_key_file) = (ca?, api_key_file?);
-    Ok(tls.value.then_some(Tls { ca, api_key_file }))
+    Ok(tls.value.then_some(TemporalTls { ca, api_key_file }))
 }
 
 /// Returns the file that `read`, the reading of `setting`, names, where it names one, as [`readable`] reads it with `folder`, where `tls` says that TLS is on: where it is off, it is refused with `off`, the change that removes it, and its file is not opened.
@@ -375,7 +348,7 @@ fn queued(
 
 /// Returns whether `name` is a queue's name of `runner.temporal.queues`: a text of one character or more that holds no `{` or `}` once each `{space}` is taken out of it.
 fn is_queue(name: &str) -> bool {
-    !name.is_empty() && !name.replace(SPACE, "").contains(['{', '}'])
+    !name.is_empty() && !name.replace(SPACE_IN_A_QUEUE, "").contains(['{', '}'])
 }
 
 /// Returns the refusal of `runner.temporal.queues`, which the file alone writes, that needs `change`.

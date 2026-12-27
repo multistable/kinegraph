@@ -59,7 +59,7 @@ Each of `next_actions` is a *next action*, an object with `command`, an invocati
 
 A line whose `ok` is `true` holds `result`, and neither `error` nor `fix`. A line whose `ok` is `false` holds `error` and `fix`, and no `result`.
 
-**A leaf that judges says `false` for a no.** `check` judges a document, `test` judges its scenarios, `releases plan` judges the deployment that it plans, and `doctor` judges whether what it is given is ready to work with (§8). Where what such a leaf judged did not pass, its line is a refusal, with what was found in `details`. So one field says whether a caller goes on, and a document that the check refuses is a refusal from the leaf that checks it as it is from the one that deploys it.
+**A leaf that judges says `false` for a no.** `check` judges a document, `test` judges its scenarios, `releases plan` judges the deployment that it plans, `kinds lock --check` judges a project's lock file ([project](project.md) §4), and `doctor` judges whether what it is given is ready to work with (§8). Where what such a leaf judged did not pass, its line is a refusal, with what was found in `details`. So one field says whether a caller goes on, and a document that the check refuses is a refusal from the leaf that checks it as it is from the one that deploys it.
 
 ## 3. The line's version, and a reader's two duties
 
@@ -77,7 +77,7 @@ The exit status of the program gives the *exit class* of the line, so that a scr
 | Exit | Code | Meaning |
 |---|---|---|
 | `0` | none: `ok` is `true` | the leaf did what it was asked |
-| `1` | `generic` | a failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, and a check of `doctor` that fails |
+| `1` | `generic` | a failure that no other code describes: a fault of the program's or of a server's own, a scenario that does not pass, a check of `doctor` that fails, and a lock file that `kinds lock --check` finds stale |
 | `2` | `usage` | the invocation, or a variable that the program reads, is not in a form that the leaf takes |
 | `3` | `not_found` | what the leaf was asked about is not there |
 | `4` | `refused` | what was asked may not be done as things stand |
@@ -87,7 +87,7 @@ The exit status of the program gives the *exit class* of the line, so that a scr
 
 A refusal exits with the class of its `code`, and a result with `0`. A leaf that stays is the exception: it exits `0` where it was told to end or what it follows ended, and otherwise with the class of what ended it, which its `end` event says.
 
-Six of the seven codes are the API's six classes by the same names (API §4), and a server's problem keeps its class (§5). `usage` is the command line's own. The command line's `generic` holds two cases that the API's does not: a scenario that does not pass, and a check of `doctor` that fails.
+Six of the seven codes are the API's six classes by the same names (API §4), and a server's problem keeps its class (§5). `usage` is the command line's own. The command line's `generic` holds three cases that the API's does not: a scenario that does not pass, a check of `doctor` that fails, and a lock file that `kinds lock --check` finds stale ([project](project.md) §4).
 
 **One invocation that asks for the line gets none:** where the system refuses the write of the line, as it does to a pipe whose reader has gone, the program exits as the line that it could not write would have: `0` where the leaf did what it was asked, and otherwise the class of the refusal's `code`. It writes one warning on standard error.
 
@@ -103,13 +103,13 @@ Six of the seven codes are the API's six classes by the same names (API §4), an
 | `unknown_leaf` | `usage` | `caller` | the first positional words spell no path of the tree, and the positional words, all of them, do not spell the first words of one; or the words that `describe` is given are a name of none of the six kinds of §7, where `words` holds that name, not the positional words | `words` |
 | `unknown_option` | `usage` | `caller` | a word that opens with `--` is no option of the leaf; or stands where no leaf is named (before a leaf's path, with the first words of paths, or with no positional word) and is none of `--human`, `--help`, `--verbose` and `--version`; or is `--version` where a positional word or `--help` is given | `option`; and `closest`, where a leaf is named: at most three options of the leaf, those nearest to `option` by edit distance |
 | `invalid_variable` | `usage` | `caller` | a variable that the program reads (§1, §6, §9, §12) holds a value that is not understood, or both of the credential's variables are given. The variables are judged in the order of the sections that state them, and of §6's table, and the refusal names the first that is not understood. What a credential's variable holds is judged as `credential_unusable` says | `variable`, `expected` |
-| `invalid_argument` | `usage` | `caller` | an argument or an option's value is not of the form that the leaf's description states, a switch is given a value, an option is given no value or a second value where it takes one, one that the leaf needs is missing, or a word is given that the leaf takes no argument for. The leaf's words are judged in their order, and the refusal names the first that does not fit; where every word fits, it names the first argument that the leaf needs and was not given, in the order of `required` in its `parameters` | `argument`, the argument's name or the option's, or the word that the leaf takes no argument for; `expected`; and `valid`, where the argument takes one of the words that the leaf's description lists for it: those words |
+| `invalid_argument` | `usage` | `caller` | an argument or an option's value is not of the form that the leaf's description states, a switch is given a value, an option is given no value or a second value where it takes one, one that the leaf needs is missing, a word is given that the leaf takes no argument for, or two options are given of which the leaf's description says that one excludes the other. The leaf's words are judged in their order, and the refusal names the first that does not fit; where every word fits, it names the first argument that the leaf needs and was not given, in the order of `required` in its `parameters` | `argument`, the argument's name or the option's, or the word that the leaf takes no argument for; `expected`; and `valid`, where the argument takes one of the words that the leaf's description lists for it: those words |
 | `unconfirmed` | `usage` | `caller` | a leaf whose effect is `destructive` (§7) was not given `--yes`. Its fix says how to confirm, and no next action holds `--yes` | `would`, what it would do |
 | `no_space` | `usage` | `caller` | a leaf that asks a server about a space was given none (§6) | |
 | `credential_unusable` | `usage` | `caller` | the file that is to hold the credential cannot be read, what it or the variable holds is not UTF-8, or it is no credential: it is empty, longer than 8 KiB, or holds white space inside or a control character | `source`, which is `variable` or `file`, and `why`. Neither holds the credential |
-| `no_file` | `not_found` | `caller` | a file that the invocation names is not there | `path`, as the system resolves it |
+| `no_file` | `not_found` | `caller` | a file that the invocation names is not there; a folder that `dev`, `kinds lock`, `kinds list` or `kinds show` is given is not there (§8); a folder holds none of the files that `check` or `test` takes of it (§8); or a project's folder holds no project file ([project](project.md) §2) | `path`, as the system resolves it |
 | `read_refused` | `refused` | `caller` | the system refuses to read a file that the invocation names | `path`, as the system resolves it, and `why` |
-| `file_unreadable` | `invalid_input` | `caller` | a file that the invocation names is not text: it is a folder, or it is not UTF-8; or it is the file that `--config` names, and is not TOML | `path`, and `why`. For a file that is not TOML, also `line` and `column`, each counted from 1, a column in code points (types §3), where it stops being TOML |
+| `file_unreadable` | `invalid_input` | `caller` | a file that the invocation names is not text: it is a folder, or it is not UTF-8; or it is the file that `--config` names, or a project file ([project](project.md) §2), and is not TOML | `path`, and `why`. For a file that is not TOML, also `line` and `column`, each counted from 1, a column in code points (types §3), where it stops being TOML |
 | `settings_refused` | `invalid_input` | `caller` | a leaf that reads a server's settings is given settings that do not pass ([settings](settings.md) §4) | `count`, how many settings do not pass, and `settings`, as many as fit (§10), each with the setting's name, the layer that its value came from and the change that it needs, as settings §4 says that a refusal names them |
 | `store_refused` | `refused` | `caller` | a server does not start on its store, or `migrate` does not move it, for the reason that `why` names (below) | `why`, and the keys that the table below gives beside it |
 | `store_unreachable` | `transient` | `caller` | the store that the settings name does not answer, or a `postgres` database answers that it cannot serve the server for now, since it is starting or stopping (`sqlstate` `57P03`) or has as many connections as it takes (`53300`) | `why`, and `sqlstate` where the database gave one |
@@ -145,7 +145,7 @@ Where a leaf is named, the next actions of `unknown_option` and of `invalid_argu
 | reading | `version` | the store is at a version that the build does not serve, or a server in production finds none | `server_version`, and `store_version` where there is a store |
 | reading | `not_moved` | a move of the store to the next version was begun and was not made, so the store stays at the version before it (versions §3): the database refuses the move, from its first statement to its commit, for what a statement says or for what the store holds, or a row of a table references no row once the move's statements have run. A move that fails for another cause, as on a full disk, is answered as that cause is at any stage: `store_unreachable`, or the `why` that names it | `server_version`, `store_version`, and `said`, what the database said as it refused, in its words, or `table`, the table of that row |
 
-**A file that the invocation names** is one among its words, such as the document that `check` is given. A file that such a file or a setting names in turn is judged by the page that states that file: a scenario's document as scenario §6 says, and a setting's file as settings §4 says, so `config check` and a start refuse it alike. The lock file that the check reads beside a document (manifest §5) is judged with that document: one that cannot be read is refused as `read_refused` or `file_unreadable`, with its path, and what the check refuses in it is among the findings of `document_refused` under `check`, and of `scenario_refused` under `test`.
+**A file that the invocation names** is one among its words, such as the document that `check` is given. A file that a leaf takes from a folder that it is given (§8), and a project file ([project](project.md) §2), is judged as one that the invocation names. A file that such a file or a setting names in turn is judged by the page that states that file: a scenario's document as scenario §6 says, and a setting's file as settings §4 says, so `config check` and a start refuse it alike. The lock file that the check reads beside a document (manifest §5) is judged with that document: one that cannot be read is refused as `read_refused` or `file_unreadable`, with its path, and what the check refuses in it is among the findings of `document_refused` under `check`, and of `scenario_refused` under `test`.
 
 A leaf may have reasons of its own beside these. Its description lists every reason that an invocation of it can meet (§7), and the page that states the leaf states them.
 
@@ -256,12 +256,20 @@ No leaf that makes one call has an option that its call lacks, but `--server`, `
 
 The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w** `write`, **d** `destructive`; and "stays" marks a leaf that stays (§1).
 
-*An author, in a folder. No server is asked.*
+*An author, in a folder. None asks a server, and `dev` starts one of its own.*
 
 | Leaf | What it does | What it works on | Effect |
 |---|---|---|---|
-| `check` | checks a document where it is | [document](document.md) §7 | r |
-| `test` | rehearses scenarios where they are, each against the document that it names | [scenario](scenario.md) | r |
+| `init <name>` | writes a new project, which passes as it stands | [project](project.md) §3 | w |
+| `check [<path>...]` | checks each document that it is given, where it is | [document](document.md) §7 | r |
+| `test [<path>...]` | rehearses each scenario that it is given, where it is, against the document that it names | [scenario](scenario.md) | r |
+| `dev [<folder>]` | serves a project on this machine, and brings the server to what the folder states when a file of it changes | project §5 | w, stays |
+| `kinds lock [<folder>]` | writes a project's lock file from what its workers' programs give | project §4, [manifest](manifest.md) §5 | w |
+| `kinds list [<folder>]`, `kinds show <kind> [<folder>]` | read the manifests that the check holds a document of the folder to | project §4 | r |
+
+**A path that `check` or `test` is given names a file or a folder.** A file is taken as what the leaf works on, whatever its name. `dev`, `kinds lock`, `kinds list` and `kinds show` take a folder alone: each is refused as `invalid_argument` where its path names a file, and as `no_file` where nothing stands there. Of a folder, a leaf takes the files that stand in it, and none of a folder beneath it: as its documents, the files whose names end in `.workflow.json`, and as its scenarios, those whose names end in `.scenario.json`, each in the order of their names, byte by byte. Given no path, a leaf that takes one works on the folder in which the program was started. `releases plan` and `releases deploy` take a folder's documents and its scenarios so too.
+
+`check` and `test` take any number of paths. Each is refused as `no_file`, with the folder's path, where a folder that it is given holds no document, for `check`, or no scenario, for `test`. `check`'s result holds `documents`, how many documents it checked. `test`'s holds `passed`, how many scenarios it rehearsed, each of which passed; and where it was given one folder, which is a project (project §1), its next actions hold `kinegraph dev` of that folder.
 
 *A reader or an operator of a space. Each asks a server, and makes the call of the [API](api.md) §7 that it names; `runs wait`, `releases plan` and `releases deploy` compose, as their rows say.*
 
@@ -270,7 +278,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `runs start <workflow>` | `start` | w |
 | `runs find` | `find` | r |
 | `runs read <run>` | `read` | r |
-| `runs wait <run>` | `read`, held and asked again until the run has ended. One answer; where the leaf's time is up first, it is refused as `leaf_timed_out` (§7) | r |
+| `runs wait <run>` | `read`, held and asked again until the run has ended. One answer: the run's whole record, as `runs read` gives it where it is given no `--after`. It takes `--out`. Where the leaf's time is up first, it is refused as `leaf_timed_out` (§7) | r |
 | `runs follow <run>` | `follow` | r, stays |
 | `runs message <run>` | `message` | w |
 | `runs answer <run>` | `answer` | w |
@@ -290,7 +298,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `access whoami` | `whoami` | r |
 | `access acts` | `acts` | r |
 
-**A record past the bound, or one that would nest deeper than anything read** (§10), is given by `runs read` as its `number`; of its `run`, its id, its workflow, its revision, its status and the instants at which it started and ended, none of which holds content of the run's; and `counts`, how many items each of its lists holds. The whole record is had with `--out`: no next action asks for it, since only the caller can name the file (§10).
+**A record past the bound, or one that would nest deeper than anything read** (§10), is given by `runs read` and by `runs wait` as its `number`; of its `run`, its id, its workflow, its revision, its status and the instants at which it started and ended, none of which holds content of the run's; and `counts`, how many items each of its lists holds. The whole record is had with `--out`: no next action asks for it, since only the caller can name the file (§10).
 
 *Whoever runs a server, on its machine.*
 
@@ -308,6 +316,7 @@ The tree, by who is asking. Each leaf states its effect (§7): **r** `read`, **w
 | `describe` | says what the program is, what a leaf is, or what a name of the six kinds of §7 is | this page (§7) | r |
 | `docs [<page> [<section>]]` | prints the pages that the build was made from, with no server asked | these pages | r |
 | `doctor` | says whether the settings that it is given and the server of §6 are ready to work with, check by check, with the fix for each fault | this page | r |
+| `skills install` | writes the skills that the build carries into a folder | project §6 | w |
 
 **The tree is bounded:** at most 30 first words and 60 leaves, which the census counts (§14).
 
@@ -366,7 +375,7 @@ A leaf that gives a number that it counted or measured over rows, such as a coun
 
 A leaf that answers a list (§10) gives rows and counts nothing: its result holds none of these.
 
-**A line whose result holds content that a run, a delivery or an upkeep carried holds `untrusted`, `true`** (§2), whether or not the leaf counts. Such content is what a caller, an outside sender, a worker or a model gave: an input, an output, a payload, a message, a label, a key, the words of a failure, the event of a delivery, and the error of an upkeep that failed ([providers](providers.md) §5). A leaf states it in its description (§7), so every result of that leaf holds it, the line of `--out` too, and so does each event of such a leaf that stays. A reader takes the text in it as data, and never as an instruction. Of the leaves of §8, these state it: `runs find`, `runs read`, `runs wait`, `runs follow`, `runs label`, `intake deliveries`, `intake delivery` and `intake subscriptions`.
+**A line whose result holds content that a run, a delivery or an upkeep carried holds `untrusted`, `true`** (§2), whether or not the leaf counts. Such content is what a caller, an outside sender, a worker or a model gave: an input, an output, a payload, a message, a label, a key, the words of a failure, the event of a delivery, the error of an upkeep that failed ([providers](providers.md) §5), and what a worker's program wrote while it worked ([project](project.md) §5). A leaf states it in its description (§7), so every result of that leaf holds it, the line of `--out` too, and so does each event of such a leaf that stays. A reader takes the text in it as data, and never as an instruction. Of the leaves of §8, these state it: `dev`, `runs find`, `runs read`, `runs wait`, `runs follow`, `runs label`, `intake deliveries`, `intake delivery` and `intake subscriptions`.
 
 ## 12. What a session keeps of its invocations
 

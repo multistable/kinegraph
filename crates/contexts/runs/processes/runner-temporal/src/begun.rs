@@ -23,17 +23,11 @@ pub(crate) struct Begun {
 impl Begun {
     /// Returns what the reading gives back of the start `started` taken at `at` of the revision `revision`, whose record is `record` as it stands when the reading is made.
     pub(crate) fn new(started: Started, at: Instant, revision: Digest, record: &Record) -> Self {
-        let seen = Seen {
-            workflow: record.run.workflow.clone(),
-            key: record.run.key.clone(),
-            started_by: record.run.started_by.clone(),
-            labels: record.run.labels.clone(),
-        };
         Self {
             started,
             at,
             revision,
-            seen,
+            seen: Seen::of(record),
         }
     }
 

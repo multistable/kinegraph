@@ -244,3 +244,27 @@ fn a_start_writes_a_pending_record_and_its_first_step_a_running_one() {
             .all(|firing| firing.changed == number(2))
     );
 }
+
+/// What the runner saw of a run is read back from the record that its start wrote, as each runner reads it before it writes the record again (record §1).
+///
+/// Scenario: a start of `refunds`, which the runner saw by `ana` with the key `order-42` and the label `team` of `billing`, is kept at 09:30 with the record that it writes; what the runner saw is read back from that record, and from the record that the first step writes after it.
+///
+/// Expected behavior:
+/// - each gives back what the runner saw: the workflow `refunds`, the key `order-42`, `ana` and the label.
+#[test]
+fn what_the_runner_saw_is_read_back_from_the_record_that_its_start_wrote() {
+    let graph = refunds(&json!({}));
+    let labels = Labels::new(BTreeMap::from([(
+        "team".parse().unwrap(),
+        "billing".to_owned(),
+    )]))
+    .unwrap();
+    let seen = Seen { labels, ..seen() };
+    let start = started("start", json!({}));
+
+    let pending = record_at_start(&digest(), &begun("start", json!({})), hour(0), &seen);
+    let step = step_at(&graph, None, &start, hour(0)).unwrap();
+    let first = record_after(&pending, &graph, &start, hour(0), &step, &seen);
+
+    assert_eq!((Seen::of(&pending), Seen::of(&first)), (seen.clone(), seen));
+}
