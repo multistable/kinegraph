@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::developing::{Developing, END, Workers, project, runs};
+use crate::developing::{Developing, END, Workers, alive, project};
 use crate::first_session::DOCUMENT;
 use crate::running::within;
 
@@ -106,15 +106,16 @@ fn what_is_live_is_what_the_folder_states() {
     assert_eq!((rest, exit), (vec![END.to_owned()], Some(0)));
 }
 
-/// A change that leaves a finding, or after which a worker's program gives no manifests, changes nothing that is live, and the workers' programs that ran go on; the next change that passes ends them and starts them again (law W4).
+/// A change that leaves a finding, after which a worker's program gives no manifests, or whose plan is a refusal, changes nothing that is live, and the workers' programs that ran go on; the next change that passes ends them and starts them again (law W4).
 ///
-/// Scenario: once `dev` is ready over a project whose second worker's program writes a line on each stream, and both lines are told, a document with no name is added; it is removed; then `broken.flag` is added, so that the program gives no manifests; then it is removed.
+/// Scenario: once `dev` is ready over a project whose second worker's program writes its process id to `.saying.id` and a line on each stream, and both lines are told, a document with no name is added; it is removed; then `broken.flag` is added, so that the program gives no manifests; then it is removed; then, once both lines are told again, `code.txt` and a second document of the workflow `refunds` are added together.
 ///
 /// Expected behavior:
 /// - the document with no name gives `checked` with its findings, and no deployment;
 /// - its removal gives `checked` with none, then `deployed`;
 /// - `broken.flag` gives `refused` with `manifests_not_given`, and no deployment;
-/// - until then, no program ended and none wrote again, and the second worker's program still runs a second after the refusal; its removal gives `deployed`, then `reloaded` with 2 programs, which write their lines again.
+/// - until then, no program ended and none wrote again, and the second worker's program, by its process id, runs a second after the refusal; its removal gives `deployed`, then `reloaded` with 2 programs, which write their lines again;
+/// - `code.txt` with the second document gives `checked` with no finding, then `refused` with `deployment_refused`, and no deployment; the second worker's program that was started again, by its process id, runs a second after it.
 #[test]
 fn a_change_that_is_refused_changes_nothing() {
     let refunds = project("changing-refused", Workers::Saying);
@@ -128,11 +129,15 @@ fn a_change_that_is_refused_changes_nothing() {
     let mended = developing.until("deployed");
     std::fs::write(&flag, "").unwrap();
     let not_given = developing.until("refused");
-    let saying = refunds.parent().unwrap().join("saying.sh");
-    let went_on = runs(&saying) && !within(Duration::from_secs(1), || !runs(&saying));
+    let id = refunds.join(".saying.id");
+    let went_on = !within(Duration::from_secs(1), || !alive(&id));
     std::fs::remove_file(&flag).unwrap();
     let reloaded = developing.until("reloaded");
-    let told = developing.until("said");
+    let told = (developing.until("said"), developing.until("said"));
+    std::fs::write(refunds.join("code.txt"), "x").unwrap();
+    std::fs::write(refunds.join("twice.workflow.json"), DOCUMENT).unwrap();
+    let planned = developing.until("refused");
+    let planned_on = !within(Duration::from_secs(1), || !alive(&id));
     developing.signal("TERM");
 
     assert_eq!(names(&found), ["checked"]);
@@ -150,7 +155,20 @@ fn a_change_that_is_refused_changes_nothing() {
     );
     assert!(!names(&reloaded).contains(&"said") && !names(&reloaded).contains(&"worker"));
     assert_eq!(reloaded.last().unwrap()["workers"], 2);
-    assert_eq!(told.last().unwrap()["worker"], 2);
+    assert_eq!(
+        (
+            &told.0.last().unwrap()["worker"],
+            &told.1.last().unwrap()["worker"]
+        ),
+        (&json!(2), &json!(2))
+    );
+    assert_eq!(names(&planned), ["checked", "refused"], "{planned:?}");
+    assert_eq!(planned[0]["count"], 0);
+    assert_eq!(planned[1]["error"]["reason"], "deployment_refused");
+    assert!(
+        planned_on,
+        "the second worker's program ended after the plan's refusal"
+    );
 }
 
 /// `dev` answers no change to a file whose name opens with a dot, to a scenario, the event file or the lock file, to what the folder's `.gitignore` ignores, to a folder with nothing in it that counts, or to what a link names; and a document written again with what it held is a change.
@@ -186,6 +204,113 @@ fn what_dev_answers_no_change_to_starts_no_pass_of_all_four() {
     assert_eq!(names(&passed), ["checked", "deployed"], "{passed:?}");
     assert_eq!(passed[0]["count"], 0);
     assert_eq!(rest, [END]);
+}
+
+/// Whether the programs go on through a change of documents alone is judged by what the lock file states, each kind with its version and digest, and not by its spacing.
+///
+/// Scenario: once `dev` is ready over `refunds`, its lock file is written again with what it states, in another spacing; then the document is changed twice, one deployment after the other.
+///
+/// Expected behavior:
+/// - each change gives `checked` and `deployed`, and nothing more comes before `end`: no `reloaded`;
+/// - the lock file keeps its spacing.
+#[test]
+fn a_lock_file_in_another_spacing_is_the_one_beside_which_the_programs_run() {
+    let refunds = project("changing-spacing", Workers::Refunds);
+    let file = refunds.join("kinds.lock.json");
+
+    let (developing, _ready) = Developing::ready(&refunds);
+    let spaced = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace('\n', "\n  ");
+    std::fs::write(&file, &spaced).unwrap();
+    let document = refunds.join("refunds.workflow.json");
+    std::fs::write(
+        &document,
+        DOCUMENT.replace("Refund an order.", "Refund an order once."),
+    )
+    .unwrap();
+    let first = developing.until("deployed");
+    std::fs::write(
+        &document,
+        DOCUMENT.replace("Refund an order.", "Refund an order twice."),
+    )
+    .unwrap();
+    let second = developing.until("deployed");
+    developing.signal("TERM");
+    let mut developing = developing;
+    let (rest, _errors, _exit) = developing.ended();
+
+    assert_eq!(
+        (names(&first), names(&second)),
+        (vec!["checked", "deployed"], vec!["checked", "deployed"])
+    );
+    assert_eq!(rest, [END]);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), spaced);
+}
+
+/// A change of documents alone, where the lock file is not the one beside which `dev` last started the workers' programs, gets all four steps.
+///
+/// Scenario: once `dev` is ready over `refunds`, its lock file is written as one that holds no kind; then the document is changed.
+///
+/// Expected behavior:
+/// - the change gives `deployed`, then `reloaded` with 1 program;
+/// - the lock file is made again, and holds the kinds that the programs give.
+#[test]
+fn a_change_of_documents_beside_another_lock_file_gets_all_four() {
+    let refunds = project("changing-other-lock", Workers::Refunds);
+    let file = refunds.join("kinds.lock.json");
+
+    let (developing, _ready) = Developing::ready(&refunds);
+    let made = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, "{\"lock\": 1, \"kinds\": []}\n").unwrap();
+    let document = refunds.join("refunds.workflow.json");
+    std::fs::write(
+        &document,
+        DOCUMENT.replace("Refund an order.", "Refund an order once."),
+    )
+    .unwrap();
+    let passed = developing.until("reloaded");
+
+    assert_eq!(
+        names(&passed)[passed.len() - 2..],
+        ["deployed", "reloaded"],
+        "{passed:?}"
+    );
+    assert_eq!(passed.last().unwrap()["workers"], 1);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), made);
+}
+
+/// A change of documents alone, after a change of another file whose pass was refused, gets all four steps: the programs were not started again beside what that change made.
+///
+/// Scenario: once `dev` is ready over a project whose second worker's program gives no manifests while `broken.flag` is in the folder, and both its lines are told, `broken.flag` is added; then the document is changed.
+///
+/// Expected behavior:
+/// - `broken.flag` gives `refused` with `manifests_not_given`;
+/// - the change of the document gives `refused` with `manifests_not_given` again, and no `checked`.
+#[test]
+fn a_change_of_documents_after_a_refused_change_of_another_file_gets_all_four() {
+    let refunds = project("changing-after-refused", Workers::Saying);
+
+    let (developing, _ready) = Developing::ready(&refunds);
+    let _told = (developing.until("said"), developing.until("said"));
+    std::fs::write(refunds.join("broken.flag"), "").unwrap();
+    let first = developing.until("refused");
+    let document = refunds.join("refunds.workflow.json");
+    std::fs::write(
+        &document,
+        DOCUMENT.replace("Refund an order.", "Refund an order once."),
+    )
+    .unwrap();
+    let second = developing.until("refused");
+
+    assert_eq!(
+        (names(&first), names(&second)),
+        (vec!["refused"], vec!["refused"])
+    );
+    assert_eq!(
+        (&first[0]["error"]["reason"], &second[0]["error"]["reason"]),
+        (&json!("manifests_not_given"), &json!("manifests_not_given"))
+    );
 }
 
 /// A line that would take its `said` event past an event's bound is cut to as many of its first characters as let the event fit, with `text_cut`.
