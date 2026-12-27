@@ -15,6 +15,7 @@ use output::{
 };
 use serde_json::{Map, Value, json};
 
+use crate::kinds::held;
 use crate::lock_file::{LOCK_FILE, lock_text};
 
 /// The leaf's path.
@@ -153,7 +154,7 @@ pub fn checked_folder(folder: &Path) -> Result<CheckedFolder, ProgramRefusal> {
     let own = same_file(folder);
     let lock_file = match locks.into_iter().find(|(at, _)| *at == own) {
         Some((_, lock_file)) => lock_file,
-        None => folder_lock(&own)?,
+        None => held(&own)?,
     };
     let mut named: Vec<&Manifest> = Vec::new();
     for (_, graph) in &graphs {
@@ -174,29 +175,6 @@ pub fn checked_folder(folder: &Path) -> Result<CheckedFolder, ProgramRefusal> {
         manifests: (named.into_iter())
             .map(|manifest| manifest.written().clone())
             .collect(),
-    })
-}
-
-/// Returns the lock file of `folder`, as the system resolves it, read and judged as the check reads and judges one: an empty one where the folder holds none.
-///
-/// # Errors
-///
-/// `read_refused` or `file_unreadable` of a lock file that stands there and is not read as text, and `document_refused` with the check's findings of one that it does not take.
-fn folder_lock(folder: &Path) -> Result<LockFile, ProgramRefusal> {
-    let Some(text) = lock_text(folder).map_err(NotText::refusal)? else {
-        return Ok(LockFile::empty());
-    };
-    let file = cut_path(&folder.join(LOCK_FILE));
-    parse(&text, Some(&file))
-        .and_then(|parsed| check_lock_file(&parsed))
-        .map_err(refused)
-}
-
-/// Returns the refusal `document_refused` of `findings`, with their count.
-fn refused(findings: Vec<Finding>) -> ProgramRefusal {
-    ProgramRefusal::DocumentRefused(DocumentRefused {
-        count: counted(findings.len()),
-        findings,
     })
 }
 
@@ -223,7 +201,12 @@ fn checked(
         Ok(())
     })
     .map_err(NotText::refusal)?;
-    let (graphs, taken) = judged(&documents, &locks).map_err(refused)?;
+    let (graphs, taken) = judged(&documents, &locks).map_err(|findings| {
+        ProgramRefusal::DocumentRefused(DocumentRefused {
+            count: counted(findings.len()),
+            findings,
+        })
+    })?;
     let read = (locks.into_iter().zip(taken))
         .filter_map(|(lock, lock_file)| Some((lock.folder, lock_file?)))
         .collect();
