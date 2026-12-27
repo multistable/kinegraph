@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The server: it takes its store, listens, says where, goes on from its store with the runs that it holds, and serves until a signal stops it, saying that it is there after each 15 seconds in which nothing else was written (command line §1).
 //!
-//! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken: in development it makes and moves a store that is older or not there, and in production it makes and moves nothing; then it writes its runner, the local runner, into a store that names none, and refuses a store that the other runner has served (local §1). A store that it refuses at its first reading of the version holds what it held, its version, its tables and their rows, and stays in the journal that it was in; one that it refuses as `other_runner` with no move made holds what it held too, but has been opened with its settings, so a store that was in the rollback journal is in the write-ahead log; and one that a development server moves and then refuses keeps each move that was made, since `forward` of `crates/utils/sqlite` commits each move by itself. Held, that a refused move leaves the moves before it, by `a_move_that_sqlite_refuses_is_made_not_at_all` of `crates/utils/sqlite`.
+//! It takes its store before it listens, as a server serves it as it starts (versions §3), so that a store that it does not serve is said before any call is taken. It holds the store first, then reads it (command line §5, "Why a store is refused"): it refuses a store that the other runner has served, as runs' tables say before the store is opened with the server's settings, and then, in development, makes and moves a store that is older or not there, and in production makes and moves nothing; then it writes its runner into a store that names none, and refuses the store where another server wrote the other runner there meanwhile (local §1). A store that it refuses as it holds it, or at its first reading of the version, holds what it held, its version, its tables and their rows, and stays in the journal that it was in; one that a development server moves and then refuses keeps each move that was made, since `forward` of `crates/utils/sqlite` commits each move by itself. Held, that a refused move leaves the moves before it, by `a_move_that_sqlite_refuses_is_made_not_at_all` of `crates/utils/sqlite`.
 //!
 //! It starts in two steps, so that `ready`, which says where it listens, is written only once it does, and once it has taken the signals that stop it: a stop that is sent on `ready` is not lost. `SIGINT`, which is what Ctrl-C sends, stops it at once, unless it drains already. `SIGTERM` drains it: `/readyz` fails first, while it serves on.
 //!
@@ -24,7 +24,7 @@ use runner_local::{LocalRunner, Task};
 use runs::ServerRunner;
 use runs_clock::SystemClock;
 use runs_sqlite::Whose;
-use settings::Settings;
+use settings::{Runner, Settings};
 use starting::{CHECKED_GRAPHS, CheckedGraphs, Waiters};
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
@@ -141,18 +141,27 @@ fn unlistened(address: SocketAddr, error: io::Error) -> Unserved {
     }))
 }
 
-/// Returns releases' tables and runs' in the store that `settings` name, which a server in their mode serves as it starts (versions §3): reached, and made and moved where it is older or not there and the server is in development; runs' through a further connection to it, over which the server writes its runner, the local runner, where the store names none, and finds whether the other runner has served the store (local §1).
-///
-/// The runner is read once the store is at the version that the server serves, since a move makes its table, and once [`store::served`] has opened it with its settings: so a store that the server cannot read is refused for that, whatever runner it names, as `version` where it is newer than the next and as `not_a_store` where its version is below 0; and a store refused as `other_runner` holds what it held, its version, its tables and their rows, but is in the write-ahead log where it was in the rollback journal.
+/// Returns releases' tables and runs' in the store that `settings` name, which a server in their mode serves as it starts (versions §3), held and then read as `store::served` holds and reads it: held, the store is refused where runs' tables say that the other runner has served it, or, naming none, that it keeps a run, which the local runner alone wrote (local §1, temporal §1), through a connection that is given its busy time alone, before it is opened with its settings or moved; read, it is reached, and made and moved where it is older or not there and the server is in development. Then runs' tables are opened through a further connection to it, over which the server writes its runner where the store names none, and finds whether another server wrote the other runner there meanwhile.
 ///
 /// # Errors
 ///
 /// The program's refusal of the store's reason, made from what [`store::served`] or [`store::Opened::further`] gives, or [`store::Opened::refusal`] of what SQLite met as the runner was written; and `store_refused` with `other_runner` where the store is the other runner's.
 pub(crate) fn store(settings: &Settings) -> Result<Kept, ProgramRefusal> {
-    let opened = store::served(settings.store(), MOVES, settings.mode(), store::BUSY)
-        .map_err(ProgramRefusal::from)?;
+    let runner = server_runner(settings);
+    let holding = |unsettled: &mut _| match runs_sqlite::runner_read(unsettled, runner)? {
+        Some(Whose::Other) => Ok(Some(StoreRefused::OtherRunner)),
+        Some(Whose::This) | None => Ok(None),
+    };
+    let opened = store::served(
+        settings.store(),
+        MOVES,
+        settings.mode(),
+        store::BUSY,
+        holding,
+    )
+    .map_err(ProgramRefusal::from)?;
     let runs = runs_sqlite::Tables::new(opened.further().map_err(ProgramRefusal::from)?);
-    match runs.runner_written(ServerRunner::Local) {
+    match runs.runner_written(runner) {
         Ok(Whose::This) => {}
         Ok(Whose::Other) => {
             return Err(ProgramRefusal::StoreRefused(StoreRefused::OtherRunner));
@@ -163,6 +172,14 @@ pub(crate) fn store(settings: &Settings) -> Result<Kept, ProgramRefusal> {
         releases: releases_sqlite::Tables::new(opened.connection),
         runs,
     })
+}
+
+/// Returns the runner that `settings` name, by its word.
+const fn server_runner(settings: &Settings) -> ServerRunner {
+    match settings.runner() {
+        Runner::Local => ServerRunner::Local,
+        Runner::Temporal(_) => ServerRunner::Temporal,
+    }
 }
 
 /// The runner's task over runs' tables and releases' in the store, the map of checked graphs and the server's clock.
