@@ -28,7 +28,7 @@ const MIGRATING: NonZeroU32 = match NonZeroU32::new(300) {
     None => NonZeroU32::MIN,
 };
 
-/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by `runs`, the forms of the leaves of runs over the invocation's words, for a leaf of runs, and as it is written for any other, whose leaf judges it.
+/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by `runs`, the forms of the leaves of runs over the invocation's words, for a leaf of runs; by its own, for a leaf of graphs; and as it is written for any other, whose leaf judges it.
 ///
 /// # Errors
 ///
@@ -41,7 +41,8 @@ pub(crate) fn form(
 ) -> Result<Value, cli_runtime::Expected> {
     match Leaf::of(&leaf.leaf().path) {
         Some(Leaf::Runs(leaf)) => runs.judged(leaf, member, value),
-        Some(Leaf::Graphs(_) | Leaf::Serve | Leaf::Migrate | Leaf::Describe) | None => {
+        Some(Leaf::Graphs(leaf)) => leaf.judged(member, value),
+        Some(Leaf::Serve | Leaf::Migrate | Leaf::Describe) | None => {
             Ok(Value::String(value.to_owned()))
         }
     }

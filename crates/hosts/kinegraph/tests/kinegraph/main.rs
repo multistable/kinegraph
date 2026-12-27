@@ -14,6 +14,9 @@ mod describing;
 #[path = "authoring/first_session.rs"]
 mod first_session;
 #[cfg(test)]
+#[path = "authoring/words.rs"]
+mod words;
+#[cfg(test)]
 mod going_on;
 #[cfg(test)]
 mod in_space;

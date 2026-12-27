@@ -3,7 +3,7 @@
 //!
 //! Written again from `src/line/options.rs` of the crate `munus-cli` of <https://github.com/multistable/munus> at 5788f814411d9ab7c18b1f502f3bcaed481468a1, as `ORIGIN.md` says.
 //!
-//! An option is written `--` and the member's name, with a hyphen for each underscore, so `started_from` is `--started-from`. One whose schema is a boolean is a switch, one whose schema is an array is given once for each item, and any other takes one value. A positional argument written `<name>...` takes every positional word left: as a list of texts, one for each word, where its schema is an array, and otherwise as one text, the words one space apart. In the template, an argument written just after an option that takes a value is that option's value, and no positional argument; one after a switch is.
+//! An option is written `--` and the member's name, with a hyphen for each underscore, so `started_from` is `--started-from`. One whose schema is a boolean is a switch, one whose schema is an array is given once for each item, and any other takes one value. A positional argument written `<name>...` takes every positional word left: as a list, one value for each word, each judged by its form as it is read, where its schema is an array, and otherwise as one text, the words one space apart. In the template, an argument written just after an option that takes a value is that option's value, and no positional argument; one after a switch is.
 
 use output::LeafDescription;
 use serde_json::{Map, Value};
@@ -44,7 +44,7 @@ pub(crate) enum Gives {
     One,
     /// Every positional word left, as one text, the words one space apart.
     Joined,
-    /// Every positional word left, as a list of texts, one for each word.
+    /// Every positional word left, as a list, one value for each word, each judged by its form as it is read.
     Listed,
 }
 

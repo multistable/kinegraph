@@ -354,8 +354,8 @@ struct Gathered<'g> {
     arguments: &'g [Positional],
     /// The place among `arguments` of the next that a positional word is bound to.
     next: usize,
-    /// The argument that takes every positional word left, with the words that it has taken.
-    rest: Option<(&'g Positional, Vec<&'g str>)>,
+    /// The argument that takes every positional word left, with what it has taken of them: each word judged by `forms` where it gives a list, and as it is written where it gives one text.
+    rest: Option<(&'g Positional, Vec<Value>)>,
     /// The refusal of the first word that does not fit.
     misfit: Option<Misread>,
 }
@@ -371,8 +371,8 @@ impl<'g> Gathered<'g> {
 
     /// Binds `word` to the next positional argument, its value judged by `forms`, or keeps its refusal where the leaf takes none more or the value does not fit.
     fn positional(&mut self, word: &'g str, forms: &mut Forms<'_>) {
-        if let Some((_, taken)) = self.rest.as_mut() {
-            taken.push(word);
+        if let Some((argument, _)) = self.rest {
+            self.taken_left(argument, word, forms);
             return;
         }
         let argument = self.arguments.get(self.next);
@@ -384,7 +384,8 @@ impl<'g> Gathered<'g> {
                     gives: Gives::Joined | Gives::Listed,
                 },
             ) => {
-                self.rest = Some((argument, vec![word]));
+                self.rest = Some((argument, Vec::new()));
+                self.taken_left(argument, word, forms);
             }
             Some(
                 argument @ Positional {
@@ -401,12 +402,29 @@ impl<'g> Gathered<'g> {
         }
     }
 
+    /// Adds `word` to what `argument`, which takes every positional word left, has taken: judged by `forms` where it gives a list, keeping its refusal where it does not fit, and as it is written where it gives one text.
+    fn taken_left(&mut self, argument: &'g Positional, word: &'g str, forms: &mut Forms<'_>) {
+        let value = match argument.gives {
+            Gives::Listed => match forms(self.leaf, &argument.member, word) {
+                Ok(value) => value,
+                Err(Expected(expected)) => return self.unfit(&argument.member, &expected),
+            },
+            Gives::One | Gives::Joined => Value::String(word.to_owned()),
+        };
+        if let Some((_, taken)) = self.rest.as_mut() {
+            taken.push(value);
+        }
+    }
+
     /// Returns the arguments, or the refusal of the first word that does not fit, or, where every word fits, of the first argument that the leaf needs and was not given.
     fn bound(mut self) -> Args {
         if let Some((argument, taken)) = self.rest.take() {
             let value = match argument.gives {
-                Gives::Listed => Value::Array(taken.into_iter().map(Value::from).collect()),
-                Gives::One | Gives::Joined => Value::String(taken.join(" ")),
+                Gives::Listed => Value::Array(taken),
+                Gives::One | Gives::Joined => {
+                    let words: Vec<&str> = taken.iter().filter_map(Value::as_str).collect();
+                    Value::String(words.join(" "))
+                }
             };
             (self.args).insert(argument.member.clone(), value);
         }

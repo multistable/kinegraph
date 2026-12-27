@@ -7,7 +7,7 @@ use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use check::{LockFile, check, check_lock_file, parse};
-use cli_runtime::{NotText, cut_path, file_text, read_taken, same_file};
+use cli_runtime::{Expected, NotText, cut_path, file_text, read_taken, same_file};
 use graphs::Finding;
 use output::{
     Asks, Checked, DocumentRefused, Effect, Lasting, Leaf as Fields, LeafError, PROGRAM,
@@ -24,6 +24,9 @@ const ENDING: &str = ".workflow.json";
 /// The name of the lock file in a document's own folder (manifest §5).
 const LOCK_FILE: &str = "kinds.lock.json";
 
+/// What a path is to be: an empty path is refused (command line §8).
+const PATH_FORM: &str = "a path that is not empty";
+
 /// How long the leaf may take, in whole seconds: it reads its files and checks them, and asks nothing.
 const TIMEOUT: NonZeroU32 = match NonZeroU32::new(60) {
     Some(seconds) => seconds,
@@ -37,8 +40,8 @@ pub(crate) fn described() -> Fields {
         "properties": {
             "path": {
                 "type": "array",
-                "items": {"type": "string"},
-                "description": "The paths to check, one for each path given: a file is a document whatever its name, and of a folder its files whose names end in `.workflow.json`. Given none, the folder in which the program was started.",
+                "items": {"type": "string", "minLength": 1},
+                "description": "The paths to check, one for each path given, none empty: a file is a document whatever its name, and of a folder its files whose names end in `.workflow.json`. Given none, the folder in which the program was started.",
             },
         },
         "additionalProperties": false,
@@ -70,6 +73,18 @@ pub(crate) fn described() -> Fields {
         },
         errors: errors.into_iter().map(LeafError::Program).collect(),
     }
+}
+
+/// Returns the value of the leaf's argument of `member` that `value` gives, as the reader judges it: a path as it is written, where it is not empty.
+///
+/// # Errors
+///
+/// What a path is to be, where `value` is empty.
+pub(crate) fn form(member: &str, value: &str) -> Result<Value, Expected> {
+    if member == "path" && value.is_empty() {
+        return Err(Expected(PATH_FORM.to_owned()));
+    }
+    Ok(Value::String(value.to_owned()))
 }
 
 /// A document, read.
