@@ -5,12 +5,13 @@
 //!
 //! A result that a leaf passed through is untrusted where the leaf's description says so (command line §11). Where its line would be past its bound, or nest deeper than anything read, the leaf's cut of it, what fits a line, stands in its place, with `result_cut`, so that a line is always made, followed by the leaf's next actions, then by the description of the leaf, then by the program's, which say how to have it whole (command line §10 item 5). A server's problem whose details would take its line past its bound keeps the first of its details, in their order, as many as fit, with `details_cut` (command line §10 item 4).
 //!
-//! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused`, `document_refused`, `scenario_refused` and `not_passed`, whose lists are those that may be long, hold their first settings, findings or scenarios, in their order, as many as fit, beside the counts of them all.
+//! A refusal's line is no longer than its bound (command line §10 item 4). The texts that the caller gave are cut where its details are made, as [`cut()`](crate::cut()) cuts them, and `settings_refused`, `document_refused`, `scenario_refused` and `not_passed`, whose lists are those that may be long, hold their first settings, findings or scenarios, in their order, as many as fit, beside the counts of them all. An entry of `test`'s two refusals that would take the line deeper than anything read, judged where it stands in the line, is as one that does not fit: the list stops before it (command line §10 item 7).
 
 use output::{
     DocumentRefused, Event, LeafDescription, LeafError, LeafResult, Line, LineReason, NextAction,
-    NotPassed, Out, ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused, Said,
-    ScenarioRefused, ServerAsked, SettingsRefused, SpaceAsked, Unmade, Unwritten, written_bytes,
+    NotPassed, NotPassedScenario, Out, ProgramReason, ProgramRefusal, Ran, Readied, Ready, Refused,
+    RefusedScenario, Said, ScenarioRefused, ServerAsked, SettingsRefused, SpaceAsked, Unmade,
+    Unwritten, written_bytes,
 };
 use serde_json::{Map, Value};
 
@@ -38,7 +39,7 @@ pub fn result_line<T: LeafResult>(
     Ok(Line::of_result(command(leaf), ran, Vec::new()))
 }
 
-/// Returns the line of `refusal`, a refusal of `leaf`'s own when it ran with `args`, followed by the description of the leaf and then by the program's. Where `refusal` is `settings_refused`, `document_refused`, `scenario_refused` or `not_passed`, the line holds the first of its settings, its findings or its scenarios, in their order, as many as fit within its bound, and its counts stay those of them all (command line §10 item 4).
+/// Returns the line of `refusal`, a refusal of `leaf`'s own when it ran with `args`, followed by the description of the leaf and then by the program's. Where `refusal` is `settings_refused`, `document_refused`, `scenario_refused` or `not_passed`, the line holds the first of its settings, its findings or its scenarios, in their order, as many as fit within its bound, and its counts stay those of them all (command line §10 item 4); of `scenario_refused` and `not_passed`, a scenario that would take the line deeper than anything read does not fit (item 7).
 ///
 /// # Errors
 ///
@@ -70,24 +71,42 @@ pub fn refusal_line(
             })
         }
         ProgramRefusal::ScenarioRefused(refused) => {
-            let sizes = (refused.scenarios.iter())
-                .map(|scenario| written_bytes(scenario).unwrap_or(usize::MAX));
-            fitted(leaf, args, sizes, |kept| {
+            let of = |scenarios: Vec<RefusedScenario>| {
                 ProgramRefusal::ScenarioRefused(ScenarioRefused {
                     count: refused.count,
-                    scenarios: refused.scenarios.iter().take(kept).cloned().collect(),
+                    scenarios,
                 })
+            };
+            let sizes = (refused.scenarios.iter()).map(|scenario| {
+                standing(
+                    leaf,
+                    args,
+                    written_bytes(scenario),
+                    &of(vec![scenario.clone()]),
+                )
+            });
+            fitted(leaf, args, sizes, |kept| {
+                of(refused.scenarios.iter().take(kept).cloned().collect())
             })
         }
         ProgramRefusal::NotPassed(refused) => {
-            let sizes = (refused.scenarios.iter())
-                .map(|scenario| written_bytes(scenario).unwrap_or(usize::MAX));
-            fitted(leaf, args, sizes, |kept| {
+            let of = |scenarios: Vec<NotPassedScenario>| {
                 ProgramRefusal::NotPassed(NotPassed {
                     passed: refused.passed,
                     not_passed: refused.not_passed,
-                    scenarios: refused.scenarios.iter().take(kept).cloned().collect(),
+                    scenarios,
                 })
+            };
+            let sizes = (refused.scenarios.iter()).map(|scenario| {
+                standing(
+                    leaf,
+                    args,
+                    written_bytes(scenario),
+                    &of(vec![scenario.clone()]),
+                )
+            });
+            fitted(leaf, args, sizes, |kept| {
+                of(refused.scenarios.iter().take(kept).cloned().collect())
             })
         }
         ProgramRefusal::InvalidWord(_)
@@ -124,6 +143,20 @@ fn fitted(
     let bare = written(&made(leaf, args, &refusal(0))?);
     let kept = first_fitting(sizes, Line::REFUSAL_BYTES.saturating_sub(bare));
     made(leaf, args, &refusal(kept))
+}
+
+/// Returns `bytes`, what an entry of a scenario takes in its list, where they were counted and `alone`, the refusal whose list holds that entry alone, makes a line of `leaf`'s, run with `args`, that nests no deeper than anything read (command line §10 item 7); and otherwise the most that a `usize` holds, so that the list stops before the entry as before one that does not fit. An entry stands at one depth wherever it stands in its list, so the line of it alone judges it where it stands.
+///
+/// Of the four lists that a refusal fits, those of `test`'s two refusals are judged so. An entry of `not_passed` holds its differences, whose `expected` is a value of the scenario's and may nest as deep as a file may, and stands several levels further down in the line; an entry of `scenario_refused` holds no such value, and is judged as the other refusal's entries are. A setting and a finding hold texts, words and pointers alone.
+fn standing(
+    leaf: &LeafDescription,
+    args: &Map<String, Value>,
+    bytes: Result<usize, Unwritten>,
+    alone: &ProgramRefusal,
+) -> usize {
+    let within =
+        made(leaf, args, alone).is_ok_and(|line| !matches!(line.text(), Err(Unwritten::TooDeep)));
+    bytes.ok().filter(|_| within).unwrap_or(usize::MAX)
 }
 
 /// Returns the line of `refusal`, a refusal of `leaf`'s own when it ran with `args`, whole.
