@@ -94,3 +94,6 @@ impl Watched {
         self.watcher = None;
     }
 }
+
+#[cfg(test)]
+mod tests;

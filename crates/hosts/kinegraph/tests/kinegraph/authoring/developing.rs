@@ -479,3 +479,53 @@ fn a_hangup_ends_dev_and_its_workers_programs() {
     );
     assert!(!alive(&id));
 }
+
+/// A worker's program that the system cannot start is told as `worker` with no status, after `ready`, and said in `dev`'s log at `warn` by the kind of the system's error alone.
+///
+/// Scenario: a project's second worker's program gives its manifests, then removes its own file; once `dev` has told of it, `dev` is sent `SIGTERM`.
+///
+/// Expected behavior:
+/// - after `ready`, a `worker` of 2, untrusted, with no `status`;
+/// - `end` is its last event, and it exits 0;
+/// - its log holds one line, at `warn`: the system did not start worker 2's program, `not_found`.
+#[test]
+fn a_program_that_the_system_cannot_start_is_told_and_logged_by_its_kind() {
+    let refunds = project("developing-not-started", Workers::Refunds);
+    let gone = refunds.parent().unwrap().join("gone.sh");
+    std::fs::write(
+        &gone,
+        "#!/bin/sh\nprintf '{\"lock\":1,\"kinds\":[]}\\n'\nrm -- \"$0\"\n",
+    )
+    .unwrap();
+    Command::new("/bin/chmod")
+        .arg("755")
+        .arg(&gone)
+        .status()
+        .unwrap();
+    let file = refunds.join("kinegraph.toml");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let command = json!([gone]);
+    std::fs::write(&file, format!("{text}\n[[workers]]\ncommand = {command}\n")).unwrap();
+
+    let (developing, _ready) = Developing::ready(&refunds);
+    let told = developing.until("worker");
+    developing.signal("TERM");
+    let mut developing = developing;
+    let (rest, logged, exit) = developing.ended();
+
+    assert_eq!(
+        told.last(),
+        Some(&json!({"event": "worker", "untrusted": true, "worker": 2}))
+    );
+    assert_eq!(
+        (rest.last().map(String::as_str), exit),
+        (Some(END), Some(0))
+    );
+    assert_eq!(
+        logged,
+        [(
+            "warn".to_owned(),
+            "the system did not start worker 2's program: not_found".to_owned()
+        )]
+    );
+}

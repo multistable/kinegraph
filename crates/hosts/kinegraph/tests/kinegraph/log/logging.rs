@@ -212,3 +212,23 @@ fn a_file_that_cannot_be_read_is_said_without_its_path_or_the_system_s_words() {
     assert!(!all.contains("kinegraph-taken-folder"), "{all}");
     assert!(!all.contains("No such file"), "{all}");
 }
+
+/// `dev`'s refusal whose write the system refuses is said as any leaf's is: one line of the log at `warn`, and the program exits with the refusal's class.
+///
+/// Scenario: `dev` is run in a folder that holds no project file, with its standard output on a pipe whose reader has gone.
+///
+/// Expected behavior:
+/// - standard error is one line, at `warn`, which says that the line was not written, by the kind of the system's error, `broken_pipe`;
+/// - it exits 3.
+#[test]
+fn dev_s_refusal_that_is_not_written_is_one_line_at_warn() {
+    let at = folder("logging-dev");
+
+    let ran = unread(&at, &["dev"], &[]);
+
+    let logged = (logged(&ran.stderr), ran.status.code());
+    assert_eq!(
+        logged,
+        (vec![("warn".to_owned(), REFUSED.to_owned())], Some(3))
+    );
+}
