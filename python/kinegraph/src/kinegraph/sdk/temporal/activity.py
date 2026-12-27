@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import NoReturn, TypedDict
 
 import temporalio.activity
-from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, JsonValue, TypeAdapter, ValidationError
 from temporalio.api.common.v1 import Payload
 from temporalio.api.failure.v1 import ApplicationFailureInfo, Failure
 from temporalio.common import RawValue
@@ -50,7 +50,9 @@ _NANOS = 1_000_000_000
 
 
 class _Failure(BaseModel):
-    """A failure, as the body that an attempt gives holds it."""
+    """A failure, as the body that an attempt gives holds it: the object of errors §1, whole."""
+
+    model_config = ConfigDict(extra="forbid")
 
     type: str
     message: str
@@ -60,14 +62,24 @@ class _Failure(BaseModel):
 
 
 class _Result(BaseModel):
-    """The body of an attempt whose work succeeded, as far as what crosses reads it."""
+    """The body of an attempt whose work succeeded, as worker §3 writes it, whole."""
 
+    model_config = ConfigDict(extra="forbid")
+
+    protocol: int
+    key: str
+    attempt: int
     result: JsonValue
 
 
 class _Failed(BaseModel):
-    """The body of an attempt whose work did not succeed, as far as what crosses reads it."""
+    """The body of an attempt whose work did not succeed, as worker §3 writes it, whole."""
 
+    model_config = ConfigDict(extra="forbid")
+
+    protocol: int
+    key: str
+    attempt: int
     failure: _Failure
 
 
@@ -203,16 +215,26 @@ def crossed(body: SettleFailure | dict[str, JsonValue], said: str) -> RawValue:
     """Returns the activity's result that an attempt's body holds, or raises its failure.
 
     `said` is how a line names the attempt, which is the failure's text in Temporal's log, so that
-    the log holds ids alone: what the failure holds crosses in its proto.
+    the log holds ids alone: what the failure holds crosses in its proto. A body is read as worker
+    §3 writes it, whole, with no key that it does not name, as the engine reads a body that is
+    settled over HTTP; a withheld secret's value that stands in a key leaves it so.
 
     Raises:
         FailureError: The body's failure, as an application failure of Temporal's whose type is
             the error's type, whose message is its message, whose one detail is its details, and
-            which is not to be tried again where it is not retryable, with its wait.
+            which is not to be tried again where it is not retryable, with its wait. Of a body
+            that is not read, an application failure whose type is empty and whose message is
+            `said`, which the runner reads as `failure.violated` (temporal §5): it is to be tried
+            again where the body's failure says `retryable` as `true`, and holds nothing else.
 
     """
     read = body.model_dump(mode="json", by_alias=True) if isinstance(body, SettleFailure) else body
-    settled = _SETTLED.validate_python(read)
+    try:
+        settled = _SETTLED.validate_python(read)
+    except ValidationError:
+        settled = None
+    if settled is None:
+        _unformed(read, said)
     if isinstance(settled, _Result):
         return RawValue(_payload(settled.result))
     failure = settled.failure
@@ -228,6 +250,23 @@ def crossed(body: SettleFailure | dict[str, JsonValue], said: str) -> RawValue:
         info.next_retry_delay.nanos = nanos % _NANOS
     proto = Failure(message=failure.message, application_failure_info=info)
     raise FailureError(said, failure=proto, exc_args=(said,)) from None
+
+
+def _unformed(read: dict[str, JsonValue], said: str) -> NoReturn:
+    """Raises the failure of a body that is not read, which carries the attempt's ids alone.
+
+    Its type is empty, which is written as no error type is, so that the runner reads it as
+    `failure.violated`; nothing of the body crosses, and no error that holds it is chained.
+
+    Raises:
+        FailureError: Always.
+
+    """
+    failure = read.get("failure")
+    retryable = isinstance(failure, dict) and failure.get("retryable") is True
+    info = ApplicationFailureInfo(type="", non_retryable=not retryable)
+    proto = Failure(message=said, application_failure_info=info)
+    raise FailureError(said, failure=proto, exc_args=(said,))
 
 
 def _payload(value: JsonValue) -> Payload:

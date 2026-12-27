@@ -28,18 +28,18 @@ async def echoes(_job: Job, config: Keyed) -> Slip:
 
 @effect("shop.refuse@1", examples=KEYED, failures=[Busy])
 async def refuses(_job: Job, config: Keyed) -> Slip:
-    """Fail as busy, saying the desk's key."""
+    """Fail as busy, saying the desk's key, with a wait of five seconds."""
     message = f"the desk {config.key} is busy"
-    raise Busy(message, retryable=True)
+    raise Busy(message, retryable=True, retry_after_seconds=5)
 
 
-def keyed(tmp_path: Path, kind: str) -> RawValue:
+def keyed(tmp_path: Path, kind: str, secret: str = INVENTED) -> RawValue:
     """Returns the argument of a job of a kind whose configuration's key is the desk's secret.
 
-    The secret's file stands under the folder given, and holds the invented key.
+    The secret's file stands under the folder given, and holds the secret given.
     """
     (tmp_path / "shop").mkdir()
-    (tmp_path / "shop" / "desk").write_text(INVENTED, encoding="utf-8")
+    (tmp_path / "shop" / "desk").write_text(secret, encoding="utf-8")
     return argument(
         job("k1", kind, config={"order_id": "o1", "key": None}, reads=[("desk", "/key")])
     )
@@ -85,3 +85,49 @@ def test_a_secret_s_value_is_withheld_from_the_failure_that_crosses(
     assert failed.value.failure.message == "the desk [withheld] is busy"
     assert INVENTED not in str(failed.value.failure)
     assert str(failed.value) == NAMED
+
+
+@pytest.mark.parametrize(
+    ("secret", "retryable"),
+    [
+        pytest.param("etryable", False, id="a-needed-key"),
+        pytest.param("_after_s", True, id="a-key-left-out"),
+    ],
+)
+def test_a_failure_whose_key_a_withheld_secret_changed_crosses_as_one_not_read(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    secret: str,
+    *,
+    retryable: bool,
+) -> None:
+    """A failure in which a withheld secret's value changed a key crosses as one not read.
+
+    Scenario: the desk's key is read from the folder of secrets into a job of a kind that says it
+    in the message of its failure, which is retryable and waits; the key is `etryable`, which
+    stands inside `retryable`, a key that a failure needs, or `_after_s`, inside
+    `retry_after_seconds`, a key that a failure may leave out.
+
+    Expected behavior:
+    - the activity fails with an application failure whose type is empty, which the runner reads
+      as `failure.violated`, with no detail and no delay;
+    - it is to be tried again where the failure still says `retryable` as `true`, and not where
+      that key is changed;
+    - its message, and its text in Temporal's log, are the attempt's run, node and tag's SHA-256
+      alone, and it chains no error;
+    - nothing of the failure's message reaches it or a line of the log.
+    """
+    made = activity(monkeypatch, "shop.refuse@1")
+
+    with pytest.raises(FailureError) as failed:
+        attempted(made, [refuses], keyed(tmp_path, "shop.refuse@1", secret), secrets=tmp_path)
+
+    proto = failed.value.failure
+    assert proto is not None
+    info = proto.application_failure_info
+    assert (info.type, info.non_retryable) == ("", not retryable)
+    assert (info.HasField("details"), info.HasField("next_retry_delay")) == (False, False)
+    assert (proto.message, str(failed.value)) == (NAMED, NAMED)
+    assert (failed.value.__cause__, failed.value.__context__) == (None, None)
+    assert "is busy" not in f"{proto}{caplog.text}"
