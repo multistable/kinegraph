@@ -3,7 +3,8 @@
 
 use check::digest;
 use deployments::Kept;
-use graphs::WorkflowName;
+use graphs::{KindAndVersion, Name, WorkflowName};
+use releases::Differs;
 use serde_json::{Map, Value, json};
 
 /// The revisions that the suite keeps.
@@ -18,10 +19,12 @@ pub(super) struct Revisions {
     pub(super) refunds: Kept,
     /// A later revision of `orders`, with a manifest.
     pub(super) changed: Kept,
+    /// What differs between `orders` and `changed`, in each of the three lists: the node `make`, whose value differs, and `pay`, which `changed` alone has; the field `edges`; and the kind `shop.pay@1`, which `changed` alone names.
+    pub(super) differs: Differs,
 }
 
 impl Revisions {
-    /// Returns the five, or none where a name of theirs is no workflow's name.
+    /// Returns the five, with what differs between the two of `orders`, or none where a name of theirs is no workflow's name, or one of what differs is no name of its list.
     pub(super) fn new() -> Option<Self> {
         let orders = revision("orders", &json!(1), &[])?;
         let refunds = revision("refunds", &json!("é 𝄞"), &[pay()])?;
@@ -41,6 +44,11 @@ impl Revisions {
                 ..refunds
             },
             changed: revision("orders", &json!(2), &[pay()])?,
+            differs: Differs {
+                nodes: vec![Name::written("make")?, Name::written("pay")?],
+                fields: vec!["edges".to_owned()],
+                kinds: vec![KindAndVersion::written("shop.pay@1")?],
+            },
         })
     }
 }

@@ -46,7 +46,7 @@ pub enum Clause {
     LiveOf,
     /// A workflow of a `retired` change has no live revision after the deployment: `live` and `live_of` give none of it, `workflows` lists it with none, and its revisions stay kept (deployments §1, §5).
     Retired,
-    /// Each deployment is read back by its number as it was kept: who made it and when, whether it pruned, its labels, its evidence, an empty object among them, and its changes; and none for a number that names no deployment of the space (deployments §5).
+    /// Each deployment is read back by its number as it was kept: who made it and when, whether it pruned, its labels, its evidence, an empty object among them, and its changes, a change of `changed` among them with what differs in it, each list as it was given; and none for a number that names no deployment of the space (deployments §5).
     Whole,
 }
 
@@ -169,13 +169,13 @@ async fn moved(
     )
 }
 
-/// Holds a third deployment to [`Clause::Later`], and returns what [`Clause::LiveOf`] asks of the state that it leaves.
+/// Holds a third deployment, which changes `orders`, to [`Clause::Later`], and returns what [`Clause::LiveOf`] asks of the state that it leaves.
 async fn later(
     adapter: &impl KeptDeployments,
     space: &Space,
     kept: &Revisions,
 ) -> Result<Changed, Broken> {
-    let third = adapter.keep(space, &over(2, &[&kept.changed])).await;
+    let third = adapter.keep(space, &changing(kept)).await;
     numbers(third, Ok(number(3)), Clause::Later)?;
     let live = read(adapter.live(space).await, Clause::Later)?;
     let both = asked(&[&kept.orders, &kept.changed]);
@@ -410,6 +410,18 @@ fn over(after: u32, live: &[&Kept]) -> Deployment {
                 revision: kept.digest.clone(),
             })
             .collect(),
+    }
+}
+
+/// Returns the third deployment of the space, over the second, which makes the later revision of `orders` live in the place of the first: a change of `changed`, with what differs between the two.
+fn changing(kept: &Revisions) -> Deployment {
+    Deployment {
+        changes: vec![Change::Changed {
+            workflow: kept.changed.workflow.clone(),
+            revision: kept.changed.digest.clone(),
+            differs: kept.differs.clone(),
+        }],
+        ..over(2, &[&kept.changed])
     }
 }
 

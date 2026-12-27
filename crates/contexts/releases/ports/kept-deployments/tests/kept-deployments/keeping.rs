@@ -81,6 +81,8 @@ pub(crate) enum Fault {
     EmptyEvidenceDropped,
     /// It keeps no label.
     LabelsDropped,
+    /// It keeps the nodes that differ in a change of `changed` in the other order.
+    DiffersReversed,
     /// It reads a deployment back by its number from the first space, in the order of their names, that kept one of that number.
     WholeOfAnySpace,
     /// It answers a number past the space's last with its last deployment.
@@ -258,8 +260,24 @@ impl Keeping {
             } else {
                 deployment.evidence.clone()
             },
-            changes: deployment.changes.clone(),
+            changes: (deployment.changes.iter().cloned())
+                .map(|change| self.differing(change))
+                .collect(),
         }
+    }
+
+    /// Returns `change` as it keeps it: as it is given, or, where it keeps with that fault, with the nodes that differ in it reversed.
+    fn differing(&self, mut change: Change) -> Change {
+        if self.has(Fault::DiffersReversed)
+            && let Change::Changed {
+                workflow: _,
+                revision: _,
+                differs,
+            } = &mut change
+        {
+            differs.nodes.reverse();
+        }
+        change
     }
 
     /// Keeps `made` in `kept`, where it is not kept yet, and makes it its workflow's live one.

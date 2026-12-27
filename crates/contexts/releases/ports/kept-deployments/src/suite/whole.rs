@@ -7,7 +7,7 @@ use access::Space;
 
 use super::retired::retiring;
 use super::revisions::Revisions;
-use super::{Broken, Clause, number, over, read, same};
+use super::{Broken, Clause, changing, number, over, read, same};
 use crate::{Deployment, KeptDeployments};
 
 /// Holds each deployment that the suite kept to [`Clause::Whole`]: the five of `space` and the one of `other`, each read back by its number, and none past the last of each space.
@@ -50,7 +50,7 @@ fn kept_by_the_suite<'s>(
             over(0, &[&kept.refunds, &kept.orders, &kept.rerun]),
         ),
         (space, 2, over(1, &[])),
-        (space, 3, over(2, &[&kept.changed])),
+        (space, 3, changing(kept)),
         (space, 4, over(3, &[&kept.orders_again])),
         (other, 1, over(0, &[&kept.changed])),
         (space, 5, retiring(kept)),
