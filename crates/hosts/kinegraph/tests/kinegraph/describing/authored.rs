@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `describe` gives of each leaf of an author in a folder: `check` and `test`, and the leaves of `kinds`.
+//! What `describe` gives of each leaf of an author in a folder: `check` and `test`, `dev`, and the leaves of `kinds`.
 
 use serde_json::{Value, json};
 
@@ -42,6 +42,38 @@ pub(super) fn authoring() -> [(&'static str, Value, Value, Vec<&'static str>); 2
             ],
         ),
     ]
+}
+
+/// What `describe` gives of `dev`, as `authoring` gives it of the leaves that judge: it writes, stays, states `untrusted` and every event, and meets the reasons of its words, its settings, its folder and project file, its store and address, of `kinds lock`, `check` and its calls, and of its runner, then those that its server answers.
+pub(super) fn developing() -> (&'static str, Value, Value, Vec<&'static str>) {
+    (
+        "dev",
+        json!({"effect": "write", "server": false, "stays": true, "untrusted": true, "events": ["ready", "heartbeat", "checked", "deployed", "reloaded", "refused", "worker", "said", "end"]}),
+        json!(["kinegraph dev", "kinegraph dev refunds"]),
+        vec![
+            "unknown_option",
+            "invalid_argument",
+            "settings_refused",
+            "no_file",
+            "read_refused",
+            "file_unreadable",
+            "project_refused",
+            "store_refused",
+            "store_unreachable",
+            "listen_refused",
+            "manifests_not_given",
+            "write_refused",
+            "document_refused",
+            "server_unreachable",
+            "reply_unread",
+            "runner_refused",
+            "too_large",
+            "malformed",
+            "unavailable",
+            "internal_error",
+            "deployment_refused",
+        ],
+    )
 }
 
 /// What `describe` gives of each leaf of `kinds`, `kinds lock`, `kinds list` and `kinds show`, as `authoring` gives it of the leaves that judge.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The server's `end`, and the exit that the program ends with (command line §1 item 5): it ended well, or badly with the refusal that it met, followed by the description of `serve`.
+//! The `end` of a leaf that serves, `serve` or `dev`, and the exit that the program ends with (command line §1 item 5): it ended well, or badly with the refusal that it met, followed by the leaf's description, and holds `untrusted` where the leaf's description states it.
 //!
 //! An event is bounded as a result's line is (command line §1 item 5, §10), and `runner_refused`'s `said` is what the runner said, in its words, of no bound of its own. No rule of §10 cuts such a text: item 3 cuts a text that the caller gave, and `said` is the runner's. So where `said` would take `end` past its bound, it is cut to its first characters that keep `end` within it, followed by `…`, as the runtime ends a text that it cuts, so that `end` is always written.
 
@@ -7,17 +7,31 @@ use output::{
     End, Ended, Event, LeafDescription, ProgramRefusal, Refused, RunnerRefused, Unmade, Unwritten,
 };
 
-/// Returns the `end` of `leaf`, the server, which ended as `served` says, and the exit that the program ends with: `0` where it ended well, and the class of its refusal's code where it did not, with `runner_refused`'s `said` cut as the module's head says.
+/// Returns the `end` of `leaf`, which serves and ended as `served` says, and the exit that the program ends with: `0` where it ended well, and the class of its refusal's code where it did not, with `runner_refused`'s `said` cut as the module's head says.
 ///
 /// # Errors
 ///
-/// [`Unmade`], beside the exit, where `end` is not made, which it never is: one that ended badly is followed by the description of `serve`.
+/// [`Unmade`], beside the exit, where `end` is not made, which it never is: one that ended badly is followed by the leaf's description.
 pub(crate) fn end_of(
     leaf: &LeafDescription,
     served: Result<(), ProgramRefusal>,
 ) -> (Result<Event, Unmade>, u8) {
+    let trusted = |end: End| {
+        if leaf.leaf().untrusted {
+            end.untrusted()
+        } else {
+            end
+        }
+    };
     let refusal = match served {
-        Ok(()) => return (End::new(Ended::Well, Vec::new()).map(Event::End), 0),
+        Ok(()) => {
+            return (
+                End::new(Ended::Well, Vec::new())
+                    .map(trusted)
+                    .map(Event::End),
+                0,
+            );
+        }
         Err(refusal) => refusal,
     };
     let made = |refusal: &ProgramRefusal| {
@@ -25,7 +39,9 @@ pub(crate) fn end_of(
         let exit = error.code().exit_class();
         let next = vec![cli_runtime::describe_leaf(&leaf.leaf().path)];
         (
-            End::new(Ended::Badly { error, fix }, next).map(Event::End),
+            End::new(Ended::Badly { error, fix }, next)
+                .map(trusted)
+                .map(Event::End),
             exit,
         )
     };

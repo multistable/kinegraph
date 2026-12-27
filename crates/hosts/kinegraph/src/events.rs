@@ -60,6 +60,16 @@ impl Teller {
         taken
     }
 
+    /// Returns what hands the writer an event and waits until it takes it, as `dev` hands over each of its events, which wait in its own queue; the writer writes `end` once every such hand has gone.
+    pub(crate) fn sender(&self) -> SyncSender<Event> {
+        self.events.clone()
+    }
+
+    /// Says on `stderr` what the writer said went wrong since it was last asked.
+    pub(crate) fn say(&self, stderr: &mut impl Write) {
+        said(&self.said, stderr);
+    }
+
     /// Hands `end`, the last event, to the writer, which writes it once it has written what it took; waits no longer than [`ENDING`] for that, and says on `stderr` what the writer said went wrong.
     pub(crate) fn end(self, end: Event, stderr: &mut impl Write) {
         let Self {

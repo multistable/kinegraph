@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The program's tree: `check`, `test`, `kinds lock`, `kinds list` and `kinds show`, of an author in a folder, which `cli_graphs` and `cli_rehearsals` describe and run, the last three under the first word `kinds` and its sentence; `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence, and `releases plan`, `releases deploy` and `releases deployment`, which `cli_releases` describes and runs, under `releases`; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
+//! The program's tree: `check`, `test`, `dev`, `kinds lock`, `kinds list` and `kinds show`, of an author in a folder, which `cli_graphs`, `cli_rehearsals` and `cli_dev` describe and `cli_graphs`, `cli_rehearsals` and the program run, the last three under the first word `kinds` and its sentence; `runs start`, `runs read` and `runs wait`, of a reader or an operator of a space, which `cli_runs` describes and runs, under the first word `runs` and its sentence, and `releases plan`, `releases deploy` and `releases deployment`, which `cli_releases` describes and runs, under `releases`; `serve` and `migrate`, of whoever runs a server; then `describe`, of the program about itself, in the groups and the order of command line §8, each with its description (command line §7).
 //!
-//! `serve` and `migrate` take [`CONFIG`] and each option of the settings' table ([`settings::options`]), each with one value, which their templates write in that order: the settings judge a value, so each is passed on as it is written. `describe` takes the words of a name, of the six kinds of command line §7.
+//! `serve`, `migrate` and `dev` take [`CONFIG`] and each option of the settings' table ([`settings::options`]), each with one value, which their templates write in that order: the settings judge a value, so each is passed on as it is written; `dev` judges its folder by its form. `describe` takes the words of a name, of the six kinds of command line §7.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
@@ -28,7 +28,7 @@ const MIGRATING: NonZeroU32 = match NonZeroU32::new(300) {
     None => NonZeroU32::MIN,
 };
 
-/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by `runs`, the forms of the leaves of runs over the invocation's words, for a leaf of runs; by its own, for a leaf of graphs or of rehearsals; and as it is written for any other, whose leaf judges it.
+/// Returns the value of the argument of `member` of `leaf`, a leaf of the program's tree, that `value` gives, judged by its form as the reader reads its word: by `runs`, the forms of the leaves of runs over the invocation's words, for a leaf of runs; by its own, for a leaf of graphs, of rehearsals, of releases and `dev`; and as it is written for any other, whose leaf judges it.
 ///
 /// # Errors
 ///
@@ -44,6 +44,7 @@ pub(crate) fn form(
         Some(Leaf::Graphs(leaf)) => leaf.judged(member, value),
         Some(Leaf::Rehearsals(leaf)) => leaf.judged(member, value),
         Some(Leaf::Releases(leaf)) => leaf.judged(member, value),
+        Some(Leaf::Dev) => cli_dev::form(member, value),
         Some(Leaf::Serve | Leaf::Migrate | Leaf::Describe) | None => {
             Ok(Value::String(value.to_owned()))
         }
@@ -57,6 +58,8 @@ pub(crate) enum Leaf {
     Graphs(cli_graphs::Leaf),
     /// A leaf of rehearsals, which works on files where they are.
     Rehearsals(cli_rehearsals::Leaf),
+    /// `dev`, which serves a project as its author works on it.
+    Dev,
     /// A leaf of runs, which asks a server.
     Runs(cli_runs::Leaf),
     /// A leaf of releases, which asks a server.
@@ -71,9 +74,10 @@ pub(crate) enum Leaf {
 
 impl Leaf {
     /// Every leaf, in the order of the tree.
-    const ALL: [Self; 14] = [
+    const ALL: [Self; 15] = [
         Self::Graphs(cli_graphs::Leaf::Check),
         Self::Rehearsals(cli_rehearsals::Leaf::Test),
+        Self::Dev,
         Self::Graphs(cli_graphs::Leaf::KindsLock),
         Self::Graphs(cli_graphs::Leaf::KindsList),
         Self::Graphs(cli_graphs::Leaf::KindsShow),
@@ -93,6 +97,7 @@ impl Leaf {
         match self {
             Self::Graphs(leaf) => leaf.path(),
             Self::Rehearsals(leaf) => leaf.path(),
+            Self::Dev => cli_dev::PATH,
             Self::Runs(leaf) => leaf.path(),
             Self::Releases(leaf) => leaf.path(),
             Self::Serve => "serve",
@@ -107,7 +112,7 @@ impl Leaf {
     }
 }
 
-/// Returns each option that `serve` and `migrate` take, each with a value: [`CONFIG`], then the settings' own.
+/// Returns each option that `serve`, `migrate` and `dev` take, each with a value: [`CONFIG`], then the settings' own.
 pub(crate) fn options() -> impl Iterator<Item = &'static str> {
     std::iter::once(CONFIG).chain(settings::options())
 }
@@ -166,10 +171,12 @@ pub(crate) fn tree() -> Result<Tree, Untreed> {
         &[],
     ))?;
     let describe = LeafDescription::new(describing())?;
+    let options: Vec<&str> = options().collect();
     let author = (Leaf::ALL.into_iter())
         .filter_map(|leaf| match leaf {
             Leaf::Graphs(leaf) => Some(leaf.description()),
             Leaf::Rehearsals(leaf) => Some(leaf.description()),
+            Leaf::Dev => Some(LeafDescription::new(cli_dev::described(&options))),
             Leaf::Runs(_) | Leaf::Releases(_) | Leaf::Serve | Leaf::Migrate | Leaf::Describe => {
                 None
             }
@@ -214,6 +221,7 @@ fn serving(leaf: Leaf, description: &str, lasting: Lasting, more: &[ProgramReaso
         Leaf::Migrate => format!("{PROGRAM} {path} {CONFIG} settings.toml"),
         Leaf::Graphs(_)
         | Leaf::Rehearsals(_)
+        | Leaf::Dev
         | Leaf::Runs(_)
         | Leaf::Releases(_)
         | Leaf::Serve
@@ -357,7 +365,7 @@ mod tests {
     /// Scenario: the program's tree is made, and each of its leaves is looked up by its path.
     ///
     /// Expected behavior:
-    /// - it is made, and holds `check`, `test`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in that order;
+    /// - it is made, and holds `check`, `test`, `dev`, `kinds lock`, `kinds list`, `kinds show`, `runs start`, `runs read`, `runs wait`, `releases plan`, `releases deploy`, `releases deployment`, `serve`, `migrate` and `describe`, in that order;
     /// - each path is that of a leaf that the program runs.
     #[test]
     fn each_leaf_of_the_tree_is_one_that_the_program_runs() {
@@ -372,6 +380,7 @@ mod tests {
             [
                 "check",
                 "test",
+                "dev",
                 "kinds lock",
                 "kinds list",
                 "kinds show",

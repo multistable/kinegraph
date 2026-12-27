@@ -12,6 +12,9 @@ mod bounds;
 #[path = "../../../../sdk/sdk/tests/sdk/aids/built.rs"]
 mod built;
 #[cfg(test)]
+#[path = "authoring/changing.rs"]
+mod changing;
+#[cfg(test)]
 mod describing;
 #[cfg(test)]
 #[path = "../../../../contexts/runs/processes/runner-temporal/tests/runner-temporal/dev/process.rs"]
@@ -20,6 +23,9 @@ mod describing;
     reason = "the file is shared; the program's tests reach a server by its address alone"
 )]
 mod dev_process;
+#[cfg(test)]
+#[path = "authoring/developing.rs"]
+mod developing;
 #[cfg(test)]
 #[path = "authoring/first_session.rs"]
 mod first_session;

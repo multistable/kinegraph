@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! An author's first session: the built program run over one folder, one invocation after another, as an author runs it, each step judged by its line before the next is given.
 //!
-//! The folder `refunds` holds what the session's steps read: a project file that names one worker's program, the example `refunds_worker`, by its path, which carries the project's one kind of its own, `refunds.refund@1`; a document of the workflow `refunds`, which names that kind; and a scenario of the document. The session writes the lock file that holds the kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds. Beside the session, `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
+//! The folder `refunds` holds what the session's steps read: a project file that names one worker's program, the example `refunds_worker`, by its path, which carries the project's one kind of its own, `refunds.refund@1`; a document of the workflow `refunds`, which names that kind; and a scenario of the document. The session writes the lock file that holds the kind's manifest. A step is the words that it gives, from the folder that holds `refunds`, and what its line holds. The session's last step is `dev` over the folder, with an event file of the order `o1`: the run that its `ready`'s `start` starts, as it is written, is waited for, and `dev` is told to end. Beside the session, `kinds show` is given `--out`, and a manifest that does not fit its line. A step that asks a server asks one that the test runs in development, about the space `dev`.
 
 use std::path::Path;
 use std::process::Command;
@@ -9,11 +9,12 @@ use std::process::Command;
 use serde_json::{Value, json};
 
 use crate::built::example;
+use crate::developing::{Developing, END};
 use crate::running::{DEVELOPMENT, Running};
 use crate::shared::folder;
 
 /// The folder's document: a start, then a refund by the kind `refunds.refund@1`.
-const DOCUMENT: &str = r#"{
+pub(crate) const DOCUMENT: &str = r#"{
   "kinegraph": 1,
   "name": "refunds",
   "description": "Refund an order.",
@@ -133,7 +134,7 @@ fn steps(lock_path: &str) -> [Step; 8] {
 
 /// An author's first session goes from the folder `refunds` to what each step answers, each step in its turn.
 ///
-/// Scenario: a folder holds the folder `refunds`, with its project file, its document and its scenario, and a server runs in development; from the first folder, `kinds lock refunds` is given, then `check refunds`, `test refunds`, `kinds lock refunds --check`, `kinds list refunds` and `kinds show refunds.refund@1 refunds`, then `releases deploy refunds` and `releases deployment 1`, each of the server about the space `dev`.
+/// Scenario: a folder holds the folder `refunds`, with its project file, its document and its scenario, and a server runs in development; from the first folder, `kinds lock refunds` is given, then `check refunds`, `test refunds`, `kinds lock refunds --check`, `kinds list refunds` and `kinds show refunds.refund@1 refunds`, then `releases deploy refunds` and `releases deployment 1`, each of the server about the space `dev`; then the folder is given an event file of the order `o1`, and `dev refunds` is run on a port of `127.0.0.1` that the system chooses; its `ready`'s `start` is run as it is written, its run waited for with `runs wait`, and `dev` is sent `SIGTERM`.
 ///
 /// Expected behavior:
 /// - `kinds lock refunds` answers `ok`, `true`, with the lock file's path as a line carries it, the count 1 and `written` true, and exits 0;
@@ -142,7 +143,8 @@ fn steps(lock_path: &str) -> [Step; 8] {
 /// - `kinds list refunds` answers with one item, `refunds.refund` at `1`, an effect, `Refund an order.`, from the lock file, with no `next`;
 /// - `kinds show refunds.refund@1 refunds` answers with the manifest that the lock file holds, and the digest that the list gave;
 /// - `releases deploy refunds` answers `ok`, `true`, with the deployment numbered 1, which added `refunds`, and exits 0;
-/// - `releases deployment 1` answers `ok`, `true`, untrusted, with the deployment numbered 1 and its evidence, the one scenario passed, and exits 0.
+/// - `releases deployment 1` answers `ok`, `true`, untrusted, with the deployment numbered 1 and its evidence, the one scenario passed, and exits 0;
+/// - `dev`'s `start` starts a run, which completes with the refund `o1-…` that `refunds_worker` gives, and `dev` ends with `end`, well, and exits 0.
 #[test]
 fn an_author_s_first_session() {
     let session = folder("an_author_s_first_session");
@@ -202,6 +204,49 @@ fn an_author_s_first_session() {
     assert_eq!(
         (&shown["manifest"], &shown["digest"]),
         (&written["kinds"][0], &item["digest"])
+    );
+    developed(&refunds, &session);
+}
+
+/// Runs the session's last step, `dev` over `refunds`, from `session`: the run that its `start` starts, as it is written, completes, and `dev` ends well once it is told to.
+fn developed(refunds: &Path, session: &Path) {
+    std::fs::write(refunds.join("event.json"), r#"{"order_id": "o1"}"#).unwrap();
+    let (mut developing, ready) = Developing::ready(refunds);
+    let start = ready["start"]["command"].as_str().unwrap();
+    let program = Path::new(env!("CARGO_BIN_EXE_kinegraph")).parent().unwrap();
+    let begun = Command::new("/bin/sh")
+        .args(["-c", start])
+        .env_clear()
+        .env("PATH", program)
+        .current_dir(session)
+        .output()
+        .unwrap();
+    let begun: Value = serde_json::from_slice(&begun.stdout).unwrap();
+    let run = begun["result"]["run"].as_str().unwrap();
+    let url = ready["url"].as_str().unwrap();
+    let (waited, waited_exit) = ran(
+        &["runs", "wait", run, "--server", url, "--space", "dev"],
+        session,
+    );
+    developing.signal("TERM");
+    let (rest, errors, exit) = developing.ended();
+
+    let refund = waited
+        .pointer("/result/run/output/refund_id")
+        .and_then(Value::as_str);
+    assert_eq!(begun["result"]["verdict"], "started", "{begun}");
+    assert_eq!(
+        (&waited["result"]["run"]["status"], waited_exit),
+        (&json!("completed"), Some(0)),
+        "{waited}"
+    );
+    assert!(
+        refund.is_some_and(|refund| refund.starts_with("o1-")),
+        "{waited}"
+    );
+    assert_eq!(
+        (rest, errors.as_str(), exit),
+        (vec![END.to_owned()], "", Some(0))
     );
 }
 
