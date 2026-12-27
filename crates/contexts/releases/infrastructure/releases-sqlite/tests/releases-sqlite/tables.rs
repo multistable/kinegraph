@@ -44,7 +44,7 @@ fn every_name_that_releases_move_makes_is_releases_own() {
 
 /// Each table refuses a value of another type than its column's, a number out of its range, a digest not of its form, a place below 0, a manifest or a live revision of no revision kept, a record, a label, evidence or a change of no deployment, a `prune` other than 0 and 1, a change's word or a list of what differs other than its three, a revision changed to of no change or of no revision kept, a name of what differs of no change, a NULL in any column, and a second row of one key.
 ///
-/// Scenario: in a database with releases' tables, one revision kept, two deployments, the record of the first, and its change of `orders`, a row is written for each: a deployment numbered 0, and one past 2³² − 1; a number written as a text that is no whole number; a revision whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; a manifest at a place below 0, and one of a revision not kept; a live revision not kept; a record whose `prune` is 2, and one of no deployment; a label and evidence of no record; a change whose word is `removed`, and one of no record; a revision changed to of no change, and one of no revision kept; a name of what differs in the list `edges`, one at a place below 0, and one of no change; a record whose instant is a blob, and evidence that is a blob; and, in each table, a blob in a text column that no check covers: a document, a space's name, a manifest, and, with foreign keys off so that only its type refuses it, a live digest. The last is written last. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
+/// Scenario: in a database with releases' tables, one revision kept, two deployments, the record of the first, and its change of `orders`, a row is written for each: a deployment numbered 0, and one past 2³² − 1; a number written as a text that is no whole number; a revision whose digest is not written as deployments §1 writes one, by its hash's name, its length, its digits, and a NUL after its 64 digits; a manifest at a place below 0, and one of a revision not kept; a live revision not kept; a record whose `prune` is 2, and one of no deployment; a label and evidence of no record; a change whose word is `removed`, and one of no record; a revision changed to of no change, and one of no revision kept; a name of what differs in the list `edges`, one at a place below 0, and one of no change; a record whose instant is a blob, and evidence that is a blob; and, in each other table, a blob in a text column that no check or key refuses: a label's text, a change's workflow, a name of what differs, a document, a space's name, a manifest, and, with foreign keys off so that only its type refuses it, a live digest and a digest changed to. The two with foreign keys off are written last. Then, for each table, in a database with one row in each table, the table's row is written again; and, once it is taken out of the table, written with a NULL in each of its columns in turn, as the database reports the columns of each table.
 ///
 /// Expected behavior:
 /// - each is refused as a broken constraint.
@@ -149,9 +149,15 @@ fn rows(digest: &str) -> Vec<String> {
         "INSERT INTO releases_differs VALUES ('shop', 2, 'orders', 'nodes', 0, 'start')".to_owned(),
         "INSERT INTO releases_made VALUES ('shop', 2, 'dev', x'00', 0)".to_owned(),
         "INSERT INTO releases_evidence VALUES ('shop', 1, x'7b7d')".to_owned(),
+        "INSERT INTO releases_labels VALUES ('shop', 1, 'commit', x'34666334333133')".to_owned(),
+        "INSERT INTO releases_changes VALUES ('shop', 1, x'726566756e6473', 'added')".to_owned(),
+        "INSERT INTO releases_differs VALUES ('shop', 1, 'orders', 'nodes', 0, x'6d616b65')"
+            .to_owned(),
         "INSERT INTO releases_deployments VALUES (x'73686f70', 1)".to_owned(),
         format!("INSERT INTO releases_manifests VALUES ('shop', 'orders', '{digest}', 0, x'7b7d')"),
         "PRAGMA foreign_keys = OFF; INSERT INTO releases_live VALUES ('shop', 'orders', x'00')"
+            .to_owned(),
+        "PRAGMA foreign_keys = OFF; INSERT INTO releases_changed_to VALUES ('shop', 1, 'orders', x'00')"
             .to_owned(),
     ]
 }
