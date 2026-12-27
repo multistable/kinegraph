@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! What `test` says through the built program: where no reason names what it meets, a scenario that holds what this build does not carry out (command line §1, §4); and one line, within its nesting, of a scenario that does not pass whose expectation nests deep (command line §1, §10).
+//! What `test` says through the built program: where no reason names what it meets, a scenario that holds what this build does not carry out, on one line whatever a file's name or a document's key holds (command line §1, §4); and one line, within its nesting, of a scenario that does not pass whose expectation nests deep (command line §1, §10).
 
 use std::process::Command;
 
@@ -85,5 +85,84 @@ fn a_scenario_whose_expectation_nests_deep_is_one_line_of_not_passed() {
             &json!({"passed": 0, "not_passed": 1, "scenarios": []})
         )
     );
+    assert_eq!(ran.status.code(), Some(1));
+}
+
+/// What is said on standard error of a scenario that holds what this build does not carry out is one line whatever its file is named: each control character of the file's path is written as its escape.
+///
+/// Scenario: from a folder that holds a document whose run completes, and a scenario of it named `a`, a line feed and `b.scenario.json`, with one arrival, a request to stop, `test` is run.
+///
+/// Expected behavior:
+/// - standard output is empty;
+/// - standard error is one line, which names the scenario's file with its line feed written as `\n`;
+/// - it exits 1.
+#[test]
+fn a_scenario_whose_file_s_name_holds_a_line_feed_is_said_on_one_line() {
+    let at = folder("authoring-line-feed-in-a-name");
+    std::fs::write(at.join("d.workflow.json"), PLAIN).unwrap();
+    std::fs::write(
+        at.join("a\nb.scenario.json"),
+        r#"{"scenario":1,"name":"a","document":"d.workflow.json","arrivals":[{"stop":{}}]}"#,
+    )
+    .unwrap();
+
+    let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+        .arg("test")
+        .env_clear()
+        .current_dir(&at)
+        .output()
+        .unwrap();
+
+    let (out, err) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert_eq!(out, "");
+    assert_eq!(err.lines().count(), 1, "{err}");
+    assert!(err.contains(r"a\nb.scenario.json"), "{err}");
+    assert_eq!(ran.status.code(), Some(1));
+}
+
+/// What is said on standard error of a document's place that this build does not carry out is one line whatever a key of the document holds: each control character of the place is written as its escape.
+///
+/// Scenario: from a folder that holds the lock file of `shop.refund@1`, whose configuration takes `headers`, an object that may be an expression at any position, a document whose refund reads a secret under the key of `headers` that is `x`, a line feed and `y`, and a scenario of it, `test` is run.
+///
+/// Expected behavior:
+/// - standard output is empty;
+/// - standard error is one line, which names the place of that read with its line feed written as `\n`;
+/// - it exits 1.
+#[test]
+fn a_place_whose_key_holds_a_line_feed_is_said_on_one_line() {
+    let at = folder("authoring-line-feed-in-a-key");
+    std::fs::write(
+        at.join("kinds.lock.json"),
+        r#"{"lock":1,"kinds":[{"manifest":1,"kind":"shop.refund","version":"1","shape":"effect","description":"Refund an order.","config":{"type":"object","properties":{"order_id":{"type":"string"},"headers":{"type":"object","x-takes":"expression"}},"required":["order_id"],"additionalProperties":false},"ports":{"main":{"schema":{"type":"object"}}}}]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        at.join("d.workflow.json"),
+        r#"{"kinegraph":1,"name":"d","nodes":[{"id":"start","kind":"on_start@1"},{"id":"refund","kind":"shop.refund@1","with":{"order_id":"o1","headers":{"x\ny":{"$expr":"secrets.k"}}}}],"edges":[{"from":"start","to":"refund"}]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        at.join("a.scenario.json"),
+        r#"{"scenario":1,"name":"a","document":"d.workflow.json"}"#,
+    )
+    .unwrap();
+
+    let ran = Command::new(env!("CARGO_BIN_EXE_kinegraph"))
+        .arg("test")
+        .env_clear()
+        .current_dir(&at)
+        .output()
+        .unwrap();
+
+    let (out, err) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    assert_eq!(out, "", "{err}");
+    assert_eq!(err.lines().count(), 1, "{err}");
+    assert!(err.contains(r"/nodes/1/with/headers/x\ny"), "{err}");
     assert_eq!(ran.status.code(), Some(1));
 }
